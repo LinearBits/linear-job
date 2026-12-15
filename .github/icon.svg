@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-labelledby="title">
+  <title id="title">A briefcase with a bright four-point clasp</title>
+  <defs>
+    <linearGradient id="sky" x2=".74" y2="1">
+      <stop stop-color="#573570"/><stop offset="1" stop-color="#1c153c"/>
+    </linearGradient>
+    <linearGradient id="a" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#f1b7ff"/><stop offset="1" stop-color="#a36eff"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="31" fill="url(#sky)" stroke="#f1b7ff" stroke-width="2" stroke-opacity=".5"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13 42V33Q13 13 34 13H55M73 115H94Q115 115 115 94V85" fill="none" stroke="#f1b7ff" stroke-width="2" opacity=".25"/>
+    <path d="M47 41V32Q47 25 54 25H74Q81 25 81 32V41" fill="none" stroke="#f7fcff" stroke-width="7"/><rect x="21" y="39" width="86" height="61" rx="11" fill="url(#a)"/><path d="M21 51Q21 39 33 39H95Q107 39 107 51V62Q65 84 21 62Z" fill="#f7fcff" stroke="#1c153c" stroke-width="4"/><g transform="translate(64 71) scale(1.8)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#1c153c"/></g><g transform="translate(64 71) scale(1.2)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#5ef3dc"/></g><g transform="translate(99 25) scale(0.7)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#5ef3dc"/></g>
+  </g>
+</svg>

@@ -1,10 +1,10 @@
-# Contributing to linear-job
+# Contributing to Linear Jobs
 
 Thank you for helping improve `linear-job`.
 
 ## Propose a change
 
-1. Fork the repository and branch from `main`.
+1. Create a topic branch from `main` in the private workspace.
 2. Install the required toolchain (Node.js `24.19.0` where applicable) and dependencies.
 3. Make focused, clean edits with tests covering any changed behavior.
 4. Verify everything passes cleanly:
@@ -19,7 +19,9 @@ go -C backend test -short ./...
 
 ## Contributor agreement
 
-Before your first pull request can merge, you sign the [LinearBits Contributor Assignment Agreement](CLA.md) by posting the comment the CLA bot asks for. It assigns the copyright in your contribution to LinearBits and grants you back a license to use your own work. LinearBits can then keep the project open source and also offer it under commercial terms. If you contribute for an employer, make sure you are allowed to sign for it.
+Before your first pull request can merge, you sign the [LinearBits Contributor Assignment Agreement](CLA.md) using the acceptance instructions in the agreement. It assigns the copyright in your contribution to LinearBits and grants you back a license to use your own work. LinearBits can then keep the project open source and also offer it under commercial terms. If you contribute for an employer, make sure you are allowed to sign for it.
+
+If no bot responds, follow the **How to accept** section of [CLA.md](CLA.md) and link to your acceptance comment or arrange a paper signature as described there. Maintainers verify the agreement before merging a contribution.
 
 Check the [license map](LICENSE-MAP.md) and preserve notices for third-party code and separately licensed material.
 
@@ -28,3 +30,14 @@ Mark anything you did not write yourself with its source and license. Do not sub
 ## Conduct and security
 
 Everyone participating follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report security vulnerabilities privately via [SECURITY.md](SECURITY.md).
+
+## Review and merge
+
+Open a focused pull request against `main`. Use a title that will make sense in the commit history. Link the issue, explain the trade-offs and include the checks you ran, their results and any gaps.
+
+- A [code owner](.github/CODEOWNERS) reviews the change. A new change to the diff dismisses stale approvals.
+- Resolve review conversations before merging. If an administrator is the only eligible reviewer and wrote the change, they can use the review exception on the pull request and record the reason there.
+- Squash the pull request into one commit. GitHub removes the merged branch in this repository. Direct pushes, force pushes and deletion of the default branch are blocked.
+- Treat `v*` and `release/*` tags as permanent. Publish a new version to correct a release.
+
+See [Support](SUPPORT.md) for questions, the [code of conduct](CODE_OF_CONDUCT.md) for participation standards and the [security policy](SECURITY.md) for confidential reports.

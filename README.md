@@ -1,4 +1,8 @@
+<img align="right" src=".github/icon.svg" width="84" height="84" alt="A briefcase with a bright four-point clasp">
+
 # Linear Jobs (`linear-job-oss`)
+
+[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
 > First-party Linear Jobs software, excluding [designated résumé Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md), [contributor agreement](CLA.md) and [third-party notices](ATTRIBUTIONS.md).
 

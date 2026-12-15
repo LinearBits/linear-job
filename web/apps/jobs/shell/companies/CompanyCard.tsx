@@ -108,13 +108,14 @@ export function CompanyCard({
     <li
       className={cn(
         'jobs-card jobs-card--interactive group relative flex min-w-0 flex-col p-3',
-        comparing && 'border-accent hover:border-accent',
+        comparing &&
+          'jobs-card--active border-accent hover:border-accent shadow-[inset_3px_0_var(--accent)]',
       )}
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <CompanyLogo name={company.name} slug={company.slug} logoUrl={company.logoUrl} size="sm" />
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">
+          <h3 className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">
             <Link
               to={jobSearchPath({ company: searchTarget, role })}
               onClick={() => trackMarket('company_roles')}
@@ -127,7 +128,7 @@ export function CompanyCard({
               {company.name}
             </Link>
           </h3>
-          <p className="truncate text-[length:var(--fs-xs,0.75rem)] leading-4 tabular-nums text-ink3">
+          <p className="mt-0.5 text-[length:var(--fs-xs,0.75rem)] leading-4 tabular-nums text-ink3">
             <span className="font-semibold text-ink">{formatCount(company.openRoles)}</span> open{' '}
             {roles}
             {meta.length > 0 ? <span> · {meta.join(' · ')}</span> : null}
@@ -136,27 +137,23 @@ export function CompanyCard({
       </div>
 
       {notes ? (
-        <p className="mt-1 truncate text-[length:var(--fs-xs,0.75rem)] font-medium text-ink2">
-          {notes}
-        </p>
+        <p className="mt-1 text-[length:var(--fs-xs,0.75rem)] font-medium text-ink2">{notes}</p>
       ) : null}
 
-      <div className="min-h-2 flex-1" aria-hidden />
-      <div className="jobs-company-card__foot pointer-events-none relative z-10 flex min-w-0 items-center gap-0.5 [&>*:not(ul)]:pointer-events-auto">
-        {company.topRoles.length > 0 ? (
-          <ul
-            aria-label="Hiring most for"
-            className="pointer-events-none mr-auto flex min-w-0 flex-1 flex-nowrap gap-1 overflow-hidden"
-          >
-            {company.topRoles.slice(0, 2).map((topRole) => (
-              <li key={topRole} className="jobs-tag shrink-0">
-                {roleLabel(topRole)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="flex-1" aria-hidden />
-        )}
+      {company.topRoles.length > 0 ? (
+        <ul
+          aria-label="Hiring most for"
+          className="pointer-events-none mt-2 flex min-w-0 flex-wrap gap-1"
+        >
+          {company.topRoles.slice(0, 2).map((topRole) => (
+            <li key={topRole} className="jobs-tag shrink-0">
+              {roleLabel(topRole)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="min-h-3 flex-1" aria-hidden />
+      <div className="jobs-company-card__foot pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-1 border-t border-[var(--jobs-hairline)] pt-2 [&>*]:pointer-events-auto">
         {company.hasProfile ? (
           // The profile opens over the grid, not inside the card: an inline
           // panel pushed the whole row of cards down.
@@ -194,7 +191,7 @@ export function CompanyCard({
             Prep
           </LearnLink>
         ) : null}
-        <span className="flex shrink-0 items-center gap-0.5">
+        <span className="ml-auto flex shrink-0 items-center gap-0.5">
           {onToggleStar ? (
             <button
               type="button"

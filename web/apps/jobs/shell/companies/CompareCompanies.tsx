@@ -40,7 +40,7 @@ export function CompareTray({
   return (
     <section
       aria-label="Companies to compare"
-      className="sticky bottom-16 z-20 flex min-w-0 items-center gap-1.5 rounded-xl border border-edge bg-panel/95 p-1.5 shadow-theme-md backdrop-blur"
+      className="sticky bottom-16 z-20 flex min-w-0 items-center gap-1.5 rounded-lg border border-edge bg-panel p-2 shadow-sm"
     >
       <span className="hidden shrink-0 items-center gap-1 pl-1 text-[length:var(--fs-xs)] font-medium text-ink2 sm:inline-flex">
         <Columns3 className="size-3.5" aria-hidden />
@@ -113,7 +113,12 @@ function leaderOf(values: readonly number[]): number {
 function NumberCell({ value, lead }: { value: string; lead: boolean }) {
   return (
     <td className="px-2 py-2 align-top">
-      <span className={cn('tabular-nums', lead ? 'font-semibold text-ink' : 'text-ink2')}>
+      <span
+        className={cn(
+          'tabular-nums',
+          lead ? 'rounded bg-good/10 px-1 py-0.5 font-semibold text-good' : 'text-ink2',
+        )}
+      >
         {value}
       </span>
       {lead ? <span className="sr-only"> (highest)</span> : null}
@@ -126,7 +131,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
     <tr className="border-t border-[var(--jobs-hairline)]">
       <th
         scope="row"
-        className="px-2 py-2 text-left align-top text-[length:var(--fs-xs)] font-medium text-ink3"
+        className="sticky left-0 z-10 border-r border-[var(--jobs-hairline)] bg-panel px-3 py-2.5 text-left align-top text-[length:var(--fs-xs)] font-medium text-ink2"
       >
         {label}
       </th>
@@ -166,6 +171,7 @@ export function CompareCompaniesSheet({
   return (
     <SideSheet
       title="Compare companies"
+      size="lg"
       subtitle={
         role ? `Open ${roleLabel(role)} roles, side by side` : 'Open tech roles, side by side'
       }
@@ -182,141 +188,155 @@ export function CompareCompaniesSheet({
             {leaderNotes.join(' · ')}
           </p>
         ) : null}
-        <table
-          aria-label="Company comparison"
-          className="w-full table-fixed border-collapse text-[length:var(--fs-xs)]"
+        <div
+          role="region"
+          aria-label="Scrollable company comparison"
+          tabIndex={0}
+          className="overflow-x-auto rounded-lg border border-[var(--jobs-hairline)] focus-visible:outline-accent"
         >
-          <thead>
-            <tr>
-              <td className="w-[26%]" />
-              {companies.map((company) => (
-                <th key={companyKey(company)} scope="col" className="px-2 pb-2 text-left align-top">
-                  <span className="flex min-w-0 flex-col items-start gap-1">
-                    <span className="flex w-full items-start justify-between gap-1">
-                      <CompanyLogo
-                        name={company.name}
-                        slug={company.slug}
-                        logoUrl={company.logoUrl}
-                        size="sm"
-                      />
+          <table
+            aria-label="Company comparison"
+            className={cn(
+              'w-full table-fixed border-collapse text-[length:var(--fs-xs)]',
+              companies.length === 2 ? 'min-w-[23rem]' : 'min-w-[32rem]',
+            )}
+          >
+            <thead className="bg-[var(--jobs-muted-fill)]">
+              <tr>
+                <td className="sticky left-0 z-10 w-28 border-r border-[var(--jobs-hairline)] bg-panel" />
+                {companies.map((company) => (
+                  <th
+                    key={companyKey(company)}
+                    scope="col"
+                    className="px-2 py-2 text-left align-top"
+                  >
+                    <span className="flex min-w-0 flex-col items-start gap-1">
+                      <span className="flex w-full items-start justify-between gap-1">
+                        <CompanyLogo
+                          name={company.name}
+                          slug={company.slug}
+                          logoUrl={company.logoUrl}
+                          size="sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onRemove(companyKey(company))}
+                          aria-label={`Remove ${company.name} from compare`}
+                          className={ICON_BTN}
+                        >
+                          <X className="size-3.5" aria-hidden />
+                        </button>
+                      </span>
+                      <span className="max-w-full text-sm font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] text-ink">
+                        {company.name}
+                      </span>
+                    </span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              <Row label="Open roles">
+                {companies.map((company, index) => (
+                  <NumberCell
+                    key={companyKey(company)}
+                    value={formatCount(company.openRoles)}
+                    lead={index === openLead}
+                  />
+                ))}
+              </Row>
+              <Row label="New this week">
+                {companies.map((company, index) => (
+                  <NumberCell
+                    key={companyKey(company)}
+                    value={company.newRoles7d > 0 ? `+${formatCount(company.newRoles7d)}` : '0'}
+                    lead={index === newLead}
+                  />
+                ))}
+              </Row>
+              <Row label="Remote">
+                {companies.map((company, index) => (
+                  <NumberCell
+                    key={companyKey(company)}
+                    value={formatShare(company.remoteShare)}
+                    lead={index === remoteLead}
+                  />
+                ))}
+              </Row>
+              <Row label="Hires most for">
+                {companies.map((company) => (
+                  <td key={companyKey(company)} className="px-2 py-2 align-top">
+                    {company.topRoles.length > 0 ? (
+                      <ul className="flex flex-wrap gap-1">
+                        {company.topRoles.slice(0, 3).map((topRole) => (
+                          <li key={topRole} className="jobs-tag max-w-full">
+                            <span className="truncate">{roleLabel(topRole)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <span className="text-ink3">—</span>
+                    )}
+                  </td>
+                ))}
+              </Row>
+              <Row label="Starred">
+                {companies.map((company) => {
+                  const key = companyKey(company);
+                  const pinned = starred.has(key);
+                  return (
+                    <td key={key} className="px-2 py-2 align-top">
                       <button
                         type="button"
-                        onClick={() => onRemove(companyKey(company))}
-                        aria-label={`Remove ${company.name} from compare`}
-                        className={ICON_BTN}
+                        onClick={() => onToggleStar(key)}
+                        aria-pressed={pinned}
+                        aria-label={`Star ${company.name}`}
+                        className={cn(
+                          '-ml-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+                          pinned ? 'text-ink' : 'text-ink3 hover:text-ink',
+                        )}
                       >
-                        <X className="size-3.5" aria-hidden />
+                        <Star className={cn('size-3.5', pinned && 'fill-current')} aria-hidden />
+                        <span aria-hidden>{pinned ? 'Starred' : 'Star'}</span>
                       </button>
-                    </span>
-                    <span className="line-clamp-2 break-words text-sm font-semibold tracking-[-0.01em] text-ink">
-                      {company.name}
-                    </span>
-                  </span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            <Row label="Open roles">
-              {companies.map((company, index) => (
-                <NumberCell
-                  key={companyKey(company)}
-                  value={formatCount(company.openRoles)}
-                  lead={index === openLead}
-                />
-              ))}
-            </Row>
-            <Row label="New this week">
-              {companies.map((company, index) => (
-                <NumberCell
-                  key={companyKey(company)}
-                  value={company.newRoles7d > 0 ? `+${formatCount(company.newRoles7d)}` : '0'}
-                  lead={index === newLead}
-                />
-              ))}
-            </Row>
-            <Row label="Remote">
-              {companies.map((company, index) => (
-                <NumberCell
-                  key={companyKey(company)}
-                  value={formatShare(company.remoteShare)}
-                  lead={index === remoteLead}
-                />
-              ))}
-            </Row>
-            <Row label="Hires most for">
-              {companies.map((company) => (
-                <td key={companyKey(company)} className="px-2 py-2 align-top">
-                  {company.topRoles.length > 0 ? (
-                    <ul className="flex flex-wrap gap-1">
-                      {company.topRoles.slice(0, 3).map((topRole) => (
-                        <li key={topRole} className="jobs-tag max-w-full">
-                          <span className="truncate">{roleLabel(topRole)}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <span className="text-ink3">—</span>
-                  )}
-                </td>
-              ))}
-            </Row>
-            <Row label="Starred">
-              {companies.map((company) => {
-                const key = companyKey(company);
-                const pinned = starred.has(key);
-                return (
-                  <td key={key} className="px-2 py-2 align-top">
-                    <button
-                      type="button"
-                      onClick={() => onToggleStar(key)}
-                      aria-pressed={pinned}
-                      aria-label={`Star ${company.name}`}
-                      className={cn(
-                        '-ml-1.5 inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-medium transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                        pinned ? 'text-ink' : 'text-ink3 hover:text-ink',
-                      )}
-                    >
-                      <Star className={cn('size-3.5', pinned && 'fill-current')} aria-hidden />
-                      <span aria-hidden>{pinned ? 'Starred' : 'Star'}</span>
-                    </button>
-                  </td>
-                );
-              })}
-            </Row>
-            <Row label="Roles">
-              {companies.map((company) => {
-                const target = company.slug || company.name;
-                return (
-                  <td key={companyKey(company)} className="px-2 py-2 align-top">
-                    <span className="flex flex-col items-start gap-1">
-                      <Link
-                        to={jobSearchPath({ company: target, role })}
-                        onClick={() => trackMarket('company_roles')}
-                        aria-label={`See ${company.name} roles in Find jobs`}
-                        className="jobs-card__link"
-                      >
-                        All
-                        <ArrowUpRight className="size-3.5" aria-hidden />
-                      </Link>
-                      {company.remoteShare > 0 ? (
+                    </td>
+                  );
+                })}
+              </Row>
+              <Row label="Roles">
+                {companies.map((company) => {
+                  const target = company.slug || company.name;
+                  return (
+                    <td key={companyKey(company)} className="px-2 py-2 align-top">
+                      <span className="flex flex-col items-start gap-1">
                         <Link
-                          to={jobSearchPath({ company: target, role, remote: 'true' })}
+                          to={jobSearchPath({ company: target, role })}
                           onClick={() => trackMarket('company_roles')}
-                          aria-label={`See ${company.name} remote roles in Find jobs`}
+                          aria-label={`See ${company.name} roles in Find jobs`}
                           className="jobs-card__link"
                         >
-                          Remote
+                          All
                           <ArrowUpRight className="size-3.5" aria-hidden />
                         </Link>
-                      ) : null}
-                    </span>
-                  </td>
-                );
-              })}
-            </Row>
-          </tbody>
-        </table>
+                        {company.remoteShare > 0 ? (
+                          <Link
+                            to={jobSearchPath({ company: target, role, remote: 'true' })}
+                            onClick={() => trackMarket('company_roles')}
+                            aria-label={`See ${company.name} remote roles in Find jobs`}
+                            className="jobs-card__link"
+                          >
+                            Remote
+                            <ArrowUpRight className="size-3.5" aria-hidden />
+                          </Link>
+                        ) : null}
+                      </span>
+                    </td>
+                  );
+                })}
+              </Row>
+            </tbody>
+          </table>
+        </div>
       </div>
     </SideSheet>
   );

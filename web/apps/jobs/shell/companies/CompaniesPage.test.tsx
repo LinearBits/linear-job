@@ -939,6 +939,9 @@ describe('CompaniesPage', () => {
       fireEvent.click(within(tray()).getByRole('button', { name: 'Compare 2' }));
       const sheet = screen.getByRole('dialog', { name: 'Compare companies' });
       const table = within(sheet).getByRole('table', { name: 'Company comparison' });
+      const scroller = within(sheet).getByRole('region', { name: 'Scrollable company comparison' });
+      expect(scroller.contains(table)).toBe(true);
+      expect(scroller.tabIndex).toBe(0);
       const columns = within(table).getAllByRole('columnheader');
       expect(columns).toHaveLength(2);
       expect(within(columns[0]!).getByText('Google')).toBeTruthy();
@@ -1003,7 +1006,12 @@ describe('CompaniesPage', () => {
       renderAt();
       await screen.findByRole('heading', { name: '1 company' });
       const sliceBar = screen.getByTestId('companies-quick-slice-bar');
-      fireEvent.click(within(sliceBar).getByRole('button', { name: '10+ open roles' }));
+      const all = within(sliceBar).getByRole('button', { name: 'All', pressed: true });
+      const large = within(sliceBar).getByRole('button', { name: '10+ open roles' });
+      expect(all.getAttribute('aria-description')).toBe('1 company on this page');
+      expect(large.getAttribute('aria-description')).toBe('0 companies on this page');
+      fireEvent.click(large);
+      expect(large.getAttribute('aria-pressed')).toBe('true');
       const recovery = screen.getByTestId('companies-empty-slice-recovery');
       expect(recovery.textContent).toContain('No companies on this page match.');
       fireEvent.click(within(recovery).getByRole('button', { name: 'Reset filter' }));

@@ -21,6 +21,7 @@ import { useCompanyWatches } from './useCompanyWatches';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
+import { companyFilters, type CompanyFilter } from './companyFilters';
 import { formatCount } from '@jobs/shell/market/marketUi';
 import {
   JobsCommandRow,
@@ -159,7 +160,7 @@ export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) 
   // Compare picks are snapshots, so they survive search, role and page changes.
   const [compare, setCompare] = useState<DirectoryCompany[]>([]);
   const [compareOpen, setCompareOpen] = useState(false);
-  const [quickSlice, setQuickSlice] = useState<'all' | 'surge' | 'remote' | 'large'>('all');
+  const [quickSlice, setQuickSlice] = useState<CompanyFilter>('all');
   // A starred or watched view with nothing left in it falls back to the directory.
   const view: DirectoryView =
     requestedView === 'starred' && prefs.starredCompanies.length > 0
@@ -504,6 +505,11 @@ export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) 
       title: view === 'watching' ? 'Show every company' : 'Show only companies you get alerts for',
     });
   }
+  const quickFilters = useMemo(
+    () => companyFilters(load.status === 'ready' ? load.companies : []),
+    [load],
+  );
+  const slicedCompanies = quickFilters.find((filter) => filter.id === quickSlice)!.companies;
   const roleVisual = role ? ROLE_VISUALS[role] : null;
   const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label ?? null;
 
@@ -776,40 +782,35 @@ export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) 
             <>
               <div
                 data-testid="companies-quick-slice-bar"
-                className="flex flex-wrap items-center gap-1.5"
+                className="flex min-w-0 items-center gap-1 overflow-x-auto border-b border-[var(--jobs-hairline)]"
                 role="group"
                 aria-label="Quick company filters"
               >
-                {(
-                  [
-                    { id: 'all', label: 'All' },
-                    { id: 'surge', label: 'New this week' },
-                    { id: 'remote', label: 'Remote' },
-                    { id: 'large', label: '10+ open roles' },
-                  ] as const
-                ).map((chip) => (
+                {quickFilters.map((chip) => (
                   <button
                     key={chip.id}
                     type="button"
                     aria-pressed={quickSlice === chip.id}
                     onClick={() => setQuickSlice(chip.id)}
-                    className={`rounded-full border px-2.5 py-0.5 text-[length:var(--fs-2xs)] font-medium transition-colors ${
-                      quickSlice === chip.id
-                        ? 'border-[var(--jh-line)] bg-[var(--jobs-muted-fill)] text-ink'
-                        : 'border-[var(--jobs-hairline)] bg-panel text-ink3 hover:text-ink'
-                    }`}
+                    aria-description={
+                      String(chip.companies.length) +
+                      (chip.companies.length === 1
+                        ? ' company on this page'
+                        : ' companies on this page')
+                    }
+                    className="inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-2.5 py-2 text-[length:var(--fs-xs)] font-medium text-ink3 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-pressed:border-accent aria-pressed:text-ink"
                   >
                     {chip.label}
+                    <span
+                      aria-hidden
+                      className="rounded bg-[var(--jobs-muted-fill)] px-1.5 tabular-nums"
+                    >
+                      {formatCount(chip.companies.length)}
+                    </span>
                   </button>
                 ))}
               </div>
               {(() => {
-                const slicedCompanies = load.companies.filter((company) => {
-                  if (quickSlice === 'surge') return company.newRoles7d > 0;
-                  if (quickSlice === 'remote') return company.remoteShare > 0;
-                  if (quickSlice === 'large') return company.openRoles >= 10;
-                  return true;
-                });
                 if (slicedCompanies.length === 0) {
                   return (
                     <div

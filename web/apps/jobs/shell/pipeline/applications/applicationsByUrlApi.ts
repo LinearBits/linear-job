@@ -92,7 +92,7 @@ export async function upsertApplicationByUrl(
     },
   );
   if (result.ok && result.data?.application) {
-    notifyApplicationsChanged();
+    notifyApplicationsChanged([result.data.application.id]);
     return { ok: true, data: result.data.application, created: result.data.created !== false };
   }
   return {

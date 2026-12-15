@@ -18,6 +18,7 @@ import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import { JobsTopBar } from '@jobs/shell/studio/JobsTopBar';
 import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
+import { useUploadDeviceNotes } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { jobsPageTitle, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import '@jobs/shell/studio/studio.css';
 import { JobsPageFallback } from './JobsPageFallback';
@@ -76,6 +77,7 @@ export function JobsLayout() {
   );
   // Set the active account scope during render, before any page under it reads a preference.
   const accountScope = setJobsAccountScope(authScopeInput);
+  useUploadDeviceNotes();
   const density = useJobsDensity();
   const { prefs } = useJobsUiPrefs();
   const { pathname } = useLocation();

@@ -15,8 +15,17 @@ import {
   formatCompanySize,
   patchEmploymentTypes,
   selectedEmploymentTypes,
+  type JobSponsorship,
   type JobsFilterState,
 } from './jobsFilterConstants';
+import type { BoardEligibility } from '@jobs/lib/types/boardRankingTypes';
+import { eligibleOnlyActive } from './boardEligibilityState';
+
+const SPONSORSHIP_CHIP_LABELS: Record<Exclude<JobSponsorship, '' | 'any'>, string> = {
+  true: 'Sponsorship available',
+  false: 'No sponsorship',
+  not_false: "Hides won't-sponsor",
+};
 
 /** "Salary $120K–$200K", "Hourly $75–$110/hr", "Salary from €60K", "Salary · GBP". */
 function salaryFilterLabel(
@@ -50,8 +59,11 @@ export function ActiveFilterChips({
   omit,
   showClearAll = true,
   className,
+  eligibility,
 }: {
   filter: JobsFilterState;
+  /** The board's applied eligibility; its vault filter shows as a removable chip. */
+  eligibility?: BoardEligibility | null | undefined;
   onFilter: (next: JobsFilterState) => void;
   onClearAll: () => void;
   nearMeActive?: boolean;
@@ -197,11 +209,29 @@ export function ActiveFilterChips({
       label: filter.payUnit === 'hour' ? 'Hourly posted' : `Pay per ${filter.payUnit}`,
       clear: () => onFilter({ ...filter, payUnit: undefined }),
     });
-  if (filter.sponsorship)
+  if (eligibleOnlyActive(filter, eligibility))
+    chips.push({
+      key: 'eligible-only',
+      label: 'Eligible roles only',
+      clear: () => onFilter({ ...filter, eligibleOnly: false }),
+    });
+  if (filter.sponsorship && filter.sponsorship !== 'any')
     chips.push({
       key: 'sponsorship',
-      label: filter.sponsorship === 'true' ? 'Sponsorship available' : 'No sponsorship',
+      label: SPONSORSHIP_CHIP_LABELS[filter.sponsorship],
       clear: () => onFilter({ ...filter, sponsorship: '' }),
+    });
+  if (filter.excludeClearance)
+    chips.push({
+      key: 'exclude-clearance',
+      label: 'No clearance needed',
+      clear: () => onFilter({ ...filter, excludeClearance: undefined }),
+    });
+  if (filter.payTransparency === 'disclosed')
+    chips.push({
+      key: 'pay-transparency',
+      label: 'Pay posted',
+      clear: () => onFilter({ ...filter, payTransparency: '' }),
     });
   for (const benefit of filter.benefits) {
     chips.push({

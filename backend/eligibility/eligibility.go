@@ -8,6 +8,11 @@ type Result struct {
 	Reason   string `json:"reason"`
 }
 
+// UnverifiedReason explains a posting whose source can no longer be checked
+// (status "unverified"): its board or feed died or stopped answering, so
+// nothing can confirm the role is still open.
+const UnverifiedReason = "We can no longer confirm this posting with its source. Check that it is still open on the employer's site before applying."
+
 func EarliestKnownDate(postedAt *time.Time, firstSeenAt time.Time) time.Time {
 	if postedAt != nil && !postedAt.IsZero() && (firstSeenAt.IsZero() || postedAt.Before(firstSeenAt)) {
 		return *postedAt
@@ -16,6 +21,9 @@ func EarliestKnownDate(postedAt *time.Time, firstSeenAt time.Time) time.Time {
 }
 
 func Evaluate(status string, postedAt *time.Time, firstSeenAt, now time.Time) Result {
+	if status == "unverified" {
+		return Result{"unverified", false, UnverifiedReason}
+	}
 	if status != "active" {
 		return Result{"closed", false, "This posting has closed."}
 	}

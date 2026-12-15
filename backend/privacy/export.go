@@ -181,6 +181,11 @@ var exportQueries = []jobcontract.ExportQuery{
                 from linear_job.jobtrace_mutes where profile_id = $1 order by created_at desc`,
 	},
 	{
+		Key: "job_reports", Table: "linear_job.jobtrace_job_reports", Optional: true,
+		SQL: `select job_id::text, reason, details, created_at
+                from linear_job.jobtrace_job_reports where profile_id = $1 order by created_at desc`,
+	},
+	{
 		Key: "job_application_events", Table: "linear_job.jobtrace_application_events", Optional: true,
 		SQL: `select application_id::text, kind, from_status, to_status, note, due_at, completed_at, created_at
                 from linear_job.jobtrace_application_events where profile_id = $1 order by created_at desc`,
@@ -197,6 +202,11 @@ var exportQueries = []jobcontract.ExportQuery{
 		SQL: `select application_id::text, round_name, round_type, scheduled_at, interviewers,
                      questions_asked, notes, rating, outcome, created_at, updated_at
                 from linear_job.jobtrace_interview_prep_notes where profile_id = $1 order by created_at desc`,
+	},
+	{
+		Key: "job_device_notes", Table: "linear_job.jobtrace_device_notes", Optional: true,
+		SQL: `select kind, subject, body, created_at, updated_at
+                from linear_job.jobtrace_device_notes where profile_id = $1 order by kind, updated_at desc`,
 	},
 	{
 		Key: "job_company_watches", Table: "linear_job.jobtrace_company_watches", Optional: true,
@@ -243,18 +253,21 @@ var exportExempt = map[string]string{
 	"linear_job.jobtrace_imports":          "Import job rows; the imported applications are exported.",
 
 	// Jobs machinery rather than authored content.
-	"linear_job.jobtrace_autopilot_runs":         "Auto-apply run log; the applications it produced are exported.",
-	"linear_job.jobtrace_ai_apply_runs":          "AI Apply execution log; submitted applications are exported under job_applications.",
-	"linear_job.jobtrace_answer_requests":        "Questions employer forms asked that AI Apply could not answer; the answers the candidate gave are exported.",
-	"linear_job.jobtrace_rejection_hits":         "Links a declined job to the rejection pattern it taught; the patterns are exported as job_rejection_patterns.",
-	"linear_job.resume_ai_cache":                 "Cached AI output for a résumé exported under resumes; regenerable and expires after 14 days.",
-	"linear_job.jobtrace_email_apply_operations": "Delivery state of apply-by-email sends; the applications are exported.",
-	"linear_job.jobtrace_email_forward_outbox":   "Delivery queue for forwarded mail already received.",
-	"linear_job.jobtrace_extension_tokens":       "A browser-extension credential; exporting it would hand out a live secret.",
-	"linear_job.notification_email_outbox":       "Delivery log for mail already received.",
-	"linear_job.notification_preferences":        "Settings, carried by the settings block.",
-	"linear_job.employer_notifications":          "Delivered notifications, not authored content.",
-	"linear_job.employer_memberships":            "Membership of an employer organisation that is not this person's record.",
-	"linear_job.employer_company_claims":         "A claim against an employer organisation, adjudicated by an operator.",
-	"linear_job.employer_applicant_assignments":  "Employer pipeline routing; the employer's record.",
+	"linear_job.jobtrace_autopilot_runs":              "Auto-apply run log; the applications it produced are exported.",
+	"linear_job.jobtrace_ai_apply_runs":               "AI Apply execution log; submitted applications are exported under job_applications.",
+	"linear_job.jobtrace_answer_requests":             "Questions employer forms asked that AI Apply could not answer; the answers the candidate gave are exported.",
+	"linear_job.jobtrace_rejection_hits":              "Links a declined job to the rejection pattern it taught; the patterns are exported as job_rejection_patterns.",
+	"linear_job.resume_ai_cache":                      "Cached AI output for a résumé exported under resumes; regenerable and expires after 14 days.",
+	"linear_job.jobtrace_email_apply_operations":      "Delivery state of apply-by-email sends; the applications are exported.",
+	"linear_job.jobtrace_email_forward_outbox":        "Delivery queue for forwarded mail already received.",
+	"linear_job.jobtrace_extension_tokens":            "A browser-extension credential; exporting it would hand out a live secret.",
+	"linear_job.jobtrace_extension_pairing_codes":     "Hashes of short-lived codes that pair the browser extension; a credential, not content.",
+	"linear_job.jobtrace_ai_apply_screenshot_objects": "Storage keys of AI Apply screenshots, kept to purge them; the runs' applications are exported.",
+	"linear_job.jobtrace_fit_resume_activity":         "When a résumé was last used, to schedule fit scoring; the résumé is exported.",
+	"linear_job.notification_email_outbox":            "Delivery log for mail already received.",
+	"linear_job.notification_preferences":             "Settings, carried by the settings block.",
+	"linear_job.employer_notifications":               "Delivered notifications, not authored content.",
+	"linear_job.employer_memberships":                 "Membership of an employer organisation that is not this person's record.",
+	"linear_job.employer_company_claims":              "A claim against an employer organisation, adjudicated by an operator.",
+	"linear_job.employer_applicant_assignments":       "Employer pipeline routing; the employer's record.",
 }

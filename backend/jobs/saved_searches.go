@@ -87,9 +87,13 @@ func normalizeSavedFilter(raw json.RawMessage) (json.RawMessage, savedFilter, er
 	}
 	f.Sponsorship = strings.TrimSpace(f.Sponsorship)
 	switch f.Sponsorship {
-	case "true", "false":
+	// "any" turns the vault's sponsorship default off.
+	case "true", "false", sponsorshipNotFalse, sponsorshipAny:
 	default:
 		f.Sponsorship = ""
+	}
+	if f.PayTransparency != payTransparencyDisclosed {
+		f.PayTransparency = ""
 	}
 	switch f.GhostRisk {
 	case "fresh", "aging", "stale":
@@ -214,7 +218,7 @@ func (f savedFilter) toJobFilter(resumeID string, matchFloor, limit int) JobFilt
 		SalaryMin:          sMin,
 		SalaryMax:          sMax,
 		SalaryCurrency:     f.SalaryCurrency,
-		Sponsorship:        f.Sponsorship,
+		Sponsorship:        sponsorshipValue(f.Sponsorship),
 		Benefits:           f.Benefits,
 		Industry:           f.Industry,
 		CompanySize:        f.CompanySize,
@@ -236,6 +240,11 @@ func (f savedFilter) toJobFilter(resumeID string, matchFloor, limit int) JobFilt
 		Limit:              int32(limit),
 		Offset:             0,
 	}
+	// Alerts, feeds and previews only ever list postings that can still be
+	// applied to.
+	jf.ApplyableOnly = true
+	jf.ExcludeClearance = f.ExcludeClearance != nil && *f.ExcludeClearance
+	jf.PayDisclosed = f.PayTransparency == payTransparencyDisclosed
 	if resumeID != "" && matchFloor > 0 {
 		jf.MatchFloor = int32(matchFloor)
 	}
@@ -639,7 +648,7 @@ func (h *Handler) handlePreviewSavedSearch(w http.ResponseWriter, r *http.Reques
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid stored filter")
 		return
 	}
-	jf := filter.toJobFilter(ss.ResumeID, ss.MatchFloor, savedSearchPreviewCap)
+	jf := h.savedSearchJobFilter(r.Context(), ss.ProfileID, filter, ss.ResumeID, ss.MatchFloor, savedSearchPreviewCap)
 	jf.MutedBy = p.ID
 	jf.CountOnly = true
 	page, err := h.repo.ListJobs(r.Context(), jf)

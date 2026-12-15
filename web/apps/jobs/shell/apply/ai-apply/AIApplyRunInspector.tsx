@@ -39,6 +39,7 @@ import {
   type SiteAccount,
 } from './aiApplyApi';
 import {
+  ANSWER_CATEGORIES,
   APPLY_STAGES,
   STEP_COPY,
   applyHost,
@@ -52,6 +53,7 @@ import {
   NO_AI_DRAFT,
   queuedRunDetail,
   runProgress,
+  runRootCause,
   siteAccountStatusLabel,
   stepTime,
   timeAgo,
@@ -61,28 +63,11 @@ import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { AIApplySecretValue } from './AIApplySecretValue';
 import { AIApplyRunApplication } from './AIApplyRunApplication';
 import { runStatusWord } from './AIApplyRunRow';
-
-const ANSWER_CATEGORIES: { id: AnswerCategory; label: string }[] = [
-  { id: 'general', label: 'General' },
-  { id: 'work_auth', label: 'Work authorization' },
-  { id: 'compensation', label: 'Compensation' },
-  { id: 'relocation', label: 'Relocation' },
-  { id: 'motivation', label: 'Motivation' },
-  { id: 'eeo', label: 'EEO' },
-];
+import { AIApplyAnswerApproval } from './AIApplyAnswerApproval';
+import { AIApplyRunScreenshots } from './AIApplyRunScreenshots';
+import { awaitingAnswerApproval } from './aiApplyReviewApi';
 
 const BLOCK = 'flex flex-col gap-2 border-t border-[var(--jobs-hairline)] pt-3';
-
-/** What stopped a run, in a few words, with a rough fix time. */
-function rootCause(run: AIApplyRun): { label: string; fix: string } {
-  const question = extractUnknownFieldQuestion(run.reason);
-  if (question) return { label: 'Custom screening question', fix: '~30 sec' };
-  if (isAccountBlocker(run.reason)) return { label: 'Employer site credentials', fix: '~1 min' };
-  if (run.reason === 'verification') return { label: 'Email verification code', fix: '~30 sec' };
-  if (run.reason === 'captcha') return { label: 'Human verification / CAPTCHA', fix: '~1 min' };
-  if (needsReviewBeforeRetry(run)) return { label: 'Submission state review', fix: '~2 min' };
-  return { label: 'Portal timeout / selector drift', fix: '~2 min' };
-}
 
 export interface AIApplyRunInspectorProps {
   run: AIApplyRun | null;
@@ -102,6 +87,8 @@ export interface AIApplyRunInspectorProps {
   onViewProof?: (run: AIApplyRun) => void;
   /** Allows standard privacy notices for every run and puts this one back in the queue. */
   onAllowConsents?: (run: AIApplyRun) => void;
+  /** A run held for review was approved and is back in the queue (wake the runner). */
+  onRunApproved?: ((run: AIApplyRun) => void) | undefined;
   /** Off inside a sheet whose own header already names the run. */
   showTitle?: boolean;
 }
@@ -118,6 +105,7 @@ export function AIApplyRunInspector({
   onAnswerSaved,
   onViewProof,
   onAllowConsents,
+  onRunApproved,
   showTitle = true,
 }: AIApplyRunInspectorProps) {
   const [confirmNotSubmitted, setConfirmNotSubmitted] = useState(false);
@@ -170,14 +158,14 @@ export function AIApplyRunInspector({
   const externalUrl = safeExternalUrl(run.applyUrl);
   const reviewRequired = needsReviewBeforeRetry(run);
   // The server requeues only an application still waiting to be sent.
-  const canRetry = canRetryRun(run);
+  const canRetry = canRetryRun(run) && !awaitingAnswerApproval(run);
   const unknownQuestion = extractUnknownFieldQuestion(run.reason);
   const answerRetryOffered =
     Boolean(unknownQuestion) && run.channel === 'browser' && !reviewRequired && canRetry;
   const accountBlocker = isAccountBlocker(run.reason);
   const siteAccount = accountBlocker ? matchingSiteAccount(run, accounts) : null;
   const guidance = blockerGuidance(run);
-  const cause = rootCause(run);
+  const cause = runRootCause(run);
   const pending = busy !== null || savingAnswer || savingPassword;
   const totalAttempts = run.totalAttempts ?? run.attempts;
   const blocked = run.status === 'needs_user' || run.status === 'failed';
@@ -452,6 +440,14 @@ export function AIApplyRunInspector({
           ) : null}
         </div>
       ) : null}
+
+      <AIApplyAnswerApproval
+        key={`${run.id}:${run.updatedAt}`}
+        run={run}
+        disabled={pending}
+        onReload={onAccountsChanged}
+        onApproved={onRunApproved}
+      />
 
       {blocked && unknownQuestion ? (
         <div className={BLOCK}>
@@ -746,6 +742,8 @@ export function AIApplyRunInspector({
           </button>
         </div>
       ) : null}
+
+      <AIApplyRunScreenshots shots={run.proofScreenshots} />
 
       {run.status !== 'queued' ? (
         <AIApplyRunApplication

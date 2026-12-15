@@ -172,6 +172,7 @@ func FetchBuiltIn(ctx context.Context, limit int) ([]CompanyJob, error) {
 				Location:       expandLocationCountryCodes(r.Location),
 				Remote:         r.Remote || inferRemote(r.Location),
 				ApplyURL:       applyURL,
+				PostingURL:     strings.TrimSpace(r.URL),
 				Description:    htmlToText(r.Description),
 				PostedAt:       parseFeedTime(r.PublishedAt),
 				SalaryMin:      int(math.Round(r.SalaryMin)),

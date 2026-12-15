@@ -364,7 +364,7 @@ func (r *Repository) SearchEmailMessagesInFolder(ctx context.Context, profileID,
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select m.id, m.thread_id::text, m.direction, m.provider_id, m.from_address, m.to_addresses,
-  m.subject, m.body_text, m.body_html, m.label, m.read_at, m.received_at
+  m.subject, m.body_text, m.body_html, m.label, m.read_at, m.received_at, m.sender_verified
 from linear_job.jobtrace_email_messages m
 join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
 where m.profile_id = $1
@@ -382,7 +382,7 @@ limit $4 offset $5`, pid, likeEscaper.Replace(strings.TrimSpace(q)), strings.Tri
 	for rows.Next() {
 		var m EmailMessage
 		if err := rows.Scan(&m.ID, &m.ThreadID, &m.Direction, &m.ProviderID, &m.FromAddress, &m.ToAddresses,
-			&m.Subject, &m.BodyText, &m.BodyHTML, &m.Label, &m.ReadAt, &m.ReceivedAt); err != nil {
+			&m.Subject, &m.BodyText, &m.BodyHTML, &m.Label, &m.ReadAt, &m.ReceivedAt, &m.SenderVerified); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

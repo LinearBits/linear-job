@@ -53,8 +53,8 @@ var atsVerificationDomains = map[string][]string{
 	"icims":           {"icims.com"},
 	"smartrecruiters": {"smartrecruiters.com"},
 	"workable":        {"workable.com", "workablemail.com"},
-	"taleo":           {"taleo.net", "oraclecloud.com", "oracle.com"},
-	"oraclehcm":       {"oraclecloud.com", "oracle.com"},
+	"taleo":           {"taleo.net", "oracle.com"},
+	"oraclehcm":       {"oracle.com"},
 	"successfactors":  {"successfactors.com", "successfactors.eu", "sap.com", "sapsf.com", "sapsf.eu"},
 	"bamboohr":        {"bamboohr.com"},
 	"jobvite":         {"jobvite.com"},
@@ -105,7 +105,9 @@ func registrableDomain(host string) string {
 	return last2
 }
 
-func emailSenderDomain(from string) string {
+// emailSenderHost is the From address's lowercased domain, or "" when the
+// address is malformed.
+func emailSenderHost(from string) string {
 	from = strings.TrimSpace(from)
 	if from == "" {
 		return ""
@@ -118,16 +120,11 @@ func emailSenderDomain(from string) string {
 	if !ok || strings.ContainsAny(domain, " \t<>\"'(),;:[]\\@") {
 		return ""
 	}
-	return registrableDomain(domain)
+	return strings.ToLower(strings.TrimSuffix(domain, "."))
 }
 
-// consumerMailDomains are mailbox providers anyone can send from. A job
-// clipped from webmail must not put them on a verification allowlist.
-var consumerMailDomains = map[string]bool{
-	"gmail.com": true, "googlemail.com": true, "yahoo.com": true, "outlook.com": true,
-	"hotmail.com": true, "live.com": true, "msn.com": true, "icloud.com": true,
-	"me.com": true, "aol.com": true, "proton.me": true, "protonmail.com": true,
-	"gmx.com": true, "gmx.de": true, "mail.com": true, "yandex.com": true, "yandex.ru": true,
+func emailSenderDomain(from string) string {
+	return registrableDomain(emailSenderHost(from))
 }
 
 // verificationSite is one site the candidate applies through: an AI Apply
@@ -136,19 +133,21 @@ type verificationSite struct {
 	applyURL, siteKey, atsProvider string
 }
 
-// verificationDomains is the registrable domains mail about sites may come
-// from: each site's host, its SiteKey target and its ATS provider's mail
-// domains.
+// verificationDomains is the origins (see verificationOrigin) mail about
+// sites may come from: each site's host, its SiteKey target and its ATS
+// provider's mail domains. A shared multi-tenant domain is never one.
 func verificationDomains(sites ...verificationSite) map[string]bool {
 	allowed := map[string]bool{}
 	addHost := func(host string) {
-		if d := registrableDomain(host); d != "" && !consumerMailDomains[d] {
-			allowed[d] = true
+		if o := verificationOrigin(host); o != "" {
+			allowed[o] = true
 		}
 	}
 	addProvider := func(provider string) {
 		for _, d := range atsVerificationDomains[strings.ToLower(strings.TrimSpace(provider))] {
-			allowed[d] = true
+			if _, shared := sharedTenantDomains[d]; !shared && !aiApplyJobBoardHost(d) {
+				allowed[d] = true
+			}
 		}
 	}
 	for _, site := range sites {
@@ -171,20 +170,20 @@ func verificationDomains(sites ...verificationSite) map[string]bool {
 	return allowed
 }
 
-// verifiedVerificationSender is the sender's registrable domain, and whether
-// it is on allowed.
+// verifiedVerificationSender is the sender's verification origin, and
+// whether it is on allowed.
 func verifiedVerificationSender(from string, allowed map[string]bool) (string, bool) {
-	domain := emailSenderDomain(from)
-	return domain, domain != "" && allowed[domain]
+	origin := verificationOrigin(emailSenderHost(from))
+	return origin, origin != "" && allowed[origin]
 }
 
-// verificationLinkDomain is an https link's registrable domain, or "".
-func verificationLinkDomain(candidate string) string {
+// verificationLinkOrigin is an https link's verification origin, or "".
+func verificationLinkOrigin(candidate string) string {
 	u, err := url.Parse(candidate)
 	if err != nil || !strings.EqualFold(u.Scheme, "https") {
 		return ""
 	}
-	return registrableDomain(u.Hostname())
+	return verificationOrigin(u.Hostname())
 }
 
 func sameATSMailDomains(a, b string) bool {
@@ -198,9 +197,11 @@ func sameATSMailDomains(a, b string) bool {
 
 // extractVerificationForRun correlates a verification email against run's
 // ApplyURL / SiteKey / ATSProvider so unrelated or attacker-sent emails cannot
-// hijack verification codes or links for an active AI Apply run.
+// hijack verification codes or links for an active AI Apply run. Only mail
+// whose sender the receiving server authenticated counts: a From on an
+// allowed domain is otherwise anyone's to write.
 func extractVerificationForRun(m inboundApplyMail, run *AIApplyRun) (code, link string) {
-	if run == nil {
+	if run == nil || !m.SenderVerified {
 		return "", ""
 	}
 	allowed := verificationDomains(verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})
@@ -208,24 +209,24 @@ func extractVerificationForRun(m inboundApplyMail, run *AIApplyRun) (code, link 
 		return "", ""
 	}
 	return extractVerificationFiltered(m, func(candidate string) bool {
-		d := verificationLinkDomain(candidate)
-		return d != "" && allowed[d]
+		o := verificationLinkOrigin(candidate)
+		return o != "" && allowed[o]
 	})
 }
 
 // extractInboxVerification reads a verification mail for the companion's
-// inbox summary. A sender on allowed is verified, and its link must be https
-// on the sender's registrable domain or on an allowed domain of the sender's
-// own ATS. Any other sender yields its code only.
+// inbox summary. An authenticated sender on allowed is verified, and its link
+// must be https on the sender's own origin or on an allowed domain of the
+// sender's own ATS. Any other sender yields its code only.
 func extractInboxVerification(m inboundApplyMail, allowed map[string]bool) (code, link string, senderVerified bool) {
 	sender, verified := verifiedVerificationSender(m.From, allowed)
-	if !verified {
+	if !verified || !m.SenderVerified {
 		code, _ = extractVerificationFiltered(m, func(string) bool { return false })
 		return code, "", false
 	}
 	code, link = extractVerificationFiltered(m, func(candidate string) bool {
-		d := verificationLinkDomain(candidate)
-		return d != "" && (d == sender || (allowed[d] && sameATSMailDomains(sender, d)))
+		o := verificationLinkOrigin(candidate)
+		return o != "" && (o == sender || (allowed[o] && sameATSMailDomains(sender, o)))
 	})
 	return code, link, true
 }

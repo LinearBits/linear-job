@@ -83,6 +83,7 @@ import { ApplicationLinkList, NotesReader } from './ApplicationNotesView';
 import { GlanceGrid, StageTrack, type GlanceItem } from './ApplicationOverview';
 import { downloadTrackerCsv } from './trackerCsv';
 import { TentativeApplicationReview } from './TentativeApplicationReview';
+import { useWithdrawByEmail } from './WithdrawByEmail';
 import { ApplicationTimeline } from './ApplicationTimeline';
 import { CredentialPicker, credentialNoteLine } from './CredentialPicker';
 import { parseApplicationNotes, type NoteFactKey } from './applicationNotes';
@@ -95,6 +96,7 @@ import {
   SECTION_TAB_LABELS,
 } from './applicationDetailParts';
 import { applicationCompany, applicationPlace, applicationTitle } from './applicationText';
+import { PostingNoticeTag } from './PostingNoticeTag';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { isPlainKey, openModalCount } from './trackerKeys';
 import { isTypingTarget } from '@jobs/lib/dom/typingTarget';
@@ -645,15 +647,7 @@ export function ApplicationDetail({
         </>
       ) : null}
       {app.status === 'applied' && channelText ? <> via {channelText}</> : null}
-      {app.job?.status === 'gone' ? (
-        <span
-          className="jobs-tag ml-2 align-middle"
-          data-hue="amber"
-          title="The employer's posting is no longer listed. Your application stage is unchanged."
-        >
-          Posting closed
-        </span>
-      ) : null}
+      <PostingNoticeTag app={app} className="jobs-tag ml-2 align-middle" hue="amber" />
     </>
   );
 
@@ -664,6 +658,7 @@ export function ApplicationDetail({
     app.job &&
     (app.status === 'applied' || app.status === 'interviewing');
   const companionReady = Boolean(sourceUrl && companionCanOpenJob(companion.state, sourceUrl));
+  const withdrawal = useWithdrawByEmail(app, signedIn && canWrite, onReviewed);
 
   const detailActions = (
     <>
@@ -979,6 +974,7 @@ export function ApplicationDetail({
                     close={close}
                     onClick={() => downloadTrackerCsv([app])}
                   />
+                  {withdrawal.menuItem(close)}
                   {canWrite ? (
                     <MenuItem
                       icon={Trash2}
@@ -1211,6 +1207,7 @@ export function ApplicationDetail({
 
   const dialogs = (
     <>
+      {withdrawal.dialog}
       {composing ? (
         <Suspense fallback={null}>
           <TemplateComposerDialog

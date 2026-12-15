@@ -11,6 +11,25 @@ export function applicationCompany(app: Application): string {
   return app.job?.companyName?.trim() || app.jobCompany?.trim() || 'Unknown company';
 }
 
+/** The catalog posting can no longer be applied to: closed, or its source can't confirm it. */
+export function postingNotice(app: Application): { label: string; title: string } | null {
+  const status = app.job?.status;
+  if (status === 'gone') {
+    return {
+      label: 'Posting closed',
+      title: "The employer's posting is no longer listed. Your application stage is unchanged.",
+    };
+  }
+  if (status === 'unverified') {
+    return {
+      label: 'Unverified posting',
+      title:
+        'Its source can no longer confirm this posting is open, so it can’t be applied to. Your application stage is unchanged.',
+    };
+  }
+  return null;
+}
+
 const STAGE_EVENT_VERB: Record<Application['status'], string> = {
   tentative: 'Tentative · review',
   no_response: 'Closed · no response',

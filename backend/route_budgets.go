@@ -28,6 +28,7 @@ func (h *Hub) RouteBudgets() httproute.Budgets {
 	return httproute.Budgets{
 		{Method: http.MethodGet, Path: "/api/jobs/notifications/stream", Timeout: streamTimeout, Stream: true},
 		{Method: http.MethodGet, Path: "/api/employer/notifications/stream", Timeout: streamTimeout, Stream: true},
+		{Method: http.MethodGet, Path: "/api/jobs/events", Timeout: streamTimeout, Stream: true},
 		{Path: "/api/jobs/", Timeout: routeTimeout},
 		{Path: "/api/resumes", Timeout: routeTimeout},
 		{Path: "/api/resumes/", Timeout: routeTimeout},

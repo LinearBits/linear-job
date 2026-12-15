@@ -4,11 +4,16 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
+
+// aiApplyInFlightCheckDays is how far back a claim looks for another run of
+// the same role in flight when the reapply cooldown is off.
+const aiApplyInFlightCheckDays = 1
 
 type aiApplyLateSubmitStore interface {
 	SubmitLateRunnerAIApplyRun(ctx context.Context, profileID, id, runnerID, confirmation string) (*AIApplyRun, bool, error)
@@ -102,20 +107,25 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 // claimDuplicateReason re-runs the reapply check when a runner claims a run,
 // so two saved copies of one role cannot both be submitted: it compares the
 // application with ones sent since the run was created and with other runs
-// that are running or may have submitted. It returns the reason to cancel
-// the run with, or "" to go ahead; a failed check returns
+// that started before it and are running, or may have submitted. A reapply
+// cooldown of 0 turns off only the first comparison. It returns the reason
+// to cancel the run with, or "" to go ahead; a failed check returns
 // aiApplyDuplicateCheckFailed and the error.
 func (h *Handler) claimDuplicateReason(ctx context.Context, profileID string, cooldownDays int, run *AIApplyRun, app *Application) (string, error) {
 	store, ok := h.repo.(aiApplyClaimPriorStore)
-	if !ok || cooldownDays <= 0 || app == nil {
+	if !ok || app == nil {
 		return "", nil
 	}
+	window := max(cooldownDays, aiApplyInFlightCheckDays)
 	now := time.Now().UTC()
-	priors, err := store.ListAIApplyClaimPriors(ctx, profileID, run.ID, now.Add(-time.Duration(cooldownDays)*24*time.Hour))
+	priors, err := store.ListAIApplyClaimPriors(ctx, profileID, run.ID, now.Add(-time.Duration(window)*24*time.Hour))
 	if err != nil {
 		return aiApplyDuplicateCheckFailed, err
 	}
-	conflict := detectReapplyConflict(applicationReapplyTarget(app), priors, cooldownDays, now)
+	if cooldownDays <= 0 {
+		priors = slices.DeleteFunc(priors, func(p priorSubmittedRow) bool { return p.Status != aiApplyClaimPriorInProgress })
+	}
+	conflict := detectReapplyConflict(applicationReapplyTarget(app), priors, window, now)
 	switch {
 	case conflict == nil:
 		return "", nil

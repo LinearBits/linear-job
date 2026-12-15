@@ -143,8 +143,9 @@ func educationDateLine(line string) bool {
 	if !dateRangeRe.MatchString(line) {
 		return false
 	}
-	_, ok := dateLineRest(line)
-	return ok
+	// "MSc Informatica | 2015 – 2017" is a degree line with its dates.
+	rest, ok := dateLineRest(line)
+	return ok && !degreeRe.MatchString(rest)
 }
 
 // splitEducationBlocks splits the section into entries. Blank lines separate

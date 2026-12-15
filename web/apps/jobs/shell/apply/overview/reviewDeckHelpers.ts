@@ -71,6 +71,8 @@ export function reviewSkipText(reason: string, country?: string): string {
       return 'The employer does not sponsor visas, and you said you need sponsorship.';
     case 'clearance-required':
       return 'It needs a security clearance you said you do not hold.';
+    case 'citizenship-required':
+      return 'It is open only to citizens or permanent residents of a country your profile says you are neither.';
     case 'eligibility-unchecked':
       return 'Your work eligibility for it could not be checked just now.';
     default:

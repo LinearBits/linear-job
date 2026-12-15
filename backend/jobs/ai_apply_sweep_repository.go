@@ -42,6 +42,10 @@ const releaseAllExpiredRunsSQL = `with swept as (` + releaseExpiredRunsUpdateSQL
 returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason
 ) ` + sweptRunSelect
 
+const releaseProfileExpiredRunsSQL = `with swept as (` + releaseExpiredRunsSQL + `
+returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason
+) ` + sweptRunSelect
+
 // expireWaitingRunsSQL fails browser runs that waited on the candidate past
 // aiApplyNeedsUserExpiryDays. A run that may have submitted stays needs_user,
 // visible to the candidate, and simply stops holding a credit
@@ -75,6 +79,16 @@ func scanSweptRuns(rows pgx.Rows, err error) ([]aiApplySweptRun, error) {
 // way ReleaseExpiredAIApplyRuns does for one, and returns the runs it moved.
 func (r *Repository) ReleaseAllExpiredAIApplyRuns(ctx context.Context) ([]aiApplySweptRun, error) {
 	return scanSweptRuns(r.db.Pool().Query(ctx, releaseAllExpiredRunsSQL))
+}
+
+// ReleaseProfileExpiredAIApplyRuns is ReleaseExpiredAIApplyRuns returning the
+// runs it moved, so the candidate hears about them whichever path got there.
+func (r *Repository) ReleaseProfileExpiredAIApplyRuns(ctx context.Context, profileID string) ([]aiApplySweptRun, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	return scanSweptRuns(r.db.Pool().Query(ctx, releaseProfileExpiredRunsSQL, pid))
 }
 
 // ExpireWaitingAIApplyRuns fails needs_user runs that waited too long and
@@ -123,8 +137,10 @@ where r.profile_id = $1 and r.id = $2 and r.status = 'running' and r.channel = '
 // ListAIApplyClaimPriors lists what a claim of runID is checked against for
 // a duplicate: applications sent since the run was created (earlier ones were
 // checked, or knowingly overridden, when it was queued) and since `since`,
-// plus other applications whose AI Apply run is running or may have
-// submitted. In-flight rows carry status "in_progress".
+// plus other applications whose AI Apply run may have submitted, or is
+// running and started before this one (by id when both started together), so
+// of two runs claimed at once only the later one stands down. In-flight rows
+// carry status "in_progress".
 func (r *Repository) ListAIApplyClaimPriors(ctx context.Context, profileID, runID string, since time.Time) ([]priorSubmittedRow, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -136,7 +152,8 @@ func (r *Repository) ListAIApplyClaimPriors(ctx context.Context, profileID, runI
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 with me as (
-  select application_id, created_at from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and id = $2
+  select id, application_id, created_at, coalesce(started_at, now()) as started_at
+    from linear_job.jobtrace_ai_apply_runs where profile_id = $1 and id = $2
 )
 (select a.id::text, coalesce(a.job_id::text, ''),
   coalesce(nullif(a.canonical_url, ''), nullif(j.canonical_apply_url, ''), ''),
@@ -162,7 +179,8 @@ join linear_job.jobtrace_applications a on a.id = r.application_id and a.profile
 left join linear_job.jobtrace_jobs j on j.id = a.job_id
 left join linear_job.jobtrace_companies c on c.id = j.company_id
 where r.updated_at >= $3::timestamptz
-  and ((r.status = 'running' and r.lease_expires_at > now())
+  and ((r.status = 'running' and r.lease_expires_at > now()
+      and (coalesce(r.started_at, now()), r.id) < (me.started_at, me.id))
     or (`+aiApplyUnsettledSubmitSQL+`))
 limit 500)`, pid, rid, since)
 	if err != nil {

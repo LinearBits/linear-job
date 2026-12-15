@@ -45,6 +45,8 @@ type DailyBattlePlan struct {
 	WeeklyGoal        int                `json:"weeklyGoal"`
 	AppliedThisWeek   int                `json:"appliedThisWeek"`
 	AppliedToday      int                `json:"appliedToday"`
+	Streak            int                `json:"streak"`
+	Timezone          string             `json:"timezone"`
 	FollowUpsDueCount int                `json:"followUpsDueCount"`
 	NeedsContactCount int                `json:"needsContactCount"`
 	StaleSavedCount   int                `json:"staleSavedCount"`
@@ -107,6 +109,10 @@ type dailyPlanStats struct {
 	NeedsContactCount int
 	StaleSavedCount   int
 	UpcomingInterview int
+	// AppliedDays are the distinct local dates with an application marked
+	// applied, newest first.
+	AppliedDays []time.Time
+	Streak      int
 }
 
 func (r *Repository) queryDailyPlanStats(ctx context.Context, profileID, tz string) (dailyPlanStats, error) {
@@ -137,12 +143,43 @@ select
       and (a.snoozed_until is null or a.snoozed_until <= now())
   )::int,
   (select count(*)::int from linear_job.jobtrace_interview_events ie
-   where ie.profile_id = $1 and ie.status = 'scheduled' and ie.starts_at >= now() and ie.starts_at <= now() + interval '7 days')
+   where ie.profile_id = $1 and ie.status = 'scheduled' and ie.starts_at >= now() and ie.starts_at <= now() + interval '7 days'),
+  (select coalesce(array_agg(d.day order by d.day desc), '{}'::date[])
+   from (
+     select distinct (coalesce(x.applied_at, x.created_at) at time zone $2)::date as day
+     from linear_job.jobtrace_applications x
+     where x.profile_id = $1
+       and x.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response')
+       and coalesce(x.applied_at, x.created_at) >= now() - interval '400 days'
+   ) d)
 from linear_job.jobtrace_applications a
 where a.profile_id = $1`, pid, tz).Scan(
-		&st.AppliedThisWeek, &st.AppliedToday, &st.NeedsContactCount, &st.StaleSavedCount, &st.UpcomingInterview,
+		&st.AppliedThisWeek, &st.AppliedToday, &st.NeedsContactCount, &st.StaleSavedCount, &st.UpcomingInterview, &st.AppliedDays,
 	)
 	return st, err
+}
+
+// applyStreak counts consecutive local days with an application marked
+// applied, ending today or yesterday in loc. days are distinct calendar dates,
+// newest first.
+func applyStreak(days []time.Time, now time.Time, loc *time.Location) int {
+	y, m, d := now.In(loc).Date()
+	want := time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+	streak := 0
+	for _, day := range days {
+		day = time.Date(day.Year(), day.Month(), day.Day(), 0, 0, 0, 0, time.UTC)
+		switch {
+		case day.After(want):
+		case day.Equal(want):
+			streak++
+			want = want.AddDate(0, 0, -1)
+		case streak == 0 && day.Equal(want.AddDate(0, 0, -1)):
+			streak, want = 1, day.AddDate(0, 0, -1)
+		default:
+			return streak
+		}
+	}
+	return streak
 }
 
 func linkedInHiringPostsSearchURL(skills []string, targetTitle string) string {
@@ -337,6 +374,8 @@ func buildDailyBattlePlan(
 		WeeklyGoal:        weeklyGoal,
 		AppliedThisWeek:   stats.AppliedThisWeek,
 		AppliedToday:      stats.AppliedToday,
+		Streak:            stats.Streak,
+		Timezone:          "UTC",
 		FollowUpsDueCount: followUpsCount,
 		NeedsContactCount: stats.NeedsContactCount,
 		StaleSavedCount:   stats.StaleSavedCount,
@@ -378,6 +417,11 @@ func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, displ
 			stats = loaded
 		}
 	}
+	loc, lerr := time.LoadLocation(tz)
+	if lerr != nil {
+		loc, tz = time.UTC, "UTC"
+	}
+	stats.Streak = applyStreak(stats.AppliedDays, now, loc)
 	followUpsCount := 0
 	if items, ferr := h.buildFollowUpQueueForProfile(ctx, profileID, displayName); ferr == nil {
 		followUpsCount = len(items)
@@ -389,7 +433,9 @@ func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, displ
 			topSkills = parsed.TopSkills[:limit]
 		}
 	}
-	return buildDailyBattlePlan(stats, followUpsCount, prefs, topSkills, now), nil
+	plan := buildDailyBattlePlan(stats, followUpsCount, prefs, topSkills, now)
+	plan.Timezone = tz
+	return plan, nil
 }
 
 func (h *Handler) handleDailyBattlePlan(w http.ResponseWriter, r *http.Request) {

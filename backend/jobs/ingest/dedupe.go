@@ -8,6 +8,7 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -154,54 +155,36 @@ func BuildDedupeFingerprint(companyKey, title, location string, remote bool) str
 	return cKey + "|" + tClean + "|" + bucket
 }
 
-var (
-	sponsorYesRe      = regexp.MustCompile(`(?i)\b(?:visa sponsorship (?:is )?available|will sponsor|sponsorship provided|h-?1b sponsorship|o-?1 sponsorship|sponsorship offered)\b`)
-	sponsorNoRe       = regexp.MustCompile(`(?i)\b(?:unable to sponsor|cannot sponsor|no (?:visa )?sponsorship|without (?:visa )?sponsorship|will not sponsor|must be authorized to work [^.;]{0,40}without sponsorship)\b`)
-	clearanceRe       = regexp.MustCompile(`(?i)\b(?:ts/sci|top\s+secret(?:\s+clearance)?|(?:security|secret|active)\s+clearance|itar)\b`)
-	citizenshipRe     = regexp.MustCompile(`(?i)\b(?:u\.?s\.?\s+citizen(?:ship|s)?|citizenship\s+(?:is\s+)?required|must\s+be\s+a\s+citizen)\b`)
-	restrictionPrefix = regexp.MustCompile(`(?i)\b(?:no|optional|without|(?:do|does|did|will)\s+not\s+(?:require|need))\s+(?:(?:a|an|any|current|active)\s+)*$`)
-	restrictionSuffix = regexp.MustCompile(`(?i)^\s+(?:(?:is|are|will\s+be)\s+)?(?:not\s+(?:required|needed|necessary|mandatory)|unnecessary|optional|preferred)\b`)
-	relocationOfferRe = regexp.MustCompile(`(?i)\b(?:relocation (?:assistance|package|provided|available|included))\b`)
-)
-
 // WorkAuthorizationRestrictions reports clearance and citizenship requirements from posting text.
 func WorkAuthorizationRestrictions(text string) (clearance, citizenship bool) {
-	return hasRestriction(text, clearanceRe), hasRestriction(text, citizenshipRe)
-}
-
-func hasRestriction(text string, pattern *regexp.Regexp) bool {
-	for _, match := range pattern.FindAllStringIndex(text, -1) {
-		if !restrictionPrefix.MatchString(text[:match[0]]) && !restrictionSuffix.MatchString(text[match[1]:]) {
-			return true
-		}
-	}
-	return false
+	return policyrules.Restrictions(text)
 }
 
 // ExtractSponsorshipDetails derives explicit visa/work-auth signals from
-// posting text combined with any feed-provided Sponsorship boolean.
+// posting text combined with any feed-provided Sponsorship boolean, using the
+// shared policy rules (US, UK, Australian and Canadian wording).
 func ExtractSponsorshipDetails(title, description string, explicit *bool) (pgtype.Bool, string) {
-	blob := title + "\n" + description
-	clearance, citizenship := WorkAuthorizationRestrictions(blob)
+	policy := policyrules.Classify(title + "\n" + description)
+	restricted := policy.Clearance || policy.Citizenship
 	switch {
-	case sponsorNoRe.MatchString(blob):
-		if clearance || citizenship {
+	case policy.SponsorshipNo:
+		if restricted {
 			return pgtype.Bool{Bool: false, Valid: true}, "no_sponsorship_clearance"
 		}
 		return pgtype.Bool{Bool: false, Valid: true}, "no_sponsorship"
-	case clearance || citizenship:
+	case restricted:
 		return pgtype.Bool{Bool: false, Valid: true}, "clearance_or_citizenship"
-	case sponsorYesRe.MatchString(blob):
+	case policy.SponsorshipYes:
 		return pgtype.Bool{Bool: true, Valid: true}, "visa_sponsorship_available"
 	case explicit != nil:
 		if *explicit {
-			if relocationOfferRe.MatchString(blob) {
+			if policy.RelocationOffered {
 				return pgtype.Bool{Bool: true, Valid: true}, "visa_sponsorship_and_relocation"
 			}
 			return pgtype.Bool{Bool: true, Valid: true}, "visa_sponsorship_available"
 		}
 		return pgtype.Bool{Bool: false, Valid: true}, "no_sponsorship"
-	case relocationOfferRe.MatchString(blob):
+	case policy.RelocationOffered:
 		return pgtype.Bool{}, "relocation_offered"
 	default:
 		return pgtype.Bool{}, ""
@@ -448,6 +431,9 @@ func mergeJobPair(ctx context.Context, q *postgres.Queries, jobID pgtype.UUID, j
 	}); err != nil {
 		return jobID, false, err
 	}
+	if err := q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: winner, OldID: loser}); err != nil {
+		return jobID, false, err
+	}
 	return winner, childMerged, nil
 }
 
@@ -484,8 +470,11 @@ func promoteReplacementCanonicalOnGone(ctx context.Context, q *postgres.Queries,
 	}); err != nil {
 		return err
 	}
-	return q.MergeJobRichFieldsToCanonical(ctx, postgres.MergeJobRichFieldsToCanonicalParams{
+	if err := q.MergeJobRichFieldsToCanonical(ctx, postgres.MergeJobRichFieldsToCanonicalParams{
 		WinnerID: repUUID,
 		SourceID: goneID,
-	})
+	}); err != nil {
+		return err
+	}
+	return q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: repUUID, OldID: goneID})
 }

@@ -19,18 +19,23 @@ func (h *Handler) listApplyCandidates(ctx context.Context, resumeID, profileID, 
 	}
 	seen := make(map[string]bool)
 	matched := make([]JobSummary, 0, maxReviewCandidateScan)
+	// The vault's sponsorship and clearance rules filter the scan itself, so
+	// ineligible roles never take candidate slots.
+	eligibility := h.viewerEligibility(ctx, profileID)
 	for _, sortOrder := range []string{"match", "fresh"} {
 		maxScan := maxReviewCandidateScan
 		if sortOrder == "match" {
 			maxScan = reviewCandidatePoolSize
 		}
 		for offset := 0; offset < maxScan; offset += reviewCandidatePoolSize {
-			page, err := h.repo.ListJobs(ctx, JobFilter{
+			filter := JobFilter{
 				SkipAggregates: true,
 				Status:         "active", Remote: remote, WorkMode: workMode, Sort: sortOrder,
 				ResumeID: resumeID, MutedBy: profileID,
 				Limit: reviewCandidatePoolSize, Offset: int32(offset),
-			})
+			}
+			applyEligibility(&filter, eligibilityChoice{}, eligibility)
+			page, err := h.repo.ListJobs(ctx, filter)
 			if err != nil {
 				return nil, nil, err
 			}

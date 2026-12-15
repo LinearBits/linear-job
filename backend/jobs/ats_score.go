@@ -64,10 +64,10 @@ func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
 	// Title-weighted skills and role alignment both key off JobMatchData.Title, so
 	// pass an explicit title when the user supplies one; otherwise the description
 	// alone still yields a meaningful skill-overlap score.
-	result := evaluateJobMatch(body.Mapping, JobMatchData{
+	result := scoreFit(newResumeMatcher(body.Mapping), JobMatchData{
 		Title:       strings.TrimSpace(body.JobTitle),
 		Description: jd,
-	})
+	}, 0).Result()
 
 	// Optional semantic layer: Pro/BYOK only, best-effort, purely additive. Any
 	// failure leaves the deterministic result untouched and surfaces why via
@@ -92,8 +92,9 @@ func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
 				)
 				if serr != nil {
 					result.SemanticSkipped = "embeddings_failed"
-				} else {
+				} else if len(covered) > 0 {
 					result = blendSemantic(result, covered)
+					result.ScorerVersion = scorerLexiconSemanticV1
 				}
 			}
 		}

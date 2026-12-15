@@ -26,11 +26,12 @@ import { useInboxUnread } from '@jobs/shell/pipeline';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
+  countedSetupSteps,
   getSetupStatus,
   setupDoneCount,
-  SETUP_STEPS,
   type SetupStatus,
 } from '@jobs/shell/onboarding/onboardingApi';
+import { useCompanionStepMode } from '@jobs/shell/onboarding/companionStepMode';
 import { scopedJobsKey } from '@jobs/store/jobsAccountScope';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { HomeDiscover } from './HomeDiscover';
@@ -189,11 +190,12 @@ function readSetupDismissed(): boolean {
 
 /**
  * The unfinished guided setup as one small chip in Home's command row
- * ("Setup 1/4"), not a full-width strip; hidden once done or dismissed.
+ * ("Setup 1/6"), not a full-width strip; hidden once done or dismissed.
  */
 function SetupChip() {
   const [dismissed, setDismissed] = useState(readSetupDismissed);
   const [status, setStatus] = useState<SetupStatus | null>(null);
+  const companionMode = useCompanionStepMode();
   useEffect(() => {
     if (dismissed) return;
     let alive = true;
@@ -205,20 +207,21 @@ function SetupChip() {
     };
   }, [dismissed]);
   if (dismissed || !status) return null;
-  const done = setupDoneCount(status);
-  if (done >= SETUP_STEPS.length) return null;
+  const done = setupDoneCount(status, companionMode);
+  const total = countedSetupSteps(companionMode).length;
+  if (done >= total) return null;
   return (
     <span data-hue="teal" className="jobs-setup-chip">
       <Link
         to={JOBS_PATHS.getStarted}
         className="jobs-setup-chip__link"
-        title={`Finish setting up: ${done} of ${SETUP_STEPS.length} steps done`}
+        title={`Finish setting up: ${done} of ${total} steps done`}
       >
         <Rocket className="size-3.5 text-[var(--jh)]" aria-hidden />
         <span>
           Setup{' '}
           <span className="tabular-nums">
-            {done}/{SETUP_STEPS.length}
+            {done}/{total}
           </span>
         </span>
       </Link>

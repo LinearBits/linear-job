@@ -174,6 +174,21 @@ describe('ExtensionPanel', () => {
     expect(screen.queryByRole('link', { name: /Install for Firefox/i })).toBeNull();
   });
 
+  it('offers a Firefox listing the operator publishes instead of the fallback in Firefox', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14.5; rv:128.0) Gecko/20100101 Firefox/128.0',
+    );
+    const firefox = 'https://addons.mozilla.org/firefox/addon/linear-job-companion/';
+    siteConfig.jobs = { extensionStores: { chrome: DEFAULT_CHROME_EXTENSION_STORE_URL, firefox } };
+    render(<ExtensionPanel />);
+
+    expect(await screen.findByText('No browsers connected yet.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Install for Firefox/i }).getAttribute('href')).toBe(
+      firefox,
+    );
+    expect(screen.queryByRole('note', { name: 'Apply without the Companion' })).toBeNull();
+  });
+
   it('loads and revokes a connected browser', async () => {
     mockList.mockResolvedValue([device]);
     mockRevoke.mockResolvedValue(undefined);

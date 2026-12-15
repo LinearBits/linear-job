@@ -1,0 +1,44 @@
+{
+  "contact": {
+    "name": "Lena Schmidt",
+    "email": "lena.schmidt@example.de",
+    "phone": "+49 151 2345 6789",
+    "location": "",
+    "links": []
+  },
+  "experience": [
+    {
+      "company": "Nordlicht GmbH",
+      "role": "Senior Softwareentwicklerin",
+      "start": "März 2020",
+      "end": "heute",
+      "bullets": [
+        {
+          "text": "Aufbau einer Datenplattform",
+          "tags": []
+        }
+      ]
+    },
+    {
+      "company": "Hansa AG",
+      "role": "Softwareentwicklerin",
+      "start": "10/2016",
+      "end": "02/2020",
+      "bullets": [
+        {
+          "text": "Wartung der Abrechnungssysteme",
+          "tags": []
+        }
+      ]
+    }
+  ],
+  "education": [
+    {
+      "school": "Technische Universität München",
+      "degree": "M.Sc. Informatik",
+      "start": "2014",
+      "end": "2016",
+      "details": ""
+    }
+  ]
+}

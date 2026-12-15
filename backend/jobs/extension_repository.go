@@ -25,6 +25,10 @@ type ExtensionDevice struct {
 	LastUsedAt  *time.Time `json:"lastUsedAt"`
 	ExpiresAt   time.Time  `json:"expiresAt"`
 	CreatedAt   time.Time  `json:"createdAt"`
+	// ClientVersion and ClientBuild are what the extension last reported in
+	// X-Companion-Version and X-Companion-Build; "" until it does.
+	ClientVersion string `json:"clientVersion"`
+	ClientBuild   string `json:"clientBuild"`
 }
 
 var errExtensionRefreshUntracked = errors.New("job is not tracked")
@@ -49,6 +53,9 @@ type ExtensionCaptureInput struct {
 	// unlinked application links to it (when the caller may see it) before
 	// any URL/fingerprint matching or owner-scoped promotion.
 	CatalogJobID string
+	// ApplicationID, when set, is the profile's application the capture
+	// attaches to instead of matching by URL or job identity.
+	ApplicationID string
 }
 
 type ExtensionCaptureLookup struct {
@@ -71,28 +78,24 @@ type ExtensionCaptureRecord struct {
 	MatchedBy     string          `json:"matchedBy"`
 }
 
-// CreateExtensionDevice stores a token with explicit scopes: the column
-// default is the legacy full-access set (legacyExtensionScopes).
+// CreateExtensionDevice stores a token with explicit scopes (the column
+// default is the legacy full-access set, legacyExtensionScopes) and revokes
+// the least recently used connections past maxLiveExtensionTokens.
 func (r *Repository) CreateExtensionDevice(ctx context.Context, profileID, name, tokenHash, tokenPrefix string, scopes []string, expiresAt time.Time) (ExtensionDevice, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ExtensionDevice{}, err
 	}
-	if len(scopes) == 0 {
-		return ExtensionDevice{}, errors.New("extension token scopes are required")
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return ExtensionDevice{}, err
 	}
-	var out ExtensionDevice
-	var lastUsedAt *time.Time
-	err = r.db.Pool().QueryRow(ctx, `
-		insert into linear_job.jobtrace_extension_tokens
-			(profile_id, name, token_hash, token_prefix, scopes, expires_at)
-		values ($1, $2, $3, $4, $5, $6)
-		returning id::text, name, token_prefix, scopes, last_used_at, expires_at, created_at
-	`, pid, name, tokenHash, tokenPrefix, scopes, expiresAt).Scan(
-		&out.ID, &out.Name, &out.TokenPrefix, &out.Scopes, &lastUsedAt, &out.ExpiresAt, &out.CreatedAt,
-	)
-	out.LastUsedAt = lastUsedAt
-	return out, err
+	defer func() { _ = tx.Rollback(ctx) }()
+	out, err := insertExtensionDevice(ctx, tx, pid, extensionDeviceInput{name: name, tokenHash: tokenHash, tokenPrefix: tokenPrefix, scopes: scopes, expiresAt: expiresAt})
+	if err != nil {
+		return ExtensionDevice{}, err
+	}
+	return out, tx.Commit(ctx)
 }
 
 func (r *Repository) ListExtensionDevices(ctx context.Context, profileID string) ([]ExtensionDevice, error) {
@@ -101,9 +104,9 @@ func (r *Repository) ListExtensionDevices(ctx context.Context, profileID string)
 		return nil, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
-		select id::text, name, token_prefix, scopes, last_used_at, expires_at, created_at
+		select `+extensionDeviceColumns+`
 		from linear_job.jobtrace_extension_tokens
-		where profile_id = $1 and revoked_at is null and expires_at > now()
+		where profile_id = $1 and revoked_at is null and rotated_at is null and expires_at > now()
 		order by created_at desc
 	`, pid)
 	if err != nil {
@@ -112,17 +115,18 @@ func (r *Repository) ListExtensionDevices(ctx context.Context, profileID string)
 	defer rows.Close()
 	devices := make([]ExtensionDevice, 0)
 	for rows.Next() {
-		var device ExtensionDevice
-		var lastUsedAt *time.Time
-		if err := rows.Scan(&device.ID, &device.Name, &device.TokenPrefix, &device.Scopes, &lastUsedAt, &device.ExpiresAt, &device.CreatedAt); err != nil {
+		device, err := scanExtensionDevice(rows)
+		if err != nil {
 			return nil, err
 		}
-		device.LastUsedAt = lastUsedAt
 		devices = append(devices, device)
 	}
 	return devices, rows.Err()
 }
 
+// RevokeExtensionDevice revokes the connection id together with the other half
+// of a rotation still in its grace period: the token id replaced, and the token
+// that replaced id, so disconnecting with either secret ends both.
 func (r *Repository) RevokeExtensionDevice(ctx context.Context, profileID, id string) (bool, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -132,15 +136,20 @@ func (r *Repository) RevokeExtensionDevice(ctx context.Context, profileID, id st
 	if err != nil {
 		return false, err
 	}
-	result, err := r.db.Pool().Exec(ctx, `
-		update linear_job.jobtrace_extension_tokens
-		set revoked_at = now()
-		where id = $1 and profile_id = $2 and revoked_at is null
-	`, uid, pid)
-	if err != nil {
-		return false, err
-	}
-	return result.RowsAffected() > 0, nil
+	var revoked bool
+	err = r.db.Pool().QueryRow(ctx, `
+		with revoked as (
+			update linear_job.jobtrace_extension_tokens
+			set revoked_at = now()
+			where profile_id = $2 and revoked_at is null and (
+				id = $1 or replaced_by = $1
+				or id = (select replaced_by from linear_job.jobtrace_extension_tokens where id = $1 and profile_id = $2)
+			)
+			returning id
+		)
+		select exists (select 1 from revoked where id = $1)
+	`, uid, pid).Scan(&revoked)
+	return revoked, err
 }
 
 func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash string) (string, []string, bool, error) {
@@ -271,6 +280,9 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ExtensionCaptureRecord{}, false, err
+	}
+	if record, attached, attachErr := r.attachExtensionCapture(ctx, pid, input); attached || attachErr != nil {
+		return record, false, attachErr
 	}
 	existing, err := r.FindExtensionCapture(ctx, profileID, ExtensionCaptureLookup{
 		SourceURL:     input.SourceURL,
@@ -403,10 +415,13 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 	err = queryer.QueryRow(ctx, `
 		update linear_job.jobtrace_applications
 		set source_url = coalesce(nullif($3, ''), source_url),
-			canonical_url = case when canonical_url = '' then $4 else canonical_url end,
-			ats_provider = $5,
-			ats_tenant = $6,
-			external_job_id = $7,
+			canonical_url = case when canonical_url = '' and not exists (
+				select 1 from linear_job.jobtrace_applications other
+				where other.profile_id = $2 and other.canonical_url = $4 and other.id <> $1
+			) then $4 else canonical_url end,
+			ats_provider = case when held.taken then ats_provider else $5 end,
+			ats_tenant = case when held.taken then ats_tenant else $6 end,
+			external_job_id = case when held.taken then external_job_id else $7 end,
 			last_client_event_id = case when $8 <> '' then $8 else last_client_event_id end,
 			job_title = case when job_title in ('', 'Job application') and $9 <> '' then $9 else job_title end,
 			job_company = case when job_company = '' and $10 <> '' then $10 else job_company end,
@@ -418,6 +433,12 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
                   and (field.key <> 'description' or position(coalesce(capture_payload->>'description', '') in (field.value #>> '{}')) > 0)), '{}'::jsonb),
 			detection_payload = `+extensionDetectionMergeSQL("detection_payload", "$14::jsonb")+`,
 			updated_at = now()
+		from (select exists (
+			select 1 from linear_job.jobtrace_applications other
+			where other.profile_id = $2 and other.id <> $1
+			  and $5 <> '' and $6 <> '' and $7 <> ''
+			  and other.ats_provider = $5 and other.ats_tenant = $6 and other.external_job_id = $7
+		) as taken) held
 		where id = $1 and profile_id = $2
 		returning source_url, canonical_url, ats_provider, ats_tenant, external_job_id, detection_payload
 	`, uid, pid, input.SourceURL, input.CanonicalURL, input.ATSProvider, input.ATSTenant, input.ExternalJobID,

@@ -20,6 +20,7 @@ var candidatePreferenceDefaults = []preferenceDefault{
 	{Event: "interview", Channel: "email", Cadence: "immediate", Enabled: true},
 	{Event: "stage_change", Channel: "email", Cadence: "immediate", Enabled: true},
 	{Event: "job_match", Channel: "email", Cadence: "daily", Enabled: true},
+	{Event: "ai_apply_needs_you", Channel: "email", Cadence: "immediate", Enabled: true},
 	{Event: "*", Channel: "web_push", Cadence: "off", Enabled: false},
 }
 

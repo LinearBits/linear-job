@@ -94,6 +94,9 @@ export function savedFilterToBoardFilter(filter: JobSearchQuery): Partial<JobsFi
     ...(salaryMax != null ? { salaryMax } : {}),
     ...(filter.salaryCurrency ? { salaryCurrency: filter.salaryCurrency } : {}),
     ...(filter.sponsorship ? { sponsorship: filter.sponsorship } : {}),
+    ...(filter.eligibleOnly !== undefined ? { eligibleOnly: filter.eligibleOnly } : {}),
+    ...(filter.excludeClearance !== undefined ? { excludeClearance: filter.excludeClearance } : {}),
+    ...(filter.payTransparency ? { payTransparency: filter.payTransparency } : {}),
     ...(filter.benefits?.length ? { benefits: [...filter.benefits] } : {}),
     ...(filter.industry ? { industry: filter.industry } : {}),
     ...(filter.companySize ? { companySize: filter.companySize } : {}),
@@ -142,6 +145,12 @@ export function jobsFilterToSearchParams(
   if (filter.salaryMax != null) next.set('salaryMax', String(filter.salaryMax));
   if (filter.salaryCurrency) next.set('salaryCurrency', filter.salaryCurrency);
   if (filter.sponsorship) next.set('sponsorship', filter.sponsorship);
+  // Explicit values only: unset follows the applicant vault.
+  if (filter.eligibleOnly !== undefined) next.set('eligibleOnly', String(filter.eligibleOnly));
+  if (filter.excludeClearance !== undefined) {
+    next.set('excludeClearance', String(filter.excludeClearance));
+  }
+  if (filter.payTransparency) next.set('payTransparency', filter.payTransparency);
   if (filter.benefits.length) next.set('benefits', filter.benefits.join(','));
   if (filter.industry) next.set('industry', filter.industry);
   if (filter.companySize) next.set('companySize', filter.companySize);
@@ -238,7 +247,12 @@ const SORTS = [
   'company',
   'distance',
 ] as const;
-const BOOLEAN_FLAGS = ['true', 'false'] as const;
+const SPONSORSHIPS = ['true', 'false', 'not_false', 'any'] as const;
+const PAY_TRANSPARENCIES = ['disclosed'] as const;
+
+function parseFlag(value: string | null): boolean | undefined {
+  return value === 'true' ? true : value === 'false' ? false : undefined;
+}
 
 /** The search filter a URL describes, layered over `initialFilter` (e.g. a saved search). */
 export function resolveInitialJobsFilter(
@@ -293,7 +307,10 @@ export function resolveInitialJobsFilter(
   assign('salaryMin', parseSalary(params.get('salaryMin')));
   assign('salaryMax', parseSalary(params.get('salaryMax')));
   assign('salaryCurrency', text('salaryCurrency'));
-  assign('sponsorship', parseEnum(params.get('sponsorship'), BOOLEAN_FLAGS));
+  assign('sponsorship', parseEnum(params.get('sponsorship'), SPONSORSHIPS));
+  assign('eligibleOnly', parseFlag(params.get('eligibleOnly')));
+  assign('excludeClearance', parseFlag(params.get('excludeClearance')));
+  assign('payTransparency', parseEnum(params.get('payTransparency'), PAY_TRANSPARENCIES));
   assign('benefits', parseList(params.get('benefits')));
   assign('industry', text('industry'));
   assign('companySize', text('companySize'));

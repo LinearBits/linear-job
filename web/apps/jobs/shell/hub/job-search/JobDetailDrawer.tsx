@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { useAuth } from '@/platform/session/authContext';
 import { ChevronRight, ExternalLink, FileText, Loader2, ScanSearch, XCircle } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { resolveSalary, salaryLabel } from '@jobs/lib/format';
@@ -50,6 +49,7 @@ import { jobAccent } from './JobRoleArt';
 import { JobApplicationKitPanel } from './detail/JobApplicationKitPanel';
 import { JobDetailHeader } from './detail/JobDetailHeader';
 import { JobDetailNotice } from './detail/JobDetailNotice';
+import { LinkOutNotice } from './detail/LinkOutNotice';
 import { JobMatchBreakdownPanel } from './detail/JobMatchBreakdownPanel';
 import { useJobApplicationActions } from './detail/useJobApplicationActions';
 import {
@@ -61,11 +61,10 @@ import {
   evaluationIsEmpty,
   isTopModal,
   loadErrorMessage,
-  readRoleQuickNote,
   scanPostingFriction,
-  writeRoleQuickNote,
   type PostingFrictionSignal,
 } from './detail/jobDetailHelpers';
+import { useSyncedRoleNote } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { isTypingTarget } from '@jobs/lib/dom/typingTarget';
 
 export { scanPostingFriction, type PostingFrictionSignal };
@@ -264,11 +263,7 @@ export function JobDetailDrawer({
   });
 
   const [composing, setComposing] = useState(false);
-  const noteOwner = useAuth().userId ?? 'guest';
-  const [roleNote, setRoleNote] = useState(() => readRoleQuickNote(jobId, noteOwner));
-  useEffect(() => {
-    setRoleNote(readRoleQuickNote(jobId, noteOwner));
-  }, [jobId, noteOwner]);
+  const [roleNote, setRoleNote, roleNoteProblem] = useSyncedRoleNote(jobId);
   const frictionSignals = useMemo(
     () => scanPostingFriction(job?.description, job?.title),
     [job?.description, job?.title],
@@ -612,15 +607,18 @@ export function JobDetailDrawer({
                               <textarea
                                 rows={2}
                                 value={roleNote}
-                                onChange={(e) => {
-                                  const next = e.target.value;
-                                  setRoleNote(next);
-                                  writeRoleQuickNote(job.id, noteOwner, next);
-                                }}
+                                maxLength={4000}
+                                onChange={(e) => setRoleNote(e.target.value)}
                                 placeholder="Referral contact, comp target, or questions to ask…"
                                 className="mt-1.5 w-full rounded-lg border border-edge bg-panel px-2.5 py-1.5 text-[length:var(--fs-xs)] font-normal text-ink placeholder:text-ink3 focus:border-[var(--jh-line)] focus:outline-none"
                               />
                             </label>
+                            {roleNoteProblem ? (
+                              <p role="alert" className="mt-1 text-[length:var(--fs-2xs)] text-bad">
+                                This note is kept on this device only, not in your account:{' '}
+                                {roleNoteProblem}
+                              </p>
+                            ) : null}
                           </div>
                         </section>
                       </div>
@@ -710,6 +708,9 @@ export function JobDetailDrawer({
                             highlightSkills
                           />
                         )}
+                        {job.linkOut && job.linkOutUrl ? (
+                          <LinkOutNotice url={job.linkOutUrl} />
+                        ) : null}
 
                         {!loadError && !job.description?.trim() && (
                           <div className="jobs-card mb-4 flex items-start gap-2.5 p-4">

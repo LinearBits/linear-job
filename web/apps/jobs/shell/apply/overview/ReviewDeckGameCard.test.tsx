@@ -50,6 +50,7 @@ describe('ReviewDeckGameCard skip reason', () => {
     ['not-authorized-country', 'based in Canada you have not listed'],
     ['no-sponsorship', 'does not sponsor visas'],
     ['clearance-required', 'security clearance you said you do not hold'],
+    ['citizenship-required', 'open only to citizens or permanent residents'],
     ['something-new', 'work eligibility rules it out'],
   ])('explains %s', (reason, text) => {
     renderCard(card(reason));

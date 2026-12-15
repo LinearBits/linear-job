@@ -178,6 +178,23 @@ where id = $1::uuid;
 -- seen_after/seen_after_id are internal saved-search scan cursors; callers skip aggregates.
 -- $40 is q's canonical skill token ('' = none): a skill alias ("golang" → "go") and the
 -- symbol check that keeps "C#" from turning into a one-letter text search.
+-- q_synonyms is a websearch query of q's title synonyms ('' = none). $26 sponsorship
+-- 'not_false' keeps unknown and sponsoring roles plus roles in sponsorship_ok_countries.
+-- exclude_clearance, pay_disclosed and applyable_only are on/off filters. after_key is
+-- the keyset cursor: the previous page's last sort_key ('{}' = first page).
+-- dismissed holds the viewer's structured dismiss reasons ($35) for the ranked
+-- sorts; each one is a soft penalty on similar postings (board_dismiss_reasons.go).
+with dismissed as materialized (
+  select m.reason_code, mj.company_id, mj.role_category, mj.seniority, mj.country, mj.work_mode, mj.location,
+    linear_job.to_usd(coalesce(mj.salary_max, mj.salary_min), mj.salary_currency, mj.country) as pay_usd
+  from linear_job.jobtrace_mutes m
+  join linear_job.jobtrace_jobs mj on mj.id = m.target_id
+  where $35::text <> '' and $10::text in ('match', 'relevance')
+    and m.profile_id = nullif($35::text, '')::uuid and m.kind = 'job'
+    and m.reason_code in ('seniority', 'location', 'pay', 'role', 'company')
+  order by m.created_at desc
+  limit 50
+)
 select
   j.id::text,
   j.company_id::text,
@@ -225,16 +242,106 @@ select
   end as distance_km,
   s.score   as match_score,
   s.verdict as match_verdict,
+  -- Rows written before scorer_version are labelled from vector_score.
+  coalesce(nullif(s.scorer_version, ''),
+    case when s.vector_score > 0 then 'hybrid-v1' when s.score is not null then 'lexicon-v1' end, '')::text as match_scorer_version,
   j.sponsorship_details,
   j.is_canonical,
   coalesce(j.canonical_job_id::text, '')::text as canonical_job_id,
   (select count(*)::int from linear_job.jobtrace_job_sources js where js.canonical_job_id = j.id) as source_count,
-  coalesce(j.owner_profile_id::text, '')::text as owner_profile_id
+  coalesce(j.owner_profile_id::text, '')::text as owner_profile_id,
+  j.country,
+  json_build_array(k.t1, k.t2, k.t3, k.n1::text, k.n2::text, k.s1, k.s2, k.ts::text, j.id::text)::text as sort_key
 from linear_job.jobtrace_jobs j
 join linear_job.jobtrace_companies c on c.id = j.company_id
 left join linear_job.jobtrace_match_scores s
   on s.job_id = j.id and s.resume_id = nullif($13::text, '')::uuid
+cross join lateral (
+  select coalesce(least(40, sum(case d.reason_code
+    when 'company' then case when d.company_id = j.company_id then 25 else 0 end
+    when 'role' then case when d.role_category <> '' and d.role_category = j.role_category then 15 else 0 end
+    when 'seniority' then case when d.seniority <> '' and lower(d.seniority) = lower(j.seniority) then 15 else 0 end
+    when 'location' then case when (d.location <> '' and lower(d.location) = lower(j.location))
+      or (d.country <> '' and d.country = j.country and d.work_mode <> 'remote' and j.work_mode <> 'remote') then 15 else 0 end
+    when 'pay' then case when d.pay_usd is not null
+      and linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) <= d.pay_usd then 10 else 0 end
+    else 0 end)), 0)::int as penalty
+  from dismissed d
+) p
+-- k is the row's sort key: one ascending tuple for every sort, so keyset
+-- paging ($after_key) and order by read the same values.
+cross join lateral (
+  select
+    (case
+      when $10::text in ('first_seen', 'first_seen_desc') then 0
+      when j.status <> 'active' or least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1
+      else 0
+    end)::int as t1,
+    (case when $10::text not in ('first_seen', 'first_seen_desc', 'distance', 'match') then
+      case when j.posted_at >= now() - interval '14 days' and j.posted_at <= now() then 0 else 1 end
+    else 0 end)::int as t2,
+    -- A location search lists the jobs at that place first; remote roles that
+    -- ride along for the location's country follow under the same sort.
+    (case
+      when $37::bool
+        and $10::text not in ('first_seen', 'first_seen_desc', 'distance', 'match')
+        and ($6::text <> '' or ($39::bool and $38::text <> ''))
+        and (j.work_mode = 'remote' or (j.work_mode = '' and j.remote))
+        and not ($6::text <> '' and concat_ws(' ‖ ', j.location, nullif(j.country, '')) ~* $6::text)
+        and not ($39::bool and $38::text <> '' and j.country = $38::text)
+        and not (
+          $18::float8 > 0 and j.latitude is not null and j.longitude is not null and (
+            6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
+              cos(radians($16::float8)) * cos(radians(j.latitude))
+              * cos(radians(j.longitude) - radians($17::float8))
+              + sin(radians($16::float8)) * sin(radians(j.latitude))
+            )))
+          ) <= $18::float8
+        )
+      then 1 else 0
+    end)::int as t3,
+    (case $10::text
+      when 'relevance' then case when $4::text = '' then 0 else -(
+        (case when lower(c.name) = lower($4::text) then 5.0 when c.name ilike $4::text || '%' then 2.0 else 0.0 end)
+        + (case when j.title ilike '%' || $4::text || '%' then 1.5 else 0.0 end)
+        + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', $4::text))
+        + ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $4::text))
+        + (case when sqlc.arg('q_synonyms')::text = '' then 0.0
+            else 0.5 * ts_rank_cd(j.search_vector, websearch_to_tsquery('english', sqlc.arg('q_synonyms')::text)) end)
+        - p.penalty / 20.0) end
+      when 'salary' then -coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1)
+      when 'distance' then coalesce((
+        case
+          when $18::float8 <= 0 or j.latitude is null or j.longitude is null then null
+          else (
+            6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
+              cos(radians($16::float8)) * cos(radians(j.latitude))
+              * cos(radians(j.longitude) - radians($17::float8))
+              + sin(radians($16::float8)) * sin(radians(j.latitude))
+            )))
+          )
+        end)::numeric, 1e12)
+      when 'ghost' then j.ghost_score
+      when 'fresh' then -extract(epoch from j.last_changed_at)
+      when 'match' then case when s.score is null then 1000 else p.penalty - s.score end
+      when 'posted' then -extract(epoch from coalesce(j.posted_at, j.first_seen_at))
+      when 'first_seen_desc' then -extract(epoch from j.first_seen_at)
+      when 'first_seen' then extract(epoch from j.first_seen_at)
+      else 0
+    end)::numeric as n1,
+    (case when $10::text = 'salary' then -coalesce((case when $25::text = '' then linear_job.to_usd(j.salary_min, j.salary_currency, j.country) else j.salary_min end), -1) else 0 end)::numeric as n2,
+    (case when $10::text = 'company' then c.name else '' end)::text as s1,
+    (case when $10::text = 'company' then j.title else '' end)::text as s2,
+    (-extract(epoch from j.first_seen_at))::numeric as ts
+) k
 where
+  (cardinality(sqlc.arg('after_key')::text[]) <> 9 or
+    (k.t1, k.t2, k.t3, k.n1, k.n2, k.s1, k.s2, k.ts, j.id) > (
+      (sqlc.arg('after_key')::text[])[1]::int, (sqlc.arg('after_key')::text[])[2]::int,
+      (sqlc.arg('after_key')::text[])[3]::int, (sqlc.arg('after_key')::text[])[4]::numeric,
+      (sqlc.arg('after_key')::text[])[5]::numeric, (sqlc.arg('after_key')::text[])[6]::text,
+      (sqlc.arg('after_key')::text[])[7]::text, (sqlc.arg('after_key')::text[])[8]::numeric,
+      (sqlc.arg('after_key')::text[])[9]::uuid)) and
   not j.hidden and
   j.is_canonical and
   (sqlc.narg(seen_after)::timestamptz is null or
@@ -254,7 +361,7 @@ where
   -- Words, a company/title substring or the skill token $40, matched through
   -- indexes by jobtrace_search_job_ids (migration 443) instead of row by row.
   ($4::text = '' or j.id in (
-    select s.id from linear_job.jobtrace_search_job_ids($4::text, $40::text) as s(id))) and
+    select s.id from linear_job.jobtrace_search_job_ids_syn($4::text, $40::text, sqlc.arg('q_synonyms')::text) as s(id))) and
   ($5::text = '' or c.ats_provider = $5::text or exists (
     select 1 from linear_job.jobtrace_job_sources js
     where js.canonical_job_id = j.id and js.source = $5::text
@@ -265,11 +372,18 @@ where
   ($21::text = '' or j.employment_type = any(string_to_array($21::text, ','))) and
   (coalesce(array_length(sqlc.arg('contract_types')::text[], 1), 0) = 0 or j.contract_type = any(sqlc.arg('contract_types')::text[])) and
   (sqlc.arg('pay_unit')::text = '' or j.comp_unit = sqlc.arg('pay_unit')::text) and
+  (not sqlc.arg('exclude_clearance')::bool or not linear_job.jobtrace_requires_clearance(j.sponsorship_details, j.work_restrictions, j.link_out)) and
+  (not sqlc.arg('exclude_citizenship')::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
+    sqlc.arg('citizenship_barred')::text[], sqlc.arg('citizen_of_countries')::text[])) and
+  (not sqlc.arg('pay_disclosed')::bool or j.salary_min is not null or j.salary_max is not null) and
+  (not sqlc.arg('applyable_only')::bool or (j.status = 'active' and least(j.posted_at, j.first_seen_at) > now() - interval '30 days')) and
   ($22::text = '' or lower(trim(j.seniority)) = lower(trim($22::text))) and
-  ($23::int = 0 or coalesce((case when $25::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) >= $23::int) and
-  ($24::int = 0 or coalesce((case when $25::text = '' then coalesce(j.salary_min, j.salary_max) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $24::int) and
+  ($23::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $23::int) and
+  ($24::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $24::int) and
   ($25::text = '' or j.salary_currency = $25::text) and
-  ($26::text = '' or j.sponsorship = ($26::text = 'true')) and
+  ($26::text = '' or
+    ($26::text = 'not_false' and (j.sponsorship is distinct from false or j.country = any(sqlc.arg('sponsorship_ok_countries')::text[]))) or
+    ($26::text in ('true', 'false') and j.sponsorship = ($26::text = 'true'))) and
   (coalesce(array_length($27::text[], 1), 0) = 0 or exists (
     select 1 from unnest(j.benefits) benefit
     where lower(benefit) = any($27::text[])
@@ -356,67 +470,7 @@ where
       )
     )
   )
-order by
-  -- Keep alert scan cursors chronological; user-facing sorts put blocked jobs last.
-  case
-    when $10::text in ('first_seen', 'first_seen_desc') then 0
-    when j.status <> 'active' or least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1
-    else 0
-  end asc,
-  case when $10::text not in ('first_seen', 'first_seen_desc', 'distance') then
-    case when j.posted_at >= now() - interval '14 days' and j.posted_at <= now() then 0 else 1 end
-  else 0 end asc,
-  -- A location search lists the jobs at that place first; remote roles that
-  -- ride along for the location's country follow under the same sort.
-  case
-    when $37::bool
-      and $10::text not in ('first_seen', 'first_seen_desc', 'distance')
-      and ($6::text <> '' or ($39::bool and $38::text <> ''))
-      and (j.work_mode = 'remote' or (j.work_mode = '' and j.remote))
-      and not ($6::text <> '' and concat_ws(' ‖ ', j.location, nullif(j.country, '')) ~* $6::text)
-      and not ($39::bool and $38::text <> '' and j.country = $38::text)
-      and not (
-        $18::float8 > 0 and j.latitude is not null and j.longitude is not null and (
-          6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
-            cos(radians($16::float8)) * cos(radians(j.latitude))
-            * cos(radians(j.longitude) - radians($17::float8))
-            + sin(radians($16::float8)) * sin(radians(j.latitude))
-          )))
-        ) <= $18::float8
-      )
-    then 1 else 0
-  end asc,
-  case when $10::text = 'relevance' and $4::text <> '' then
-    (case when lower(c.name) = lower($4::text) then 5.0 when c.name ilike $4::text || '%' then 2.0 else 0.0 end)
-    + (case when j.title ilike '%' || $4::text || '%' then 1.5 else 0.0 end)
-    + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', $4::text))
-    + ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $4::text))
-  end desc nulls last,
-  case when $10::text = 'salary' then coalesce((case when $25::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) end desc,
-  case when $10::text = 'salary' then coalesce((case when $25::text = '' then j.salary_min * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else j.salary_min end), -1) end desc,
-  case when $10::text = 'distance' then (
-    case
-      when $18::float8 <= 0 or j.latitude is null or j.longitude is null then null
-      else (
-        6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
-          cos(radians($16::float8)) * cos(radians(j.latitude))
-          * cos(radians(j.longitude) - radians($17::float8))
-          + sin(radians($16::float8)) * sin(radians(j.latitude))
-        )))
-      )
-    end
-  ) end asc nulls last,
-  case when $10::text = 'ghost' then j.ghost_score end asc,
-  case when $10::text = 'company' then c.name end asc,
-  case when $10::text = 'company' then j.title end asc,
-  case when $10::text = 'fresh' then j.last_changed_at end desc,
-  case when $10::text = 'match' then coalesce(s.score, -1) end desc,
-  case when $10::text = 'posted' then coalesce(j.posted_at, j.first_seen_at) end desc,
-  case when $10::text = 'first_seen_desc' then j.first_seen_at end desc,
-  case when $10::text = 'first_seen' then j.first_seen_at end asc,
-  case when $10::text = 'first_seen' then j.id end asc,
-  j.first_seen_at desc,
-  j.id desc
+order by k.t1, k.t2, k.t3, k.n1, k.n2, k.s1, k.s2, k.ts, j.id
 limit $11 offset $12;
 
 -- name: CountJobtraceJobs :one
@@ -429,7 +483,7 @@ limit $11 offset $12;
 -- $32 is the viewer profile whose jobtrace_mutes hide jobs ('' = none).
 -- $33 is viewer_profile_id for personal extension-clipped rows ('' = public only).
 -- $34 is include_remote; $35 location_country; $36 location_country_exact.
--- $37 is q's canonical skill token ('' = none).
+-- $37 is q's canonical skill token ('' = none). Named args match ListJobtraceJobs.
 select count(*)::bigint
 from linear_job.jobtrace_jobs j
 join linear_job.jobtrace_companies c on c.id = j.company_id
@@ -445,7 +499,7 @@ where
   -- Words, a company/title substring or the skill token $37, matched through
   -- indexes by jobtrace_search_job_ids (migration 443) instead of row by row.
   ($4::text = '' or j.id in (
-    select s.id from linear_job.jobtrace_search_job_ids($4::text, $37::text) as s(id))) and
+    select s.id from linear_job.jobtrace_search_job_ids_syn($4::text, $37::text, sqlc.arg('q_synonyms')::text) as s(id))) and
   ($5::text = '' or c.ats_provider = $5::text or exists (
     select 1 from linear_job.jobtrace_job_sources js
     where js.canonical_job_id = j.id and js.source = $5::text
@@ -456,11 +510,18 @@ where
   ($18::text = '' or j.employment_type = any(string_to_array($18::text, ','))) and
   (coalesce(array_length(sqlc.arg('contract_types')::text[], 1), 0) = 0 or j.contract_type = any(sqlc.arg('contract_types')::text[])) and
   (sqlc.arg('pay_unit')::text = '' or j.comp_unit = sqlc.arg('pay_unit')::text) and
+  (not sqlc.arg('exclude_clearance')::bool or not linear_job.jobtrace_requires_clearance(j.sponsorship_details, j.work_restrictions, j.link_out)) and
+  (not sqlc.arg('exclude_citizenship')::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
+    sqlc.arg('citizenship_barred')::text[], sqlc.arg('citizen_of_countries')::text[])) and
+  (not sqlc.arg('pay_disclosed')::bool or j.salary_min is not null or j.salary_max is not null) and
+  (not sqlc.arg('applyable_only')::bool or (j.status = 'active' and least(j.posted_at, j.first_seen_at) > now() - interval '30 days')) and
   ($19::text = '' or lower(trim(j.seniority)) = lower(trim($19::text))) and
-  ($20::int = 0 or coalesce((case when $22::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) >= $20::int) and
-  ($21::int = 0 or coalesce((case when $22::text = '' then coalesce(j.salary_min, j.salary_max) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $21::int) and
+  ($20::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $20::int) and
+  ($21::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $21::int) and
   ($22::text = '' or j.salary_currency = $22::text) and
-  ($23::text = '' or j.sponsorship = ($23::text = 'true')) and
+  ($23::text = '' or
+    ($23::text = 'not_false' and (j.sponsorship is distinct from false or j.country = any(sqlc.arg('sponsorship_ok_countries')::text[]))) or
+    ($23::text in ('true', 'false') and j.sponsorship = ($23::text = 'true'))) and
   (coalesce(array_length($24::text[], 1), 0) = 0 or exists (
     select 1 from unnest(j.benefits) benefit
     where lower(benefit) = any($24::text[])
@@ -684,9 +745,12 @@ where j.id = any(sqlc.arg(ids)::uuid[])
   and (j.owner_profile_id is null or j.owner_profile_id = sqlc.narg(owner_profile_id)::uuid);
 
 -- name: ListActiveJobtraceJobsForMatch :many
--- Board-wide resume scoring: newest-active first, capped so a single pass stays
--- bounded as the catalog grows. Hidden/gone rows are never match candidates; a
--- member's private extension clip is one only for its owner (the résumé's).
+-- Résumé scoring candidates: active canonical jobs, newest first seen first, so
+-- a capped pass reaches new jobs before old ones and never spends the cap on
+-- duplicates. Hidden/gone rows are never candidates; a member's private
+-- extension clip is one only for its owner (the résumé's). With unscored_for
+-- set, jobs that résumé already has a score for are skipped, so repeated
+-- passes walk the whole catalog instead of rescoring the same newest rows.
 select
   j.id::text,
   j.title,
@@ -697,8 +761,12 @@ from linear_job.jobtrace_jobs j
 join linear_job.jobtrace_companies c on c.id = j.company_id
 where j.status = 'active'
   and not j.hidden
+  and j.is_canonical
   and (j.owner_profile_id is null or j.owner_profile_id = sqlc.narg(owner_profile_id)::uuid)
-order by j.last_seen_at desc
+  and (sqlc.narg(unscored_for)::uuid is null or not exists (
+    select 1 from linear_job.jobtrace_match_scores s
+    where s.resume_id = sqlc.narg(unscored_for)::uuid and s.job_id = j.id))
+order by j.first_seen_at desc, j.id desc
 limit sqlc.arg(row_limit);
 
 -- name: SetJobtraceJobEmbedding :exec

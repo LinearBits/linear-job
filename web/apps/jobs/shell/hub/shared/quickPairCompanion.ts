@@ -1,17 +1,37 @@
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
-import { isUnanswered } from './useCompanionBridge';
-import { createExtensionDevice, revokeExtensionDevice, type ExtensionDevice } from './extensionApi';
+import {
+  companionPairingPending,
+  companionPairsWithCodes,
+  isUnanswered,
+  type CompanionPairInput,
+} from './useCompanionBridge';
+import {
+  createExtensionDevice,
+  createPairingCode,
+  revokeExtensionDevice,
+  type ExtensionDevice,
+} from './extensionApi';
 
 /** The click ran out (Chrome allows about 5 s) while the key was being made. */
 export const CLICK_AGAIN_TO_PAIR = 'Your key is ready. Click again to connect this Chrome.';
 const CHROME_NO_REPLY = 'Chrome did not answer in time. Click again to finish connecting it.';
+/** The Companion waits for the member to confirm the pairing in its own window. */
+export const CONFIRM_IN_COMPANION =
+  'Confirm in the Job Companion window to finish connecting this Chrome.';
+/** A held code is resent only while the Companion still has time to redeem it. */
+const CODE_RESEND_MARGIN_MS = 10_000;
+
+type PairBrowser = (arg: CompanionPairInput) => Promise<unknown>;
 
 export type QuickPairOutcome =
   | {
       ok: true;
-      device: ExtensionDevice;
+      /** The key's device (token pairing only; with a code the Companion mints its own). */
+      device?: ExtensionDevice;
       /** The Companion's answer to the pairing, with its AI Apply fields. */
       reply: unknown;
+      /** The member still has to confirm in the Companion's window ({@link CONFIRM_IN_COMPANION}). */
+      pending?: true;
     }
   | {
       ok: false;
@@ -34,9 +54,18 @@ interface HeldKey {
   maybeSaved: boolean;
 }
 
+/** A pairing code minted for a click that ran out, kept for the next click. */
+interface HeldCode {
+  code: string;
+  expiresAt: number;
+  aiApply: boolean;
+}
+
 let heldKey: HeldKey | null = null;
+let heldCode: HeldCode | null = null;
 onAccountStateCleared(() => {
   heldKey = null;
+  heldCode = null;
 });
 
 /** Drops a kept key whose device was revoked, so no click sends a dead token. */
@@ -61,22 +90,84 @@ function clickStillCounts(): boolean {
 
 const refusedForClick = (error: string) => /click the button again/i.test(error);
 
+function takeHeldCode(aiApply: boolean): HeldCode | null {
+  const held = heldCode;
+  heldCode = null;
+  if (!held || held.aiApply !== aiApply) return null;
+  return held.expiresAt - Date.now() > CODE_RESEND_MARGIN_MS ? held : null;
+}
+
+function awaitsConfirmation(reply: unknown): boolean {
+  if (typeof reply !== 'object' || reply === null) return false;
+  const answer = reply as { pendingConfirmation?: unknown; paired?: unknown };
+  return answer.pendingConfirmation === true && answer.paired !== true;
+}
+
 /**
- * Creates a scoped extension token for this Chrome browser and sends it to the
- * installed Job Companion extension via the same-origin bridge. Cleans up the
- * orphan server device automatically if the extension rejects pairing.
+ * Pairs a Companion that redeems a one-time code itself: the key never crosses
+ * the page. A code minted for a click that ran out waits for the next click; one
+ * Chrome may have redeemed without answering is never sent again.
+ */
+async function pairWithCode(
+  pairBrowser: PairBrowser,
+  label: string,
+  aiApply: boolean,
+): Promise<QuickPairOutcome> {
+  let held = takeHeldCode(aiApply);
+  if (!held) {
+    try {
+      const minted = await createPairingCode(label, aiApply ? { aiApply: true } : {});
+      const expiresAt = Date.parse(minted.expiresAt);
+      held = {
+        code: minted.code,
+        expiresAt: Number.isNaN(expiresAt) ? Date.now() + 60_000 : expiresAt,
+        aiApply,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : 'Could not pair this Chrome automatically',
+      };
+    }
+    if (!clickStillCounts()) {
+      heldCode = held;
+      return { ok: false, error: CLICK_AGAIN_TO_PAIR, clickAgain: true };
+    }
+  }
+  try {
+    const reply = await pairBrowser({ pairingCode: held.code, deviceName: label });
+    return awaitsConfirmation(reply) ? { ok: true, reply, pending: true } : { ok: true, reply };
+  } catch (err) {
+    const error = err instanceof Error ? err.message : 'Could not pair this Chrome automatically';
+    if (isUnanswered(err)) return { ok: false, error: CHROME_NO_REPLY, clickAgain: true };
+    if (refusedForClick(error)) {
+      heldCode = held;
+      return { ok: false, error, clickAgain: true };
+    }
+    return { ok: false, error };
+  }
+}
+
+/**
+ * Pairs the installed Job Companion with this account. A Companion that takes
+ * pairing codes gets a one-time code and may ask the member to confirm in its
+ * own window (`pending`). An older one gets a scoped extension token via the
+ * same-origin bridge; the orphan server device is revoked if it rejects it.
  * `aiApply` grants the key AI Apply's runner scope; pass it only from AI Apply.
  * Call it from a click: the extension pairs only within about 5 s of one. When
  * making the key used that time up, the key waits for the next click.
  */
 export async function quickPairCompanion(input: {
-  pairBrowser: (arg: { token: string; deviceName?: string }) => Promise<unknown>;
+  pairBrowser: PairBrowser;
   deviceName?: string;
   aiApply?: boolean;
 }): Promise<QuickPairOutcome> {
   const rawName = (input.deviceName ?? '').trim();
   const label = rawName && rawName !== 'My browser' ? rawName : 'This Chrome';
   const aiApply = Boolean(input.aiApply);
+  // The Companion's window is already asking the member: a second code would only replace it.
+  if (companionPairingPending()) return { ok: true, pending: true, reply: null };
+  if (companionPairsWithCodes()) return pairWithCode(input.pairBrowser, label, aiApply);
   let key = takeHeldKey(aiApply);
   if (!key) {
     try {
@@ -97,7 +188,10 @@ export async function quickPairCompanion(input: {
   }
   try {
     const reply = await input.pairBrowser({ token: key.token, deviceName: label });
-    return { ok: true, device: key.device, reply };
+    // A fresh Companion asks the member to confirm a key from a page too.
+    return awaitsConfirmation(reply)
+      ? { ok: true, device: key.device, reply, pending: true }
+      : { ok: true, device: key.device, reply };
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Could not pair this Chrome automatically';
     if (isUnanswered(err)) {
@@ -113,7 +207,8 @@ export async function quickPairCompanion(input: {
   }
 }
 
-export type AllowAiApplyOutcome = { ok: true } | { ok: false; error: string; paired: boolean };
+export type AllowAiApplyOutcome =
+  { ok: true; pending?: true } | { ok: false; error: string; paired: boolean };
 
 function runnerAlreadyOn(reply: unknown): boolean {
   return (
@@ -130,13 +225,15 @@ function runnerAlreadyOn(reply: unknown): boolean {
  * runner on again.
  */
 export async function allowAiApplyOnThisChrome(input: {
-  pairBrowser: (arg: { token: string; deviceName?: string }) => Promise<unknown>;
+  pairBrowser: PairBrowser;
   setAiApplyRunner: (enabled: boolean) => Promise<unknown>;
   paired?: boolean;
 }): Promise<AllowAiApplyOutcome> {
   if (!input.paired) {
     const out = await quickPairCompanion({ pairBrowser: input.pairBrowser, aiApply: true });
     if (!out.ok) return { ok: false, error: out.error, paired: false };
+    // Once confirmed, the Companion turns the runner on itself (a clicked pair asked for it).
+    if (out.pending) return { ok: true, pending: true };
     if (runnerAlreadyOn(out.reply)) return { ok: true };
   }
   try {

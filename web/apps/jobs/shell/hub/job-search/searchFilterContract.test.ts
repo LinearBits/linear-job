@@ -145,6 +145,26 @@ describe('advanced job search contract', () => {
     ).toEqual({ freshness: '7' });
   });
 
+  it('restores saved eligibility and pay filters, explicit off values included', () => {
+    expect(
+      savedFilterToBoardFilter({
+        sponsorship: 'not_false',
+        eligibleOnly: false,
+        excludeClearance: true,
+        payTransparency: 'disclosed',
+      }),
+    ).toEqual({
+      sponsorship: 'not_false',
+      eligibleOnly: false,
+      excludeClearance: true,
+      payTransparency: 'disclosed',
+    });
+    expect(savedFilterToBoardFilter({ sponsorship: 'any', excludeClearance: false })).toEqual({
+      sponsorship: 'any',
+      excludeClearance: false,
+    });
+  });
+
   it('normalizes legacy remote-only URLs when a canonical work mode is present', () => {
     expect(resolveInitialJobsFilter('?remote=true&workMode=remote')).toMatchObject({
       remoteOnly: false,

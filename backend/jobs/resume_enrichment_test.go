@@ -413,3 +413,61 @@ func TestResumeEnrichmentDoesNotTreatEndedRoleAsCurrent(t *testing.T) {
 		t.Fatalf("ended role reported as current: %#v", sig)
 	}
 }
+
+func TestResumeEnrichmentReadsLocalizedDateRanges(t *testing.T) {
+	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		name, mapping, title, company string
+		years                         int
+	}{
+		{"spanish", `{"contact":{"name":"Lucía Gómez"},"experience":[
+			{"company":"Acme","role":"Ingeniera de software","start":"marzo de 2022","end":"Actualidad"},
+			{"company":"Beta","role":"Desarrolladora","start":"octubre de 2017","end":"diciembre de 2019"}]}`,
+			"Ingeniera de software", "Acme", 6},
+		{"arabic", `{"contact":{"name":"Omar Haddad"},"experience":[
+			{"company":"شركة النور","role":"مهندس برمجيات","start":"مارس 2021","end":"حتى الآن"},
+			{"company":"شركة الأفق","role":"مطور","start":"تشرين الأول 2016","end":"شباط 2019"}]}`,
+			"مهندس برمجيات", "شركة النور", 8},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			sig, ok := ExtractResumeEnrichment(json.RawMessage(tc.mapping), now)
+			if !ok {
+				t.Fatal("expected ExtractResumeEnrichment to succeed")
+			}
+			if sig.CurrentTitle != tc.title || sig.CurrentCompany != tc.company || sig.EmploymentStatus != "employed" {
+				t.Fatalf("current role = %q at %q (%q)", sig.CurrentTitle, sig.CurrentCompany, sig.EmploymentStatus)
+			}
+			if sig.YearsExperience != tc.years {
+				t.Fatalf("yearsExperience = %d, want %d", sig.YearsExperience, tc.years)
+			}
+		})
+	}
+}
+
+func TestParseResumeDateReadsLocalizedMonths(t *testing.T) {
+	now := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		raw   string
+		isEnd bool
+		want  time.Time
+	}{
+		{"marzo de 2021", false, time.Date(2021, 3, 1, 0, 0, 0, 0, time.UTC)},
+		{"03.2021", false, time.Date(2021, 3, 1, 0, 0, 0, 0, time.UTC)},
+		{"Sept. 2019", true, time.Date(2019, 9, 1, 0, 0, 0, 0, time.UTC)},
+		{"janv. 2022", false, time.Date(2022, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"كانون الثاني 2019", false, time.Date(2019, 1, 1, 0, 0, 0, 0, time.UTC)},
+		{"2019", true, time.Date(2019, 12, 1, 0, 0, 0, 0, time.UTC)},
+		{"heute", true, now},
+		{"حاليًا", true, now},
+	}
+	for _, tc := range cases {
+		got, ok := parseResumeDate(tc.raw, now, tc.isEnd)
+		if !ok || !got.Equal(tc.want) {
+			t.Errorf("parseResumeDate(%q, end=%v) = %v %v, want %v", tc.raw, tc.isEnd, got, ok, tc.want)
+		}
+	}
+	if _, ok := parseResumeDate("Actualidad", now, false); ok {
+		t.Error("a present word is not a start date")
+	}
+}

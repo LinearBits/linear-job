@@ -8,6 +8,7 @@ export const SKIP_POSSIBLE_PREVIOUS_SUBMIT = 'possible-previous-submit';
 const REASON_COPY: Record<string, string> = {
   'email-pending': 'The email is being delivered and retries on its own.',
   'email-review': 'The email needs a check in Email reviews before it is resent.',
+  'review-before-submit': 'AI Apply wrote answers that need your approval before it submits.',
   'rate-limited': 'The employer site kept limiting requests; apply yourself or retry later.',
   blocked: 'The employer site blocked automated applications; apply yourself.',
   captcha: 'The site asked for a CAPTCHA.',

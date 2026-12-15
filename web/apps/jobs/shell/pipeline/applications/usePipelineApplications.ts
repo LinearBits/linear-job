@@ -5,7 +5,6 @@ import {
   createApplication,
   deleteApplicationResult,
   fetchJob,
-  listApplicationsForJobs,
   type Application,
   type ApplicationCounts,
   type ApplicationPatch,
@@ -23,10 +22,8 @@ import { isActiveStatus, isStagePromotion } from '@jobs/shell/hub/applications/p
 import { publishActiveApplications } from '../pipelineBadges';
 import { upsertApplicationByUrl, type ApplicationUrlInput } from './applicationsByUrlApi';
 import { saveApplicationPatch, type ConflictResolver } from './applicationConflict';
-import { readPage, shiftCounts } from './pipelinePage';
-
-/** Job ids per lookup (the server reads at most this many). */
-const TRACKED_LOOKUP_BATCH = 100;
+import { readPage, readTrackedStatuses, shiftCounts } from './pipelinePage';
+import { isNewerRow, readChangedApplications, usePipelineLiveSync } from './usePipelineLiveSync';
 
 export type PipelineMutationResult =
   | {
@@ -405,6 +402,31 @@ export function usePipelineApplications(
     [mutateRow, replaceRow, signedIn, supersedeRead, updateRows],
   );
 
+  /** Reads the server's totals again after a row whose effect on them is unknown. */
+  const rereadCounts = useCallback(() => {
+    const request = requestRef.current;
+    const countRead = ++countReadVersion.current;
+    const writesAtStart = writeVersion.current;
+    const writingAtStart = pendingWritesRef.current > 0;
+    const isCurrent = () =>
+      request === requestRef.current && countRead === countReadVersion.current;
+    void readPage(0, 1).then(
+      (result) => {
+        if (!isCurrent()) return;
+        if (!result.ok || writingAtStart || writesAtStart !== writeVersion.current) {
+          setCountsStale(true);
+          return;
+        }
+        setTotal(result.page.total);
+        if (result.page.counts) setCounts(result.page.counts);
+        setCountsStale(false);
+      },
+      () => {
+        if (isCurrent()) setCountsStale(true);
+      },
+    );
+  }, []);
+
   const added = useCallback(
     (row: Application, created = true) => {
       if (signedIn) writeVersion.current += 1;
@@ -423,55 +445,56 @@ export function usePipelineApplications(
           setCounts((current) => shiftCounts(current, undefined, row.status));
         }
       }
-      if (signedIn && !created) {
-        const request = requestRef.current;
-        const countRead = ++countReadVersion.current;
-        const writesAtStart = writeVersion.current;
-        const writingAtStart = pendingWritesRef.current > 0;
-        const isCurrent = () =>
-          request === requestRef.current && countRead === countReadVersion.current;
-        void readPage(0, 1).then(
-          (result) => {
-            if (!isCurrent()) return;
-            if (!result.ok || writingAtStart || writesAtStart !== writeVersion.current) {
-              setCountsStale(true);
-              return;
-            }
-            setTotal(result.page.total);
-            if (result.page.counts) setCounts(result.page.counts);
-            setCountsStale(false);
-          },
-          () => {
-            if (isCurrent()) setCountsStale(true);
-          },
-        );
-      }
+      if (signedIn && !created) rereadCounts();
       track('jobs_job_save', { signed_in: signedIn ? 'yes' : 'no' });
     },
-    [replaceRow, signedIn],
+    [replaceRow, rereadCounts, signedIn],
   );
 
-  const trackedStatuses = useCallback(
-    async (jobIds: readonly string[]): Promise<ReadonlyMap<string, ApplicationStatus> | null> => {
-      const ids = [...new Set(jobIds.filter(Boolean))];
-      if (!signedIn) {
-        const wanted = new Set(ids);
-        return new Map(
-          rowsRef.current
-            .filter((row) => wanted.has(row.jobId))
-            .map((row) => [row.jobId, row.status]),
-        );
+  /**
+   * Reads changed applications again and merges them in (live sync): a newer
+   * save replaces the row (an open editor keeps its draft and base, so its save
+   * still merges), a gone one leaves, a new one joins. A row with a change of
+   * this tab's still in flight, or a board mid-reload, is left to that write or read.
+   */
+  const refreshRows = useCallback(
+    async (ids: readonly string[]): Promise<boolean> => {
+      if (!signedIn || ids.length === 0) return true;
+      const request = requestRef.current;
+      const fresh = await readChangedApplications(ids);
+      if (request !== requestRef.current || readingRef.current) return false;
+      let unknownRows = false;
+      for (const [id, row] of fresh) {
+        if (rowMutations.current.has(id)) continue;
+        const current = rowsRef.current.find((item) => item.id === id);
+        if (row && current && !isNewerRow(row, current)) continue;
+        if (!row && !current) continue;
+        writeVersion.current += 1;
+        if (!row) {
+          updateRows((previous) => previous.filter((item) => item.id !== id));
+          offsetShift.current -= 1;
+          setNextOffset((value) => Math.max(0, value - 1));
+          unknownRows = true;
+          continue;
+        }
+        replaceRow(row);
+        if (current) {
+          setCounts((counts) => shiftCounts(counts, current.status, row.status));
+        } else {
+          offsetShift.current += 1;
+          setNextOffset((value) => value + 1);
+          unknownRows = true;
+        }
       }
-      const found = new Map<string, ApplicationStatus>();
-      for (let start = 0; start < ids.length; start += TRACKED_LOOKUP_BATCH) {
-        const rows = await listApplicationsForJobs(
-          ids.slice(start, start + TRACKED_LOOKUP_BATCH),
-        ).catch(() => null);
-        if (!rows) return null;
-        for (const row of rows) found.set(row.jobId, row.status);
-      }
-      return found;
+      if (unknownRows) rereadCounts();
+      return true;
     },
+    [replaceRow, rereadCounts, signedIn, updateRows],
+  );
+  usePipelineLiveSync({ signedIn, loading, rows: rowsRef, refreshRows, reload });
+
+  const trackedStatuses = useCallback(
+    (jobIds: readonly string[]) => readTrackedStatuses(jobIds, signedIn, rowsRef.current),
     [signedIn],
   );
 

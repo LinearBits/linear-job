@@ -2,10 +2,14 @@ import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import {
   allowAiApplyOnThisChrome,
+  CONFIRM_IN_COMPANION,
   quickPairCompanion,
 } from '@jobs/shell/hub/shared/quickPairCompanion';
 import { queueAIApply, saveAIApplySettings, type AIApplyRun, type AIApplySkip } from './aiApplyApi';
-import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
+import type {
+  CompanionBridgeState,
+  CompanionPairInput,
+} from '@jobs/shell/hub/shared/useCompanionBridge';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 
 export const AI_APPLY_CHANGED_EVENT = 'linear-job:ai-apply-changed';
@@ -278,7 +282,7 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
 
 type WakeBridge = {
   openSidePanel: () => Promise<unknown>;
-  pairBrowser: (arg: { token: string; deviceName?: string }) => Promise<unknown>;
+  pairBrowser: (arg: CompanionPairInput) => Promise<unknown>;
   setAiApplyRunner: (enabled: boolean) => Promise<unknown>;
   runAiApplyNow: () => Promise<unknown>;
 };
@@ -316,6 +320,8 @@ export function companionWakeAction(
               aiApply: true,
             });
             if (!out.ok) return report(out.error, false, action);
+            // Once confirmed there, the Companion starts the runner itself.
+            if (out.pending) return report(CONFIRM_IN_COMPANION, true);
             paired = true;
           }
           try {
@@ -355,6 +361,7 @@ export function companionWakeAction(
       label: 'Allow AI Apply',
       run: () =>
         void allowAiApplyOnThisChrome({ ...bridge, paired }).then((out) => {
+          if (out.ok && out.pending) return report(CONFIRM_IN_COMPANION, true);
           if (out.ok) return report('AI Apply is allowed and on in this Chrome.', true);
           paired = out.paired;
           report(out.error, false, action);

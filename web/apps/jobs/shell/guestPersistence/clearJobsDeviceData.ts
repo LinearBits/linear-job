@@ -21,6 +21,7 @@ import {
   JOBS_UI_PREFS_KEY,
   OFFER_COMPARE_KEY,
 } from '@jobs/store/jobsAccountScope';
+import { clearSyncedNoteCopies } from '@jobs/shell/deviceNotes/deviceNotesLocal';
 
 const SKILL_PREP_PREFIX = 'jobs.resume.skillprep.practised.v1.';
 
@@ -62,6 +63,8 @@ function removeGuestScopeRecords(): void {
  * tracked jobs, résumés (with their files, drafts and history), letters,
  * answers and device saved searches, whichever account's leftovers they are,
  * and the signed-out visitor's offers, interview pad, role notes and UI prefs.
+ * Accounts' role notes and interview pads already saved to the account are
+ * cleared too; one not saved yet stays for that account's next visit.
  * `filesCleared` is false when the résumé file database could not be deleted yet.
  */
 export async function clearJobsDeviceData(): Promise<{ filesCleared: boolean }> {
@@ -84,6 +87,7 @@ export async function clearJobsDeviceData(): Promise<{ filesCleared: boolean }> 
   clearLocalSavedSearches();
   clearGuestSaveNotice();
   removeGuestScopeRecords();
+  clearSyncedNoteCopies();
 
   return { filesCleared: await deleteGuestResumeDatabase() };
 }

@@ -92,7 +92,7 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 			origin = "manual"
 		}
 	}
-	if err := store.ReleaseExpiredAIApplyRuns(ctx, p.ID); err != nil {
+	if err := h.releaseExpiredAIApplyRuns(ctx, store, p.ID); err != nil {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	queued := []AIApplyRun{}
@@ -164,16 +164,23 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 
 // ensureAIApplyEnabled automatically turns AI Apply on when a Pro user takes an
 // explicit apply action (queuing a job, autopick, retry, or approving a match)
-// instead of blocking them with a "paused" error.
+// instead of blocking them with a "paused" error, and records their consent
+// when none exists for the current terms, as on an account where AI Apply is
+// on by default. Every caller refuses an operator impersonating the member,
+// so the consent recorded is the member's.
 func ensureAIApplyEnabled(ctx context.Context, store aiApplyStore, profileID string) error {
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
 		return err
 	}
-	if settings.Enabled {
+	wasEnabled := settings.Enabled
+	settings.Enabled = true
+	if err := recordAIApplyConsent(ctx, store, profileID, wasEnabled, &settings, aiApplyConsentSelf); err != nil {
+		return err
+	}
+	if wasEnabled {
 		return nil
 	}
-	settings.Enabled = true
 	_, err = store.UpsertAIApplySettings(ctx, profileID, settings)
 	return err
 }
@@ -467,6 +474,7 @@ func (h *Handler) handleCancelAIApplyRun(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErr(w, http.StatusConflict, "this run already finished")
 		return
 	}
+	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }
 
@@ -544,6 +552,7 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, http.StatusConflict, "only failed, canceled, or waiting runs can be retried")
 		return
 	}
+	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }
 
@@ -574,5 +583,6 @@ func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	updated = h.persistRunSubmissionProof(r.Context(), store, p.ID, updated, updated.ApplyURL, firstNonBlank(updated.Confirmation, "Candidate-confirmed submission"))
+	h.PublishApplicationChange(r.Context(), p.ID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }

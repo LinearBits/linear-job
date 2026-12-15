@@ -18,22 +18,25 @@ import (
 const maxExtensionUpsertBytes = 256 << 10
 
 type extensionUpsertRequest struct {
-	RefreshOnly     bool            `json:"refreshOnly"`
-	ClientEventID   string          `json:"clientEventId"`
-	URL             string          `json:"url"`
-	CanonicalURL    string          `json:"canonicalUrl"`
-	ATS             string          `json:"ats"`
-	ExternalJobID   string          `json:"externalJobId"`
-	Title           string          `json:"title"`
-	Company         string          `json:"company"`
-	Location        string          `json:"location"`
-	Description     string          `json:"description"`
-	Snapshot        string          `json:"snapshot"`
-	Notes           *string         `json:"notes"`
-	Status          string          `json:"status"`
-	AppliedAt       *time.Time      `json:"appliedAt"`
-	Detection       json.RawMessage `json:"detection"`
-	CatalogJobID    string          `json:"catalogJobId"`
+	RefreshOnly   bool            `json:"refreshOnly"`
+	ClientEventID string          `json:"clientEventId"`
+	URL           string          `json:"url"`
+	CanonicalURL  string          `json:"canonicalUrl"`
+	ATS           string          `json:"ats"`
+	ExternalJobID string          `json:"externalJobId"`
+	Title         string          `json:"title"`
+	Company       string          `json:"company"`
+	Location      string          `json:"location"`
+	Description   string          `json:"description"`
+	Snapshot      string          `json:"snapshot"`
+	Notes         *string         `json:"notes"`
+	Status        string          `json:"status"`
+	AppliedAt     *time.Time      `json:"appliedAt"`
+	Detection     json.RawMessage `json:"detection"`
+	CatalogJobID  string          `json:"catalogJobId"`
+	// ApplicationID is the application an "Apply with Companion" tab was
+	// opened for; the capture attaches to it when the profile owns it.
+	ApplicationID   string          `json:"applicationId"`
 	ApplyURL        string          `json:"applyUrl"`
 	Post            json.RawMessage `json:"post"`
 	ResumeID        string          `json:"resumeId"`
@@ -96,7 +99,8 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
 		return false
 	}
-	resp["profile"], resp["answers"], resp["applyInboxAddress"] = applicantProfileForApplication(provisioned), answers, provisioned.ApplyInboxAddress
+	resp["profile"] = h.extensionVaultProfile(ctx, profileID, applicantProfileForApplication(provisioned))
+	resp["answers"], resp["applyInboxAddress"] = answers, provisioned.ApplyInboxAddress
 	return true
 }
 
@@ -170,13 +174,17 @@ func (e extensionCaptureEdits) conflicts(app *Application) []string {
 }
 
 // prepareExtensionCapture returns the stage of the row a capture will update
-// and writes the capture's edits to that row first, while its version and
-// last clientEventId are still the ones the extension saw.
-func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, body extensionUpsertRequest) (string, extensionCaptureEdits) {
+// (attachID when set, else the row the lookup matches) and writes the
+// capture's edits to that row first, while its version and last
+// clientEventId are still the ones the extension saw.
+func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, attachID string, body extensionUpsertRequest) (string, extensionCaptureEdits) {
 	edits := newExtensionCaptureEdits(body)
-	existing, err := store.FindExtensionCapture(ctx, profileID, lookup)
-	if err != nil || existing == nil {
-		return "", edits
+	existing := &ExtensionCaptureRecord{ApplicationID: attachID}
+	if attachID == "" {
+		var err error
+		if existing, err = store.FindExtensionCapture(ctx, profileID, lookup); err != nil || existing == nil {
+			return "", edits
+		}
 	}
 	prevStatus := ""
 	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {

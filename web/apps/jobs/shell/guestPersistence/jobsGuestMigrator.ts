@@ -25,7 +25,8 @@ const jobsGuestMigrator: GuestProductMigrator = {
         result.failedResumes > 0 ||
         result.failedApplications > 0 ||
         result.failedCoverLetters > 0 ||
-        result.failedAnswers > 0,
+        result.failedAnswers > 0 ||
+        result.failedNotes > 0,
     };
   },
 };

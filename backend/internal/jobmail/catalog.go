@@ -41,12 +41,15 @@ func messages() []mail.MessageSpec {
 	}
 	plain("jobs_inbound_forward", "Career inbox personal copy", "[LinearBits Jobs] Interview invitation", "linear-job-oss/backend/mailinbound/forwarder.go", "An inbound employer email is stored and its personal-inbox forward becomes due.",
 		"A response arrived at your LinearBits Jobs careers address.\n\nFrom: recruiter@example.com\nSubject: Interview invitation\n\nWe would like to arrange an interview. Please reply with your availability.\n\n--\nRead the saved thread: https://linearbits.com/jobs/pipeline/inbox?thread=sample\nCareer-address settings: https://linearbits.com/jobs/apply/profile", mail.HeroJobs, "Career inbox")
+	plain("jobs_ai_apply_needs_you", "AI Apply needs you digest", "AI Apply needs you on 2 applications", "linear-job-oss/backend/jobs/ai_apply_needs_you.go", "AI Apply runs stopped to wait on the candidate; at most one digest per 30 minutes per account.",
+		"AI Apply stopped and is waiting for you on:\n- Software engineer at Northwind: answers it wrote need your approval before it submits\n- Platform engineer at Contoso: the site asked for a CAPTCHA\n\nOpen AI Apply in Linear Jobs to finish them.\n\n--\nOpen in LinearBits: "+origin+"/jobs/apply/ai\nEmail preferences: "+origin+"/profile#notifications", mail.HeroJobs, "AI Apply")
 	plain("jobs_manual_forward", "Forward to account email", "Fwd: Interview invitation", "linear-job-oss/backend/jobs/mail_actions.go", "The candidate explicitly forwards a saved inbox message to their account email.", "Forwarded message\nFrom: recruiter@example.com\nSubject: Interview invitation\n\nPlease share your availability.", "", "")
 	for _, letter := range []struct{ id, name, source, body string }{
 		{"jobs_application_letter", "Application email", "linear-job-oss/backend/jobs/email_apply_delivery.go", "Hello hiring team,\n\nPlease consider my application for Software engineer. My résumé is attached.\n\nThank you,\nAda Lovelace\nada.lovelace.a1b2c3d4@careers.linearbits.com"},
 		{"jobs_candidate_compose", "Candidate new message", "linear-job-oss/backend/jobs/apply_mail.go", "Hello,\n\nI am following up on my software engineer application. Please let me know if you need any further information.\n\nThank you,\nAda Lovelace"},
 		{"jobs_candidate_letter_reply", "Candidate email reply", "linear-job-oss/backend/jobs/apply_mail.go", "Hello,\n\nThank you for the invitation. Tuesday at 15:00 UTC works for me.\n\nBest,\nAda Lovelace"},
 		{"jobs_candidate_follow_up", "Candidate follow-up email", "linear-job-oss/backend/jobs/follow_up_actions.go", "Hello,\n\nI wanted to follow up on my software engineer application. I am still very interested in the role and happy to share anything else you need.\n\nThank you,\nAda Lovelace"},
+		{"jobs_candidate_withdrawal", "Candidate withdrawal email", "linear-job-oss/backend/jobs/apply_mail_withdraw.go", "Hello,\n\nThank you for considering me for the Software engineer role at Northwind. I would like to withdraw my application, as I am no longer pursuing this opportunity.\n\nI appreciate your time and wish you the best with your search.\n\nBest regards,\nAda Lovelace"},
 	} {
 		out = append(out, mail.MessageSpec{ID: letter.id, Name: letter.name, Subject: letter.name, SourcePath: letter.source, Category: mail.CategoryJobs, Audience: "customer", TemplateID: mail.TemplateCandidateLetter, Trigger: "The candidate authorizes an application or correspondence send.", Notes: "Sent from the candidate's careers address. Plain letter without platform marketing. Application sends preserve attachments and durable idempotency; replies preserve threading headers."}.WithSample(mail.CandidateLetterData{Body: letter.body}))
 	}
@@ -96,6 +99,29 @@ func messages() []mail.MessageSpec {
 		ActionURL:  "https://linearbits.com/jobs/employer",
 		ActionText: "Join the hiring team",
 		Reason:     "You received this because someone at Northwind added this address to their hiring team on LinearBits. If you did not expect it, you can ignore this email.",
+	}))
+	out = append(out, mail.MessageSpec{
+		ID:         "jobs_extension_connected",
+		Name:       "Browser connected to Linear Jobs",
+		Category:   mail.CategoryJobs,
+		TemplateID: mail.TemplateNotification,
+		Audience:   "customer",
+		Trigger:    "Job Companion is connected to the account: a pairing code is redeemed or a token is created from Linear Jobs settings.",
+		Subject:    "A browser was connected to Linear Jobs",
+		SourcePath: "linear-job-oss/backend/jobs/extension_tokens_api.go",
+		Notes:      "Security notice sent straight from the request in the background, not the notification outbox, so it cannot be turned off. Token rotation does not send it.",
+	}.WithSample(mail.NotificationData{
+		Label:        "Security",
+		Hero:         mail.HeroSecurity,
+		Tone:         "warning",
+		Title:        "A browser was connected to Linear Jobs",
+		Message:      "Job Companion in a browser named \"Chrome on macOS\" was connected to your Linear Jobs account on Tue, Dec 15, 2026 at 10:00 UTC. It can track applications and, if you allowed it, run AI Apply.",
+		Highlights:   []string{"Browser: Chrome on macOS", "Connected: Tue, Dec 15, 2026 at 10:00 UTC", "Build: store"},
+		ActionURL:    origin + "/jobs/settings#extension",
+		ActionText:   "Manage connected browsers",
+		CalloutTitle: "Not you?",
+		CalloutBody:  "Revoke this browser from Linear Jobs settings and change your password.",
+		Reason:       "You get this security notice whenever a browser is connected to your account.",
 	}))
 	return out
 }

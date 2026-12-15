@@ -395,6 +395,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 	if from := lockedPreviousStatus(app, prevStatus); upd.Status != nil && from != app.Status {
 		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", from, app.Status, movedStageNote(app.Status))
 	}
+	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": app})
 }
 
@@ -435,7 +436,7 @@ func (h *Handler) handleDeleteApplication(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
-	deleted, err := h.repo.DeleteApplication(r.Context(), id, p.ID)
+	deleted, err := h.deleteApplication(r.Context(), id, p.ID)
 	if errors.Is(err, errApplicationDeliveryActive) {
 		httputil.WriteErr(w, http.StatusConflict, err.Error())
 		return

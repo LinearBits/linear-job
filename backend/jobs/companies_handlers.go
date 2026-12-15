@@ -60,15 +60,14 @@ func (h *Handler) handleMatch(w http.ResponseWriter, r *http.Request) {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 			return
 		}
-		for _, job := range jobs {
-			matches[job.ID] = evaluateJobMatch(mapping, job)
-		}
 		// This path keeps scoring live rather than reading back the stored
-		// score: evaluateJobMatch is pure and already holds the mapping and the
-		// job rows, and the response carries fields the table does not keep
-		// (summary, recommendations, role terms). The write exists only so the
-		// score can be filtered, sorted and counted in SQL later, so it is
-		// detached — the caller must not wait on it or see it fail.
+		// score, because the response carries fields the table does not keep
+		// (summary, recommendations, role terms). scoreFits blends in the
+		// vector score the board stored, so the live score matches the board's.
+		// The write exists only so the score can be filtered, sorted and
+		// counted in SQL later, so it is detached — the caller must not wait on
+		// it or see it fail; a lexicon-only result never replaces a blended row.
+		matches = h.scoreFits(ctx, body.ResumeID, mapping, jobs)
 		h.persistMatchScoresDetached(ctx, body.ResumeID, matches)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"matches": matches})

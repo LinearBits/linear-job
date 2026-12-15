@@ -195,8 +195,10 @@ type Handler struct {
 	connectorAudience    func(context.Context, *jobcontract.Profile) bool
 	skillPrep            SkillPrepLookup
 	priorityAlertSources []string
+	files                jobcontract.FileStore
 
-	bg *handlerBackgroundTasks
+	bg  *handlerBackgroundTasks
+	ext extensionRuntime
 }
 
 // SetConnectorAudience sets who connected apps and linked Telegram chats may
@@ -362,6 +364,8 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/admin/ingest-settings", h.handleGetIngestSettings)
 	mux.HandleFunc("PUT /api/jobs/admin/ingest-settings", h.audited("jobs.ingest_settings.update", "", h.handleUpdateIngestSettings))
 	mux.HandleFunc("GET /api/jobs/admin/worker-status", h.handleWorkerStatus)
+	mux.HandleFunc("GET /api/jobs/admin/fx-rates", h.handleListFxRates)
+	mux.HandleFunc("PUT /api/jobs/admin/fx-rates", h.audited("jobs.fx_rates.update", "", h.handlePutFxRates))
 
 	// Assisted auto-apply surface.
 	mux.HandleFunc("GET /api/jobs/applicant-profile", h.handleGetApplicantProfile)
@@ -507,6 +511,9 @@ func (h *Handler) Register(mux access.Router) {
 	h.registerCommercialFeatureRoutes(mux)
 	h.registerAdminOps(mux)
 	h.registerWorkSearchRoutes(mux)
+	h.registerDeviceNoteRoutes(mux)
+	h.registerAIApplyControlRoutes(mux)
+	h.registerCredibilityRoutes(mux)
 }
 
 // requireSession allows any authenticated profile (including anonymous guests).

@@ -43,6 +43,12 @@ type AIApplySettings struct {
 	// ReapplyCooldownDays blocks AI Apply from re-submitting to the same job or
 	// overlapping company+role within this many days; 0 disables the guard.
 	ReapplyCooldownDays int `json:"reapplyCooldownDays"`
+	// ReviewBeforeSubmit holds a run at Submit until the candidate approves
+	// the free-text answers AI Apply wrote. On unless turned off.
+	ReviewBeforeSubmit bool `json:"reviewBeforeSubmit"`
+	// Consent is the record of AI Apply being turned on; nil before it was.
+	// Written only by RecordAIApplyConsent, never by UpsertAIApplySettings.
+	Consent *AIApplyConsent `json:"consent"`
 }
 
 const (
@@ -129,6 +135,13 @@ type AIApplyRun struct {
 	// "daily" or "site_cooldown"); HoldUntil is the earliest it may start.
 	HoldReason string     `json:"holdReason,omitempty"`
 	HoldUntil  *time.Time `json:"holdUntil,omitempty"`
+	// Approved: the candidate approved the run's answers (review before
+	// submit). ApprovedAnswers are what the runner fills in verbatim;
+	// ReviewAnswers are the AI-written answers a review hold waits on.
+	Approved         bool                `json:"approved"`
+	ApprovedAnswers  []ReviewedAnswer    `json:"approvedAnswers"`
+	ReviewAnswers    []ReviewedAnswer    `json:"reviewAnswers"`
+	ProofScreenshots []AIApplyScreenshot `json:"proofScreenshots"`
 
 	// runnerID is the extension install that holds (or last held) the lease.
 	runnerID string
@@ -192,6 +205,8 @@ type inboundApplyMail struct {
 	BodyText   string
 	BodyHTML   string
 	ReceivedAt time.Time
+	// SenderVerified: the receiving server authenticated the sender.
+	SenderVerified bool
 }
 
 // aiApplyStore is the persistence AI Apply needs; *Repository implements it.
@@ -252,6 +267,7 @@ func defaultAIApplySettings() AIApplySettings {
 		AutoThreshold:       defaultAutoThreshold,
 		ReviewQueueCap:      defaultReviewQueueCap,
 		ReapplyCooldownDays: defaultReapplyCooldownDays,
+		ReviewBeforeSubmit:  true,
 	}
 }
 
@@ -261,13 +277,17 @@ func (r *Repository) GetAIApplySettings(ctx context.Context, profileID string) (
 		return AIApplySettings{}, err
 	}
 	s := defaultAIApplySettings()
+	var consent aiApplyConsentRow
 	err = r.db.Pool().QueryRow(ctx, `
-select enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days
+select enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days,
+  review_before_submit, consent_at, consent_version, consent_actor
 from linear_job.jobtrace_ai_apply_settings where profile_id = $1`, pid).
-		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays)
+		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
+			&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return defaultAIApplySettings(), nil
 	}
+	s.Consent = consent.record()
 	return s, err
 }
 
@@ -304,19 +324,26 @@ func (r *Repository) UpsertAIApplySettings(ctx context.Context, profileID string
 		in.ReapplyCooldownDays = maxReapplyCooldownDays
 	}
 	var s AIApplySettings
+	var consent aiApplyConsentRow
 	err = r.db.Pool().QueryRow(ctx, `
 insert into linear_job.jobtrace_ai_apply_settings
-  (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days)
-values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0), $9)
+  (profile_id, enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
+   review_before_submit)
+values ($1, $2, $3, $4, $5, $6, $7, nullif($8, 0), $9, $10)
 on conflict (profile_id) do update set
   enabled = excluded.enabled, mode = excluded.mode,
   accept_required_consents = excluded.accept_required_consents,
   auto_threshold = excluded.auto_threshold, review_queue_cap = excluded.review_queue_cap,
   auto_tailor = excluded.auto_tailor, daily_limit = excluded.daily_limit,
-  reapply_cooldown_days = excluded.reapply_cooldown_days, updated_at = now()
-returning enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days`,
-		pid, in.Enabled, in.Mode, in.AcceptRequiredConsents, in.AutoThreshold, in.ReviewQueueCap, in.AutoTailor, in.DailyLimit, in.ReapplyCooldownDays).
-		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays)
+  reapply_cooldown_days = excluded.reapply_cooldown_days,
+  review_before_submit = excluded.review_before_submit, updated_at = now()
+returning enabled, mode, accept_required_consents, auto_threshold, review_queue_cap, auto_tailor, coalesce(daily_limit, 0), reapply_cooldown_days,
+  review_before_submit, consent_at, consent_version, consent_actor`,
+		pid, in.Enabled, in.Mode, in.AcceptRequiredConsents, in.AutoThreshold, in.ReviewQueueCap, in.AutoTailor, in.DailyLimit, in.ReapplyCooldownDays,
+		in.ReviewBeforeSubmit).
+		Scan(&s.Enabled, &s.Mode, &s.AcceptRequiredConsents, &s.AutoThreshold, &s.ReviewQueueCap, &s.AutoTailor, &s.DailyLimit, &s.ReapplyCooldownDays,
+			&s.ReviewBeforeSubmit, &consent.at, &consent.version, &consent.actor)
+	s.Consent = consent.record()
 	return s, err
 }
 

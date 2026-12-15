@@ -1,16 +1,28 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useAuthOptional } from '@/platform/session/authContext';
+import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
-import { resolvedAppTheme, type CompanionJobHandoff } from './companionCapabilities';
+import { computeAccountFingerprint } from './accountFingerprint';
+import {
+  openJobPayload,
+  resolvedAppTheme,
+  type CompanionJobHandoff,
+} from './companionCapabilities';
 import { belongsToWorkspace, resolveCompanionEndpoints } from './companionEndpoints';
 import {
   INITIAL_STATE,
   parseStatePatch,
+  withAccountCheck,
   type CompanionBridgeState,
   type CompanionRunSnapshot,
   type CompanionTelemetry,
 } from './companionBridgeState';
 
 export type { CompanionBridgeState, CompanionRunSnapshot, CompanionTelemetry };
+
+export type CompanionPairInput =
+  | { token: string; deviceName?: string | undefined }
+  | { pairingCode: string; deviceName?: string | undefined };
 
 export const COMPANION_CHANNEL = 'linear-job-companion';
 const COMPANION_READY_EVENT = 'linear-job-companion:ready';
@@ -25,6 +37,11 @@ export const COMMAND_TIMEOUT_MS = 20_000;
  */
 export const QUICK_COMMAND_TIMEOUT_MS = 3_500;
 const QUICK_COMMANDS = new Set(['ping', 'focusRunTab', 'openSidePanel', 'runAiApplyNow']);
+/** Commands that read or save many jobs in another tab and may take longer to answer. */
+const SLOW_COMMAND_TIMEOUT_MS: Readonly<Record<string, number>> = {
+  scanTabJobs: 45_000,
+  importJobs: 60_000,
+};
 const PING_INTERVAL_MS = 15000;
 /**
  * A command's error when the extension sent no answer in time. Unlike a refusal,
@@ -35,6 +52,23 @@ export const COMPANION_NO_REPLY =
   'Job Companion did not answer in time. Check that it is on in Chrome, then try again.';
 /** A command's error when the page stopped listening before the answer came. */
 export const COMPANION_BRIDGE_CLOSED = 'The Job Companion connection closed before it answered.';
+/** Commands are refused while this Chrome's Companion acts for another account. */
+export const COMPANION_OTHER_ACCOUNT =
+  'Chrome is paired with another Linear Jobs account. Reconnect it here first.';
+export const COMPANION_ACCOUNT_UNCHECKED =
+  'This page can’t check which Linear Jobs account Job Companion is paired with, so it sends it nothing. Open Linear Jobs over https.';
+const TOKEN_TO_CODE_COMPANION =
+  'This Job Companion connects with a one-time code. Reload the page and connect again.';
+/** Runner commands carry the signed-in account's fingerprint; the Companion refuses a mismatch. */
+const ACCOUNT_BOUND_COMMANDS = new Set([
+  'setAiApplyRunner',
+  'runAiApplyNow',
+  'focusRunTab',
+  'getRunSnapshot',
+]);
+/** How long the Companion keeps a pairing waiting for confirmation in its window. */
+export const PAIRING_CONFIRM_TTL_MS = 2 * 60_000;
+const MAX_EVENT_IDS = 100;
 
 /** The command got no answer, so the extension may still have acted on it. */
 export function isUnanswered(error: unknown): boolean {
@@ -46,6 +80,7 @@ export function isUnanswered(error: unknown): boolean {
 
 interface CompanionExtensionMessage {
   bridgeId?: unknown;
+  ids?: unknown;
   source?: unknown;
   channel?: unknown;
   requestId?: unknown;
@@ -69,6 +104,37 @@ let bridgeAttached = false;
 let bridgeTeardown: (() => void) | null = null;
 let cachedInitialMarker: string | undefined;
 let cachedInitialSnapshot: CompanionBridgeState = INITIAL_STATE;
+let pairingPendingSince = 0;
+const changeListeners = new Set<(ids: string[]) => void>();
+
+/** The signed-in profile the page acts for, and its fingerprint once computed. */
+let accountProfileId: string | null = null;
+let webFingerprint: string | null = null;
+let webFingerprintReady: Promise<string | null> = Promise.resolve(null);
+let fingerprintSettled = true;
+
+/** Signed in, but this browser could not compute the account's fingerprint (no WebCrypto). */
+function accountUnchecked(): boolean {
+  return Boolean(accountProfileId) && fingerprintSettled && !webFingerprint;
+}
+
+function setBridgeAccount(profileId: string | null): void {
+  if (profileId === accountProfileId) return;
+  accountProfileId = profileId;
+  webFingerprint = null;
+  fingerprintSettled = !profileId;
+  const ready = profileId
+    ? computeAccountFingerprint(profileId).catch(() => null)
+    : Promise.resolve(null);
+  webFingerprintReady = ready;
+  updateBridgeState((prev) => prev);
+  void ready.then((fingerprint) => {
+    if (webFingerprintReady !== ready) return;
+    webFingerprint = fingerprint;
+    fingerprintSettled = true;
+    updateBridgeState((prev) => prev);
+  });
+}
 
 function readMarker(): string | undefined {
   return typeof document !== 'undefined'
@@ -96,12 +162,74 @@ function getServerBridgeSnapshot(): CompanionBridgeState {
 }
 
 function updateBridgeState(updater: (prev: CompanionBridgeState) => CompanionBridgeState): void {
-  const next = updater(bridgeState);
+  let next = withAccountCheck(updater(bridgeState), webFingerprint);
+  if (next.pairingPending && Date.now() - pairingPendingSince > PAIRING_CONFIRM_TTL_MS) {
+    next = { ...next, pairingPending: false };
+  }
   if (next === bridgeState) return;
   bridgeState = next;
   for (const listener of bridgeListeners) {
     listener();
   }
+}
+
+function versionAtLeast(version: string, minimum: string): boolean {
+  const parts = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const have = parts(version);
+  const want = parts(minimum);
+  for (let i = 0; i < want.length; i += 1) {
+    if ((have[i] ?? 0) !== want[i]) return (have[i] ?? 0) > (want[i] ?? 0);
+  }
+  return true;
+}
+
+/**
+ * Whether this Chrome's Companion pairs with a one-time code (and must never be
+ * sent a token): it announced `pairing-codes`, or, before its first ping
+ * answered, it is 0.9.0 or newer.
+ */
+export function companionPairsWithCodes(): boolean {
+  const state = getBridgeSnapshot();
+  if (state.capabilities.length > 0) return state.capabilities.includes('pairing-codes');
+  const version = state.version ?? readMarker() ?? '';
+  return Boolean(version) && versionAtLeast(version, '0.9.0');
+}
+
+/** A pairing waits for the member in the Companion's window: another click would only start a second one. */
+export function companionPairingPending(): boolean {
+  return getBridgeSnapshot().pairingPending;
+}
+
+/**
+ * Calls `listener` with the application ids the Companion reports it changed
+ * (after its outbox synced), for as long as it is subscribed.
+ */
+export function onCompanionApplicationsChanged(listener: (ids: string[]) => void): () => void {
+  changeListeners.add(listener);
+  const release = subscribeBridge(() => undefined);
+  return () => {
+    changeListeners.delete(listener);
+    release();
+  };
+}
+
+function eventIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw.filter(
+    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 80,
+  );
+  return [...new Set(ids)].slice(0, MAX_EVENT_IDS);
+}
+
+function onCompanionEvent(type: unknown, ids: unknown): void {
+  if (type === 'connectionChanged') {
+    void refreshBridge();
+    return;
+  }
+  if (type !== 'applicationsChanged' || bridgeState.accountMismatch || accountUnchecked()) return;
+  const changed = eventIds(ids);
+  if (changed.length === 0) return;
+  for (const listener of [...changeListeners]) listener(changed);
 }
 
 function sendBridgeCommand(
@@ -111,6 +239,23 @@ function sendBridgeCommand(
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Browser window unavailable'));
   }
+  if (type === 'ping' || type === 'pair') return postBridgeCommand(type, payload);
+  if (bridgeState.accountMismatch) return Promise.reject(new Error(COMPANION_OTHER_ACCOUNT));
+  // A signed-in page sends nothing else until it knows which account it acts for.
+  if (accountProfileId && !webFingerprint) {
+    if (fingerprintSettled) return Promise.reject(new Error(COMPANION_ACCOUNT_UNCHECKED));
+    return webFingerprintReady.then(() => sendBridgeCommand(type, payload));
+  }
+  if (ACCOUNT_BOUND_COMMANDS.has(type) && webFingerprint) {
+    return postBridgeCommand(type, { ...payload, accountFingerprint: webFingerprint });
+  }
+  return postBridgeCommand(type, payload);
+}
+
+function postBridgeCommand(
+  type: string,
+  payload: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
   if (
     ['setAiApplyRunner', 'runAiApplyNow', 'focusRunTab', 'getTelemetry', 'getRunSnapshot'].includes(
       type,
@@ -128,7 +273,9 @@ function sendBridgeCommand(
         bridgePending.delete(requestId);
         reject(new Error(COMPANION_NO_REPLY));
       },
-      QUICK_COMMANDS.has(type) ? QUICK_COMMAND_TIMEOUT_MS : COMMAND_TIMEOUT_MS,
+      QUICK_COMMANDS.has(type)
+        ? QUICK_COMMAND_TIMEOUT_MS
+        : (SLOW_COMMAND_TIMEOUT_MS[type] ?? COMMAND_TIMEOUT_MS),
     );
     bridgePending.set(requestId, { resolve, reject, timer });
     window.postMessage(
@@ -189,6 +336,10 @@ function attachBridge(): void {
     ) {
       return;
     }
+    if (msg.requestId === undefined && !msg.data && msg.type !== 'ready') {
+      onCompanionEvent(msg.type, msg.ids);
+      return;
+    }
 
     if (msg.data && typeof msg.data === 'object') {
       updateBridgeState((prev) => parseStatePatch(prev, msg.data));
@@ -230,6 +381,15 @@ function attachBridge(): void {
   window.addEventListener('message', onMessage);
   window.addEventListener(COMPANION_READY_EVENT, onReady);
   document.addEventListener('visibilitychange', onVisibility);
+  // Web writes tell the Companion which applications to read again (no gesture needed).
+  const stopChangeRelay = onApplicationsChanged((ids) => {
+    const state = bridgeState;
+    if (ids.length === 0 || !state.connected || state.accountMismatch || accountUnchecked()) return;
+    if (!state.capabilities.includes('applicationsChanged')) return;
+    void sendBridgeCommand('applicationsChanged', { ids: ids.slice(0, MAX_EVENT_IDS) }).catch(
+      () => undefined,
+    );
+  });
   void refreshBridge();
 
   const pingInterval = window.setInterval(() => {
@@ -254,6 +414,7 @@ function attachBridge(): void {
 
   bridgeTeardown = () => {
     window.clearInterval(pingInterval);
+    stopChangeRelay();
     themeObserver?.disconnect();
     window.removeEventListener('message', onMessage);
     window.removeEventListener(COMPANION_READY_EVENT, onReady);
@@ -294,19 +455,34 @@ function subscribeBridge(listener: () => void): () => void {
  */
 export function useCompanionBridge() {
   const state = useSyncExternalStore(subscribeBridge, getBridgeSnapshot, getServerBridgeSnapshot);
+  const auth = useAuthOptional();
+  const profileId = auth && !auth.isAnonymous ? auth.userId : null;
+  useEffect(() => setBridgeAccount(profileId), [profileId]);
 
   const refresh = useCallback(() => refreshBridge(), []);
 
-  const pairBrowser = useCallback(async (input: { token: string; deviceName?: string }) => {
+  /**
+   * Pairs this Chrome: with a one-time `pairingCode` the Companion redeems itself
+   * (it may then wait for the member to confirm in its own window:
+   * `pendingConfirmation`), or with a `token` for a Companion older than codes.
+   */
+  const pairBrowser = useCallback(async (input: CompanionPairInput) => {
     const { apiBase, appBase } = resolveCompanionEndpoints();
-    const data = await sendBridgeCommand('pair', {
-      token: input.token,
-      apiBase,
-      appBase,
-      deviceName: input.deviceName ?? 'This Chrome',
-    });
+    const deviceName = input.deviceName ?? 'This Chrome';
+    if ('token' in input && companionPairsWithCodes()) throw new Error(TOKEN_TO_CODE_COMPANION);
+    const data = await sendBridgeCommand(
+      'pair',
+      'pairingCode' in input
+        ? { pairingCode: input.pairingCode, apiBase, appBase, deviceName }
+        : { token: input.token, apiBase, appBase, deviceName },
+    );
     bridgeSuccessfulCommands += 1;
-    updateBridgeState((prev) => parseStatePatch(prev, { ...data, connected: true }));
+    const pending = data.pendingConfirmation === true && data.paired !== true;
+    pairingPendingSince = pending ? Date.now() : 0;
+    updateBridgeState((prev) => ({
+      ...parseStatePatch(prev, pending ? data : { ...data, connected: true }),
+      pairingPending: pending,
+    }));
     return data;
   }, []);
 
@@ -376,10 +552,9 @@ export function useCompanionBridge() {
     async (url: string, handoff?: CompanionJobHandoff): Promise<boolean> => {
       if (!isSafeHttpUrl(url)) return false;
       try {
-        const supportsHandoff = bridgeState.capabilities.includes('fastTrack');
         const data = await sendBridgeCommand(
           'openJob',
-          handoff && supportsHandoff ? { url, handoff } : { url },
+          openJobPayload(url, handoff, bridgeState.capabilities),
         );
         if (data.opened !== true) return false;
         bridgeSuccessfulCommands += 1;
@@ -394,6 +569,19 @@ export function useCompanionBridge() {
     [],
   );
 
+  /** Open tabs that look like job lists or postings (title and host only). */
+  const listJobTabs = useCallback(() => sendBridgeCommand('listJobTabs'), []);
+  /** Reads the jobs on one listed tab with a catalog-match preview. Call it from a click. */
+  const scanTabJobs = useCallback(
+    (tabId: number) => sendBridgeCommand('scanTabJobs', { tabId }),
+    [],
+  );
+  /** Saves scanned jobs to the tracker in batches. Call it from a click. */
+  const importJobs = useCallback(
+    (jobs: readonly unknown[]) => sendBridgeCommand('importJobs', { jobs }),
+    [],
+  );
+
   return {
     state,
     refresh,
@@ -405,5 +593,8 @@ export function useCompanionBridge() {
     getTelemetry,
     getRunSnapshot,
     openJob,
+    listJobTabs,
+    scanTabJobs,
+    importJobs,
   };
 }

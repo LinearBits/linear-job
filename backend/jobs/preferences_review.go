@@ -528,9 +528,12 @@ func (h *Handler) handleReviewDecision(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if queue {
-				if !settings.Enabled && body.QueueAIApply {
-					_ = ensureAIApplyEnabled(ctx, store, p.ID)
+				if err := ensureAIApplyEnabled(ctx, store, p.ID); err != nil {
+					slog.Warn("jobs: review approval not queued for AI Apply", "job", body.JobID, "error", err)
+					queue, resp["skipReason"] = false, applySkipUnchecked
 				}
+			}
+			if queue {
 				grant := aiApplyGrantCache{}
 				run, _, _, qerr := h.queueAIApplyForApplication(ctx, store, p, app.ID, "hybrid", &grant)
 				if qerr == nil && run.ID != "" {

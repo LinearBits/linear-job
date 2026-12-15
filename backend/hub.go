@@ -7,6 +7,7 @@ package jobhub
 import (
 	"context"
 	"log/slog"
+	"net/http"
 	"runtime/debug"
 	"sync"
 	"time"
@@ -76,6 +77,8 @@ func New(deps Deps, cfg Config) *Hub {
 	jobsHandler.SetEntitlementEngine(deps.Entitlements)
 	jobsHandler.SetPadML(jobs.PadRoles{Client: ml})
 	jobsHandler.SetPriorityAlertSources(cfg.PriorityAlertSources)
+	jobsHandler.SetApplicationEventBus(jobs.NewApplicationEventBus())
+	jobsHandler.RequireExtensionVersion(jobs.MinExtensionVersionFromEnv())
 	if deps.TechSkills != nil {
 		jobsHandler.SetSkillPrepLookup(deps.TechSkills)
 	}
@@ -200,10 +203,12 @@ func (h *Hub) SetEmbeddingClient(embedding jobcontract.Embedder) {
 // SetFeatureGate wires the release-flag gate.
 func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) { h.flags = flags }
 
-// SetFileStore wires the media store that keeps uploaded résumé originals.
+// SetFileStore wires the media store that keeps uploaded résumé originals
+// and AI Apply page captures.
 func (h *Hub) SetFileStore(store jobcontract.FileStore) {
 	if h != nil && store != nil {
 		h.resumes.SetFileStore(store)
+		h.jobs.SetFileStore(store)
 	}
 }
 
@@ -211,6 +216,7 @@ func (h *Hub) SetFileStore(store jobcontract.FileStore) {
 func (h *Hub) PurgeStoredFiles(ctx context.Context, profileID string) {
 	if h != nil {
 		h.resumes.PurgeStoredFiles(ctx, profileID)
+		h.jobs.PurgeAIApplyScreenshots(ctx, profileID)
 	}
 }
 
@@ -221,9 +227,30 @@ func (h *Hub) Register(mux httproute.Router) {
 	}
 	member := memberRouter{mux: mux, hub: h}
 	h.jobs.Register(member)
+	h.jobs.RegisterExtensionConnection(member, publicRouter{mux: mux, hub: h})
 	h.resumes.Register(member)
 	h.employer.Register(member)
 	h.mailIn.Register(guardedRouter{mux: mux, guard: h.releaseGuard})
+}
+
+// publicRouter mounts routes with no session, such as redeeming a pairing
+// code, behind the release and module flags only.
+type publicRouter struct {
+	mux httproute.Router
+	hub *Hub
+}
+
+func (p publicRouter) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+	p.mux.HandleFunc(pattern, p.hub.releaseGuard(p.hub.moduleGuard(pattern, handler)))
+}
+
+func (p publicRouter) Handle(pattern string, handler http.Handler) {
+	p.HandleFunc(pattern, handler.ServeHTTP)
+}
+
+func (p publicRouter) WithRouteOptions(opts ...httproute.Option) httproute.Router {
+	p.mux = httproute.With(p.mux, opts...)
+	return p
 }
 
 func (h *Hub) active(ctx context.Context) bool {
@@ -297,6 +324,7 @@ func (h *Hub) runIngestLoops(ctx context.Context) {
 	}{
 		{"jobs-ingest", func(ctx context.Context) { ingest.RunWorker(ctx, h.db, h.active) }},
 		{"jobs-embedding", func(ctx context.Context) { jobs.StartEmbeddingWorker(ctx, h.jobsRepo, h.embedding, h.active) }},
+		{"jobs-fit-ingest", func(ctx context.Context) { jobs.StartIngestScoringWorker(ctx, h.jobs, h.active) }},
 		{"jobs-autopilot", func(ctx context.Context) {
 			jobs.StartAutopilotWorker(ctx, h.jobs, h.moduleActive(jobcontract.FlagJobsAiApply))
 		}},

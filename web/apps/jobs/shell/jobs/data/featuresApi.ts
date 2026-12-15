@@ -399,6 +399,8 @@ export function upsertJobMute(body: {
   targetId?: string;
   targetValue?: string;
   reason?: string;
+  /** Job mutes only: why, which softly ranks similar roles lower. */
+  reasonCode?: 'seniority' | 'location' | 'pay' | 'role' | 'company' | 'not_interested';
 }) {
   return platformFetchResult<{ mute: JobMuteItem }>('/api/jobs/mutes', {
     method: 'POST',

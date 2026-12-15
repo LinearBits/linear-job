@@ -84,6 +84,16 @@ export interface CompanionBridgeState {
   applyInboxAddress: string | null;
   capabilities: string[];
   companion: CompanionWeekStats | null;
+  /** This Chrome's connection (extension token) id, to mark it in the device list. */
+  connectionId: string | null;
+  /** The Companion's key stopped working (revoked or expired): pair this Chrome again. */
+  needsReconnect: boolean;
+  /** Which Linear Jobs account the Companion is paired with (see `accountFingerprint.ts`). */
+  accountFingerprint: string | null;
+  /** The Companion is paired with a different Linear Jobs account than the one signed in here. */
+  accountMismatch: boolean;
+  /** A pairing waits for the member to confirm it in the Companion's own window. */
+  pairingPending: boolean;
 }
 
 export const INITIAL_STATE: CompanionBridgeState = {
@@ -105,7 +115,24 @@ export const INITIAL_STATE: CompanionBridgeState = {
   applyInboxAddress: null,
   capabilities: [],
   companion: null,
+  connectionId: null,
+  needsReconnect: false,
+  accountFingerprint: null,
+  accountMismatch: false,
+  pairingPending: false,
 };
+
+const FINGERPRINT_PATTERN = /^[0-9a-f]{32}$/;
+
+function parseConnectionId(raw: unknown, prev: string | null): string | null {
+  if (raw === null) return null;
+  return typeof raw === 'string' && raw.length > 0 && raw.length <= 80 ? raw : prev;
+}
+
+function parseFingerprint(raw: unknown, prev: string | null): string | null {
+  if (raw === null) return null;
+  return typeof raw === 'string' && FINGERPRINT_PATTERN.test(raw) ? raw : prev;
+}
 
 function parseCapabilities(raw: unknown, prev: string[]): string[] {
   if (!Array.isArray(raw)) return prev;
@@ -154,6 +181,7 @@ export function parseStatePatch(
       apiBase: typeof data.apiBase === 'string' ? data.apiBase : prev.apiBase,
       appBase,
       aiApplyError: 'Companion is paired with another workspace. Connect it here first.',
+      capabilities: parseCapabilities(data.capabilities, []),
     };
   }
   if (!belongsToWorkspace(prev.appBase)) prev = INITIAL_STATE;
@@ -259,5 +287,38 @@ export function parseStatePatch(
       typeof data.applyInboxAddress === 'string' ? data.applyInboxAddress : prev.applyInboxAddress,
     capabilities: parseCapabilities(data.capabilities, prev.capabilities ?? []),
     companion: parseCompanionStats(data.companion, prev.companion ?? null),
+    connectionId: parseConnectionId(data.connectionId, prev.connectionId ?? null),
+    needsReconnect:
+      typeof data.needsReconnect === 'boolean'
+        ? data.needsReconnect
+        : (prev.needsReconnect ?? false),
+    accountFingerprint: parseFingerprint(data.accountFingerprint, prev.accountFingerprint ?? null),
+    accountMismatch: prev.accountMismatch ?? false,
+    pairingPending: prev.pairingPending ?? false,
   };
+}
+
+/**
+ * Marks a Companion paired with another account than `webFingerprint` (the
+ * signed-in profile's), and ends a pairing that waited for confirmation once
+ * the Companion reports this account. Unknown on either side is no mismatch.
+ */
+export function withAccountCheck(
+  state: CompanionBridgeState,
+  webFingerprint: string | null,
+): CompanionBridgeState {
+  const accountMismatch = Boolean(
+    state.connected &&
+    webFingerprint &&
+    state.accountFingerprint &&
+    state.accountFingerprint !== webFingerprint,
+  );
+  const confirmed = Boolean(
+    state.pairingPending &&
+    state.connected &&
+    webFingerprint &&
+    state.accountFingerprint === webFingerprint,
+  );
+  if (accountMismatch === state.accountMismatch && !confirmed) return state;
+  return { ...state, accountMismatch, ...(confirmed ? { pairingPending: false } : {}) };
 }

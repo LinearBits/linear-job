@@ -416,8 +416,9 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 // handleExtensionInboxSummary surfaces the candidate's @apply inbox address,
 // unread thread badge, and newest employer verification code / magic link.
 // Only a sender on the allowlist of the profile's recent applications and
-// AI Apply runs is verified and may hand over a link; the newest verified
-// message wins over a newer unverified one.
+// AI Apply runs, and authenticated by the receiving server, is verified and
+// may hand over a link; the newest verified message wins over a newer
+// unverified one.
 func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	profileID, ok := h.requireExtensionProfile(w, r)
@@ -480,11 +481,12 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 					continue
 				}
 				consider(inboundApplyMail{
-					From:       msg.FromAddress,
-					Subject:    msg.Subject,
-					BodyText:   msg.BodyText,
-					BodyHTML:   msg.BodyHTML,
-					ReceivedAt: msg.ReceivedAt,
+					From:           msg.FromAddress,
+					Subject:        msg.Subject,
+					BodyText:       msg.BodyText,
+					BodyHTML:       msg.BodyHTML,
+					ReceivedAt:     msg.ReceivedAt,
+					SenderVerified: msg.SenderVerified,
 				})
 				if verified != nil {
 					break

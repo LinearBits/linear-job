@@ -1,0 +1,10 @@
+Jane Doe
+jane@example.com +1 555 0100
+EXPERIENCE
+Senior Software Engineer — Acme Jan 2020 – Present
+• Built payments in Go
+Line one
+Line two
+Text box & notes
+Go
+PostgreSQL

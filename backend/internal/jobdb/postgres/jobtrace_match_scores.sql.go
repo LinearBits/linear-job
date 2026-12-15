@@ -11,6 +11,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countJobtraceMatchCoverage = `-- name: CountJobtraceMatchCoverage :one
+select
+  count(s.job_id)::bigint as scored,
+  count(*)::bigint as total
+from linear_job.jobtrace_jobs j
+left join linear_job.jobtrace_match_scores s
+  on s.job_id = j.id and s.resume_id = $1::uuid
+where j.status = 'active'
+  and not j.hidden
+  and j.is_canonical
+  and (j.owner_profile_id is null or j.owner_profile_id = $2::uuid)
+`
+
+type CountJobtraceMatchCoverageParams struct {
+	ResumeID       pgtype.UUID `json:"resume_id"`
+	OwnerProfileID pgtype.UUID `json:"owner_profile_id"`
+}
+
+type CountJobtraceMatchCoverageRow struct {
+	Scored int64 `json:"scored"`
+	Total  int64 `json:"total"`
+}
+
+// "Scored N of M": active canonical jobs the résumé's owner can see, and how
+// many of them have a stored score for it.
+func (q *Queries) CountJobtraceMatchCoverage(ctx context.Context, arg CountJobtraceMatchCoverageParams) (CountJobtraceMatchCoverageRow, error) {
+	row := q.db.QueryRow(ctx, countJobtraceMatchCoverage, arg.ResumeID, arg.OwnerProfileID)
+	var i CountJobtraceMatchCoverageRow
+	err := row.Scan(&i.Scored, &i.Total)
+	return i, err
+}
+
 const countJobtraceMatchScoresAtOrAbove = `-- name: CountJobtraceMatchScoresAtOrAbove :one
 select count(*)::bigint
 from linear_job.jobtrace_match_scores s
@@ -77,6 +109,100 @@ func (q *Queries) DeleteJobtraceMatchScoresByResume(ctx context.Context, dollar_
 	return result.RowsAffected(), nil
 }
 
+const listActiveFitResumes = `-- name: ListActiveFitResumes :many
+with active as (
+  select s.resume_id, s.profile_id
+  from linear_job.jobtrace_saved_searches s
+  where s.active and s.resume_id is not null
+  union
+  select (
+    select r.id from linear_job.resumes r
+    where r.owner_profile_id = p.profile_id and r.deleted_at is null
+    order by r.updated_at desc, r.id desc limit 1
+  ), p.profile_id
+  from linear_job.jobtrace_apply_preferences p
+  where p.autopilot_enabled
+  union
+  select a.resume_id, a.profile_id
+  from linear_job.jobtrace_fit_resume_activity a
+  where a.last_used_at >= now() - interval '14 days'
+)
+select r.id::text as resume_id, r.owner_profile_id::text as profile_id
+from active a
+join linear_job.resumes r on r.id = a.resume_id and r.owner_profile_id = a.profile_id
+where r.deleted_at is null
+order by r.updated_at desc, r.id
+limit $1::int
+`
+
+type ListActiveFitResumesRow struct {
+	ResumeID  string `json:"resume_id"`
+	ProfileID string `json:"profile_id"`
+}
+
+// Résumés scored on ingest: those an active saved search uses, the newest
+// résumé of each profile with autopilot on, and those used on the board in
+// the last 14 days. Deleted résumés never qualify.
+func (q *Queries) ListActiveFitResumes(ctx context.Context, rowLimit int32) ([]ListActiveFitResumesRow, error) {
+	rows, err := q.db.Query(ctx, listActiveFitResumes, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveFitResumesRow{}
+	for rows.Next() {
+		var i ListActiveFitResumesRow
+		if err := rows.Scan(&i.ResumeID, &i.ProfileID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listJobtraceMatchVectorScores = `-- name: ListJobtraceMatchVectorScores :many
+select s.job_id::text as job_id, s.vector_score
+from linear_job.jobtrace_match_scores s
+where s.resume_id = $1::uuid
+  and s.job_id = any($2::uuid[])
+  and s.vector_score > 0
+`
+
+type ListJobtraceMatchVectorScoresParams struct {
+	ResumeID pgtype.UUID   `json:"resume_id"`
+	JobIds   []pgtype.UUID `json:"job_ids"`
+}
+
+type ListJobtraceMatchVectorScoresRow struct {
+	JobID       string `json:"job_id"`
+	VectorScore int32  `json:"vector_score"`
+}
+
+// The stored vector (cosine) part of a résumé's blended scores for jobs, so a
+// request-time fit of a catalog job blends exactly like the board did.
+func (q *Queries) ListJobtraceMatchVectorScores(ctx context.Context, arg ListJobtraceMatchVectorScoresParams) ([]ListJobtraceMatchVectorScoresRow, error) {
+	rows, err := q.db.Query(ctx, listJobtraceMatchVectorScores, arg.ResumeID, arg.JobIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListJobtraceMatchVectorScoresRow{}
+	for rows.Next() {
+		var i ListJobtraceMatchVectorScoresRow
+		if err := rows.Scan(&i.JobID, &i.VectorScore); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTopJobtraceMatchesForResume = `-- name: ListTopJobtraceMatchesForResume :many
 select
   j.id::text as jid,
@@ -109,7 +235,8 @@ select
   s.confidence,
   s.requirement_count,
   s.matched_skills,
-  s.missing_skills
+  s.missing_skills,
+  coalesce(nullif(s.scorer_version, ''), case when s.vector_score > 0 then 'hybrid-v1' else 'lexicon-v1' end)::text as scorer_version
 from linear_job.jobtrace_match_scores s
 join linear_job.jobtrace_jobs j on j.id = s.job_id
 join linear_job.jobtrace_companies c on c.id = j.company_id
@@ -166,6 +293,7 @@ type ListTopJobtraceMatchesForResumeRow struct {
 	RequirementCount   int32              `json:"requirement_count"`
 	MatchedSkills      []string           `json:"matched_skills"`
 	MissingSkills      []string           `json:"missing_skills"`
+	ScorerVersion      string             `json:"scorer_version"`
 }
 
 // Catalog-ranked matches for ResumeLab: persisted hybrid scores joined to the
@@ -216,6 +344,7 @@ func (q *Queries) ListTopJobtraceMatchesForResume(ctx context.Context, arg ListT
 			&i.RequirementCount,
 			&i.MatchedSkills,
 			&i.MissingSkills,
+			&i.ScorerVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -227,11 +356,30 @@ func (q *Queries) ListTopJobtraceMatchesForResume(ctx context.Context, arg ListT
 	return items, nil
 }
 
+const touchJobtraceFitResumeActivity = `-- name: TouchJobtraceFitResumeActivity :exec
+insert into linear_job.jobtrace_fit_resume_activity (resume_id, profile_id, last_used_at)
+values ($1::uuid, $2::uuid, now())
+on conflict (resume_id) do update
+  set last_used_at = now(), profile_id = excluded.profile_id
+  where linear_job.jobtrace_fit_resume_activity.last_used_at < now() - interval '1 hour'
+`
+
+type TouchJobtraceFitResumeActivityParams struct {
+	ResumeID  pgtype.UUID `json:"resume_id"`
+	ProfileID pgtype.UUID `json:"profile_id"`
+}
+
+// Marks a résumé as used on the board; at most one write an hour per résumé.
+func (q *Queries) TouchJobtraceFitResumeActivity(ctx context.Context, arg TouchJobtraceFitResumeActivityParams) error {
+	_, err := q.db.Exec(ctx, touchJobtraceFitResumeActivity, arg.ResumeID, arg.ProfileID)
+	return err
+}
+
 const upsertJobtraceMatchScore = `-- name: UpsertJobtraceMatchScore :exec
 insert into linear_job.jobtrace_match_scores
   (resume_id, job_id, score, skill_score, role_score, vector_score, verdict, confidence,
-   requirement_count, matched_skills, missing_skills, scored_at)
-values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, now())
+   requirement_count, matched_skills, missing_skills, scorer_version, scored_at)
+values ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::text, now())
 on conflict (resume_id, job_id) do update
   set score             = excluded.score,
       skill_score       = excluded.skill_score,
@@ -242,7 +390,9 @@ on conflict (resume_id, job_id) do update
       requirement_count = excluded.requirement_count,
       matched_skills    = excluded.matched_skills,
       missing_skills    = excluded.missing_skills,
+      scorer_version    = excluded.scorer_version,
       scored_at         = now()
+  where excluded.vector_score > 0 or linear_job.jobtrace_match_scores.vector_score = 0
 `
 
 type UpsertJobtraceMatchScoreParams struct {
@@ -257,10 +407,12 @@ type UpsertJobtraceMatchScoreParams struct {
 	RequirementCount int32       `json:"requirement_count"`
 	MatchedSkills    []string    `json:"matched_skills"`
 	MissingSkills    []string    `json:"missing_skills"`
+	ScorerVersion    string      `json:"scorer_version"`
 }
 
 // Re-scoring the same (resume, job) pair overwrites in place; scored_at moves
 // so callers can tell a fresh row from one carried over from an earlier run.
+// A lexicon-only write (vector_score 0) never overwrites a blended row.
 func (q *Queries) UpsertJobtraceMatchScore(ctx context.Context, arg UpsertJobtraceMatchScoreParams) error {
 	_, err := q.db.Exec(ctx, upsertJobtraceMatchScore,
 		arg.Column1,
@@ -274,6 +426,7 @@ func (q *Queries) UpsertJobtraceMatchScore(ctx context.Context, arg UpsertJobtra
 		arg.RequirementCount,
 		arg.MatchedSkills,
 		arg.MissingSkills,
+		arg.ScorerVersion,
 	)
 	return err
 }

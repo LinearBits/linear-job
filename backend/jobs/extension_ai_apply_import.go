@@ -18,10 +18,11 @@ import (
 
 // applyResumeSelection validates an explicit resume/variant selection or,
 // when omitted on a new application, picks the best-matching résumé version
-// for the job automatically.
-func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID string, currentResumeID *string, explicitResumeID, explicitVariantID string, job JobMatchData) (chosenResumeID string) {
+// for the job automatically. wrote reports whether it changed the row (and so
+// its updatedAt); a selection the row already holds writes nothing.
+func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID string, currentResumeID *string, explicitResumeID, explicitVariantID string, job JobMatchData) (chosenResumeID string, wrote bool) {
 	if h.resumes == nil {
-		return ""
+		return "", false
 	}
 	resID := strings.TrimSpace(explicitResumeID)
 	varID := strings.TrimSpace(explicitVariantID)
@@ -56,16 +57,31 @@ func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID str
 			chosenResumeID = id
 		}
 	}
-	if update.SetResume || update.SetResumeVariant {
+	if (update.SetResume || update.SetResumeVariant) && resumeSelectionChanges(ctx, h.repo, appID, profileID, update) {
 		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, update); err != nil {
 			slog.Warn("jobs: extension import résumé selection failed", "application", appID, "error", err)
-			return strings.TrimSpace(derefOr(currentResumeID, ""))
+			return strings.TrimSpace(derefOr(currentResumeID, "")), false
 		}
+		wrote = true
 	}
 	if chosenResumeID == "" && currentResumeID != nil {
 		chosenResumeID = strings.TrimSpace(*currentResumeID)
 	}
-	return chosenResumeID
+	return chosenResumeID, wrote
+}
+
+// resumeSelectionChanges reports whether update sets a résumé or variant the
+// application does not already hold. An unreadable row counts as a change.
+func resumeSelectionChanges(ctx context.Context, repo Store, appID, profileID string, update ApplicationUpdate) bool {
+	current, err := repo.GetApplication(ctx, appID, profileID)
+	if err != nil || current == nil {
+		return true
+	}
+	same := func(have, want *string) bool {
+		return strings.TrimSpace(derefOr(have, "")) == strings.TrimSpace(derefOr(want, ""))
+	}
+	return (update.SetResume && !same(current.ResumeID, update.ResumeID)) ||
+		(update.SetResumeVariant && !same(current.ResumeVariantID, update.ResumeVariantID))
 }
 
 // handleExtensionImportAndQueueAIApply atomically imports an external posting
@@ -226,7 +242,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	if created {
 		h.recordApplicationStageEvent(ctx, app.ID, profileID, "stage_change", "", app.Status, trackedStageNote(app.Status))
 	}
-	chosenResumeID := h.applyResumeSelection(ctx, profileID, app.ID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
+	chosenResumeID, _ := h.applyResumeSelection(ctx, profileID, app.ID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
 		ID:          app.JobID,
 		Title:       firstNonBlank(body.Title, app.JobTitle),
 		CompanyName: firstNonBlank(body.Company, app.JobCompany),
@@ -239,7 +255,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	if !ensureAIApplyEnabledOrErr(w, ctx, aiStore, p.ID) {
 		return
 	}
-	_ = aiStore.ReleaseExpiredAIApplyRuns(ctx, p.ID)
+	_ = h.releaseExpiredAIApplyRuns(ctx, aiStore, p.ID)
 	grant := aiApplyGrantCache{}
 	run, runCreated, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, aiStore, p, app.ID, "manual", &grant,
 		aiApplyQueueOptions{ConfirmNotSubmitted: body.ConfirmNotSubmitted})

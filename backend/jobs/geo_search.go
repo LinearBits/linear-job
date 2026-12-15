@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,13 +19,13 @@ import (
 )
 
 const (
-	openMeteoSearchURL = "https://geocoding-api.open-meteo.com/v1/search"
-	geoSearchMaxName   = 100
-	geoSearchMaxCount  = 10
+	geoSearchMaxName  = 100
+	geoSearchMaxCount = 10
 )
 
-// geoSearchURL is overridable in tests.
-var geoSearchURL = openMeteoSearchURL
+// geoSearchURL is overridable in tests; empty uses the configured geocoder
+// (ingest.Geocoder: JOBS_GEOCODER_URL, JOBS_GEOCODER_API_KEY, JOBS_GEOCODER).
+var geoSearchURL = ""
 
 // GeoSearchResult is one place for location autocomplete. Field names match
 // Open-Meteo's so the client parses a proxied answer unchanged.
@@ -99,11 +100,23 @@ func (h *Handler) handleGeoSearch(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
-var errGeoRateLimited = errors.New("geo lookup rate limited")
+var (
+	errGeoRateLimited = errors.New("geo lookup rate limited")
+	errGeoDisabled    = errors.New("geo lookup disabled")
+)
 
 func writeGeoSearchErr(w http.ResponseWriter, err error) {
 	if errors.Is(err, errGeoRateLimited) {
 		httputil.WriteErr(w, http.StatusTooManyRequests, "geo lookup rate limited")
+		return
+	}
+	if errors.Is(err, errGeoDisabled) {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "location search is not configured")
+		return
+	}
+	if errors.Is(err, context.Canceled) {
+		// The member typed on or left: nothing failed.
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "geo lookup canceled")
 		return
 	}
 	httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "geo lookup failed")
@@ -118,6 +131,13 @@ func (h *Handler) queryGeoSearch(r *http.Request, name, countryCode string) ([]G
 		}
 		return nil, errGeoRateLimited
 	}
+	cfg := ingest.Geocoder()
+	if geoSearchURL != "" {
+		cfg = ingest.GeocoderConfig{SearchURL: geoSearchURL}
+	}
+	if cfg.Disabled {
+		return nil, errGeoDisabled
+	}
 	params := url.Values{}
 	params.Set("name", name)
 	params.Set("count", strconv.Itoa(geoSearchMaxCount))
@@ -126,7 +146,7 @@ func (h *Handler) queryGeoSearch(r *http.Request, name, countryCode string) ([]G
 	if countryCode != "" {
 		params.Set("countryCode", countryCode)
 	}
-	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, geoSearchURL+"?"+params.Encode(), nil)
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, cfg.RequestURL(params), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -277,7 +297,7 @@ func parseGeoQuery(text string) (geoQuery, bool) {
 func fetchGeoSearch(req *http.Request, countryCode string) ([]GeoSearchResult, error) {
 	res, err := geoHTTPClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, ingest.RedactURLError(err)
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, geoMaxBodyBytes))

@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/LinearBits/linear-job/internal/resumedates"
 )
 
 // ── font names ──────────────────────────────────────────────────────────────
@@ -85,8 +87,8 @@ func fontFamilyClass(name string, serifFlag, monoFlag bool) string {
 // ── text cues ───────────────────────────────────────────────────────────────
 
 var (
-	layoutDateRangeRe  = regexp.MustCompile(`(?i)\b((?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+\d{4}|\d{1,2}/\d{4}|\d{4})\s*(?:[-–—]|to)\s*((?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+\d{4}|\d{1,2}/\d{4}|\d{4}|present|current|now|today)\b`)
-	layoutSingleDateRe = regexp.MustCompile(`(?i)^(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?,?\s+)?\d{4}$`)
+	layoutDateRangeRe  = resumedates.NewDateRanges()
+	layoutSingleDateRe = regexp.MustCompile(`(?i)^(?:` + monthPattern + `,?\s+(?:(?:de|del|di)\s+)?|\d{1,2}[./])?\d{4}$`)
 	layoutEmailRe      = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	layoutPhoneRe      = regexp.MustCompile(`\+?\(?\d[\d\s().\-]{6,}\d`)
 	layoutURLRe        = regexp.MustCompile(`(?i)(https?://|www\.|linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|[a-z0-9\-]+\.(?:com|io|dev|me|net|org|app|co)\b)`)

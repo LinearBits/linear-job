@@ -74,6 +74,9 @@ type EmailMessage struct {
 	// ForwardOf is the message this outbound row is the candidate's forwarded
 	// copy of (sent to their own email, not to the employer); 0 otherwise.
 	ForwardOf int64 `json:"forwardOf,omitempty"`
+	// SenderVerified: the receiving server authenticated the inbound sender
+	// (see SenderVerified); false for outbound rows.
+	SenderVerified bool `json:"senderVerified"`
 }
 
 // EmailForward is one leased personal-email delivery. The message body is read

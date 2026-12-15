@@ -154,10 +154,11 @@ func (h *Handler) handleExtensionListApplications(w http.ResponseWriter, r *http
 // handleExtensionPatchApplication updates status, private candidate notes, and
 // optional résumé / variant links on an existing tracked application.
 func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
+	profileID, writer := conn.ProfileID, extensionWriter(conn)
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
@@ -258,9 +259,11 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 		return
 	}
+	h.recordApplicationWriter(r.Context(), writer, updated.ID)
 	if from := lockedPreviousStatus(updated, prevStatus); upd.Status != nil && from != updated.Status {
-		h.recordApplicationStageEvent(r.Context(), updated.ID, profileID, "stage_change", from, updated.Status, movedStageNote(updated.Status))
+		h.recordWriterStageEvent(r.Context(), writer, updated.ID, from, updated.Status, movedStageNote(updated.Status))
 	}
+	h.publishApplication(profileID, updated, writer.Source)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"status":      updated.Status,
 		"application": updated,
@@ -565,7 +568,7 @@ func (h *Handler) handleExtensionATSScore(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, http.StatusNotFound, "upload a resume in Linear Job first")
 		return
 	}
-	result := evaluateJobMatch(mapping, JobMatchData{
+	result := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
 		Title:       clampLen(firstNonBlank(body.JobTitle, body.Title), maxTitleLen),
 		CompanyName: clampLen(strings.TrimSpace(body.Company), maxTitleLen),
 		Description: jd,

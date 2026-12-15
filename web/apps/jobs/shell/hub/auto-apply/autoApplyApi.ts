@@ -509,7 +509,8 @@ export async function fetchReviewDeck(resumeId: string, limit = 10): Promise<Rev
 /**
  * An approval's outcome: `queued` only when AI Apply took a run. With
  * `skipReason` the role was saved but not queued (not-authorized-country,
- * no-sponsorship, clearance-required, eligibility-unchecked).
+ * no-sponsorship, clearance-required, citizenship-required,
+ * eligibility-unchecked).
  */
 export interface ReviewDecisionResult {
   application: Application | null;

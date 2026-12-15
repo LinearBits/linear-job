@@ -11,14 +11,12 @@ import { Link } from 'react-router-dom';
 import {
   Check,
   ChevronDown,
+  ClipboardCheck,
   FileText,
-  KanbanSquare,
   Loader2,
   PackagePlus,
-  PenTool,
+  Puzzle,
   Rocket,
-  Search,
-  Settings,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -42,11 +40,21 @@ import { saveAIApplySettings } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { NewKitDialog } from '@jobs/shell/apply/kits/NewKitDialog';
 import { APPLY_INPUT, APPLY_LABEL } from '@jobs/shell/apply/applyUi';
 import type { WorkMode } from '@jobs/lib/types/jobTypes';
-import { getSetupStatus, setupDoneCount, SETUP_STEPS, type SetupStatus } from './onboardingApi';
+import {
+  countedSetupSteps,
+  getSetupStatus,
+  isSetupStepDone,
+  setupDoneCount,
+  SETUP_STEPS,
+  type SetupStatus,
+  type SetupStep,
+} from './onboardingApi';
 import { CareerLaunchpadWizard } from './CareerLaunchpadWizard';
+import { CompanionStep, companionStepSummary } from './CompanionStep';
+import { useCompanionStepMode } from './companionStepMode';
 import { JobsLanding } from './JobsLanding';
-
-type SetupStep = (typeof SETUP_STEPS)[number];
+import { SetupRail } from './SetupRail';
+import { ESSENTIAL_LABELS, VaultEssentialsStep } from './VaultEssentialsStep';
 
 function Step({
   index,
@@ -438,157 +446,14 @@ function AIApplyStep({
   );
 }
 
-const QUICK_LINKS = [
-  { to: JOBS_PATHS.resumes, label: 'Résumés', hint: 'Upload, tailor and export', icon: FileText },
-  { to: JOBS_PATHS.search, label: 'Find jobs', hint: 'Search and save roles', icon: Search },
-  {
-    to: JOBS_PATHS.applyProfile,
-    label: 'Writing Kit',
-    hint: 'Profile, answers and letters',
-    icon: PenTool,
-  },
-  {
-    to: JOBS_PATHS.pipeline,
-    label: 'Pipeline',
-    hint: 'Track every application',
-    icon: KanbanSquare,
-  },
-  { to: JOBS_PATHS.settings, label: 'Settings', hint: 'AI keys, alerts and email', icon: Settings },
-] as const;
-
-const STEP_LABELS: Readonly<Record<SetupStep, string>> = {
-  resume: 'Add your résumé',
-  preferences: 'Say what you’re looking for',
-  matching: 'Start getting matches',
-  kit: 'Make your first kit',
-};
-
 /**
- * The side rail: progress, each step's state at a glance, and the places a
- * new candidate goes next.
+ * `/jobs/get-started`: résumé, targets, the form basics, AI Apply, the Job
+ * Companion and a first kit, in order.
  */
-function SetupRail({
-  status,
-  next,
-  skipped,
-  done,
-}: {
-  status: SetupStatus;
-  next: SetupStep | undefined;
-  skipped: ReadonlySet<SetupStep>;
-  done: number;
-}) {
-  return (
-    <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-3">
-      <section
-        aria-labelledby="get-started-progress"
-        className="jobs-card flex flex-col gap-2.5 p-3.5"
-      >
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            id="get-started-progress"
-            className="text-[length:var(--fs-xs)] font-semibold text-ink"
-          >
-            Your setup
-          </h2>
-          <span className="text-[12px] tabular-nums text-ink3">
-            {done}/{SETUP_STEPS.length}
-          </span>
-        </div>
-        <div
-          role="progressbar"
-          aria-label="Setup progress"
-          aria-valuemin={0}
-          aria-valuemax={SETUP_STEPS.length}
-          aria-valuenow={done}
-          aria-valuetext={`${done} of ${SETUP_STEPS.length} steps done`}
-          className="jobs-meter"
-        >
-          <span
-            className="transition-[width] motion-reduce:transition-none"
-            style={{ width: `${(done / SETUP_STEPS.length) * 100}%` }}
-          />
-        </div>
-        <ul aria-label="Setup steps" className="flex flex-col gap-1.5">
-          {SETUP_STEPS.map((step) => {
-            const state = status[step]
-              ? 'done'
-              : step === next
-                ? 'next'
-                : skipped.has(step)
-                  ? 'skipped'
-                  : 'todo';
-            return (
-              <li
-                key={step}
-                className={cn(
-                  'flex min-w-0 items-center gap-2 text-[length:var(--fs-xs)]',
-                  state === 'done' ? 'text-ink3' : 'text-ink',
-                  state === 'next' && 'font-medium',
-                )}
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    'grid size-4 shrink-0 place-items-center rounded-full',
-                    state === 'done'
-                      ? 'bg-[var(--jh)] text-[var(--jh-on)]'
-                      : state === 'next'
-                        ? 'border-2 border-[var(--jh)]'
-                        : 'border border-edge',
-                  )}
-                >
-                  {state === 'done' ? <Check className="size-2.5" /> : null}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{STEP_LABELS[step]}</span>
-                <span className="shrink-0 text-[12px] font-normal text-ink3">
-                  {state === 'done'
-                    ? 'Done'
-                    : state === 'next'
-                      ? 'Next'
-                      : state === 'skipped'
-                        ? 'Skipped'
-                        : ''}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <nav
-        aria-label="Quick launch workspace tools"
-        data-testid="get-started-quick-launch"
-        className="jobs-card flex flex-col p-1.5"
-      >
-        <p className="px-2 pb-1 pt-1.5 text-[12px] font-medium text-ink3">Jump to</p>
-        {QUICK_LINKS.map((link) => {
-          const Icon = link.icon;
-          return (
-            <Link
-              key={link.to}
-              to={link.to}
-              className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-            >
-              <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-xs)] font-medium text-ink">
-                  {link.label}
-                </span>
-                <span className="block truncate text-[12px] text-ink3">{link.hint}</span>
-              </span>
-            </Link>
-          );
-        })}
-      </nav>
-    </aside>
-  );
-}
-
-/** `/jobs/get-started`: résumé, targets, AI Apply, and a first kit, in order. */
-
 export function GetStartedPage() {
   const signedIn = useSignedIn();
   const { loading } = useAuth();
+  const companionMode = useCompanionStepMode();
   const [status, setStatus] = useState<SetupStatus | null>(null);
   const [error, setError] = useState(false);
   const [kitOpen, setKitOpen] = useState(false);
@@ -622,15 +487,27 @@ export function GetStartedPage() {
   }
   if (!status) return <JobsPageFallback label="Loading your setup…" />;
 
-  const done = setupDoneCount(status);
-  const remaining = SETUP_STEPS.filter((step) => !status[step]);
+  const steps = SETUP_STEPS.filter((step) => step !== 'companion' || companionMode !== 'hidden');
+  const total = countedSetupSteps(companionMode).length;
+  const optional = (step: SetupStep) => step === 'companion' && companionMode === 'optional';
+  const done = setupDoneCount(status, companionMode);
+  const remaining = steps.filter((step) => !isSetupStepDone(status, step));
   const next = remaining.find((step) => !skipped.has(step));
-  const skippedLeft = remaining.filter((step) => skipped.has(step)).length;
-  // Skipping only makes sense while another unfinished step can take its place.
+  const skippedLeft = remaining.filter((step) => skipped.has(step) && !optional(step)).length;
+  // Skipping only makes sense while another unfinished step can take its place;
+  // an optional step can always be skipped.
   const skipFor = (step: SetupStep) =>
-    next === step && remaining.some((other) => other !== step && !skipped.has(other))
+    next === step &&
+    (optional(step) || remaining.some((other) => other !== step && !skipped.has(other)))
       ? () => setSkipped((prev) => new Set(prev).add(step))
       : undefined;
+  const stepProps = (step: SetupStep) => ({
+    index: steps.indexOf(step) + 1,
+    done: isSetupStepDone(status, step),
+    open: next === step,
+    onSkip: skipFor(step),
+  });
+  const missingEssentials = (status.vaultMissing ?? []).map((key) => ESSENTIAL_LABELS[key]);
 
   return (
     <JobsScrollFrame innerClassName="max-w-6xl">
@@ -638,7 +515,7 @@ export function GetStartedPage() {
         title="Get started"
         hue="teal"
         headingLevel={1}
-        subtitle={`${done} of ${SETUP_STEPS.length} done`}
+        subtitle={`${done} of ${total} done`}
       />
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-3">
@@ -648,10 +525,7 @@ export function GetStartedPage() {
           ) : null}
           <ol className="jobs-card flex flex-col divide-y divide-[var(--jobs-hairline)] overflow-hidden p-0">
             <Step
-              index={1}
-              done={status.resume}
-              open={next === 'resume'}
-              onSkip={skipFor('resume')}
+              {...stepProps('resume')}
               icon={<FileText className="size-3.5" />}
               title="Add your résumé"
               summary={
@@ -665,10 +539,7 @@ export function GetStartedPage() {
               </Link>
             </Step>
             <Step
-              index={2}
-              done={status.preferences}
-              open={next === 'preferences'}
-              onSkip={skipFor('preferences')}
+              {...stepProps('preferences')}
               icon={<Target className="size-3.5" />}
               title="Say what you're looking for"
               summary={
@@ -680,10 +551,21 @@ export function GetStartedPage() {
               <TargetsForm onSaved={refresh} />
             </Step>
             <Step
-              index={3}
-              done={status.matching}
-              open={next === 'matching'}
-              onSkip={skipFor('matching')}
+              {...stepProps('vault')}
+              icon={<ClipboardCheck className="size-3.5" />}
+              title="Answer the form basics"
+              summary={
+                status.vault
+                  ? 'Work authorization, sponsorship, phone and location are in your profile.'
+                  : missingEssentials.length > 0
+                    ? `AI Apply asks for these on nearly every form. Still needed: ${missingEssentials.join(', ')}.`
+                    : 'AI Apply asks for these on nearly every form.'
+              }
+            >
+              <VaultEssentialsStep onSaved={refresh} />
+            </Step>
+            <Step
+              {...stepProps('matching')}
               icon={<Sparkles className="size-3.5" />}
               title="Start getting matches"
               summary={
@@ -698,11 +580,18 @@ export function GetStartedPage() {
                 onSaved={refresh}
               />
             </Step>
+            {companionMode === 'hidden' ? null : (
+              <Step
+                {...stepProps('companion')}
+                icon={<Puzzle className="size-3.5" />}
+                title="Connect Job Companion"
+                summary={companionStepSummary(status.companion === true, companionMode)}
+              >
+                <CompanionStep onRecheck={refresh} />
+              </Step>
+            )}
             <Step
-              index={4}
-              done={status.kit}
-              open={next === 'kit'}
-              onSkip={skipFor('kit')}
+              {...stepProps('kit')}
               icon={<PackagePlus className="size-3.5" />}
               title="Make your first application kit"
               summary={
@@ -764,7 +653,15 @@ export function GetStartedPage() {
             </div>
           </details>
         </div>
-        <SetupRail status={status} next={next} skipped={skipped} done={done} />
+        <SetupRail
+          status={status}
+          steps={steps}
+          optional={optional}
+          next={next}
+          skipped={skipped}
+          done={done}
+          total={total}
+        />
       </div>
       {kitOpen ? (
         <NewKitDialog

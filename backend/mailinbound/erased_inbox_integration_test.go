@@ -118,8 +118,10 @@ func postSignedInbound(t *testing.T, h *Handler, key []byte, emailID string, to 
 	}
 }
 
-// An account that closed (or was suspended) must stop receiving mail at every
-// address it had: the preferred alias and earlier ones.
+// An account that closed must stop receiving mail at every address it had:
+// the preferred alias and earlier ones. A suspended account's mail is held:
+// stored unlabeled, never announced or forwarded, so lifting the suspension
+// loses nothing.
 func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 	pool := openErasedInboxTestPool(t)
 	ctx := context.Background()
@@ -169,16 +171,24 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 			for _, to := range []string{profile.ApplyInboxAddress, oldAddress} {
 				receivedID := uuid.NewString()
 				h.fetchReceived = func(context.Context, string) (*sharedmail.ReceivedEmail, error) {
-					return &sharedmail.ReceivedEmail{ID: receivedID, From: "recruiter@acme.test", To: []string{to}, Subject: subject, Text: "Are you still interested?"}, nil
+					return &sharedmail.ReceivedEmail{ID: receivedID, From: "recruiter@acme.test", To: []string{to}, Subject: subject, Text: "Are you still interested?",
+						RawJSON: json.RawMessage(`{"authentication":{"dkim":"pass"}}`)}, nil
 				}
 				postSignedInbound(t, h, key, receivedID, []string{to})
 			}
-			var delivered int
-			if err := pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_email_messages where profile_id = $1 or subject = $2`, owner, subject).Scan(&delivered); err != nil {
+			var stored, labeled, verified, forwards int
+			if err := pool.QueryRow(ctx, `
+select count(*), count(*) filter (where label <> ''), count(*) filter (where sender_verified),
+  (select count(*) from linear_job.jobtrace_email_forward_outbox o where o.profile_id = $1)
+from linear_job.jobtrace_email_messages where profile_id = $1 or subject = $2`, owner, subject).Scan(&stored, &labeled, &verified, &forwards); err != nil {
 				t.Fatal(err)
 			}
-			if delivered != 0 {
-				t.Fatalf("%d messages delivered after the account left", delivered)
+			wantStored := 0
+			if tc.name == "suspended" {
+				wantStored = 2
+			}
+			if stored != wantStored || labeled != 0 || verified != wantStored || forwards != 0 {
+				t.Fatalf("after the account left: stored=%d (want %d) labeled=%d verified=%d forwards=%d", stored, wantStored, labeled, verified, forwards)
 			}
 			var notices int
 			if err := pool.QueryRow(ctx, `select count(*) from linear_job.jobtrace_notifications where profile_id = $1`, owner).Scan(&notices); err != nil {

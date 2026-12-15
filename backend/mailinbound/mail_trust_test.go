@@ -24,6 +24,17 @@ type trustStore struct {
 	imports       []applymail.ForwardedApplication
 	stageMoves    []string
 	notifications []string
+	verified      []int64
+	verifyErr     error
+	unforwarded   []int64
+}
+
+func (s *trustStore) MarkEmailMessageSenderVerified(_ context.Context, id int64, _ string) error {
+	if s.verifyErr != nil {
+		return s.verifyErr
+	}
+	s.verified = append(s.verified, id)
+	return nil
 }
 
 func (s *trustStore) GetEmailMessageByProviderID(context.Context, string, string) (*applymail.EmailMessage, error) {
@@ -112,7 +123,12 @@ func (s *trustStore) SetEmailMessageLabel(context.Context, int64, string, string
 
 func (s *trustStore) ShouldForwardLabel(context.Context, string, string) bool { return false }
 
-func (s *trustStore) SettleEmailForward(context.Context, int64, string, bool) error { return nil }
+func (s *trustStore) SettleEmailForward(_ context.Context, id int64, _ string, forward bool) error {
+	if !forward {
+		s.unforwarded = append(s.unforwarded, id)
+	}
+	return nil
+}
 
 func (s *trustStore) UpsertInterviewEvent(_ context.Context, in applymail.InterviewEventInput) (applymail.InterviewEvent, error) {
 	s.events = append(s.events, in)
@@ -125,6 +141,10 @@ func (s *trustStore) CreateInboundNotification(_ context.Context, _, kind, title
 }
 
 const schedulingLink = "https://calendly.com/acme-recruiting/30min"
+
+// authenticated is the receiving server's verdict for a sender whose DKIM
+// signature matched its From domain.
+const authenticated = `"authentication":{"spf":"pass","dkim":"pass","dmarc":"pass"}`
 
 func interviewMail(raw string) *sharedmail.ReceivedEmail {
 	mail := &sharedmail.ReceivedEmail{
@@ -191,7 +211,7 @@ func TestInterviewReplyInTheCandidatesThreadCreatesEventWithLink(t *testing.T) {
 		threads:  map[string]applymail.EmailThread{"sent-1": {ID: "thread-1", ApplicationID: "app-1", JobID: "job-1"}},
 		outbound: map[string]string{"sent-1": "thread-1"},
 	}
-	deliverForTest(t, store, interviewMail(`{"references":["<root@acme.test>","<sent-1@resend.dev>"]}`))
+	deliverForTest(t, store, interviewMail(`{"references":["<root@acme.test>","<sent-1@resend.dev>"],`+authenticated+`}`))
 	if len(store.events) != 1 {
 		t.Fatalf("events = %+v, want one", store.events)
 	}
@@ -240,7 +260,9 @@ func TestForwardFromAnApplyAliasIsNotImported(t *testing.T) {
 
 func TestForwardFromTheCandidatesOwnAddressIsImported(t *testing.T) {
 	store := &trustStore{ownAddresses: map[string]bool{"ada@personal.test": true}}
-	deliverForTest(t, store, forwardedApplication("Ada Lovelace <Ada@Personal.test>"))
+	mail := forwardedApplication("Ada Lovelace <Ada@Personal.test>")
+	mail.RawJSON = json.RawMessage(`{` + authenticated + `}`)
+	deliverForTest(t, store, mail)
 	if len(store.imports) != 1 || store.imports[0].Sender != "careers@acme.test" {
 		t.Fatalf("imports = %+v, want the candidate's forward", store.imports)
 	}
@@ -259,7 +281,7 @@ func TestInterviewReplyNamingAnotherThreadToo(t *testing.T) {
 		},
 		outbound: map[string]string{"sent-1": "thread-1"},
 	}
-	deliverForTest(t, store, interviewMail(`{"references":["<other-9@acme.test>","<sent-1@resend.dev>"]}`))
+	deliverForTest(t, store, interviewMail(`{"references":["<other-9@acme.test>","<sent-1@resend.dev>"],`+authenticated+`}`))
 	if len(store.events) != 1 || store.events[0].ThreadID != "thread-1" || store.events[0].ActionURL != schedulingLink || store.events[0].ApplicationID != "app-1" {
 		t.Fatalf("events = %+v, want the candidate's thread with its link", store.events)
 	}

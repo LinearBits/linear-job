@@ -26,6 +26,8 @@ func notificationPath(workspace, event string) string {
 		return "/jobs/pipeline/interviews"
 	case "job_match":
 		return "/jobs/search"
+	case "ai_apply_needs_you":
+		return "/jobs/apply/ai"
 	default:
 		return "/jobs/pipeline"
 	}

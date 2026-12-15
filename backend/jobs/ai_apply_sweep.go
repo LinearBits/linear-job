@@ -67,11 +67,31 @@ func (h *Handler) sweepAIApplyRuns(ctx context.Context, store aiApplySweepStore)
 	for _, swept := range append(released, expired...) {
 		h.notifySweptRun(ctx, swept)
 	}
+	h.sendNeedsYouDigests(ctx)
 }
 
-// notifySweptRun tells the candidate what the sweep did to a run. A run put
-// back in the queue needs nothing from them.
+type aiApplyProfileReleaseStore interface {
+	ReleaseProfileExpiredAIApplyRuns(ctx context.Context, profileID string) ([]aiApplySweptRun, error)
+}
+
+// releaseExpiredAIApplyRuns releases the profile's lapsed leases when it calls
+// in, and tells the candidate about each run it moved as the sweep would.
+func (h *Handler) releaseExpiredAIApplyRuns(ctx context.Context, store aiApplyStore, profileID string) error {
+	release, ok := store.(aiApplyProfileReleaseStore)
+	if !ok {
+		return store.ReleaseExpiredAIApplyRuns(ctx, profileID)
+	}
+	swept, err := release.ReleaseProfileExpiredAIApplyRuns(ctx, profileID)
+	for _, run := range swept {
+		h.notifySweptRun(context.WithoutCancel(ctx), run)
+	}
+	return err
+}
+
+// notifySweptRun publishes the change and tells the candidate what the sweep
+// did to a run. A run put back in the queue needs nothing from them.
 func (h *Handler) notifySweptRun(ctx context.Context, swept aiApplySweptRun) {
+	h.PublishApplicationChange(ctx, swept.ProfileID, swept.ApplicationID, ApplicationChangeSourceAIApply)
 	run := &AIApplyRun{ID: swept.RunID, ApplicationID: swept.ApplicationID, JobID: swept.JobID}
 	title := firstNonBlank(swept.JobTitle, "an application")
 	company := firstNonBlank(swept.JobCompany, "the employer")

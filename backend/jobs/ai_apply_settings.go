@@ -37,7 +37,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
-	if err := store.ReleaseExpiredAIApplyRuns(ctx, p.ID); err != nil {
+	if err := h.releaseExpiredAIApplyRuns(ctx, store, p.ID); err != nil {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	runs, err := store.ListAIApplyRuns(ctx, p.ID, aiApplyListLimit)
@@ -108,6 +108,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"pacing":       pacing,
 		"settings":     settings,
+		"termsVersion": aiApplyTermsVersion,
 		"identity":     identity,
 		"runner":       runner,
 		"counts":       counts,
@@ -157,6 +158,7 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		AutoTailor             *bool   `json:"autoTailor"`
 		DailyLimit             *int    `json:"dailyLimit"`
 		ReapplyCooldownDays    *int    `json:"reapplyCooldownDays"`
+		ReviewBeforeSubmit     *bool   `json:"reviewBeforeSubmit"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -182,8 +184,12 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
 		return
 	}
+	wasEnabled := current.Enabled
 	if body.Enabled != nil {
 		current.Enabled = *body.Enabled
+	}
+	if body.ReviewBeforeSubmit != nil {
+		current.ReviewBeforeSubmit = *body.ReviewBeforeSubmit
 	}
 	if body.Mode != nil {
 		mode := strings.TrimSpace(*body.Mode)
@@ -211,18 +217,22 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	if body.ReapplyCooldownDays != nil {
 		current.ReapplyCooldownDays = *body.ReapplyCooldownDays
 	}
+	if err := recordAIApplyConsent(ctx, store, p.ID, wasEnabled, &current, aiApplyConsentActor(h.impersonating(ctx))); err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "consent record failed")
+		return
+	}
 	saved, err := store.UpsertAIApplySettings(ctx, p.ID, current)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings save failed")
 		return
 	}
 	// Automatic or hybrid mode rides the matching pass, which only scans profiles with
-	// recommendations on — switching to auto or hybrid turns them on.
+	// recommendations on — switching to auto or hybrid turns them on. Only that
+	// field is written, so a preferences save in flight is not undone.
 	if (saved.Mode == "auto" || saved.Mode == "hybrid") && saved.Enabled {
 		prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
 		if err == nil && !prefs.AutopilotEnabled {
-			prefs.AutopilotEnabled = true
-			if _, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs); err != nil {
+			if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: true}, []string{"autopilotEnabled"}); err != nil {
 				slog.Warn("jobs: AI Apply could not enable recommendations", "profile", p.ID, "error", err)
 			} else {
 				if runStore, ok := h.repo.(autopilotRunStore); ok {

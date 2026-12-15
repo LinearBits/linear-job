@@ -55,6 +55,30 @@ export function companionCanOpenJob(
   return state.installed && state.connected && companionCan(state, 'openJob') && isSafeHttpUrl(url);
 }
 
+/**
+ * The `openJob` message. A Companion that takes handoffs also gets the
+ * application and catalog job ids at the top level: it files a capture from the
+ * opened tab under that application only when it is the same posting (same URL,
+ * same catalog job, or the same company and title after a hop to the
+ * employer's own apply site), so the handoff always carries title and company.
+ */
+export function openJobPayload(
+  url: string,
+  handoff: CompanionJobHandoff | undefined,
+  capabilities: readonly string[],
+): Record<string, unknown> {
+  if (!handoff || !capabilities.includes('fastTrack')) return { url };
+  const text = (value: string | undefined) => value?.trim() || undefined;
+  const applicationId = text(handoff.applicationId);
+  const catalogJobId = text(handoff.jobId);
+  return {
+    url,
+    handoff: { ...handoff, title: text(handoff.title) ?? '', company: text(handoff.company) ?? '' },
+    ...(applicationId ? { applicationId } : {}),
+    ...(catalogJobId ? { catalogJobId } : {}),
+  };
+}
+
 /** The app's resolved theme: Learn marks dark mode with `.dark` on <html>. */
 export function resolvedAppTheme(): 'light' | 'dark' {
   if (typeof document === 'undefined') return 'light';

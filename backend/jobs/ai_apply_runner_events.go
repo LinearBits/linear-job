@@ -246,6 +246,9 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
 		return
 	}
+	if body.Step == "submit" && h.holdRunForReview(w, r, store, profileID, run, body.RunnerID) {
+		return
+	}
 	updated, err := store.AppendAIApplyStep(r.Context(), profileID, run.ID, body.RunnerID, AIApplyStep{
 		At: time.Now().UTC(), Step: body.Step, Detail: clampLen(body.Detail, 300), URL: stripQuery(body.URL), Providers: providers,
 	}, aiApplyLease)
@@ -290,6 +293,10 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 		ConfirmationSnippet string `json:"confirmationSnippet"`
 	}
 	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if runnerEchoesReviewHold(run, body.RunnerID, body.Outcome, body.Reason) {
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": run})
 		return
 	}
 	late := body.Outcome == aiRunSubmitted && lateRunnerSubmit(store, run, body.RunnerID, time.Now())
@@ -360,6 +367,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 		}
 		h.paceSiteAfterRun(ctx, run.SiteKey, paceOutcome, paceReason)
 	}
+	h.PublishApplicationChange(context.WithoutCancel(ctx), profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
 }
 
@@ -377,41 +385,6 @@ func aiApplyStepsHavePossibleSubmit(steps []AIApplyStep) bool {
 		}
 	}
 	return lastSubmit > lastRetry
-}
-
-func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, confirmation, confirmationURL, confirmationSnippet string, late bool) (*AIApplyRun, error) {
-	// A run that crosses into a new calendar month spends that month's grant.
-	if p, err := h.profileByID(ctx, profileID); err != nil {
-		slog.Warn("jobs: AI Apply profile lookup failed before submit", "profile", profileID, "run", run.ID, "error", err)
-	} else if err := h.ensureMonthlyCredits(ctx, p, h.monthlyApplyCredits(ctx, p)); err != nil {
-		slog.Warn("jobs: AI Apply monthly grant failed before submit", "profile", profileID, "run", run.ID, "error", err)
-	}
-	// The submit and its credit charge commit together (see
-	// SubmitRunnerAIApplyRun), so an apply can never go out unpaid because a
-	// separate charge call failed afterwards.
-	submit := store.SubmitRunnerAIApplyRun
-	if late {
-		submit = store.(aiApplyLateSubmitStore).SubmitLateRunnerAIApplyRun
-	}
-	updated, claimed, err := submit(ctx, profileID, run.ID, runnerID, confirmation)
-	if err != nil {
-		return nil, err
-	}
-	if updated == nil {
-		return nil, nil
-	}
-	if claimed && !updated.CreditCharged {
-		// Only reachable when the balance was spent outside the run's
-		// reservation; the employer already has the application.
-		slog.Warn("jobs: AI Apply submit found no credit to spend", "profile", profileID, "run", run.ID)
-	}
-	// Proof and notification must not die with the runner's request.
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-	defer cancel()
-	updated = h.persistRunSubmissionProof(ctx, store, profileID, updated, confirmationURL, confirmationSnippet)
-	h.notifyRun(ctx, profileID, run, "Applied: "+run.JobTitle,
-		"AI Apply submitted your application to "+firstNonBlank(run.JobCompany, "the employer")+" from your apply address.")
-	return updated, nil
 }
 
 func needsUserCopy(reason string) string {
@@ -446,6 +419,8 @@ func needsUserCopy(reason string) string {
 		return "the runner was turned off mid-application"
 	case reason == "uncertain-submit":
 		return "the runner lost contact near Submit; check the employer site or confirmation email before retrying"
+	case reason == aiApplyReviewReason:
+		return "answers it wrote need your approval before it submits"
 	case reason == aiApplySkipJobBoard:
 		return "the apply page is on a job board, where AI Apply does not apply for you"
 	case strings.HasPrefix(reason, "unknown-field:"):

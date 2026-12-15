@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -15,8 +15,9 @@ vi.mock('@jobs/shell/hub/shared/extensionApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/hub/shared/extensionApi')>()),
   createExtensionDevice: (...args: unknown[]) => createExtensionDevice(...args),
 }));
+const siteConfig = vi.hoisted(() => ({ jobs: undefined as unknown }));
 vi.mock('@/platform/config/siteConfigContext', () => ({
-  useSiteConfig: () => ({ config: { jobs: undefined } }),
+  useSiteConfig: () => ({ config: { jobs: siteConfig.jobs } }),
 }));
 
 const WEEK = {
@@ -50,6 +51,11 @@ function bridgeWith(state: Partial<CompanionBridgeState>) {
       applyInboxAddress: null,
       capabilities: ['openJob', 'companionStats', 'themeSync'],
       companion: WEEK,
+      connectionId: null,
+      needsReconnect: false,
+      accountFingerprint: null,
+      accountMismatch: false,
+      pairingPending: false,
       ...state,
     },
     refresh: vi.fn(),
@@ -61,6 +67,9 @@ function bridgeWith(state: Partial<CompanionBridgeState>) {
     openJob: vi.fn(),
     getTelemetry: vi.fn(),
     getRunSnapshot: vi.fn(),
+    listJobTabs: vi.fn(),
+    scanTabJobs: vi.fn(),
+    importJobs: vi.fn(),
   };
 }
 
@@ -198,5 +207,110 @@ describe('CompanionPanel AI Apply scope', () => {
 
     await vi.waitFor(() => expect(bridge.pairBrowser).toHaveBeenCalled());
     expect(createExtensionDevice.mock.calls[0]).toHaveLength(1);
+  });
+});
+
+describe('CompanionPanel connection problems', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks to reconnect a Companion whose key stopped working, and re-pairs on click', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_again',
+      device: { id: 'device-4', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ needsReconnect: true });
+    bridge.pairBrowser.mockResolvedValue({ connected: true });
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getAllByText('Reconnect').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect' }));
+    await vi.waitFor(() => expect(bridge.pairBrowser).toHaveBeenCalled());
+    expect(await screen.findByText('Chrome is connected.')).toBeTruthy();
+  });
+
+  it('says Chrome is paired with another account and offers no runner controls', () => {
+    renderPanel({ accountMismatch: true, accountFingerprint: 'f'.repeat(32) });
+    expect(screen.getByText('Other account')).toBeTruthy();
+    expect(screen.getByText('Chrome is paired with another Linear Jobs account.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reconnect' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Pause AI Apply/ })).toBeNull();
+  });
+
+  it('waits for the member to confirm the pairing in the Companion window, with nothing to click', () => {
+    renderPanel({ connected: false, pairingPending: true });
+    expect(screen.getByText('Confirm in Companion')).toBeTruthy();
+    expect(
+      screen.getByText('Confirm in the Job Companion window to finish connecting this Chrome.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/Waiting for you to confirm in the Job Companion window/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Pair this Chrome/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+  });
+
+  it('clears the waiting notice once the member has decided in the Companion window', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_pending',
+      device: { id: 'device-5', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ connected: false, pairingPending: false });
+    bridge.pairBrowser.mockResolvedValue({ paired: false, pendingConfirmation: true });
+    const view = render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Pair this Chrome/ }));
+    expect(await screen.findByText(/Confirm in the Job Companion window to finish/)).toBeTruthy();
+
+    const pending = bridgeWith({ connected: false, pairingPending: true });
+    view.rerender(
+      <MemoryRouter>
+        <CompanionPanel bridge={pending} />
+      </MemoryRouter>,
+    );
+    const decided = bridgeWith({ connected: true, pairingPending: false });
+    view.rerender(
+      <MemoryRouter>
+        <CompanionPanel bridge={decided} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByText(/Confirm in the Job Companion window/)).toBeNull();
+  });
+
+  it('links Safari to the Safari listing the operator publishes, as a supported browser', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+    );
+    const safari = 'https://apps.apple.com/app/linear-job-companion/id123456789';
+    siteConfig.jobs = { extensionStores: { safari } };
+    try {
+      renderPanel({ installed: false, connected: false });
+      expect(screen.getByText('Not installed')).toBeTruthy();
+      expect(screen.queryByText('Needs desktop Chrome')).toBeNull();
+      expect(screen.getByRole('link', { name: /Install the extension/ }).getAttribute('href')).toBe(
+        safari,
+      );
+      expect(screen.queryByRole('link', { name: 'Other ways to apply' })).toBeNull();
+    } finally {
+      siteConfig.jobs = undefined;
+    }
+  });
+
+  it('offers other ways to apply instead of a Chrome store link in Safari', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15',
+    );
+    renderPanel({ installed: false, connected: false });
+    expect(screen.getByText('Needs desktop Chrome')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Install the extension/ })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Other ways to apply' }).getAttribute('href')).toBe(
+      '/jobs/apply/ai?view=setup#extension',
+    );
   });
 });

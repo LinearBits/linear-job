@@ -36,6 +36,7 @@ import {
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
 import { getAIApplyOpenApplications } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { useTabImportFlow } from '@jobs/shell/hub/shared/TabImportDialog';
 import {
   JobsCommandRow,
   JobsSegmented,
@@ -220,6 +221,10 @@ function ApplicationsPageContent() {
   const bridge = useCompanionBridge();
   const conflicts = useApplicationConflictPrompt();
   const pipeline = usePipelineApplications(signedIn, conflicts.resolve);
+  const tabImport = useTabImportFlow(bridge, signedIn && canWrite, (summary, result) => {
+    if (result.savedCount > 0) pipeline.reload();
+    push(summary.message, summary.tone);
+  });
   const [mailRevision, setMailRevision] = useState(0);
   const { hidden: privateHidden } = useJobsPrivateSurface();
   const followUps = useDueFollowUps(signedIn && !privateHidden);
@@ -985,6 +990,7 @@ function ApplicationsPageContent() {
                           close={close}
                           onClick={() => setImporting(true)}
                         />
+                        {tabImport.menuItem(close)}
                         <MenuItem
                           icon={PackagePlus}
                           label="New application kit…"
@@ -1537,6 +1543,8 @@ function ApplicationsPageContent() {
       {buildingKit ? (
         <NewKitDialog onClose={() => setBuildingKit(false)} onCreated={() => pipeline.reload()} />
       ) : null}
+
+      {tabImport.dialog}
 
       {importing ? (
         <CsvImportDialog

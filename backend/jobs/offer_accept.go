@@ -282,8 +282,7 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 		if prefs, perr := h.repo.GetApplyPreferences(ctx, p.ID); perr != nil {
 			slog.Warn("jobs: accept-offer load preferences failed", "profile", p.ID, "error", perr)
 		} else if prefs.AutopilotEnabled {
-			prefs.AutopilotEnabled = false
-			if _, perr := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs); perr != nil {
+			if _, perr := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"}); perr != nil {
 				slog.Warn("jobs: accept-offer pause autopilot failed", "profile", p.ID, "error", perr)
 			}
 		}

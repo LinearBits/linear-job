@@ -96,6 +96,11 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 		keepOmittedProfileFields(&body, stored, sent)
 	}
 	keepExtensionExtra(&body, stored)
+	keepVaultExtra(&body, stored)
+	if msg := normalizeVaultFields(&body); msg != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, msg)
+		return
+	}
 	storedStartDate := ""
 	if stored != nil {
 		storedStartDate = stored.StartDate

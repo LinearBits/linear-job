@@ -32,7 +32,10 @@ const api = vi.hoisted(() => ({
   triggerDownload: vi.fn(),
 }));
 
-vi.mock('@/platform/session/authContext', () => ({ useAuth: () => auth }));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => auth,
+  useAuthOptional: () => auth,
+}));
 vi.mock('@/shell/auth/AuthButton', () => ({ AuthButton: () => null }));
 vi.mock('@/hooks/useEntitlements', () => ({ useEntitlements: () => ({ can: () => true }) }));
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', () => ({

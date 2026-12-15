@@ -288,6 +288,7 @@ export function AIApplyApplyTab({
               onAnswerSaved={onAnswerSaved}
               onViewProof={onViewProof}
               onAllowConsents={onAllowConsents}
+              onRunApproved={() => void onWakeRunner()}
             />
           ) : null
         }

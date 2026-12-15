@@ -325,6 +325,8 @@ func TestExtensionCompanionEndpoints(t *testing.T) {
 				Subject:     "Your Acme security code: 842917",
 				BodyText:    "Enter verification code 842917 or click https://boards.greenhouse.io/verify/abc123 to confirm.",
 				ReceivedAt:  time.Now().UTC(),
+				// The receiving server authenticated the sender (DKIM pass).
+				SenderVerified: true,
 			},
 		},
 	}

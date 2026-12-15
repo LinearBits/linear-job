@@ -19,7 +19,10 @@ const auth = vi.hoisted(() => ({
   impersonating: false,
 }));
 const header = vi.hoisted(() => ({ available: false, phone: false }));
-vi.mock('@/platform/session/authContext', () => ({ useAuth: () => auth }));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => auth,
+  useAuthOptional: () => auth,
+}));
 vi.mock('@/shell/AppHeaderContext', () => ({
   AppHeaderModuleNav: ({ children }: { children: ReactNode }) =>
     header.available ? children : null,

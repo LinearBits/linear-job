@@ -1,7 +1,11 @@
 package jobs
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -195,5 +199,29 @@ func TestGeoSearchRejectsBadInput(t *testing.T) {
 		if res.Code != http.StatusBadRequest {
 			t.Errorf("%s: status = %d, want 400", query, res.Code)
 		}
+	}
+}
+
+func TestGeoSearchErrorsKeepTheKeyOutOfLogs(t *testing.T) {
+	closed := httptest.NewServer(nil)
+	closed.Close()
+	req := httptest.NewRequest(http.MethodGet, closed.URL+"/v1/search?apikey=geo-secret-key&name=Berlin", nil)
+	_, err := fetchGeoSearch(req, "")
+	if err == nil || strings.Contains(err.Error(), "geo-secret-key") {
+		t.Fatalf("fetchGeoSearch error = %v", err)
+	}
+
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	rec := httptest.NewRecorder()
+	writeGeoSearchErr(rec, fmt.Errorf("lookup: %w", context.Canceled))
+	if rec.Code != http.StatusServiceUnavailable || logs.Len() != 0 {
+		t.Fatalf("canceled lookup: status %d, logged %q", rec.Code, logs.String())
+	}
+	writeGeoSearchErr(httptest.NewRecorder(), err)
+	if logs.Len() == 0 || strings.Contains(logs.String(), "geo-secret-key") {
+		t.Fatalf("failed lookup log = %q", logs.String())
 	}
 }

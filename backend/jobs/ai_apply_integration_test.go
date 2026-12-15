@@ -1224,8 +1224,15 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if code, out, _ := call("GET", verificationPath, token, nil, "runner-1"); code != 200 || out["found"] != false {
 		t.Fatalf("verification before mail %d %v", code, out)
 	}
-	if _, _, err := repo.AppendEmailMessage(ctx, profileID, nil, nil, "noreply@myworkday.com", "Verify your candidate account", "inbound", "prov-ai-apply-1",
-		"noreply@myworkday.com", []string{applyEmail}, "Your verification code is 482913. It expires in 10 minutes.", "", json.RawMessage(`{}`)); err != nil {
+	_, verifyMail, err := repo.AppendEmailMessage(ctx, profileID, nil, nil, "noreply@myworkday.com", "Verify your candidate account", "inbound", "prov-ai-apply-1",
+		"noreply@myworkday.com", []string{applyEmail}, "Your verification code is 482913. It expires in 10 minutes.", "", json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, out, _ := call("GET", verificationPath, token, nil, "runner-1"); code != 200 || out["found"] != false {
+		t.Fatalf("verification from a sender the mail server did not authenticate %d %v", code, out)
+	}
+	if err := repo.MarkEmailMessageSenderVerified(ctx, verifyMail.ID, profileID); err != nil {
 		t.Fatal(err)
 	}
 	code, out, _ = call("GET", verificationPath, token, nil, "runner-1")

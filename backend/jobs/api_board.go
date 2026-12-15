@@ -43,8 +43,8 @@ func (h *Handler) handleListJobs(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	status := q.Get("status") // 'active' | 'gone' | '' = all
-	if status != "active" && status != "gone" {
+	status := q.Get("status") // 'active' | 'gone' | 'unverified' | '' = all
+	if status != "active" && status != "gone" && status != "unverified" {
 		status = ""
 	}
 	remote := q.Get("remote") // 'true' | 'false' | '' = all
@@ -104,11 +104,6 @@ func (h *Handler) handleListJobs(w http.ResponseWriter, r *http.Request) {
 	case "", "internal", "email", "external":
 	default:
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid applicationChannel")
-		return
-	}
-	sponsorship := strings.TrimSpace(q.Get("sponsorship"))
-	if sponsorship != "" && sponsorship != "true" && sponsorship != "false" {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid sponsorship")
 		return
 	}
 	salaryMin, okSalaryMin := parseNonnegativeInt32(q.Get("salaryMin"))
@@ -210,7 +205,6 @@ func (h *Handler) handleListJobs(w http.ResponseWriter, r *http.Request) {
 		SalaryMin:          salaryMin,
 		SalaryMax:          salaryMax,
 		SalaryCurrency:     strings.ToUpper(strings.TrimSpace(q.Get("salaryCurrency"))),
-		Sponsorship:        sponsorship,
 		Benefits:           benefits,
 		Industry:           strings.TrimSpace(q.Get("industry")),
 		CompanySize:        strings.TrimSpace(q.Get("companySize")),
@@ -238,6 +232,16 @@ func (h *Handler) handleListJobs(w http.ResponseWriter, r *http.Request) {
 	// owner-clipped personal jobs become visible to their owner.
 	if session, code, _ := h.auth.ProfileFromRequest(r.Context(), r); code == 0 && session != nil && !session.IsAnonymous {
 		f.MutedBy = session.ID
+	}
+	// Eligibility defaults from the viewer's vault, pay transparency and the
+	// keyset cursor (board_request.go).
+	eligibility, badParam := h.applyBoardRequestExtras(r, &f, f.MutedBy)
+	if badParam != "" {
+		httputil.WriteErr(w, http.StatusBadRequest, badParam)
+		return
+	}
+	if len(f.AfterKey) > 0 {
+		pastPaging = false
 	}
 
 	var (
@@ -276,80 +280,9 @@ func (h *Handler) handleListJobs(w http.ResponseWriter, r *http.Request) {
 		result := page.Jobs[i].applicationEligibility()
 		page.Jobs[i].ApplicationEligibility = &result
 	}
+	page.Eligibility = eligibility
+	h.attachMatchCoverage(r.Context(), &page, f)
 	httputil.WriteJSON(w, http.StatusOK, page)
-}
-
-func canCachePublicBoardListing(f JobFilter, pastPaging bool) bool {
-	return !pastPaging &&
-		f.Q == "" &&
-		f.Company == "" &&
-		f.MutedBy == "" &&
-		f.ViewerProfileID == "" &&
-		f.ResumeID == "" &&
-		f.MatchFloor == 0 &&
-		f.priorityAlertSearchID == "" &&
-		f.SeenAfter == nil
-}
-
-func publicBoardCacheKey(f JobFilter) string {
-	includeRemote := ""
-	if f.IncludeRemote != nil {
-		includeRemote = strconv.FormatBool(*f.IncludeRemote)
-	}
-	return strings.Join([]string{
-		f.Country, f.Remote, f.Status, f.Source, f.Location, f.Department,
-		f.WorkMode, f.EmploymentType, strings.Join(f.ContractTypes, ","), f.PayUnit, f.Seniority,
-		strconv.Itoa(int(f.SalaryMin)), strconv.Itoa(int(f.SalaryMax)), f.SalaryCurrency,
-		f.Sponsorship, strings.Join(f.Benefits, ","), f.Industry, f.CompanySize, f.ApplicationChannel,
-		strconv.Itoa(int(f.PostedWithinDays)), strconv.Itoa(int(f.PostedWithinHours)),
-		strings.Join(f.ExcludedCompanies, ","), strings.Join(f.ExcludedSkills, ","),
-		strings.Join(f.Roles, ","), strconv.Itoa(int(f.ChangedWithinDays)), f.GhostRisk, f.Sort,
-		strings.Join(f.Skills, ","), strconv.FormatFloat(f.Lat, 'f', 4, 64),
-		strconv.FormatFloat(f.Lng, 'f', 4, 64), strconv.FormatFloat(f.RadiusKm, 'f', 2, 64),
-		includeRemote, strconv.Itoa(int(f.Limit)), strconv.Itoa(int(f.Offset)),
-	}, "\x00")
-}
-
-// appendNormalizedValues adds whole values (lower-cased, deduplicated) to a
-// normalized list, keeping splitNormalizedList's 50-value cap.
-func appendNormalizedValues(list, values []string) []string {
-	seen := make(map[string]bool, len(list))
-	for _, value := range list {
-		seen[value] = true
-	}
-	for _, value := range values {
-		key := strings.ToLower(strings.TrimSpace(value))
-		if key == "" || seen[key] || len(list) >= 50 {
-			continue
-		}
-		seen[key] = true
-		list = append(list, key)
-	}
-	return list
-}
-
-func splitNormalizedList(raw string, preserveCase bool) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, value := range strings.Split(raw, ",") {
-		value = strings.TrimSpace(value)
-		if value == "" {
-			continue
-		}
-		key := strings.ToLower(value)
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		if !preserveCase {
-			value = key
-		}
-		out = append(out, value)
-		if len(out) == 50 {
-			break
-		}
-	}
-	return out
 }
 
 // handleSuggestSearch serves the hero search typeahead. Public like the board
@@ -478,7 +411,13 @@ func (h *Handler) handleMatchCount(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, MatchCount{ResumeID: resumeID, MinScore: minScore, Count: count})
+	result := MatchCount{ResumeID: resumeID, MinScore: minScore, Count: count}
+	if session, code, _ := h.auth.ProfileFromRequest(r.Context(), r); code == 0 && session != nil {
+		page := JobsPage{}
+		h.attachMatchCoverage(r.Context(), &page, JobFilter{ResumeID: resumeID, MutedBy: session.ID})
+		result.Coverage = page.MatchCoverage
+	}
+	httputil.WriteJSON(w, http.StatusOK, result)
 }
 
 const (

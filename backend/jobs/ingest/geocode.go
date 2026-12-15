@@ -40,6 +40,10 @@ const (
 // pass retries it.
 var errGeocodeRateLimited = errors.New("open-meteo geocode rate limited")
 
+// errGeocoderDisabled is JOBS_GEOCODER=off; like a rate limit it leaves the
+// job's geocode_status empty.
+var errGeocoderDisabled = errors.New("geocoder disabled")
+
 var (
 	geocodeHTTPClient  = &http.Client{Timeout: geocodeHTTPTimeout}
 	geocodeMu          sync.Mutex
@@ -169,11 +173,11 @@ func searchOpenMeteo(ctx context.Context, target geoTarget) ([]geoCandidate, err
 	if err := throttleGeocode(ctx); err != nil {
 		return nil, err
 	}
-	u, err := url.Parse("https://geocoding-api.open-meteo.com/v1/search")
-	if err != nil {
-		return nil, err
+	cfg := Geocoder()
+	if cfg.Disabled {
+		return nil, errGeocoderDisabled
 	}
-	params := u.Query()
+	params := url.Values{}
 	params.Set("name", target.City)
 	// A common town name ("Franklin") has dozens of US hits; the named state's
 	// may be far down the list.
@@ -187,9 +191,7 @@ func searchOpenMeteo(ctx context.Context, target geoTarget) ([]geoCandidate, err
 	if target.CountryCode != "" {
 		params.Set("countryCode", target.CountryCode)
 	}
-	u.RawQuery = params.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, cfg.RequestURL(params), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +200,7 @@ func searchOpenMeteo(ctx context.Context, target geoTarget) ([]geoCandidate, err
 
 	res, err := geocodeHTTPClient.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, RedactURLError(err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusTooManyRequests {
@@ -282,7 +284,7 @@ func geocodeOneJob(ctx context.Context, db *database.DB, jobID, location string,
 }
 
 func scheduleGeocode(ctx context.Context, db *database.DB, jobID, location string, remote bool, geocodeStatus string) {
-	if db == nil || jobID == "" || geocodeStatus != "" {
+	if db == nil || jobID == "" || geocodeStatus != "" || Geocoder().Disabled {
 		return
 	}
 	jid, loc := jobID, location
@@ -309,7 +311,7 @@ func scheduleGeocode(ctx context.Context, db *database.DB, jobID, location strin
 
 // BackfillJobGeocode resolves coordinates for active jobs still pending geocode.
 func BackfillJobGeocode(ctx context.Context, db *database.DB) (updated int, err error) {
-	if db == nil {
+	if db == nil || Geocoder().Disabled {
 		return 0, nil
 	}
 	rows, err := db.Q.ListJobtraceJobsNeedingGeocode(ctx, geocodeBackfillBatch)
@@ -318,7 +320,7 @@ func BackfillJobGeocode(ctx context.Context, db *database.DB) (updated int, err 
 	}
 	for _, row := range rows {
 		if err := geocodeOneJob(ctx, db, row.ID, row.Location, row.Remote); err != nil {
-			if errors.Is(err, errGeocodeRateLimited) || ctx.Err() != nil {
+			if errors.Is(err, errGeocodeRateLimited) || errors.Is(err, context.Canceled) || ctx.Err() != nil {
 				return updated, err
 			}
 			slog.Warn("jobs: geocode backfill failed", "job", row.ID, "error", err)

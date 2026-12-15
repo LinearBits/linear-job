@@ -214,6 +214,12 @@ export interface MigrationResult {
   /** Guest answers whose save failed; they stay on this device for a retry. */
   failedAnswers: number;
   savedSearches: number;
+  /** Role notes and interview pads saved to the account. */
+  notes: number;
+  /** Notes whose save failed; they stay on this device, the account's, for a retry. */
+  failedNotes: number;
+  /** Notes the server refused (too long, too many); they stay on this device until edited. */
+  refusedNotes?: number;
   skippedResumes: boolean;
 }
 

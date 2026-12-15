@@ -144,6 +144,11 @@ type savedFilter struct {
 	RadiusKm           float64  `json:"radiusKm,omitempty"`
 	IncludeRemote      *bool    `json:"includeRemote,omitempty"`
 	MatchFloor         int32    `json:"matchFloor,omitempty"`
+	// EligibleOnly false turns off the vault eligibility defaults (unset = on).
+	EligibleOnly *bool `json:"eligibleOnly,omitempty"`
+	// ExcludeClearance true or false is an explicit choice over the vault.
+	ExcludeClearance *bool  `json:"excludeClearance,omitempty"`
+	PayTransparency  string `json:"payTransparency,omitempty"`
 }
 
 func normalizeSavedFilterTypeAndPay(f *savedFilter) {
@@ -207,6 +212,8 @@ func facetCountParams[T any](base postgres.CountJobtraceJobsParams) (T, error) {
 		*p = postgres.FacetCountJobtraceRoleCategoriesParams(base)
 	case *postgres.FacetCountJobtraceContractTypesParams:
 		*p = postgres.FacetCountJobtraceContractTypesParams(base)
+	case *postgres.FacetCountJobtracePayTransparencyParams:
+		*p = postgres.FacetCountJobtracePayTransparencyParams(base)
 	default:
 		return out, fmt.Errorf("unsupported facet params type %T", out)
 	}

@@ -37,8 +37,10 @@ func (r *Repository) PatchApplicantProfile(ctx context.Context, profileID string
 	}
 	if slices.Contains(fields, "extra") {
 		keepExtensionExtra(&in, &current)
+		keepVaultExtra(&in, &current)
 	}
 	copyJSONFields(&current, in, fields)
+	storeVaultFields(&current, fields)
 	out, err := r.writeApplicantProfile(ctx, tx, pid, current)
 	if err != nil {
 		return ApplicantProfile{}, err
@@ -47,6 +49,93 @@ func (r *Repository) PatchApplicantProfile(ctx context.Context, profileID string
 		return ApplicantProfile{}, err
 	}
 	return out, nil
+}
+
+// FillApplicantProfile writes each field group of in whose first field is
+// blank on the row as read under its lock, so a value the member saved while
+// the caller worked is never replaced.
+func (r *Repository) FillApplicantProfile(ctx context.Context, profileID string, in ApplicantProfile, groups [][]string) ([]string, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_applicant_profile", pid); err != nil {
+		return nil, err
+	}
+	row, err := r.db.Q.WithTx(tx).GetJobtraceApplicantProfile(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	current := applicantProfileFromRow(row)
+	if err := loadProfileExtras(ctx, tx, pid, &current); err != nil {
+		return nil, err
+	}
+	filled := fillBlankJSONFields(&current, in, groups)
+	if len(filled) == 0 {
+		return nil, nil
+	}
+	if _, err := r.writeApplicantProfile(ctx, tx, pid, current); err != nil {
+		return nil, err
+	}
+	return filled, tx.Commit(ctx)
+}
+
+// FillApplyPreferences is FillApplicantProfile for the apply preferences row.
+func (r *Repository) FillApplyPreferences(ctx context.Context, profileID string, in ApplyPreferences, groups [][]string) ([]string, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if err := lockOwnRow(ctx, tx, "linear_job.jobtrace_apply_preferences", pid); err != nil {
+		return nil, err
+	}
+	row, err := r.db.Q.WithTx(tx).GetJobtraceApplyPreferences(ctx, pid)
+	if err != nil {
+		return nil, err
+	}
+	current := applyPreferencesFromRow(row)
+	if err := loadPreferenceExtras(ctx, tx, pid, &current); err != nil {
+		return nil, err
+	}
+	filled := fillBlankJSONFields(&current, in, groups)
+	if len(filled) == 0 {
+		return nil, nil
+	}
+	if _, err := r.writeApplyPreferences(ctx, tx, pid, current); err != nil {
+		return nil, err
+	}
+	return filled, tx.Commit(ctx)
+}
+
+// MergeApplicantProfileExtra sets top-level keys of the profile's extra to
+// JSON values in one statement.
+func (r *Repository) MergeApplicantProfileExtra(ctx context.Context, profileID string, values map[string]json.RawMessage) error {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	encoded, err := json.Marshal(values)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Pool().Exec(ctx, `
+		insert into linear_job.jobtrace_applicant_profile (profile_id, extra)
+		values ($1, $2::jsonb)
+		on conflict (profile_id) do update
+		set extra = jobtrace_applicant_profile.extra || $2::jsonb,
+		    updated_at = now()
+	`, pid, string(encoded))
+	return err
 }
 
 // PatchApplyPreferences is PatchApplicantProfile for the shared apply

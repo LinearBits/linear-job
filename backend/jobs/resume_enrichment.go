@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-job/internal/resumedates"
 )
 
 const (
@@ -168,25 +170,9 @@ var (
 	gpaSingleRe    = regexp.MustCompile(`(?i)\bgpa\b[^0-9]{0,12}(\d+(?:\.\d+)?)`)
 	yearTokenRe    = regexp.MustCompile(`\b(19[7-9]\d|20[0-3]\d)\b`)
 	remoteSuffixRe = regexp.MustCompile(`(?i)\s*[\(\|•·-]\s*remote\s*\)?`)
-	mmYYYYRe       = regexp.MustCompile(`^(\d{1,2})/((?:19|20)\d{2})$`)
+	mmYYYYRe       = regexp.MustCompile(`^(\d{1,2})[./]((?:19|20)\d{2})$`)
 	yyyyMMRe       = regexp.MustCompile(`^((?:19|20)\d{2})-(\d{1,2})`)
-	nonAlphaRe     = regexp.MustCompile(`[^a-zA-Z]+`)
 )
-
-var monthNames = map[string]time.Month{
-	"jan": time.January, "january": time.January,
-	"feb": time.February, "february": time.February,
-	"mar": time.March, "march": time.March,
-	"apr": time.April, "april": time.April,
-	"may": time.May,
-	"jun": time.June, "june": time.June,
-	"jul": time.July, "july": time.July,
-	"aug": time.August, "august": time.August,
-	"sep": time.September, "sept": time.September, "september": time.September,
-	"oct": time.October, "october": time.October,
-	"nov": time.November, "november": time.November,
-	"dec": time.December, "december": time.December,
-}
 
 var usStateCodes = map[string]bool{
 	"AL": true, "AK": true, "AZ": true, "AR": true, "CA": true, "CO": true, "CT": true, "DE": true,
@@ -471,12 +457,7 @@ func parseResumeLocation(loc string) (city, region, country string, remoteOnly b
 }
 
 func isCurrentEndDate(end string) bool {
-	low := strings.ToLower(strings.TrimSpace(end))
-	switch low {
-	case "present", "current", "now", "ongoing", "today":
-		return true
-	}
-	return false
+	return resumedates.IsPresentWord(end)
 }
 
 func parseResumeDate(raw string, now time.Time, isEnd bool) (time.Time, bool) {
@@ -514,11 +495,8 @@ func parseResumeDate(raw string, now time.Time, isEnd bool) (time.Time, bool) {
 	if isEnd {
 		month = time.December
 	}
-	for _, tok := range strings.Fields(strings.ToLower(nonAlphaRe.ReplaceAllString(trimmed, " "))) {
-		if m, ok := monthNames[tok]; ok {
-			month = m
-			break
-		}
+	if m := resumedates.FindMonth(trimmed); m != 0 {
+		month = time.Month(m)
 	}
 	return time.Date(year, month, 1, 0, 0, 0, 0, time.UTC), true
 }

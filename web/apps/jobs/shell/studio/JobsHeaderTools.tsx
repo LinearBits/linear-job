@@ -7,6 +7,7 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { CreditsWidget } from '@jobs/shell/hub/shared/CreditsWidget';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { useCompanionBrowser } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import {
   CompanionPanel,
   companionNeedsAttention,
@@ -36,7 +37,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
   const extensionOn = useFeatureFlag('jobs_extension');
   const roomy = useStudioDockInline();
 
-  const companion = companionStatus(bridge.state);
+  const companion = companionStatus(bridge.state, useCompanionBrowser());
   const companionAlert = extensionOn && companionNeedsAttention(bridge.state);
   const inspectorWaiting = Boolean(inspector) && !(roomy && prefs.rightOpen);
   const menuLabel = companionAlert ? `Workspace menu · ${companion.label}` : 'Workspace menu';
@@ -58,7 +59,9 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
       >
         <Search className="size-5" aria-hidden />
-        <kbd className="jobs-kbd" aria-hidden>{JOBS_PALETTE_KEY_LABEL}</kbd>
+        <kbd className="jobs-kbd" aria-hidden>
+          {JOBS_PALETTE_KEY_LABEL}
+        </kbd>
       </button>
 
       {signedIn ? (

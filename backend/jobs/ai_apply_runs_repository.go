@@ -19,22 +19,27 @@ const aiApplyRunColumns = `r.id::text, r.application_id::text, coalesce(a.status
   r.credit_charged, coalesce(a.job_title, ''), coalesce(a.job_company, ''), r.lease_expires_at,
   r.queued_at, r.started_at, r.finished_at, r.updated_at, r.runner_id,
   case when r.status = 'queued' then r.hold_reason else '' end,
-  case when r.status = 'queued' then r.hold_until end`
+  case when r.status = 'queued' then r.hold_until end,
+  r.approved, r.approved_answers, r.review_answers, r.proof_screenshots`
 
 func scanAIApplyRun(row pgx.Row) (AIApplyRun, error) {
 	var run AIApplyRun
 	var steps []byte
 	var proofPayload []byte
+	var approved, review, screenshots []byte
 	err := row.Scan(&run.ID, &run.ApplicationID, &run.ApplicationStatus, &run.JobID, &run.Origin, &run.Channel,
 		&run.Status, &run.ApplyURL, &run.ATSProvider, &run.SiteKey, &run.Attempts, &run.TotalAttempts,
 		&run.Reason, &run.Confirmation, &run.ConfirmationURL, &run.ConfirmationSnippet,
 		&run.ProofHash, &run.ProofSignature, &run.ProofCapturedAt, &proofPayload, &steps,
 		&run.CreditCharged, &run.JobTitle, &run.JobCompany, &run.LeaseExpiresAt,
 		&run.QueuedAt, &run.StartedAt, &run.FinishedAt, &run.UpdatedAt, &run.runnerID,
-		&run.HoldReason, &run.HoldUntil)
+		&run.HoldReason, &run.HoldUntil,
+		&run.Approved, &approved, &review, &screenshots)
 	if err != nil {
 		return run, err
 	}
+	run.ApprovedAnswers, run.ReviewAnswers = reviewedAnswersJSON(approved), reviewedAnswersJSON(review)
+	run.ProofScreenshots = aiApplyScreenshotsJSON(run.ID, screenshots)
 	if len(proofPayload) > 0 && string(proofPayload) != "{}" {
 		run.ProofPayload = json.RawMessage(proofPayload)
 	}

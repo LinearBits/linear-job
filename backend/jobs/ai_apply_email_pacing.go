@@ -129,6 +129,9 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		if err != nil {
 			slog.Warn("jobs: AI Apply email run finish failed", "run", d.ID, "error", err)
 		}
+		if run != nil {
+			h.PublishApplicationChange(ctx, d.ProfileID, d.ApplicationID, ApplicationChangeSourceAIApply)
+		}
 		return run
 	}
 	settings, err := store.GetAIApplySettings(ctx, d.ProfileID)

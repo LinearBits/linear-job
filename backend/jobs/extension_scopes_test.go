@@ -28,9 +28,13 @@ func (r *recordingRouter) Handle(pattern string, _ http.Handler) {
 	r.patterns = append(r.patterns, pattern)
 }
 
+// isExtensionTokenRoute is a connection-management route: a session route
+// (token list, pairing codes) or one any live token may call on itself
+// (disconnect, rotate), so it has no scope.
 func isExtensionTokenRoute(pattern string) bool {
 	_, path, _ := strings.Cut(pattern, " ")
-	return path == "/api/extension/v1/tokens" || strings.HasPrefix(path, "/api/extension/v1/tokens/")
+	return path == "/api/extension/v1/tokens" || strings.HasPrefix(path, "/api/extension/v1/tokens/") ||
+		path == "/api/extension/v1/pairing-codes"
 }
 
 // registeredExtensionRoutes is every token-authenticated /api/extension/v1
@@ -38,7 +42,9 @@ func isExtensionTokenRoute(pattern string) bool {
 func registeredExtensionRoutes(t *testing.T) []string {
 	t.Helper()
 	router := &recordingRouter{}
-	newTestHandler(&extensionTestStore{}, fakeAuth{p: proProfile()}, nil, nil, nil, nil).Register(router)
+	h := newTestHandler(&extensionTestStore{}, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
+	h.Register(router)
+	h.RegisterExtensionConnection(router, router)
 	var out []string
 	for _, pattern := range router.patterns {
 		_, path, _ := strings.Cut(pattern, " ")

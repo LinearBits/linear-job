@@ -177,4 +177,17 @@ describe('InterviewSidebar', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
     expect(screen.queryByRole('dialog', { name: 'Prep notes' })).toBeNull();
   });
+
+  it('keeps a signed-out visitor’s prep notes on this device', () => {
+    localStorage.clear();
+    renderSidebar();
+    fireEvent.click(screen.getByRole('button', { name: /Prep notes/ }));
+    expect(screen.getByText('Saved on this device')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Debrief' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rate confidence 2 of 5' }));
+    expect(JSON.parse(localStorage.getItem('jobs.interviewPrepPad.v1') ?? '{}')).toMatchObject({
+      mode: 'debrief',
+      confidence: 2,
+    });
+  });
 });

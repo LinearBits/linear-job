@@ -151,7 +151,8 @@ func (r *Repository) SubmitRunnerAIApplyRun(ctx context.Context, profileID, id, 
 // reports after its lease lapsed, as long as nobody else took the run over and
 // the candidate has not settled it: it is still running, was released to the
 // queue or to needs_user/uncertain-submit, or timed out. The charge is the
-// same once-per-run charge as SubmitRunnerAIApplyRun.
+// same once-per-run charge as SubmitRunnerAIApplyRun, and the application's
+// other open runs are canceled as they are on any submit.
 func (r *Repository) SubmitLateRunnerAIApplyRun(ctx context.Context, profileID, id, runnerID, confirmation string) (*AIApplyRun, bool, error) {
 	return r.submitRunnerAIApplyRun(ctx, profileID, id, runnerID, confirmation, submitLateRunSQL)
 }
@@ -222,6 +223,17 @@ where id = $1 and profile_id = $2`, rid, pid, clampLen(confirmation, 500), charg
 	}
 	if tag.RowsAffected() != 1 {
 		return nil, false, fmt.Errorf("AI Apply submission lost its locked run")
+	}
+	// A late submit can land after a newer run for the application was
+	// queued; that one must not submit again or keep holding a credit. A run
+	// that may itself have submitted stays for its own outcome and charge.
+	if _, err := tx.Exec(ctx, `
+update linear_job.jobtrace_ai_apply_runs r
+set status = 'canceled', reason = 'application already submitted',
+    lease_expires_at = null, finished_at = now(), updated_at = now()
+where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
+  and r.status in ('queued', 'running', 'needs_user') and not `+aiApplyPossibleSubmitSQL, pid, applicationID, rid); err != nil {
+		return nil, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err
@@ -551,7 +563,7 @@ func (r *Repository) RecentInboundApplyMail(ctx context.Context, profileID strin
 	// Uses idx_jobtrace_email_messages_profile_received_id (profile_id, received_at DESC, id DESC)
 	// directly instead of scanning all threads for the profile.
 	rows, err := r.db.Pool().Query(ctx, `
-select m.from_address, m.subject, m.body_text, m.body_html, m.received_at
+select m.from_address, m.subject, m.body_text, m.body_html, m.received_at, m.sender_verified
 from linear_job.jobtrace_email_messages m
 where m.profile_id = $1
   and m.received_at >= $2
@@ -565,7 +577,7 @@ limit $3`, pid, since, limit)
 	out := []inboundApplyMail{}
 	for rows.Next() {
 		var m inboundApplyMail
-		if err := rows.Scan(&m.From, &m.Subject, &m.BodyText, &m.BodyHTML, &m.ReceivedAt); err != nil {
+		if err := rows.Scan(&m.From, &m.Subject, &m.BodyText, &m.BodyHTML, &m.ReceivedAt, &m.SenderVerified); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

@@ -52,6 +52,7 @@ type JobMuteDTO struct {
 	TargetID    string    `json:"targetId,omitempty"`
 	TargetValue string    `json:"targetValue,omitempty"`
 	Reason      string    `json:"reason,omitempty"`
+	ReasonCode  string    `json:"reasonCode,omitempty"`
 	CreatedAt   time.Time `json:"createdAt"`
 }
 
@@ -366,6 +367,7 @@ func (h *Handler) handleUpsertMute(w http.ResponseWriter, r *http.Request) {
 		TargetID    string `json:"targetId"`
 		TargetValue string `json:"targetValue"`
 		Reason      string `json:"reason"`
+		ReasonCode  string `json:"reasonCode"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -398,6 +400,11 @@ func (h *Handler) handleUpsertMute(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "reason too long")
 		return
 	}
+	reasonCode, okCode := normalizeDismissReason(body.ReasonCode)
+	if !okCode || (reasonCode != "" && kind != "job") {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid reasonCode")
+		return
+	}
 	item, err := store.UpsertJobMute(r.Context(), p.ID, kind, targetID, targetValue, reason)
 	if errors.Is(err, errMuteTargetNotFound) {
 		httputil.WriteErr(w, http.StatusNotFound, kind+" not found")
@@ -406,6 +413,13 @@ func (h *Handler) handleUpsertMute(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
+	}
+	if reasons, ok := h.repo.(dismissReasonStore); ok && kind == "job" {
+		if err := reasons.SetJobMuteReasonCode(r.Context(), item.ID, p.ID, reasonCode); err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
+			return
+		}
+		item.ReasonCode = reasonCode
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"mute": item})
 }

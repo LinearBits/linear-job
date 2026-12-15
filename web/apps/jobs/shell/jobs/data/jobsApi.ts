@@ -450,7 +450,7 @@ export async function createApplication(
     },
   );
   if (!res.ok) return res;
-  notifyApplicationsChanged();
+  notifyApplicationsChanged([res.data.application.id]);
   return { ok: true, data: res.data.application, created: res.data.created !== false };
 }
 
@@ -528,7 +528,7 @@ export async function createManualApplication(
     body: JSON.stringify(input),
   });
   if (!res.ok) return res;
-  notifyApplicationsChanged();
+  notifyApplicationsChanged([res.data.application.id]);
   return { ok: true, data: res.data.application };
 }
 
@@ -564,7 +564,7 @@ export async function updateApplication(
     },
   );
   if (!res.ok) return res;
-  if (safePatch.status !== undefined) notifyApplicationsChanged();
+  if (safePatch.status !== undefined) notifyApplicationsChanged([id]);
   return { ok: true, data: res.data.application };
 }
 
@@ -587,7 +587,7 @@ export async function deleteApplicationResult(id: string): Promise<JobsResult<nu
   const res = await jobsRequest<null>(`/api/jobs/applications/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
-  if (res.ok) notifyApplicationsChanged();
+  if (res.ok) notifyApplicationsChanged([id]);
   return res;
 }
 

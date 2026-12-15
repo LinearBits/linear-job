@@ -237,6 +237,7 @@ func (h *Handler) handleCareerLaunchpad(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	prefs.Titles = targetRoles
+	fields := []string{"titles", "remotePref"}
 	workMode := strings.ToLower(strings.TrimSpace(body.WorkMode))
 	switch workMode {
 	case "remote", "hybrid":
@@ -250,9 +251,11 @@ func (h *Handler) handleCareerLaunchpad(w http.ResponseWriter, r *http.Request) 
 	if country != "" {
 		prefs.Locations = []string{clampLen(country, 60)}
 		prefs.LocationPrefs = []LocationPref{{Name: prefs.Locations[0]}}
+		fields = append(fields, "locations", "locationPrefs")
 	}
 	if levels := launchpadExperienceLevels(body.ExperienceLevel); len(levels) > 0 {
 		prefs.ExperienceLevels = levels
+		fields = append(fields, "experienceLevels")
 	}
 	if body.MinSalary != nil {
 		if *body.MinSalary < 0 || *body.MinSalary > maxSalaryValue {
@@ -264,24 +267,29 @@ func (h *Handler) handleCareerLaunchpad(w http.ResponseWriter, r *http.Request) 
 		if *body.MinSalary == 0 {
 			prefs.MinSalary = nil
 		}
+		fields = append(fields, "minSalary", "salaryCurrency")
 	}
 	if prefs.SalaryCurrency == "" {
 		prefs.SalaryCurrency = "USD"
+		fields = append(fields, "salaryCurrency")
 	}
-	if body.DailyApplyGoal > 0 {
-		prefs.DailyCap = max(1, min(body.DailyApplyGoal, 50))
-	} else if prefs.DailyCap <= 0 {
+	if body.DailyApplyGoal > 0 || prefs.DailyCap <= 0 {
 		prefs.DailyCap = 10
+		if body.DailyApplyGoal > 0 {
+			prefs.DailyCap = max(1, min(body.DailyApplyGoal, 50))
+		}
+		fields = append(fields, "dailyCap")
 	}
 	if prefs.MatchFloor <= 0 {
 		prefs.MatchFloor = defaultMatchFloor
+		fields = append(fields, "matchFloor")
 	}
 	matchingJobs, salaries, jobIDs, err := h.launchpadMarket(ctx, p.ID, country, prefs)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "market lookup failed")
 		return
 	}
-	savedPrefs, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs)
+	savedPrefs, err := h.patchApplyPreferences(ctx, p.ID, prefs, fields)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "preferences save failed")
 		return

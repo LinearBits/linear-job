@@ -106,20 +106,6 @@ func readResumeEnrichmentMetadata(extra json.RawMessage) (ResumeEnrichmentMetada
 	return meta, true
 }
 
-func writeResumeEnrichmentMetadata(extra json.RawMessage, meta ResumeEnrichmentMetadata) json.RawMessage {
-	root := map[string]json.RawMessage{}
-	if len(extra) > 0 {
-		_ = json.Unmarshal(extra, &root)
-	}
-	if encoded, err := json.Marshal(meta); err == nil {
-		root[resumeEnrichmentExtraKey] = encoded
-	}
-	if out, err := json.Marshal(root); err == nil {
-		return out
-	}
-	return extra
-}
-
 // EnrichFromResumeMapping runs a Parse-Once, Fan-Out Everywhere pass from a
 // parsed résumé mapping into the user's ApplicantProfile vault, Answer Library,
 // and ApplyPreferences. Strictly fill-blank-only: user-edited fields and
@@ -162,32 +148,33 @@ func (h *Handler) EnrichFromResumeMapping(
 		return merged, result, nil
 	}
 
-	// 1. Applicant Profile Vault — strictly fill-blank-only.
+	// 1. Applicant Profile Vault — strictly fill-blank-only, decided under the
+	// row lock so a field the member saves meanwhile is never replaced.
+	var fills ApplicantProfile
+	var profileGroups [][]string
 	fillField := func(name string, dst *string, val string) {
-		if strings.TrimSpace(*dst) == "" && strings.TrimSpace(val) != "" {
-			*dst = clampLen(strings.TrimSpace(val), maxShortFieldLen)
-			result.ProfileFieldsFilled = append(result.ProfileFieldsFilled, name)
+		if v := strings.TrimSpace(val); v != "" {
+			*dst = clampLen(v, maxShortFieldLen)
+			profileGroups = append(profileGroups, []string{name})
 		}
 	}
-	fillField("fullName", &merged.FullName, sig.Contact.name)
-	fillField("email", &merged.Email, sig.Contact.email)
-	fillField("phone", &merged.Phone, sig.Contact.phone)
-	fillField("location", &merged.Location, sig.Contact.location)
-	fillField("city", &merged.City, sig.City)
-	fillField("region", &merged.Region, sig.Region)
-	fillField("country", &merged.Country, sig.Country)
-	fillField("linkedinUrl", &merged.LinkedInURL, sig.Contact.linkedin)
-	fillField("githubUrl", &merged.GitHubURL, sig.Contact.github)
-	fillField("portfolioUrl", &merged.PortfolioURL, sig.Contact.portfolio)
-	fillField("employmentStatus", &merged.EmploymentStatus, sig.EmploymentStatus)
-	if merged.GPA == nil && sig.GPA != nil {
-		g := *sig.GPA
-		merged.GPA = &g
-		result.ProfileFieldsFilled = append(result.ProfileFieldsFilled, "gpa")
-		if merged.GPAScale == nil && sig.GPAScale != nil {
-			s := *sig.GPAScale
-			merged.GPAScale = &s
+	fillField("fullName", &fills.FullName, sig.Contact.name)
+	fillField("email", &fills.Email, sig.Contact.email)
+	fillField("phone", &fills.Phone, sig.Contact.phone)
+	fillField("location", &fills.Location, sig.Contact.location)
+	fillField("city", &fills.City, sig.City)
+	fillField("region", &fills.Region, sig.Region)
+	fillField("country", &fills.Country, sig.Country)
+	fillField("linkedinUrl", &fills.LinkedInURL, sig.Contact.linkedin)
+	fillField("githubUrl", &fills.GitHubURL, sig.Contact.github)
+	fillField("portfolioUrl", &fills.PortfolioURL, sig.Contact.portfolio)
+	fillField("employmentStatus", &fills.EmploymentStatus, sig.EmploymentStatus)
+	if sig.GPA != nil {
+		fills.GPA, fills.GPAScale = sig.GPA, merged.GPAScale
+		if fills.GPAScale == nil {
+			fills.GPAScale = sig.GPAScale
 		}
+		profileGroups = append(profileGroups, []string{"gpa", "gpaScale"})
 	}
 
 	// 2. Answer Library — fill-blank-only by normalized question key.
@@ -237,44 +224,56 @@ func (h *Handler) EnrichFromResumeMapping(
 
 	// 3. Apply Preferences — fill-blank-only (titles, locations, experienceLevels).
 	if opts.IncludePreferences {
-		prefs, pErr := h.repo.GetApplyPreferences(ctx, profileID)
-		if pErr != nil {
-			slog.Warn("jobs: resume enrichment read preferences failed", "profile", profileID, "error", pErr)
-		} else {
-			prefsChanged := false
-			if len(prefs.Titles) == 0 && len(sig.TargetTitles) > 0 {
-				prefs.Titles = sig.TargetTitles
-				result.PreferencesFilled = append(result.PreferencesFilled, "titles")
-				prefsChanged = true
+		var prefs ApplyPreferences
+		var groups [][]string
+		if len(sig.TargetTitles) > 0 {
+			prefs.Titles = sig.TargetTitles
+			groups = append(groups, []string{"titles"})
+		}
+		if sig.Contact.location != "" && !sig.RemoteOnly {
+			place := clampLen(sig.Contact.location, 80)
+			prefs.Locations = []string{place}
+			prefs.LocationPrefs = []LocationPref{{Name: place}}
+			groups = append(groups, []string{"locationPrefs", "locations"})
+		}
+		if sig.RemoteOnly {
+			prefs.RemotePref = "remote"
+			groups = append(groups, []string{"remotePref"})
+		}
+		if sig.SeniorityLevel != "" {
+			prefs.ExperienceLevels = []string{sig.SeniorityLevel}
+			groups = append(groups, []string{"experienceLevels"})
+		}
+		if len(groups) > 0 {
+			filled, pErr := h.fillApplyPreferences(ctx, profileID, prefs, groups)
+			if pErr != nil {
+				slog.Warn("jobs: resume enrichment save preferences failed", "profile", profileID, "error", pErr)
 			}
-			if len(prefs.LocationPrefs) == 0 && sig.Contact.location != "" && !sig.RemoteOnly {
-				place := clampLen(sig.Contact.location, 80)
-				prefs.Locations = []string{place}
-				prefs.LocationPrefs = []LocationPref{{Name: place}}
-				result.PreferencesFilled = append(result.PreferencesFilled, "locations")
-				prefsChanged = true
-			}
-			if prefs.RemotePref == "" && sig.RemoteOnly {
-				prefs.RemotePref = "remote"
-				result.PreferencesFilled = append(result.PreferencesFilled, "remotePref")
-				prefsChanged = true
-			}
-			if len(prefs.ExperienceLevels) == 0 && sig.SeniorityLevel != "" {
-				prefs.ExperienceLevels = []string{sig.SeniorityLevel}
-				result.PreferencesFilled = append(result.PreferencesFilled, "experienceLevels")
-				prefsChanged = true
-			}
-			if prefsChanged {
-				if _, uErr := h.repo.UpsertApplyPreferences(ctx, profileID, prefs); uErr != nil {
-					slog.Warn("jobs: resume enrichment save preferences failed", "profile", profileID, "error", uErr)
+			for _, name := range filled {
+				if name == "locationPrefs" {
+					name = "locations"
 				}
+				result.PreferencesFilled = append(result.PreferencesFilled, name)
 			}
 		}
 	}
 
 	// Merge inferred field provenance across passes.
-	mergedInferredFields := cleanStringList(append(append([]string{}, prevMeta.InferredFields...), result.ProfileFieldsFilled...), 25)
-	meta := ResumeEnrichmentMetadata{
+	buildMeta := func(filled []string) ResumeEnrichmentMetadata {
+		result.ProfileFieldsFilled = filled
+		result.Metadata = resumeEnrichmentMetadata(resumeID, now, sig, prevMeta, filled, inferredAnswerIDs)
+		return result.Metadata
+	}
+	saved, err := h.saveResumeEnrichment(ctx, profileID, merged, fills, profileGroups, buildMeta)
+	if err != nil {
+		return ApplicantProfile{}, result, err
+	}
+	return saved, result, nil
+}
+
+func resumeEnrichmentMetadata(resumeID string, now time.Time, sig extractedResumeSignals, prevMeta ResumeEnrichmentMetadata, filled, inferredAnswerIDs []string) ResumeEnrichmentMetadata {
+	mergedInferredFields := cleanStringList(append(append([]string{}, prevMeta.InferredFields...), filled...), 25)
+	return ResumeEnrichmentMetadata{
 		SourceResumeID:        resumeID,
 		MappingHash:           sig.MappingHash,
 		EnrichedAt:            now.Format(time.RFC3339),
@@ -299,14 +298,6 @@ func (h *Handler) EnrichFromResumeMapping(
 		InferredFields:        mergedInferredFields,
 		InferredAnswerIDs:     cleanStringList(inferredAnswerIDs, maxInferredAnswerIDs),
 	}
-	merged.Extra = writeResumeEnrichmentMetadata(merged.Extra, meta)
-	result.Metadata = meta
-
-	saved, err := h.repo.UpsertApplicantProfile(ctx, profileID, merged)
-	if err != nil {
-		return ApplicantProfile{}, result, err
-	}
-	return saved, result, nil
 }
 
 type resumeEnrichmentWork struct {

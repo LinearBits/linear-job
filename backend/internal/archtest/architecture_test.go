@@ -82,16 +82,18 @@ var allowedInternalDeps = map[string][]string{
 	"internal/jobmail":        {},
 	"internal/roles":          {},
 	"internal/postingtext":    {},
+	"jobs/policyrules":        {},
 	"privacy":                 {},
 	"internal/resumefocus":    {},
+	"internal/resumedates":    {},
 	"internal/jobdb/postgres": {},
 	"internal/jobdb":          {"internal/jobdb/postgres"},
 	"notify":                  {"access", "internal/jobdb", "internal/jobmail"},
 	"employer":                {"access", "eligibility", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
-	"resume":                  {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumefocus"},
+	"resume":                  {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":             {"access", "internal/applymail", "internal/jobai"},
-	"jobs/ingest":             {"access", "internal/jobdb", "internal/jobdb/postgres", "internal/postingtext", "internal/roles"},
-	"jobs":                    {"access", "eligibility", "internal/applymail", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/resumefocus", "internal/roles", "jobs/ingest", "notify"},
+	"jobs/ingest":             {"access", "internal/jobdb", "internal/jobdb/postgres", "internal/postingtext", "internal/roles", "jobs/policyrules"},
+	"jobs":                    {"access", "eligibility", "internal/applymail", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/ingest", "jobs/policyrules", "notify"},
 }
 
 func TestLayerBoundaries(t *testing.T) {

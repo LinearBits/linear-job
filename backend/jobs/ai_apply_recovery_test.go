@@ -21,6 +21,9 @@ type recoveryFinishStore struct {
 	interruptRequeues  int
 	liveSubmits        int
 	lateSubmits        int
+	// liveMiss and lateMiss are the database refusing that path: its clock
+	// put the lease on the other side of expiry.
+	liveMiss, lateMiss bool
 }
 
 func (s *recoveryFinishStore) RequeueInterruptedAIApplyRun(context.Context, string, string, string) (*AIApplyRun, error) {
@@ -41,11 +44,17 @@ func (s *recoveryFinishStore) submitted() *AIApplyRun {
 
 func (s *recoveryFinishStore) SubmitRunnerAIApplyRun(context.Context, string, string, string, string) (*AIApplyRun, bool, error) {
 	s.liveSubmits++
+	if s.liveMiss {
+		return nil, false, nil
+	}
 	return s.submitted(), true, nil
 }
 
 func (s *recoveryFinishStore) SubmitLateRunnerAIApplyRun(context.Context, string, string, string, string) (*AIApplyRun, bool, error) {
 	s.lateSubmits++
+	if s.lateMiss {
+		return nil, false, nil
+	}
 	return s.submitted(), true, nil
 }
 
@@ -100,12 +109,17 @@ func TestRunnerLateSubmittedFinish(t *testing.T) {
 		lease            *time.Time
 		runner, reporter string
 		outcome          string
+		liveMiss         bool
+		lateMiss         bool
 		wantCode         int
 		wantLive         int
 		wantLate         int
 	}{
 		{name: "live lease", status: aiRunRunning, lease: &future, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, wantCode: 200, wantLive: 1},
 		{name: "lapsed lease", status: aiRunRunning, lease: &past, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, wantCode: 200, wantLate: 1},
+		{name: "lapsed by the database's clock", status: aiRunRunning, lease: &future, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, liveMiss: true, wantCode: 200, wantLive: 1, wantLate: 1},
+		{name: "live by the database's clock", status: aiRunRunning, lease: &past, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, lateMiss: true, wantCode: 200, wantLive: 1, wantLate: 1},
+		{name: "taken over meanwhile", status: aiRunRunning, lease: &future, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, liveMiss: true, lateMiss: true, wantCode: 409, wantLive: 1, wantLate: 1},
 		{name: "released to queue", status: aiRunQueued, runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, wantCode: 200, wantLate: 1},
 		{name: "released as uncertain", status: aiRunNeedsUser, reason: "uncertain-submit", runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, wantCode: 200, wantLate: 1},
 		{name: "timed out", status: aiRunFailed, reason: "timeout", runner: "runner-1", reporter: "runner-1", outcome: aiRunSubmitted, wantCode: 200, wantLate: 1},
@@ -121,6 +135,7 @@ func TestRunnerLateSubmittedFinish(t *testing.T) {
 			store := &recoveryFinishStore{possibleSubmitFinishStore: newPossibleSubmitFinishStore(token, "open", "fill", "submit")}
 			store.run.Status, store.run.Reason, store.run.LeaseExpiresAt = tc.status, tc.reason, tc.lease
 			store.run.runnerID, store.run.Channel = tc.runner, "browser"
+			store.liveMiss, store.lateMiss = tc.liveMiss, tc.lateMiss
 			rec := postRunnerFinish(t, store, token, store.run.ID, `{"runnerId":"`+tc.reporter+`","outcome":"`+tc.outcome+`","confirmation":"Thanks"}`)
 			if rec.Code != tc.wantCode || store.liveSubmits != tc.wantLive || store.lateSubmits != tc.wantLate {
 				t.Fatalf("finish = %d (%s) live=%d late=%d, want %d live=%d late=%d",
@@ -189,7 +204,7 @@ func TestRunnerClaimCancelsDuplicateRunsAndContinues(t *testing.T) {
 	}
 }
 
-func TestClaimDuplicateReasonFailsClosedAndHonorsCooldown(t *testing.T) {
+func TestClaimDuplicateReasonFailsClosedAndAlwaysChecksInFlightRuns(t *testing.T) {
 	store := &claimPriorStore{jobBoardClaimStore: &jobBoardClaimStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}}, err: errors.New("db down")}
 	h := newTestHandler(store, nil, nil, nil, nil, nil)
 	app := &Application{ID: testAppID, JobTitle: "Engineer", JobCompany: "Acme"}
@@ -197,8 +212,21 @@ func TestClaimDuplicateReasonFailsClosedAndHonorsCooldown(t *testing.T) {
 	if reason, err := h.claimDuplicateReason(context.Background(), "owner", 30, run, app); reason != aiApplyDuplicateCheckFailed || err == nil {
 		t.Fatalf("failed check = %q, %v; want %q and the error", reason, err, aiApplyDuplicateCheckFailed)
 	}
-	if reason, err := h.claimDuplicateReason(context.Background(), "owner", 0, run, app); reason != "" || err != nil {
-		t.Fatalf("cooldown off = %q, %v; want no check", reason, err)
+	if reason, err := h.claimDuplicateReason(context.Background(), "owner", 0, run, app); reason != aiApplyDuplicateCheckFailed || err == nil {
+		t.Fatalf("cooldown off, failed check = %q, %v; want the in-flight check to fail closed", reason, err)
+	}
+
+	recent := time.Now().Add(-time.Hour)
+	store.err = nil
+	store.priors = map[string][]priorSubmittedRow{
+		"sent": {{ID: "prior-sent", Company: "Acme", Title: "Engineer", Status: "applied", AppliedAt: recent}},
+		"busy": {{ID: "prior-busy", Company: "Acme", Title: "Engineer", Status: aiApplyClaimPriorInProgress, AppliedAt: recent}},
+	}
+	if reason, err := h.claimDuplicateReason(context.Background(), "owner", 0, &AIApplyRun{ID: "sent"}, app); reason != "" || err != nil {
+		t.Fatalf("cooldown off, role sent before = %q, %v; want it allowed", reason, err)
+	}
+	if reason, err := h.claimDuplicateReason(context.Background(), "owner", 0, &AIApplyRun{ID: "busy"}, app); reason != aiApplyDuplicateRunningReason || err != nil {
+		t.Fatalf("cooldown off, role in flight = %q, %v; want %q", reason, err, aiApplyDuplicateRunningReason)
 	}
 }
 

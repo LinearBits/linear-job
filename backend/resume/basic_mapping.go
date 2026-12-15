@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/LinearBits/linear-job/internal/resumedates"
 )
 
 var (
@@ -23,26 +25,25 @@ var (
 	// trailYearRe is a field's closing graduation date: ", 2016", ", May 2018",
 	// "(Expected May 2025)", "Class of 2016". Group 1 is the date itself.
 	trailYearRe = regexp.MustCompile(`(?i)[,\s(|·–—-]+(?:(?:expected|anticipated|graduated|graduating|grad\.?|class\s+of)\s+)?((?:` + monthPattern + `\s+)?(?:19|20)\d{2})\)?$`)
-	degreeRe    = regexp.MustCompile(`(?i)(?:^|[\s(])(?:b\.?\s?s\.?c?\.?|b\.?\s?a\.?|b\.?\s?eng\.?|b\.?\s?tech|m\.?\s?s\.?c?\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?tech|mba|ph\.?\s?d\.?|(?:bachelor|master|associate)(?:['’]?s)?|doctor(?:ate)?|diploma|degree)(?:$|[\s.,)])`)
+	degreeRe    = regexp.MustCompile(`(?i)(?:^|[\s(])(?:b\.?\s?s\.?c?\.?|b\.?\s?a\.?|b\.?\s?eng\.?|b\.?\s?tech|m\.?\s?s\.?c?\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?tech|mba|ph\.?\s?d\.?|(?:bachelor|master|associate)(?:['’]?s)?|doctor(?:ate)?|diploma|degree|grado|licenciatura|licence|diplôme|diplom|laurea|bacharelado|mestrado|doutorado|doctorado|doctorat|dottorato|بكالوريوس|ماجستير|دكتوراه|دبلوم|ليسانس)(?:$|[\s.,)])`)
 	// bareDegreeRe is a degree with no field of study ("MBA", "Bachelor of
 	// Science"): what follows it on the line is the field, not the school.
 	bareDegreeRe = regexp.MustCompile(`(?i)^(?:b\.?\s?s\.?c?\.?|b\.?\s?a\.?|b\.?\s?eng\.?|b\.?\s?tech\.?|m\.?\s?s\.?c?\.?|m\.?\s?a\.?|m\.?\s?eng\.?|m\.?\s?tech\.?|mba|ph\.?\s?d\.?|(?:bachelor|master|associate)(?:['’]?s)?(?:\s+degree)?|doctor(?:ate)?|diploma|degree)(?:\s+(?:of|in)\s+(?:applied\s+)?(?:science|arts|fine\s+arts|engineering|technology|business(?:\s+administration)?|commerce|education|laws|philosophy|letters))?\.?$`)
 	// gradeRe marks what a degree line adds after its field: a GPA or honours,
 	// never a school.
-	gradeRe  = regexp.MustCompile(`(?i)\b(?:c?gpa|grade|honou?rs|cum\s+laude|magna|summa|first\s+class|distinction|dean['’]?s\s+list)\b`)
-	schoolRe = regexp.MustCompile(`(?i)\b(?:universit|college|institut|school|academy|polytechnic|hochschule|école|ecole|universidad|università)`)
+	gradeRe = regexp.MustCompile(`(?i)\b(?:c?gpa|grade|honou?rs|cum\s+laude|magna|summa|first\s+class|distinction|dean['’]?s\s+list)\b`)
+	// schoolRe starts a school's name in any supported language; \b marks ASCII
+	// word edges only, so the start is a non-letter instead.
+	schoolRe = regexp.MustCompile(`(?i)(?:^|[^\p{L}])(?:universit|college|institut|school|academy|polytechnic|hochschule|école|ecole|universidad|università|universidade|universiteit|politecnico|politécnic|facultad|faculdade|faculté|hogeschool|istituto|instituto|جامعة|الجامعة|كلية|معهد|أكاديمية)`)
 	urlRe    = regexp.MustCompile(`(?i)\b(?:https?://|www\.)[^\s<>"']+|(?:linkedin|github)\.com/[^\s<>"']+`)
 	// Role — Company | dates  OR  Company — Role | dates
 	expHeaderRe = regexp.MustCompile(`(?i)^(.{2,80}?)(?:\s*—\s*|\s*--\s*|\s+[-–]\s+|\s+@\s+|\s*\|\s*)(.{2,80}?)(?:\s*[|·•]\s*(.+))?$`)
 	// emptyBracketsRe is what a header's "(2021 – Present)" leaves once the
 	// date range is cut out of it.
 	emptyBracketsRe = regexp.MustCompile(`\(\s*\)|\[\s*\]`)
-	dateRangeRe     = regexp.MustCompile(`(?i)\b(` + monthPattern + `\s+\d{4}|\d{4})\s*(?:[-–—to]+)\s*(` + monthPattern + `\s+\d{4}|\d{4}|present|current|now)\b`)
+	// dateRangeRe is a localized "start – end" range (dates_locale.go).
+	dateRangeRe = resumedates.NewDateRanges()
 )
-
-// monthPattern is a month as résumés write it: "Mar", "Mar.", "March", "Sept".
-// A word that only starts like one ("Marketing", "Decoder") is not a month.
-const monthPattern = `(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?`
 
 type sectionKind string
 
@@ -485,7 +486,8 @@ func classifySectionHeader(line string) (sectionKind, bool) {
 	case "certifications", "certificates", "licenses", "licenses & certifications", "licenses and certifications":
 		return sectionCerts, true
 	default:
-		return "", false
+		kind, ok := localizedSectionHeaders[compact]
+		return kind, ok
 	}
 }
 

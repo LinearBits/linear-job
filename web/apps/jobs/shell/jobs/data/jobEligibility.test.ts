@@ -55,4 +55,9 @@ describe('job application eligibility', () => {
       jobEligibility({ status: 'gone', postedAt: date(0), firstSeenAt: date(0) }, now),
     ).toMatchObject({ category: 'closed', canApply: false });
   });
+  it('blocks postings its source can no longer confirm', () => {
+    expect(
+      jobEligibility({ status: 'unverified', postedAt: date(0), firstSeenAt: date(0) }, now),
+    ).toMatchObject({ category: 'unverified', canApply: false, label: 'Unverified' });
+  });
 });

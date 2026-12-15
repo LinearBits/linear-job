@@ -24,6 +24,7 @@ import {
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { LEARN_LINKS } from '@jobs/jobsPaths';
 import { MenuItem, MenuLabel, MoreMenu } from '../shared/JobsCondense';
+import { DISMISS_REASONS, type DismissReasonCode } from './dismissReasons';
 import {
   buildStudyRoadmapForSkillGap,
   loadRoleReadinessSnapshot,
@@ -195,16 +196,20 @@ export function JobIntelligenceSections({
     if (res.ok) setCompanyWatched(job.companyId, true);
   }, [job.companyId, signedIn, watchingCompany]);
 
-  const handleMuteJob = useCallback(async () => {
-    if (!signedIn) return;
-    const res = await upsertJobMute({
-      kind: 'job',
-      targetId: job.id,
-      targetValue: `${job.title} · ${job.companyName}`,
-      reason: 'Hidden from role detail',
-    });
-    if (res.ok && res.data?.mute) rememberMute(res.data.mute);
-  }, [job.companyName, job.id, job.title, signedIn]);
+  const handleMuteJob = useCallback(
+    async (reasonCode: DismissReasonCode) => {
+      if (!signedIn) return;
+      const res = await upsertJobMute({
+        kind: 'job',
+        targetId: job.id,
+        targetValue: `${job.title} · ${job.companyName}`,
+        reason: 'Hidden from role detail',
+        reasonCode,
+      });
+      if (res.ok && res.data?.mute) rememberMute(res.data.mute);
+    },
+    [job.companyName, job.id, job.title, signedIn],
+  );
 
   const handleMuteCompany = useCallback(async () => {
     if (!signedIn || !job.companyId) return;
@@ -368,13 +373,16 @@ export function JobIntelligenceSections({
                   {!muted ? (
                     <>
                       <MenuLabel>Not interested</MenuLabel>
-                      <MenuItem
-                        icon={EyeOff}
-                        label="Mute role"
-                        hint="Skip it in future searches"
-                        close={close}
-                        onClick={() => void handleMuteJob()}
-                      />
+                      {DISMISS_REASONS.map((reason) => (
+                        <MenuItem
+                          key={reason.code}
+                          icon={EyeOff}
+                          label={reason.label}
+                          hint={reason.hint}
+                          close={close}
+                          onClick={() => void handleMuteJob(reason.code)}
+                        />
+                      ))}
                       {job.companyId ? (
                         <MenuItem
                           icon={EyeOff}

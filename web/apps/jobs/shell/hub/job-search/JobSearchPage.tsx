@@ -235,6 +235,8 @@ export function JobSearchPage({
     browseFilter,
     facets: jobFacets,
     roleCounts,
+    eligibility: boardEligibility,
+    matchCoverage,
     total: jobsTotal,
     loading: jobsLoading,
     error: jobsError,
@@ -806,6 +808,8 @@ export function JobSearchPage({
             departments={departments}
             facets={jobFacets}
             roleCounts={roleCounts}
+            eligibility={boardEligibility}
+            matchCoverage={matchCoverage}
             total={jobsTotal}
             page={jobsPage}
             totalPages={jobsPages}

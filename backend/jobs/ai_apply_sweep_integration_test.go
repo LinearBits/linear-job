@@ -206,11 +206,36 @@ func TestLateSubmitFromSameRunnerChargesOnce(t *testing.T) {
 		t.Fatalf("late submit after release: %+v %v", got, err)
 	}
 
-	// Claimed since by another runner: the late report is not the run's any more.
+	// Claimed since by another runner: the late report is not the run's any
+	// more. The lease is lapsed, so only the runner id can refuse it.
 	taken := f.run(f.application(`{}`), aiRunRunning, "fill")
+	f.lapse(taken, 1)
 	f.exec(`update linear_job.jobtrace_ai_apply_runs set runner_id = 'runner-2' where id = $1`, taken)
 	if got, _, err := f.repo.SubmitLateRunnerAIApplyRun(f.ctx, f.owner, taken, "runner-1", "Thanks"); err != nil || got != nil {
 		t.Fatalf("late submit over another runner's claim: %+v %v", got, err)
+	}
+	if got, _, err := f.repo.SubmitLateRunnerAIApplyRun(f.ctx, f.owner, taken, "runner-2", "Thanks"); err != nil || got == nil || got.Status != aiRunSubmitted {
+		t.Fatalf("late submit from the runner that holds it: %+v %v", got, err)
+	}
+}
+
+func TestLateSubmitCancelsTheApplicationsNewerRun(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	f.credits(5)
+	app := f.application(`{}`)
+	timedOut := f.run(app, aiRunFailed, "fill", "submit")
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'timeout', runner_id = 'runner-1' where id = $1`, timedOut)
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set steps = steps || '[{"step":"retry"}]'::jsonb where id = $1`, timedOut)
+	newer := f.run(app, aiRunQueued)
+	got, _, err := f.repo.SubmitLateRunnerAIApplyRun(f.ctx, f.owner, timedOut, "runner-1", "Thanks")
+	if err != nil || got == nil || got.Status != aiRunSubmitted {
+		t.Fatalf("late submit: %+v %v", got, err)
+	}
+	if run := f.get(newer); run.Status != aiRunCanceled || run.Reason != "application already submitted" {
+		t.Fatalf("newer run = %s/%s, want canceled", run.Status, run.Reason)
+	}
+	if holds, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || holds != 0 {
+		t.Fatalf("credit holds = %d %v, want none", holds, err)
 	}
 }
 
@@ -252,19 +277,41 @@ func TestSubmitChargesWhenTheApplicationWasMarkedAppliedDuringTheRun(t *testing.
 	}
 }
 
-func TestPossibleSubmitCheckIgnoresSubmittedRuns(t *testing.T) {
+// An application moved back to Saved after AI Apply submitted it must not be
+// sent again without the candidate saying so, once per confirmation.
+func TestPossibleSubmitCheckCoversSubmittedRuns(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	f.credits(5)
 	reopened := f.application(`{}`)
-	f.run(reopened, aiRunSubmitted, "fill", "submit", "confirm")
-	if possible, err := f.repo.AIApplyApplicationPossiblySubmitted(f.ctx, f.owner, reopened); err != nil || possible {
-		t.Fatalf("a submitted run asked about a possible submit: %v %v", possible, err)
+	sent := f.run(reopened, aiRunSubmitted, "fill", "submit", "confirm")
+	if possible, err := f.repo.AIApplyApplicationPossiblySubmitted(f.ctx, f.owner, reopened); err != nil || !possible {
+		t.Fatalf("a submitted run = %v %v, want the candidate asked", possible, err)
 	}
 	in := AIApplyRunInput{ProfileID: f.owner, ApplicationID: reopened, Channel: "browser", Status: aiRunQueued,
 		ApplyURL: "https://jobs.example.test/apply", ATSProvider: "generic", SiteKey: "generic:jobs.example.test"}
-	if run, created, err := f.repo.ReserveAIApplyRun(f.ctx, in, 0, 0); err != nil || !created || run.Status != aiRunQueued {
-		t.Fatalf("reserve after a submitted run, unconfirmed: %+v created=%v err=%v", run, created, err)
+	if _, _, err := f.repo.ReserveAIApplyRun(f.ctx, in, 0, 0); !errors.Is(err, errAIApplyPossibleSubmit) {
+		t.Fatalf("reserve after a submitted run, unconfirmed: %v, want errAIApplyPossibleSubmit", err)
 	}
+	in.ConfirmNotSubmitted = true
+	again, created, err := f.repo.ReserveAIApplyRun(f.ctx, in, 0, 0)
+	if err != nil || !created || again.Status != aiRunQueued {
+		t.Fatalf("confirmed reserve after a submitted run: %+v created=%v err=%v", again, created, err)
+	}
+	if possible, err := f.repo.AIApplyApplicationPossiblySubmitted(f.ctx, f.owner, reopened); err != nil || possible {
+		t.Fatalf("confirmation did not settle the submitted run: %v %v", possible, err)
+	}
+	if steps := f.get(sent).Steps; steps[len(steps)-1].Step != "reapply" {
+		t.Fatalf("submitted run steps = %+v, want a reapply mark", steps)
+	}
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set status = 'canceled' where id = $1`, again.ID)
+
+	retried := f.application(`{}`)
+	f.run(retried, aiRunSubmitted, "fill", "submit")
+	stale := f.run(retried, aiRunFailed, "fill")
+	if got, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, stale, false); !errors.Is(err, errAIApplyPossibleSubmit) {
+		t.Fatalf("retry beside a submitted run: %+v %v, want errAIApplyPossibleSubmit", got, err)
+	}
+	in.ConfirmNotSubmitted = false
 
 	failed := f.application(`{}`)
 	f.run(failed, aiRunFailed, "fill", "submit")
@@ -289,11 +336,15 @@ func TestClaimPriorsFindSentAndInFlightDuplicates(t *testing.T) {
 	sentSince := f.application(`{}`)
 	f.exec(`update linear_job.jobtrace_applications set status = 'applied', applied_at = now() where id = $1`, sentSince)
 	busy := f.application(`{}`)
-	f.run(busy, aiRunRunning, "fill")
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = now() - interval '1 minute' where id = $1`, f.run(busy, aiRunRunning, "fill"))
+	startedLater := f.application(`{}`)
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = now() + interval '1 minute' where id = $1`, f.run(startedLater, aiRunRunning, "fill"))
 	uncertain := f.application(`{}`)
 	f.run(uncertain, aiRunNeedsUser, "fill", "submit")
-	settled := f.application(`{}`)
-	f.run(settled, aiRunSubmitted, "fill", "submit")
+	reopened := f.application(`{}`)
+	f.run(reopened, aiRunSubmitted, "fill", "submit")
+	reapplied := f.application(`{}`)
+	f.run(reapplied, aiRunSubmitted, "fill", "submit", "reapply")
 	lapsed := f.application(`{}`)
 	f.lapse(f.run(lapsed, aiRunRunning, "fill"), 1)
 
@@ -305,7 +356,8 @@ func TestClaimPriorsFindSentAndInFlightDuplicates(t *testing.T) {
 	for _, prior := range priors {
 		got[prior.ID] = prior.Status
 	}
-	want := map[string]string{sentSince: "applied", busy: aiApplyClaimPriorInProgress, uncertain: aiApplyClaimPriorInProgress}
+	want := map[string]string{sentSince: "applied", busy: aiApplyClaimPriorInProgress, uncertain: aiApplyClaimPriorInProgress,
+		reopened: aiApplyClaimPriorInProgress}
 	if len(got) != len(want) {
 		t.Fatalf("priors = %v, want %v", got, want)
 	}
@@ -317,5 +369,24 @@ func TestClaimPriorsFindSentAndInFlightDuplicates(t *testing.T) {
 	conflict := detectReapplyConflict(reapplyTarget{Company: "Example", Title: "Backend Engineer"}, priors, 30, time.Now())
 	if conflict == nil {
 		t.Fatal("the same role at the same company was not a duplicate")
+	}
+}
+
+// Two runs for one role claimed in the same instant: only the later one (by
+// id) sees the other, so exactly one stands down.
+func TestClaimPriorsTieBreakSimultaneousClaims(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	a := f.run(f.application(`{}`), aiRunRunning, "open")
+	b := f.run(f.application(`{}`), aiRunRunning, "open")
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set started_at = date_trunc('second', now()) where id in ($1, $2)`, a, b)
+	sees := func(claim string) int {
+		priors, err := f.repo.ListAIApplyClaimPriors(f.ctx, f.owner, claim, time.Now().Add(-24*time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(priors)
+	}
+	if got := sees(a) + sees(b); got != 1 {
+		t.Fatalf("simultaneous claims saw %d in-flight duplicates between them, want 1", got)
 	}
 }

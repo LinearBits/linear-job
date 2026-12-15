@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Chrome,
@@ -11,23 +11,29 @@ import {
   PanelRightOpen,
   Puzzle,
   RefreshCw,
-  Trash2,
   Zap,
 } from 'lucide-react';
-import { formatShortDate } from '@jobs/lib/format';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
   createExtensionDevice,
   listExtensionDevices,
   revokeExtensionDevice,
+  revokeOtherExtensionDevices,
   type ExtensionDevice,
 } from './extensionApi';
 import { useCompanionBridge } from './useCompanionBridge';
-import { forgetHeldKey, quickPairCompanion } from './quickPairCompanion';
+import { CONFIRM_IN_COMPANION, forgetHeldKey, quickPairCompanion } from './quickPairCompanion';
 import { companionCan } from './companionCapabilities';
 import { CompanionWeekStrip } from './CompanionWeekStrip';
-import { useExtensionStoreLinks, type ExtensionStoreLabel } from './extensionStoreLinks';
+import { CompanionBrowserFallback } from './CompanionBrowserFallback';
+import { companionConnectionIssue } from './companionConnectionIssue';
+import { ExtensionDeviceList } from './ExtensionDeviceList';
+import {
+  useCompanionBrowser,
+  useExtensionStoreLinks,
+  type ExtensionStoreLabel,
+} from './extensionStoreLinks';
 import { Link } from 'react-router-dom';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 
@@ -56,6 +62,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   const [deviceName, setDeviceName] = useState('My browser');
   const [creating, setCreating] = useState(false);
   const [revoking, setRevoking] = useState<string | null>(null);
+  const [revokingOthers, setRevokingOthers] = useState(false);
   const [newToken, setNewToken] = useState<string | null>(null);
   const [newTokenDeviceId, setNewTokenDeviceId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -73,6 +80,10 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     bridge.state.connected && companionCan(bridge.state, 'companionStats')
       ? bridge.state.companion
       : null;
+  const browser = useCompanionBrowser();
+  const issue = companionConnectionIssue(bridge.state);
+  const thisBrowserId =
+    bridge.state.connected && !bridge.state.accountMismatch ? bridge.state.connectionId : null;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -107,6 +118,17 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       setLoading(false);
     }
   };
+
+  // A pairing the member confirmed or declined in the Companion's window: list the browsers again.
+  const wasPending = useRef(bridge.state.pairingPending);
+  useEffect(() => {
+    const was = wasPending.current;
+    wasPending.current = bridge.state.pairingPending;
+    if (!was || bridge.state.pairingPending) return;
+    setPairedNotice((notice) => (notice === CONFIRM_IN_COMPANION ? null : notice));
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bridge.state.pairingPending]);
 
   useEffect(() => {
     void load();
@@ -173,12 +195,42 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       setNewToken(null);
       setNewTokenDeviceId(null);
       setPairedNotice(
-        'This Chrome is now connected to Linear Job. The side panel, ATS keyword check and autofill are ready.',
+        out.pending
+          ? CONFIRM_IN_COMPANION
+          : 'This Chrome is now connected to Linear Job. The side panel, ATS keyword check and autofill are ready.',
       );
     } else {
       setError(out.error);
     }
     setPairing(false);
+    // With a pairing code the Companion mints its own key: list it once it exists.
+    if (out.ok && !listed) void load();
+  };
+
+  const revokeOthers = async () => {
+    const keepId = thisBrowserId;
+    if (!keepId || impersonating || revokingOthers) return;
+    if (
+      !window.confirm(
+        'Revoke every other connected browser and AI Apply worker? They stop syncing until they are connected again. This Chrome stays connected.',
+      )
+    )
+      return;
+    setRevokingOthers(true);
+    setError(null);
+    setPairedNotice(null);
+    try {
+      const revoked = await revokeOtherExtensionDevices(keepId);
+      for (const device of devices) if (device.id !== keepId) forgetHeldKey(device.id);
+      setDevices((current) => current.filter((item) => item.id === keepId));
+      setPairedNotice(
+        revoked === 1 ? 'Revoked 1 other browser.' : `Revoked ${revoked} other browsers.`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not revoke the other browsers.');
+    } finally {
+      setRevokingOthers(false);
+    }
   };
 
   const handleOpenSidePanel = async () => {
@@ -238,9 +290,9 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                   <span className="jobs-pill">
                     <span
                       aria-hidden
-                      className={`jobs-dot ${bridge.state.connected ? 'jobs-dot--good' : 'jobs-dot--info'}`}
+                      className={`jobs-dot ${bridge.state.connected && !issue ? 'jobs-dot--good' : 'jobs-dot--info'}`}
                     />
-                    {bridge.state.connected
+                    {bridge.state.connected && !issue
                       ? 'Connected in this Chrome'
                       : 'Installed in this Chrome'}
                     {bridge.state.version ? ` · v${bridge.state.version}` : ''}
@@ -268,7 +320,10 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             </div>
           </div>
           <div className="flex shrink-0 flex-wrap gap-1.5 sm:flex-col">
-            {publishedStores.map((store) => (
+            {(browser === 'supported' || bridge.state.installed
+              ? publishedStores
+              : publishedStores.filter((store) => store.label.toLowerCase() === browser)
+            ).map((store) => (
               <a
                 key={store.label}
                 href={store.href}
@@ -285,6 +340,35 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             ))}
           </div>
         </div>
+        {browser !== 'supported' && !bridge.state.installed && (
+          <CompanionBrowserFallback browser={browser} />
+        )}
+        {issue && signedIn && (
+          <div
+            className="mt-3 flex flex-col gap-2 rounded-theme border border-warn/40 bg-panel px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+          >
+            <div className="min-w-0">
+              <p className="text-[length:var(--fs-xs)] font-semibold text-ink">{issue.title}</p>
+              <p className="text-[length:var(--fs-2xs)] text-ink3">{issue.detail}</p>
+            </div>
+            {issue.kind !== 'pending' && (
+              <button
+                type="button"
+                onClick={() => void connectThisBrowser()}
+                disabled={impersonating || creating || pairing || revoking !== null}
+                className="flex h-8 shrink-0 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+              >
+                {pairing ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                )}
+                {issue.action}
+              </button>
+            )}
+          </div>
+        )}
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge/70 pt-3">
           <div className="flex min-w-0 items-center gap-2">
             <KeyRound className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
@@ -311,12 +395,12 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
           <div className="mt-3 flex flex-col gap-2 rounded-theme border border-edge bg-panel2/50 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="text-[length:var(--fs-xs)] font-semibold text-ink">
-                {bridge.state.connected
+                {bridge.state.connected && !issue
                   ? 'Companion active in this browser'
                   : 'Extension detected in this Chrome'}
               </p>
               <p className="text-[length:var(--fs-2xs)] text-ink3">
-                {bridge.state.connected
+                {bridge.state.connected && !issue
                   ? bridge.state.applyInboxAddress
                     ? `Using ${bridge.state.applyInboxAddress} for employer applications.`
                     : 'Synced with your profile, résumés and applications.'
@@ -325,7 +409,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               {week ? <CompanionWeekStrip stats={week} className="mt-2" /> : null}
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-              {bridge.state.connected && (
+              {bridge.state.connected && !bridge.state.accountMismatch && (
                 <button
                   type="button"
                   onClick={() => void handleOpenSidePanel()}
@@ -338,7 +422,13 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               <button
                 type="button"
                 onClick={() => void connectThisBrowser()}
-                disabled={impersonating || creating || pairing || revoking !== null}
+                disabled={
+                  impersonating ||
+                  creating ||
+                  pairing ||
+                  revoking !== null ||
+                  bridge.state.pairingPending
+                }
                 className="flex h-8 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
               >
                 {pairing ? (
@@ -456,64 +546,18 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
           </p>
         )}
 
-        <div className="mt-3 border-t border-edge/70 pt-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[length:var(--fs-xs)] font-semibold text-ink">
-              Connected browsers
-            </h3>
-            {!loading && !loadFailed && (
-              <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
-                {devices.length}
-              </span>
-            )}
-          </div>
-          {loading ? (
-            <div
-              className="grid min-h-10 place-items-center"
-              role="status"
-              aria-label="Loading connected browsers"
-            >
-              <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
-            </div>
-          ) : loadFailed && devices.length === 0 ? (
-            <p className="mt-1.5 text-[length:var(--fs-2xs)] text-ink3">
-              Connected browsers could not be loaded.
-            </p>
-          ) : devices.length === 0 ? (
-            <p className="mt-1.5 text-[length:var(--fs-2xs)] text-ink3">
-              No browsers connected yet.
-            </p>
-          ) : (
-            <div className="mt-2 divide-y divide-edge/70 rounded-theme border border-edge">
-              {devices.map((device) => (
-                <div key={device.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-[length:var(--fs-xs)] font-medium text-ink">
-                      {device.name}
-                    </p>
-                    <p className="text-[length:var(--fs-2xs)] text-ink3">
-                      Last used {formatShortDate(device.lastUsedAt)} · expires{' '}
-                      {formatShortDate(device.expiresAt)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void revoke(device)}
-                    disabled={loading || creating || revoking !== null}
-                    aria-label={`Revoke ${device.name}`}
-                    className="grid h-8 w-8 shrink-0 place-items-center rounded-theme text-ink3 transition hover:border hover:border-bad/40 hover:bg-panel2 hover:text-bad disabled:opacity-50"
-                  >
-                    {revoking === device.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden />
-                    )}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ExtensionDeviceList
+          devices={devices}
+          loading={loading}
+          loadFailed={loadFailed}
+          busy={loading || creating || revoking !== null}
+          revoking={revoking}
+          thisBrowserId={thisBrowserId}
+          impersonating={impersonating}
+          revokingOthers={revokingOthers}
+          onRevoke={(device) => void revoke(device)}
+          onRevokeOthers={() => void revokeOthers()}
+        />
       </section>
     </div>
   );

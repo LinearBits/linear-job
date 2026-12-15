@@ -190,6 +190,32 @@ describe('Clear Jobs data on this device', () => {
     expect(accountKeys.filter((key) => localStorage.getItem(key) === null)).toEqual([]);
   });
 
+  it("clears accounts' notes already saved to the account and keeps ones still waiting", async () => {
+    stubIndexedDb('success');
+    const synced = 'f4000000-0000-4000-8000-0000000000a1';
+    const waiting = 'f4000000-0000-4000-8000-0000000000b2';
+    localStorage.setItem(`jobs.roleNote.v2.profile-a.${synced}`, 'On the account');
+    localStorage.setItem(`jobs.roleNote.v2.profile-a.${waiting}`, 'Not saved yet');
+    localStorage.setItem('jobs.interviewPrepPad.v1:account:profile-a', '{"pitchNotes":"Saved"}');
+    localStorage.setItem('jobs.interviewPrepPad.v1:account:profile-b', '{"pitchNotes":"Waiting"}');
+    localStorage.setItem(
+      'jobs.deviceNotes.sync.v1:profile-a',
+      JSON.stringify({ [`role:${synced}`]: 'synced', [`role:${waiting}`]: 'pending', pad: 'synced' }),
+    );
+    localStorage.setItem('jobs.deviceNotes.sync.v1:profile-b', JSON.stringify({ pad: 'merge' }));
+    const m = await loadModules();
+
+    await m.clearJobsDeviceData();
+
+    expect(localStorage.getItem(`jobs.roleNote.v2.profile-a.${synced}`)).toBeNull();
+    expect(localStorage.getItem('jobs.interviewPrepPad.v1:account:profile-a')).toBeNull();
+    expect(localStorage.getItem(`jobs.roleNote.v2.profile-a.${waiting}`)).toBe('Not saved yet');
+    expect(localStorage.getItem('jobs.interviewPrepPad.v1:account:profile-b')).toContain('Waiting');
+    expect(JSON.parse(localStorage.getItem('jobs.deviceNotes.sync.v1:profile-a') ?? '{}')).toEqual({
+      [`role:${waiting}`]: 'pending',
+    });
+  });
+
   it('keeps an account résumé picked in the hub', async () => {
     stubIndexedDb('success');
     const m = await loadModules();

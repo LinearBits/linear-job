@@ -37,6 +37,7 @@ func TestAgeEvidenceAndClosure(t *testing.T) {
 		allowed      bool
 	}{
 		{"closed fresh job", "gone", &now, now, "closed", false},
+		{"unverifiable source", "unverified", &now, now, "unverified", false},
 		{"unknown publication", "active", nil, now, "unknown", true},
 		{"old crawl without publication", "active", nil, old, "old", false},
 		{"refresh cannot reset age", "active", &now, old, "old", false},

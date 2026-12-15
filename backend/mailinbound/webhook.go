@@ -43,6 +43,9 @@ type InboundStore interface {
 	TryRecordResendWebhookEvent(ctx context.Context, eventID, eventType string) (bool, error)
 	// LookupInboxProfile returns nil for a suspended or erased account.
 	LookupInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
+	// HeldInboxProfile returns a suspended, not erased account, whose mail is held.
+	HeldInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
+	MarkEmailMessageSenderVerified(ctx context.Context, id int64, profileID string) error
 	QuotesOutboundMessage(ctx context.Context, profileID, threadID string, messageIDs []string) (bool, error)
 	OutboundThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*applymail.EmailThread, error)
 	IsCandidateAddress(ctx context.Context, profileID, address string) (bool, error)
@@ -249,6 +252,11 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, local := range locals {
 		profile, err := h.repo.LookupInboxProfile(r.Context(), local)
+		deliver := h.deliverInbound
+		if err == nil && profile == nil {
+			profile, err = h.repo.HeldInboxProfile(r.Context(), local)
+			deliver = h.holdInbound
+		}
 		if err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "lookup failed")
 			return
@@ -265,7 +273,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		if len(locals) > 1 {
 			providerID = baseProviderID + "#" + local
 		}
-		if code, msg, derr := h.deliverInbound(r.Context(), profile, received, providerID, eventType); derr != nil {
+		if code, msg, derr := deliver(r.Context(), profile, received, providerID, eventType); derr != nil {
 			httputil.LogAndWriteErr(w, derr, code, msg)
 			return
 		}
@@ -394,6 +402,10 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "message_store", "eventType", eventType)
 		return http.StatusInternalServerError, "store failed", err
 	}
+	senderVerified, err := h.recordSenderVerdict(ctx, profile.ProfileID, msg, received.RawJSON)
+	if err != nil {
+		return http.StatusInternalServerError, "sender verdict failed", err
+	}
 
 	// New mail brings an archived or deleted thread back to the inbox.
 	if h.repo != nil && thread.ID != "" {
@@ -409,7 +421,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	flood := h.repo.InboundMailFlood(ctx, profile.ProfileID)
 	forwarded, parsedForward := applymail.ParseForwardedApplication(subject, bodyText)
 	isForward := parsedForward || strings.HasPrefix(strings.ToLower(subject), "fw:") || strings.HasPrefix(strings.ToLower(subject), "fwd:") || strings.Contains(strings.ToLower(bodyText), "forwarded message")
-	if !flood && parsedForward && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
+	if !flood && parsedForward && senderVerified && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
 		if id, importErr := h.repo.ImportForwardedApplication(ctx, profile.ProfileID, thread.ID, msg.ID, forwarded); importErr != nil {
 			slog.Warn("mailinbound: forward import failed", "message", msg.ID, "error", importErr)
 		} else {
@@ -459,22 +471,23 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 
 	// Anyone can send "choose a time" and a link under any From. A first
 	// invite to the alias is rarely a reply, so it still lands in Interviews,
-	// but only a reply to the candidate's own mail keeps its link and its
-	// application.
+	// but only an authenticated sender's reply to the candidate's own mail
+	// keeps its links and its application.
 	var interviewEvent *applymail.InterviewEvent
 	if !isForward && label == "interview" && classification.Confidence >= 60 {
 		applicationID, jobID := thread.ApplicationID, thread.JobID
-		actionURL, location := classification.ActionURL, classification.Location
-		if !trustedThread {
-			applicationID, jobID, actionURL = "", "", ""
-			if containsLink(location) {
-				location = ""
-			}
-		}
+		actionURL, location, summary := classification.ActionURL, classification.Location, classification.Summary
 		startsAt, endsAt := classificationTimes(classification, time.Now().UTC())
 		eventTitle := firstNonEmpty(subject, "Interview request")
 		if classification.JobTitle != "" && classification.CompanyName != "" && !strings.Contains(strings.ToLower(eventTitle), strings.ToLower(classification.CompanyName)) {
 			eventTitle = classification.CompanyName + " — " + classification.JobTitle
+		}
+		if !trustedThread || !senderVerified {
+			applicationID, jobID, actionURL = "", "", ""
+			if containsLink(location) {
+				location = ""
+			}
+			summary, eventTitle = scrubLinks(summary), firstNonEmpty(scrubLinks(eventTitle), "Interview request")
 		}
 		counterpartLabel := fromAddr
 		if classification.RecruiterName != "" && fromAddr != "" && !strings.Contains(strings.ToLower(fromAddr), strings.ToLower(classification.RecruiterName)) {
@@ -488,7 +501,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			JobID:           jobID,
 			Title:           eventTitle,
 			Counterpart:     counterpartLabel,
-			Summary:         classification.Summary,
+			Summary:         summary,
 			Confidence:      classification.Confidence,
 			StartsAt:        startsAt,
 			EndsAt:          endsAt,

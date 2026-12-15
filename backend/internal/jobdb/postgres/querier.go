@@ -50,8 +50,11 @@ type Querier interface {
 	// $32 is the viewer profile whose jobtrace_mutes hide jobs ('' = none).
 	// $33 is viewer_profile_id for personal extension-clipped rows ('' = public only).
 	// $34 is include_remote; $35 location_country; $36 location_country_exact.
-	// $37 is q's canonical skill token ('' = none).
+	// $37 is q's canonical skill token ('' = none). Named args match ListJobtraceJobs.
 	CountJobtraceJobs(ctx context.Context, arg CountJobtraceJobsParams) (int64, error)
+	// "Scored N of M": active canonical jobs the résumé's owner can see, and how
+	// many of them have a stored score for it.
+	CountJobtraceMatchCoverage(ctx context.Context, arg CountJobtraceMatchCoverageParams) (CountJobtraceMatchCoverageRow, error)
 	// The "Job Matches Found: N" tile. Counts every scored job at or above the
 	// floor across the whole board, not just the loaded page — which is the point
 	// of persisting the score. Hidden and gone jobs are excluded so the tile
@@ -129,6 +132,8 @@ type Querier interface {
 	FacetCountJobtraceDepartments(ctx context.Context, arg FacetCountJobtraceDepartmentsParams) ([]FacetCountJobtraceDepartmentsRow, error)
 	FacetCountJobtraceEmploymentTypes(ctx context.Context, arg FacetCountJobtraceEmploymentTypesParams) ([]FacetCountJobtraceEmploymentTypesRow, error)
 	FacetCountJobtraceIndustries(ctx context.Context, arg FacetCountJobtraceIndustriesParams) ([]FacetCountJobtraceIndustriesRow, error)
+	// Disclosed vs undisclosed pay under every filter but pay_disclosed.
+	FacetCountJobtracePayTransparency(ctx context.Context, arg FacetCountJobtracePayTransparencyParams) ([]FacetCountJobtracePayTransparencyRow, error)
 	// Role chips: callers clear $31 so every category stays switchable; the
 	// unclassified and non-tech buckets are never counted.
 	FacetCountJobtraceRoleCategories(ctx context.Context, arg FacetCountJobtraceRoleCategoriesParams) ([]FacetCountJobtraceRoleCategoriesRow, error)
@@ -240,9 +245,16 @@ type Querier interface {
 	// crawled today is not new to a seeker.
 	JobtraceStats(ctx context.Context) (JobtraceStatsRow, error)
 	LatestResumeIDForOwner(ctx context.Context, ownerProfileID pgtype.UUID) (string, error)
-	// Board-wide resume scoring: newest-active first, capped so a single pass stays
-	// bounded as the catalog grows. Hidden/gone rows are never match candidates; a
-	// member's private extension clip is one only for its owner (the résumé's).
+	// Résumés scored on ingest: those an active saved search uses, the newest
+	// résumé of each profile with autopilot on, and those used on the board in
+	// the last 14 days. Deleted résumés never qualify.
+	ListActiveFitResumes(ctx context.Context, rowLimit int32) ([]ListActiveFitResumesRow, error)
+	// Résumé scoring candidates: active canonical jobs, newest first seen first, so
+	// a capped pass reaches new jobs before old ones and never spends the cap on
+	// duplicates. Hidden/gone rows are never candidates; a member's private
+	// extension clip is one only for its owner (the résumé's). With unscored_for
+	// set, jobs that résumé already has a score for are skipped, so repeated
+	// passes walk the whole catalog instead of rescoring the same newest rows.
 	ListActiveJobtraceJobsForMatch(ctx context.Context, arg ListActiveJobtraceJobsForMatchParams) ([]ListActiveJobtraceJobsForMatchRow, error)
 	// Fast-lane input: companies explicitly targeted by an active saved search.
 	ListActiveSavedSearchCompanies(ctx context.Context) ([]string, error)
@@ -288,6 +300,7 @@ type Querier interface {
 	// failures move only last_attempted_at, so ordering on last_polled_at alone
 	// let failing boards hog the batch.
 	ListFastLaneCompanies(ctx context.Context) ([]ListFastLaneCompaniesRow, error)
+	ListFxRates(ctx context.Context) ([]ListFxRatesRow, error)
 	ListInterviewPrepNotes(ctx context.Context, arg ListInterviewPrepNotesParams) ([]ListInterviewPrepNotesRow, error)
 	ListJobBookmarks(ctx context.Context, arg ListJobBookmarksParams) ([]ListJobBookmarksRow, error)
 	ListJobMutes(ctx context.Context, profileID pgtype.UUID) ([]ListJobMutesRow, error)
@@ -356,10 +369,21 @@ type Querier interface {
 	// seen_after/seen_after_id are internal saved-search scan cursors; callers skip aggregates.
 	// $40 is q's canonical skill token ('' = none): a skill alias ("golang" → "go") and the
 	// symbol check that keeps "C#" from turning into a one-letter text search.
+	// q_synonyms is a websearch query of q's title synonyms ('' = none). $26 sponsorship
+	// 'not_false' keeps unknown and sponsoring roles plus roles in sponsorship_ok_countries.
+	// exclude_clearance, pay_disclosed and applyable_only are on/off filters. after_key is
+	// the keyset cursor: the previous page's last sort_key ('{}' = first page).
+	// dismissed holds the viewer's structured dismiss reasons ($35) for the ranked
+	// sorts; each one is a soft penalty on similar postings (board_dismiss_reasons.go).
+	// k is the row's sort key: one ascending tuple for every sort, so keyset
+	// paging ($after_key) and order by read the same values.
 	ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsParams) ([]ListJobtraceJobsRow, error)
 	ListJobtraceJobsByIDs(ctx context.Context, arg ListJobtraceJobsByIDsParams) ([]ListJobtraceJobsByIDsRow, error)
 	ListJobtraceJobsForPoll(ctx context.Context, arg ListJobtraceJobsForPollParams) ([]ListJobtraceJobsForPollRow, error)
 	ListJobtraceJobsNeedingGeocode(ctx context.Context, limit int32) ([]ListJobtraceJobsNeedingGeocodeRow, error)
+	// The stored vector (cosine) part of a résumé's blended scores for jobs, so a
+	// request-time fit of a catalog job blends exactly like the board did.
+	ListJobtraceMatchVectorScores(ctx context.Context, arg ListJobtraceMatchVectorScoresParams) ([]ListJobtraceMatchVectorScoresRow, error)
 	ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error)
 	// All job ids a profile has already decided on OR already tracks — used to
 	// exclude them from the Quick Review feed. A skip whose snooze_until has passed
@@ -416,6 +440,12 @@ type Querier interface {
 	// Advance the cadence clock and the watermark. greatest() keeps cursor_at
 	// monotonic so a held/empty pass never rewinds it.
 	MarkSavedSearchAlerted(ctx context.Context, arg MarkSavedSearchAlertedParams) error
+	// The surviving posting takes the earlier first sighting and posting date
+	// only from a copy of the same posting (the same canonical apply URL) or a
+	// source at least as trusted, so a merge never restarts its age clock, and
+	// an old aggregator copy never ages a live employer posting. link_out
+	// travels with whichever description wins; work_restrictions keeps both
+	// rows'.
 	MergeJobRichFieldsToCanonical(ctx context.Context, arg MergeJobRichFieldsToCanonicalParams) error
 	PageJobtraceAnswers(ctx context.Context, arg PageJobtraceAnswersParams) ([]PageJobtraceAnswersRow, error)
 	PageJobtraceCoverLetters(ctx context.Context, arg PageJobtraceCoverLettersParams) ([]PageJobtraceCoverLettersRow, error)
@@ -430,6 +460,12 @@ type Querier interface {
 	// Undo for "mark handled" / "dismiss": back to scheduled when the event has a
 	// time, else back to awaiting the candidate's reply. Open events are untouched.
 	ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJobtraceInterviewEventParams) (ReopenJobtraceInterviewEventRow, error)
+	// A merged or superseded posting's match scores, saved-search alerts and
+	// member reports move to the surviving posting. Alerts move rather than copy:
+	// the surviving posting's row is the ledger that keeps it from being
+	// announced again, and the daily alert cap counts each delivery once.
+	// Alerting reads canonical postings only, so the old one needs no ledger.
+	RepointJobIdentity(ctx context.Context, arg RepointJobIdentityParams) error
 	RepointJobSourceSightings(ctx context.Context, arg RepointJobSourceSightingsParams) error
 	RescheduleJobtraceEmailForward(ctx context.Context, arg RescheduleJobtraceEmailForwardParams) (int64, error)
 	ResendWebhookEventExists(ctx context.Context, eventID string) (bool, error)
@@ -444,6 +480,8 @@ type Querier interface {
 	// per-day send-cap window stays accurate.
 	RevertJobtraceApplicationApply(ctx context.Context, arg RevertJobtraceApplicationApplyParams) (int64, error)
 	ReviewCompanySuggestion(ctx context.Context, arg ReviewCompanySuggestionParams) (ReviewCompanySuggestionRow, error)
+	// The structured dismiss reason of a job mute (board_dismiss_reasons.go).
+	SetJobMuteReasonCode(ctx context.Context, arg SetJobMuteReasonCodeParams) (int64, error)
 	// Rebuilding a kit without a cover letter preserves any previously-linked one:
 	// coalesce keeps the existing cover_letter_id when the arg is null instead of
 	// silently unlinking it.
@@ -498,6 +536,8 @@ type Querier interface {
 	SumJobtraceMonthlyGrantForPeriod(ctx context.Context, arg SumJobtraceMonthlyGrantForPeriodParams) (int32, error)
 	TouchJobtraceCompanyPolled(ctx context.Context, dollar_1 pgtype.UUID) error
 	TouchJobtraceEmailThread(ctx context.Context, id pgtype.UUID) error
+	// Marks a résumé as used on the board; at most one write an hour per résumé.
+	TouchJobtraceFitResumeActivity(ctx context.Context, arg TouchJobtraceFitResumeActivityParams) error
 	TryInsertResendWebhookEvent(ctx context.Context, arg TryInsertResendWebhookEventParams) (int64, error)
 	UpdateCompanyGoldenRecord(ctx context.Context, arg UpdateCompanyGoldenRecordParams) (Company, error)
 	UpdateContact(ctx context.Context, arg UpdateContactParams) (UpdateContactRow, error)
@@ -524,6 +564,7 @@ type Querier interface {
 	UpsertCompanySourceRecord(ctx context.Context, arg UpsertCompanySourceRecordParams) error
 	// Company Watchlist
 	UpsertCompanyWatch(ctx context.Context, arg UpsertCompanyWatchParams) (UpsertCompanyWatchRow, error)
+	UpsertFxRate(ctx context.Context, arg UpsertFxRateParams) error
 	// Bookmarks CRUD
 	UpsertJobBookmark(ctx context.Context, arg UpsertJobBookmarkParams) (UpsertJobBookmarkRow, error)
 	// Mutes CRUD
@@ -559,6 +600,7 @@ type Querier interface {
 	UpsertJobtraceJob(ctx context.Context, arg UpsertJobtraceJobParams) (UpsertJobtraceJobRow, error)
 	// Re-scoring the same (resume, job) pair overwrites in place; scored_at moves
 	// so callers can tell a fresh row from one carried over from an earlier run.
+	// A lexicon-only write (vector_score 0) never overwrites a blended row.
 	UpsertJobtraceMatchScore(ctx context.Context, arg UpsertJobtraceMatchScoreParams) error
 	UpsertJobtraceReviewDecision(ctx context.Context, arg UpsertJobtraceReviewDecisionParams) (UpsertJobtraceReviewDecisionRow, error)
 }

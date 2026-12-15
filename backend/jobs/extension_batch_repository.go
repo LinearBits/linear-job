@@ -8,6 +8,7 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log/slog"
 	"net/url"
@@ -311,6 +312,10 @@ returning id`, companyName, compSlug).Scan(&compID); err != nil {
 	empType := ingest.DeriveEmploymentType("", title, desc)
 	seniority := ingest.DeriveSeniority(title, "")
 	spons, sponsDetails := ingest.ExtractSponsorshipDetails(title, desc, nil)
+	restrictions := policyrules.RequirementCodes(title + "\n" + desc)
+	if restrictions == nil {
+		restrictions = []string{}
+	}
 	applyURL := firstNonEmpty(input.CanonicalURL, input.SourceURL)
 	srcPrio := ingest.SourcePriority("extension")
 
@@ -320,12 +325,12 @@ insert into linear_job.jobtrace_jobs (
   company_id, external_id, title, location, remote, department, apply_url, content_hash,
   status, description, skills, role_category, dedupe_fingerprint, canonical_apply_url,
   source_priority, sponsorship, sponsorship_details, work_mode, employment_type, seniority,
-  owner_profile_id
+  owner_profile_id, work_restrictions
 ) values (
   $1::uuid, $2, $3, $4, $5, '', $6, $7,
   'active', $8, $9::text[], $10, $11, $12,
   $13, $14, $15, $16, $17, $18,
-  $19::uuid
+  $19::uuid, $20::text[]
 )
 on conflict (company_id, external_id) do update
   set title = excluded.title,
@@ -337,12 +342,13 @@ on conflict (company_id, external_id) do update
       work_mode = case when excluded.work_mode <> '' then excluded.work_mode else jobtrace_jobs.work_mode end,
       employment_type = case when excluded.employment_type <> '' then excluded.employment_type else jobtrace_jobs.employment_type end,
       seniority = case when excluded.seniority <> '' then excluded.seniority else jobtrace_jobs.seniority end,
+      work_restrictions = array(select distinct r from unnest(jobtrace_jobs.work_restrictions || excluded.work_restrictions) as r order by r),
       last_seen_at = now(),
       status = 'active'
 returning id`,
 		compID, extID, title, location, isRemote, applyURL, extensionShortHash(title+"|"+location),
 		desc, skills, roleCat, dedupeFP, canonApplyURL,
-		srcPrio, spons, sponsDetails, workMode, empType, seniority, pid,
+		srcPrio, spons, sponsDetails, workMode, empType, seniority, pid, restrictions,
 	).Scan(&jobID); err != nil {
 		slog.Warn("jobs: extension job promote failed", "error", err)
 		return

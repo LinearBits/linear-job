@@ -11,6 +11,8 @@ import { listResumesResult, updateResume, uploadResume } from '@jobs/shell/resum
 import { createAnswer, createCoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { upsertApplicationByUrl } from '@jobs/shell/pipeline/applications/applicationsByUrlApi';
 import { migrateSavedSearchesToAccount } from '@jobs/shell/hub/shared/savedSearchesSync';
+import { claimGuestNotes } from '@jobs/shell/deviceNotes/deviceNotesLocal';
+import { uploadAwaitingNotes } from '@jobs/shell/deviceNotes/deviceNotesSync';
 import {
   claimLocalSavedSearches,
   loadLocalSavedSearches,
@@ -61,7 +63,8 @@ import { countLabel } from '@/lib/utils/plural';
  * - résumés (+ their files) when the plan includes résumé storage,
  * - cover letters and answers,
  * - saved searches → the account's saved searches, with any presets older
- *   clients left in the `jobs.savedSearches` settings namespace.
+ *   clients left in the `jobs.savedSearches` settings namespace,
+ * - role notes and the interview prep pad, joined with the account's copies.
  *
  * Whatever a pass leaves on the device is stamped with the account it ran for:
  * hidden from signed-out lists, skipped by any other account's pass, and still
@@ -444,6 +447,7 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
   // Before the first await: a pass for another account started meanwhile, or a
   // signed-out list while this one is still running, must already see them as this account's.
   claimPassRecords(owner, pass);
+  claimGuestNotes(owner);
   try {
     // Resumes first so application patches can remap local resume ids to cloud ids.
     const localResumeCount = pass.resumes.size;
@@ -468,6 +472,11 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
     const savedSearches = await migrateSavedSearchesToAccount(owner, pass.savedSearches, (id) =>
       cloudResumeId(id, resumeMigration.localToCloud),
     );
+    const notes = await uploadAwaitingNotes(owner).catch(() => ({
+      uploaded: 0,
+      failed: 1,
+      refused: 0,
+    }));
 
     return {
       applications: applications.migrated,
@@ -480,6 +489,9 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
       answers: answers.migrated,
       failedAnswers: answers.failed,
       savedSearches,
+      notes: notes.uploaded,
+      failedNotes: notes.failed,
+      refusedNotes: notes.refused,
       skippedResumes,
     };
   } finally {
@@ -497,6 +509,7 @@ export function buildMigrationMessage(result: MigrationResult): string | null {
   if (result.savedSearches > 0) {
     parts.push(countLabel(result.savedSearches, 'saved search', 'saved searches'));
   }
+  if (result.notes > 0) parts.push(countLabel(result.notes, 'note'));
 
   const messages: string[] = [];
   if (parts.length > 0) {
@@ -517,6 +530,13 @@ export function buildMigrationMessage(result: MigrationResult): string | null {
     messages.push(stayed(result.failedCoverLetters, 'cover letter'));
   }
   if (result.failedAnswers > 0) messages.push(stayed(result.failedAnswers, 'answer'));
+  if (result.failedNotes > 0) messages.push(stayed(result.failedNotes, 'note'));
+  const refused = result.refusedNotes ?? 0;
+  if (refused > 0) {
+    messages.push(
+      `${countLabel(refused, 'note')} ${refused === 1 ? 'is' : 'are'} too long or over your account’s note limit, so ${refused === 1 ? 'it stays' : 'they stay'} on this device; open ${refused === 1 ? 'it' : 'them'} to see what to trim.`,
+    );
+  }
 
   const retained = result.retainedResumes;
   const remain = retained === 1 ? 'remains' : 'remain';

@@ -1,5 +1,6 @@
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { ExtensionPanel } from '@jobs/shell/hub/shared/ExtensionPanel';
+import { useScrollToHashCard } from './ApplyCard';
 import { SettingsBlock, SettingsSection } from './ai-apply/AIApplySettingsUI';
 import { ApplyPreferencesPanel } from './preferences/ApplyPreferencesPanel';
 
@@ -9,6 +10,7 @@ import { ApplyPreferencesPanel } from './preferences/ApplyPreferencesPanel';
  * `section` renders just one, so Setup can place each in its column.
  */
 export function ApplySettingsPage({ section }: { section?: 'preferences' | 'extension' }) {
+  useScrollToHashCard(section === undefined);
   return (
     <div className="flex min-w-0 flex-col gap-6">
       {section !== 'extension' ? (

@@ -16,22 +16,11 @@ import (
 
 // ATSProviders lists every per-company board provider FetchBoard can poll,
 // in the order the console offers them.
-var ATSProviders = []string{
-	"greenhouse", "lever", "ashby", "workable", "recruitee", "smartrecruiters",
-	"workday", "rippling", "gem", "breezy", "personio", "bamboohr",
-	"eightfold", "oraclehcm", "amazon", "atlassian", "successfactors",
-	"pinpoint", "teamtailor", "dover", "jazzhr", "jobvite", "comeet",
-	"icims", "phenom", "taleo", "career_jsonld", "oorwin", "bullhorn",
-}
+var ATSProviders []string
 
-// IsATSProvider reports whether FetchBoard can poll a provider.
 func IsATSProvider(provider string) bool {
-	for _, p := range ATSProviders {
-		if p == provider {
-			return true
-		}
-	}
-	return false
+	_, ok := providersByName[provider]
+	return ok
 }
 
 var (
@@ -47,57 +36,53 @@ var (
 // ValidBoardToken reports whether a token is a well-formed public board id
 // for its provider.
 func ValidBoardToken(provider, token string) bool {
-	switch provider {
-	case "bullhorn":
-		return validBullhornPortal(token)
-	case "oorwin":
-		return plainBoardTokenRe.MatchString(token) && !reservedSubdomains[strings.ToLower(token)]
-	case "workday":
-		return workdayBoardTokenRe.MatchString(token)
-	case "eightfold":
-		return validEightfoldToken(token)
-	case "oraclehcm":
-		return oracleHCMBoardTokenRe.MatchString(token)
-	case "amazon":
-		return token == amazonBoardToken
-	case "atlassian":
-		return token == atlassianBoardToken
-	case "successfactors":
-		return validSuccessFactorsToken(token)
-	case "comeet":
-		if uid, slug, ok := strings.Cut(token, "/"); ok {
-			return dottedBoardTokenRe.MatchString(uid) && dottedBoardTokenRe.MatchString(slug)
-		}
-		return dottedBoardTokenRe.MatchString(token)
-	case "icims":
-		lower := strings.ToLower(strings.TrimSpace(token))
-		if strings.HasSuffix(lower, ".icims.com") && dottedBoardTokenRe.MatchString(lower) {
-			return true
-		}
-		return plainBoardTokenRe.MatchString(token)
-	case "phenom":
-		trimmed := strings.TrimSpace(token)
-		if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
-			return true
-		}
-		return dottedBoardTokenRe.MatchString(trimmed) && strings.Contains(trimmed, ".")
-	case "taleo":
-		trimmed := strings.TrimSpace(token)
-		if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.HasSuffix(strings.ToLower(u.Hostname()), ".taleo.net") {
-			return true
-		}
-		if host, section, ok := strings.Cut(trimmed, "/"); ok {
-			return strings.HasSuffix(strings.ToLower(host), ".taleo.net") && dottedBoardTokenRe.MatchString(host) && plainBoardTokenRe.MatchString(section)
-		}
-		return plainBoardTokenRe.MatchString(trimmed)
-	case "career_jsonld":
-		u, err := url.Parse(strings.TrimSpace(token))
-		return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
-	case "recruitee", "breezy", "personio", "bamboohr", "pinpoint", "teamtailor", "jazzhr", "jobvite":
-		// The token is a host label or path key on these providers.
-		return plainBoardTokenRe.MatchString(token)
+	if p, ok := providersByName[provider]; ok {
+		return p.valid(token)
 	}
 	return dottedBoardTokenRe.MatchString(token)
+}
+
+func validOorwinToken(token string) bool {
+	return plainBoardTokenRe.MatchString(token) && !reservedSubdomains[strings.ToLower(token)]
+}
+
+func validComeetToken(token string) bool {
+	if uid, slug, ok := strings.Cut(token, "/"); ok {
+		return dottedBoardTokenRe.MatchString(uid) && dottedBoardTokenRe.MatchString(slug)
+	}
+	return dottedBoardTokenRe.MatchString(token)
+}
+
+func validICIMSToken(token string) bool {
+	lower := strings.ToLower(strings.TrimSpace(token))
+	if strings.HasSuffix(lower, ".icims.com") && dottedBoardTokenRe.MatchString(lower) {
+		return true
+	}
+	return plainBoardTokenRe.MatchString(token)
+}
+
+func validPhenomToken(token string) bool {
+	trimmed := strings.TrimSpace(token)
+	if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+		return true
+	}
+	return dottedBoardTokenRe.MatchString(trimmed) && strings.Contains(trimmed, ".")
+}
+
+func validTaleoToken(token string) bool {
+	trimmed := strings.TrimSpace(token)
+	if u, err := url.Parse(trimmed); err == nil && (u.Scheme == "https" || u.Scheme == "http") && strings.HasSuffix(strings.ToLower(u.Hostname()), ".taleo.net") {
+		return true
+	}
+	if host, section, ok := strings.Cut(trimmed, "/"); ok {
+		return strings.HasSuffix(strings.ToLower(host), ".taleo.net") && dottedBoardTokenRe.MatchString(host) && plainBoardTokenRe.MatchString(section)
+	}
+	return plainBoardTokenRe.MatchString(trimmed)
+}
+
+func validCareerJSONLDToken(token string) bool {
+	u, err := url.Parse(strings.TrimSpace(token))
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
 }
 
 // fetchJSONRequest runs a prepared request and decodes a JSON body.
@@ -155,19 +140,17 @@ func FetchSmartRecruiters(ctx context.Context, companyID string) ([]RawJob, bool
 			Label string `json:"label"`
 		} `json:"function"`
 	}
-	var out []RawJob
-	total := 0
-	for page := 0; page < smartRecruitersMaxPages; page++ {
+	return readListingPages(ctx, smartRecruitersMaxPages, smartRecruitersPageSize, 0, func(offset, _ int) (listingPage, error) {
 		var resp struct {
 			TotalFound int       `json:"totalFound"`
 			Content    []posting `json:"content"`
 		}
 		reqURL := fmt.Sprintf("https://api.smartrecruiters.com/v1/companies/%s/postings?limit=%d&offset=%d",
-			url.PathEscape(companyID), smartRecruitersPageSize, page*smartRecruitersPageSize)
+			url.PathEscape(companyID), smartRecruitersPageSize, offset)
 		if err := fetchJSON(ctx, reqURL, &resp); err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
-		total = max(total, resp.TotalFound)
+		var out []RawJob
 		for _, p := range resp.Content {
 			location := p.Location.FullLocaton
 			if location == "" {
@@ -187,11 +170,9 @@ func FetchSmartRecruiters(ctx context.Context, companyID string) ([]RawJob, bool
 				PostedAt:   parseFeedTime(p.ReleasedDate),
 			}))
 		}
-		if len(resp.Content) < smartRecruitersPageSize || (total > 0 && len(out) >= total) {
-			break
-		}
-	}
-	return out, total > 0 && len(out) >= total, nil
+
+		return listingPage{jobs: out, raw: len(resp.Content), total: positiveListingTotal(resp.TotalFound)}, nil
+	})
 }
 
 // --- Workday ---
@@ -257,17 +238,17 @@ func FetchWorkday(ctx context.Context, token string) ([]RawJob, bool, error) {
 	apiTenant := strings.ReplaceAll(tenant, "-", "_")
 	endpoint := fmt.Sprintf("%s/wday/cxs/%s/%s/jobs", base, apiTenant, site)
 	now := time.Now()
-	out, seen, total := []RawJob(nil), map[string]bool{}, -1
-	for page := 0; page < workdayMaxPages; page++ {
+	seen := map[string]bool{}
+	return readListingPages(ctx, workdayMaxPages, workdayPageSize, 250*time.Millisecond, func(offset, _ int) (listingPage, error) {
 		body, _ := json.Marshal(map[string]any{
 			"appliedFacets": map[string]any{},
 			"limit":         workdayPageSize,
-			"offset":        page * workdayPageSize,
+			"offset":        offset,
 			"searchText":    "",
 		})
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 		if err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
 		req.Header.Set("Content-Type", "application/json")
 		var resp struct {
@@ -281,12 +262,9 @@ func FetchWorkday(ctx context.Context, token string) ([]RawJob, bool, error) {
 			} `json:"jobPostings"`
 		}
 		if err := fetchJSONRequest(req, &resp, maxBodyBytes); err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
-		// Workday reports the total on the first page only.
-		if total < 0 || resp.Total > 0 {
-			total = max(total, resp.Total)
-		}
+		var out []RawJob
 		for _, p := range resp.JobPostings {
 			if strings.TrimSpace(p.ExternalPath) == "" || seen[p.ExternalPath] {
 				continue
@@ -308,14 +286,9 @@ func FetchWorkday(ctx context.Context, token string) ([]RawJob, bool, error) {
 				PostedAt:   workdayPostedAt(p.PostedOn, now),
 			}))
 		}
-		if len(resp.JobPostings) < workdayPageSize || (total > 0 && len(out) >= total) {
-			break
-		}
-		if !sleepOrDone(ctx, 250*time.Millisecond) {
-			return out, false, ctx.Err()
-		}
-	}
-	return out, total > 0 && len(out) >= total, nil
+
+		return listingPage{jobs: out, raw: len(resp.JobPostings), total: positiveListingTotal(resp.Total)}, nil
+	})
 }
 
 // --- Rippling ---

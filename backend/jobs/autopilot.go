@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
+	"github.com/LinearBits/linear-job/access"
 )
 
 const autopilotStartupDelay = 90 * time.Second
@@ -298,26 +298,18 @@ func runAutopilotMatches(ctx context.Context, h *Handler, profileID string) (mat
 		}
 	}
 
-	now := time.Now().UTC()
-	var recentPriors []priorSubmittedRow
-	if settings.ReapplyCooldownDays > 0 {
-		if histStore, ok := h.repo.(reapplyHistoryStore); ok {
-			if priors, perr := histStore.ListRecentSubmittedApplications(ctx, profileID, now.Add(-time.Duration(settings.ReapplyCooldownDays)*24*time.Hour)); perr == nil {
-				recentPriors = priors
-			} else {
-				return 0, 0, nil, perr
-			}
-		}
+	history, err := h.submittedHistory(ctx, profileID, settings.ReapplyCooldownDays, time.Now().UTC())
+	if err != nil {
+		return 0, 0, nil, err
 	}
 
 	pass := autopilotPass{
-		profileID:    profileID,
-		reviewed:     reviewed,
-		rejections:   rejections,
-		settings:     settings,
-		waiting:      waiting,
-		recentPriors: recentPriors,
-		now:          now,
+		profileID:  profileID,
+		reviewed:   reviewed,
+		rejections: rejections,
+		settings:   settings,
+		waiting:    waiting,
+		history:    history,
 	}
 	for _, role := range h.autopilotRoles(ctx, profileID, prefs, latestResumeID) {
 		if remainingCap <= 0 || h.autopilotPausedPersisted(ctx, profileID) {
@@ -351,15 +343,14 @@ func runAutopilotMatches(ctx context.Context, h *Handler, profileID string) (mat
 
 // autopilotPass carries what every role's turn in one pass shares.
 type autopilotPass struct {
-	profileID    string
-	reviewed     map[string]bool
-	rejections   rejectionProfile
-	settings     AIApplySettings
-	waiting      int
-	recentPriors []priorSubmittedRow
-	now          time.Time
-	matched      int
-	added        int
+	profileID  string
+	reviewed   map[string]bool
+	rejections rejectionProfile
+	settings   AIApplySettings
+	waiting    int
+	history    reapplyHistory
+	matched    int
+	added      int
 }
 
 // autopilotRole is one role's turn: its preferences and the résumé it scores.
@@ -459,16 +450,14 @@ func (h *Handler) matchAutopilotRole(ctx context.Context, pass *autopilotPass, t
 			continue
 		}
 		if ranked.Score >= prefs.MatchFloor {
-			if pass.settings.ReapplyCooldownDays > 0 && len(pass.recentPriors) > 0 {
-				if detectReapplyConflict(reapplyTarget{
-					TargetID:     job.ID,
-					JobID:        job.ID,
-					CanonicalURL: job.ApplyURL,
-					Company:      job.CompanyName,
-					Title:        job.Title,
-				}, pass.recentPriors, pass.settings.ReapplyCooldownDays, pass.now) != nil {
-					continue
-				}
+			if pass.history.match(reapplyTarget{
+				TargetID:     job.ID,
+				JobID:        job.ID,
+				CanonicalURL: job.ApplyURL,
+				Company:      job.CompanyName,
+				Title:        job.Title,
+			}) != nil {
+				continue
 			}
 			results = append(results, scored{job: job, score: ranked.Score})
 		}

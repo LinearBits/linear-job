@@ -127,10 +127,8 @@ func FetchEightfold(ctx context.Context, token string) ([]RawJob, bool, error) {
 		return base + "/api/pcsx/search?" + q.Encode()
 	}
 	v2 := false
-	var out []RawJob
-	total := -1
 	seen := map[string]bool{}
-	for page := 0; page < eightfoldMaxPages; page++ {
+	return readListingPages(ctx, eightfoldMaxPages, eightfoldPageSize, eightfoldPageGap, func(offset, accepted int) (listingPage, error) {
 		var resp struct {
 			Count     int                 `json:"count"`
 			Positions []eightfoldPosition `json:"positions"`
@@ -139,23 +137,23 @@ func FetchEightfold(ctx context.Context, token string) ([]RawJob, bool, error) {
 				Positions []eightfoldPosition `json:"positions"`
 			} `json:"data"`
 		}
-		status, err := getJSONStatus(ctx, pageURL(v2, page*eightfoldPageSize), &resp)
-		if page == 0 && !v2 && (status == http.StatusForbidden || status == http.StatusNotFound) {
+		status, err := getJSONStatus(ctx, pageURL(v2, offset), &resp)
+		if offset == 0 && !v2 && (status == http.StatusForbidden || status == http.StatusNotFound) {
 			v2 = true
 			status, err = getJSONStatus(ctx, pageURL(v2, 0), &resp)
 		}
 		if err != nil {
-			if status == http.StatusTooManyRequests && len(out) > 0 {
+			if status == http.StatusTooManyRequests && accepted > 0 {
 				// Throttled mid-listing: keep the newest roles already read.
-				return out, false, nil
+				return listingPage{partial: true}, nil
 			}
-			return out, false, err
+			return listingPage{}, err
 		}
 		positions, count := resp.Data.Positions, resp.Data.Count
 		if v2 {
 			positions, count = resp.Positions, resp.Count
 		}
-		total = max(total, count)
+		var out []RawJob
 		for _, p := range positions {
 			job, ok := eightfoldJob(base, p)
 			if !ok || seen[job.ExternalID] {
@@ -164,14 +162,9 @@ func FetchEightfold(ctx context.Context, token string) ([]RawJob, bool, error) {
 			seen[job.ExternalID] = true
 			out = append(out, job)
 		}
-		if len(positions) < eightfoldPageSize || (total > 0 && len(out) >= total) {
-			break
-		}
-		if !sleepOrDone(ctx, eightfoldPageGap) {
-			return out, false, ctx.Err()
-		}
-	}
-	return out, listingComplete(total, len(out)), nil
+
+		return listingPage{jobs: out, raw: len(positions), total: count}, nil
+	})
 }
 
 func eightfoldJob(base string, p eightfoldPosition) (RawJob, bool) {
@@ -225,13 +218,11 @@ func FetchOracleHCM(ctx context.Context, token string) ([]RawJob, bool, error) {
 	}
 	host, site := m[1]+".oraclecloud.com", m[2]
 	base := "https://" + host
-	var out []RawJob
-	total := -1
-	for page := 0; page < oracleHCMMaxPages; page++ {
+	return readListingPages(ctx, oracleHCMMaxPages, oracleHCMPageSize, 250*time.Millisecond, func(offset, _ int) (listingPage, error) {
 		// The finder takes ;-separated, comma-joined arguments, so the query
 		// is assembled by hand rather than through url.Values.
 		reqURL := fmt.Sprintf("%s/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=findReqs;siteNumber=%s,limit=%d,offset=%d,sortBy=POSTING_DATES_DESC",
-			base, url.QueryEscape(site), oracleHCMPageSize, page*oracleHCMPageSize)
+			base, url.QueryEscape(site), oracleHCMPageSize, offset)
 		var resp struct {
 			Items []struct {
 				TotalJobsCount  int `json:"TotalJobsCount"`
@@ -249,13 +240,13 @@ func FetchOracleHCM(ctx context.Context, token string) ([]RawJob, bool, error) {
 			} `json:"items"`
 		}
 		if _, err := getJSONStatus(ctx, reqURL, &resp); err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
 		if len(resp.Items) == 0 {
-			break
+			return listingPage{total: -1}, nil
 		}
 		item := resp.Items[0]
-		total = max(total, item.TotalJobsCount)
+		var out []RawJob
 		for _, r := range item.RequisitionList {
 			if strings.TrimSpace(r.ID) == "" || strings.TrimSpace(r.Title) == "" {
 				continue
@@ -277,14 +268,9 @@ func FetchOracleHCM(ctx context.Context, token string) ([]RawJob, bool, error) {
 				PostedAt:    posted,
 			}))
 		}
-		if len(item.RequisitionList) < oracleHCMPageSize || (total > 0 && len(out) >= total) {
-			break
-		}
-		if !sleepOrDone(ctx, 250*time.Millisecond) {
-			return out, false, ctx.Err()
-		}
-	}
-	return out, listingComplete(total, len(out)), nil
+
+		return listingPage{jobs: out, raw: len(item.RequisitionList), total: item.TotalJobsCount}, nil
+	})
 }
 
 // --- Amazon (amazon.jobs) ---
@@ -307,12 +293,10 @@ func FetchAmazon(ctx context.Context, token string) ([]RawJob, bool, error) {
 	if token != amazonBoardToken {
 		return nil, false, fmt.Errorf("amazon board token must be %q", amazonBoardToken)
 	}
-	var out []RawJob
-	total := -1
-	for page := 0; page < amazonMaxPages; page++ {
+	return readListingPages(ctx, amazonMaxPages, amazonPageSize, 250*time.Millisecond, func(offset, _ int) (listingPage, error) {
 		q := url.Values{
 			"result_limit": {strconv.Itoa(amazonPageSize)},
-			"offset":       {strconv.Itoa(page * amazonPageSize)},
+			"offset":       {strconv.Itoa(offset)},
 			"sort":         {"recent"},
 			"category[]":   amazonTechCategories,
 		}
@@ -331,9 +315,9 @@ func FetchAmazon(ctx context.Context, token string) ([]RawJob, bool, error) {
 			} `json:"jobs"`
 		}
 		if _, err := getJSONStatus(ctx, "https://www.amazon.jobs/en/search.json?"+q.Encode(), &resp); err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
-		total = max(total, resp.Hits)
+		var out []RawJob
 		for _, j := range resp.Jobs {
 			id := firstNonEmpty(j.IDICIMS, j.ID)
 			if id == "" || strings.TrimSpace(j.Title) == "" || !strings.HasPrefix(j.JobPath, "/") {
@@ -360,14 +344,9 @@ func FetchAmazon(ctx context.Context, token string) ([]RawJob, bool, error) {
 				PostedAt:    posted,
 			}))
 		}
-		if len(resp.Jobs) < amazonPageSize || (total > 0 && len(out) >= total) {
-			break
-		}
-		if !sleepOrDone(ctx, 250*time.Millisecond) {
-			return out, false, ctx.Err()
-		}
-	}
-	return out, listingComplete(total, len(out)), nil
+
+		return listingPage{jobs: out, raw: len(resp.Jobs), total: resp.Hits}, nil
+	})
 }
 
 // listingComplete reports whether a capped listing read every open role: the

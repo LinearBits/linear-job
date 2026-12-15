@@ -61,25 +61,90 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 	if err != nil || u.Host == "" {
 		return ATSBoardRef{}, false
 	}
+	input := boardURL{u: u, full: u.String(), host: strings.ToLower(u.Hostname())}
+	for _, provider := range urlProviders {
+		if ref, matched := provider.parse(input); matched {
+			if ref.Token == "" {
+				return ATSBoardRef{}, false
+			}
+			ref.Provider = provider.name
+			return ref, true
+		}
+	}
+	return ATSBoardRef{}, false
+}
+
+type boardURL struct {
+	u          *url.URL
+	full, host string
+}
+
+func namedBoard(token string) ATSBoardRef {
+	return ATSBoardRef{Token: token, NameHint: humanizeToken(token)}
+}
+
+func slugBoard(re *regexp.Regexp) boardParser {
+	return func(input boardURL) (ATSBoardRef, bool) {
+		if m := re.FindStringSubmatch(input.full); len(m) == 2 {
+			return namedBoard(strings.Trim(m[1], ".")), true
+		}
+		return ATSBoardRef{}, false
+	}
+}
+
+func pathBoard(re *regexp.Regexp) boardParser {
+	return func(input boardURL) (ATSBoardRef, bool) {
+		if m := re.FindStringSubmatch(input.full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return namedBoard(m[1]), true
+		}
+		return ATSBoardRef{}, false
+	}
+}
+
+func hostBoard(re *regexp.Regexp) boardParser {
+	return func(input boardURL) (ATSBoardRef, bool) {
+		if m := re.FindStringSubmatch(input.host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
+			return ATSBoardRef{Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
+		}
+		return ATSBoardRef{}, false
+	}
+}
+
+func parseOorwinBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	host := input.host
 	if (u.Scheme == "https" || u.Scheme == "http") && strings.HasPrefix(u.Path, "/careers/") {
 		for _, suffix := range []string{".oorwin.com", ".oorwin.ai"} {
-			host := strings.ToLower(u.Hostname())
 			if strings.HasSuffix(host, suffix) && u.User == nil && u.Port() == "" {
 				tenant := strings.TrimSuffix(host, suffix)
-				if ValidBoardToken("oorwin", tenant) {
-					return ATSBoardRef{Provider: "oorwin", Token: tenant}, true
+				if validOorwinToken(tenant) {
+					return ATSBoardRef{Token: tenant}, true
 				}
 			}
 		}
 	}
-	full := u.String()
-	if validBullhornPortal(full) {
-		return ATSBoardRef{Provider: "bullhorn", Token: strings.TrimRight(full, "/") + "/"}, true
-	}
-	if feedURL, ok := jobDivaFeedURL(u); ok {
-		return ATSBoardRef{Provider: "career_jsonld", Token: feedURL}, true
-	}
+	return ATSBoardRef{}, false
+}
 
+func parseBullhornBoard(input boardURL) (ATSBoardRef, bool) {
+	full := input.full
+	if validBullhornPortal(full) {
+		return ATSBoardRef{Token: strings.TrimRight(full, "/") + "/"}, true
+	}
+	return ATSBoardRef{}, false
+}
+
+func parseJobDivaBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	if feedURL, ok := jobDivaFeedURL(u); ok {
+		return ATSBoardRef{Token: feedURL}, true
+	}
+	return ATSBoardRef{}, false
+}
+
+func parseGreenhouseBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	full := input.full
 	if m := greenhouseBoardRe.FindStringSubmatch(full); len(m) == 2 {
 		token := m[1]
 		// Embedded boards name the board in ?for= ("/embed/job_app?for=acme").
@@ -87,18 +152,16 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 			token = strings.TrimSpace(u.Query().Get("for"))
 		}
 		if token == "" || strings.EqualFold(token, "embed") || !plainBoardTokenRe.MatchString(token) {
-			return ATSBoardRef{}, false
+			return ATSBoardRef{}, true
 		}
-		return ATSBoardRef{Provider: "greenhouse", Token: token, NameHint: humanizeToken(token)}, true
+		return namedBoard(token), true
 	}
-	if m := leverBoardRe.FindStringSubmatch(full); len(m) == 2 {
-		token := strings.Trim(m[1], ".")
-		return ATSBoardRef{Provider: "lever", Token: token, NameHint: humanizeToken(token)}, token != ""
-	}
-	if m := ashbyBoardRe.FindStringSubmatch(full); len(m) == 2 {
-		token := strings.Trim(m[1], ".")
-		return ATSBoardRef{Provider: "ashby", Token: token, NameHint: humanizeToken(token)}, token != ""
-	}
+	return ATSBoardRef{}, false
+}
+
+func parseWorkableBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	full := input.full
 	if m := workableBoardRe.FindStringSubmatch(full); len(m) >= 1 {
 		token := ""
 		if len(m) >= 2 && m[1] != "" {
@@ -114,79 +177,81 @@ func ParseATSBoardURL(raw string) (ATSBoardRef, bool) {
 		// "jobs.workable.com/view/…" is Workable's own job board and
 		// "apply.workable.com/j/…" a job short link: neither names an account.
 		if token == "" || workableReserved[strings.ToLower(token)] {
-			return ATSBoardRef{}, false
+			return ATSBoardRef{}, true
 		}
-		return ATSBoardRef{Provider: "workable", Token: token, NameHint: humanizeToken(token)}, true
+		return namedBoard(token), true
 	}
+	return ATSBoardRef{}, false
+}
+
+func parseRecruiteeBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
 	if m := recruiteeBoardRe.FindStringSubmatch(u.Host); len(m) == 2 {
 		token := m[1]
 		if strings.EqualFold(token, "www") {
-			return ATSBoardRef{}, false
+			return ATSBoardRef{}, true
 		}
-		return ATSBoardRef{Provider: "recruitee", Token: token, NameHint: humanizeToken(token)}, true
+		return namedBoard(token), true
 	}
-	host := strings.ToLower(u.Hostname())
-	if m := smartRecruitersRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "smartrecruiters", Token: m[1], NameHint: humanizeToken(m[1])}, true
-	}
-	if m := ripplingBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "rippling", Token: m[1], NameHint: humanizeToken(m[1])}, true
-	}
-	if m := gemBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "gem", Token: m[1], NameHint: humanizeToken(m[1])}, true
-	}
-	for provider, re := range map[string]*regexp.Regexp{"breezy": breezyBoardRe, "personio": personioBoardRe, "bamboohr": bambooBoardRe} {
-		if m := re.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-			return ATSBoardRef{Provider: provider, Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
-		}
-	}
+	return ATSBoardRef{}, false
+}
+
+func parseWorkdayBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	host := input.host
 	if m := workdayHostRe.FindStringSubmatch(host); len(m) == 3 {
 		parts := strings.Split(strings.Trim(u.Path, "/"), "/")
 		if len(parts) > 0 && workdayLocaleRe.MatchString(parts[0]) {
 			parts = parts[1:]
 		}
 		if len(parts) == 0 || parts[0] == "" || parts[0] == "wday" {
-			return ATSBoardRef{}, false
+			return ATSBoardRef{}, true
 		}
 		token := strings.ToLower(m[1]) + "." + strings.ToLower(m[2]) + "/" + parts[0]
 		if !ValidBoardToken("workday", token) {
-			return ATSBoardRef{}, false
+			return ATSBoardRef{}, true
 		}
-		return ATSBoardRef{Provider: "workday", Token: token, NameHint: humanizeToken(m[1])}, true
+		return ATSBoardRef{Token: token, NameHint: humanizeToken(m[1])}, true
 	}
+	return ATSBoardRef{}, false
+}
+
+func parseOracleBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
 	if ref, ok := parseOracleHCMBoardURL(u); ok {
 		return ref, true
 	}
-	if m := pinpointBoardRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "pinpoint", Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
-	}
-	if m := teamtailorBoardRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "teamtailor", Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
-	}
-	if m := doverBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "dover", Token: m[1], NameHint: humanizeToken(m[1])}, true
-	}
-	if m := jazzhrBoardRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "jazzhr", Token: strings.ToLower(m[1]), NameHint: humanizeToken(m[1])}, true
-	}
-	if m := jobviteBoardRe.FindStringSubmatch(full); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
-		return ATSBoardRef{Provider: "jobvite", Token: m[1], NameHint: humanizeToken(m[1])}, true
-	}
+	return ATSBoardRef{}, false
+}
+
+func parseComeetBoard(input boardURL) (ATSBoardRef, bool) {
+	full := input.full
 	if m := comeetBoardRe.FindStringSubmatch(full); len(m) == 3 {
 		tok := m[1] + "/" + m[2]
-		return ATSBoardRef{Provider: "comeet", Token: tok, NameHint: humanizeToken(m[2])}, true
+		return ATSBoardRef{Token: tok, NameHint: humanizeToken(m[2])}, true
 	}
+	return ATSBoardRef{}, false
+}
+
+func parseICIMSBoard(input boardURL) (ATSBoardRef, bool) {
+	host := input.host
 	if m := icimsHostRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
 		slug := strings.TrimPrefix(strings.ToLower(m[1]), "careers-")
 		slug = strings.TrimPrefix(slug, "jobs-")
-		return ATSBoardRef{Provider: "icims", Token: host, NameHint: humanizeToken(slug)}, true
+		return ATSBoardRef{Token: host, NameHint: humanizeToken(slug)}, true
 	}
+	return ATSBoardRef{}, false
+}
+
+func parseTaleoBoard(input boardURL) (ATSBoardRef, bool) {
+	u := input.u
+	host := input.host
 	if m := taleoHostRe.FindStringSubmatch(host); len(m) == 2 && !reservedSubdomains[strings.ToLower(m[1])] {
 		section := "ex"
 		if sm := taleoSectionRe.FindStringSubmatch(u.Path); len(sm) == 2 && plainBoardTokenRe.MatchString(sm[1]) {
 			section = sm[1]
 		}
-		return ATSBoardRef{Provider: "taleo", Token: host + "/" + section, NameHint: humanizeToken(m[1])}, true
+		return ATSBoardRef{Token: host + "/" + section, NameHint: humanizeToken(m[1])}, true
 	}
 	return ATSBoardRef{}, false
 }

@@ -1,8 +1,10 @@
 package jobs
 
 import (
-	"strconv"
+	"encoding/json"
 	"strings"
+
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 )
 
 func canCachePublicBoardListing(f JobFilter, pastPaging bool) bool {
@@ -18,27 +20,24 @@ func canCachePublicBoardListing(f JobFilter, pastPaging bool) bool {
 		f.SeenAfter == nil
 }
 
+type publicBoardKey struct {
+	Filters                   postgres.CountJobtraceJobsParams
+	Location                  string
+	IncludeRemote             *bool
+	Sort                      string
+	Limit, Offset             int32
+	SkipAggregates, CountOnly bool
+}
+
 func publicBoardCacheKey(f JobFilter) string {
-	includeRemote := ""
-	if f.IncludeRemote != nil {
-		includeRemote = strconv.FormatBool(*f.IncludeRemote)
-	}
-	return strings.Join([]string{
-		f.Country, f.Remote, f.Status, f.Source, f.Location, f.Department,
-		f.WorkMode, f.EmploymentType, strings.Join(f.ContractTypes, ","), f.PayUnit, f.Seniority,
-		strconv.Itoa(int(f.SalaryMin)), strconv.Itoa(int(f.SalaryMax)), f.SalaryCurrency,
-		f.Sponsorship, strings.Join(f.Benefits, ","), f.Industry, f.CompanySize, f.ApplicationChannel,
-		strconv.Itoa(int(f.PostedWithinDays)), strconv.Itoa(int(f.PostedWithinHours)),
-		strings.Join(f.ExcludedCompanies, ","), strings.Join(f.ExcludedSkills, ","),
-		strings.Join(f.Roles, ","), strconv.Itoa(int(f.ChangedWithinDays)), f.GhostRisk, f.Sort,
-		strings.Join(f.Skills, ","), strconv.FormatFloat(f.Lat, 'f', 4, 64),
-		strconv.FormatFloat(f.Lng, 'f', 4, 64), strconv.FormatFloat(f.RadiusKm, 'f', 2, 64),
-		includeRemote, strconv.Itoa(int(f.Limit)), strconv.Itoa(int(f.Offset)),
-		strconv.FormatBool(f.ExcludeClearance), strconv.FormatBool(f.PayDisclosed),
-		strconv.FormatBool(f.ApplyableOnly), strings.Join(f.SponsorshipOKCountries, ","),
-		strconv.FormatBool(f.ExcludeCitizenship), strings.Join(f.CitizenshipBarred, ","),
-		strings.Join(f.CitizenOfCountries, ","),
-	}, "\x00")
+	// The request validates finite coordinates. Keep raw location and the
+	// remote override because country inference happens in the repository.
+	key, _ := json.Marshal(publicBoardKey{
+		Filters: countJobtraceParams(f), Location: f.Location, IncludeRemote: f.IncludeRemote,
+		Sort: f.Sort, Limit: f.Limit, Offset: f.Offset,
+		SkipAggregates: f.SkipAggregates, CountOnly: f.CountOnly,
+	})
+	return string(key)
 }
 
 // appendNormalizedValues adds whole values (lower-cased, deduplicated) to a

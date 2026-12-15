@@ -4,11 +4,10 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"slices"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // aiApplyInFlightCheckDays is how far back a claim looks for another run of
@@ -112,20 +111,14 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 // to cancel the run with, or "" to go ahead; a failed check returns
 // aiApplyDuplicateCheckFailed and the error.
 func (h *Handler) claimDuplicateReason(ctx context.Context, profileID string, cooldownDays int, run *AIApplyRun, app *Application) (string, error) {
-	store, ok := h.repo.(aiApplyClaimPriorStore)
-	if !ok || app == nil {
+	if app == nil || run == nil {
 		return "", nil
 	}
-	window := max(cooldownDays, aiApplyInFlightCheckDays)
-	now := time.Now().UTC()
-	priors, err := store.ListAIApplyClaimPriors(ctx, profileID, run.ID, now.Add(-time.Duration(window)*24*time.Hour))
+	history, err := h.claimHistory(ctx, profileID, run.ID, cooldownDays, time.Now().UTC())
 	if err != nil {
 		return aiApplyDuplicateCheckFailed, err
 	}
-	if cooldownDays <= 0 {
-		priors = slices.DeleteFunc(priors, func(p priorSubmittedRow) bool { return p.Status != aiApplyClaimPriorInProgress })
-	}
-	conflict := detectReapplyConflict(applicationReapplyTarget(app), priors, window, now)
+	conflict := history.match(applicationReapplyTarget(app))
 	switch {
 	case conflict == nil:
 		return "", nil

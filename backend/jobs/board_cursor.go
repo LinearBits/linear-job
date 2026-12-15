@@ -103,6 +103,31 @@ func validSortKeyValue(i int, v string) bool {
 	return len(v) <= 1024
 }
 
+// The v1 cursor fingerprint is a wire format. Keep existing cursors
+// valid even when the in-memory board cache changes its encoding.
+func boardCursorV1Fields(f JobFilter) string {
+	includeRemote := ""
+	if f.IncludeRemote != nil {
+		includeRemote = strconv.FormatBool(*f.IncludeRemote)
+	}
+	return strings.Join([]string{
+		f.Country, f.Remote, f.Status, f.Source, f.Location, f.Department,
+		f.WorkMode, f.EmploymentType, strings.Join(f.ContractTypes, ","), f.PayUnit, f.Seniority,
+		strconv.Itoa(int(f.SalaryMin)), strconv.Itoa(int(f.SalaryMax)), f.SalaryCurrency,
+		f.Sponsorship, strings.Join(f.Benefits, ","), f.Industry, f.CompanySize, f.ApplicationChannel,
+		strconv.Itoa(int(f.PostedWithinDays)), strconv.Itoa(int(f.PostedWithinHours)),
+		strings.Join(f.ExcludedCompanies, ","), strings.Join(f.ExcludedSkills, ","),
+		strings.Join(f.Roles, ","), strconv.Itoa(int(f.ChangedWithinDays)), f.GhostRisk, f.Sort,
+		strings.Join(f.Skills, ","), strconv.FormatFloat(f.Lat, 'f', 4, 64),
+		strconv.FormatFloat(f.Lng, 'f', 4, 64), strconv.FormatFloat(f.RadiusKm, 'f', 2, 64),
+		includeRemote, strconv.Itoa(int(f.Limit)), strconv.Itoa(int(f.Offset)),
+		strconv.FormatBool(f.ExcludeClearance), strconv.FormatBool(f.PayDisclosed),
+		strconv.FormatBool(f.ApplyableOnly), strings.Join(f.SponsorshipOKCountries, ","),
+		strconv.FormatBool(f.ExcludeCitizenship), strings.Join(f.CitizenshipBarred, ","),
+		strings.Join(f.CitizenOfCountries, ","),
+	}, "\x00")
+}
+
 // boardCursorFingerprint hashes every filter that decides the board's rows
 // and their order (not the page size or position).
 // The request's filter and the one the repository minted the cursor from
@@ -111,7 +136,7 @@ func boardCursorFingerprint(f JobFilter) string {
 	f.Limit, f.Offset, f.AfterKey = 0, 0, nil
 	f.normalizeRemoteScope()
 	h := fnv.New64a()
-	_, _ = h.Write([]byte(publicBoardCacheKey(f)))
+	_, _ = h.Write([]byte(boardCursorV1Fields(f)))
 	for _, v := range []string{f.Q, f.Company, f.ResumeID, strconv.Itoa(int(f.MatchFloor)), f.MutedBy, f.ViewerProfileID} {
 		_, _ = h.Write([]byte{0})
 		_, _ = h.Write([]byte(v))

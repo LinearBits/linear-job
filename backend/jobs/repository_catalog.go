@@ -84,7 +84,8 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 		}
 	}
 	// The list, count and facets below all read this one adjusted filter.
-	f.normalizeRemoteScope()
+	filter := normalizedBoardFilter(f)
+	f = filter.JobFilter
 	// List, count, and (on first page) facets share the same filters and are
 	// independent — run them concurrently so wall time is ~one query, not ~12.
 	var (
@@ -92,20 +93,20 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 		total  int64
 		facets *JobFacets
 	)
-	locPattern, locCountry, locCountryExact := locationFilterContext(f.Location)
-	if locCountry == "" && locPattern != "" && f.IncludeRemote != nil && *f.IncludeRemote && f.effectiveIncludeRemote() && !locationNamesWorldRegion(f.Location) {
-		locCountry = f.Country
-		if locCountry == "" {
+	if filter.country == "" && filter.pattern != "" && f.IncludeRemote != nil && *f.IncludeRemote && f.effectiveIncludeRemote() && !locationNamesWorldRegion(f.Location) {
+		filter.country = f.Country
+		if filter.country == "" {
 			var err error
-			locCountry, err = r.unambiguousCatalogLocationCountry(ctx, locPattern)
+			filter.country, err = r.unambiguousCatalogLocationCountry(ctx, filter.pattern)
 			if err != nil {
 				return JobsPage{}, err
 			}
 		}
-		f.locationCountry = locCountry
 	}
-	viewerID := mutedByParam(firstNonEmpty(f.ViewerProfileID, f.MutedBy))
-	includeRemote := f.includeRemoteFor(locCountry)
+	base := filter.params()
+	list := boardListParams(base, f)
+	list.SeenAfter, list.SeenAfterID = seenAfter, seenAfterID
+	list.PriorityAlertSearchID, list.PrioritySeenBefore = priorityAlertSearchID, prioritySeenBefore
 
 	g, gctx := errgroup.WithContext(ctx)
 	if r.serialCatalog {
@@ -115,65 +116,7 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 	}
 	g.Go(func() error {
 		var err error
-		rows, err = r.db.Q.ListJobtraceJobs(gctx, postgres.ListJobtraceJobsParams{
-			SeenAfter:   seenAfter,
-			SeenAfterID: seenAfterID,
-			Column1:     f.Status,
-			Column2:     f.Company,
-			Column3:     f.Remote,
-			Column4:     f.Q,
-			Column5:     f.Source,
-			Column6:     locPattern,
-			Column7:     f.Department,
-			Column8:     f.ChangedWithinDays,
-			Column9:     f.GhostRisk,
-			Column10:    f.Sort,
-			Limit:       f.Limit,
-			Offset:      f.Offset,
-			Column13:    f.ResumeID,
-			Column14:    f.MatchFloor,
-			Column15:    nonNilSlice(f.Skills),
-			Column16:    f.Lat,
-			Column17:    f.Lng,
-			Column18:    f.RadiusKm,
-			Column19:    f.Country,
-			Column20:    f.WorkMode,
-			Column21:    f.EmploymentType,
-			Column22:    f.Seniority,
-			Column23:    f.SalaryMin,
-			Column24:    f.SalaryMax,
-			Column25:    f.SalaryCurrency,
-			Column26:    f.Sponsorship,
-			Column27:    nonNilSlice(f.Benefits),
-			Column28:    f.Industry,
-			Column29:    f.CompanySize,
-			Column30:    f.ApplicationChannel,
-			Column31:    f.effectivePostedWithinParam(),
-			Column32:    nonNilSlice(f.ExcludedCompanies),
-			Column33:    nonNilSlice(f.ExcludedSkills),
-			Column34:    nonNilSlice(f.Roles),
-			Column35:    mutedByParam(f.MutedBy),
-			Column36:    viewerID,
-			Column37:    includeRemote,
-			Column38:    locCountry,
-			Column39:    locCountryExact,
-			Column40:    qSkillParam(f.Q),
-
-			PriorityAlertSearchID:  priorityAlertSearchID,
-			PriorityAlertSources:   nonNilSlice(f.priorityAlertSources),
-			PrioritySeenBefore:     prioritySeenBefore,
-			ContractTypes:          nonNilSlice(f.ContractTypes),
-			PayUnit:                f.PayUnit,
-			QSynonyms:              titleSynonymQuery(f.Q),
-			AfterKey:               nonNilSlice(f.AfterKey),
-			ExcludeClearance:       f.ExcludeClearance,
-			ExcludeCitizenship:     f.ExcludeCitizenship,
-			CitizenshipBarred:      nonNilSlice(f.CitizenshipBarred),
-			CitizenOfCountries:     nonNilSlice(f.CitizenOfCountries),
-			PayDisclosed:           f.PayDisclosed,
-			ApplyableOnly:          f.ApplyableOnly,
-			SponsorshipOkCountries: nonNilSlice(f.SponsorshipOKCountries),
-		})
+		rows, err = r.db.Q.ListJobtraceJobs(gctx, list)
 		return err
 	})
 	// The count's filters must stay identical to the list's or the page total
@@ -183,7 +126,7 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 	if !f.SkipAggregates {
 		g.Go(func() error {
 			var err error
-			total, err = r.db.Q.CountJobtraceJobs(gctx, countJobtraceParams(f))
+			total, err = r.db.Q.CountJobtraceJobs(gctx, base)
 			return err
 		})
 	}
@@ -192,7 +135,7 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 		// tally leaves them out (the board shows plain filters) instead of
 		// failing the page of results the seeker asked for.
 		g.Go(func() error {
-			counts, err := r.countJobRoles(gctx, f)
+			counts, err := r.countJobRoles(gctx, base)
 			if err != nil {
 				if catalogSharedMemoryError(err) {
 					return err
@@ -206,7 +149,7 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 	}
 	if f.Offset == 0 && !f.SkipAggregates && !f.CountOnly {
 		g.Go(func() error {
-			loaded, err := r.listJobFacets(gctx, f)
+			loaded, err := r.listJobFacets(gctx, base)
 			if err != nil {
 				if catalogSharedMemoryError(err) {
 					return err
@@ -263,9 +206,9 @@ func logDroppedAggregate(ctx context.Context, what string, err error) {
 
 // countJobRoles tallies visible jobs per IT role category under every filter
 // but the role filter itself, so each role chip stays switchable.
-func (r *Repository) countJobRoles(ctx context.Context, f JobFilter) (map[string]int, error) {
+func (r *Repository) countJobRoles(ctx context.Context, base postgres.CountJobtraceJobsParams) (map[string]int, error) {
 	_, counts, err := loadFacetDimension(
-		ctx, countJobtraceParams(f),
+		ctx, base,
 		func(p *postgres.CountJobtraceJobsParams) { p.Column31 = nil },
 		r.db.Q.FacetCountJobtraceRoleCategories,
 		func(row postgres.FacetCountJobtraceRoleCategoriesRow) (string, int64) {
@@ -409,8 +352,7 @@ func loadFacetDimension[P any, R any](
 	return values, counts, nil
 }
 
-func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets, error) {
-	base := countJobtraceParams(f)
+func (r *Repository) listJobFacets(ctx context.Context, base postgres.CountJobtraceJobsParams) (JobFacets, error) {
 	project := func(value string, count int64) (string, int64) { return value, count }
 
 	type dimResult struct {
@@ -603,7 +545,7 @@ func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets,
 	// first page for a list nobody scrolls. Keep the most common, plus the one
 	// the filter already picked.
 	departments.values, departments.counts = topFacetValues(
-		departments.values, departments.counts, maxDepartmentFacets, f.Department)
+		departments.values, departments.counts, maxDepartmentFacets, base.Column7)
 
 	return JobFacets{
 		Sources:             sources.values,

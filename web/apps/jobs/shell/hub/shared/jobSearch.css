@@ -13,87 +13,11 @@
   outline: none;
   box-shadow:
     0 0 0 2px var(--surface),
-    0 0 0 4px color-mix(in srgb, var(--jobs-aqua) 75%, var(--text));
+    0 0 0 4px var(--ring);
 }
 
 .jobs-app .jobs-primary-btn:disabled {
   opacity: 0.55;
-}
-
-/*
- * Find jobs command deck: search + filter bar stay pinned to the top of the
- * board's scroll frame while the cards scroll under it.
- */
-.jobs-app .jobs-command-deck {
-  /* Phones keep the deck in flow: pinned, it would cover half the screen. */
-  position: relative;
-  top: 0;
-  z-index: 20;
-  border-bottom: 1px solid var(--jobs-hairline);
-  background: color-mix(in srgb, var(--surface) 90%, transparent);
-  backdrop-filter: saturate(1.15) blur(10px);
-}
-
-@media (min-width: 768px) {
-  .jobs-app .jobs-command-deck {
-    position: sticky;
-  }
-}
-
-/* What + where in one field. */
-.jobs-app .jobs-search-shell {
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) + 0.25rem);
-  background: var(--surface);
-  transition:
-    border-color 0.14s ease,
-    box-shadow 0.14s ease;
-}
-.jobs-app .jobs-search-shell:focus-within {
-  border-color: color-mix(in oklab, var(--jobs-aqua) 60%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jobs-aqua) 22%, transparent);
-}
-.jobs-app .jobs-search-shell__divider {
-  flex-shrink: 0;
-  height: 1px;
-  margin: 0 0.75rem;
-  background: var(--border);
-}
-@media (min-width: 768px) {
-  .jobs-app .jobs-search-shell__divider {
-    width: 1px;
-    height: auto;
-    margin: 0.5rem 0;
-  }
-}
-
-/* A set filter reads as its value on a quiet grey fill. */
-.jobs-app .jobs-filter-pill--on {
-  border-color: var(--jh-line);
-  background: var(--jh-soft);
-  color: var(--jh-ink);
-}
-.jobs-app .jobs-filter-pill--on:hover {
-  background: var(--jh-soft-2, var(--jh-soft));
-}
-.jobs-app .jobs-filter-pill--on.jobs-filter-pill__clear {
-  /* The joined clear segment continues the pill's outline, with a softer divider. */
-  border-width: 1px;
-  border-left-color: color-mix(in srgb, var(--jh-line) 55%, transparent);
-}
-.jobs-app .jobs-filter-pill__count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 1.125rem;
-  height: 1.125rem;
-  padding: 0 0.3rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
-  font-size: 10px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
 }
 
 .jobs-filter-panel {
@@ -146,22 +70,6 @@
     animation: none;
     transition: none;
   }
-}
-
-/* Result cards: flat hairline cards (`.jobs-card`); hover only darkens the border. */
-.jobs-app .jobs-job-card {
-  scroll-margin-top: calc(var(--jobs-deck-h, 0px) + 0.75rem);
-}
-.jobs-app .jobs-job-card__pay {
-  font-feature-settings: 'tnum' 1;
-}
-.jobs-app .jobs-job-card--closed {
-  opacity: 0.72;
-}
-/* The focused (j/k) or selected card reads at a glance: a doubled ink border, no glow. */
-.jobs-app .jobs-job-card.jobs-card--active {
-  border-color: color-mix(in srgb, var(--text) 40%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 40%, var(--border));
 }
 
 /*
@@ -236,7 +144,8 @@
   padding: 0 0.3rem;
   border-radius: 999px;
   background: var(--jh-solid);
-  color: var(--jh-on, #fff);
+  color: var(--jh-on);
+  font-variant-numeric: tabular-nums;
   font-size: 10px;
   font-weight: 700;
   line-height: 1;
@@ -244,14 +153,15 @@
 
 /* Big result cards. */
 .jobs-app .jobs-job-card {
+  isolation: isolate;
   border-radius: calc(var(--radius) + 0.375rem);
   scroll-margin-top: calc(var(--jobs-deck-h, 0px) + 0.75rem);
 }
 .jobs-app .jobs-job-card__pay {
   font-feature-settings: 'tnum' 1;
 }
-.jobs-app .jobs-job-card--closed {
-  opacity: 0.72;
+.jobs-app .jobs-job-card--closed:not(.jobs-card--active) {
+  background: var(--surface-2);
 }
 .jobs-app .jobs-skill-chip--matched {
   border-color: color-mix(in srgb, var(--good) 35%, var(--border));
@@ -259,11 +169,11 @@
   color: var(--text);
 }
 /* The focused (j/k) or selected card needs to read at a glance. */
-.jobs-app .jobs-job-card.jobs-card--active {
-  border-color: var(--jh-line);
-  box-shadow:
-    0 0 0 3px var(--jh-glow),
-    0 6px 16px -12px color-mix(in srgb, var(--text) 24%, transparent);
+.jobs-app :is(.jobs-job-card, .jobs-job-row).jobs-card--active {
+  --text-3: var(--text-2);
+  border-color: color-mix(in oklab, var(--accent) 48%, var(--border));
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+  box-shadow: inset 3px 0 var(--accent);
 }
 
 /* AI actions carry the brand gradient as a ring so they read as AI at a glance. */
@@ -284,13 +194,10 @@
     var(--jobs-grad) border-box;
 }
 .jobs-app .jobs-ai-btn svg {
-  color: var(--jobs-aqua-ink);
+  color: var(--accent-text);
 }
 
 /* Game-card band: a role-hued glow across the top of each grid card. */
-.jobs-app .jobs-job-card {
-  isolation: isolate;
-}
 .jobs-app .jobs-job-card__band {
   position: absolute;
   inset: 0 0 auto;

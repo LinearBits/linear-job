@@ -11,6 +11,7 @@
 .jobs-app .mx-avatar:not([data-hue]),
 .jobs-app .mx-folder:not([data-hue]) {
   --jh: var(--text-3);
+  --jh-ink: var(--text);
 }
 
 /* ── Chips ─────────────────────────────────────────────────────────────── */
@@ -25,7 +26,7 @@
   border-radius: 999px;
   border: 1px solid color-mix(in oklab, var(--jh) 28%, transparent);
   background: color-mix(in oklab, var(--jh) 12%, var(--surface));
-  color: color-mix(in oklab, var(--jh) 70%, var(--text));
+  color: var(--jh-ink);
   font-size: 11px;
   font-weight: 600;
   line-height: 1;
@@ -55,7 +56,6 @@
 }
 .jobs-app .mx-chip__count {
   font-variant-numeric: tabular-nums;
-  opacity: 0.75;
 }
 .jobs-app .mx-chip--quiet {
   border-color: var(--jobs-hairline);
@@ -72,7 +72,7 @@
   place-items: center;
   border-radius: 999px;
   background: color-mix(in oklab, var(--jh) 20%, var(--surface));
-  color: color-mix(in oklab, var(--jh) 78%, var(--text));
+  color: var(--jh-ink);
   font-weight: 700;
   letter-spacing: 0.01em;
   user-select: none;
@@ -211,7 +211,7 @@
   width: 0.95rem;
   height: 0.95rem;
   flex: none;
-  color: var(--jh);
+  color: var(--jh-ink);
 }
 .jobs-app .mx-folder__label {
   min-width: 0;
@@ -233,7 +233,7 @@
 }
 .jobs-app .mx-count--hot {
   background: color-mix(in oklab, var(--jh) 18%, var(--surface));
-  color: color-mix(in oklab, var(--jh) 75%, var(--text));
+  color: var(--jh-ink);
 }
 
 /* Folder chips shown above the list when the rail is hidden (< 1280px); the
@@ -283,7 +283,7 @@
 .jobs-app .mx-folder-chip svg {
   width: 0.8rem;
   height: 0.8rem;
-  color: var(--jh);
+  color: var(--jh-ink);
 }
 .jobs-app .mx-folder-chip:hover {
   background: var(--jobs-muted-fill);
@@ -321,7 +321,7 @@
   background: var(--jobs-muted-fill);
 }
 .jobs-app .mx-row:focus-within:has(.mx-row__main:focus-visible) {
-  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--ring) 45%, transparent);
 }
 .jobs-app .mx-row__main {
   display: block;
@@ -414,7 +414,7 @@
   font-variant-numeric: tabular-nums;
 }
 .jobs-app .mx-row[data-unread] .mx-row__time {
-  color: color-mix(in oklab, var(--accent) 80%, var(--text));
+  color: var(--accent-text);
   font-weight: 650;
 }
 .jobs-app .mx-row__line {
@@ -455,14 +455,14 @@
   height: 0.85rem;
 }
 .jobs-app .mx-star[aria-pressed='true'] {
-  color: var(--jh, var(--warn));
+  color: var(--jh-ink);
 }
 .jobs-app .mx-star[aria-pressed='true'] svg {
   fill: currentColor;
 }
 .jobs-app .mx-star:hover {
   background: var(--jobs-muted-fill);
-  color: var(--jh, var(--warn));
+  color: var(--jh-ink);
 }
 
 /* ── Bulk bar ──────────────────────────────────────────────────────────── */
@@ -534,7 +534,7 @@
 }
 .jobs-app .mx-icon-btn--danger:hover:not(:disabled) {
   background: color-mix(in oklab, var(--bad) 14%, var(--surface));
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .mx-sep {
   width: 1px;
@@ -671,7 +671,7 @@
   padding: 0 0.5rem;
   border-radius: 999px;
   background: color-mix(in oklab, var(--jh) 18%, var(--surface));
-  color: color-mix(in oklab, var(--jh) 72%, var(--text));
+  color: var(--jh-ink);
   font-size: 11.5px;
   font-weight: 650;
 }
@@ -750,7 +750,7 @@
   white-space: nowrap;
 }
 .jobs-app .mx-msg__body a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -801,8 +801,8 @@
   outline: none;
 }
 .jobs-app .mx-composer textarea:focus {
-  border-color: color-mix(in oklab, var(--accent) 50%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent);
+  border-color: color-mix(in oklab, var(--ring) 50%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 16%, transparent);
 }
 /* The reply box rests at two lines so the conversation keeps the pane on short
    screens; it opens up once focused or written in. */

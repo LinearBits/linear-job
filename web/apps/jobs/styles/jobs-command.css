@@ -149,13 +149,13 @@
   padding: 0 0.375rem;
   border-radius: 999px;
   background: transparent;
-  color: color-mix(in oklab, var(--good, #16a34a) 80%, var(--text));
+  color: var(--good-text);
   font-size: 0.6875rem;
   font-weight: 500;
 }
 .jobs-app .jobs-live[data-tone='warn'] {
   background: transparent;
-  color: color-mix(in oklab, var(--warn, #d97706) 80%, var(--text));
+  color: var(--warn-text);
 }
 .jobs-app .jobs-live[data-tone='idle'] {
   background: transparent;
@@ -246,7 +246,7 @@
 .jobs-app .jobs-stat__icon {
   width: 0.8125rem;
   height: 0.8125rem;
-  color: var(--jh, var(--jobs-aqua-ink));
+  color: var(--jh-ink);
 }
 .jobs-app .jobs-stat__dot {
   width: 0.4375rem;
@@ -297,13 +297,13 @@
   background: color-mix(in oklab, var(--warn) 9%, var(--surface));
 }
 .jobs-app .jobs-stat[data-alert] .jobs-stat__value {
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
 }
 .jobs-app .jobs-stat[data-alert] .jobs-stat__dot {
   background: var(--warn);
 }
 .jobs-app .jobs-stat[data-alert] .jobs-stat__icon {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 
 /* ── Segmented switch ──────────────────────────────────────────────────── */
@@ -359,7 +359,7 @@
 }
 .jobs-app .jobs-seg__btn[aria-selected='true'] .jobs-seg__icon,
 .jobs-app .jobs-seg__btn[aria-checked='true'] .jobs-seg__icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .jobs-app .jobs-seg__btn[aria-selected='true'] .jobs-seg__badge,
 .jobs-app .jobs-seg__btn[aria-checked='true'] .jobs-seg__badge {
@@ -374,7 +374,7 @@
   place-items: center;
   border-radius: 999px;
   background: color-mix(in oklab, var(--jobs-aqua) 18%, var(--surface));
-  color: var(--jobs-aqua-ink);
+  color: var(--accent-text);
   font-size: 0.625rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -584,19 +584,19 @@
 }
 .jobs-app .jobs-game-stamp[data-side='approve'] {
   left: 1rem;
-  color: var(--good);
+  color: var(--good-text);
   transform: rotate(-8deg);
   opacity: var(--swipe-approve, 0);
 }
 .jobs-app .jobs-game-stamp[data-side='decline'] {
   right: 1rem;
-  color: var(--bad);
+  color: var(--bad-text);
   transform: rotate(8deg);
   opacity: var(--swipe-decline, 0);
 }
 .jobs-app .jobs-game-stamp[data-side='later'] {
   left: 50%;
-  color: var(--warn);
+  color: var(--warn-text);
   transform: translateX(-50%);
 }
 .jobs-app .jobs-game-card[data-fly='right'] .jobs-game-stamp[data-side='approve'],
@@ -661,7 +661,7 @@
   outline: none;
   box-shadow:
     0 0 0 2px var(--surface),
-    0 0 0 4px color-mix(in srgb, var(--jobs-aqua) 75%, var(--text));
+    0 0 0 4px var(--ring);
 }
 .jobs-app .jobs-game-btn .jobs-kbd {
   border-color: transparent;
@@ -678,12 +678,12 @@
 .jobs-app .jobs-game-btn[data-kind='decline'] {
   border-color: color-mix(in oklab, var(--bad) 35%, var(--border));
   background: color-mix(in oklab, var(--bad) 7%, var(--surface));
-  color: color-mix(in oklab, var(--bad) 80%, var(--text));
+  color: var(--bad-text);
 }
 .jobs-app .jobs-game-btn[data-kind='decline']:hover:not(:disabled, [aria-disabled='true']) {
   border-color: color-mix(in oklab, var(--bad) 55%, var(--border));
   background: color-mix(in oklab, var(--bad) 12%, var(--surface));
-  color: color-mix(in oklab, var(--bad) 85%, var(--text));
+  color: var(--bad-text);
 }
 .jobs-app .jobs-game-btn[data-kind='approve'] {
   border-color: transparent;
@@ -1083,7 +1083,7 @@
   height: 1.5rem;
   flex-shrink: 0;
   margin-top: 0.125rem;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .jobs-app .jobs-mode-card__check {
   display: grid;
@@ -1094,7 +1094,7 @@
   margin-top: 0.125rem;
   border: 1.5px solid var(--border);
   border-radius: 999px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .jobs-app .jobs-mode-card[aria-checked='true'] .jobs-mode-card__check {
   border-color: transparent;

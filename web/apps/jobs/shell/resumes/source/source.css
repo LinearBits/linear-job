@@ -82,17 +82,17 @@
   margin-top: 0.0625rem;
   border-radius: 999px;
   background: color-mix(in oklab, var(--good) 16%, var(--surface));
-  color: color-mix(in oklab, var(--good) 80%, var(--text));
+  color: var(--good-text);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--good) 35%, transparent);
 }
 .jobs-app .rsource-step[data-state='active'] .rsource-step__dot {
   background: color-mix(in oklab, var(--accent) 14%, var(--surface));
-  color: var(--accent);
+  color: var(--accent-text);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent);
 }
 .jobs-app .rsource-step[data-state='warn'] .rsource-step__dot {
   background: color-mix(in oklab, var(--warn) 16%, var(--surface));
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
   box-shadow: 0 0 0 1px color-mix(in oklab, var(--warn) 40%, transparent);
 }
 .jobs-app .rsource-step[data-state='skip'] .rsource-step__dot {

@@ -158,14 +158,12 @@ resends them. Guests keep theirs in localStorage. The old shared pre-account log
 signed-in account, never adopted silently.
 
 
-Jobs wears the LinearBits mark's colours: `web/apps/jobs/styles/jobs-design.css` defines the brand tokens
-(`--jobs-green` #3ad07f, `--jobs-aqua` #4fd3c4, `--jobs-sky`, `--jobs-deep` ink, the `--jobs-grad`
-green → aqua → light-blue gradient and its `--jobs-grad-soft` wash), maps every section hue (`data-hue`)
-to a shade of that family, sets Learn's `--accent` to the brand green inside Jobs (the colour-blind theme
-keeps its own), and derives tinted `--jh-soft`, `--jh-line`, `--jh-ink`, `--jobs-hairline` and
-`--jobs-muted-fill`. `--accent` doubles as a text colour, so light mode uses `--jobs-green-ink` (#12854f,
-4.7:1 on white, white on fills) and only dark mode uses the bright #3ad07f with deep ink; the bright green
-stays in the gradient. Mix colours `in oklab` — Learn's neutrals carry hue 0, so an `oklch` mix drifts
+Jobs inherits Learn's selected palette, including colour-blind mode. Use `--accent` with
+`--accent-contrast` on solid actions, `--accent-text` on neutral surfaces, and `--ring` for focus.
+The same convention applies to status colours such as `--bad`, `--bad-contrast`, and `--bad-text`.
+`web/apps/jobs/styles/jobs-design.css` keeps the brand gradient and maps each section's `data-hue`
+to a green, aqua or sky tint. It derives the background, border and ink for those tints from
+`--jh-soft`, `--jh-line` and `--jh-ink`. Mix colours `in oklab` — Learn's neutrals carry hue 0, so an `oklch` mix drifts
 pink. Company initials tiles (`Monogram` in `hubUi.tsx`) take a stable green/aqua/sky tint per name.
 Cards use neutral surfaces and shared hairlines. Primary actions use the theme accent and
 contrast pair. Home shows live tracker counts in linked metric cards. The job list opens a

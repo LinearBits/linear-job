@@ -39,14 +39,13 @@
   white-space: nowrap;
 }
 
-/* Apply on a result: quiet, in brand ink; the dialog it opens holds the real Apply. */
 .jobs-app .jobs-btn-soft.jobs-job-apply {
-  color: var(--jobs-green-ink);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .jobs-app .jobs-btn-soft.jobs-job-apply:hover:not(:disabled) {
-  border-color: color-mix(in oklab, var(--jobs-green) 45%, var(--border));
-  color: var(--jobs-green-ink);
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  color: var(--accent-text);
 }
 
 /*
@@ -72,19 +71,14 @@
   background: var(--surface);
   box-shadow: none;
 }
-.jobs-app .jobs-job-card:hover,
-.jobs-app .jobs-job-row:hover {
+.jobs-app .jobs-job-card:hover:not(.jobs-card--active),
+.jobs-app .jobs-job-row:hover:not(.jobs-card--active) {
   border-color: var(--border);
   background: color-mix(in srgb, var(--jobs-muted-fill) 55%, var(--surface));
 }
-.jobs-app .jobs-job-row:hover {
+.jobs-app .jobs-job-row:hover:not(.jobs-card--active) {
   transform: none;
   box-shadow: none;
-}
-.jobs-app :is(.jobs-job-card, .jobs-job-row).jobs-card--active {
-  border-color: color-mix(in oklab, var(--accent) 48%, var(--border));
-  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
-  box-shadow: inset 3px 0 var(--accent);
 }
 .jobs-app .jobs-job-preview {
   min-width: 0;
@@ -99,7 +93,7 @@
 .jobs-app .jobs-job-card__pay {
   width: fit-content;
   max-width: 100%;
-  color: var(--jobs-green-ink);
+  color: var(--accent-text);
   font-weight: 650;
 }
 .jobs-app .jobs-job-dialog__head {

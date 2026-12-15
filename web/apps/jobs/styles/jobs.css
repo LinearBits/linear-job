@@ -174,13 +174,13 @@
 .jobs-app .resume-editor-alert {
   border-color: color-mix(in srgb, var(--bad) 30%, var(--border));
   background: var(--bad-bg);
-  color: var(--bad);
+  color: var(--bad-text);
 }
 
 .jobs-app .resume-editor-success {
   border-color: color-mix(in srgb, var(--good) 30%, var(--border));
   background: var(--good-bg);
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .jobs-app .resume-editor-form [data-rail-section] {
@@ -259,7 +259,7 @@
 .jobs-app .resume-review__fix {
   flex-shrink: 0;
   margin-left: auto;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--fs-xs, 12px);
   font-weight: 600;
 }
@@ -423,7 +423,7 @@
 .jobs-app .resume-review__toggle:focus-visible,
 .jobs-app .resume-review__fix:focus-visible,
 .jobs-app .resume-prepare__problem:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -454,7 +454,7 @@
 }
 
 .jobs-app .resume-editor-input:focus {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 14%, transparent);
 }
 
 .jobs-app .resume-editor-add,
@@ -590,7 +590,7 @@
 
 .jobs-app .resume-canvas-toolbar__delete:hover:not(:disabled) {
   background: color-mix(in srgb, var(--bad-bg) 64%, transparent);
-  color: var(--bad);
+  color: var(--bad-text);
 }
 
 .jobs-app .resume-canvas-toolbar__save {
@@ -650,7 +650,7 @@
   border: 1px solid color-mix(in srgb, var(--good) 28%, var(--border));
   border-radius: 50%;
   background: color-mix(in srgb, var(--good) 10%, var(--panel));
-  color: var(--good);
+  color: var(--good-text);
   line-height: 1;
 }
 
@@ -1220,14 +1220,14 @@
   place-content: center;
   border-radius: 50%;
   background: color-mix(in srgb, var(--warn) 12%, var(--panel));
-  color: var(--warn);
+  color: var(--warn-text);
   font-size: 0.6rem;
   font-weight: 800;
 }
 
 .jobs-app .resume-inspector__checklist > div[data-passed='true'] > span {
   background: color-mix(in srgb, var(--good) 12%, var(--panel));
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .jobs-app .resume-inspector__checklist svg {
@@ -1290,7 +1290,7 @@
 .jobs-app .resume-command-palette label svg {
   width: 17px;
   height: 17px;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .jobs-app .resume-command-palette input {
@@ -1340,7 +1340,7 @@
 .jobs-app .resume-command-palette > div > div button:focus-visible {
   outline: 0;
   background: color-mix(in srgb, var(--accent) 11%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .jobs-app .resume-command-palette > div > div button:disabled {
@@ -1573,7 +1573,7 @@
 }
 
 .jobs-app .resume-directory-search__box input:focus {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent);
 }
 
 .jobs-app .resume-directory-grid--enter {
@@ -1628,7 +1628,6 @@
 
 .jobs-app .resume-directory-card__file {
   color: var(--text-3);
-  opacity: 0.88;
 }
 
 .jobs-app .resume-directory-card__actions {
@@ -1645,6 +1644,7 @@
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
   border-radius: 0.5rem;
   background: var(--accent);
+  color: var(--accent-contrast);
   box-shadow: none;
 }
 
@@ -1818,7 +1818,7 @@
  * specificity.
  */
 .jobs-app .resume-editor-bar__button svg {
-  color: var(--jh);
+  color: var(--jh-ink);
 }
 
 .jobs-app .resume-editor-bar__button:hover,

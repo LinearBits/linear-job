@@ -377,7 +377,7 @@
   height: 0.875rem;
 }
 .jobs-app .resume-canvas-selbar .resume-canvas-toolbar__delete:hover:not(:disabled) {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .resume-canvas-selbar__close {
   border-left: 1px solid var(--jobs-hairline);
@@ -494,7 +494,7 @@
   font-weight: 500;
 }
 .jobs-app .rstudio-lens-note__chip span {
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
   font-size: var(--fs-2xs, 0.6875rem);
   font-variant-numeric: tabular-nums;
 }
@@ -745,7 +745,7 @@
   box-shadow: 0 0 0 1px var(--jobs-hairline);
 }
 .jobs-app .rstudio-dock__badge[data-tone='warn'] {
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
 }
 .jobs-app .rstudio-dock__panel {
   display: flex;
@@ -1224,7 +1224,7 @@
   text-decoration-color: currentColor;
 }
 .jobs-app .rstudio-error {
-  color: var(--bad);
+  color: var(--bad-text);
   font-size: var(--fs-xs, 0.75rem);
 }
 .jobs-app .rstudio-jd {
@@ -1355,10 +1355,10 @@
   transition: color 0.12s ease;
 }
 .jobs-app .rstudio-chip[data-tone='covered'] svg {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rstudio-chip[data-tone='missing'] svg {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .rstudio-chip[data-tone='missing'][data-weight='2'] {
   color: var(--text);
@@ -1496,7 +1496,7 @@
   font-weight: 500;
 }
 .jobs-app .rstudio-steps li[data-done] > svg {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rstudio-steps li[data-done] strong {
   color: var(--text);
@@ -1548,7 +1548,7 @@
   color: var(--text);
 }
 .jobs-app .rstudio-variants__icon.is-danger:hover {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 
 /* One-click fixes: rows split by hairlines, not boxes. */
@@ -1588,7 +1588,7 @@
   align-items: center;
   gap: 0.25rem;
   min-width: 0;
-  color: var(--good);
+  color: var(--good-text);
 }
 /* A fix's items, listed on demand under its one summary row. */
 .jobs-app .rstudio-fix__list {
@@ -1612,7 +1612,7 @@
   min-width: 0;
 }
 .jobs-app .resume-studio-card__count[data-over] {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 
 /* ── Status bar ────────────────────────────────────────────────────────── */
@@ -1645,16 +1645,16 @@
 }
 .jobs-app .rstudio-status__item.is-warn,
 .jobs-app .rstudio-status__item.is-warn strong {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .rstudio-status__item[data-tone='good'] strong {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rstudio-status__item[data-tone='warn'] strong {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .jobs-app .rstudio-status__item[data-tone='bad'] strong {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .rstudio-status__spacer {
   flex: 1 1 auto;
@@ -1706,7 +1706,7 @@
   margin-left: -0.375rem;
   border-radius: 0.3125rem;
   padding: 0 0.375rem;
-  color: var(--bad);
+  color: var(--bad-text);
   font-weight: 500;
 }
 .jobs-app .rstudio-status__shrink:hover:not(:disabled) {
@@ -1720,10 +1720,10 @@
 }
 .jobs-app .rstudio-status__item[data-save='saved'],
 .jobs-app .rstudio-status__item[data-save='clean'] {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rstudio-status__item[data-save='failed'] {
-  color: var(--bad);
+  color: var(--bad-text);
   font-weight: 600;
 }
 /* Compact below 1280px: shorter labels. */
@@ -1893,13 +1893,13 @@
   color: var(--text-2);
 }
 .jobs-app .rstudio-meaning-badge[data-tier='authority'] {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rstudio-meaning-badge[data-tier='risk'] {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .jobs-app .rstudio-meaning-badge[data-tier='scope'] {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .jobs-app .rstudio-meaning-stack {
@@ -2253,7 +2253,7 @@
   border-radius: 0.625rem;
   background: color-mix(in oklab, var(--warn) 8%, var(--surface));
   padding: 0.625rem 0.75rem;
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
   font-size: var(--fs-xs, 0.75rem);
 }
 .jobs-app .rreading__flagged p {
@@ -2314,10 +2314,10 @@
   letter-spacing: 0.02em;
 }
 .jobs-app .rreading__row[data-kind='added'] .rreading__tag {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rreading__row[data-kind='removed'] .rreading__tag {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .rreading__text {
   display: flex;
@@ -2351,7 +2351,7 @@
   border-radius: 0.3125rem;
   background: color-mix(in oklab, var(--warn) 14%, transparent);
   padding: 0 0.375rem;
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
   font-size: var(--fs-2xs, 0.6875rem);
   font-weight: 600;
   white-space: nowrap;

@@ -428,7 +428,7 @@
 }
 .jobs-app .resume-more__item[data-tone='warn'],
 .jobs-app .resume-more__item[data-tone='warn'] > svg {
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
 }
 
 /* The draft strip inside the status pill's popover: same content, stacked. */
@@ -557,7 +557,7 @@
 }
 /* Coach notes on the section: an issue count, so it takes the warning colour. */
 .jobs-app .resume-outline__count {
-  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  color: var(--warn-text);
   font-size: var(--fs-2xs, 0.6875rem);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -788,7 +788,7 @@
 }
 .jobs-app .resume-template-tile__tags > .resume-template-tile__staff {
   border-color: color-mix(in oklab, var(--accent) 40%, transparent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .jobs-app .resume-template-tile[aria-pressed='true'] {
   border-color: color-mix(in oklab, var(--text) 45%, var(--border));
@@ -891,7 +891,7 @@
   font-weight: 500;
 }
 .jobs-app .resume-switcher__limit {
-  color: color-mix(in oklab, var(--warn) 80%, var(--text));
+  color: var(--warn-text);
   font-size: var(--fs-2xs, 0.6875rem);
   line-height: 1.4;
 }
@@ -1047,7 +1047,7 @@
 }
 .jobs-app .resume-card__icon--danger:hover:not(:disabled) {
   background: var(--jobs-muted-fill);
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .resume-card__icon:disabled {
   opacity: 0.45;
@@ -1113,16 +1113,16 @@
   font-weight: 500;
 }
 .jobs-app .resume-card__chip--neutral svg {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .resume-card__chip--warn svg {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .jobs-app .resume-card__chip--bad svg {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .resume-card__chip--default svg {
-  color: var(--warn);
+  color: var(--warn-text);
 }
 .jobs-app .resume-card__chip--public svg {
   color: var(--text-3);
@@ -1608,7 +1608,7 @@
 .jobs-app .rconnect__provider-check {
   width: 0.75rem;
   height: 0.75rem;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .jobs-app .rconnect__saved {
   display: flex;
@@ -1635,8 +1635,8 @@
     box-shadow 0.12s ease;
 }
 .jobs-app .rconnect__key:focus-within {
-  border-color: color-mix(in oklab, var(--accent) 60%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 18%, transparent);
+  border-color: color-mix(in oklab, var(--ring) 60%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 18%, transparent);
 }
 .jobs-app .rconnect__key input,
 .jobs-app .rconnect__model input {
@@ -1652,7 +1652,7 @@
   outline: none;
 }
 .jobs-app .rconnect__key input[aria-invalid='true'] {
-  color: var(--bad);
+  color: var(--bad-text);
 }
 .jobs-app .rconnect__reveal {
   display: grid;
@@ -1692,7 +1692,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.1875rem;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: var(--fs-xs, 0.75rem);
   font-weight: 600;
 }
@@ -1707,7 +1707,7 @@
   border-radius: 0.625rem;
   background: color-mix(in oklab, var(--bad) 9%, var(--surface));
   padding: 0.5rem 0.75rem;
-  color: color-mix(in oklab, var(--bad) 85%, var(--text));
+  color: var(--bad-text);
   font-size: var(--fs-xs, 0.75rem);
 }
 .jobs-app .rconnect__privacy {
@@ -1721,7 +1721,7 @@
 .jobs-app .rconnect__privacy svg {
   margin-top: 0.0625rem;
   flex-shrink: 0;
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rconnect__done,
 .jobs-app .rconnect__gate {
@@ -1734,7 +1734,7 @@
   text-align: center;
 }
 .jobs-app .rconnect__done svg {
-  color: var(--good);
+  color: var(--good-text);
 }
 .jobs-app .rconnect__gate svg {
   color: var(--text-3);

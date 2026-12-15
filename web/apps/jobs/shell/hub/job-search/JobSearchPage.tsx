@@ -235,6 +235,8 @@ export function JobSearchPage({
     browseFilter,
     facets: jobFacets,
     roleCounts,
+    eligibility: boardEligibility,
+    matchCoverage,
     total: jobsTotal,
     loading: jobsLoading,
     error: jobsError,
@@ -515,8 +517,8 @@ export function JobSearchPage({
           }
         }
         const summary = formatDispatchToast(res);
-        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok) =>
-          toast(text, ok ? 'good' : 'bad'),
+        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok, again) =>
+          toast(text, ok ? 'good' : 'bad', again && { label: again.label, onClick: again.run }),
         );
         toast(
           summary.text,
@@ -806,6 +808,8 @@ export function JobSearchPage({
             departments={departments}
             facets={jobFacets}
             roleCounts={roleCounts}
+            eligibility={boardEligibility}
+            matchCoverage={matchCoverage}
             total={jobsTotal}
             page={jobsPage}
             totalPages={jobsPages}

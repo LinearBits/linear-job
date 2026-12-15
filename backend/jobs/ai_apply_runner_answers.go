@@ -59,6 +59,7 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	aiBudget := aiApplyMaxAIAnswers
+	approved := approvedAnswerIndex(run)
 	questions := make([]aiQuestion, 0, len(body.Questions))
 	out := make([]aiAnswer, 0, len(body.Questions))
 	var toDraft []int
@@ -73,7 +74,9 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 		if !jobSpecificQuestion(q.Label) {
 			libraryAnswer, libraryMatched = exactAnswerFromIndex(q, answerIndex)
 		}
-		if profileFieldLabel(normalizeQuestion(q.Label), "email", "email address", "contact email", "best email") {
+		if text, ok := approved[normalizeQuestion(q.Label)]; ok {
+			answer.Answer, answer.Source = text, aiAnswerSourceApproved
+		} else if profileFieldLabel(normalizeQuestion(q.Label), "email", "email address", "contact email", "best email") {
 			if text, ok := answerFromProfile(q, vault, coverLetter); ok {
 				answer.Answer, answer.Source = text, "profile"
 			}
@@ -112,7 +115,9 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
-	h.recordRunnerAnswers(ctx, profileID, run, questions, out)
+	if !h.recordRunnerAnswers(ctx, profileID, run, questions, out) {
+		withholdUnrecordedDrafts(ctx, store, profileID, questions, out)
+	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": out})
 }
 

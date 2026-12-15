@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -245,6 +247,34 @@ select exists (
 	return quoted, err
 }
 
+// OutboundThreadByMessageIDs is the thread of the newest message the candidate
+// sent among messageIDs, or nil. A reply's References can also name inbound
+// mail filed on other threads; the candidate's own message decides.
+func (r *Repository) OutboundThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*EmailThread, error) {
+	if len(messageIDs) == 0 {
+		return nil, nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	var threadID string
+	err = r.db.Pool().QueryRow(ctx, `
+select m.thread_id::text from linear_job.jobtrace_email_messages m
+ where m.provider_id = any($2::text[]) and m.provider_id <> ''
+   and m.profile_id = $1 and m.direction = 'outbound'
+   and not `+forwardedCopy("m")+`
+ order by m.id desc
+ limit 1`, pid, messageIDs).Scan(&threadID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.GetEmailThread(ctx, threadID, profileID)
+}
+
 // IsCandidateAddress reports whether address is the candidate's own account
 // or applicant-vault email, and not one of their apply aliases (which the
 // vault email may hold, and which employers know).
@@ -334,7 +364,7 @@ func (r *Repository) SearchEmailMessagesInFolder(ctx context.Context, profileID,
 	}
 	rows, err := r.db.Pool().Query(ctx, `
 select m.id, m.thread_id::text, m.direction, m.provider_id, m.from_address, m.to_addresses,
-  m.subject, m.body_text, m.body_html, m.label, m.read_at, m.received_at
+  m.subject, m.body_text, m.body_html, m.label, m.read_at, m.received_at, m.sender_verified
 from linear_job.jobtrace_email_messages m
 join linear_job.jobtrace_email_threads t on t.id = m.thread_id and t.profile_id = m.profile_id and t.deleted_at is null
 where m.profile_id = $1
@@ -352,7 +382,7 @@ limit $4 offset $5`, pid, likeEscaper.Replace(strings.TrimSpace(q)), strings.Tri
 	for rows.Next() {
 		var m EmailMessage
 		if err := rows.Scan(&m.ID, &m.ThreadID, &m.Direction, &m.ProviderID, &m.FromAddress, &m.ToAddresses,
-			&m.Subject, &m.BodyText, &m.BodyHTML, &m.Label, &m.ReadAt, &m.ReceivedAt); err != nil {
+			&m.Subject, &m.BodyText, &m.BodyHTML, &m.Label, &m.ReadAt, &m.ReceivedAt, &m.SenderVerified); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

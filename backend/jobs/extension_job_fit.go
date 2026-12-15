@@ -178,7 +178,7 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 			if catalogMatch != nil {
 				jobID = catalogMatch.ID
 			}
-			eval := evaluateJobMatch(mapping, JobMatchData{
+			eval := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
 				ID:          jobID,
 				Title:       title,
 				CompanyName: company,
@@ -187,6 +187,9 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 			resp["matched"] = true
 			resp["resumeId"] = resolvedID
 			resp["score"] = eval.Score
+			resp["scorerVersion"] = eval.ScorerVersion
+			resp["lexiconScore"] = eval.LexiconScore
+			resp["vectorScore"] = eval.VectorScore
 			resp["skillScore"] = eval.SkillScore
 			resp["roleScore"] = eval.RoleScore
 			resp["verdict"] = eval.Verdict

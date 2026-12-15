@@ -6,9 +6,9 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/safe"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -42,8 +42,21 @@ func clampScore(n int) int32 {
 	return int32(n)
 }
 
+// storedScorerVersion is the scorer_version a score is stored under; a result
+// from outside scoreFit is labeled by whether a vector score was blended in.
+func storedScorerVersion(m MatchResult) string {
+	switch {
+	case m.ScorerVersion == scorerLexiconV1 || m.ScorerVersion == scorerHybridV1:
+		return m.ScorerVersion
+	case m.VectorScore > 0:
+		return scorerHybridV1
+	}
+	return scorerLexiconV1
+}
+
 // UpsertMatchScore stores one job's score against one resume, overwriting any
-// earlier score for the pair.
+// earlier score for the pair unless that would replace a blended score with a
+// lexicon-only one.
 func (r *Repository) UpsertMatchScore(ctx context.Context, resumeID, jobID string, m MatchResult) error {
 	rid, err := database.ParseUUID(resumeID)
 	if err != nil {
@@ -69,6 +82,7 @@ func (r *Repository) UpsertMatchScore(ctx context.Context, resumeID, jobID strin
 		RequirementCount: int32(count),
 		MatchedSkills:    nonNilSlice(m.MatchedSkills),
 		MissingSkills:    nonNilSlice(m.MissingSkills),
+		ScorerVersion:    storedScorerVersion(m),
 	})
 }
 
@@ -85,7 +99,8 @@ const matchScoreBatchSize = 500
 
 // UpsertMatchScores is UpsertMatchScore for a set of jobs, in chunks. A job
 // deleted since it was scored is skipped rather than failing its chunk; failed
-// counts the pairs of chunks that did fail, and err is the last such error.
+// counts the pairs of chunks that did fail, and err is the last such error. A
+// lexicon-only score never overwrites a blended row.
 func (r *Repository) UpsertMatchScores(ctx context.Context, resumeID string, scores map[string]MatchResult) (int, error) {
 	rid, err := database.ParseUUID(resumeID)
 	if err != nil {
@@ -114,27 +129,28 @@ func (r *Repository) UpsertMatchScores(ctx context.Context, resumeID string, sco
 		chunk := pairs[start:min(start+matchScoreBatchSize, len(pairs))]
 		ids := make([]pgtype.UUID, len(chunk))
 		score, skill, role, vector, reqs := make([]int32, len(chunk)), make([]int32, len(chunk)), make([]int32, len(chunk)), make([]int32, len(chunk)), make([]int32, len(chunk))
-		verdicts, confidences := make([]string, len(chunk)), make([]string, len(chunk))
+		verdicts, confidences, versions := make([]string, len(chunk)), make([]string, len(chunk)), make([]string, len(chunk))
 		matched, missing := make([][]byte, len(chunk)), make([][]byte, len(chunk))
 		for i, p := range chunk {
 			ids[i] = p.id
 			score[i], skill[i], role[i], vector[i] = clampScore(p.m.Score), clampScore(p.m.SkillScore), clampScore(p.m.RoleScore), clampScore(p.m.VectorScore)
 			reqs[i] = int32(max(p.m.RequirementCount, 0))
-			verdicts[i], confidences[i] = p.m.Verdict, p.m.Confidence
+			verdicts[i], confidences[i], versions[i] = p.m.Verdict, p.m.Confidence, storedScorerVersion(p.m)
 			matched[i], _ = json.Marshal(nonNilSlice(p.m.MatchedSkills))
 			missing[i], _ = json.Marshal(nonNilSlice(p.m.MissingSkills))
 		}
 		if _, err := r.db.Pool().Exec(ctx, `
 insert into linear_job.jobtrace_match_scores
   (resume_id, job_id, score, skill_score, role_score, vector_score, verdict, confidence,
-   requirement_count, matched_skills, missing_skills, scored_at)
+   requirement_count, matched_skills, missing_skills, scorer_version, scored_at)
 select $1::uuid, s.job_id, s.score, s.skill_score, s.role_score, s.vector_score, s.verdict, s.confidence,
        s.requirement_count,
        array(select jsonb_array_elements_text(s.matched)),
        array(select jsonb_array_elements_text(s.missing)),
+       s.scorer_version,
        now()
-from unnest($2::uuid[], $3::int[], $4::int[], $5::int[], $6::int[], $7::text[], $8::text[], $9::int[], $10::jsonb[], $11::jsonb[])
-  as s(job_id, score, skill_score, role_score, vector_score, verdict, confidence, requirement_count, matched, missing)
+from unnest($2::uuid[], $3::int[], $4::int[], $5::int[], $6::int[], $7::text[], $8::text[], $9::int[], $10::jsonb[], $11::jsonb[], $12::text[])
+  as s(job_id, score, skill_score, role_score, vector_score, verdict, confidence, requirement_count, matched, missing, scorer_version)
 join linear_job.jobtrace_jobs j on j.id = s.job_id
 on conflict (resume_id, job_id) do update
   set score             = excluded.score,
@@ -146,8 +162,10 @@ on conflict (resume_id, job_id) do update
       requirement_count = excluded.requirement_count,
       matched_skills    = excluded.matched_skills,
       missing_skills    = excluded.missing_skills,
-      scored_at         = now()`,
-			rid, ids, score, skill, role, vector, verdicts, confidences, reqs, matched, missing); err != nil {
+      scorer_version    = excluded.scorer_version,
+      scored_at         = now()
+  where excluded.vector_score > 0 or linear_job.jobtrace_match_scores.vector_score = 0`,
+			rid, ids, score, skill, role, vector, verdicts, confidences, reqs, matched, missing, versions); err != nil {
 			failed += len(chunk)
 			lastErr = err
 		}

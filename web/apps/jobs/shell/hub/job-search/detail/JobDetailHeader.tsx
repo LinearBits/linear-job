@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
+  Flag,
   Keyboard,
   Link2,
   Loader2,
@@ -18,6 +19,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { useState } from 'react';
 import { cn } from '@/lib/utils/cn';
 import type {
   Application,
@@ -35,6 +37,7 @@ import { CompanyAvatar, MatchRing, sourceLabel } from '../../shared/hubUi';
 import type { AtsInfo } from '../atsTargeting';
 import { jobAccent } from '../JobRoleArt';
 import { HEAD_BTN, HEAD_CHIP, HEAD_ICON_BTN, PRIMARY_BTN, STEP_BTN } from './jobDetailHelpers';
+import { ReportPostingDialog } from './ReportPostingDialog';
 
 export interface JobDetailHeaderProps {
   job: JobDetail;
@@ -122,6 +125,7 @@ export function JobDetailHeader({
   onToggleShortcuts,
   canOpenPosting,
 }: JobDetailHeaderProps) {
+  const [reporting, setReporting] = useState(false);
   return (
     <div
       data-hue={jobAccent(job)}
@@ -410,6 +414,16 @@ export function JobDetailHeader({
                     onClick={() => onNotInterested(job)}
                   />
                 ) : null}
+                {canWrite && !job.isPersonal ? (
+                  <MenuItem
+                    icon={Flag}
+                    label="Report posting"
+                    hint="Closed, a ghost job, a scam or wrong"
+                    close={close}
+                    opensDialog
+                    onClick={() => setReporting(true)}
+                  />
+                ) : null}
                 <MenuItem
                   icon={Keyboard}
                   label={shortcutsOpen ? 'Hide shortcuts' : 'Keyboard shortcuts'}
@@ -444,6 +458,13 @@ export function JobDetailHeader({
           ) : null}
         </div>
       </div>
+      {reporting ? (
+        <ReportPostingDialog
+          jobId={job.id}
+          company={job.companyName}
+          onClose={() => setReporting(false)}
+        />
+      ) : null}
       {copyFlash ? (
         <span role="status" className="sr-only">
           {copyFlash === 'ok' ? 'Brief copied to clipboard' : 'Couldn’t copy the brief'}

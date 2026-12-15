@@ -136,6 +136,12 @@ func RunWorker(ctx context.Context, db *database.DB, enabled access.Switch) {
 	// Close roles feeds and capped boards stopped listing; starts after the
 	// first feed and board passes so their sightings land first.
 	startLoop("expire", 15*time.Minute, 6*time.Hour, expireUnseenJobs)
+	// Ghost scores age with time and take in member reports, so they are
+	// recomputed even for postings no poll touches.
+	startLoop("credibility", 20*time.Minute, 6*time.Hour, recomputeCredibility)
+	// Rows stored before excerpts and requirement codes: cut and filled in
+	// batches. Once done, a pass finds next to nothing.
+	startLoop("content-backfill", 5*time.Minute, 24*time.Hour, backfillPostingContent)
 	// Periodic cross-source and fuzzy duplicate sweep (respects manual split exclusions).
 	startLoop("dedupe", 4*time.Minute, envHours("JOBTRACE_DEDUPE_HOURS", defaultDedupeIntervalHours), runPeriodicDedupeSweep)
 	// Skills backfill runs in RunNormalizeWorker, which is not gated on ingest.

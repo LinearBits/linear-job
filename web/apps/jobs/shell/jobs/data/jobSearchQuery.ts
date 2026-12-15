@@ -33,6 +33,9 @@ export function buildJobSearchQuery(f: JobSearchQuery): string {
   if (salaryMax !== undefined) params.set('salaryMax', String(salaryMax));
   if (f.salaryCurrency) params.set('salaryCurrency', f.salaryCurrency);
   if (f.sponsorship) params.set('sponsorship', f.sponsorship);
+  if (f.eligibleOnly !== undefined) params.set('eligibleOnly', String(f.eligibleOnly));
+  if (f.excludeClearance !== undefined) params.set('excludeClearance', String(f.excludeClearance));
+  if (f.payTransparency) params.set('payTransparency', f.payTransparency);
   if (f.benefits?.length) {
     // "€1,000 referral bonus" would split at its comma in the list form.
     const listed = f.benefits.filter((benefit) => !benefit.includes(','));
@@ -77,6 +80,7 @@ export function buildJobSearchQuery(f: JobSearchQuery): string {
   }
   if (f.limit !== undefined) params.set('limit', String(f.limit));
   if (f.offset !== undefined) params.set('offset', String(f.offset));
+  if (f.cursor) params.set('cursor', f.cursor);
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }

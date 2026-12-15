@@ -84,16 +84,23 @@ where id = $1::uuid`, uid, storedValidator(fingerprint, result.listedAt, etag), 
 // touchUnchangedListing records a 304 and keeps alive exactly the roles the
 // unchanged page listed: the last full fetch stamped them with last_seen_at
 // listedAt, and later touches only move that forward. Each role is rewritten
-// at most hourly.
+// at most hourly. A role marked unverified while the board could not be
+// reached is listed again, so it is active again, with a resurrected event.
 func touchUnchangedListing(ctx context.Context, db *database.DB, companyID pgtype.UUID, listedAt time.Time, etag, lastMod string) error {
 	_, err := db.Pool().Exec(ctx, `
 with seen as (
   update linear_job.jobtrace_jobs j
-  set last_seen_at = now()
-  where j.company_id = $1::uuid and j.status = 'active'
+  set last_seen_at = now(), status = 'active'
+  where j.company_id = $1::uuid and j.status in ('active', 'unverified')
     and j.last_seen_at >= $4::timestamptz
-    and j.last_seen_at < now() - interval '1 hour'
+    and (j.status = 'unverified' or j.last_seen_at < now() - interval '1 hour')
   returning j.id, j.last_seen_at
+), revived as (
+  insert into linear_job.jobtrace_events (job_id, kind, payload)
+  select j.id, 'resurrected', jsonb_build_object('title', j.title, 'reason', 'listing_unchanged')
+  from linear_job.jobtrace_jobs j
+  where j.company_id = $1::uuid and j.status = 'unverified'
+    and j.last_seen_at >= $4::timestamptz
 ), sightings as (
   update linear_job.jobtrace_job_sources s
   set last_seen_at = greatest(s.last_seen_at, seen.last_seen_at)

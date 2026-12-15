@@ -14,6 +14,7 @@ type JobFacetCounts struct {
 	Industries          map[string]int `json:"industries,omitempty"`
 	CompanySizes        map[string]int `json:"companySizes,omitempty"`
 	ApplicationChannels map[string]int `json:"applicationChannels,omitempty"`
+	PayTransparency     map[string]int `json:"payTransparency,omitempty"`
 }
 
 // JobFacets contains filter-aware catalog options and per-option counts. It is
@@ -31,6 +32,7 @@ type JobFacets struct {
 	Industries          []string        `json:"industries"`
 	CompanySizes        []string        `json:"companySizes"`
 	ApplicationChannels []string        `json:"applicationChannels"`
+	PayTransparency     []string        `json:"payTransparency,omitempty"`
 	Counts              *JobFacetCounts `json:"counts,omitempty"`
 }
 
@@ -54,6 +56,8 @@ type MatchCount struct {
 	ResumeID string `json:"resumeId"`
 	MinScore int    `json:"minScore"`
 	Count    int    `json:"count"`
+	// Coverage is "scored N of M": how much of the catalog the count covers.
+	Coverage *MatchCoverage `json:"coverage,omitempty"`
 }
 
 // ApplicationsPage is a paginated list of pipeline applications.

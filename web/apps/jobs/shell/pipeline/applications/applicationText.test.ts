@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
-import { applicationPlace, applicationTitle, shortLocation, stageEvent } from './applicationText';
+import {
+  applicationPlace,
+  applicationTitle,
+  postingNotice,
+  shortLocation,
+  stageEvent,
+} from './applicationText';
 
 function app(patch: Partial<Application>): Application {
   return {
@@ -76,5 +82,23 @@ describe('stageEvent', () => {
     expect(applicationTitle(app({ job: { title: ' ' } as Application['job'] }))).toBe(
       'Backend Engineer',
     );
+  });
+});
+
+describe('postingNotice', () => {
+  const withJob = (status: 'active' | 'gone' | 'unverified') =>
+    app({ job: { title: 'Backend Engineer', status } as Application['job'] });
+
+  it('marks closed and unverified postings, which can no longer be applied to', () => {
+    expect(postingNotice(withJob('gone'))?.label).toBe('Posting closed');
+    expect(postingNotice(withJob('unverified'))).toEqual({
+      label: 'Unverified posting',
+      title: expect.stringMatching(/can no longer confirm this posting is open/),
+    });
+  });
+
+  it('says nothing about a live posting or a role with no catalog posting', () => {
+    expect(postingNotice(withJob('active'))).toBeNull();
+    expect(postingNotice(app({ job: null }))).toBeNull();
   });
 });

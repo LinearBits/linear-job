@@ -25,6 +25,8 @@ import type { AtsInfo } from '../atsTargeting';
 import type { ScreeningAnswerValue } from '../jobApplyScreening';
 import { JobManualApplyPanel } from '../JobManualApplyPanel';
 import { FirstPartyScreeningFields } from './FirstPartyScreeningFields';
+import { EmailApplyConfirmDialog } from './EmailApplyConfirmDialog';
+import { emailApplyPreview } from './emailApply';
 import { OUTLINE_BTN, PRIMARY_BTN, type JobDrawerNotice } from './jobDetailHelpers';
 
 export interface JobApplicationKitPanelProps {
@@ -69,6 +71,10 @@ export interface JobApplicationKitPanelProps {
   onAIApply: () => void;
   onAssistedApply: () => void;
   onEmailApply: () => void;
+  /** The email apply confirm step is open; Send queues the email. */
+  emailConfirmOpen: boolean;
+  onConfirmEmailApply: () => void;
+  onCancelEmailApply: () => void;
   onMove: (status: Application['status']) => void;
   onNotice: (notice: JobDrawerNotice) => void;
 }
@@ -119,6 +125,9 @@ export function JobApplicationKitPanel({
   onAIApply,
   onAssistedApply,
   onEmailApply,
+  emailConfirmOpen,
+  onConfirmEmailApply,
+  onCancelEmailApply,
   onMove,
   onNotice,
 }: JobApplicationKitPanelProps) {
@@ -455,6 +464,15 @@ export function JobApplicationKitPanel({
           ? 'Direct submission is free. Nothing is sent until you press Submit application, and duplicate clicks reuse the same submission key.'
           : 'Assisted Apply opens the employer form and records the application for free. You finish and submit on the employer’s site. Jobs uses a credit when AI Apply or email sends an application for you.'}
       </p>
+      {emailConfirmOpen && (
+        <EmailApplyConfirmDialog
+          preview={emailApplyPreview({ job, application, profile: applicantProfile, coverLetters })}
+          company={application.jobCompany || job.companyName}
+          creditNote={credits?.unlimited ? null : 'Uses 1 application credit.'}
+          onConfirm={onConfirmEmailApply}
+          onCancel={onCancelEmailApply}
+        />
+      )}
       {!firstPartyJob && manualApplyOpen && canApply && (
         <JobManualApplyPanel
           applyUrl={job.applyUrl}

@@ -1,0 +1,14 @@
+María García
+maria.garcia@example.com | +34 600 123 456 | Madrid, España
+
+EXPERIENCIA PROFESIONAL
+Ingeniera de Software — Banco Sol
+marzo de 2021 – Actualidad
+• Diseñé servicios de pagos en Go
+Desarrolladora Backend — Tienda Uno
+ene. 2018 a feb. 2021
+• Migré la API a PostgreSQL
+
+EDUCACIÓN
+Universidad Politécnica de Madrid
+Grado en Ingeniería Informática | 2013 - 2017

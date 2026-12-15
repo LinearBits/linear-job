@@ -2,10 +2,14 @@ import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import {
   allowAiApplyOnThisChrome,
+  CONFIRM_IN_COMPANION,
   quickPairCompanion,
 } from '@jobs/shell/hub/shared/quickPairCompanion';
 import { queueAIApply, saveAIApplySettings, type AIApplyRun, type AIApplySkip } from './aiApplyApi';
-import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
+import type {
+  CompanionBridgeState,
+  CompanionPairInput,
+} from '@jobs/shell/hub/shared/useCompanionBridge';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 
 export const AI_APPLY_CHANGED_EVENT = 'linear-job:ai-apply-changed';
@@ -115,12 +119,12 @@ export async function dispatchAIApply(input: {
     (skip) => skip.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT,
   );
   if (unsure.length > 0 && (await confirmNotSubmitted(unsure))) {
-    const byApplication = unsure.filter((skip) => applicationIds?.includes(skip.id));
-    const byJob = unsure.filter((skip) => !byApplication.includes(skip));
+    // The server names these skips by application id, even for a jobIds request.
     const again = await queueAIApply({
-      ...payload,
-      jobIds: byJob.map((skip) => skip.id),
-      applicationIds: byApplication.map((skip) => skip.id),
+      applicationIds: unsure.map((skip) => skip.id),
+      ...(resumeId ? { resumeId } : {}),
+      ...(resumeVariantId ? { resumeVariantId } : {}),
+      origin: 'manual',
       confirmNotSubmitted: true,
     });
     const first = response.queued ?? [];
@@ -278,21 +282,25 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
 
 type WakeBridge = {
   openSidePanel: () => Promise<unknown>;
-  pairBrowser: (arg: { token: string; deviceName?: string }) => Promise<unknown>;
+  pairBrowser: (arg: CompanionPairInput) => Promise<unknown>;
   setAiApplyRunner: (enabled: boolean) => Promise<unknown>;
   runAiApplyNow: () => Promise<unknown>;
 };
 
+export type WakeAction = { label: string; run: () => void };
+
 /**
  * The one click that gets a queued run moving when Chrome could not be woken:
  * open the side panel, pair with an AI Apply key, allow AI Apply on an older
- * key, or start the runner again (Chrome may refuse a start that no click began). `report` shows what happened, a refused click included.
+ * key, or start the runner again (Chrome may refuse a start that no click
+ * began). `report` shows what happened; on a failure it passes the same action
+ * back as `again`, so the notice keeps its button for the next click.
  */
 export function companionWakeAction(
   outcome: CompanionWakeOutcome,
   bridge: WakeBridge,
-  report: (text: string, ok: boolean) => void,
-): { label: string; run: () => void } | null {
+  report: (text: string, ok: boolean, again?: WakeAction) => void,
+): WakeAction | null {
   if (outcome === 'needs_permission') {
     return {
       label: 'Open Side Panel',
@@ -300,15 +308,22 @@ export function companionWakeAction(
     };
   }
   if (outcome === 'needs_pair') {
-    return {
+    // After pairing, a refused start leaves the next click only the start.
+    let paired = false;
+    const action: WakeAction = {
       label: 'Pair Chrome',
       run: () =>
         void (async () => {
-          const paired = await quickPairCompanion({
-            pairBrowser: bridge.pairBrowser,
-            aiApply: true,
-          });
-          if (!paired.ok) return report(paired.error, false);
+          if (!paired) {
+            const out = await quickPairCompanion({
+              pairBrowser: bridge.pairBrowser,
+              aiApply: true,
+            });
+            if (!out.ok) return report(out.error, false, action);
+            // Once confirmed there, the Companion starts the runner itself.
+            if (out.pending) return report(CONFIRM_IN_COMPANION, true);
+            paired = true;
+          }
           try {
             await bridge.runAiApplyNow();
             report('Paired Chrome and started AI Apply.', true);
@@ -316,13 +331,15 @@ export function companionWakeAction(
             report(
               `Paired Chrome. ${err instanceof Error ? err.message : 'Start AI Apply from the Companion.'}`,
               false,
+              action,
             );
           }
         })(),
     };
+    return action;
   }
   if (outcome === 'wake_failed') {
-    return {
+    const action: WakeAction = {
       label: 'Start AI Apply',
       run: () =>
         void (async () => {
@@ -331,19 +348,26 @@ export function companionWakeAction(
             await bridge.runAiApplyNow();
             report('Started AI Apply in this Chrome.', true);
           } catch (err) {
-            report(err instanceof Error ? err.message : 'Could not start AI Apply.', false);
+            report(err instanceof Error ? err.message : 'Could not start AI Apply.', false, action);
           }
         })(),
     };
+    return action;
   }
   if (outcome === 'needs_scope') {
-    return {
+    // A click that re-paired but could not turn the runner on leaves the next click only that.
+    let paired = false;
+    const action: WakeAction = {
       label: 'Allow AI Apply',
       run: () =>
-        void allowAiApplyOnThisChrome(bridge).then((out) =>
-          report(out.ok ? 'AI Apply is allowed and on in this Chrome.' : out.error, out.ok),
-        ),
+        void allowAiApplyOnThisChrome({ ...bridge, paired }).then((out) => {
+          if (out.ok && out.pending) return report(CONFIRM_IN_COMPANION, true);
+          if (out.ok) return report('AI Apply is allowed and on in this Chrome.', true);
+          paired = out.paired;
+          report(out.error, false, action);
+        }),
     };
+    return action;
   }
   return null;
 }

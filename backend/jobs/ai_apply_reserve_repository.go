@@ -11,18 +11,30 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-const aiApplyApplicationPossibleSubmitSQL = `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
-where r.profile_id = $1 and r.application_id = $2 and ` + aiApplyPossibleSubmitSQL + `)`
+// aiApplyUnsettledSubmitSQL is a run that submitted, or may have, and the
+// candidate has not confirmed applying again since: it ended failed,
+// canceled or waiting on the candidate after Submit, or it submitted. The
+// application may since have been moved back to Saved, which the reapply
+// check (it skips the application itself) cannot see.
+const aiApplyUnsettledSubmitSQL = `((r.status in ('failed', 'canceled', 'needs_user') and ` + aiApplyPossibleSubmitSQL + `)
+  or (r.status = 'submitted' and not exists(select 1 from jsonb_array_elements(r.steps) as event(value)
+    where value->>'step' = 'reapply')))`
 
-// confirmNotSubmittedSQL records the candidate's confirmation on earlier runs
-// that may have submitted, the way a retry does, so the next fresh queue does
-// not ask again.
+const aiApplyApplicationPossibleSubmitSQL = `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
+where r.profile_id = $1 and r.application_id = $2 and ` + aiApplyUnsettledSubmitSQL + `)`
+
+// confirmNotSubmittedSQL records the candidate's confirmation on exactly the
+// runs aiApplyApplicationPossibleSubmitSQL looks at, so the next fresh queue
+// does not ask again: a retry step on a run that may have submitted, a
+// reapply step on one that did.
 const confirmNotSubmittedSQL = `update linear_job.jobtrace_ai_apply_runs r
 set steps = (case when jsonb_array_length(r.steps) >= $3 then r.steps - 0 else r.steps end)
-  || jsonb_build_array(jsonb_build_object('at', now(), 'step', 'retry',
-    'detail', 'Candidate confirmed it was not submitted'))
-where r.profile_id = $1 and r.application_id = $2 and r.status in ('failed', 'canceled')
-  and ` + aiApplyPossibleSubmitSQL
+  || case when r.status = 'submitted'
+    then jsonb_build_array(jsonb_build_object('at', now(), 'step', 'reapply',
+      'detail', 'Candidate chose to apply again'))
+    else jsonb_build_array(jsonb_build_object('at', now(), 'step', 'retry',
+      'detail', 'Candidate confirmed it was not submitted')) end
+where r.profile_id = $1 and r.application_id = $2 and ` + aiApplyUnsettledSubmitSQL
 
 // ReserveAIApplyRun atomically enforces queueMax and credit balance under FOR
 // UPDATE. It refuses with errAIApplyPossibleSubmit while an earlier run for
@@ -102,7 +114,8 @@ where profile_id=$1 for update`, pid).Scan(&balance); err != nil {
 		return AIApplyRun{}, false, err
 	}
 	var active, queued int
-	if err := tx.QueryRow(ctx, `select count(*)::int, count(*) filter (where status='queued')::int from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and status in ('queued','running','needs_user')`, pid).Scan(&active, &queued); err != nil {
+	if err := tx.QueryRow(ctx, `select count(*) filter (where `+aiApplyHoldsCreditSQL+`)::int, count(*) filter (where status='queued')::int
+from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and status in ('queued','running','needs_user')`, pid).Scan(&active, &queued); err != nil {
 		return AIApplyRun{}, false, err
 	}
 	if queueMax > 0 && queued >= queueMax {

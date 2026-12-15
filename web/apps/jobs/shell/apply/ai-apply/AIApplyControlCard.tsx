@@ -10,6 +10,7 @@ import {
 import { AIApplyModeCards } from './AIApplyEngineBar';
 import { formatHoldTime } from './aiApplyHelpers';
 import { SettingsBlock, SettingsRow, SettingsSection, SettingsSwitch } from './AIApplySettingsUI';
+import { AIApplyReviewSettings } from './AIApplyReviewSettings';
 
 const AUTO_THRESHOLDS = [45, 55, 65, 75, 85, 95] as const;
 const REVIEW_QUEUE_CAPS = [5, 10, 15, 25, 50, 100] as const;
@@ -138,6 +139,7 @@ export function AIApplyAutomationSection({
           onChange={(enabled) => onSettings({ enabled })}
         />
       </SettingsRow>
+      <AIApplyReviewSettings settings={settings} disabled={disabled} onSettings={onSettings} />
       <SettingsBlock>
         <p className="text-[length:var(--fs-xs)] font-medium text-ink">Application mode</p>
         <AIApplyModeCards settings={settings} disabled={disabled} onSettings={onSettings} />

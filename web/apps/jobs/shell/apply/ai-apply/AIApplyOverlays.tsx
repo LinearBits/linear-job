@@ -35,6 +35,7 @@ interface AIApplyOverlaysProps {
   onAnswerSaved: () => void;
   onViewProof: (run: AIApplyRun) => void;
   onAllowConsents: (run: AIApplyRun) => void;
+  onRunApproved?: ((run: AIApplyRun) => void) | undefined;
   onClosePreflight: () => void;
   onCloseSimulator: () => void;
   onCloseProof: () => void;
@@ -61,6 +62,7 @@ export function AIApplyOverlays({
   onAnswerSaved,
   onViewProof,
   onAllowConsents,
+  onRunApproved,
   onClosePreflight,
   onCloseSimulator,
   onCloseProof,
@@ -86,6 +88,7 @@ export function AIApplyOverlays({
             onAnswerSaved={onAnswerSaved}
             onViewProof={onViewProof}
             onAllowConsents={onAllowConsents}
+            onRunApproved={onRunApproved}
             showTitle={false}
           />
         </SideSheet>

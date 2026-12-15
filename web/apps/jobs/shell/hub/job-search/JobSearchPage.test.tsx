@@ -1856,10 +1856,10 @@ describe('JobSearchPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Backend Engineer' }));
     expect(
-      (await screen.findAllByText('Résumé fit', undefined, { timeout: 10_000 })).length,
-    ).toBeGreaterThan(0);
+      await screen.findByText('Differences to address', undefined, { timeout: 10_000 }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Résumé fit').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Excellent fit').length).toBeGreaterThan(0);
-    expect(screen.getByText('Differences to address')).toBeTruthy();
     expect(screen.getByText('Role alignment')).toBeTruthy();
     expect(screen.getByText('Lead with measurable platform impact.')).toBeTruthy();
   });

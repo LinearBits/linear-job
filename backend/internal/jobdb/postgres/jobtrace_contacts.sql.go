@@ -46,6 +46,33 @@ func (q *Queries) AttachContactToApplication(ctx context.Context, arg AttachCont
 	return ok, err
 }
 
+const countContacts = `-- name: CountContacts :one
+select count(*)::int as total
+from linear_job.jobtrace_contacts c
+where c.profile_id = $1::uuid
+  and ($2::uuid is null or c.company_id = $2::uuid)
+  and (
+    $3::uuid is null
+    or c.id in (
+      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      where ac.application_id = $3::uuid
+    )
+  )
+`
+
+type CountContactsParams struct {
+	ProfileID     pgtype.UUID `json:"profile_id"`
+	CompanyID     pgtype.UUID `json:"company_id"`
+	ApplicationID pgtype.UUID `json:"application_id"`
+}
+
+func (q *Queries) CountContacts(ctx context.Context, arg CountContactsParams) (int32, error) {
+	row := q.db.QueryRow(ctx, countContacts, arg.ProfileID, arg.CompanyID, arg.ApplicationID)
+	var total int32
+	err := row.Scan(&total)
+	return total, err
+}
+
 const createContact = `-- name: CreateContact :one
 
 insert into linear_job.jobtrace_contacts
@@ -466,6 +493,91 @@ func (q *Queries) ListContacts(ctx context.Context, arg ListContactsParams) ([]L
 	items := []ListContactsRow{}
 	for rows.Next() {
 		var i ListContactsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CompanyID,
+			&i.CompanyName,
+			&i.FullName,
+			&i.Role,
+			&i.Email,
+			&i.LinkedinUrl,
+			&i.Relationship,
+			&i.Source,
+			&i.Notes,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listContactsPage = `-- name: ListContactsPage :many
+select
+  c.id::text as id,
+  coalesce(c.company_id::text, '')::text as company_id,
+  c.company_name, c.full_name, c.role, c.email, c.linkedin_url, c.relationship, c.source, c.notes,
+  c.created_at, c.updated_at
+from linear_job.jobtrace_contacts c
+where c.profile_id = $1::uuid
+  and ($2::uuid is null or c.company_id = $2::uuid)
+  and (
+    $3::uuid is null
+    or c.id in (
+      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      where ac.application_id = $3::uuid
+    )
+  )
+order by c.created_at desc, c.id desc
+limit $5::int
+offset $4::int
+`
+
+type ListContactsPageParams struct {
+	ProfileID     pgtype.UUID `json:"profile_id"`
+	CompanyID     pgtype.UUID `json:"company_id"`
+	ApplicationID pgtype.UUID `json:"application_id"`
+	PageOffset    int32       `json:"page_offset"`
+	PageLimit     int32       `json:"page_limit"`
+}
+
+type ListContactsPageRow struct {
+	ID           string             `json:"id"`
+	CompanyID    string             `json:"company_id"`
+	CompanyName  string             `json:"company_name"`
+	FullName     string             `json:"full_name"`
+	Role         string             `json:"role"`
+	Email        string             `json:"email"`
+	LinkedinUrl  string             `json:"linkedin_url"`
+	Relationship string             `json:"relationship"`
+	Source       string             `json:"source"`
+	Notes        string             `json:"notes"`
+	CreatedAt    pgtype.Timestamptz `json:"created_at"`
+	UpdatedAt    pgtype.Timestamptz `json:"updated_at"`
+}
+
+// One page of ListContacts, newest first; the id breaks created_at ties so
+// consecutive pages never repeat or skip a contact.
+func (q *Queries) ListContactsPage(ctx context.Context, arg ListContactsPageParams) ([]ListContactsPageRow, error) {
+	rows, err := q.db.Query(ctx, listContactsPage,
+		arg.ProfileID,
+		arg.CompanyID,
+		arg.ApplicationID,
+		arg.PageOffset,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListContactsPageRow{}
+	for rows.Next() {
+		var i ListContactsPageRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.CompanyID,

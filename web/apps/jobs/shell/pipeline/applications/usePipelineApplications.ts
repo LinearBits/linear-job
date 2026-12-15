@@ -1,17 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics/track';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
-import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import {
   createApplication,
   deleteApplicationResult,
   fetchJob,
-  listApplicationsForJobs,
-  updateApplication,
   type Application,
   type ApplicationCounts,
   type ApplicationPatch,
-  type ApplicationsPage,
   type ApplicationStatus,
 } from '@jobs/shell/jobs/data/jobsApi';
 import {
@@ -25,10 +21,9 @@ import {
 import { isActiveStatus, isStagePromotion } from '@jobs/shell/hub/applications/pipelineMeta';
 import { publishActiveApplications } from '../pipelineBadges';
 import { upsertApplicationByUrl, type ApplicationUrlInput } from './applicationsByUrlApi';
-
-const PAGE_SIZE = 100;
-/** Job ids per lookup (the server reads at most this many). */
-const TRACKED_LOOKUP_BATCH = 100;
+import { saveApplicationPatch, type ConflictResolver } from './applicationConflict';
+import { readPage, readTrackedStatuses, shiftCounts } from './pipelinePage';
+import { isNewerRow, readChangedApplications, usePipelineLiveSync } from './usePipelineLiveSync';
 
 export type PipelineMutationResult =
   | {
@@ -39,8 +34,10 @@ export type PipelineMutationResult =
       status?: ApplicationStatus;
       /** Adds only: the stage a role already on the board had before the call, when known. */
       previous?: ApplicationStatus;
-      /** Adds only: the created or updated application record when available. */
+      /** The created or saved application record when available. */
       application?: Application;
+      /** Patches only: the row changed elsewhere and the person kept that version. */
+      resolution?: 'theirs';
     }
   | { ok: false; error: string };
 
@@ -57,7 +54,12 @@ export interface PipelineApplications {
   reload: () => void;
   loadMore: () => void;
   move: (id: string, status: ApplicationStatus) => Promise<PipelineMutationResult>;
-  patch: (id: string, patch: ApplicationPatch) => Promise<PipelineMutationResult>;
+  /** `base`: the row the edit started from (an editor's); the row as it is now when omitted. */
+  patch: (
+    id: string,
+    patch: ApplicationPatch,
+    base?: Application,
+  ) => Promise<PipelineMutationResult>;
   remove: (id: string) => Promise<PipelineMutationResult>;
   addJob: (jobId: string, options?: AddJobOptions) => Promise<PipelineMutationResult>;
   addUrl: (input: ApplicationUrlInput) => Promise<PipelineMutationResult>;
@@ -82,44 +84,17 @@ export interface AddJobOptions {
   tracked?: ApplicationStatus | null;
 }
 
-async function readPage(
-  offset: number,
-  limit = PAGE_SIZE,
-): Promise<{ ok: true; page: ApplicationsPage } | { ok: false; error: string }> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
-  if (!result.ok) return { ok: false, error: result.error };
-  return {
-    ok: true,
-    page: {
-      applications: result.data?.applications ?? [],
-      total: result.data?.total ?? 0,
-      limit: result.data?.limit ?? limit,
-      offset: result.data?.offset ?? offset,
-      counts: result.data?.counts,
-    },
-  };
-}
-
-/** Shift the server aggregate when one row changes status, so tiles stay honest. */
-function shiftCounts(
-  counts: ApplicationCounts | undefined,
-  before: ApplicationStatus | undefined,
-  after: ApplicationStatus | undefined,
-): ApplicationCounts | undefined {
-  if (!counts || before === after) return counts;
-  const next = { ...counts };
-  if (before) next[before] = Math.max(0, (next[before] ?? 0) - 1);
-  if (after) next[after] = (next[after] ?? 0) + 1;
-  next.total = Math.max(0, next.total + (after ? 1 : 0) - (before ? 1 : 0));
-  return next;
-}
-
 /**
  * The candidate's applications: the server pipeline when signed in, the guest
  * store otherwise. Every mutation is optimistic and rolls back on failure.
  */
-export function usePipelineApplications(signedIn: boolean): PipelineApplications {
+export function usePipelineApplications(
+  signedIn: boolean,
+  /** Asks the person which version wins when a patch meets a newer row. */
+  resolveConflict?: ConflictResolver,
+): PipelineApplications {
+  const resolveRef = useRef(resolveConflict);
+  resolveRef.current = resolveConflict;
   const [applications, setApplications] = useState<Application[]>([]);
   const [counts, setCounts] = useState<ApplicationCounts | undefined>();
   const [total, setTotal] = useState(0);
@@ -326,7 +301,7 @@ export function usePipelineApplications(signedIn: boolean): PipelineApplications
     return next;
   }, []);
   const patch = useCallback(
-    (id: string, change: ApplicationPatch) =>
+    (id: string, change: ApplicationPatch, base?: Application) =>
       mutateRow(id, async () => {
         const before = rowsRef.current.find((row) => row.id === id);
         if (!before) return { ok: false, error: 'This application is no longer on your board.' };
@@ -344,11 +319,18 @@ export function usePipelineApplications(signedIn: boolean): PipelineApplications
         let error = 'Could not save that change. Try again.';
         try {
           if (signedIn) {
-            const result = await updateApplication(id, change);
-            if (result.ok) {
-              replaceRow(result.data);
-              return { ok: true };
+            const from = base?.id === id ? base : before;
+            const result = await saveApplicationPatch(id, change, from, resolveRef.current);
+            const saved = result.ok ? result.data : result.current;
+            if (saved) {
+              replaceRow(saved);
+              setCounts((current) => shiftCounts(current, optimistic.status, saved.status));
             }
+            if (result.ok) {
+              const resolution = result.resolution ? { resolution: result.resolution } : {};
+              return { ok: true, application: result.data, ...resolution };
+            }
+            if (saved) return { ok: false, error: result.error };
             error = result.error;
           } else {
             const updated = updateGuestApplication(id, change);
@@ -372,7 +354,7 @@ export function usePipelineApplications(signedIn: boolean): PipelineApplications
   const move = useCallback(
     async (id: string, status: ApplicationStatus): Promise<PipelineMutationResult> => {
       const result = await patch(id, { status });
-      if (result.ok) {
+      if (result.ok && result.resolution !== 'theirs') {
         track('jobs_application_move', { signed_in: signedIn ? 'yes' : 'no' });
         if (status === 'applied') track('jobs_apply', { signed_in: signedIn ? 'yes' : 'no' });
       }
@@ -420,6 +402,31 @@ export function usePipelineApplications(signedIn: boolean): PipelineApplications
     [mutateRow, replaceRow, signedIn, supersedeRead, updateRows],
   );
 
+  /** Reads the server's totals again after a row whose effect on them is unknown. */
+  const rereadCounts = useCallback(() => {
+    const request = requestRef.current;
+    const countRead = ++countReadVersion.current;
+    const writesAtStart = writeVersion.current;
+    const writingAtStart = pendingWritesRef.current > 0;
+    const isCurrent = () =>
+      request === requestRef.current && countRead === countReadVersion.current;
+    void readPage(0, 1).then(
+      (result) => {
+        if (!isCurrent()) return;
+        if (!result.ok || writingAtStart || writesAtStart !== writeVersion.current) {
+          setCountsStale(true);
+          return;
+        }
+        setTotal(result.page.total);
+        if (result.page.counts) setCounts(result.page.counts);
+        setCountsStale(false);
+      },
+      () => {
+        if (isCurrent()) setCountsStale(true);
+      },
+    );
+  }, []);
+
   const added = useCallback(
     (row: Application, created = true) => {
       if (signedIn) writeVersion.current += 1;
@@ -438,55 +445,56 @@ export function usePipelineApplications(signedIn: boolean): PipelineApplications
           setCounts((current) => shiftCounts(current, undefined, row.status));
         }
       }
-      if (signedIn && !created) {
-        const request = requestRef.current;
-        const countRead = ++countReadVersion.current;
-        const writesAtStart = writeVersion.current;
-        const writingAtStart = pendingWritesRef.current > 0;
-        const isCurrent = () =>
-          request === requestRef.current && countRead === countReadVersion.current;
-        void readPage(0, 1).then(
-          (result) => {
-            if (!isCurrent()) return;
-            if (!result.ok || writingAtStart || writesAtStart !== writeVersion.current) {
-              setCountsStale(true);
-              return;
-            }
-            setTotal(result.page.total);
-            if (result.page.counts) setCounts(result.page.counts);
-            setCountsStale(false);
-          },
-          () => {
-            if (isCurrent()) setCountsStale(true);
-          },
-        );
-      }
+      if (signedIn && !created) rereadCounts();
       track('jobs_job_save', { signed_in: signedIn ? 'yes' : 'no' });
     },
-    [replaceRow, signedIn],
+    [replaceRow, rereadCounts, signedIn],
   );
 
-  const trackedStatuses = useCallback(
-    async (jobIds: readonly string[]): Promise<ReadonlyMap<string, ApplicationStatus> | null> => {
-      const ids = [...new Set(jobIds.filter(Boolean))];
-      if (!signedIn) {
-        const wanted = new Set(ids);
-        return new Map(
-          rowsRef.current
-            .filter((row) => wanted.has(row.jobId))
-            .map((row) => [row.jobId, row.status]),
-        );
+  /**
+   * Reads changed applications again and merges them in (live sync): a newer
+   * save replaces the row (an open editor keeps its draft and base, so its save
+   * still merges), a gone one leaves, a new one joins. A row with a change of
+   * this tab's still in flight, or a board mid-reload, is left to that write or read.
+   */
+  const refreshRows = useCallback(
+    async (ids: readonly string[]): Promise<boolean> => {
+      if (!signedIn || ids.length === 0) return true;
+      const request = requestRef.current;
+      const fresh = await readChangedApplications(ids);
+      if (request !== requestRef.current || readingRef.current) return false;
+      let unknownRows = false;
+      for (const [id, row] of fresh) {
+        if (rowMutations.current.has(id)) continue;
+        const current = rowsRef.current.find((item) => item.id === id);
+        if (row && current && !isNewerRow(row, current)) continue;
+        if (!row && !current) continue;
+        writeVersion.current += 1;
+        if (!row) {
+          updateRows((previous) => previous.filter((item) => item.id !== id));
+          offsetShift.current -= 1;
+          setNextOffset((value) => Math.max(0, value - 1));
+          unknownRows = true;
+          continue;
+        }
+        replaceRow(row);
+        if (current) {
+          setCounts((counts) => shiftCounts(counts, current.status, row.status));
+        } else {
+          offsetShift.current += 1;
+          setNextOffset((value) => value + 1);
+          unknownRows = true;
+        }
       }
-      const found = new Map<string, ApplicationStatus>();
-      for (let start = 0; start < ids.length; start += TRACKED_LOOKUP_BATCH) {
-        const rows = await listApplicationsForJobs(
-          ids.slice(start, start + TRACKED_LOOKUP_BATCH),
-        ).catch(() => null);
-        if (!rows) return null;
-        for (const row of rows) found.set(row.jobId, row.status);
-      }
-      return found;
+      if (unknownRows) rereadCounts();
+      return true;
     },
+    [replaceRow, rereadCounts, signedIn, updateRows],
+  );
+  usePipelineLiveSync({ signedIn, loading, rows: rowsRef, refreshRows, reload });
+
+  const trackedStatuses = useCallback(
+    (jobIds: readonly string[]) => readTrackedStatuses(jobIds, signedIn, rowsRef.current),
     [signedIn],
   );
 

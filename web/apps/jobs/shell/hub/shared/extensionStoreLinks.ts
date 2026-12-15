@@ -9,6 +9,11 @@ import {
 } from '@/lib/integrations/extensionStores';
 import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
 import { useJobsSiteConfig } from '@jobs/hooks/useJobsSiteConfig';
+import {
+  companionBrowser,
+  companionBrowserWithStores,
+  type CompanionBrowser,
+} from './browserSupport';
 
 export { DEFAULT_CHROME_EXTENSION_STORE_URL, trustedStoreHref };
 export type { ExtensionStoreLabel };
@@ -59,6 +64,19 @@ export function publishedExtensionStoreLinks(
 export function useExtensionStoreLinks(): ExtensionStoreLink[] {
   const { extensionStores } = useJobsSiteConfig();
   return useMemo(() => publishedExtensionStoreLinks(extensionStores), [extensionStores]);
+}
+
+/** Whether this browser runs the Companion, counting the listings the operator publishes. */
+export function useCompanionBrowser(): CompanionBrowser {
+  return companionBrowserWithStores(useExtensionStoreLinks());
+}
+
+/** This browser's own listing when published, else the first one. */
+export function storeLinkForThisBrowser(
+  links: readonly ExtensionStoreLink[],
+): ExtensionStoreLink | undefined {
+  const kind = companionBrowser();
+  return links.find((link) => link.label.toLowerCase() === kind) ?? links[0];
 }
 
 /** The first published listing under the live site config. */

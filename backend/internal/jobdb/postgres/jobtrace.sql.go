@@ -76,7 +76,7 @@ where
   -- Words, a company/title substring or the skill token $37, matched through
   -- indexes by jobtrace_search_job_ids (migration 443) instead of row by row.
   ($4::text = '' or j.id in (
-    select s.id from linear_job.jobtrace_search_job_ids($4::text, $37::text) as s(id))) and
+    select s.id from linear_job.jobtrace_search_job_ids_syn($4::text, $37::text, $38::text) as s(id))) and
   ($5::text = '' or c.ats_provider = $5::text or exists (
     select 1 from linear_job.jobtrace_job_sources js
     where js.canonical_job_id = j.id and js.source = $5::text
@@ -85,13 +85,20 @@ where
   ($7::text = '' or lower(trim(j.department)) = lower(trim($7::text))) and
   ($17::text = '' or j.work_mode = $17::text or ($17::text = 'remote' and j.work_mode = '' and j.remote)) and
   ($18::text = '' or j.employment_type = any(string_to_array($18::text, ','))) and
-  (coalesce(array_length($38::text[], 1), 0) = 0 or j.contract_type = any($38::text[])) and
-  ($39::text = '' or j.comp_unit = $39::text) and
+  (coalesce(array_length($39::text[], 1), 0) = 0 or j.contract_type = any($39::text[])) and
+  ($40::text = '' or j.comp_unit = $40::text) and
+  (not $41::bool or not linear_job.jobtrace_requires_clearance(j.sponsorship_details, j.work_restrictions, j.link_out)) and
+  (not $42::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
+    $43::text[], $44::text[])) and
+  (not $45::bool or j.salary_min is not null or j.salary_max is not null) and
+  (not $46::bool or (j.status = 'active' and least(j.posted_at, j.first_seen_at) > now() - interval '30 days')) and
   ($19::text = '' or lower(trim(j.seniority)) = lower(trim($19::text))) and
-  ($20::int = 0 or coalesce((case when $22::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) >= $20::int) and
-  ($21::int = 0 or coalesce((case when $22::text = '' then coalesce(j.salary_min, j.salary_max) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $21::int) and
+  ($20::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $20::int) and
+  ($21::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $21::int) and
   ($22::text = '' or j.salary_currency = $22::text) and
-  ($23::text = '' or j.sponsorship = ($23::text = 'true')) and
+  ($23::text = '' or
+    ($23::text = 'not_false' and (j.sponsorship is distinct from false or j.country = any($47::text[]))) or
+    ($23::text in ('true', 'false') and j.sponsorship = ($23::text = 'true'))) and
   (coalesce(array_length($24::text[], 1), 0) = 0 or exists (
     select 1 from unnest(j.benefits) benefit
     where lower(benefit) = any($24::text[])
@@ -181,45 +188,53 @@ where
 `
 
 type CountJobtraceJobsParams struct {
-	Column1       string   `json:"column_1"`
-	Column2       string   `json:"column_2"`
-	Column3       string   `json:"column_3"`
-	Column4       string   `json:"column_4"`
-	Column5       string   `json:"column_5"`
-	Column6       string   `json:"column_6"`
-	Column7       string   `json:"column_7"`
-	Column8       int32    `json:"column_8"`
-	Column9       string   `json:"column_9"`
-	Column10      string   `json:"column_10"`
-	Column11      int32    `json:"column_11"`
-	Column12      []string `json:"column_12"`
-	Column13      float64  `json:"column_13"`
-	Column14      float64  `json:"column_14"`
-	Column15      float64  `json:"column_15"`
-	Column16      string   `json:"column_16"`
-	Column17      string   `json:"column_17"`
-	Column18      string   `json:"column_18"`
-	Column19      string   `json:"column_19"`
-	Column20      int32    `json:"column_20"`
-	Column21      int32    `json:"column_21"`
-	Column22      string   `json:"column_22"`
-	Column23      string   `json:"column_23"`
-	Column24      []string `json:"column_24"`
-	Column25      string   `json:"column_25"`
-	Column26      string   `json:"column_26"`
-	Column27      string   `json:"column_27"`
-	Column28      int32    `json:"column_28"`
-	Column29      []string `json:"column_29"`
-	Column30      []string `json:"column_30"`
-	Column31      []string `json:"column_31"`
-	Column32      string   `json:"column_32"`
-	Column33      string   `json:"column_33"`
-	Column34      bool     `json:"column_34"`
-	Column35      string   `json:"column_35"`
-	Column36      bool     `json:"column_36"`
-	Column37      string   `json:"column_37"`
-	ContractTypes []string `json:"contract_types"`
-	PayUnit       string   `json:"pay_unit"`
+	Column1                string   `json:"column_1"`
+	Column2                string   `json:"column_2"`
+	Column3                string   `json:"column_3"`
+	Column4                string   `json:"column_4"`
+	Column5                string   `json:"column_5"`
+	Column6                string   `json:"column_6"`
+	Column7                string   `json:"column_7"`
+	Column8                int32    `json:"column_8"`
+	Column9                string   `json:"column_9"`
+	Column10               string   `json:"column_10"`
+	Column11               int32    `json:"column_11"`
+	Column12               []string `json:"column_12"`
+	Column13               float64  `json:"column_13"`
+	Column14               float64  `json:"column_14"`
+	Column15               float64  `json:"column_15"`
+	Column16               string   `json:"column_16"`
+	Column17               string   `json:"column_17"`
+	Column18               string   `json:"column_18"`
+	Column19               string   `json:"column_19"`
+	Column20               int32    `json:"column_20"`
+	Column21               int32    `json:"column_21"`
+	Column22               string   `json:"column_22"`
+	Column23               string   `json:"column_23"`
+	Column24               []string `json:"column_24"`
+	Column25               string   `json:"column_25"`
+	Column26               string   `json:"column_26"`
+	Column27               string   `json:"column_27"`
+	Column28               int32    `json:"column_28"`
+	Column29               []string `json:"column_29"`
+	Column30               []string `json:"column_30"`
+	Column31               []string `json:"column_31"`
+	Column32               string   `json:"column_32"`
+	Column33               string   `json:"column_33"`
+	Column34               bool     `json:"column_34"`
+	Column35               string   `json:"column_35"`
+	Column36               bool     `json:"column_36"`
+	Column37               string   `json:"column_37"`
+	QSynonyms              string   `json:"q_synonyms"`
+	ContractTypes          []string `json:"contract_types"`
+	PayUnit                string   `json:"pay_unit"`
+	ExcludeClearance       bool     `json:"exclude_clearance"`
+	ExcludeCitizenship     bool     `json:"exclude_citizenship"`
+	CitizenshipBarred      []string `json:"citizenship_barred"`
+	CitizenOfCountries     []string `json:"citizen_of_countries"`
+	PayDisclosed           bool     `json:"pay_disclosed"`
+	ApplyableOnly          bool     `json:"applyable_only"`
+	SponsorshipOkCountries []string `json:"sponsorship_ok_countries"`
 }
 
 // Filters must stay identical to ListJobtraceJobs or the page total disagrees
@@ -231,7 +246,7 @@ type CountJobtraceJobsParams struct {
 // $32 is the viewer profile whose jobtrace_mutes hide jobs (” = none).
 // $33 is viewer_profile_id for personal extension-clipped rows (” = public only).
 // $34 is include_remote; $35 location_country; $36 location_country_exact.
-// $37 is q's canonical skill token (” = none).
+// $37 is q's canonical skill token (” = none). Named args match ListJobtraceJobs.
 func (q *Queries) CountJobtraceJobs(ctx context.Context, arg CountJobtraceJobsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countJobtraceJobs,
 		arg.Column1,
@@ -271,8 +286,16 @@ func (q *Queries) CountJobtraceJobs(ctx context.Context, arg CountJobtraceJobsPa
 		arg.Column35,
 		arg.Column36,
 		arg.Column37,
+		arg.QSynonyms,
 		arg.ContractTypes,
 		arg.PayUnit,
+		arg.ExcludeClearance,
+		arg.ExcludeCitizenship,
+		arg.CitizenshipBarred,
+		arg.CitizenOfCountries,
+		arg.PayDisclosed,
+		arg.ApplyableOnly,
+		arg.SponsorshipOkCountries,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -1080,13 +1103,18 @@ from linear_job.jobtrace_jobs j
 join linear_job.jobtrace_companies c on c.id = j.company_id
 where j.status = 'active'
   and not j.hidden
+  and j.is_canonical
   and (j.owner_profile_id is null or j.owner_profile_id = $1::uuid)
-order by j.last_seen_at desc
-limit $2
+  and ($2::uuid is null or not exists (
+    select 1 from linear_job.jobtrace_match_scores s
+    where s.resume_id = $2::uuid and s.job_id = j.id))
+order by j.first_seen_at desc, j.id desc
+limit $3
 `
 
 type ListActiveJobtraceJobsForMatchParams struct {
 	OwnerProfileID pgtype.UUID `json:"owner_profile_id"`
+	UnscoredFor    pgtype.UUID `json:"unscored_for"`
 	RowLimit       int32       `json:"row_limit"`
 }
 
@@ -1098,11 +1126,14 @@ type ListActiveJobtraceJobsForMatchRow struct {
 	CompanyName string `json:"company_name"`
 }
 
-// Board-wide resume scoring: newest-active first, capped so a single pass stays
-// bounded as the catalog grows. Hidden/gone rows are never match candidates; a
-// member's private extension clip is one only for its owner (the résumé's).
+// Résumé scoring candidates: active canonical jobs, newest first seen first, so
+// a capped pass reaches new jobs before old ones and never spends the cap on
+// duplicates. Hidden/gone rows are never candidates; a member's private
+// extension clip is one only for its owner (the résumé's). With unscored_for
+// set, jobs that résumé already has a score for are skipped, so repeated
+// passes walk the whole catalog instead of rescoring the same newest rows.
 func (q *Queries) ListActiveJobtraceJobsForMatch(ctx context.Context, arg ListActiveJobtraceJobsForMatchParams) ([]ListActiveJobtraceJobsForMatchRow, error) {
-	rows, err := q.db.Query(ctx, listActiveJobtraceJobsForMatch, arg.OwnerProfileID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, listActiveJobtraceJobsForMatch, arg.OwnerProfileID, arg.UnscoredFor, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -1625,6 +1656,17 @@ func (q *Queries) ListJobtraceEvents(ctx context.Context, dollar_1 pgtype.UUID) 
 }
 
 const listJobtraceJobs = `-- name: ListJobtraceJobs :many
+with dismissed as materialized (
+  select m.reason_code, mj.company_id, mj.role_category, mj.seniority, mj.country, mj.work_mode, mj.location,
+    linear_job.to_usd(coalesce(mj.salary_max, mj.salary_min), mj.salary_currency, mj.country) as pay_usd
+  from linear_job.jobtrace_mutes m
+  join linear_job.jobtrace_jobs mj on mj.id = m.target_id
+  where $35::text <> '' and $10::text in ('match', 'relevance')
+    and m.profile_id = nullif($35::text, '')::uuid and m.kind = 'job'
+    and m.reason_code in ('seniority', 'location', 'pay', 'role', 'company')
+  order by m.created_at desc
+  limit 50
+)
 select
   j.id::text,
   j.company_id::text,
@@ -1672,27 +1714,115 @@ select
   end as distance_km,
   s.score   as match_score,
   s.verdict as match_verdict,
+  -- Rows written before scorer_version are labelled from vector_score.
+  coalesce(nullif(s.scorer_version, ''),
+    case when s.vector_score > 0 then 'hybrid-v1' when s.score is not null then 'lexicon-v1' end, '')::text as match_scorer_version,
   j.sponsorship_details,
   j.is_canonical,
   coalesce(j.canonical_job_id::text, '')::text as canonical_job_id,
   (select count(*)::int from linear_job.jobtrace_job_sources js where js.canonical_job_id = j.id) as source_count,
-  coalesce(j.owner_profile_id::text, '')::text as owner_profile_id
+  coalesce(j.owner_profile_id::text, '')::text as owner_profile_id,
+  j.country,
+  json_build_array(k.t1, k.t2, k.t3, k.n1::text, k.n2::text, k.s1, k.s2, k.ts::text, j.id::text)::text as sort_key
 from linear_job.jobtrace_jobs j
 join linear_job.jobtrace_companies c on c.id = j.company_id
 left join linear_job.jobtrace_match_scores s
   on s.job_id = j.id and s.resume_id = nullif($13::text, '')::uuid
+cross join lateral (
+  select coalesce(least(40, sum(case d.reason_code
+    when 'company' then case when d.company_id = j.company_id then 25 else 0 end
+    when 'role' then case when d.role_category <> '' and d.role_category = j.role_category then 15 else 0 end
+    when 'seniority' then case when d.seniority <> '' and lower(d.seniority) = lower(j.seniority) then 15 else 0 end
+    when 'location' then case when (d.location <> '' and lower(d.location) = lower(j.location))
+      or (d.country <> '' and d.country = j.country and d.work_mode <> 'remote' and j.work_mode <> 'remote') then 15 else 0 end
+    when 'pay' then case when d.pay_usd is not null
+      and linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) <= d.pay_usd then 10 else 0 end
+    else 0 end)), 0)::int as penalty
+  from dismissed d
+) p
+cross join lateral (
+  select
+    (case
+      when $10::text in ('first_seen', 'first_seen_desc') then 0
+      when j.status <> 'active' or least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1
+      else 0
+    end)::int as t1,
+    (case when $10::text not in ('first_seen', 'first_seen_desc', 'distance', 'match') then
+      case when j.posted_at >= now() - interval '14 days' and j.posted_at <= now() then 0 else 1 end
+    else 0 end)::int as t2,
+    -- A location search lists the jobs at that place first; remote roles that
+    -- ride along for the location's country follow under the same sort.
+    (case
+      when $37::bool
+        and $10::text not in ('first_seen', 'first_seen_desc', 'distance', 'match')
+        and ($6::text <> '' or ($39::bool and $38::text <> ''))
+        and (j.work_mode = 'remote' or (j.work_mode = '' and j.remote))
+        and not ($6::text <> '' and concat_ws(' ‖ ', j.location, nullif(j.country, '')) ~* $6::text)
+        and not ($39::bool and $38::text <> '' and j.country = $38::text)
+        and not (
+          $18::float8 > 0 and j.latitude is not null and j.longitude is not null and (
+            6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
+              cos(radians($16::float8)) * cos(radians(j.latitude))
+              * cos(radians(j.longitude) - radians($17::float8))
+              + sin(radians($16::float8)) * sin(radians(j.latitude))
+            )))
+          ) <= $18::float8
+        )
+      then 1 else 0
+    end)::int as t3,
+    (case $10::text
+      when 'relevance' then case when $4::text = '' then 0 else -(
+        (case when lower(c.name) = lower($4::text) then 5.0 when c.name ilike $4::text || '%' then 2.0 else 0.0 end)
+        + (case when j.title ilike '%' || $4::text || '%' then 1.5 else 0.0 end)
+        + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', $4::text))
+        + ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $4::text))
+        + (case when $41::text = '' then 0.0
+            else 0.5 * ts_rank_cd(j.search_vector, websearch_to_tsquery('english', $41::text)) end)
+        - p.penalty / 20.0) end
+      when 'salary' then -coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1)
+      when 'distance' then coalesce((
+        case
+          when $18::float8 <= 0 or j.latitude is null or j.longitude is null then null
+          else (
+            6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
+              cos(radians($16::float8)) * cos(radians(j.latitude))
+              * cos(radians(j.longitude) - radians($17::float8))
+              + sin(radians($16::float8)) * sin(radians(j.latitude))
+            )))
+          )
+        end)::numeric, 1e12)
+      when 'ghost' then j.ghost_score
+      when 'fresh' then -extract(epoch from j.last_changed_at)
+      when 'match' then case when s.score is null then 1000 else p.penalty - s.score end
+      when 'posted' then -extract(epoch from coalesce(j.posted_at, j.first_seen_at))
+      when 'first_seen_desc' then -extract(epoch from j.first_seen_at)
+      when 'first_seen' then extract(epoch from j.first_seen_at)
+      else 0
+    end)::numeric as n1,
+    (case when $10::text = 'salary' then -coalesce((case when $25::text = '' then linear_job.to_usd(j.salary_min, j.salary_currency, j.country) else j.salary_min end), -1) else 0 end)::numeric as n2,
+    (case when $10::text = 'company' then c.name else '' end)::text as s1,
+    (case when $10::text = 'company' then j.title else '' end)::text as s2,
+    (-extract(epoch from j.first_seen_at))::numeric as ts
+) k
 where
+  (cardinality($42::text[]) <> 9 or
+    (k.t1, k.t2, k.t3, k.n1, k.n2, k.s1, k.s2, k.ts, j.id) > (
+      ($42::text[])[1]::int, ($42::text[])[2]::int,
+      ($42::text[])[3]::int, ($42::text[])[4]::numeric,
+      ($42::text[])[5]::numeric, ($42::text[])[6]::text,
+      ($42::text[])[7]::text, ($42::text[])[8]::numeric,
+      ($42::text[])[9]::uuid)) and
   not j.hidden and
   j.is_canonical and
-  ($41::timestamptz is null or
-    (j.first_seen_at, j.id) > ($41::timestamptz,
-      coalesce($42::uuid, '00000000-0000-0000-0000-000000000000'::uuid))) and
-  ($43::uuid is null or (
-    j.owner_profile_id is null and j.first_seen_at <= $44::timestamptz and
+  ($43::timestamptz is null or
+    (j.first_seen_at, j.id) > ($43::timestamptz,
+      coalesce($44::uuid, '00000000-0000-0000-0000-000000000000'::uuid))) and
+  ($45::uuid is null or (
+    j.owner_profile_id is null and j.first_seen_at <= $46::timestamptz and
     (select js.source from linear_job.jobtrace_job_sources js
-     where js.canonical_job_id = j.id order by js.first_seen_at, js.id limit 1) = any($45::text[]) and
+     where js.canonical_job_id = j.id order by js.first_seen_at, js.id limit 1) = any($47::text[]) and
     not exists (select 1 from linear_job.jobtrace_saved_search_hits h
-                where h.search_id = $43::uuid and h.job_id = j.id)
+                where h.search_id = $45::uuid and h.job_id = j.id)
   )) and
   (j.owner_profile_id is null or ($36::text <> '' and j.owner_profile_id = nullif($36::text, '')::uuid)) and
   ($1::text = '' or j.status = $1::text) and
@@ -1701,7 +1831,7 @@ where
   -- Words, a company/title substring or the skill token $40, matched through
   -- indexes by jobtrace_search_job_ids (migration 443) instead of row by row.
   ($4::text = '' or j.id in (
-    select s.id from linear_job.jobtrace_search_job_ids($4::text, $40::text) as s(id))) and
+    select s.id from linear_job.jobtrace_search_job_ids_syn($4::text, $40::text, $41::text) as s(id))) and
   ($5::text = '' or c.ats_provider = $5::text or exists (
     select 1 from linear_job.jobtrace_job_sources js
     where js.canonical_job_id = j.id and js.source = $5::text
@@ -1710,13 +1840,20 @@ where
   ($7::text = '' or lower(trim(j.department)) = lower(trim($7::text))) and
   ($20::text = '' or j.work_mode = $20::text or ($20::text = 'remote' and j.work_mode = '' and j.remote)) and
   ($21::text = '' or j.employment_type = any(string_to_array($21::text, ','))) and
-  (coalesce(array_length($46::text[], 1), 0) = 0 or j.contract_type = any($46::text[])) and
-  ($47::text = '' or j.comp_unit = $47::text) and
+  (coalesce(array_length($48::text[], 1), 0) = 0 or j.contract_type = any($48::text[])) and
+  ($49::text = '' or j.comp_unit = $49::text) and
+  (not $50::bool or not linear_job.jobtrace_requires_clearance(j.sponsorship_details, j.work_restrictions, j.link_out)) and
+  (not $51::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
+    $52::text[], $53::text[])) and
+  (not $54::bool or j.salary_min is not null or j.salary_max is not null) and
+  (not $55::bool or (j.status = 'active' and least(j.posted_at, j.first_seen_at) > now() - interval '30 days')) and
   ($22::text = '' or lower(trim(j.seniority)) = lower(trim($22::text))) and
-  ($23::int = 0 or coalesce((case when $25::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) >= $23::int) and
-  ($24::int = 0 or coalesce((case when $25::text = '' then coalesce(j.salary_min, j.salary_max) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $24::int) and
+  ($23::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $23::int) and
+  ($24::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $24::int) and
   ($25::text = '' or j.salary_currency = $25::text) and
-  ($26::text = '' or j.sponsorship = ($26::text = 'true')) and
+  ($26::text = '' or
+    ($26::text = 'not_false' and (j.sponsorship is distinct from false or j.country = any($56::text[]))) or
+    ($26::text in ('true', 'false') and j.sponsorship = ($26::text = 'true'))) and
   (coalesce(array_length($27::text[], 1), 0) = 0 or exists (
     select 1 from unnest(j.benefits) benefit
     where lower(benefit) = any($27::text[])
@@ -1803,118 +1940,67 @@ where
       )
     )
   )
-order by
-  -- Keep alert scan cursors chronological; user-facing sorts put blocked jobs last.
-  case
-    when $10::text in ('first_seen', 'first_seen_desc') then 0
-    when j.status <> 'active' or least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1
-    else 0
-  end asc,
-  case when $10::text not in ('first_seen', 'first_seen_desc', 'distance') then
-    case when j.posted_at >= now() - interval '14 days' and j.posted_at <= now() then 0 else 1 end
-  else 0 end asc,
-  -- A location search lists the jobs at that place first; remote roles that
-  -- ride along for the location's country follow under the same sort.
-  case
-    when $37::bool
-      and $10::text not in ('first_seen', 'first_seen_desc', 'distance')
-      and ($6::text <> '' or ($39::bool and $38::text <> ''))
-      and (j.work_mode = 'remote' or (j.work_mode = '' and j.remote))
-      and not ($6::text <> '' and concat_ws(' ‖ ', j.location, nullif(j.country, '')) ~* $6::text)
-      and not ($39::bool and $38::text <> '' and j.country = $38::text)
-      and not (
-        $18::float8 > 0 and j.latitude is not null and j.longitude is not null and (
-          6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
-            cos(radians($16::float8)) * cos(radians(j.latitude))
-            * cos(radians(j.longitude) - radians($17::float8))
-            + sin(radians($16::float8)) * sin(radians(j.latitude))
-          )))
-        ) <= $18::float8
-      )
-    then 1 else 0
-  end asc,
-  case when $10::text = 'relevance' and $4::text <> '' then
-    (case when lower(c.name) = lower($4::text) then 5.0 when c.name ilike $4::text || '%' then 2.0 else 0.0 end)
-    + (case when j.title ilike '%' || $4::text || '%' then 1.5 else 0.0 end)
-    + ts_rank_cd(j.search_vector, websearch_to_tsquery('english', $4::text))
-    + ts_rank_cd(j.search_vector, websearch_to_tsquery('simple', $4::text))
-  end desc nulls last,
-  case when $10::text = 'salary' then coalesce((case when $25::text = '' then coalesce(j.salary_max, j.salary_min) * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else coalesce(j.salary_max, j.salary_min) end), -1) end desc,
-  case when $10::text = 'salary' then coalesce((case when $25::text = '' then j.salary_min * (case upper(j.salary_currency) when '' then 1.0 when 'USD' then 1.0 when 'EUR' then 1.08 when 'GBP' then 1.27 when 'CAD' then 0.73 when 'AUD' then 0.66 when 'NZD' then 0.6 when 'CHF' then 1.13 when 'SEK' then 0.095 when 'NOK' then 0.093 when 'DKK' then 0.145 when 'PLN' then 0.25 when 'CZK' then 0.043 when 'HUF' then 0.0027 when 'RON' then 0.22 when 'INR' then 0.012 when 'JPY' then 0.0067 when 'CNY' then 0.14 when 'HKD' then 0.128 when 'SGD' then 0.74 when 'KRW' then 0.00073 when 'TWD' then 0.031 when 'BRL' then 0.18 when 'MXN' then 0.055 when 'ARS' then 0.0011 when 'COP' then 0.00025 when 'CLP' then 0.0011 when 'ILS' then 0.27 when 'AED' then 0.27 when 'SAR' then 0.27 when 'ZAR' then 0.055 when 'NGN' then 0.00065 when 'PHP' then 0.018 when 'IDR' then 0.000063 when 'MYR' then 0.21 when 'THB' then 0.028 when 'VND' then 0.00004 when 'TRY' then 0.03 when 'UAH' then 0.024 end) else j.salary_min end), -1) end desc,
-  case when $10::text = 'distance' then (
-    case
-      when $18::float8 <= 0 or j.latitude is null or j.longitude is null then null
-      else (
-        6371.0 * acos(least(1.0::float8, greatest(-1.0::float8,
-          cos(radians($16::float8)) * cos(radians(j.latitude))
-          * cos(radians(j.longitude) - radians($17::float8))
-          + sin(radians($16::float8)) * sin(radians(j.latitude))
-        )))
-      )
-    end
-  ) end asc nulls last,
-  case when $10::text = 'ghost' then j.ghost_score end asc,
-  case when $10::text = 'company' then c.name end asc,
-  case when $10::text = 'company' then j.title end asc,
-  case when $10::text = 'fresh' then j.last_changed_at end desc,
-  case when $10::text = 'match' then coalesce(s.score, -1) end desc,
-  case when $10::text = 'posted' then coalesce(j.posted_at, j.first_seen_at) end desc,
-  case when $10::text = 'first_seen_desc' then j.first_seen_at end desc,
-  case when $10::text = 'first_seen' then j.first_seen_at end asc,
-  case when $10::text = 'first_seen' then j.id end asc,
-  j.first_seen_at desc,
-  j.id desc
+order by k.t1, k.t2, k.t3, k.n1, k.n2, k.s1, k.s2, k.ts, j.id
 limit $11 offset $12
 `
 
 type ListJobtraceJobsParams struct {
-	Column1               string             `json:"column_1"`
-	Column2               string             `json:"column_2"`
-	Column3               string             `json:"column_3"`
-	Column4               string             `json:"column_4"`
-	Column5               string             `json:"column_5"`
-	Column6               string             `json:"column_6"`
-	Column7               string             `json:"column_7"`
-	Column8               int32              `json:"column_8"`
-	Column9               string             `json:"column_9"`
-	Column10              string             `json:"column_10"`
-	Limit                 int32              `json:"limit"`
-	Offset                int32              `json:"offset"`
-	Column13              string             `json:"column_13"`
-	Column14              int32              `json:"column_14"`
-	Column15              []string           `json:"column_15"`
-	Column16              float64            `json:"column_16"`
-	Column17              float64            `json:"column_17"`
-	Column18              float64            `json:"column_18"`
-	Column19              string             `json:"column_19"`
-	Column20              string             `json:"column_20"`
-	Column21              string             `json:"column_21"`
-	Column22              string             `json:"column_22"`
-	Column23              int32              `json:"column_23"`
-	Column24              int32              `json:"column_24"`
-	Column25              string             `json:"column_25"`
-	Column26              string             `json:"column_26"`
-	Column27              []string           `json:"column_27"`
-	Column28              string             `json:"column_28"`
-	Column29              string             `json:"column_29"`
-	Column30              string             `json:"column_30"`
-	Column31              int32              `json:"column_31"`
-	Column32              []string           `json:"column_32"`
-	Column33              []string           `json:"column_33"`
-	Column34              []string           `json:"column_34"`
-	Column35              string             `json:"column_35"`
-	Column36              string             `json:"column_36"`
-	Column37              bool               `json:"column_37"`
-	Column38              string             `json:"column_38"`
-	Column39              bool               `json:"column_39"`
-	Column40              string             `json:"column_40"`
-	SeenAfter             pgtype.Timestamptz `json:"seen_after"`
-	SeenAfterID           pgtype.UUID        `json:"seen_after_id"`
-	PriorityAlertSearchID pgtype.UUID        `json:"priority_alert_search_id"`
-	PrioritySeenBefore    pgtype.Timestamptz `json:"priority_seen_before"`
-	PriorityAlertSources  []string           `json:"priority_alert_sources"`
-	ContractTypes         []string           `json:"contract_types"`
-	PayUnit               string             `json:"pay_unit"`
+	Column1                string             `json:"column_1"`
+	Column2                string             `json:"column_2"`
+	Column3                string             `json:"column_3"`
+	Column4                string             `json:"column_4"`
+	Column5                string             `json:"column_5"`
+	Column6                string             `json:"column_6"`
+	Column7                string             `json:"column_7"`
+	Column8                int32              `json:"column_8"`
+	Column9                string             `json:"column_9"`
+	Column10               string             `json:"column_10"`
+	Limit                  int32              `json:"limit"`
+	Offset                 int32              `json:"offset"`
+	Column13               string             `json:"column_13"`
+	Column14               int32              `json:"column_14"`
+	Column15               []string           `json:"column_15"`
+	Column16               float64            `json:"column_16"`
+	Column17               float64            `json:"column_17"`
+	Column18               float64            `json:"column_18"`
+	Column19               string             `json:"column_19"`
+	Column20               string             `json:"column_20"`
+	Column21               string             `json:"column_21"`
+	Column22               string             `json:"column_22"`
+	Column23               int32              `json:"column_23"`
+	Column24               int32              `json:"column_24"`
+	Column25               string             `json:"column_25"`
+	Column26               string             `json:"column_26"`
+	Column27               []string           `json:"column_27"`
+	Column28               string             `json:"column_28"`
+	Column29               string             `json:"column_29"`
+	Column30               string             `json:"column_30"`
+	Column31               int32              `json:"column_31"`
+	Column32               []string           `json:"column_32"`
+	Column33               []string           `json:"column_33"`
+	Column34               []string           `json:"column_34"`
+	Column35               string             `json:"column_35"`
+	Column36               string             `json:"column_36"`
+	Column37               bool               `json:"column_37"`
+	Column38               string             `json:"column_38"`
+	Column39               bool               `json:"column_39"`
+	Column40               string             `json:"column_40"`
+	QSynonyms              string             `json:"q_synonyms"`
+	AfterKey               []string           `json:"after_key"`
+	SeenAfter              pgtype.Timestamptz `json:"seen_after"`
+	SeenAfterID            pgtype.UUID        `json:"seen_after_id"`
+	PriorityAlertSearchID  pgtype.UUID        `json:"priority_alert_search_id"`
+	PrioritySeenBefore     pgtype.Timestamptz `json:"priority_seen_before"`
+	PriorityAlertSources   []string           `json:"priority_alert_sources"`
+	ContractTypes          []string           `json:"contract_types"`
+	PayUnit                string             `json:"pay_unit"`
+	ExcludeClearance       bool               `json:"exclude_clearance"`
+	ExcludeCitizenship     bool               `json:"exclude_citizenship"`
+	CitizenshipBarred      []string           `json:"citizenship_barred"`
+	CitizenOfCountries     []string           `json:"citizen_of_countries"`
+	PayDisclosed           bool               `json:"pay_disclosed"`
+	ApplyableOnly          bool               `json:"applyable_only"`
+	SponsorshipOkCountries []string           `json:"sponsorship_ok_countries"`
 }
 
 type ListJobtraceJobsRow struct {
@@ -1955,11 +2041,14 @@ type ListJobtraceJobsRow struct {
 	DistanceKm         interface{}        `json:"distance_km"`
 	MatchScore         pgtype.Int4        `json:"match_score"`
 	MatchVerdict       pgtype.Text        `json:"match_verdict"`
+	MatchScorerVersion string             `json:"match_scorer_version"`
 	SponsorshipDetails string             `json:"sponsorship_details"`
 	IsCanonical        bool               `json:"is_canonical"`
 	CanonicalJobID     string             `json:"canonical_job_id"`
 	SourceCount        int32              `json:"source_count"`
 	OwnerProfileID     string             `json:"owner_profile_id"`
+	Country            string             `json:"country"`
+	SortKey            string             `json:"sort_key"`
 }
 
 // $3 remote filter: ” = all, 'true' = remote only, 'false' = on-site only.
@@ -1981,6 +2070,14 @@ type ListJobtraceJobsRow struct {
 // seen_after/seen_after_id are internal saved-search scan cursors; callers skip aggregates.
 // $40 is q's canonical skill token (” = none): a skill alias ("golang" → "go") and the
 // symbol check that keeps "C#" from turning into a one-letter text search.
+// q_synonyms is a websearch query of q's title synonyms (” = none). $26 sponsorship
+// 'not_false' keeps unknown and sponsoring roles plus roles in sponsorship_ok_countries.
+// exclude_clearance, pay_disclosed and applyable_only are on/off filters. after_key is
+// the keyset cursor: the previous page's last sort_key ('{}' = first page).
+// dismissed holds the viewer's structured dismiss reasons ($35) for the ranked
+// sorts; each one is a soft penalty on similar postings (board_dismiss_reasons.go).
+// k is the row's sort key: one ascending tuple for every sort, so keyset
+// paging ($after_key) and order by read the same values.
 func (q *Queries) ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsParams) ([]ListJobtraceJobsRow, error) {
 	rows, err := q.db.Query(ctx, listJobtraceJobs,
 		arg.Column1,
@@ -2023,6 +2120,8 @@ func (q *Queries) ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsPara
 		arg.Column38,
 		arg.Column39,
 		arg.Column40,
+		arg.QSynonyms,
+		arg.AfterKey,
 		arg.SeenAfter,
 		arg.SeenAfterID,
 		arg.PriorityAlertSearchID,
@@ -2030,6 +2129,13 @@ func (q *Queries) ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsPara
 		arg.PriorityAlertSources,
 		arg.ContractTypes,
 		arg.PayUnit,
+		arg.ExcludeClearance,
+		arg.ExcludeCitizenship,
+		arg.CitizenshipBarred,
+		arg.CitizenOfCountries,
+		arg.PayDisclosed,
+		arg.ApplyableOnly,
+		arg.SponsorshipOkCountries,
 	)
 	if err != nil {
 		return nil, err
@@ -2076,11 +2182,14 @@ func (q *Queries) ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsPara
 			&i.DistanceKm,
 			&i.MatchScore,
 			&i.MatchVerdict,
+			&i.MatchScorerVersion,
 			&i.SponsorshipDetails,
 			&i.IsCanonical,
 			&i.CanonicalJobID,
 			&i.SourceCount,
 			&i.OwnerProfileID,
+			&i.Country,
+			&i.SortKey,
 		); err != nil {
 			return nil, err
 		}

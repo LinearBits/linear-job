@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { BellRing, CalendarClock, Check, Loader2, Tag } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -13,7 +13,15 @@ import type {
   ApplicationPatch,
   ApplicationPriority,
 } from '@jobs/shell/jobs/data/jobsApi';
-import { followUpInstant, localDay, localDayAfter } from '../followUpDay';
+import { localDayAfter } from '../followUpDay';
+import {
+  followStored,
+  leadForm,
+  leadPatch,
+  type LeadField,
+  type LeadForm,
+} from './leadDetailsForm';
+import { useEditBase } from './useEditBase';
 
 const FIELD =
   'h-8 w-full min-w-0 rounded-theme border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]';
@@ -58,82 +66,87 @@ export function ApplicationLeadMetadataPanel({
 }: {
   app: Application;
   canWrite: boolean;
-  onPatch: (patch: ApplicationPatch) => Promise<boolean>;
+  /** `base`: the row this edit started from, so a save notices changes made elsewhere meanwhile. */
+  onPatch: (patch: ApplicationPatch, base?: Application) => Promise<boolean>;
 }) {
-  const [priority, setPriority] = useState<ApplicationPriority>(app.priority ?? 'medium');
-  const [employmentType, setEmploymentType] = useState(
-    app.employmentType || app.job?.employmentType || '',
-  );
-  const [contractType, setContractType] = useState(app.contractType || app.job?.contractType || '');
-  const [workMode, setWorkMode] = useState(app.workMode || app.job?.workMode || '');
-  const [compMin, setCompMin] = useState(app.compMin != null ? String(app.compMin) : '');
-  const [compMax, setCompMax] = useState(app.compMax != null ? String(app.compMax) : '');
-  const [compCurrency, setCompCurrency] = useState(app.compCurrency || 'USD');
-  const [compUnit, setCompUnit] = useState(app.compUnit || '');
-  const [leadSource, setLeadSource] = useState(app.leadSource || '');
-  const [tagsText, setTagsText] = useState((app.tags ?? []).join(', '));
-  const [nextFollowUp, setNextFollowUp] = useState(localDay(app.nextFollowUpAt));
-  const [nextAction, setNextAction] = useState(app.nextAction || '');
+  const stored = useMemo(() => leadForm(app), [app]);
+  const [form, setForm] = useState(stored);
+  const latestForm = useRef(form);
+  latestForm.current = form;
+  // Fields the member changed since their last save: these keep their draft when
+  // the row changes elsewhere (or a refused save rolls it back); the rest follow it.
+  const [edited, setEdited] = useState<ReadonlySet<LeadField>>(() => new Set());
   const [saving, setSaving] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [expanded, setExpanded] = useState(() =>
     Boolean(app.nextFollowUpAt || app.priority === 'high'),
   );
+  const editBase = useEditBase(app, edited.size > 0 || saving);
 
   useEffect(() => {
     setExpanded(Boolean(app.nextFollowUpAt || app.priority === 'high'));
+    setEdited(new Set());
     // Reopen state follows the application shown, not every save of it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.id]);
 
   useEffect(() => {
-    setPriority(app.priority ?? 'medium');
-    setEmploymentType(app.employmentType || app.job?.employmentType || '');
-    setContractType(app.contractType || app.job?.contractType || '');
-    setWorkMode(app.workMode || app.job?.workMode || '');
-    setCompMin(app.compMin != null ? String(app.compMin) : '');
-    setCompMax(app.compMax != null ? String(app.compMax) : '');
-    setCompCurrency(app.compCurrency || 'USD');
-    setCompUnit(app.compUnit || '');
-    setLeadSource(app.leadSource || '');
-    setTagsText((app.tags ?? []).join(', '));
-    setNextFollowUp(localDay(app.nextFollowUpAt));
-    setNextAction(app.nextAction || '');
-    setSavedFlash(false);
-  }, [app]);
+    setForm((draft) => followStored(draft, stored, edited));
+  }, [stored, edited]);
 
-  const parseNum = (raw: string): number | null => {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const n = Math.round(Number(trimmed));
-    return Number.isFinite(n) && n >= 0 ? n : null;
-  };
+  useEffect(() => setSavedFlash(false), [app]);
+
+  const edit =
+    <K extends LeadField>(field: K) =>
+    (value: LeadForm[K]) => {
+      setForm((draft) => ({ ...draft, [field]: value }));
+      setEdited((current) => (current.has(field) ? current : new Set(current).add(field)));
+    };
+  const {
+    priority,
+    employmentType,
+    contractType,
+    workMode,
+    compMin,
+    compMax,
+    compUnit,
+    leadSource,
+    tagsText,
+    nextFollowUp,
+    nextAction,
+  } = form;
+  const setPriority = edit('priority');
+  const setEmploymentType = edit('employmentType');
+  const setContractType = edit('contractType');
+  const setWorkMode = edit('workMode');
+  const setCompMin = edit('compMin');
+  const setCompMax = edit('compMax');
+  const setCompUnit = edit('compUnit');
+  const setLeadSource = edit('leadSource');
+  const setTagsText = edit('tagsText');
+  const setNextFollowUp = edit('nextFollowUp');
+  const setNextAction = edit('nextAction');
 
   const save = async (override?: ApplicationPatch) => {
     if (!canWrite || saving) return;
+    const sent = edited;
+    const sentForm = form;
+    const patch = override ?? leadPatch(form, stored, sent);
+    if (!override && Object.keys(patch).length === 0) {
+      setEdited(new Set());
+      return;
+    }
     setSaving(true);
     setSavedFlash(false);
-    const parsedTags = tagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-    const patch: ApplicationPatch = override ?? {
-      priority,
-      employmentType,
-      contractType,
-      workMode,
-      compMin: parseNum(compMin),
-      compMax: parseNum(compMax),
-      compCurrency,
-      compUnit,
-      leadSource,
-      tags: parsedTags,
-      nextFollowUpAt: followUpInstant(nextFollowUp),
-      nextAction: nextAction.trim(),
-    };
-    const ok = await onPatch(patch);
+    const ok = await onPatch(patch, override ? undefined : editBase.get());
     setSaving(false);
     if (ok) {
+      if (!override) {
+        // Saved: what it sent now follows the row; an edit made meanwhile stays.
+        const stillEditing = (field: LeadField) =>
+          !sent.has(field) || latestForm.current[field] !== sentForm[field];
+        setEdited((current) => new Set([...current].filter(stillEditing)));
+      }
       setSavedFlash(true);
       window.setTimeout(() => setSavedFlash(false), 2000);
     }

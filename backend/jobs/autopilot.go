@@ -419,7 +419,7 @@ func (h *Handler) matchAutopilotRole(ctx context.Context, pass *autopilotPass, t
 	} else if prefs.RemotePref == "onsite" {
 		remoteFilter = "false"
 	}
-	candidates, err := h.listApplyCandidates(ctx, turn.resumeID, profileID, remoteFilter, prefs, pass.reviewed)
+	candidates, _, err := h.listApplyCandidates(ctx, turn.resumeID, profileID, remoteFilter, prefs, pass.reviewed)
 	if err != nil {
 		return 0, 0, nil, err
 	}
@@ -560,13 +560,7 @@ func (h *Handler) handleAutopilotPause(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	prefs.AutopilotEnabled = false
-	saved, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs)
+	saved, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
@@ -594,13 +588,7 @@ func (h *Handler) handleAutopilotResume(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, code, msg)
 		return
 	}
-	prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	prefs.AutopilotEnabled = true
-	saved, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs)
+	saved, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: true}, []string{"autopilotEnabled"})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return

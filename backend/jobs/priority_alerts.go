@@ -146,7 +146,7 @@ func (h *Handler) dispatchOnePrioritySavedSearch(ctx context.Context, store *sav
 	if search.ResumeID != "" {
 		matchFloor = search.MatchFloor
 	}
-	jobs := filter.toJobFilter(search.ResumeID, matchFloor, budget)
+	jobs := h.savedSearchJobFilter(ctx, search.ProfileID, filter, search.ResumeID, matchFloor, budget)
 	jobs.Sort, jobs.SeenAfter, jobs.SeenAfterID = "first_seen", &start, startID
 	jobs.SkipAggregates, jobs.MutedBy, jobs.ViewerProfileID = true, search.ProfileID, search.ProfileID
 	jobs.priorityAlertSearchID = search.ID

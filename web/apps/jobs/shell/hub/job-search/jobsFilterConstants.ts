@@ -1,4 +1,6 @@
+import type { BoardEligibility } from '@jobs/lib/types/boardRankingTypes';
 import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
+import { eligibleOnlyActive } from './boardEligibilityState';
 
 export type JobSort =
   'relevance' | 'fresh' | 'posted' | 'salary' | 'match' | 'ghost' | 'company' | 'distance';
@@ -14,7 +16,8 @@ export type JobContractType =
 export type JobPayPeriod = 'year' | 'hour';
 export type JobPayUnit = '' | 'hour' | 'day' | 'week' | 'month' | 'year';
 export type JobApplicationChannel = '' | 'internal' | 'email' | 'external';
-export type JobSponsorship = '' | 'true' | 'false';
+/** '' follows the applicant vault's default; 'any' turns that default off. */
+export type JobSponsorship = '' | 'true' | 'false' | 'not_false' | 'any';
 
 export interface JobsFilterState {
   query: string;
@@ -41,6 +44,15 @@ export interface JobsFilterState {
   salaryMax: number | null;
   salaryCurrency: string;
   sponsorship: JobSponsorship;
+  /**
+   * "Only roles I'm eligible for": unset follows the applicant vault (on when
+   * it states a sponsorship need or no clearance); false turns it off.
+   */
+  eligibleOnly?: boolean | undefined;
+  /** Hide roles that need a security clearance; unset follows the vault, false turns it off. */
+  excludeClearance?: boolean | undefined;
+  /** 'disclosed' keeps only roles that post pay. */
+  payTransparency?: '' | 'disclosed' | undefined;
   benefits: string[];
   industry: string;
   companySize: string;
@@ -248,11 +260,15 @@ export function formatCompanySize(value: string): string {
   return minimum ? `${Number(minimum[1]).toLocaleString()}+ employees` : value;
 }
 
+/**
+ * Ghost risk buckets over the credibility score (staleness plus risk-flag and
+ * member-report weights). The values keep their old names for saved searches.
+ */
 export const GHOST_OPTIONS: { value: JobGhostRisk; label: string }[] = [
   { value: 'any', label: 'Any risk' },
-  { value: 'fresh', label: 'Fresh · <30' },
-  { value: 'aging', label: 'Aging · 30–59' },
-  { value: 'stale', label: 'Stale · 60+' },
+  { value: 'fresh', label: 'Low · <30' },
+  { value: 'aging', label: 'Some · 30–59' },
+  { value: 'stale', label: 'High · 60+' },
 ];
 
 export const MATCH_FLOOR_OPTIONS: { value: JobMatchFloor; label: string }[] = [
@@ -272,9 +288,9 @@ export const FRESHNESS_LABELS: Record<JobFreshness, string> = {
 
 export const GHOST_LABELS: Record<JobGhostRisk, string> = {
   any: 'Any ghost risk',
-  fresh: 'Fresh',
-  aging: 'Aging',
-  stale: 'Stale',
+  fresh: 'Low ghost',
+  aging: 'Some ghost',
+  stale: 'High ghost',
 };
 
 /** The server stores pay as int32 and rejects anything else. */
@@ -286,8 +302,13 @@ export function normalizeSalaryBound(value: number | null | undefined): number |
   return Math.min(Math.floor(value), SALARY_LIMIT);
 }
 
-export function countActiveFilters(filter: JobsFilterState): number {
+/** Active filters, the vault's "eligible roles only" (when on) included. */
+export function countActiveFilters(
+  filter: JobsFilterState,
+  eligibility?: BoardEligibility | null,
+): number {
   return (
+    (eligibleOnlyActive(filter, eligibility) ? 1 : 0) +
     (filter.query ? 1 : 0) +
     (filter.roles.length ? 1 : 0) +
     (filter.company ? 1 : 0) +
@@ -302,7 +323,9 @@ export function countActiveFilters(filter: JobsFilterState): number {
     (filter.payUnit ? 1 : 0) +
     (filter.seniority ? 1 : 0) +
     (filter.salaryMin != null || filter.salaryMax != null || filter.salaryCurrency ? 1 : 0) +
-    (filter.sponsorship ? 1 : 0) +
+    (filter.sponsorship && filter.sponsorship !== 'any' ? 1 : 0) +
+    (filter.excludeClearance ? 1 : 0) +
+    (filter.payTransparency ? 1 : 0) +
     (filter.benefits.length ? 1 : 0) +
     (filter.industry ? 1 : 0) +
     (filter.companySize ? 1 : 0) +

@@ -203,6 +203,41 @@ describe('ReviewDeck', () => {
     expect(mockSubmitReviewDecision).toHaveBeenCalledWith('j1', 'apply', undefined, true);
   });
 
+  it('says an approval was saved but not queued when AI Apply skips it, and why', async () => {
+    mockFetchReviewDeck.mockResolvedValue([
+      { ...card('j1', 'Backend Engineer'), skipReason: 'no-sponsorship' },
+      card('j2', 'Platform Engineer'),
+      card('j3', 'Data Engineer'),
+    ]);
+    mockSubmitReviewDecision
+      .mockResolvedValueOnce({ application: null, queued: false, skipReason: 'no-sponsorship' })
+      .mockResolvedValueOnce({ application: null, queued: true });
+    render(<ReviewDeck resumeId="r1" onOpenJob={vi.fn()} onApplied={vi.fn()} queueAiApply />);
+    expect(await screen.findByText('Backend Engineer')).toBeTruthy();
+    await act(async () => {});
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() =>
+      expect(mockToastPush).toHaveBeenCalledWith(
+        'Saved Backend Engineer to your tracker. AI Apply will skip it: The employer does not sponsor visas, and you said you need sponsorship.',
+        'info',
+      ),
+    );
+    expect(mockToastPush).not.toHaveBeenCalledWith(
+      expect.stringContaining('queued for AI Apply'),
+      expect.anything(),
+    );
+
+    expect(await screen.findByRole('article', { name: 'Platform Engineer at Acme' })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    await waitFor(() =>
+      expect(mockToastPush).toHaveBeenLastCalledWith(
+        'Approved Platform Engineer — queued for AI Apply.',
+        'good',
+      ),
+    );
+  });
+
   it('leaves asks it cannot check out of the key matches, gaps and covered count', async () => {
     const base = card('j1', 'Backend Engineer');
     mockFetchReviewDeck.mockResolvedValue([
@@ -624,9 +659,19 @@ describe('ReviewDeck', () => {
     expect(screen.queryByRole('group', { name: 'Confirm approve all' })).toBeNull();
     expect(mockSubmitReviewDecision).not.toHaveBeenCalled();
 
+    mockSubmitReviewDecision
+      .mockResolvedValueOnce({ application: null, queued: true })
+      .mockResolvedValueOnce({ application: null, queued: false, skipReason: 'clearance-required' })
+      .mockResolvedValueOnce({ application: null, queued: true });
     await approveAllFromMore(3);
     await waitFor(() => expect(mockSubmitReviewDecision).toHaveBeenCalledTimes(3));
     expect(mockSubmitReviewDecision).toHaveBeenCalledWith('j1', 'apply', undefined, true);
+    await waitFor(() =>
+      expect(mockToastPush).toHaveBeenCalledWith(
+        'Approved 3 jobs: 2 queued for AI Apply, 1 saved to your tracker without it.',
+        'info',
+      ),
+    );
   });
 
   it('offers no Approve all when approving only saves, but keeps the host’s menu items', async () => {

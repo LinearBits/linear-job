@@ -31,11 +31,8 @@ import { useDeviceLearnProfile } from '@/store/persistence/learnProfile';
 import { useProgressStats } from '@/store/persistence/progress';
 import { useWorkspaceNavigation } from '@/store/workspace';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import {
-  INTERVIEW_PAD_KEY,
-  jobsAccountScopeWritable,
-  scopedJobsKey,
-} from '@jobs/store/jobsAccountScope';
+import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
+import { useSyncedInterviewPad } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { SideSheet } from '../SideSheet';
 import { useSchedulingAvailable } from '../useSchedulingAvailable';
 import {
@@ -290,68 +287,23 @@ function useInterviewSidebarVisible(): boolean {
   return scheduling || gate(['interview_setup']);
 }
 
-interface InterviewPrepPadState {
-  mode: 'cheatsheet' | 'debrief';
-  pitchNotes: string;
-  questionsToAsk: string;
-  confidence: number;
-  debriefTakeaways: string;
-}
-
-const DEFAULT_PAD: InterviewPrepPadState = {
-  mode: 'cheatsheet',
-  pitchNotes: '',
-  questionsToAsk:
-    '1. What does success look like in the first 90 days?\n2. What is the toughest technical bottleneck the team is tackling next?',
-  confidence: 4,
-  debriefTakeaways: '',
-};
-
-function readInterviewPad(): InterviewPrepPadState {
-  try {
-    const raw = window.localStorage.getItem(scopedJobsKey(INTERVIEW_PAD_KEY));
-    if (!raw) return DEFAULT_PAD;
-    const parsed = JSON.parse(raw) as Partial<InterviewPrepPadState>;
-    return {
-      mode: parsed.mode === 'debrief' ? 'debrief' : 'cheatsheet',
-      pitchNotes: typeof parsed.pitchNotes === 'string' ? parsed.pitchNotes : '',
-      questionsToAsk:
-        typeof parsed.questionsToAsk === 'string'
-          ? parsed.questionsToAsk
-          : DEFAULT_PAD.questionsToAsk,
-      confidence:
-        typeof parsed.confidence === 'number' && parsed.confidence >= 1 && parsed.confidence <= 5
-          ? parsed.confidence
-          : 4,
-      debriefTakeaways: typeof parsed.debriefTakeaways === 'string' ? parsed.debriefTakeaways : '',
-    };
-  } catch {
-    return DEFAULT_PAD;
-  }
-}
-
 const PAD_FIELD =
   'w-full rounded-lg border border-edge bg-panel px-2.5 py-1.5 font-normal leading-5 text-ink placeholder:text-ink3';
 
-/** The prep pad (pitch cues, questions to ask, debrief) in a side sheet, saved on this device. */
-function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
-  const [pad, setPad] = useState<InterviewPrepPadState>(readInterviewPad);
+const PAD_STATUS = {
+  device: 'Saved on this device',
+  synced: 'Saved to your account',
+  unsynced: 'Not saved to your account yet; kept on this device',
+} as const;
 
-  const updatePad = (patch: Partial<InterviewPrepPadState>) => {
-    const next = { ...pad, ...patch };
-    setPad(next);
-    if (!jobsAccountScopeWritable()) return;
-    try {
-      window.localStorage.setItem(scopedJobsKey(INTERVIEW_PAD_KEY), JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
+/** The prep pad (pitch cues, questions to ask, debrief) in a side sheet, kept with the account. */
+function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
+  const { pad, update: updatePad, status, problem } = useSyncedInterviewPad();
 
   return (
     <SideSheet
       title="Prep notes"
-      subtitle="Saved on this device"
+      subtitle={problem ? `Not saved to your account: ${problem}` : PAD_STATUS[status]}
       icon={ClipboardList}
       hue="violet"
       onClose={onClose}
@@ -395,6 +347,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
               value={pad.pitchNotes}
               onChange={(e) => updatePad({ pitchNotes: e.target.value })}
               placeholder="Key wins, metrics, and trade-offs to highlight…"
+              maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>
@@ -404,6 +357,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
               rows={5}
               value={pad.questionsToAsk}
               onChange={(e) => updatePad({ questionsToAsk: e.target.value })}
+              maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>
@@ -442,6 +396,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
               value={pad.debriefTakeaways}
               onChange={(e) => updatePad({ debriefTakeaways: e.target.value })}
               placeholder="The prompts, edge cases, and anything to mention in a thank-you note…"
+              maxLength={PAD_TEXT_LIMIT}
               className={PAD_FIELD}
             />
           </label>

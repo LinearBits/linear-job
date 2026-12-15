@@ -215,7 +215,7 @@ func defaultEmailPreference(workspace Workspace, event string) emailPreference {
 	switch workspace {
 	case WorkspaceCandidate:
 		switch event {
-		case "reply", "interview", "stage_change":
+		case "reply", "interview", "stage_change", "ai_apply_needs_you":
 			cadence, enabled = "immediate", true
 		case "job_match":
 			cadence, enabled = "daily", true

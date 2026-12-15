@@ -1,58 +1,46 @@
-import { getJobsSettings, mergeJobsSettings } from '@jobs/platform/api/jobsSettingsApi';
+import { getJobsSettings } from '@jobs/platform/api/jobsSettingsApi';
 import {
   loadLocalSavedSearches,
-  persistLocalSavedSearches,
   type LocalSavedSearch,
 } from '@jobs/store/guestPersistence/savedSearchesLocal';
-import type { JobsFilterState } from '../job-search/JobsBoard';
+import { isValidSavedSearch } from '@jobs/store/guestPersistence/validators';
+import { loadAndMigrateSavedSearches, localToSavedSearch } from './savedSearchesHelpers';
 
-export type SavedSearch = Omit<LocalSavedSearch, 'filter'> & { filter: JobsFilterState };
-
-export { loadLocalSavedSearches };
-
-function isSavedSearch(v: unknown): v is SavedSearch {
-  if (!v || typeof v !== 'object') return false;
-  const row = v as Record<string, unknown>;
-  return typeof row.id === 'string' && typeof row.name === 'string' && !!row.filter;
-}
-
-function mergeById(a: SavedSearch[], b: SavedSearch[]): SavedSearch[] {
-  const map = new Map<string, SavedSearch>();
-  for (const item of [...b, ...a]) map.set(item.id, item);
-  // Newest first, never trimmed: this list is written straight back over the
-  // device store, so dropping a row here loses it for good.
-  return Array.from(map.values()).sort((x, y) =>
-    (y.createdAt ?? '').localeCompare(x.createdAt ?? ''),
-  );
-}
-
-/** Pull `savedSearches` from the Jobs settings namespace (signed-in). */
-async function pullSavedSearchesFromServer(): Promise<SavedSearch[] | null> {
-  const settings = await getJobsSettings();
-  if (!settings) return null;
-  const raw = settings.savedSearches;
-  if (!Array.isArray(raw)) return [];
-  return raw.filter(isSavedSearch);
-}
-
-/** Push saved searches into the Jobs settings namespace without wiping other prefs. */
-async function pushSavedSearchesToServer(list: SavedSearch[]): Promise<boolean> {
-  const result = await mergeJobsSettings({ savedSearches: list });
-  return result !== null;
+/** Presets older clients kept in the account's `jobs.savedSearches` settings. */
+async function legacyAccountPresets(): Promise<LocalSavedSearch[]> {
+  try {
+    const settings = await getJobsSettings();
+    return (settings?.savedSearches ?? []).filter(isValidSavedSearch);
+  } catch {
+    return [];
+  }
 }
 
 /**
- * Merge local + server presets, write both sides, and return the merged list.
- * Guests / failed network: local-only.
+ * Moves `owner`'s device searches in `ids`, and any presets older clients left
+ * in the account's settings, into the account's saved searches: the table the
+ * panel, the dashboard and alerts read. A device copy goes only once its search
+ * is on the account; a failed one stays for the owner's next pass. Returns how
+ * many device searches are now on the account.
  */
-export async function syncSavedSearchesWithServer(local: SavedSearch[]): Promise<SavedSearch[]> {
-  const server = await pullSavedSearchesFromServer();
-  if (server === null) {
-    persistLocalSavedSearches(local);
-    return local;
-  }
-  const merged = mergeById(local, server);
-  persistLocalSavedSearches(merged);
-  await pushSavedSearchesToServer(merged);
-  return merged;
+export async function migrateSavedSearchesToAccount(
+  owner: string,
+  ids: ReadonlySet<string>,
+  cloudResumeId: (localId: string | undefined) => string | undefined,
+): Promise<number> {
+  const device = loadLocalSavedSearches(owner).filter(
+    (search) => search.ownerProfileId === owner && ids.has(search.id),
+  );
+  const deviceIds = new Set(device.map((search) => search.id));
+  const legacy = (await legacyAccountPresets()).filter((search) => !deviceIds.has(search.id));
+  const candidates = [...device, ...legacy].map((search) => {
+    const resumeId = cloudResumeId(search.resumeId);
+    const { resumeId: _local, ownerProfileId: _owner, ...rest } = search;
+    return localToSavedSearch(resumeId ? { ...rest, resumeId } : rest);
+  });
+  if (candidates.length === 0) return 0;
+  const outcome = await loadAndMigrateSavedSearches(candidates, () => false).catch(() => null);
+  if (!outcome) return 0;
+  const left = new Set(outcome.remaining.map((search) => search.id));
+  return device.filter((search) => !left.has(search.id)).length;
 }

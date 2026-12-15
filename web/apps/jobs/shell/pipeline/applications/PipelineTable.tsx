@@ -29,6 +29,7 @@ import {
   applicationCompany,
   applicationPlace,
   applicationTitle,
+  postingNotice,
   stageEvent,
 } from './applicationText';
 import { interviewWhen, isStaleApplication, needsFollowUp } from './trackerSignals';
@@ -291,6 +292,7 @@ export function PipelineTable({
               const title = applicationTitle(app);
               const company = applicationCompany(app);
               const place = applicationPlace(app);
+              const posting = postingNotice(app);
               const event = stageEvent(app);
               const stage = stageOf(app.status);
               const closed =
@@ -358,12 +360,9 @@ export function PipelineTable({
                         {company}
                       </span>
                     </button>
-                    {app.job?.status === 'gone' ? (
-                      <span
-                        className="text-[11px] text-ink3"
-                        title="The posting is no longer listed; your application stage is unchanged."
-                      >
-                        Posting closed
+                    {posting ? (
+                      <span className="text-[11px] text-ink3" title={posting.title}>
+                        {posting.label}
                       </span>
                     ) : null}
                   </td>

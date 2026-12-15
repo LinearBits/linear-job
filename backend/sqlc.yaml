@@ -12,6 +12,10 @@ sql:
       - "../../linear-bits-oss/backend/db/migrations/009_platform_defaults_and_cms.sql"
       - "../../linear-bits-oss/backend/db/migrations/20261201013502_platform_fk_indexes_and_hardening.sql"
       - "../../linear-bits-oss/backend/db/migrations/20261213174624_jobs_search_organizer_leads_and_types.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215004000_jobs_fit_board_ranking.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215004100_jobs_board_restriction_flags.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215005000_jobs_catalog_credibility_and_link_out.sql"
+      - "../../linear-bits-oss/backend/db/migrations/20261215005100_jobs_work_restrictions.sql"
     gen:
       go:
         package: "postgres"

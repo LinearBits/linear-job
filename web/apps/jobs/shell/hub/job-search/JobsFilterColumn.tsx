@@ -58,6 +58,8 @@ import {
   SingleFacetList,
   salaryBound,
 } from './JobsFilterPrimitives';
+import type { BoardEligibility } from '@jobs/lib/types/boardRankingTypes';
+import { chosenSponsorship, effectiveSponsorship } from './boardEligibilityState';
 
 export { SingleFacetList };
 
@@ -73,6 +75,7 @@ function loadCountryFacets(): Promise<CountryFacetItem[]> {
 
 export function FilterColumn({
   filter,
+  eligibility,
   sources,
   departments,
   departmentCounts,
@@ -87,6 +90,7 @@ export function FilterColumn({
   onFilter,
 }: {
   filter: JobsFilterState;
+  eligibility?: BoardEligibility | null | undefined;
   sources: string[];
   departments: string[];
   departmentCounts: Record<string, number>;
@@ -378,15 +382,23 @@ export function FilterColumn({
         </FilterSection>
         <FilterSection label="Sponsorship" icon={Stamp}>
           <select
-            value={filter.sponsorship}
+            value={effectiveSponsorship(filter, eligibility)}
             onChange={(event) =>
-              onFilter({ ...filter, sponsorship: event.target.value as JobSponsorship })
+              onFilter({
+                ...filter,
+                sponsorship: chosenSponsorship(
+                  event.target.value as JobSponsorship,
+                  filter,
+                  eligibility,
+                ),
+              })
             }
             aria-label="Filter by sponsorship"
             className={SELECT_CLASS}
           >
             <option value="">Any sponsorship status</option>
             <option value="true">Sponsorship available</option>
+            <option value="not_false">Hide won't-sponsor</option>
             <option value="false">No sponsorship</option>
           </select>
         </FilterSection>

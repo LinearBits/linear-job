@@ -50,6 +50,9 @@ type RawJob struct {
 	CompanySize    string
 	Latitude       *float64
 	Longitude      *float64
+	// PostingURL is the source's own page for the posting when it differs
+	// from ApplyURL; a link-out posting sends readers there.
+	PostingURL string
 }
 
 // parseFeedTime parses a feed-supplied publish date, returning the zero time

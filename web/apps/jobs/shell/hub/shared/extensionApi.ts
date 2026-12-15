@@ -1,11 +1,16 @@
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 
+/** How a connected Companion was built, as it last reported (`''` before it did). */
+export type ExtensionClientBuild = '' | 'store' | 'dev' | 'workspace' | 'worker';
+
 export interface ExtensionDevice {
   id: string;
   name: string;
   lastUsedAt: string | null;
   expiresAt: string;
   createdAt: string;
+  clientVersion?: string | undefined;
+  clientBuild?: ExtensionClientBuild | undefined;
 }
 
 /** Connection-key reads and writes: signed-in session, never cached (keys are secrets). */
@@ -38,4 +43,34 @@ export async function revokeExtensionDevice(id: string): Promise<void> {
   await extensionRequest(`/api/extension/v1/tokens/${encodeURIComponent(id)}`, {
     method: 'DELETE',
   });
+}
+
+/**
+ * A one-minute, single-use code the Companion redeems for its own key, so the
+ * key never crosses the page. `aiApply` grants that key AI Apply's runner scope.
+ */
+export async function createPairingCode(
+  name: string,
+  opts: { aiApply?: boolean } = {},
+): Promise<{ code: string; expiresAt: string }> {
+  const result = await extensionRequest<{ code?: unknown; expiresAt?: unknown } | null>(
+    '/api/extension/v1/pairing-codes',
+    { method: 'POST', body: JSON.stringify({ name, ...(opts.aiApply ? { aiApply: true } : {}) }) },
+  );
+  if (typeof result?.code !== 'string' || !result.code) {
+    throw new Error('Invalid extension service response');
+  }
+  return {
+    code: result.code,
+    expiresAt: typeof result.expiresAt === 'string' ? result.expiresAt : '',
+  };
+}
+
+/** Revokes every connected browser except `keepId` (this one); resolves how many. */
+export async function revokeOtherExtensionDevices(keepId: string): Promise<number> {
+  const result = await extensionRequest<{ revoked?: unknown } | null>(
+    '/api/extension/v1/tokens/revoke-others',
+    { method: 'POST', body: JSON.stringify({ keepId }) },
+  );
+  return typeof result?.revoked === 'number' ? result.revoked : 0;
 }

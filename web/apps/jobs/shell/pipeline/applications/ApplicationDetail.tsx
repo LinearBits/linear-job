@@ -55,6 +55,7 @@ import {
 } from '@jobs/shell/jobs/data/jobsApi';
 import { RoleFastTrackPlaybookPanel } from '@jobs/shell/hub/shared/RoleFastTrackPlaybookPanel';
 import { ApplicationLeadMetadataPanel } from './ApplicationLeadMetadataPanel';
+import { useEditBase } from './useEditBase';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { JOBS_PATHS, jobsHref, searchJobPath } from '@jobs/jobsPaths';
 import { salaryLabel } from '@jobs/lib/format/formatSalary';
@@ -82,6 +83,7 @@ import { ApplicationLinkList, NotesReader } from './ApplicationNotesView';
 import { GlanceGrid, StageTrack, type GlanceItem } from './ApplicationOverview';
 import { downloadTrackerCsv } from './trackerCsv';
 import { TentativeApplicationReview } from './TentativeApplicationReview';
+import { useWithdrawByEmail } from './WithdrawByEmail';
 import { ApplicationTimeline } from './ApplicationTimeline';
 import { CredentialPicker, credentialNoteLine } from './CredentialPicker';
 import { parseApplicationNotes, type NoteFactKey } from './applicationNotes';
@@ -94,6 +96,7 @@ import {
   SECTION_TAB_LABELS,
 } from './applicationDetailParts';
 import { applicationCompany, applicationPlace, applicationTitle } from './applicationText';
+import { PostingNoticeTag } from './PostingNoticeTag';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { isPlainKey, openModalCount } from './trackerKeys';
 import { isTypingTarget } from '@jobs/lib/dom/typingTarget';
@@ -154,8 +157,10 @@ export function ApplicationDetail({
   onMove: (status: ApplicationStatus) => void;
   onReviewed?: (() => void) | undefined;
   onOfferAccepted?: (() => void) | undefined;
-  onSaveNotes: (notes: string) => Promise<PipelineMutationResult>;
-  onPatch?: ((patch: ApplicationPatch) => Promise<PipelineMutationResult>) | undefined;
+  /** `base`: the row the edit started from, so a save notices changes made elsewhere meanwhile. */
+  onSaveNotes: (notes: string, base?: Application) => Promise<PipelineMutationResult>;
+  onPatch?:
+    ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
   const { push } = useToast();
@@ -223,6 +228,7 @@ export function ApplicationDetail({
   const place = applicationPlace(app);
   const sourceUrl = safeExternalUrl(app.sourceUrl);
   const notesDirty = notes.trim() !== app.notes.trim();
+  const notesBase = useEditBase(app, notesDirty || savingNotes);
   const stage = stageOf(app.status);
   const unsavedNotes = canWrite && (notesDirty || reviewDirty);
   useReportUnsavedEdits(unsavedNotes);
@@ -252,14 +258,18 @@ export function ApplicationDetail({
     pendingNotes.current = pending;
     keepDraftRef.current = null;
     setSavingNotes(true);
-    const result = await onSaveNotes(next.trim());
+    const result = await onSaveNotes(next.trim(), notesBase.get());
     const stillEditing = pendingNotes.current === pending;
     if (stillEditing) {
       pendingNotes.current = null;
       setSavingNotes(false);
     }
     if (result.ok) {
-      push('Notes saved.', 'good');
+      notesBase.rebase(result.application);
+      push(
+        result.resolution === 'theirs' ? 'Kept the notes saved elsewhere.' : 'Notes saved.',
+        'good',
+      );
       if (stillEditing && pending.draft === next && next.trim()) setEditingNotes(false);
     } else {
       if (stillEditing) {
@@ -296,8 +306,9 @@ export function ApplicationDetail({
     const draft = notes.trim();
     const next = draft ? `${draft}\n${line}` : line;
     const appId = app.id;
-    const result = await onSaveNotes(next);
+    const result = await onSaveNotes(next, notesBase.get());
     if (result.ok) {
+      notesBase.rebase(result.application);
       // Stepped to another role meanwhile: this role's notes are not that editor's draft.
       if (synced.current.id === appId) setNotes(next);
       push('Credential attached. Its verify link is under Links.', 'good');
@@ -636,15 +647,7 @@ export function ApplicationDetail({
         </>
       ) : null}
       {app.status === 'applied' && channelText ? <> via {channelText}</> : null}
-      {app.job?.status === 'gone' ? (
-        <span
-          className="jobs-tag ml-2 align-middle"
-          data-hue="amber"
-          title="The employer's posting is no longer listed. Your application stage is unchanged."
-        >
-          Posting closed
-        </span>
-      ) : null}
+      <PostingNoticeTag app={app} className="jobs-tag ml-2 align-middle" hue="amber" />
     </>
   );
 
@@ -655,6 +658,7 @@ export function ApplicationDetail({
     app.job &&
     (app.status === 'applied' || app.status === 'interviewing');
   const companionReady = Boolean(sourceUrl && companionCanOpenJob(companion.state, sourceUrl));
+  const withdrawal = useWithdrawByEmail(app, signedIn && canWrite, onReviewed);
 
   const detailActions = (
     <>
@@ -970,6 +974,7 @@ export function ApplicationDetail({
                     close={close}
                     onClick={() => downloadTrackerCsv([app])}
                   />
+                  {withdrawal.menuItem(close)}
                   {canWrite ? (
                     <MenuItem
                       icon={Trash2}
@@ -1048,9 +1053,9 @@ export function ApplicationDetail({
         <ApplicationLeadMetadataPanel
           app={app}
           canWrite={canWrite}
-          onPatch={async (patch) => {
+          onPatch={async (patch, base) => {
             if (onPatch) {
-              const res = await onPatch(patch);
+              const res = await onPatch(patch, base);
               if (!res.ok) {
                 push(res.error || 'Could not save lead details.', 'bad');
                 return false;
@@ -1202,6 +1207,7 @@ export function ApplicationDetail({
 
   const dialogs = (
     <>
+      {withdrawal.dialog}
       {composing ? (
         <Suspense fallback={null}>
           <TemplateComposerDialog

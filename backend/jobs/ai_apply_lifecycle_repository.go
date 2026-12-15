@@ -19,20 +19,28 @@ const aiApplyPossibleSubmitSQL = `(
     where value->>'step' = 'retry'), 0)
 )`
 
-const releaseExpiredRunsSQL = `
+// aiApplyLeaseAttemptsSQL is how many claims a run gets before a lapsed lease
+// or a browser restart fails it instead of queueing it again.
+const aiApplyLeaseAttemptsSQL = `3`
+
+// releaseExpiredRunsUpdateSQL releases running runs whose lease lapsed; the
+// per-profile release and the all-profile sweep add their own scope.
+const releaseExpiredRunsUpdateSQL = `
 update linear_job.jobtrace_ai_apply_runs r
 set status = case when ` + aiApplyPossibleSubmitSQL + `
-      then 'needs_user' when r.attempts >= 3 then 'failed' else 'queued' end,
+      then 'needs_user' when r.attempts >= ` + aiApplyLeaseAttemptsSQL + ` then 'failed' else 'queued' end,
     reason = case when ` + aiApplyPossibleSubmitSQL + `
-      then 'uncertain-submit' when r.attempts >= 3 then 'timeout' else r.reason end,
-    finished_at = case when r.attempts >= 3 and not ` + aiApplyPossibleSubmitSQL + `
+      then 'uncertain-submit' when r.attempts >= ` + aiApplyLeaseAttemptsSQL + ` then 'timeout' else r.reason end,
+    finished_at = case when r.attempts >= ` + aiApplyLeaseAttemptsSQL + ` and not ` + aiApplyPossibleSubmitSQL + `
       then now() else r.finished_at end,
-    started_at = case when r.attempts < 3 and not ` + aiApplyPossibleSubmitSQL + `
+    started_at = case when r.attempts < ` + aiApplyLeaseAttemptsSQL + ` and not ` + aiApplyPossibleSubmitSQL + `
       then null else r.started_at end,
-    queued_at = case when r.attempts < 3 and not ` + aiApplyPossibleSubmitSQL + `
+    queued_at = case when r.attempts < ` + aiApplyLeaseAttemptsSQL + ` and not ` + aiApplyPossibleSubmitSQL + `
       then now() else r.queued_at end,
     lease_expires_at = null, updated_at = now()
-where r.profile_id = $1 and r.status = 'running' and r.lease_expires_at < now()`
+where r.status = 'running' and r.lease_expires_at < now()`
+
+const releaseExpiredRunsSQL = releaseExpiredRunsUpdateSQL + ` and r.profile_id = $1`
 
 // ReleaseExpiredAIApplyRuns requeues stale work, but hands a possible submit
 // to the candidate so an uncertain employer submission is never retried blindly.
@@ -130,12 +138,39 @@ where r.profile_id = $1 and r.id = $2 and r.status = any($7::text[])
 }
 
 // SubmitRunnerAIApplyRun updates the application and its leased run together
-// and, when this submit claimed the saved application, spends the credit the
-// run reserved in the same transaction: a committed submit is paid exactly
-// once, and a failed charge cannot leave the employer holding a free
-// application. A canceled or expired run cannot mark an application applied.
+// and spends the credit the run reserved in the same transaction (the rule is
+// aiApplySentDuringRunTx's): a committed submit is paid exactly once, and a
+// failed charge cannot leave the employer holding a free application. A
+// canceled or expired run cannot mark an application applied.
 // The returned run's CreditCharged reports whether the credit was spent.
 func (r *Repository) SubmitRunnerAIApplyRun(ctx context.Context, profileID, id, runnerID, confirmation string) (*AIApplyRun, bool, error) {
+	return r.submitRunnerAIApplyRun(ctx, profileID, id, runnerID, confirmation, submitLiveRunSQL)
+}
+
+// SubmitLateRunnerAIApplyRun records a submission the run's own runner
+// reports after its lease lapsed, as long as nobody else took the run over and
+// the candidate has not settled it: it is still running, was released to the
+// queue or to needs_user/uncertain-submit, or timed out. The charge is the
+// same once-per-run charge as SubmitRunnerAIApplyRun, and the application's
+// other open runs are canceled as they are on any submit.
+func (r *Repository) SubmitLateRunnerAIApplyRun(ctx context.Context, profileID, id, runnerID, confirmation string) (*AIApplyRun, bool, error) {
+	return r.submitRunnerAIApplyRun(ctx, profileID, id, runnerID, confirmation, submitLateRunSQL)
+}
+
+const submitLiveRunSQL = `
+select application_id::text, created_at from linear_job.jobtrace_ai_apply_runs
+where id = $1 and profile_id = $2 and status = 'running'
+  and runner_id = $3 and lease_expires_at > now()
+for update`
+
+const submitLateRunSQL = `
+select application_id::text, created_at from linear_job.jobtrace_ai_apply_runs
+where id = $1 and profile_id = $2 and channel = 'browser' and runner_id = $3 and runner_id <> ''
+  and ((status = 'running' and lease_expires_at <= now()) or status = 'queued'
+    or (status = 'needs_user' and reason = 'uncertain-submit') or (status = 'failed' and reason = 'timeout'))
+for update`
+
+func (r *Repository) submitRunnerAIApplyRun(ctx context.Context, profileID, id, runnerID, confirmation, lockSQL string) (*AIApplyRun, bool, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return nil, false, err
@@ -150,14 +185,15 @@ func (r *Repository) SubmitRunnerAIApplyRun(ctx context.Context, profileID, id, 
 	}
 	defer tx.Rollback(ctx)
 	var applicationID string
-	err = tx.QueryRow(ctx, `
-select application_id::text from linear_job.jobtrace_ai_apply_runs
-where id = $1 and profile_id = $2 and status = 'running'
-  and runner_id = $3 and lease_expires_at > now()
-for update`, rid, pid, clampLen(runnerID, 100)).Scan(&applicationID)
+	var runCreatedAt time.Time
+	err = tx.QueryRow(ctx, lockSQL, rid, pid, clampLen(runnerID, 100)).Scan(&applicationID, &runCreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, false, nil
 	}
+	if err != nil {
+		return nil, false, err
+	}
+	sentDuringRun, err := aiApplySentDuringRunTx(ctx, tx, pid, applicationID, runCreatedAt)
 	if err != nil {
 		return nil, false, err
 	}
@@ -171,7 +207,7 @@ where id = $1::uuid and profile_id = $2 and status = 'saved'`, applicationID, pi
 	}
 	claimed := tag.RowsAffected() == 1
 	charged := false
-	if claimed {
+	if claimed || sentDuringRun {
 		if charged, err = chargeAIApplyCreditTx(ctx, tx, pid, rid); err != nil {
 			return nil, false, err
 		}
@@ -179,14 +215,25 @@ where id = $1::uuid and profile_id = $2 and status = 'saved'`, applicationID, pi
 	tag, err = tx.Exec(ctx, `
 update linear_job.jobtrace_ai_apply_runs
 set status = 'submitted', reason = '', confirmation = $3,
-    credit_charged = credit_charged or $4,
+    credit_charged = credit_charged or $4, hold_reason = '', hold_until = null,
     lease_expires_at = null, finished_at = now(), updated_at = now()
-where id = $1 and profile_id = $2 and status = 'running'`, rid, pid, clampLen(confirmation, 500), charged)
+where id = $1 and profile_id = $2`, rid, pid, clampLen(confirmation, 500), charged)
 	if err != nil {
 		return nil, false, err
 	}
 	if tag.RowsAffected() != 1 {
 		return nil, false, fmt.Errorf("AI Apply submission lost its locked run")
+	}
+	// A late submit can land after a newer run for the application was
+	// queued; that one must not submit again or keep holding a credit. A run
+	// that may itself have submitted stays for its own outcome and charge.
+	if _, err := tx.Exec(ctx, `
+update linear_job.jobtrace_ai_apply_runs r
+set status = 'canceled', reason = 'application already submitted',
+    lease_expires_at = null, finished_at = now(), updated_at = now()
+where r.profile_id = $1 and r.application_id = $2::uuid and r.id <> $3
+  and r.status in ('queued', 'running', 'needs_user') and not `+aiApplyPossibleSubmitSQL, pid, applicationID, rid); err != nil {
+		return nil, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err
@@ -242,6 +289,24 @@ values ($1, -1, 'ai_apply', $2::uuid::text)`, pid, rid); err != nil {
 	return true, nil
 }
 
+// aiApplySentDuringRunTx reports whether the application is still saved or
+// was recorded as sent no earlier than the run was created. The charge rule
+// for a run that submitted, or may have: it spends its one credit (the ledger
+// is keyed by run) whatever stage the candidate or the extension's tracker
+// moved the application to meanwhile, unless the application already carried
+// an applied date from before this run existed.
+func aiApplySentDuringRunTx(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, applicationID string, runCreatedAt time.Time) (bool, error) {
+	var during bool
+	err := tx.QueryRow(ctx, `
+select status = 'saved' or applied_at is null or applied_at >= $3
+from linear_job.jobtrace_applications where id = $1::uuid and profile_id = $2
+for update`, applicationID, pid, runCreatedAt).Scan(&during)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+	return during, err
+}
+
 // aiApplySentApplicationStatuses are the application stages that already say
 // the application went out: the extension or the candidate recorded the send
 // (or what followed it) while the run waited.
@@ -253,8 +318,8 @@ var aiApplySentApplicationStatuses = map[string]bool{
 // transaction, so cancellation cannot win between the run and application.
 // A saved application becomes applied by AI; one already recorded as sent
 // keeps its stage and method, and the run simply finishes as submitted.
-// When the run may have pressed Submit and this claims the saved
-// application, it spends the run's credit as SubmitRunnerAIApplyRun does.
+// When the run may have pressed Submit it spends the run's credit under
+// aiApplySentDuringRunTx's rule, as SubmitRunnerAIApplyRun does.
 func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id string) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -271,12 +336,13 @@ func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id strin
 	defer tx.Rollback(ctx)
 	var applicationID string
 	var possibleSubmit bool
+	var runCreatedAt time.Time
 	err = tx.QueryRow(ctx, `
-select r.application_id::text, `+aiApplyPossibleSubmitSQL+` from linear_job.jobtrace_ai_apply_runs r
+select r.application_id::text, `+aiApplyPossibleSubmitSQL+`, r.created_at from linear_job.jobtrace_ai_apply_runs r
 where r.id = $1 and r.profile_id = $2
   and (r.status = 'needs_user' or (r.status in ('failed', 'canceled')
     and (r.reason = 'uncertain-submit' or `+aiApplyPossibleSubmitSQL+`)))
-for update`, rid, pid).Scan(&applicationID, &possibleSubmit)
+for update`, rid, pid).Scan(&applicationID, &possibleSubmit, &runCreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -294,6 +360,10 @@ for update`, applicationID, pid).Scan(&applicationStatus)
 	if err != nil {
 		return nil, err
 	}
+	sentDuringRun, err := aiApplySentDuringRunTx(ctx, tx, pid, applicationID, runCreatedAt)
+	if err != nil {
+		return nil, err
+	}
 	charged := false
 	switch {
 	case applicationStatus == "saved":
@@ -304,16 +374,16 @@ set status = 'applied', apply_method = 'ai',
 where id = $1::uuid and profile_id = $2`, applicationID, pid); err != nil {
 			return nil, err
 		}
-		if possibleSubmit {
-			if charged, err = chargeAIApplyCreditTx(ctx, tx, pid, rid); err != nil {
-				return nil, err
-			}
-		}
 	case aiApplySentApplicationStatuses[applicationStatus]:
 		// Already recorded as sent: finishing the run must not rewrite its stage.
 	default:
 		// Withdrawn or awaiting review: the candidate settles it on the application.
 		return nil, nil
+	}
+	if possibleSubmit && sentDuringRun {
+		if charged, err = chargeAIApplyCreditTx(ctx, tx, pid, rid); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `
 update linear_job.jobtrace_ai_apply_runs
@@ -391,9 +461,10 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	defer func() { _ = tx.Rollback(ctx) }()
 	var applicationID string
 	var status, channel string
-	err = tx.QueryRow(ctx, `select application_id::text, status, channel
+	var holdsCredit bool
+	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`
 from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid).
-		Scan(&applicationID, &status, &channel)
+		Scan(&applicationID, &status, &channel, &holdsCredit)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -421,14 +492,16 @@ where id=$1::uuid and profile_id=$2 for no key update`, applicationID, pid).Scan
 	}
 	var otherPossibleSubmit bool
 	if err := tx.QueryRow(ctx, `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
-where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyPossibleSubmitSQL+`)`,
+where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUnsettledSubmitSQL+`)`,
 		pid, appID, rid).Scan(&otherPossibleSubmit); err != nil {
 		return nil, err
 	}
 	if otherPossibleSubmit && !confirmedNotSubmitted {
 		return nil, errAIApplyPossibleSubmit
 	}
-	if status != aiRunNeedsUser {
+	// A waiting run still holding its credit keeps it; any other run needs a
+	// free one (an expired needs_user run released its own).
+	if !holdsCredit {
 		if _, err := tx.Exec(ctx, `insert into linear_job.jobtrace_apply_credits (profile_id, balance)
 values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
 			return nil, err
@@ -439,7 +512,7 @@ where profile_id=$1 for update`, pid).Scan(&balance); err != nil {
 			return nil, err
 		}
 		if err := tx.QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_ai_apply_runs
-where profile_id=$1 and status in ('queued', 'running', 'needs_user')`, pid).Scan(&active); err != nil {
+where profile_id=$1 and `+aiApplyHoldsCreditSQL, pid).Scan(&active); err != nil {
 			return nil, err
 		}
 		if balance <= active {
@@ -490,7 +563,7 @@ func (r *Repository) RecentInboundApplyMail(ctx context.Context, profileID strin
 	// Uses idx_jobtrace_email_messages_profile_received_id (profile_id, received_at DESC, id DESC)
 	// directly instead of scanning all threads for the profile.
 	rows, err := r.db.Pool().Query(ctx, `
-select m.from_address, m.subject, m.body_text, m.body_html, m.received_at
+select m.from_address, m.subject, m.body_text, m.body_html, m.received_at, m.sender_verified
 from linear_job.jobtrace_email_messages m
 where m.profile_id = $1
   and m.received_at >= $2
@@ -504,7 +577,7 @@ limit $3`, pid, since, limit)
 	out := []inboundApplyMail{}
 	for rows.Next() {
 		var m inboundApplyMail
-		if err := rows.Scan(&m.From, &m.Subject, &m.BodyText, &m.BodyHTML, &m.ReceivedAt); err != nil {
+		if err := rows.Scan(&m.From, &m.Subject, &m.BodyText, &m.BodyHTML, &m.ReceivedAt, &m.SenderVerified); err != nil {
 			return nil, err
 		}
 		out = append(out, m)

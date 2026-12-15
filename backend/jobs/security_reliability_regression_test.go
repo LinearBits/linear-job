@@ -798,9 +798,10 @@ func TestF098ExtractVerificationForRunCorrelatesDomainAndBlocksHijack(t *testing
 	}
 	// Legitimate Workday email matches ATS mail domain.
 	legit := inboundApplyMail{
-		From:     "Workday <noreply@myworkday.com>",
-		Subject:  "Your verification code",
-		BodyText: "Use 482913 or https://nvidia.wd5.myworkdayjobs.com/verify?token=ok",
+		From:           "Workday <noreply@myworkday.com>",
+		Subject:        "Your verification code",
+		BodyText:       "Use 482913 or https://nvidia.wd5.myworkdayjobs.com/verify?token=ok",
+		SenderVerified: true,
 	}
 	code, link := extractVerificationForRun(legit, workdayRun)
 	if code != "482913" || link != "https://nvidia.wd5.myworkdayjobs.com/verify?token=ok" {
@@ -819,9 +820,10 @@ func TestF098ExtractVerificationForRunCorrelatesDomainAndBlocksHijack(t *testing
 
 	// Email from allowed domain containing a phishing link to an unrelated domain strips the link.
 	mixedLink := inboundApplyMail{
-		From:     "noreply@myworkday.com",
-		Subject:  "Confirm your account",
-		BodyText: "Click https://evil-phish.example/verify?token=pwn",
+		From:           "noreply@myworkday.com",
+		Subject:        "Confirm your account",
+		BodyText:       "Click https://evil-phish.example/verify?token=pwn",
+		SenderVerified: true,
 	}
 	if _, ml := extractVerificationForRun(mixedLink, workdayRun); ml != "" {
 		t.Fatalf("unrelated link must not be returned, got %q", ml)

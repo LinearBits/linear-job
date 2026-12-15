@@ -43,6 +43,8 @@ import type {
   JobSummary,
   MatchMap,
 } from '@jobs/shell/jobs/data/jobsApi';
+import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
+import { jobIsClosed } from './jobAvailability';
 import { SkillHoverProvider, SkillHoverZone } from '@jobs/shell/jobs/detail';
 import { JobCompareDialog } from './JobCompareDialog';
 import { JobComparisonTray } from './JobComparisonTray';
@@ -82,6 +84,7 @@ import { displayMatchScore } from './matchExplain';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
 import type { RoleCounts } from './useJobsCatalog';
+import { clearedEligibility } from './boardEligibilityState';
 import {
   countActiveFilters,
   EMPTY_JOBS_FILTER,
@@ -364,6 +367,8 @@ export function JobsBoard({
   error,
   matches,
   hasActiveResume,
+  eligibility = null,
+  matchCoverage = null,
   matchPending = false,
   matchSelectionResolved,
   applicationsByJob,
@@ -413,6 +418,8 @@ export function JobsBoard({
   error: string | null;
   matches: MatchMap;
   hasActiveResume: boolean;
+  eligibility?: BoardEligibility | null;
+  matchCoverage?: MatchCoverage | null;
   /** Résumé fit for the page is still being scored. */
   matchPending?: boolean;
   /** True once résumé selection has settled; until then `hasActiveResume` is
@@ -452,7 +459,7 @@ export function JobsBoard({
   aiQueuedAppIds?: ReadonlySet<string> | undefined;
   aiApplyingJobId?: string | null;
 }) {
-  const activeCount = countActiveFilters(filter);
+  const activeCount = countActiveFilters(filter, eligibility);
   const filtered = activeCount > 0;
   // Only surface the resume-fit filter once scores actually exist, so it never
   // presents a control that would filter to nothing (guests / mid-load).
@@ -578,8 +585,8 @@ export function JobsBoard({
 
   const clearAllFilters = useCallback(() => {
     nearby.clear();
-    onFilter(EMPTY_JOBS_FILTER);
-  }, [nearby, onFilter]);
+    onFilter({ ...EMPTY_JOBS_FILTER, ...clearedEligibility(eligibility) });
+  }, [eligibility, nearby, onFilter]);
 
   // The saved-search form lives on Browse; from Insights, switch first and open
   // it once the panel (and its listener) has mounted.
@@ -906,6 +913,8 @@ export function JobsBoard({
               loading={loading}
               showMatchFloor={matchScoringActive}
               hasActiveResume={hasActiveResume}
+              eligibility={eligibility}
+              matchCoverage={matchCoverage}
               activeCount={activeCount}
               density={density}
               splitPreview={splitPreview}
@@ -926,6 +935,7 @@ export function JobsBoard({
           {surface === 'jobs' && (
             <ActiveFilterChips
               filter={filter}
+              eligibility={eligibility}
               onFilter={onFilter}
               onClearAll={clearAllFilters}
               onReturnFocus={() => searchRef.current?.focus()}
@@ -995,6 +1005,7 @@ export function JobsBoard({
                   >
                     <FilterColumn
                       filter={filter}
+                      eligibility={eligibility}
                       sources={facetSources}
                       departments={departments}
                       departmentCounts={departmentFacetCounts}
@@ -1069,6 +1080,7 @@ export function JobsBoard({
             ) : jobs.length === 0 ? (
               <JobSearchEmptyResults
                 filter={filter}
+                eligibility={eligibility}
                 activeCount={activeCount}
                 activeTotal={stats?.activeTotal ?? 0}
                 nearby={{ active: nearMeActive, label: nearby.label, clear: nearby.clear }}
@@ -1325,7 +1337,7 @@ export function JobsBoard({
                         return (
                           <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
                             {onAIApply &&
-                              previewJob.status !== 'gone' &&
+                              !jobIsClosed(previewJob.status) &&
                               app?.status !== 'applied' &&
                               previewJob.applicationChannel !== 'internal' && (
                                 <button

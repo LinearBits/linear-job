@@ -267,4 +267,35 @@ describe('PipelineTable', () => {
     expect(onToggleSelect).toHaveBeenCalledWith('app-1');
     expect(onOpen).not.toHaveBeenCalled();
   });
+
+  it('marks rows whose posting closed or can no longer be confirmed', () => {
+    const job = (status: 'active' | 'gone' | 'unverified') =>
+      ({ title: `${status} role`, companyName: 'Acme', status }) as Application['job'];
+    render(
+      <MemoryRouter>
+        <PipelineTable
+          applications={[
+            makeApp({ id: 'a', job: job('gone') }),
+            makeApp({ id: 'b', job: job('unverified') }),
+            makeApp({ id: 'c', job: job('active') }),
+          ]}
+          selectedId={null}
+          selectedIds={new Set()}
+          canMove
+          onToggleSelect={vi.fn()}
+          onToggleAll={vi.fn()}
+          onOpen={vi.fn()}
+          onMoveToStage={vi.fn()}
+          onMoveStatus={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    const rowOf = (title: string) =>
+      screen.getByRole('checkbox', { name: `Select ${title} at Acme` }).closest('tr')!;
+    expect(within(rowOf('gone role')).getByText('Posting closed')).toBeTruthy();
+    expect(within(rowOf('unverified role')).getByText('Unverified posting')).toBeTruthy();
+    expect(
+      within(rowOf('active role')).queryByText(/Posting closed|Unverified posting/),
+    ).toBeNull();
+  });
 });

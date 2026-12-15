@@ -1,6 +1,7 @@
 import { quotedCsvCell as csvCell } from '@linearbits/shared/csv';
 import { aiProviderLabel } from '@/lib/integrations/aiProviderLabels';
 import { sourceLabel } from '@jobs/shell/jobs/data/jobLabels';
+import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
   canceledReason,
   needsUserReason,
@@ -9,6 +10,16 @@ import {
   type AIApplyRunStatus,
   type SiteAccount,
 } from './aiApplyApi';
+
+/** Where an answer saved from a run's unknown question is filed in the library. */
+export const ANSWER_CATEGORIES: { id: AnswerCategory; label: string }[] = [
+  { id: 'general', label: 'General' },
+  { id: 'work_auth', label: 'Work authorization' },
+  { id: 'compensation', label: 'Compensation' },
+  { id: 'relocation', label: 'Relocation' },
+  { id: 'motivation', label: 'Motivation' },
+  { id: 'eeo', label: 'EEO' },
+];
 
 export const STATUS_COPY: Record<AIApplyRunStatus, { label: string; tone: string }> = {
   queued: { label: 'Queued', tone: 'bg-[var(--jobs-muted-fill)] text-ink2' },
@@ -187,6 +198,20 @@ export interface BlockerGuidance {
   actionHint: string;
 }
 
+/** What stopped a run, in a few words, with a rough fix time. */
+export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
+  const question = extractUnknownFieldQuestion(run.reason);
+  if (question) return { label: 'Custom screening question', fix: '~30 sec' };
+  if (run.reason === 'review-before-submit') {
+    return { label: 'Answers waiting for your approval', fix: '~1 min' };
+  }
+  if (isAccountBlocker(run.reason)) return { label: 'Employer site credentials', fix: '~1 min' };
+  if (run.reason === 'verification') return { label: 'Email verification code', fix: '~30 sec' };
+  if (run.reason === 'captcha') return { label: 'Human verification / CAPTCHA', fix: '~1 min' };
+  if (needsReviewBeforeRetry(run)) return { label: 'Submission state review', fix: '~2 min' };
+  return { label: 'Portal timeout / selector drift', fix: '~2 min' };
+}
+
 export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
   const reason = run.reason ?? '';
   if (extractUnknownFieldQuestion(reason)) {
@@ -197,6 +222,12 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
     };
   }
   switch (reason) {
+    case 'review-before-submit':
+      return {
+        title: 'Approve the answers AI Apply wrote',
+        actionHint:
+          'AI Apply stopped before Submit. Check the answers below, edit any, and approve them to send the application.',
+      };
     case 'captcha':
       return {
         title: 'Human verification (CAPTCHA) required',

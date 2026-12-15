@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BookmarkPlus, Mail, MonitorSmartphone } from 'lucide-react';
+import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { getApplicantProfile, type ApplicantProfile } from '../auto-apply/autoApplyApi';
+import { buildAutofillBookmarklet, hasAutofillData } from '../resume-lab/autofillBookmarklet';
+import { unsupportedBrowserName, type CompanionBrowser } from './browserSupport';
+
+const LINK = 'font-semibold text-accent hover:underline';
+
+/**
+ * What a browser that cannot run the Job Companion (Firefox, Safari, phones)
+ * gets instead of a store link that dead-ends: the autofill bookmarklet on a
+ * computer, and Email Apply everywhere.
+ */
+export function CompanionBrowserFallback({
+  browser,
+}: {
+  browser: Exclude<CompanionBrowser, 'supported'>;
+}) {
+  const signedIn = useSignedIn();
+  const desktop = browser !== 'mobile';
+  const [profile, setProfile] = useState<ApplicantProfile | null>(null);
+
+  useEffect(() => {
+    if (!signedIn || !desktop) return;
+    let live = true;
+    void getApplicantProfile()
+      .then((loaded) => {
+        if (live) setProfile(loaded);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [desktop, signedIn]);
+
+  return (
+    <div
+      className="mt-3 rounded-theme border border-edge bg-panel2/50 p-3"
+      role="note"
+      aria-label="Apply without the Companion"
+    >
+      <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
+        <MonitorSmartphone className="h-3.5 w-3.5 text-ink3" aria-hidden />
+        Job Companion needs desktop Chrome
+      </p>
+      <p className="mt-1 text-[length:var(--fs-2xs)] text-ink3">
+        It is an extension for Chrome, Edge, Brave and Arc on a computer, so it can’t run in{' '}
+        {unsupportedBrowserName(browser)}. You can still apply from here:
+      </p>
+      <ul className="mt-2 flex flex-col gap-2 text-[length:var(--fs-2xs)] text-ink2">
+        {desktop && (
+          <li className="flex flex-wrap items-center gap-2">
+            {profile && hasAutofillData(profile) ? (
+              <a
+                // React 19 swaps a javascript: href for one that only throws; set it on the element.
+                ref={(el) => el?.setAttribute('href', buildAutofillBookmarklet(profile))}
+                onClick={(event) => event.preventDefault()}
+                title="Drag this to your bookmarks bar, then click it on the employer's apply page to fill known fields from your Vault. It never submits anything for you."
+                className="flex h-8 cursor-grab items-center gap-1.5 rounded-theme border border-dashed border-edge px-2.5 font-medium text-ink"
+              >
+                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden />
+                Autofill bookmarklet
+              </a>
+            ) : (
+              <BookmarkPlus className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            )}
+            <span>
+              {profile && hasAutofillData(profile) ? (
+                'Drag it to your bookmarks bar, then click it on an employer’s apply page to fill in your details.'
+              ) : (
+                <>
+                  <Link to={JOBS_PATHS.applyProfile} className={LINK}>
+                    Fill in your profile
+                  </Link>{' '}
+                  to get an autofill bookmarklet that fills in employer forms.
+                </>
+              )}
+            </span>
+          </li>
+        )}
+        <li className="flex flex-wrap items-center gap-2">
+          <Mail className="h-3.5 w-3.5 text-ink3" aria-hidden />
+          <span>
+            <strong className="font-semibold text-ink">Email Apply:</strong> open a role and choose
+            Apply by email to send your application from your apply inbox.{' '}
+            <Link to={JOBS_PATHS.search} className={LINK}>
+              Find roles
+            </Link>
+          </span>
+        </li>
+      </ul>
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -117,6 +118,10 @@ func (r *Repository) enrichExtensionJobFields(ctx context.Context, pid pgtype.UU
 		skills = []string{}
 	}
 	sponsorship, sponsorshipDetails := ingest.ExtractSponsorshipDetails(title, description, nil)
+	restrictions := policyrules.RequirementCodes(title + "\n" + description)
+	if restrictions == nil {
+		restrictions = []string{}
+	}
 	var postedAt *time.Time
 	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
 		if parsed, e := time.Parse(layout, meta.DatePosted); e == nil && !parsed.After(time.Now()) {
@@ -132,8 +137,9 @@ func (r *Repository) enrichExtensionJobFields(ctx context.Context, pid pgtype.UU
  sponsorship_details=case when sponsorship_details='' then $6 else sponsorship_details end,
  posted_at=coalesce(posted_at,$7),
  skills=(select coalesce(array_agg(distinct skill order by skill),'{}'::text[]) from unnest(skills || $9::text[]) as skill where trim(skill)<>''),
- remote=remote or (work_mode='' and $2='remote')
- where id=$1 and owner_profile_id=$8`, jobID, workMode, employmentType, seniority, sponsorship, sponsorshipDetails, postedAt, pid, skills)
+ remote=remote or (work_mode='' and $2='remote'),
+ work_restrictions=case when cardinality(work_restrictions)=0 then $10::text[] else work_restrictions end
+ where id=$1 and owner_profile_id=$8`, jobID, workMode, employmentType, seniority, sponsorship, sponsorshipDetails, postedAt, pid, skills, restrictions)
 	if err != nil {
 		return err
 	}

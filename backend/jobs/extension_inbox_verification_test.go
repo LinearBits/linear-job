@@ -76,7 +76,7 @@ func TestInboxSummaryVerifiesSenderAgainstRecentApplications(t *testing.T) {
 	}{
 		{
 			name:     "allowed sender with https link",
-			mail:     inboundApplyMail{From: "Greenhouse <no-reply@us.greenhouse-mail.io>", Subject: "Verify your email", BodyText: "Your code is 482913. Or open https://boards.greenhouse.io/verify?token=ok", ReceivedAt: now},
+			mail:     inboundApplyMail{From: "Greenhouse <no-reply@us.greenhouse-mail.io>", Subject: "Verify your email", BodyText: "Your code is 482913. Or open https://boards.greenhouse.io/verify?token=ok", ReceivedAt: now, SenderVerified: true},
 			code:     "482913",
 			link:     "https://boards.greenhouse.io/verify?token=ok",
 			verified: true,
@@ -95,21 +95,27 @@ func TestInboxSummaryVerifiesSenderAgainstRecentApplications(t *testing.T) {
 		},
 		{
 			name:     "http link from allowed sender",
-			mail:     inboundApplyMail{From: "no-reply@greenhouse.io", Subject: "Confirm your account", BodyText: "Code 556677. http://boards.greenhouse.io/verify?token=plain", ReceivedAt: now},
+			mail:     inboundApplyMail{From: "no-reply@greenhouse.io", Subject: "Confirm your account", BodyText: "Code 556677. http://boards.greenhouse.io/verify?token=plain", ReceivedAt: now, SenderVerified: true},
 			code:     "556677",
 			link:     "",
 			verified: true,
 		},
 		{
 			name:     "allowed sender linking elsewhere",
-			mail:     inboundApplyMail{From: "no-reply@greenhouse.io", Subject: "Confirm your account", BodyText: "Code 778899. https://evil.example/verify?token=pwn", ReceivedAt: now},
+			mail:     inboundApplyMail{From: "no-reply@greenhouse.io", Subject: "Confirm your account", BodyText: "Code 778899. https://evil.example/verify?token=pwn", ReceivedAt: now, SenderVerified: true},
 			code:     "778899",
 			link:     "",
 			verified: true,
 		},
 		{
+			name:     "allowed sender the mail server did not authenticate",
+			mail:     inboundApplyMail{From: "no-reply@greenhouse.io", Subject: "Confirm your account", BodyText: "Code 778899. https://boards.greenhouse.io/verify?token=spoof", ReceivedAt: now},
+			code:     "778899",
+			verified: false,
+		},
+		{
 			name:     "unknown sender with a code",
-			mail:     inboundApplyMail{From: "security@unknown-sender.example", Subject: "Your verification code", BodyText: "Use 908172 to sign in at https://unknown-sender.example/verify?token=x", ReceivedAt: now},
+			mail:     inboundApplyMail{From: "security@unknown-sender.example", Subject: "Your verification code", BodyText: "Use 908172 to sign in at https://unknown-sender.example/verify?token=x", ReceivedAt: now, SenderVerified: true},
 			code:     "908172",
 			verified: false,
 		},
@@ -136,7 +142,7 @@ func TestInboxSummaryPrefersVerifiedSenderAndUsesRuns(t *testing.T) {
 	now := time.Now().UTC()
 	store := greenhouseInboxStore(
 		inboundApplyMail{From: "noreply@phish.example", Subject: "Your verification code", BodyText: "Code 000111", ReceivedAt: now},
-		inboundApplyMail{From: "Workday <noreply@myworkday.com>", Subject: "Verify your account", BodyText: "Code 246810 https://acme.wd5.myworkdayjobs.com/verify?token=ok", ReceivedAt: now.Add(-time.Minute)},
+		inboundApplyMail{From: "Workday <noreply@myworkday.com>", Subject: "Verify your account", BodyText: "Code 246810 https://acme.wd5.myworkdayjobs.com/verify?token=ok", ReceivedAt: now.Add(-time.Minute), SenderVerified: true},
 	)
 	store.runs = []AIApplyRun{{ApplyURL: "https://acme.wd5.myworkdayjobs.com/External/job/1", SiteKey: "workday:acme.wd5.myworkdayjobs.com", ATSProvider: "workday"}}
 	got := inboxSummary(t, store)
@@ -175,7 +181,7 @@ func TestVerificationDomainsSkipConsumerMailboxes(t *testing.T) {
 		t.Fatalf("allowed = %v", allowed)
 	}
 	code, link, verified := extractInboxVerification(inboundApplyMail{
-		From: "attacker@yahoo.com", Subject: "Verification code", BodyText: "Code 135790 https://login.yahoo.com/verify?token=x",
+		From: "attacker@yahoo.com", Subject: "Verification code", BodyText: "Code 135790 https://login.yahoo.com/verify?token=x", SenderVerified: true,
 	}, allowed)
 	if verified || link != "" || code != "135790" {
 		t.Fatalf("consumer mailbox sender: code=%q link=%q verified=%v", code, link, verified)
@@ -195,7 +201,7 @@ func TestInboxVerificationLinkMustShareSenderDomainOrATS(t *testing.T) {
 		{"noreply@myworkday.com", "Verify https://jobs.lever.co/verify?token=3", ""},
 		{"talent@acme.com", "Verify https://careers.acme.com/verify?token=4", "https://careers.acme.com/verify?token=4"},
 	} {
-		_, link, verified := extractInboxVerification(inboundApplyMail{From: tc.from, Subject: "Confirm your email", BodyText: tc.body}, allowed)
+		_, link, verified := extractInboxVerification(inboundApplyMail{From: tc.from, Subject: "Confirm your email", BodyText: tc.body, SenderVerified: true}, allowed)
 		if !verified || link != tc.link {
 			t.Errorf("%s / %s: link=%q verified=%v, want %q", tc.from, tc.body, link, verified, tc.link)
 		}

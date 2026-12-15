@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -31,9 +31,10 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import {
   actOnFollowUp,
-  getNetworkOverview,
   quickContactOutreach,
   type NetworkContactOverview,
+  type NetworkFilter,
+  type NetworkOverviewPage,
 } from '@jobs/shell/jobs/data/featuresApi';
 import {
   listAllApplicationsStrict,
@@ -55,6 +56,8 @@ import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { PipelineDialog } from '../PipelineDialog';
 import { AddContactSheet } from './NetworkAddContactSheet';
 import { FIELD, LEAD_STATUS_OPTIONS, RELATIONSHIP_LABELS } from './networkCrmOptions';
+import { NetworkPager } from './NetworkPager';
+import { useNetworkContacts } from './useNetworkContacts';
 
 const EMPLOYER_SUFFIX =
   /[\s,]+(inc|llc|ltd|limited|corp|corporation|co|company|gmbh|plc|sa|ag)\.?$/;
@@ -83,15 +86,16 @@ export interface AppliedCompany {
 /**
  * Companies with an open application, with how many contacts you have there.
  * Companies with nobody to ask come first: they are where a referral is missing.
+ * `contactCompanies` counts every contact, loaded or not, by company name.
  */
 export function appliedCompanies(
   applications: readonly Application[],
-  contacts: readonly NetworkContactOverview[],
+  contactCompanies: NetworkOverviewPage['companies'],
 ): AppliedCompany[] {
   const contactCount = new Map<string, number>();
-  for (const contact of contacts) {
-    const key = companyKey(contact.companyName);
-    if (key) contactCount.set(key, (contactCount.get(key) ?? 0) + 1);
+  for (const company of contactCompanies) {
+    const key = companyKey(company.name);
+    if (key) contactCount.set(key, (contactCount.get(key) ?? 0) + company.contacts);
   }
   const byKey = new Map<string, AppliedCompany>();
   for (const app of applications) {
@@ -527,52 +531,29 @@ function CompaniesRail({
   );
 }
 
-export function NetworkCrmPage() {
+/** `pageSize`: contacts per page (smaller in tests). */
+export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } = {}) {
   const signedIn = useSignedIn();
   const { loading: authLoading } = useAuth();
   const { push } = useToast();
 
-  const [contacts, setContacts] = useState<NetworkContactOverview[] | null>(null);
   const [applications, setApplications] = useState<Application[] | null>(null);
-  const [warmCount, setWarmCount] = useState(0);
-  const [needsCount, setNeedsCount] = useState(0);
-  const [filterMode, setFilterMode] = useState<'all' | 'warm' | 'needs_outreach'>('all');
+  const [filterMode, setFilterMode] = useState<NetworkFilter>('all');
   const [search, setSearch] = useState('');
   /** The company "Add contact" starts with; null while the sheet is closed. */
   const [adding, setAdding] = useState<string | null>(null);
   const [outreachTarget, setOutreachTarget] = useState<NetworkContactOverview | null>(null);
 
-  const [contactsFailed, setContactsFailed] = useState(false);
   const [applicationsFailed, setApplicationsFailed] = useState(false);
   const [applicationsAttempt, setApplicationsAttempt] = useState(0);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  const reload = useCallback(() => {
-    void getNetworkOverview()
-      .then((res) => {
-        if (!mounted.current) return;
-        setContacts(res.contacts ?? []);
-        setContactsFailed(false);
-        setWarmCount(res.warmReferralCount ?? 0);
-        setNeedsCount(res.needsOutreachCount ?? 0);
-      })
-      .catch(() => {
-        if (!mounted.current) return;
-        // A failed first read says so; a failed refresh keeps the list shown.
-        setContactsFailed(true);
-        push('Your network did not load. Try again in a moment.', 'bad');
-      });
-  }, [push]);
-
-  useEffect(() => {
-    if (signedIn) reload();
-  }, [signedIn, reload]);
+  const network = useNetworkContacts(
+    signedIn,
+    filterMode,
+    search,
+    () => push('Your network did not load. Try again in a moment.', 'bad'),
+    pageSize,
+  );
+  const { contacts, summary, reload } = network;
 
   // Every application, not the first page, so no company you applied to is missed.
   useEffect(() => {
@@ -589,20 +570,9 @@ export function NetworkCrmPage() {
     };
   }, [signedIn, applicationsAttempt]);
 
-  const filtered = useMemo(() => {
-    if (!contacts) return [];
-    const q = search.trim().toLowerCase();
-    return contacts.filter((c) => {
-      if (filterMode === 'warm' && c.matchingApplications.length === 0) return false;
-      if (filterMode === 'needs_outreach' && !c.needsOutreach) return false;
-      if (!q) return true;
-      return `${c.fullName} ${c.companyName} ${c.role} ${c.email}`.toLowerCase().includes(q);
-    });
-  }, [contacts, filterMode, search]);
-
   const companies = useMemo(
-    () => (applications && contacts ? appliedCompanies(applications, contacts) : null),
-    [applications, contacts],
+    () => (applications && summary ? appliedCompanies(applications, summary.companies) : null),
+    [applications, summary],
   );
 
   if (authLoading) return <JobsPageFallback label="Loading network…" />;
@@ -629,9 +599,14 @@ export function NetworkCrmPage() {
   // The counts are the filters: one row, no second set of chips repeating them.
   const stats: JobsStat[] = (
     [
-      { id: 'all', label: 'All', value: contacts?.length ?? 0, hue: 'sky' },
-      { id: 'warm', label: 'Warm matches', value: warmCount, hue: 'emerald' },
-      { id: 'needs_outreach', label: 'Needs outreach', value: needsCount, hue: 'amber' },
+      { id: 'all', label: 'All', value: summary?.contactCount ?? 0, hue: 'sky' },
+      { id: 'warm', label: 'Warm matches', value: summary?.warmReferralCount ?? 0, hue: 'emerald' },
+      {
+        id: 'needs_outreach',
+        label: 'Needs outreach',
+        value: summary?.needsOutreachCount ?? 0,
+        hue: 'amber',
+      },
     ] as const
   ).map((item) => ({
     ...item,
@@ -670,9 +645,9 @@ export function NetworkCrmPage() {
               className="flex min-w-0 flex-1 items-center gap-1.5 text-[13px] font-semibold text-ink"
             >
               Contacts
-              {contacts ? (
+              {summary ? (
                 <span className="font-normal tabular-nums text-ink3">
-                  {narrowed ? `${filtered.length} of ${contacts.length}` : contacts.length}
+                  {narrowed ? `${summary.total} of ${summary.contactCount}` : summary.contactCount}
                 </span>
               ) : null}
             </h2>
@@ -691,7 +666,7 @@ export function NetworkCrmPage() {
               />
             </label>
           </div>
-          {contacts === null && contactsFailed ? (
+          {contacts === null && network.failed ? (
             <JobsInlineError
               message="Your network did not load."
               onRetry={reload}
@@ -702,7 +677,7 @@ export function NetworkCrmPage() {
               <Skeleton className="h-14 w-full" />
               <Skeleton className="h-14 w-full" />
             </div>
-          ) : filtered.length === 0 ? (
+          ) : contacts.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-4 text-[length:var(--fs-xs)] text-ink3">
               <span>
                 {narrowed
@@ -722,7 +697,7 @@ export function NetworkCrmPage() {
             </div>
           ) : (
             <ul className="divide-y divide-[var(--jobs-hairline)]">
-              {filtered.map((c) => (
+              {contacts.map((c) => (
                 <ContactRow
                   key={c.id}
                   contact={c}
@@ -733,18 +708,13 @@ export function NetworkCrmPage() {
                       push(res.error || 'Could not update lead status.', 'bad');
                       return;
                     }
-                    setContacts((prev) =>
-                      prev
-                        ? prev.map((row) =>
-                            row.id === id ? { ...row, leadStatus: nextStatus } : row,
-                          )
-                        : prev,
-                    );
+                    network.updateContact(id, { leadStatus: nextStatus });
                   }}
                 />
               ))}
             </ul>
           )}
+          <NetworkPager network={network} />
         </section>
 
         <CompaniesRail

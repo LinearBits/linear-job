@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bot,
@@ -19,26 +19,61 @@ import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { companionCan } from '@jobs/shell/hub/shared/companionCapabilities';
 import { CompanionWeekStrip } from '@jobs/shell/hub/shared/CompanionWeekStrip';
-import { quickPairCompanion } from '@jobs/shell/hub/shared/quickPairCompanion';
+import {
+  CONFIRM_IN_COMPANION,
+  quickPairCompanion,
+} from '@jobs/shell/hub/shared/quickPairCompanion';
 import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
-import { useExtensionStoreLinks } from '@jobs/shell/hub/shared/extensionStoreLinks';
+import {
+  storeLinkForThisBrowser,
+  useCompanionBrowser,
+  useExtensionStoreLinks,
+} from '@jobs/shell/hub/shared/extensionStoreLinks';
+import { companionBrowser, type CompanionBrowser } from '@jobs/shell/hub/shared/browserSupport';
+import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
 
 export type CompanionTone = 'live' | 'ready' | 'warn' | 'idle';
 type CompanionBridge = ReturnType<typeof useCompanionBridge>;
 
 /** The Companion's one-line status: what the top bar menu shows and how loudly. */
-export function companionStatus(state: CompanionBridge['state']): {
+export function companionStatus(
+  state: CompanionBridge['state'],
+  browser: CompanionBrowser = companionBrowser(),
+): {
   tone: CompanionTone;
   label: string;
   detail: string;
   hue: 'violet' | 'emerald' | 'amber' | 'slate';
 } {
   if (!state.installed) {
+    return browser === 'supported'
+      ? {
+          tone: 'idle',
+          label: 'Not installed',
+          detail:
+            'Install the Chrome extension to save jobs in one click and let AI Apply fill forms.',
+          hue: 'slate',
+        }
+      : {
+          tone: 'idle',
+          label: 'Needs desktop Chrome',
+          detail:
+            'Job Companion runs in desktop Chrome. Here, use the autofill bookmarklet or Email Apply.',
+          hue: 'slate',
+        };
+  }
+  const issue = companionConnectionIssue(state);
+  if (issue) {
     return {
-      tone: 'idle',
-      label: 'Not installed',
-      detail: 'Install the Chrome extension to save jobs in one click and let AI Apply fill forms.',
-      hue: 'slate',
+      tone: 'warn',
+      label:
+        issue.kind === 'pending'
+          ? 'Confirm in Companion'
+          : issue.kind === 'other-account'
+            ? 'Other account'
+            : 'Reconnect',
+      detail: issue.kind === 'pending' ? CONFIRM_IN_COMPANION : issue.title + '.',
+      hue: 'amber',
     };
   }
   if (!state.connected) {
@@ -155,12 +190,14 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
   const proLocked =
     bridge.state.aiApplyEntitled === false ||
     (Boolean(auth?.profile) && !auth?.isAnonymous && !can('auto_apply'));
-  const storeLinks = useExtensionStoreLinks();
+  const storeLink = storeLinkForThisBrowser(useExtensionStoreLinks());
+  const browser = useCompanionBrowser();
   const [busy, setBusy] = useState<'pair' | 'toggle' | 'run' | 'panel' | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const status = companionStatus(
     proLocked ? { ...bridge.state, aiApplyEntitled: false } : bridge.state,
+    browser,
   );
   const dotClass = companionDotClass(status.tone);
   const week =
@@ -173,17 +210,19 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
     setBusy('pair');
     setFeedback(null);
     const out = await quickPairCompanion({ pairBrowser: bridge.pairBrowser });
-    if (out.ok) {
-      setFeedback('Chrome is connected.');
-    } else if (out.preservedToken) {
-      setFeedback(
-        'Chrome did not answer in time. Open the Companion settings to connect it with a key.',
-      );
-    } else {
-      setFeedback(out.error);
-    }
+    setFeedback(out.ok ? (out.pending ? CONFIRM_IN_COMPANION : 'Chrome is connected.') : out.error);
     setBusy(null);
   };
+  const issue = companionConnectionIssue(bridge.state);
+  const unsupported = browser !== 'supported';
+  const wasPending = useRef(bridge.state.pairingPending);
+  useEffect(() => {
+    const was = wasPending.current;
+    wasPending.current = bridge.state.pairingPending;
+    if (was && !bridge.state.pairingPending) {
+      setFeedback((current) => (current === CONFIRM_IN_COMPANION ? null : current));
+    }
+  }, [bridge.state.pairingPending]);
 
   const handleToggleRunner = async () => {
     if (busy) return;
@@ -281,9 +320,9 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {!bridge.state.installed ? (
           <>
-            {storeLinks[0] ? (
+            {storeLink && !unsupported ? (
               <a
-                href={storeLinks[0].href}
+                href={storeLink.href}
                 target="_blank"
                 rel="noreferrer"
                 className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold"
@@ -294,10 +333,35 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               </a>
             ) : null}
             <Link to={APPLY_CARDS.extension.to} className={SOFT_BTN}>
-              Settings
+              {unsupported ? 'Other ways to apply' : 'Settings'}
             </Link>
           </>
-        ) : !bridge.state.connected ? (
+        ) : issue && issue.kind !== 'pending' ? (
+          impersonating || !signedIn ? (
+            <Link to={APPLY_CARDS.extension.to} className={cn(SOFT_BTN, 'flex-1 justify-center')}>
+              Connected browsers
+            </Link>
+          ) : (
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void handleQuickPair()}
+              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
+              data-hue="amber"
+            >
+              {busy === 'pair' ? (
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              ) : (
+                <RefreshCw className="h-3 w-3" aria-hidden />
+              )}
+              {issue.action}
+            </button>
+          )
+        ) : issue?.kind === 'pending' ? (
+          <p role="status" className="flex-1 text-[length:var(--fs-2xs)] leading-snug text-ink3">
+            Waiting for you to confirm in the Job Companion window.
+          </p>
+        ) : !bridge.state.connected || issue ? (
           <>
             {impersonating ? (
               <p className="flex-1 text-[length:var(--fs-2xs)] leading-snug text-ink3">

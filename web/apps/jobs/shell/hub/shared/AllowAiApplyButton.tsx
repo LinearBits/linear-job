@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Loader2, ShieldCheck } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { allowAiApplyOnThisChrome } from './quickPairCompanion';
+import { allowAiApplyOnThisChrome, CONFIRM_IN_COMPANION } from './quickPairCompanion';
 import { useCompanionBridge, type CompanionBridgeState } from './useCompanionBridge';
 
 /** This Chrome's Companion key was made before AI Apply needed its own permission. */
@@ -47,7 +47,14 @@ export function AllowAiApplyButton({
     });
     paired.current = !out.ok && out.paired;
     setBusy(false);
-    onResult(out.ok ? 'AI Apply is allowed and on in this Chrome.' : out.error, out.ok);
+    onResult(
+      out.ok
+        ? out.pending
+          ? CONFIRM_IN_COMPANION
+          : 'AI Apply is allowed and on in this Chrome.'
+        : out.error,
+      out.ok,
+    );
   };
 
   return (

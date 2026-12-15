@@ -1,6 +1,6 @@
 # Third-party notices
 
-Copyright (C) 2026 Ahmed Abdelmaaboud. Linear Bits LLC operates Linear Jobs. First-party Linear Jobs software, except the designated [Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md) for details. Third-party code and documents keep their own license terms. Linear Jobs is not affiliated with, endorsed by, or sponsored by any government agency or job board.
+Copyright (C) 2026 Ahmed Abdelmaaboud. Linear Bits LLC operates Linear Jobs. First-party Linear Jobs software uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md) for details. Third-party code and documents keep their own license terms. Linear Jobs is not affiliated with, endorsed by, or sponsored by any government agency or job board.
 
 ## Work Search forms
 

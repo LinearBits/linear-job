@@ -399,6 +399,8 @@ export function upsertJobMute(body: {
   targetId?: string;
   targetValue?: string;
   reason?: string;
+  /** Job mutes only: why, which softly ranks similar roles lower. */
+  reasonCode?: 'seniority' | 'location' | 'pay' | 'role' | 'company' | 'not_interested';
 }) {
   return platformFetchResult<{ mute: JobMuteItem }>('/api/jobs/mutes', {
     method: 'POST',
@@ -800,23 +802,59 @@ export interface NetworkContactOverview {
   suggestedMessage: string;
 }
 
-export async function getNetworkOverview(): Promise<{
+export type NetworkFilter = 'all' | 'warm' | 'needs_outreach';
+
+export interface NetworkOverviewQuery {
+  limit?: number;
+  offset?: number;
+  /** Matches name, company, role or email. */
+  q?: string;
+  filter?: NetworkFilter;
+}
+
+/** One page of the ranked network, with counts over every contact. */
+export interface NetworkOverviewPage {
   contacts: NetworkContactOverview[];
+  /** Contacts matching the filter and search, across all pages. */
+  total: number;
+  limit: number;
+  offset: number;
+  /** Every contact, whatever the filter. */
+  contactCount: number;
+  /** Each company name on a contact, with how many contacts carry it. */
+  companies: { name: string; contacts: number }[];
   warmReferralCount: number;
   needsOutreachCount: number;
-}> {
-  const res = await platformFetch<{
-    contacts: NetworkContactOverview[];
-    warmReferralCount: number;
-    needsOutreachCount: number;
-  }>('/api/jobs/network/overview');
-  return (
-    res ?? {
-      contacts: [],
-      warmReferralCount: 0,
-      needsOutreachCount: 0,
-    }
+  /** The server ranked only its first 10,000 contacts. */
+  truncated?: boolean;
+}
+
+/** Throws when the read fails, so a page can tell "no contacts" from "did not load". */
+export async function getNetworkOverview(
+  query: NetworkOverviewQuery = {},
+): Promise<NetworkOverviewPage> {
+  const qs = new URLSearchParams();
+  if (query.limit !== undefined) qs.set('limit', String(query.limit));
+  if (query.offset) qs.set('offset', String(query.offset));
+  if (query.q?.trim()) qs.set('q', query.q.trim());
+  if (query.filter && query.filter !== 'all') qs.set('filter', query.filter);
+  const suffix = qs.size ? `?${qs}` : '';
+  const res = await platformFetch<Partial<NetworkOverviewPage>>(
+    `/api/jobs/network/overview${suffix}`,
   );
+  if (!res) throw new Error('Your network did not load.');
+  const contacts = res.contacts ?? [];
+  return {
+    contacts,
+    total: res.total ?? contacts.length,
+    limit: res.limit ?? contacts.length,
+    offset: res.offset ?? query.offset ?? 0,
+    contactCount: res.contactCount ?? res.total ?? contacts.length,
+    companies: res.companies ?? [],
+    warmReferralCount: res.warmReferralCount ?? 0,
+    needsOutreachCount: res.needsOutreachCount ?? 0,
+    ...(res.truncated ? { truncated: true } : {}),
+  };
 }
 
 export function quickContactOutreach(

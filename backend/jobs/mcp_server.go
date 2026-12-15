@@ -134,13 +134,13 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name: "get_setup_status", Title: "Setup status", scope: scopeRead, Annotations: readOnly(),
-			Description: "Which setup steps are done: résumé, preferences, apply inbox, AI Apply.",
+			Description: "Which setup steps are done: résumé, preferences, vault essentials (and which answers are missing), matching, Job Companion, first kit, apply inbox and AI Apply.",
 			InputSchema: objectSchema(map[string]any{}),
 			run:         mcpGetSetupStatus,
 		},
 		{
 			Name: "list_unread_mail", Title: "Unread employer mail", scope: scopeRead, Annotations: readOnly(),
-			Description: "Who wrote to the candidate's apply inbox and what about (sender, subject, category); never the message bodies.",
+			Description: "Who wrote to the candidate's apply inbox and what about (sender, subject, category); never the message bodies. A sender the mail server did not authenticate is marked senderVerified false and its subject withheld.",
 			InputSchema: objectSchema(map[string]any{"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 25}}),
 			run:         mcpListUnreadMail,
 		},
@@ -446,10 +446,10 @@ func mcpListUnreadMail(ctx context.Context, h *Handler, p *jobcontract.Profile, 
 	if err != nil {
 		return nil, err
 	}
+	verified := h.threadsSenderVerified(ctx, p.ID, threads)
 	out := make([]map[string]any, 0, len(threads))
 	for _, t := range threads {
-		out = append(out, map[string]any{"from": t.Counterpart, "subject": t.Subject, "category": t.Label,
-			"unread": t.UnreadCount, "lastMessageAt": t.LastMessageAt.Format(time.RFC3339)})
+		out = append(out, mcpUnreadThread(t, verified[t.ID]))
 	}
 	return map[string]any{"threads": out}, nil
 }
@@ -613,7 +613,7 @@ func (h *Handler) decideMatch(ctx context.Context, p *jobcontract.Profile, app *
 				h.learnFromDecline(ctx, p, jobs[0], reason, resumeID)
 			}
 		}
-		if _, err := h.repo.DeleteApplication(ctx, app.ID, p.ID); err != nil {
+		if _, err := h.deleteApplication(ctx, app.ID, p.ID); err != nil {
 			return nil, err
 		}
 		return map[string]any{"decision": "decline", "via": via}, nil
@@ -639,12 +639,7 @@ func (h *Handler) setAutopilot(ctx context.Context, p *jobcontract.Profile, runn
 			return mcpUserError{msg}
 		}
 	}
-	prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-	if err != nil {
-		return err
-	}
-	prefs.AutopilotEnabled = running
-	if _, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs); err != nil {
+	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: running}, []string{"autopilotEnabled"}); err != nil {
 		return err
 	}
 	if store, ok := h.repo.(autopilotRunStore); ok {

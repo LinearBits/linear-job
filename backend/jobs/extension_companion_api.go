@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -155,10 +154,11 @@ func (h *Handler) handleExtensionListApplications(w http.ResponseWriter, r *http
 // handleExtensionPatchApplication updates status, private candidate notes, and
 // optional résumé / variant links on an existing tracked application.
 func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
+	profileID, writer := conn.ProfileID, extensionWriter(conn)
 	id := strings.TrimSpace(r.PathValue("id"))
 	if _, err := database.ParseUUID(id); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
@@ -168,7 +168,7 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	var upd ApplicationUpdate
+	upd := ApplicationUpdate{ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
 		httputil.WriteErr(w, http.StatusBadRequest, msg)
 		return
@@ -252,21 +252,18 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 		return
 	}
 	updated, err := h.repo.UpdateApplication(r.Context(), id, profileID, upd)
-	if errors.Is(err, errApplicationResumeSelection) {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+	if h.writeApplicationUpdateError(w, r, id, profileID, err) {
 		return
 	}
 	if updated == nil {
 		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 		return
 	}
+	h.recordApplicationWriter(r.Context(), writer, updated.ID)
 	if from := lockedPreviousStatus(updated, prevStatus); upd.Status != nil && from != updated.Status {
-		h.recordApplicationStageEvent(r.Context(), updated.ID, profileID, "stage_change", from, updated.Status, movedStageNote(updated.Status))
+		h.recordWriterStageEvent(r.Context(), writer, updated.ID, from, updated.Status, movedStageNote(updated.Status))
 	}
+	h.publishApplication(profileID, updated, writer.Source)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"status":      updated.Status,
 		"application": updated,
@@ -345,12 +342,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 			if !found {
 				continue
 			}
-			matches[entries[i].key] = map[string]any{
-				"tracked":       true,
-				"status":        match.Status,
-				"applicationId": match.ApplicationID,
-				"updatedAt":     match.UpdatedAt,
-			}
+			matches[entries[i].key] = match.payload()
 		}
 	} else {
 		for _, i := range validIdx {
@@ -362,12 +354,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 			if err != nil || app == nil {
 				continue
 			}
-			matches[entries[i].key] = map[string]any{
-				"tracked":       true,
-				"status":        app.Status,
-				"applicationId": app.ID,
-				"updatedAt":     app.UpdatedAt,
-			}
+			matches[entries[i].key] = extensionBatchMatchOf(app).payload()
 		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"matches": matches})
@@ -458,35 +445,11 @@ func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.
 		}
 	}
 
-	existing, err := h.repo.GetApplicantProfile(ctx, profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
-		return
-	}
-	merged := ApplicantProfile{}
-	if existing != nil {
-		merged = *existing
-	}
-	extra := map[string]any{}
-	if len(merged.Extra) > 0 {
-		_ = json.Unmarshal(merged.Extra, &extra)
-		if extra == nil {
-			extra = map[string]any{}
-		}
-	}
-	extra["activeResumeId"] = resumeID
+	set, remove := map[string]string{"activeResumeId": resumeID}, []string{"activeResumeVariantId"}
 	if variantID != "" {
-		extra["activeResumeVariantId"] = variantID
-	} else {
-		delete(extra, "activeResumeVariantId")
+		set["activeResumeVariantId"], remove = variantID, nil
 	}
-	encodedExtra, err := json.Marshal(extra)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
-		return
-	}
-	merged.Extra = encodedExtra
-	if _, err := h.repo.UpsertApplicantProfile(ctx, profileID, merged); err != nil {
+	if err := h.setApplicantProfileExtra(ctx, profileID, set, remove); err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}
@@ -605,7 +568,7 @@ func (h *Handler) handleExtensionATSScore(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, http.StatusNotFound, "upload a resume in Linear Job first")
 		return
 	}
-	result := evaluateJobMatch(mapping, JobMatchData{
+	result := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
 		Title:       clampLen(firstNonBlank(body.JobTitle, body.Title), maxTitleLen),
 		CompanyName: clampLen(strings.TrimSpace(body.Company), maxTitleLen),
 		Description: jd,

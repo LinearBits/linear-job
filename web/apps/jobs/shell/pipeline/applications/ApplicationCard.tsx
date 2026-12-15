@@ -32,6 +32,7 @@ import {
   applicationCompany,
   applicationPlace,
   applicationTitle,
+  postingNotice,
   stageEvent,
 } from './applicationText';
 import { interviewWhen, needsFollowUp } from './trackerSignals';
@@ -152,7 +153,7 @@ export const ApplicationCard = memo(function ApplicationCard({
     typeof stageCount === 'number' &&
     stageIndex < stageCount - 1;
   const showAIControl = app.status === 'saved' && (Boolean(onAIApply) || aiQueued);
-  const postingClosed = app.job?.status === 'gone' && !closed;
+  const postingClosed = closed ? null : postingNotice(app);
   const move = nextMove(app, interview);
   const MoveIcon = move?.icon;
   const mailKind = mailBadgeKind(mail);
@@ -263,9 +264,9 @@ export const ApplicationCard = memo(function ApplicationCard({
             ) : null}
             {app.resumeVariantId ? <span className="jobs-tag">Tailored résumé</span> : null}
             {postingClosed ? (
-              <span className="jobs-tag">
+              <span className="jobs-tag" title={postingClosed.title}>
                 <span aria-hidden className="jobs-dot jobs-dot--bad" />
-                Posting closed
+                {postingClosed.label}
               </span>
             ) : null}
           </span>

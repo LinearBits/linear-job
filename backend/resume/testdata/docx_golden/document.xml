@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+  <w:body>
+    <w:p>
+      <w:pPr><w:pStyle w:val="Heading1"/><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>
+      <w:r><w:t>EXPERI</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:rPr><w:b/></w:rPr><w:t>ENCE</w:t></w:r><w:proofErr w:type="spellEnd"/>
+    </w:p>
+    <w:p>
+      <w:r><w:t xml:space="preserve">Senior </w:t></w:r><w:r><w:t>Soft</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>ware</w:t></w:r><w:r><w:t xml:space="preserve"> Engineer — Acme</w:t></w:r>
+      <w:r><w:tab/><w:t>Jan 2020 – Present</w:t></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t>• Built pay</w:t></w:r><w:ins w:id="1" w:author="A"><w:r><w:t>ments in Go</w:t></w:r></w:ins><w:del w:id="2" w:author="A"><w:r><w:delText> and Java</w:delText></w:r></w:del>
+      <w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>
+    </w:p>
+    <w:p>
+      <w:r><w:t>Line one</w:t><w:br/><w:t>Line two</w:t></w:r>
+    </w:p>
+    <w:p>
+      <mc:AlternateContent>
+        <mc:Choice Requires="wps"><w:r><w:t>Text box &amp; notes</w:t></w:r></mc:Choice>
+        <mc:Fallback><w:r><w:t>Text box &amp; notes</w:t></w:r></mc:Fallback>
+      </mc:AlternateContent>
+    </w:p>
+    <w:tbl>
+      <w:tr>
+        <w:tc><w:p><w:r><w:t>Go</w:t></w:r></w:p></w:tc>
+        <w:tc><w:p><w:r><w:t>Postgre</w:t></w:r><w:r><w:t>SQL</w:t></w:r></w:p></w:tc>
+      </w:tr>
+    </w:tbl>
+  </w:body>
+</w:document>

@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import { usePipelineApplications } from './usePipelineApplications';
+import { NOT_SAVED_CHANGED_ELSEWHERE } from './applicationConflict';
 
 const {
   fetchResult,
@@ -107,6 +108,98 @@ describe('usePipelineApplications', () => {
       notes: 'Saved note',
       status: 'interviewing',
     });
+  });
+
+  it('saves over the version it was made on, and asks when that version is gone', async () => {
+    const server = {
+      id: 'a',
+      status: 'applied',
+      notes: 'Original',
+      updatedAt: '2026-12-14T09:00:00.123456Z',
+    };
+    fetchResult.mockResolvedValue({
+      ok: true,
+      data: { ...page([], 1).data, applications: [server] },
+    });
+    const theirs = { ...server, notes: 'From the Companion', updatedAt: '2026-12-14T09:01:00Z' };
+    updateApplicationMock
+      .mockResolvedValueOnce({ ok: false, status: 409, error: 'conflict', conflict: theirs })
+      .mockImplementationOnce(async (_id, patch) => ({
+        ok: true,
+        data: { ...theirs, ...patch, updatedAt: '2026-12-14T09:02:00Z' },
+      }));
+    const resolveConflict = vi.fn().mockResolvedValue('mine');
+    const { result } = renderHook(() => usePipelineApplications(true, resolveConflict));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      expect(await result.current.patch('a', { notes: 'From the web' })).toMatchObject({
+        ok: true,
+        application: { notes: 'From the web' },
+      });
+    });
+    expect(updateApplicationMock.mock.calls).toEqual([
+      ['a', { notes: 'From the web', expectedUpdatedAt: '2026-12-14T09:00:00.123456Z' }],
+      ['a', { notes: 'From the web', expectedUpdatedAt: '2026-12-14T09:01:00Z' }],
+    ]);
+    expect(resolveConflict).toHaveBeenCalledWith(
+      expect.objectContaining({ mine: { notes: 'From the web' }, theirs, fields: ['notes'] }),
+    );
+    expect(result.current.applications[0]).toMatchObject({ notes: 'From the web' });
+
+    updateApplicationMock.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: 'conflict',
+      conflict: { ...theirs, notes: 'Newer elsewhere', updatedAt: '2026-12-14T09:03:00Z' },
+    });
+    resolveConflict.mockResolvedValueOnce('theirs');
+    await act(async () => {
+      expect(await result.current.patch('a', { notes: 'Again' })).toMatchObject({
+        ok: true,
+        resolution: 'theirs',
+      });
+    });
+    expect(result.current.applications[0]).toMatchObject({ notes: 'Newer elsewhere' });
+  });
+
+  it('saves over the row an edit started from, so notes saved elsewhere meanwhile are not overwritten', async () => {
+    let server = { id: 'a', status: 'saved', notes: '', updatedAt: '2026-12-14T09:00:00.1Z' };
+    fetchResult.mockImplementation(async () => ({
+      ok: true,
+      data: { ...page([], 1).data, applications: [server] },
+    }));
+    updateApplicationMock.mockImplementation(
+      async (_id: string, { expectedUpdatedAt, ...change }: Record<string, unknown>) => {
+        if (expectedUpdatedAt !== server.updatedAt) {
+          return { ok: false, status: 409, error: 'conflict', conflict: server };
+        }
+        server = { ...server, ...change, updatedAt: '2026-12-14T09:05:00Z' };
+        return { ok: true, data: server };
+      },
+    );
+    const resolveConflict = vi.fn().mockResolvedValue('cancel');
+    const { result } = renderHook(() => usePipelineApplications(true, resolveConflict));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const editStartedOn = result.current.applications[0]!;
+
+    // The Companion saves notes, and a reload brings them in while the edit is open.
+    server = { ...server, notes: 'From the Companion', updatedAt: '2026-12-14T09:01:00Z' };
+    act(() => result.current.reload());
+    await waitFor(() =>
+      expect(result.current.applications[0]).toMatchObject({ notes: 'From the Companion' }),
+    );
+
+    await act(async () => {
+      expect(await result.current.patch('a', { notes: 'Typed earlier' }, editStartedOn)).toEqual({
+        ok: false,
+        error: NOT_SAVED_CHANGED_ELSEWHERE,
+      });
+    });
+    expect(resolveConflict).toHaveBeenCalledWith(
+      expect.objectContaining({ fields: ['notes'], theirs: server }),
+    );
+    expect(server.notes).toBe('From the Companion');
+    expect(result.current.applications[0]).toMatchObject({ notes: 'From the Companion' });
   });
 
   it('does not reinsert a removed application when its earlier PATCH returns', async () => {

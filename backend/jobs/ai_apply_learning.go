@@ -314,12 +314,12 @@ func (h *Handler) resumeMappingFor(ctx context.Context, profileID, resumeID stri
 }
 
 // recordRunnerAnswers keeps what a run proposed and queues the questions it
-// could not answer for the answer library. Errors are logged, never returned:
-// the runner's answers matter more than the record of them.
-func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run *AIApplyRun, questions []aiQuestion, answers []aiAnswer) {
+// could not answer for the answer library. Errors are logged; it reports
+// whether the run's answers were saved, which review before submit needs.
+func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run *AIApplyRun, questions []aiQuestion, answers []aiAnswer) bool {
 	ls, ok := h.learningStore()
 	if !ok || run == nil {
-		return
+		return false
 	}
 	rows := make([]RunAnswer, 0, len(answers))
 	unanswered := make([]aiQuestion, 0)
@@ -330,7 +330,7 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 		}
 		q := questions[i]
 		key := clampLen(normalizeQuestion(q.Label), 500)
-		if key == "" || seen[key] {
+		if key == "" || seen[key] || a.Source == aiAnswerSourceApproved {
 			continue
 		}
 		seen[key] = true
@@ -348,12 +348,15 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 			unanswered = append(unanswered, q)
 		}
 	}
+	saved := true
 	if err := ls.RecordRunAnswers(ctx, profileID, run.ID, rows); err != nil {
+		saved = false
 		slog.Warn("jobs: AI Apply answer record failed", "profile", profileID, "run", run.ID, "error", err)
 	}
 	if err := ls.RecordAnswerRequests(ctx, profileID, run.ID, run.JobTitle, run.JobCompany, unanswered); err != nil {
 		slog.Warn("jobs: AI Apply unanswered-question record failed", "profile", profileID, "run", run.ID, "error", err)
 	}
+	return saved
 }
 
 // guessAnswerCategory files a question into the answer library's categories.

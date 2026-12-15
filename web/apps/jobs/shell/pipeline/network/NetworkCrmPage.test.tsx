@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
-import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
+import type {
+  NetworkContactOverview,
+  NetworkOverviewQuery,
+} from '@jobs/shell/jobs/data/featuresApi';
 
 const api = vi.hoisted(() => ({
   overview: vi.fn(),
@@ -62,8 +65,35 @@ function contact(over: Partial<NetworkContactOverview> = {}): NetworkContactOver
   };
 }
 
+/** Answers like the server: filter and search over every contact, then one page. */
+function serve(all: NetworkContactOverview[]) {
+  api.overview.mockImplementation(async (query: NetworkOverviewQuery = {}) => {
+    const q = (query.q ?? '').toLowerCase();
+    const matching = all.filter(
+      (c) =>
+        (query.filter !== 'warm' || c.matchingApplications.length > 0) &&
+        (query.filter !== 'needs_outreach' || c.needsOutreach) &&
+        `${c.fullName} ${c.companyName} ${c.role} ${c.email}`.toLowerCase().includes(q),
+    );
+    const offset = query.offset ?? 0;
+    const limit = query.limit ?? 50;
+    const companies = new Map<string, number>();
+    for (const c of all) companies.set(c.companyName, (companies.get(c.companyName) ?? 0) + 1);
+    return {
+      contacts: matching.slice(offset, offset + limit),
+      total: matching.length,
+      limit,
+      offset,
+      contactCount: all.length,
+      companies: [...companies].map(([name, contacts]) => ({ name, contacts })),
+      warmReferralCount: all.filter((c) => c.matchingApplications.length > 0).length,
+      needsOutreachCount: all.filter((c) => c.needsOutreach).length,
+    };
+  });
+}
+
 beforeEach(() => {
-  api.overview.mockResolvedValue({ contacts: [], warmReferralCount: 0, needsOutreachCount: 0 });
+  serve([]);
   api.listAllApplicationsStrict.mockResolvedValue({
     ok: true,
     applications: [
@@ -81,10 +111,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const renderPage = () =>
+const renderPage = (pageSize?: number) =>
   render(
     <MemoryRouter>
-      <NetworkCrmPage />
+      <NetworkCrmPage pageSize={pageSize} />
     </MemoryRouter>,
   );
 
@@ -99,7 +129,7 @@ describe('appliedCompanies', () => {
   it('lists open applications by company, companies without a contact first', () => {
     const companies = appliedCompanies(
       [app('1', 'Acme', 'applied'), app('2', 'Acme Inc', 'offer'), app('3', 'Globex', 'saved')],
-      [contact()],
+      [{ name: 'Acme, Inc.', contacts: 1 }],
     );
     expect(companies.map((c) => [c.name, c.roles, c.status, c.contacts])).toEqual([
       ['Globex', 1, 'saved', 0],
@@ -164,14 +194,10 @@ describe('NetworkCrmPage', () => {
   });
 
   it('links a contact’s LinkedIn only as a web address', async () => {
-    api.overview.mockResolvedValue({
-      contacts: [
-        contact({ linkedinUrl: 'javascript:alert(1)' }),
-        contact({ id: 'c2', fullName: 'Lee Park', linkedinUrl: 'linkedin.com/in/leepark' }),
-      ],
-      warmReferralCount: 0,
-      needsOutreachCount: 0,
-    });
+    serve([
+      contact({ linkedinUrl: 'javascript:alert(1)' }),
+      contact({ id: 'c2', fullName: 'Lee Park', linkedinUrl: 'linkedin.com/in/leepark' }),
+    ]);
     renderPage();
     expect(await screen.findByText('Sam Lee')).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open Sam Lee LinkedIn' })).toBeNull();
@@ -181,14 +207,10 @@ describe('NetworkCrmPage', () => {
   });
 
   it('lists contacts, filters them from the company rail, and logs outreach', async () => {
-    api.overview.mockResolvedValue({
-      contacts: [
-        contact(),
-        contact({ id: 'c2', fullName: 'Lee Park', companyName: 'Globex', email: '' }),
-      ],
-      warmReferralCount: 0,
-      needsOutreachCount: 0,
-    });
+    serve([
+      contact(),
+      contact({ id: 'c2', fullName: 'Lee Park', companyName: 'Globex', email: '' }),
+    ]);
     api.outreach.mockResolvedValue({ ok: true, data: { touch: { id: 1 } } });
     renderPage();
     expect(await screen.findByText('Sam Lee')).toBeTruthy();
@@ -206,5 +228,84 @@ describe('NetworkCrmPage', () => {
         followUpDays: 7,
       }),
     );
+  });
+
+  it('pages past the first page of contacts and counts companies across every page', async () => {
+    serve(
+      Array.from({ length: 12 }, (_, i) =>
+        contact({
+          id: `c${i}`,
+          fullName: `Person ${String(i).padStart(2, '0')}`,
+          companyName: i === 11 ? 'Globex' : 'Acme, Inc.',
+        }),
+      ),
+    );
+    renderPage(5);
+    expect(await screen.findByText('Person 04')).toBeTruthy();
+    expect(screen.queryByText('Person 05')).toBeNull();
+    expect(screen.getByText('Showing 5 of 12')).toBeTruthy();
+    const rail = screen.getByRole('region', { name: 'Companies you applied to' });
+    expect(
+      await within(rail).findByRole('button', { name: 'Show 1 contact at Globex' }),
+    ).toBeTruthy();
+    expect(within(rail).getByRole('button', { name: 'Show 11 contacts at Acme' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Person 09')).toBeTruthy();
+    expect(api.overview).toHaveBeenLastCalledWith({ limit: 5, offset: 5, q: '', filter: 'all' });
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Person 11')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+
+    fireEvent.click(within(rail).getByRole('button', { name: 'Show 1 contact at Globex' }));
+    await waitFor(() => expect(screen.queryByText('Person 00')).toBeNull());
+    expect(screen.getByText('Person 11')).toBeTruthy();
+  });
+
+  it('reads the next page only after a new filter has loaded, so no contact is skipped', async () => {
+    serve(
+      Array.from({ length: 12 }, (_, i) =>
+        contact({
+          id: `c${i}`,
+          fullName: `Person ${String(i).padStart(2, '0')}`,
+          needsOutreach: i % 2 === 0,
+        }),
+      ),
+    );
+    renderPage(3);
+    expect(await screen.findByText('Person 02')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Person 05')).toBeTruthy();
+
+    const answer = api.overview.getMockImplementation()!;
+    let release!: () => void;
+    api.overview.mockImplementationOnce(
+      (query: NetworkOverviewQuery) =>
+        new Promise((resolve) => {
+          release = () => resolve(answer(query));
+        }),
+    );
+    fireEvent.click(screen.getByTitle('Show only needs outreach'));
+    await waitFor(() =>
+      expect(api.overview).toHaveBeenLastCalledWith({ limit: 3, q: '', filter: 'needs_outreach' }),
+    );
+    // Six contacts of the old list are still on screen while the new one loads.
+    const more = screen.getByRole('button', { name: 'Load more' }) as HTMLButtonElement;
+    expect(more.disabled).toBe(true);
+    fireEvent.click(more);
+    expect(api.overview).not.toHaveBeenCalledWith(
+      expect.objectContaining({ filter: 'needs_outreach', offset: 6 }),
+    );
+
+    release();
+    expect(await screen.findByText('Showing 3 of 6')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(await screen.findByText('Person 10')).toBeTruthy();
+    expect(api.overview).toHaveBeenLastCalledWith({
+      limit: 3,
+      offset: 3,
+      q: '',
+      filter: 'needs_outreach',
+    });
   });
 });

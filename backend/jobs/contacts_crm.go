@@ -8,8 +8,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -42,6 +43,50 @@ type contactTouchAgg struct {
 type networkCrmStore interface {
 	ListContactTouchSummary(ctx context.Context, profileID string) (map[string]contactTouchAgg, error)
 	ListOpenApplicationsForNetwork(ctx context.Context, profileID string) ([]NetworkApplicationMatch, error)
+}
+
+func contactPageFilter(profileID, companyID, applicationID string) (pid, company, application pgtype.UUID, err error) {
+	if pid, err = database.ParseUUID(profileID); err != nil {
+		return
+	}
+	if company, err = optUUIDParam(companyID); err != nil {
+		return
+	}
+	application, err = optUUIDParam(applicationID)
+	return
+}
+
+func (r *Repository) ListContactsPage(ctx context.Context, profileID, companyID, applicationID string, limit, offset int) ([]Contact, error) {
+	pid, company, application, err := contactPageFilter(profileID, companyID, applicationID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Q.ListContactsPage(ctx, postgres.ListContactsPageParams{
+		ProfileID: pid, CompanyID: company, ApplicationID: application,
+		PageLimit: int32(limit), PageOffset: int32(offset),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Contact, len(rows))
+	refs := make([]*Contact, len(rows))
+	for i, row := range rows {
+		out[i] = contactFromRow(postgres.GetContactRow(row))
+		refs[i] = &out[i]
+	}
+	r.attachContactLeadFields(ctx, refs)
+	return out, nil
+}
+
+func (r *Repository) CountContacts(ctx context.Context, profileID, companyID, applicationID string) (int, error) {
+	pid, company, application, err := contactPageFilter(profileID, companyID, applicationID)
+	if err != nil {
+		return 0, err
+	}
+	total, err := r.db.Q.CountContacts(ctx, postgres.CountContactsParams{
+		ProfileID: pid, CompanyID: company, ApplicationID: application,
+	})
+	return int(total), err
 }
 
 func (r *Repository) ListContactTouchSummary(ctx context.Context, profileID string) (map[string]contactTouchAgg, error) {
@@ -243,6 +288,65 @@ func (h *Handler) handleExtensionNetworkOverview(w http.ResponseWriter, r *http.
 	h.writeNetworkOverview(w, r, profileID)
 }
 
+// maxNetworkContacts bounds one overview read; past it the response says
+// truncated rather than stopping quietly.
+const maxNetworkContacts = 10_000
+
+// networkContacts reads every contact the overview ranks, up to maxNetworkContacts.
+func networkContacts(ctx context.Context, store contactStore, profileID string) ([]Contact, bool, error) {
+	pager, ok := store.(contactPageStore)
+	if !ok {
+		list, err := store.ListContacts(ctx, profileID, "", "")
+		return list, false, err
+	}
+	list, err := pager.ListContactsPage(ctx, profileID, "", "", maxNetworkContacts+1, 0)
+	if err != nil || len(list) <= maxNetworkContacts {
+		return list, false, err
+	}
+	return list[:maxNetworkContacts], true, nil
+}
+
+// NetworkCompanyCount is how many contacts carry one company name.
+type NetworkCompanyCount struct {
+	Name     string `json:"name"`
+	Contacts int    `json:"contacts"`
+}
+
+func networkCompanyCounts(contacts []Contact) []NetworkCompanyCount {
+	counts := map[string]int{}
+	for _, c := range contacts {
+		if name := strings.TrimSpace(c.CompanyName); name != "" {
+			counts[name]++
+		}
+	}
+	out := make([]NetworkCompanyCount, 0, len(counts))
+	for name, n := range counts {
+		out = append(out, NetworkCompanyCount{Name: name, Contacts: n})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// filterNetworkOverview keeps the ranked contacts that match the list filter
+// ("warm" or "needs_outreach") and the search text.
+func filterNetworkOverview(items []NetworkContactOverview, filter, q string) []NetworkContactOverview {
+	q = strings.ToLower(strings.TrimSpace(q))
+	if filter == "" && q == "" {
+		return items
+	}
+	out := make([]NetworkContactOverview, 0, len(items))
+	for _, it := range items {
+		if filter == "warm" && len(it.MatchingApplications) == 0 || filter == "needs_outreach" && !it.NeedsOutreach {
+			continue
+		}
+		if q != "" && !strings.Contains(strings.ToLower(strings.Join([]string{it.FullName, it.CompanyName, it.Role, it.Email}, " ")), q) {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
+
 func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, profileID string) {
 	ctx := r.Context()
 	cStore, ok := h.contactStore()
@@ -250,7 +354,21 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return
 	}
-	contacts, err := cStore.ListContacts(ctx, profileID, "", "")
+	limit, offset, err := parseContactPage(r)
+	if err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	filter := strings.TrimSpace(r.URL.Query().Get("filter"))
+	if filter == "all" {
+		filter = ""
+	}
+	if filter != "" && filter != "warm" && filter != "needs_outreach" {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid filter")
+		return
+	}
+	search := clampLen(r.URL.Query().Get("q"), maxDirectoryQueryLen)
+	contacts, truncated, err := networkContacts(ctx, cStore, profileID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contacts query failed")
 		return
@@ -284,11 +402,21 @@ func (h *Handler) writeNetworkOverview(w http.ResponseWriter, r *http.Request, p
 			needsCount++
 		}
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{
-		"contacts":           items,
+	matching := filterNetworkOverview(items, filter, search)
+	response := map[string]any{
+		"contacts":           pageSlice(matching, limit, offset),
+		"total":              len(matching),
+		"limit":              limit,
+		"offset":             offset,
+		"contactCount":       len(items),
+		"companies":          networkCompanyCounts(contacts),
 		"warmReferralCount":  warmCount,
 		"needsOutreachCount": needsCount,
-	})
+	}
+	if truncated {
+		response["truncated"] = true
+	}
+	httputil.WriteJSON(w, http.StatusOK, response)
 }
 
 func (h *Handler) handleQuickContactOutreach(w http.ResponseWriter, r *http.Request) {

@@ -3,7 +3,14 @@
  */
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { COMPANION_CHANNEL, useCompanionBridge } from './useCompanionBridge';
+import {
+  COMMAND_TIMEOUT_MS,
+  COMPANION_BRIDGE_CLOSED,
+  COMPANION_CHANNEL,
+  COMPANION_NO_REPLY,
+  QUICK_COMMAND_TIMEOUT_MS,
+  useCompanionBridge,
+} from './useCompanionBridge';
 import { companionCan, companionCanOpenJob, openJobWithCompanion } from './companionCapabilities';
 
 afterEach(() => {
@@ -59,6 +66,74 @@ describe('useCompanionBridge', () => {
     await act(async () => vi.advanceTimersByTimeAsync(3500));
     expect(result.current.state.connected).toBe(true);
     unmount();
+  });
+
+  it('keeps a slow pairing that answers after 10 s instead of reporting it failed (X6)', async () => {
+    vi.useFakeTimers();
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    const pairing = result.current.pairBrowser({ token: 'test-pair-token' });
+    const request = lastCommand(post, 'pair');
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    fromExtension({ requestId: request.requestId, ok: true, data: { connected: true } });
+    await expect(pairing).resolves.toEqual({ connected: true });
+    expect(result.current.state.connected).toBe(true);
+    unmount();
+  });
+
+  it('rejects a command with a clear error after 20 s without an answer', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    let settled: unknown = 'pending';
+    const pairing = result.current.pairBrowser({ token: 'test-pair-token' }).then(
+      () => (settled = 'resolved'),
+      (error: Error) => (settled = error.message),
+    );
+    await act(async () => vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS - 1));
+    expect(settled).toBe('pending');
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    await pairing;
+    expect(settled).toBe(COMPANION_NO_REPLY);
+    expect(COMPANION_NO_REPLY).toMatch(/did not answer in time/);
+    unmount();
+  });
+
+  it('gives up on focusing a tab, opening the panel or running now after 3.5 s, while the click still counts', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    fromExtension({ data: { connected: true, appBase: window.location.origin } });
+    let focused: boolean | 'pending' = 'pending';
+    void result.current.focusRunTab('run-1').then((value) => (focused = value));
+    const running = result.current.runAiApplyNow().catch((error: Error) => error.message);
+    const panel = result.current.openSidePanel().catch((error: Error) => error.message);
+
+    await act(async () => vi.advanceTimersByTimeAsync(QUICK_COMMAND_TIMEOUT_MS - 1));
+    expect(focused).toBe('pending');
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+
+    expect(focused).toBe(false);
+    await expect(running).resolves.toBe(COMPANION_NO_REPLY);
+    await expect(panel).resolves.toBe(COMPANION_NO_REPLY);
+    expect(QUICK_COMMAND_TIMEOUT_MS).toBeLessThan(5_000);
+    unmount();
+  });
+
+  it('does not fall back to a second tab when the page stops listening before openJob is answered', async () => {
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    const opening = result.current.openJob('https://jobs.example.com/7');
+    unmount();
+    await expect(opening).resolves.toBe(true);
+  });
+
+  it('settles a waiting command when the last consumer unmounts', async () => {
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    const opening = result.current.openSidePanel();
+    unmount();
+    await expect(opening).rejects.toThrow(COMPANION_BRIDGE_CLOSED);
   });
 
   it('clears stale runner state after a missed ping and recovers on the next heartbeat', async () => {
@@ -256,7 +331,7 @@ describe('useCompanionBridge', () => {
 
     // A slow Companion may still open the posting; falling back would open it twice.
     const silent = result.current.openJob('https://jobs.example.com/2');
-    await act(async () => vi.advanceTimersByTimeAsync(3500));
+    await act(async () => vi.advanceTimersByTimeAsync(COMMAND_TIMEOUT_MS));
     await expect(silent).resolves.toBe(true);
 
     const sent = post.mock.calls.length;

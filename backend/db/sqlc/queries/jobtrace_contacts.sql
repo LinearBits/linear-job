@@ -67,6 +67,41 @@ where c.profile_id = sqlc.arg(profile_id)::uuid
 order by c.created_at desc
 limit 500;
 
+-- name: ListContactsPage :many
+-- One page of ListContacts, newest first; the id breaks created_at ties so
+-- consecutive pages never repeat or skip a contact.
+select
+  c.id::text as id,
+  coalesce(c.company_id::text, '')::text as company_id,
+  c.company_name, c.full_name, c.role, c.email, c.linkedin_url, c.relationship, c.source, c.notes,
+  c.created_at, c.updated_at
+from linear_job.jobtrace_contacts c
+where c.profile_id = sqlc.arg(profile_id)::uuid
+  and (sqlc.narg(company_id)::uuid is null or c.company_id = sqlc.narg(company_id)::uuid)
+  and (
+    sqlc.narg(application_id)::uuid is null
+    or c.id in (
+      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      where ac.application_id = sqlc.narg(application_id)::uuid
+    )
+  )
+order by c.created_at desc, c.id desc
+limit sqlc.arg(page_limit)::int
+offset sqlc.arg(page_offset)::int;
+
+-- name: CountContacts :one
+select count(*)::int as total
+from linear_job.jobtrace_contacts c
+where c.profile_id = sqlc.arg(profile_id)::uuid
+  and (sqlc.narg(company_id)::uuid is null or c.company_id = sqlc.narg(company_id)::uuid)
+  and (
+    sqlc.narg(application_id)::uuid is null
+    or c.id in (
+      select ac.contact_id from linear_job.jobtrace_application_contacts ac
+      where ac.application_id = sqlc.narg(application_id)::uuid
+    )
+  );
+
 -- name: UpdateContact :one
 update linear_job.jobtrace_contacts set
   company_id   = sqlc.narg(company_id)::uuid,

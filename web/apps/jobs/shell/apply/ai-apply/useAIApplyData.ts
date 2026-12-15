@@ -11,6 +11,9 @@ import {
 import { activeWindowIsExact, mergeActiveChanges } from './AIApplyActivity';
 import { errorText } from './aiApplyHelpers';
 import { IDLE_POLL_MS } from './AIApplySubpanels';
+import { subscribeApplicationEvents } from '@jobs/shell/pipeline/applications/applicationEvents';
+
+const LIVE_RUN_BATCH_MS = 250;
 
 export const ACTIVE_POLL_MS = 8000;
 const EXPANDED_ACTIVE_POLL_MS = 45000;
@@ -224,6 +227,24 @@ export function useAIApplyData(tab: AIApplyTab) {
 
   const hasOverview = overview !== null;
   const active = (overview?.counts.running ?? 0) + (overview?.counts.queued ?? 0) > 0;
+
+  // Runs move live: the server announces every AI Apply status change (batched).
+  useEffect(() => {
+    if (!hasOverview) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = subscribeApplicationEvents((message) => {
+      if (message.kind === 'resync') return void load();
+      if (message.change.source !== 'ai-apply' || timer) return;
+      timer = setTimeout(() => {
+        timer = null;
+        void loadActivity();
+      }, LIVE_RUN_BATCH_MS);
+    });
+    return () => {
+      stop();
+      if (timer) clearTimeout(timer);
+    };
+  }, [hasOverview, load, loadActivity]);
   const needsAttention = (overview?.counts.needs_user ?? 0) > 0;
 
   const activityRuns = useMemo(() => {

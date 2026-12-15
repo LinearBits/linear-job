@@ -138,7 +138,7 @@ func (h *Handler) handleRunnerStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	// A runner that died mid-run would otherwise hold its run forever: the
 	// extension only claims when this reports queued work.
-	if err := store.ReleaseExpiredAIApplyRuns(r.Context(), profileID); err != nil {
+	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, profileID); err != nil {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", profileID, "error", err)
 	}
 	settings, err := store.GetAIApplySettings(r.Context(), profileID)
@@ -217,6 +217,9 @@ type runnerPacket struct {
 	Photo       runnerResumeInfo `json:"photo"`
 	Account     runnerAccount    `json:"account"`
 	Policy      map[string]any   `json:"policy"`
+	// ApprovedAnswers are the answers the candidate approved on a review
+	// hold; the runner fills them in verbatim.
+	ApprovedAnswers []ReviewedAnswer `json:"approvedAnswers"`
 }
 
 // handleRunnerClaim leases the next queued run and returns everything the
@@ -328,6 +331,16 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			h.releaseRunStart(ctx, profileID, run)
 			continue
 		}
+		if reason, err := h.claimDuplicateReason(ctx, profileID, settings.ReapplyCooldownDays, run, app); reason != "" {
+			status := aiRunCanceled
+			if err != nil {
+				slog.Warn("jobs: AI Apply claim duplicate check failed", "run", run.ID, "error", err)
+				status = aiRunFailed
+			}
+			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, status, reason, "", false, []string{aiRunRunning}, body.RunnerID)
+			h.releaseRunStart(ctx, profileID, run)
+			continue
+		}
 		packet, err := h.buildRunnerPacket(ctx, store, p, settings, run, app)
 		if err != nil {
 			// The run's reason is shown to the candidate; err is logged below.
@@ -353,7 +366,9 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 		Policy: map[string]any{
 			"acceptRequiredConsents": settings.AcceptRequiredConsents,
 			"maxPages":               aiApplyMaxPages,
+			"reviewBeforeSubmit":     settings.ReviewBeforeSubmit && !run.Approved,
 		},
+		ApprovedAnswers: packetApprovedAnswers(run),
 	}
 	packet.Profile.ApplyInboxLocalPart = ""
 	packet.Profile.Extra = nil

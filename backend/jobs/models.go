@@ -121,6 +121,7 @@ type JobSummary struct {
 	// same as scoring zero, so the score stays a pointer.
 	MatchScore   *int   `json:"matchScore,omitempty"`
 	MatchVerdict string `json:"matchVerdict,omitempty"`
+	boardRowExtras
 	// Present when the job has been geocoded (nearby / radius mode).
 	Latitude  *float64 `json:"latitude,omitempty"`
 	Longitude *float64 `json:"longitude,omitempty"`
@@ -153,6 +154,16 @@ type JobDetail struct {
 	SalaryBenchmark *SalaryBenchmark `json:"salaryBenchmark,omitempty"`
 	// OwnerProfileID restricts personal extension-clipped rows to their creator.
 	OwnerProfileID string `json:"-"`
+	// LinkOut marks a posting whose source may not be republished: Description
+	// is a short excerpt and readers go to LinkOutURL for the full posting.
+	LinkOut    bool   `json:"linkOut,omitempty"`
+	LinkOutURL string `json:"linkOutUrl,omitempty"`
+	// RiskFlags are the posting-health, scam and user_reported flags that
+	// raise GhostScore (jobs/policyrules).
+	RiskFlags []string `json:"riskFlags,omitempty"`
+	// WorkRestrictions are the clearance and citizenship requirements ingest
+	// read from the full posting (policyrules.RequirementCodes).
+	WorkRestrictions []string `json:"-"`
 }
 
 // JobSourceListing is one board or aggregator source where a posting was found.
@@ -212,6 +223,7 @@ type JobsPage struct {
 	// RoleCounts tallies the visible jobs per IT role category under every
 	// filter but role, on every page.
 	RoleCounts map[string]int `json:"roleCounts"`
+	boardPageExtras
 }
 
 // JobFilter holds filter parameters for the list endpoint.
@@ -281,6 +293,7 @@ type JobFilter struct {
 	ViewerProfileID string
 	Limit           int32
 	Offset          int32
+	boardFilterExtras
 
 	priorityAlertSearchID string
 	priorityAlertSources  []string
@@ -434,6 +447,8 @@ type MatchResult struct {
 	// VectorScore is 0-100 cosine similarity from ANN résumé→job retrieval.
 	// Omitted from JSON when zero so lexicon-only responses stay unchanged.
 	VectorScore      int      `json:"vectorScore,omitempty"`
+	LexiconScore     int      `json:"lexiconScore,omitempty"`
+	ScorerVersion    string   `json:"scorerVersion,omitempty"`
 	MatchedSkills    []string `json:"matchedSkills"`
 	MatchedRoleTerms []string `json:"matchedRoleTerms"`
 	MissingSkills    []string `json:"missingSkills"`
@@ -540,6 +555,13 @@ type ApplicantProfile struct {
 	WantsEquity         *bool    `json:"wantsEquity"`
 	GPA                 *float64 `json:"gpa"`
 	GPAScale            *float64 `json:"gpaScale"`
+	// Vault fields stored as keys of Extra (vaultExtraKeys).
+	FirstName      string                 `json:"firstName"`
+	LastName       string                 `json:"lastName"`
+	PreferredName  string                 `json:"preferredName"`
+	NoticePeriod   string                 `json:"noticePeriod"`
+	Languages      []ProfileLanguage      `json:"languages"`
+	Certifications []ProfileCertification `json:"certifications"`
 	// HasPhoto is read-only: the photo itself has its own endpoint.
 	HasPhoto            bool      `json:"hasPhoto"`
 	ApplyInboxLocalPart string    `json:"applyInboxLocalPart,omitempty"`

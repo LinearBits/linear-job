@@ -162,6 +162,39 @@ describe('ApplicantProfilePanel', () => {
     });
   });
 
+  it('saves split names, notice period, languages and certifications with the profile', async () => {
+    render(<ApplicantProfilePanel />);
+    await screen.findByLabelText('Phone');
+    const section = screen
+      .getByText('Names, notice, languages & certifications')
+      .closest('details')!;
+    expect(section.open).toBe(false);
+    fireEvent.click(screen.getByText('Names, notice, languages & certifications'));
+    fireEvent.change(screen.getByLabelText('First name'), { target: { value: 'Sam' } });
+    fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Rivera' } });
+    fireEvent.change(screen.getByLabelText('Notice period'), { target: { value: '2 weeks' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
+    fireEvent.change(screen.getByLabelText('Language 1'), { target: { value: 'Spanish' } });
+    fireEvent.change(screen.getByLabelText('Proficiency for language 1'), {
+      target: { value: 'Fluent' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Add certification' }));
+    fireEvent.change(screen.getByLabelText('Certification 1'), { target: { value: 'CKA' } });
+    fireEvent.change(screen.getByLabelText('Year for certification 1'), {
+      target: { value: '2023' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Save profile/ }));
+
+    await waitFor(() => expect(saveApplicantProfile).toHaveBeenCalled());
+    expect(vi.mocked(saveApplicantProfile).mock.calls.at(-1)![0]).toMatchObject({
+      firstName: 'Sam',
+      lastName: 'Rivera',
+      noticePeriod: '2 weeks',
+      languages: [{ language: 'Spanish', proficiency: 'Fluent' }],
+      certifications: [{ name: 'CKA', issuer: '', year: '2023' }],
+    });
+  });
+
   it('drops the Saved marker once the vault is edited again', async () => {
     render(<ApplicantProfilePanel />);
     const phone = (await screen.findByLabelText('Phone')) as HTMLInputElement;

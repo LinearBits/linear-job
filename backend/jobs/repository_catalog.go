@@ -83,14 +83,8 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 			}
 		}
 	}
-	// "Remote", "Remote, US", "Remote - EMEA" ask for remote roles there; the
-	// list, count and facets below all read this one adjusted filter.
-	if locationAsksRemoteOnly(f.Location) {
-		f.Remote = "true"
-		f.WorkMode = "remote"
-	} else if f.IncludeRemote != nil && !*f.IncludeRemote && f.Remote == "" && f.WorkMode == "" {
-		f.Remote = "false"
-	}
+	// The list, count and facets below all read this one adjusted filter.
+	f.normalizeRemoteScope()
 	// List, count, and (on first page) facets share the same filters and are
 	// independent — run them concurrently so wall time is ~one query, not ~12.
 	var (
@@ -165,11 +159,20 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 			Column39:    locCountryExact,
 			Column40:    qSkillParam(f.Q),
 
-			PriorityAlertSearchID: priorityAlertSearchID,
-			PriorityAlertSources:  nonNilSlice(f.priorityAlertSources),
-			PrioritySeenBefore:    prioritySeenBefore,
-			ContractTypes:         nonNilSlice(f.ContractTypes),
-			PayUnit:               f.PayUnit,
+			PriorityAlertSearchID:  priorityAlertSearchID,
+			PriorityAlertSources:   nonNilSlice(f.priorityAlertSources),
+			PrioritySeenBefore:     prioritySeenBefore,
+			ContractTypes:          nonNilSlice(f.ContractTypes),
+			PayUnit:                f.PayUnit,
+			QSynonyms:              titleSynonymQuery(f.Q),
+			AfterKey:               nonNilSlice(f.AfterKey),
+			ExcludeClearance:       f.ExcludeClearance,
+			ExcludeCitizenship:     f.ExcludeCitizenship,
+			CitizenshipBarred:      nonNilSlice(f.CitizenshipBarred),
+			CitizenOfCountries:     nonNilSlice(f.CitizenOfCountries),
+			PayDisclosed:           f.PayDisclosed,
+			ApplyableOnly:          f.ApplyableOnly,
+			SponsorshipOkCountries: nonNilSlice(f.SponsorshipOKCountries),
 		})
 		return err
 	})
@@ -237,14 +240,16 @@ func (r *Repository) listJobs(ctx context.Context, f JobFilter) (JobsPage, error
 		r.attachPostedPay(ctx, refs)
 		r.attachTopSources(ctx, refs)
 	}
-	return JobsPage{
+	page := JobsPage{
 		Jobs:       jobs,
 		Total:      total,
 		Limit:      int(f.Limit),
 		Offset:     int(f.Offset),
 		Facets:     facets,
 		RoleCounts: roleCounts,
-	}, nil
+	}
+	page.NextCursor = decorateBoardRows(f, jobs, rows)
+	return page, nil
 }
 
 // logDroppedAggregate notes a board aggregate left off a page. When the page
@@ -280,52 +285,6 @@ func mutedByParam(profileID string) string {
 		return ""
 	}
 	return profileID
-}
-
-func countJobtraceParams(f JobFilter) postgres.CountJobtraceJobsParams {
-	locPattern, locCountry, locCountryExact := locationFilterContext(f.Location)
-	locCountry = firstNonBlank(locCountry, f.locationCountry)
-	return postgres.CountJobtraceJobsParams{
-		Column1:       f.Status,
-		Column2:       f.Company,
-		Column3:       f.Remote,
-		Column4:       f.Q,
-		Column5:       f.Source,
-		Column6:       locPattern,
-		Column7:       f.Department,
-		Column8:       f.ChangedWithinDays,
-		Column9:       f.GhostRisk,
-		Column10:      f.ResumeID,
-		Column11:      f.MatchFloor,
-		Column12:      nonNilSlice(f.Skills),
-		Column13:      f.Lat,
-		Column14:      f.Lng,
-		Column15:      f.RadiusKm,
-		Column16:      f.Country,
-		Column17:      f.WorkMode,
-		Column18:      f.EmploymentType,
-		Column19:      f.Seniority,
-		Column20:      f.SalaryMin,
-		Column21:      f.SalaryMax,
-		Column22:      f.SalaryCurrency,
-		Column23:      f.Sponsorship,
-		Column24:      nonNilSlice(f.Benefits),
-		Column25:      f.Industry,
-		Column26:      f.CompanySize,
-		Column27:      f.ApplicationChannel,
-		Column28:      f.effectivePostedWithinParam(),
-		Column29:      nonNilSlice(f.ExcludedCompanies),
-		Column30:      nonNilSlice(f.ExcludedSkills),
-		Column31:      nonNilSlice(f.Roles),
-		Column32:      mutedByParam(f.MutedBy),
-		Column33:      mutedByParam(firstNonEmpty(f.ViewerProfileID, f.MutedBy)),
-		Column34:      f.includeRemoteFor(locCountry),
-		Column35:      locCountry,
-		Column36:      locCountryExact,
-		Column37:      qSkillParam(f.Q),
-		ContractTypes: nonNilSlice(f.ContractTypes),
-		PayUnit:       f.PayUnit,
-	}
 }
 
 func (r *Repository) unambiguousCatalogLocationCountry(ctx context.Context, pattern string) (string, error) {
@@ -461,7 +420,7 @@ func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets,
 	var (
 		sources, departments, workModes, employmentTypes, contractTypes dimResult
 		seniorities, salaryCurrencies, benefits, industries             dimResult
-		companySizes, applicationChannels                               dimResult
+		companySizes, applicationChannels, payTransparency              dimResult
 	)
 
 	g, gctx := errgroup.WithContext(ctx)
@@ -628,6 +587,14 @@ func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets,
 		}
 		return nil
 	})
+	g.Go(func() error {
+		var err error
+		payTransparency.values, payTransparency.counts, err = r.loadPayTransparencyFacet(gctx, base)
+		if err != nil {
+			return fmt.Errorf("list job facets: pay transparency: %w", err)
+		}
+		return nil
+	})
 	if err := g.Wait(); err != nil {
 		return JobFacets{}, err
 	}
@@ -650,6 +617,7 @@ func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets,
 		Industries:          industries.values,
 		CompanySizes:        companySizes.values,
 		ApplicationChannels: applicationChannels.values,
+		PayTransparency:     payTransparency.values,
 		Counts: &JobFacetCounts{
 			Sources:             sources.counts,
 			Departments:         departments.counts,
@@ -662,6 +630,7 @@ func (r *Repository) listJobFacets(ctx context.Context, f JobFilter) (JobFacets,
 			Industries:          industries.counts,
 			CompanySizes:        companySizes.counts,
 			ApplicationChannels: applicationChannels.counts,
+			PayTransparency:     payTransparency.counts,
 		},
 	}, nil
 }

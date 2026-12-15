@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-job/eligibility"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
@@ -341,8 +342,10 @@ func (h *Handler) handleJobSponsorship(w http.ResponseWriter, r *http.Request) {
 func classifySponsorshipDetail(detail *JobDetail) JobSponsorshipAnalysisDTO {
 	details := strings.TrimSpace(detail.SponsorshipDetails)
 	explicit := detail.Sponsorship
-	if strings.TrimSpace(detail.Description) != "" && (details == "clearance_or_citizenship" || details == "no_sponsorship_clearance") {
-		// These stored values came from text inference. Re-evaluate them against the current classifier.
+	if !detail.LinkOut && strings.TrimSpace(detail.Description) != "" && (details == "clearance_or_citizenship" || details == "no_sponsorship_clearance") {
+		// These stored values came from text inference. Re-evaluate them
+		// against the current classifier, unless the text is a link-out
+		// excerpt: ingest read them from the full posting.
 		explicit = nil
 		details = ""
 	}
@@ -364,6 +367,12 @@ func classifySponsorshipDetail(detail *JobDetail) JobSponsorshipAnalysisDTO {
 	flags := make([]SponsorshipFlag, 0, 5)
 	text := detail.Title + "\n" + detail.Description
 	clearance, citizen := ingest.WorkAuthorizationRestrictions(text)
+	if detail.LinkOut {
+		for _, code := range detail.WorkRestrictions {
+			clearance = clearance || code == policyrules.RequirementClearance
+			citizen = citizen || strings.HasPrefix(code, policyrules.RequirementCitizenshipPrefix)
+		}
+	}
 
 	if visaSupport {
 		flags = append(flags, SponsorshipFlag{

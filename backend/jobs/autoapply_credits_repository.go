@@ -19,7 +19,7 @@ import (
 
 const countApplyCreditReservations = `
 select count(*)::int from linear_job.jobtrace_ai_apply_runs
-where profile_id = $1 and status in ('queued', 'running', 'needs_user')
+where profile_id = $1 and ` + aiApplyHoldsCreditSQL + `
   and ($2::uuid is null or application_id <> $2::uuid)`
 
 func (r *Repository) readCreditSnapshot(ctx context.Context, profileID string, appID pgtype.UUID, initialGrant int) (creditSnapshot, error) {

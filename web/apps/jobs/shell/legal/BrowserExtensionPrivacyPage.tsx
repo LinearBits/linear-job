@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Bot,
   Database,
   ExternalLink,
   HardDrive,
@@ -29,13 +30,13 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'data',
     icon: <Database className="h-4 w-4" />,
     title: 'Data the extension handles',
-    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link), locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill.',
+    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link, saved only when you save the job), locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill. While AI Apply is on, it also handles the queued job, your applicant vault, saved and generated screening answers, the cover letter, your résumé file, employer-site account credentials issued by Linear Job, and email verification codes or links read from your apply inbox.',
   },
   {
     id: 'use',
     icon: <Workflow className="h-4 w-4" />,
     title: 'How the data is used',
-    body: 'Before you save, the job’s link, title, company, and location are checked against the LinearBits Jobs catalog so the popup can say whether the posting is already listed; that lookup is not stored. Job and application details sync only to your account for pipeline tracking, ATS keyword gap scoring, tailored cover letters, screening-answer suggestions, and interview prep links. Vault data fills matching fields after your explicit action (with optional dry-run preview and 1-click undo). Submit detection correlates a likely application form with a confirmation page; it never submits a form.',
+    body: 'Before you save, the job’s link, title, company, and location are checked against the LinearBits Jobs catalog so the popup can say whether the posting is already listed; that lookup is not stored. Job and application details sync only to your account for pipeline tracking, ATS keyword gap scoring, tailored cover letters, screening-answer suggestions, and interview prep links. Vault data fills matching fields after your explicit action (with optional dry-run preview and 1-click undo). Submit detection correlates a likely application form with a confirmation page; autofill and submit detection never submit a form.',
   },
   {
     id: 'refresh',
@@ -44,16 +45,22 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     body: 'Update job details preserves your application stage, notes, and résumé. Automatic refresh is off by default and resets on reconnection; if enabled, it refreshes tracked jobs while Companion inspects supported Greenhouse, Lever, Ashby, or SmartRecruiters pages. It does not create jobs from browsing or collect form answers or general browsing history. Up to five recent detail observations, with source and time, stay private with your application. Browser captures are not published to the shared catalog; approved employer sources may be independently refreshed for existing catalog matches. Turn automatic refresh off in Settings.',
   },
   {
+    id: 'ai-apply',
+    icon: <Bot className="h-4 w-4" />,
+    title: 'AI Apply (optional)',
+    body: 'AI Apply is off until you turn it on. While it is on, the extension checks your AI Apply queue once a minute, claims one application at a time, and fills and submits it in a background tab it opens, signing into the employer site only with the credentials Linear Job issued for that site. It sends Linear Job progress steps, page addresses without query strings, required questions it could not fill, the employer-site account status, and the outcome. Answers you approved in Linear Job are typed exactly as approved. If you turn on proof screenshots (off by default), it uploads a screenshot of its own tab just before Submit and of the confirmation page, only while that tab is the visible tab of the focused window, and sends them only to your account. It opens emailed verification links only on the employer’s own site, never solves CAPTCHAs, never sends passwords or codes back, and stops and asks you when it cannot finish. The run’s data is kept in memory for that run only.',
+  },
+  {
     id: 'storage',
     icon: <HardDrive className="h-4 w-4" />,
     title: 'Storage and sharing',
-    body: 'Until you disconnect, the connection token and a profile summary (name, headline, skills, résumé list, pipeline counts, and the connection’s permissions) stay in extension-local storage. Your saved screening answers are kept only in the browser’s session storage until the browser closes, are never written to disk, and are cleared when you disconnect. Cached status, up to five recent sanitized job summaries, notes, reminders, offline updates, quick-copy snippets you type, and a dated log of roles you saved or applied to (for the weekly goal, exportable as CSV) stay in extension-local storage until you choose Disconnect and erase local data or uninstall, and are never synced. On LinearBits pages the extension shares only counts with the web app (applications this week, your goal and streak, follow-ups due, snippet and queue counts), never role titles, companies, or snippet text, and company icons come from Chrome’s own favicon cache. Synced records stay in your account. LinearBits does not sell extension data, use it for advertising, or share it with unrelated third parties.',
+    body: 'Until you disconnect, the connection token (encrypted) and a profile summary (name, headline, skills, résumé list, pipeline counts, and the connection’s permissions) stay in extension-local storage. Your saved screening answers are kept only in the browser’s session storage until the browser closes, are never written to disk, and are cleared when you disconnect. Cached status, up to five recent sanitized job summaries, notes, reminders, offline updates, quick-copy snippets you type, and a dated log of roles you saved or applied to (for the weekly goal, exportable as CSV) stay in extension-local storage until you choose Disconnect and erase local data or uninstall; snippets and the activity log are never synced. On LinearBits pages the extension shares only counts with the web app (applications this week, your goal and streak, follow-ups due, snippet and queue counts), never role titles, companies, or snippet text. To import jobs, a Linear Jobs page can ask for the title and site name (not the address) of up to 20 open tabs that look like job pages; only after you click to import from one does the extension read that tab’s listings and send them to your account. After a sync it tells open Linear Jobs pages which of your applications changed, by ID only. Company icons come from Chrome’s own favicon cache. Synced records stay in your account. LinearBits does not sell extension data, use it for advertising, or share it with unrelated third parties.',
   },
   {
     id: 'security',
     icon: <LockKeyhole className="h-4 w-4" />,
     title: 'Security and control',
-    body: 'Production sync uses HTTPS and a scoped bearer token (created via 1-click pairing or manual connection key). Job URLs are stripped of fragments, marketing parameters, and credential-like query values before transmission. You can revoke a browser connection at any time from Jobs.',
+    body: 'Production sync uses HTTPS and a scoped bearer token. Each request names the extension version and build type (for example 0.9.0 and store) so Linear Job can ask for an update; that identifies no person or device. The token is stored encrypted with AES-GCM under a key the browser creates as non-extractable and keeps in the extension’s own IndexedDB, so the stored settings alone do not reveal it. Pairing from Linear Jobs needs a click, uses a single-use pairing code, and asks you to confirm a first connection or a different account in the extension’s own window, which shows that account’s email. Disconnecting or connecting again revokes the old token, and long-lived connections are replaced with a fresh token. Job URLs are stripped of fragments, marketing parameters, and credential-like query values before transmission. You can revoke a browser connection at any time from Jobs.',
   },
 ];
 
@@ -72,14 +79,15 @@ export function BrowserExtensionPrivacyPage() {
       title="Browser extension privacy policy"
       detail={
         <>
-          Last updated <time dateTime="2026-12-14">December 14, 2026</time>
+          Last updated <time dateTime="2026-12-15">December 15, 2026</time>
         </>
       }
       contents={CONTENTS}
     >
       <p className="rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
-        Linear Job Companion helps you capture job postings, track applications, and explicitly
-        autofill application forms through your LinearBits account.
+        Linear Job Companion helps you capture job postings, track applications, explicitly autofill
+        application forms, and, only if you turn on AI Apply, submit queued applications for you
+        through your LinearBits account.
       </p>
       <div className="grid gap-4 xl:grid-cols-2">
         {SECTIONS.map((section) => (
@@ -104,6 +112,13 @@ export function BrowserExtensionPrivacyPage() {
           needed for the same flow. It supports the on-page companion, optional tracked-job detail
           refresh, and submit and confirmation detection across navigation or approved embedded
           frames.
+        </p>
+        <p>
+          Turning on AI Apply requests access to HTTPS sites, used only in the tab AI Apply opens.
+          Turning on proof screenshots requests access to all sites, because Chrome lets an
+          extension capture a tab it opened only with that permission; it is used only to capture
+          the AI Apply tab, and screenshots stop if you remove it. Access is requested only from
+          your action and can be revoked from the popup or Chrome’s extension settings.
         </p>
       </ExtensionSection>
       <ExtensionSection

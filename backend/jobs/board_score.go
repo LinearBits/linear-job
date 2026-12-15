@@ -9,15 +9,17 @@ import (
 	"sync"
 	"time"
 
+	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/jobs/ingest"
-	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
-	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // boardScoreJobCap bounds one board-wide scoring pass so a large catalog cannot
-// monopolise the process. Newest-active jobs are preferred (SQL order).
+// monopolise the process. The newest canonical jobs are preferred (SQL order);
+// score-on-ingest (fit_ingest.go) reaches the rest.
 const boardScoreJobCap = int32(2500)
 
 const boardScorePersistTimeout = 3 * time.Minute
@@ -26,13 +28,15 @@ const boardScorePersistTimeout = 3 * time.Minute
 type boardScoreStore interface {
 	scoreStore
 	InvalidateMatchScoresForResume(ctx context.Context, resumeID string) (int, error)
-	ListActiveJobsForMatch(ctx context.Context, ownerProfileID string, limit int32) ([]JobMatchData, error)
+	ListActiveJobsForMatch(ctx context.Context, ownerProfileID, unscoredFor string, limit int32) ([]JobMatchData, error)
 }
 
-// ListActiveJobsForMatch returns up to limit active, visible jobs for board
-// scoring: the shared catalog plus ownerProfileID's own extension clips.
-// Another member's clip is never a candidate.
-func (r *Repository) ListActiveJobsForMatch(ctx context.Context, ownerProfileID string, limit int32) ([]JobMatchData, error) {
+// ListActiveJobsForMatch returns up to limit active, visible canonical jobs
+// for scoring, newest first seen first: the shared catalog plus
+// ownerProfileID's own extension clips. Another member's clip is never a
+// candidate. With unscoredFor set, jobs that résumé already has a score for
+// are skipped.
+func (r *Repository) ListActiveJobsForMatch(ctx context.Context, ownerProfileID, unscoredFor string, limit int32) ([]JobMatchData, error) {
 	if limit <= 0 {
 		limit = boardScoreJobCap
 	}
@@ -40,8 +44,15 @@ func (r *Repository) ListActiveJobsForMatch(ctx context.Context, ownerProfileID 
 	if err != nil {
 		return nil, err
 	}
+	var unscored pgtype.UUID
+	if unscoredFor != "" {
+		if unscored, err = database.ParseUUID(unscoredFor); err != nil {
+			return nil, err
+		}
+	}
 	rows, err := r.db.Q.ListActiveJobtraceJobsForMatch(ctx, postgres.ListActiveJobtraceJobsForMatchParams{
 		OwnerProfileID: owner,
+		UnscoredFor:    unscored,
 		RowLimit:       limit,
 	})
 	if err != nil {
@@ -107,6 +118,14 @@ func (r *boardScoreRegistry) start(resumeID string, cancel context.CancelFunc) u
 	return r.next
 }
 
+// running reports whether a detached rescore for the résumé is in flight.
+func (r *boardScoreRegistry) running(resumeID string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.runs[resumeID]
+	return ok
+}
+
 func (r *boardScoreRegistry) finish(resumeID string, token uint64) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -147,8 +166,9 @@ func (h *Handler) ScoreBoardForResumeDetached(ctx context.Context, resumeID, pro
 }
 
 // ScoreBoardForResume scores active jobs against the resume mapping and persists
-// match scores. When job embeddings exist, ANN shortlists candidates first and
-// lexicon scoring is blended with cosine; otherwise the newest-active cap is scored.
+// match scores through scoreFit. When job embeddings exist, ANN shortlists
+// candidates first and the lexicon score is blended with cosine; otherwise the
+// newest canonical jobs up to the cap are scored lexicon only.
 func (h *Handler) ScoreBoardForResume(ctx context.Context, resumeID, profileID string, mapping json.RawMessage) error {
 	store, ok := h.repo.(boardScoreStore)
 	if !ok {
@@ -181,7 +201,7 @@ func scoreBoardAgainstStore(
 	jobs := candidates
 	var err error
 	if len(jobs) == 0 {
-		jobs, err = store.ListActiveJobsForMatch(ctx, ownerProfileID, boardScoreJobCap)
+		jobs, err = store.ListActiveJobsForMatch(ctx, ownerProfileID, "", boardScoreJobCap)
 		if err != nil {
 			return err
 		}
@@ -189,11 +209,7 @@ func scoreBoardAgainstStore(
 	scores := make(map[string]MatchResult, len(jobs))
 	matcher := newResumeMatcher(mapping)
 	for _, job := range jobs {
-		m := matcher.evaluate(job)
-		if vs := vectorByID[job.ID]; vs > 0 {
-			m = applyVectorBlend(m, vs)
-		}
-		scores[job.ID] = m
+		scores[job.ID] = scoreFit(matcher, job, vectorByID[job.ID]).Result()
 	}
 	if err := ctx.Err(); err != nil {
 		return err

@@ -204,7 +204,7 @@ func (h *Handler) handleAIApplyActivity(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	if err := store.ReleaseExpiredAIApplyRuns(r.Context(), p.ID); err != nil {
+	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, p.ID); err != nil {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	runs, err := store.ListAIApplyRuns(r.Context(), p.ID, aiApplyListLimit)
@@ -244,7 +244,7 @@ func (h *Handler) handleAIApplyActive(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := store.ReleaseExpiredAIApplyRuns(r.Context(), p.ID); err != nil {
+	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, p.ID); err != nil {
 		slog.Warn("jobs: AI Apply lease release failed", "profile", p.ID, "error", err)
 	}
 	// The cursor is the database clock, read before the runs, so the next

@@ -38,6 +38,9 @@ import {
 import { AccountMutesSection } from './AccountMutesSection';
 import { JobsFilterPayDropdown, payValueLabel } from './JobsFilterPayDropdown';
 import { JobsFilterSortView } from './JobsFilterSortView';
+import { BoardEligibilityFilters, MatchCoverageNote } from './BoardEligibilityFilters';
+import { chosenSponsorship, effectiveSponsorship } from './boardEligibilityState';
+import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
 
 type Facets = NonNullable<JobsPage['facets']>;
 
@@ -107,6 +110,10 @@ export interface JobsFilterBarProps {
   loading: boolean;
   showMatchFloor: boolean;
   hasActiveResume: boolean;
+  /** The eligibility filter the last page applied (from the applicant vault). */
+  eligibility?: BoardEligibility | null | undefined;
+  /** "Scored N of M" for the résumé in use. */
+  matchCoverage?: MatchCoverage | null | undefined;
   activeCount: number;
   density: 'grid' | 'list';
   splitPreview: boolean;
@@ -130,6 +137,8 @@ export interface JobsFilterBarProps {
 const MORE_FILTERS_CLEARED: Partial<JobsFilterState> = {
   seniority: '',
   sponsorship: '',
+  excludeClearance: undefined,
+  payTransparency: '',
   ghostRisk: 'any',
   freshness: 'any',
   matchFloor: 'any',
@@ -163,6 +172,8 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
       loading,
       showMatchFloor,
       hasActiveResume,
+      eligibility,
+      matchCoverage,
       activeCount,
       density,
       splitPreview,
@@ -318,6 +329,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
                 >
                   <span className="jobs-dot jobs-dot--accent" aria-hidden />
                   <span className="hidden sm:inline">with résumé fit</span>
+                  <MatchCoverageNote coverage={matchCoverage} />
                 </span>
               ) : null}
             </>
@@ -584,17 +596,30 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
                         [
                           { value: '', label: 'Any' },
                           { value: 'true', label: 'Sponsors visas' },
+                          { value: 'not_false', label: "Hide won't-sponsor" },
                           { value: 'false', label: 'No sponsorship' },
                         ] as { value: JobSponsorship; label: string }[]
                       ).map((option) => (
                         <DropdownOption
                           key={option.value || 'any'}
-                          selected={filter.sponsorship === option.value}
+                          selected={effectiveSponsorship(filter, eligibility) === option.value}
                           label={option.label}
-                          onSelect={() => set({ sponsorship: option.value })}
+                          onSelect={() =>
+                            set({
+                              sponsorship: chosenSponsorship(option.value, filter, eligibility),
+                            })
+                          }
                         />
                       ))}
                     </DropdownList>
+                  </PanelSection>
+                  <PanelSection title="Eligibility & pay">
+                    <BoardEligibilityFilters
+                      filter={filter}
+                      eligibility={eligibility}
+                      payPostedCount={facets.counts?.payTransparency?.disclosed}
+                      set={set}
+                    />
                   </PanelSection>
                   <PanelSection title="Ghost risk">
                     <DropdownList ariaLabel="Filter by ghost risk">

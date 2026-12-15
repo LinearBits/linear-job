@@ -1,8 +1,11 @@
+import type { BoardEligibility, MatchCoverage, MatchScorerVersion } from './boardRankingTypes';
 import type { ApplicationLeadFields } from './applicationLeadTypes';
 import type { RoleCategory } from './roleTaxonomy';
 
 export type * from './applicationLeadTypes';
+export type * from './applicantProfileTypes';
 export type * from './applyPreferencesTypes';
+export type * from './boardRankingTypes';
 
 /** Public employer profile for the company popover (board → canonical). */
 export interface CompanyProfile {
@@ -36,7 +39,7 @@ export interface JobEvent {
 
 export interface JobSummary {
   applicationEligibility?: {
-    category: 'current' | 'old' | 'very_old' | 'closed' | 'unknown';
+    category: 'current' | 'old' | 'very_old' | 'closed' | 'unverified' | 'unknown';
     canApply: boolean;
     reason: string;
   };
@@ -80,7 +83,8 @@ export interface JobSummary {
   applicationChannel?: 'internal' | 'email' | 'external' | string;
   applyUrl: string;
   applyEmail?: string;
-  status: 'active' | 'gone';
+  /** 'gone' closed; 'unverified' its source can no longer confirm it. Neither can be applied to. */
+  status: 'active' | 'gone' | 'unverified';
   ghostScore: number;
   /**
    * When the employer published the posting. Absent when the source did not
@@ -100,6 +104,10 @@ export interface JobSummary {
    */
   matchScore?: number;
   matchVerdict?: string;
+  /** Scorer behind matchScore: 'lexicon-v1' (keywords) or 'hybrid-v1' (keywords + semantic). */
+  matchScorerVersion?: MatchScorerVersion | string;
+  /** 'disclosed' when pay is posted; 'missing' where a pay-transparency law expects it. */
+  payTransparency?: 'disclosed' | 'missing';
   /** Present when the job has been geocoded. */
   latitude?: number;
   longitude?: number;
@@ -140,6 +148,14 @@ export interface JobDetail extends JobSummary {
   sources?: JobSourceListing[] | undefined;
   /** Statistical market salary benchmark percentiles. */
   salaryBenchmark?: SalaryBenchmark | undefined;
+  /**
+   * The source may not be republished: `description` is an excerpt and the
+   * full posting lives at `linkOutUrl`.
+   */
+  linkOut?: boolean;
+  linkOutUrl?: string;
+  /** Posting-health, scam and user_reported flags that raise ghostScore. */
+  riskFlags?: string[];
 }
 
 interface JobSourceListing {
@@ -173,6 +189,7 @@ type JobFacetCounts = {
   industries?: Record<string, number>;
   companySizes?: Record<string, number>;
   applicationChannels?: Record<string, number>;
+  payTransparency?: Record<string, number>;
 };
 
 export interface JobsPage {
@@ -192,8 +209,13 @@ export interface JobsPage {
     industries: string[];
     companySizes: string[];
     applicationChannels: string[];
+    payTransparency?: string[];
     counts?: JobFacetCounts;
   };
+  /** Keyset cursor for the next page; absent on the last page. */
+  nextCursor?: string;
+  matchCoverage?: MatchCoverage;
+  eligibility?: BoardEligibility;
   /** Postings per role category for the current filters minus `role`. */
   roleCounts?: Partial<Record<RoleCategory, number>>;
   error?: string;
@@ -211,7 +233,7 @@ export interface JobSearchQuery {
   country?: string;
   company?: string;
   remote?: 'true' | 'false' | '';
-  status?: 'active' | 'gone' | '';
+  status?: 'active' | 'gone' | 'unverified' | '';
   source?: string;
   location?: string;
   department?: string;
@@ -225,7 +247,12 @@ export interface JobSearchQuery {
   salaryMin?: number;
   salaryMax?: number;
   salaryCurrency?: string;
-  sponsorship?: 'true' | 'false' | '';
+  /** 'not_false' hides roles known not to sponsor; unset follows the vault. */
+  sponsorship?: 'true' | 'false' | 'not_false' | 'any' | '';
+  /** Unset: the vault's eligibility defaults apply; false turns them off. */
+  eligibleOnly?: boolean;
+  excludeClearance?: boolean;
+  payTransparency?: 'disclosed' | '';
   benefits?: string[];
   industry?: string;
   companySize?: string;
@@ -259,6 +286,8 @@ export interface JobSearchQuery {
   includeRemote?: boolean | undefined;
   limit?: number;
   offset?: number;
+  /** A page's nextCursor; takes precedence over offset. */
+  cursor?: string;
 }
 
 /**
@@ -378,6 +407,7 @@ export interface JobMatch {
   roleScore?: number;
   /** 0-100 cosine contribution from job embeddings; absent when lexicon-only. */
   vectorScore?: number;
+  scorerVersion?: MatchScorerVersion | string;
   matchedSkills: string[];
   matchedRoleTerms?: string[];
   missingSkills: string[];
@@ -417,60 +447,7 @@ export interface ResumeMatchesPage {
 
 export type JobsResult<T> = { ok: true; data: T } | { ok: false; status: number; error: string };
 
-// --- Assisted Auto-Apply ---
-
-export interface ApplicantProfile {
-  profileId: string;
-  fullName: string;
-  email: string;
-  phone: string;
-  location: string;
-  address: string;
-  workAuthorized: boolean | null;
-  needsSponsorship: boolean | null;
-  willingToRelocate: boolean | null;
-  salaryExpectation: string;
-  linkedinUrl: string;
-  githubUrl: string;
-  portfolioUrl: string;
-  gender: string;
-  veteranStatus: string;
-  disabilityStatus: string;
-  // Migration 405. Dates are YYYY-MM-DD or ''; null numbers and booleans are "not given".
-  employmentStatus?: EmploymentStatus;
-  startMode?: StartMode;
-  startDate?: string;
-  dateOfBirth?: string;
-  addressLine2?: string;
-  city?: string;
-  region?: string;
-  postalCode?: string;
-  country?: string;
-  nationality?: string;
-  raceEthnicity?: string;
-  sexualOrientation?: string;
-  transgender?: string;
-  authorizedCountries?: string[];
-  securityClearance?: string;
-  driversLicense?: boolean | null;
-  compCurrency?: string;
-  currentSalary?: number | null;
-  expectedBonus?: number | null;
-  wantsEquity?: boolean | null;
-  gpa?: number | null;
-  gpaScale?: number | null;
-  /** Read-only: the photo has its own endpoint. */
-  hasPhoto?: boolean;
-  extra?: Record<string, unknown>;
-  applyInboxLocalPart?: string;
-  applyInboxAddress?: string;
-  applyInboxEnabled?: boolean;
-  createdAt: string;
-  updatedAt: string;
-}
-
-type EmploymentStatus = '' | 'employed' | 'unemployed' | 'student' | 'freelance';
-type StartMode = '' | 'asap' | 'date';
+// --- Assisted Auto-Apply (ApplicantProfile: applicantProfileTypes.ts) ---
 
 export interface EmailThread {
   id: string;

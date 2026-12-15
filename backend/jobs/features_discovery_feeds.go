@@ -157,7 +157,7 @@ func (h *Handler) handlePublicSavedSearchFeed(w http.ResponseWriter, r *http.Req
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid stored filter")
 		return
 	}
-	jf := filter.toJobFilter(ss.ResumeID, ss.MatchFloor, 50)
+	jf := h.savedSearchJobFilter(r.Context(), ss.ProfileID, filter, ss.ResumeID, ss.MatchFloor, 50)
 	jf.MutedBy = ss.ProfileID
 	// Feed readers poll this public route on a timer and read only the jobs
 	// (RSS) or the jobs and total (JSON); facets and role counts were a dozen

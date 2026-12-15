@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,11 @@ const mocks = vi.hoisted(() => ({
   saveApplyPreferences: vi.fn(),
   saveAIApplySettings: vi.fn(),
   setAutopilot: vi.fn(),
+  getApplicantProfile: vi.fn(),
+  saveApplicantProfile: vi.fn(),
   impersonating: false,
+  extensionOn: true,
+  bridge: { installed: false, connected: false } as Record<string, boolean>,
 }));
 vi.mock('./onboardingApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./onboardingApi')>()),
@@ -23,6 +27,14 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getEnrichmentSummary: mocks.getEnrichmentSummary,
   saveApplyPreferences: mocks.saveApplyPreferences,
   setAutopilot: mocks.setAutopilot,
+  getApplicantProfile: mocks.getApplicantProfile,
+  saveApplicantProfile: mocks.saveApplicantProfile,
+}));
+vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
+  useFeatureFlag: (key: string) => (key === 'jobs_extension' ? mocks.extensionOn : true),
+}));
+vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
+  useCompanionBridge: () => ({ state: mocks.bridge }),
 }));
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', () => ({
   saveAIApplySettings: mocks.saveAIApplySettings,
@@ -47,6 +59,9 @@ const BASE = {
   aiApplyMode: 'manual',
   matching: false,
   kit: false,
+  vault: true,
+  vaultMissing: [],
+  companion: false,
 };
 const PREFS = {
   titles: [],
@@ -74,24 +89,35 @@ function renderPage() {
   );
 }
 
+const SAFARI_UA =
+  'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+
 describe('Get started', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.impersonating = false;
+    mocks.extensionOn = true;
+    mocks.bridge = { installed: false, connected: false };
+    delete document.documentElement.dataset.linearJobCompanion;
+    // Safari by default: the Companion step stays optional unless a test installs it or uses Chrome.
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(SAFARI_UA);
     mocks.getApplyPreferences.mockResolvedValue(PREFS);
     mocks.saveApplyPreferences.mockImplementation(async (p) => p);
   });
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('opens the first unfinished step and saves targets', async () => {
     mocks.getSetupStatus
       .mockResolvedValueOnce(BASE)
       .mockResolvedValue({ ...BASE, preferences: true });
     renderPage();
-    expect(await screen.findByText('1 of 4 done')).toBeTruthy();
+    expect(await screen.findByText('2 of 5 done')).toBeTruthy();
     expect(
       screen.getByRole('progressbar', { name: 'Setup progress' }).getAttribute('aria-valuenow'),
-    ).toBe('1');
+    ).toBe('2');
     fireEvent.change(screen.getByLabelText('Job titles, separated by commas'), {
       target: { value: 'Backend Engineer, Platform Engineer' },
     });
@@ -107,7 +133,7 @@ describe('Get started', () => {
         }),
       ),
     );
-    expect(await screen.findByText('2 of 4 done')).toBeTruthy();
+    expect(await screen.findByText('3 of 5 done')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Turn on matching' })).toBeTruthy();
   });
 
@@ -224,25 +250,30 @@ describe('Get started', () => {
     mocks.setAutopilot.mockResolvedValue({ enabled: true });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Turn on matching' }));
-    expect(await screen.findByText('3 of 4 done')).toBeTruthy();
+    expect(await screen.findByText('4 of 5 done')).toBeTruthy();
     expect(mocks.saveAIApplySettings).toHaveBeenCalledWith({ enabled: true, mode: 'manual' });
     expect(mocks.setAutopilot).toHaveBeenCalledWith('resume');
   });
 
   it('skips a step for now and brings it back after the rest are done', async () => {
-    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, matching: true });
+    mocks.getSetupStatus.mockResolvedValue({
+      ...BASE,
+      preferences: true,
+      matching: true,
+      companion: true,
+    });
     renderPage();
     expect(
       (await screen.findByRole('progressbar', { name: 'Setup progress' })).getAttribute(
         'aria-valuetext',
       ),
-    ).toBe('3 of 4 steps done');
+    ).toBe('4 of 5 steps done');
     expect(screen.getByRole('button', { name: 'Make a kit' })).toBeTruthy();
     // The only unfinished step has nothing to give way to.
     expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull();
     cleanup();
 
-    mocks.getSetupStatus.mockResolvedValue({ ...BASE, resume: true, preferences: true });
+    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, companion: true });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
     expect(screen.queryByRole('button', { name: 'Turn on matching' })).toBeNull();
@@ -256,6 +287,7 @@ describe('Get started', () => {
       preferences: true,
       matching: true,
       kit: true,
+      companion: true,
     });
     renderPage();
     expect(await screen.findByText(/You're all set/)).toBeTruthy();
@@ -270,19 +302,19 @@ describe('Get started', () => {
     expect(alert.textContent).toContain('Could not load your setup steps.');
     expect(screen.getByRole('heading', { level: 1, name: 'Get started' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('1 of 4 done')).toBeTruthy();
+    expect(await screen.findByText('2 of 5 done')).toBeTruthy();
   });
   it('keeps the loaded checklist when a refresh after a saved step fails', async () => {
     mocks.getSetupStatus.mockResolvedValueOnce(BASE).mockRejectedValueOnce(new Error('down'));
     renderPage();
-    expect(await screen.findByText('1 of 4 done')).toBeTruthy();
+    expect(await screen.findByText('2 of 5 done')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Job titles, separated by commas'), {
       target: { value: 'Backend Engineer' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save targets' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Could not refresh your setup steps.');
-    expect(screen.getByText('1 of 4 done')).toBeTruthy();
+    expect(screen.getByText('2 of 5 done')).toBeTruthy();
     expect(screen.getByRole('progressbar', { name: 'Setup progress' })).toBeTruthy();
   });
 
@@ -299,5 +331,185 @@ describe('Get started', () => {
     expect(screen.getByTestId('career-pro-preview-card').textContent).toContain(
       'AI Apply sends up to 200 applications a month',
     );
+  });
+
+  it('asks for the form basics AI Apply needs and saves only the answers changed', async () => {
+    mocks.getSetupStatus
+      .mockResolvedValueOnce({
+        ...BASE,
+        preferences: true,
+        vault: false,
+        vaultMissing: ['needsSponsorship', 'phone'],
+      })
+      .mockResolvedValue({ ...BASE, preferences: true });
+    mocks.getApplicantProfile.mockResolvedValue({
+      workAuthorized: true,
+      needsSponsorship: null,
+      phone: '',
+      location: 'Austin, TX',
+    });
+    mocks.saveApplicantProfile.mockResolvedValue({});
+    renderPage();
+    expect(await screen.findByText(/Still needed: sponsorship, phone\./)).toBeTruthy();
+    const sponsorship = await screen.findByRole('group', {
+      name: 'Will you need visa sponsorship?',
+    });
+    await waitFor(() =>
+      expect(
+        (
+          within(
+            screen.getByRole('group', {
+              name: 'Are you authorized to work where you are applying?',
+            }),
+          ).getByRole('radio', { name: 'Yes' }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
+    );
+    fireEvent.click(within(sponsorship).getByRole('radio', { name: 'No' }));
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: ' +1 555 0100 ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save answers' }));
+    await waitFor(() =>
+      expect(mocks.saveApplicantProfile).toHaveBeenCalledWith({
+        needsSponsorship: false,
+        phone: '+1 555 0100',
+      }),
+    );
+    expect(await screen.findByText('Turn on matching')).toBeTruthy();
+  });
+
+  it('saves the location it composed from the address, which setup does not count on its own', async () => {
+    mocks.getSetupStatus
+      .mockResolvedValueOnce({
+        ...BASE,
+        preferences: true,
+        vault: false,
+        vaultMissing: ['location'],
+      })
+      .mockResolvedValue({ ...BASE, preferences: true });
+    mocks.getApplicantProfile.mockResolvedValue({
+      workAuthorized: true,
+      needsSponsorship: false,
+      phone: '+1 555 0100',
+      location: '',
+      city: '',
+      region: 'Ontario',
+      country: 'Canada',
+    });
+    mocks.saveApplicantProfile.mockResolvedValue({});
+    renderPage();
+    await waitFor(() =>
+      expect((screen.getByLabelText(/^Location/) as HTMLInputElement).value).toBe(
+        'Ontario, Canada',
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save answers' }));
+    await waitFor(() =>
+      expect(mocks.saveApplicantProfile).toHaveBeenCalledWith({ location: 'Ontario, Canada' }),
+    );
+  });
+
+  it('asks for all four basics before saving', async () => {
+    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, vault: false });
+    mocks.getApplicantProfile.mockResolvedValue(null);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save answers' }));
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Answer all four/);
+    expect(mocks.saveApplicantProfile).not.toHaveBeenCalled();
+  });
+
+  it('never reads or writes the member’s profile basics from an impersonated session', async () => {
+    mocks.impersonating = true;
+    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, vault: false });
+    renderPage();
+    expect(await screen.findByText(/Only the member can fill in/)).toBeTruthy();
+    expect(mocks.getApplicantProfile).not.toHaveBeenCalled();
+  });
+
+  it('requires the Companion once this browser runs it, and points to its setup', async () => {
+    document.documentElement.dataset.linearJobCompanion = '0.9.0';
+    mocks.bridge = { installed: true, connected: false };
+    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, matching: true });
+    renderPage();
+    expect(await screen.findByText('4 of 6 done')).toBeTruthy();
+    const connect = screen.getByRole('link', { name: 'Connect Job Companion' });
+    expect(connect.getAttribute('href')).toBe('/jobs/apply/ai?view=setup#extension');
+    expect(screen.getByRole('button', { name: 'Skip for now' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+    await waitFor(() => expect(mocks.getSetupStatus).toHaveBeenCalledTimes(2));
+  });
+
+  it.each([
+    [
+      { accountMismatch: true },
+      /paired with another Linear Jobs account/,
+      'Reconnect Job Companion',
+    ],
+    [{ needsReconnect: true }, /needs to reconnect/, 'Reconnect Job Companion'],
+    [{ pairingPending: true }, /Confirm in the Job Companion window/, null],
+  ])(
+    'does not count a Companion with a connection problem as connected (%o)',
+    async (problem, text, action) => {
+      document.documentElement.dataset.linearJobCompanion = '0.9.0';
+      mocks.bridge = { installed: true, connected: true, ...problem };
+      mocks.getSetupStatus.mockResolvedValue({
+        ...BASE,
+        preferences: true,
+        matching: true,
+        kit: true,
+      });
+      renderPage();
+      expect(await screen.findByText('5 of 6 done')).toBeTruthy();
+      expect(screen.getByRole('status').textContent).toMatch(text);
+      expect(screen.queryByText(/Connected in this browser/)).toBeNull();
+      if (action) {
+        expect(screen.getByRole('link', { name: action }).getAttribute('href')).toBe(
+          '/jobs/apply/ai?view=setup#extension',
+        );
+      } else {
+        expect(screen.queryByRole('link', { name: /Job Companion$/ })).toBeNull();
+      }
+      expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+    },
+  );
+
+  it('requires the Companion on desktop Chrome even before it is installed', async () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    );
+    mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, matching: true });
+    renderPage();
+    expect(await screen.findByText('4 of 6 done')).toBeTruthy();
+    expect(screen.queryByText(/Optional here/)).toBeNull();
+  });
+
+  it('lets an optional Companion step be skipped straight to all set', async () => {
+    mocks.getSetupStatus.mockResolvedValue({
+      ...BASE,
+      preferences: true,
+      matching: true,
+      kit: true,
+    });
+    renderPage();
+    expect(await screen.findByText('5 of 5 done')).toBeTruthy();
+    expect(
+      screen.getByText(/Optional here: the Job Companion runs in desktop Chrome/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Set up Job Companion' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Skip for now' }));
+    expect(await screen.findByText(/You're all set/)).toBeTruthy();
+    expect(screen.queryByText(/You skipped/)).toBeNull();
+  });
+
+  it('leaves the Companion out when the extension is off for this site', async () => {
+    mocks.extensionOn = false;
+    mocks.getSetupStatus.mockResolvedValue({
+      ...BASE,
+      preferences: true,
+      matching: true,
+      kit: true,
+    });
+    renderPage();
+    expect(await screen.findByText(/You're all set/)).toBeTruthy();
+    expect(screen.queryByText('Connect Job Companion')).toBeNull();
   });
 });

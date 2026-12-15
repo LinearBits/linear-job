@@ -43,7 +43,11 @@ type InboundStore interface {
 	TryRecordResendWebhookEvent(ctx context.Context, eventID, eventType string) (bool, error)
 	// LookupInboxProfile returns nil for a suspended or erased account.
 	LookupInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
+	// HeldInboxProfile returns a suspended, not erased account, whose mail is held.
+	HeldInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
+	MarkEmailMessageSenderVerified(ctx context.Context, id int64, profileID string) error
 	QuotesOutboundMessage(ctx context.Context, profileID, threadID string, messageIDs []string) (bool, error)
+	OutboundThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*applymail.EmailThread, error)
 	IsCandidateAddress(ctx context.Context, profileID, address string) (bool, error)
 	GetEmailMessageByProviderID(ctx context.Context, profileID, providerID string) (*applymail.EmailMessage, error)
 	GetEmailThread(ctx context.Context, threadID, profileID string) (*applymail.EmailThread, error)
@@ -248,6 +252,11 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, local := range locals {
 		profile, err := h.repo.LookupInboxProfile(r.Context(), local)
+		deliver := h.deliverInbound
+		if err == nil && profile == nil {
+			profile, err = h.repo.HeldInboxProfile(r.Context(), local)
+			deliver = h.holdInbound
+		}
 		if err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "lookup failed")
 			return
@@ -264,7 +273,7 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		if len(locals) > 1 {
 			providerID = baseProviderID + "#" + local
 		}
-		if code, msg, derr := h.deliverInbound(r.Context(), profile, received, providerID, eventType); derr != nil {
+		if code, msg, derr := deliver(r.Context(), profile, received, providerID, eventType); derr != nil {
 			httputil.LogAndWriteErr(w, derr, code, msg)
 			return
 		}
@@ -337,11 +346,17 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, referencedMessageIDs(received.RawJSON))
 	} else {
 		quoted := referencedMessageIDs(received.RawJSON)
-		if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
-			slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
-		} else if known != nil {
-			thread = *known
-			trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, quoted)
+		if own, oerr := h.repo.OutboundThreadByMessageIDs(ctx, profile.ProfileID, quoted); oerr != nil {
+			slog.Warn("mailinbound: outbound reference lookup failed", "error", oerr)
+		} else if own != nil {
+			thread, trustedThread = *own, true
+		}
+		if thread.ID == "" {
+			if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
+				slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
+			} else if known != nil {
+				thread = *known
+			}
 		}
 		// No quoted id we know: the same sender on the same subject (reply
 		// prefixes aside) is the same conversation.
@@ -387,6 +402,10 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "message_store", "eventType", eventType)
 		return http.StatusInternalServerError, "store failed", err
 	}
+	senderVerified, err := h.recordSenderVerdict(ctx, profile.ProfileID, msg, received.RawJSON)
+	if err != nil {
+		return http.StatusInternalServerError, "sender verdict failed", err
+	}
 
 	// New mail brings an archived or deleted thread back to the inbox.
 	if h.repo != nil && thread.ID != "" {
@@ -402,7 +421,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	flood := h.repo.InboundMailFlood(ctx, profile.ProfileID)
 	forwarded, parsedForward := applymail.ParseForwardedApplication(subject, bodyText)
 	isForward := parsedForward || strings.HasPrefix(strings.ToLower(subject), "fw:") || strings.HasPrefix(strings.ToLower(subject), "fwd:") || strings.Contains(strings.ToLower(bodyText), "forwarded message")
-	if !flood && parsedForward && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
+	if !flood && parsedForward && senderVerified && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
 		if id, importErr := h.repo.ImportForwardedApplication(ctx, profile.ProfileID, thread.ID, msg.ID, forwarded); importErr != nil {
 			slog.Warn("mailinbound: forward import failed", "message", msg.ID, "error", importErr)
 		} else {
@@ -452,22 +471,23 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 
 	// Anyone can send "choose a time" and a link under any From. A first
 	// invite to the alias is rarely a reply, so it still lands in Interviews,
-	// but only a reply to the candidate's own mail keeps its link and its
-	// application.
+	// but only an authenticated sender's reply to the candidate's own mail
+	// keeps its links and its application.
 	var interviewEvent *applymail.InterviewEvent
 	if !isForward && label == "interview" && classification.Confidence >= 60 {
 		applicationID, jobID := thread.ApplicationID, thread.JobID
-		actionURL, location := classification.ActionURL, classification.Location
-		if !trustedThread {
-			applicationID, jobID, actionURL = "", "", ""
-			if containsLink(location) {
-				location = ""
-			}
-		}
+		actionURL, location, summary := classification.ActionURL, classification.Location, classification.Summary
 		startsAt, endsAt := classificationTimes(classification, time.Now().UTC())
 		eventTitle := firstNonEmpty(subject, "Interview request")
 		if classification.JobTitle != "" && classification.CompanyName != "" && !strings.Contains(strings.ToLower(eventTitle), strings.ToLower(classification.CompanyName)) {
 			eventTitle = classification.CompanyName + " — " + classification.JobTitle
+		}
+		if !trustedThread || !senderVerified {
+			applicationID, jobID, actionURL = "", "", ""
+			if containsLink(location) {
+				location = ""
+			}
+			summary, eventTitle = scrubLinks(summary), firstNonEmpty(scrubLinks(eventTitle), "Interview request")
 		}
 		counterpartLabel := fromAddr
 		if classification.RecruiterName != "" && fromAddr != "" && !strings.Contains(strings.ToLower(fromAddr), strings.ToLower(classification.RecruiterName)) {
@@ -481,7 +501,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			JobID:           jobID,
 			Title:           eventTitle,
 			Counterpart:     counterpartLabel,
-			Summary:         classification.Summary,
+			Summary:         summary,
 			Confidence:      classification.Confidence,
 			StartsAt:        startsAt,
 			EndsAt:          endsAt,
@@ -530,24 +550,6 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	return 0, "", nil
 }
 
-func applicationStatusForMailLabel(label string) string {
-	switch label {
-	case "application_confirmation":
-		return "applied"
-	case "interview":
-		return "interviewing"
-	case "offer":
-		return "offer"
-	case "rejection":
-		return "rejected"
-	default:
-		return ""
-	}
-}
-
-// commitAndOK records the idempotency key once the event is fully handled.
-// Recording it up front would make a Svix retry after a failed store look like a
-// duplicate, silently dropping the mail.
 func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventID, eventType string) {
 	if _, err := h.recordWebhookEvent(ctx, eventID, eventType); err != nil {
 		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "idempotency_commit", "eventType", eventType)
@@ -574,19 +576,5 @@ func (h *Handler) forwardIfWanted(ctx context.Context, profile *applymail.InboxP
 	forward := !ownPersonalCopy(subject) && h.repo.ShouldForwardLabel(ctx, profile.ProfileID, label)
 	if err := h.repo.SettleEmailForward(ctx, messageID, profile.ProfileID, forward); err != nil {
 		slog.Warn("mailinbound: forward settle failed", "message", messageID, "profile", profile.ProfileID, "error", err)
-	}
-}
-
-// interviewNoticeText is the bell line for a detected interview. People read
-// it, so the start is a written date on the interview's own clock (a 23:30
-// Chicago interview must not read as the next day in UTC).
-func interviewNoticeText(event *applymail.InterviewEvent) string {
-	switch {
-	case event.StartsAt != nil:
-		return "Added to Interviews for " + applymail.InterviewStartText(*event.StartsAt, event.Timezone) + "."
-	case event.ActionURL != "":
-		return "Choose a time from the scheduling link in Interviews."
-	default:
-		return "Open the interview request and confirm the next step."
 	}
 }

@@ -28,27 +28,6 @@ export type JobDrawerNotice = {
   onAction?: () => void;
 };
 
-const ROLE_NOTE_PREFIX = 'jobs.roleNote.v2.';
-
-/** Reads the user's private per-role scratchpad note from localStorage. */
-export function readRoleQuickNote(jobId: string, owner: string): string {
-  try {
-    return window.localStorage.getItem(ROLE_NOTE_PREFIX + owner + '.' + jobId) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/** Persists or deletes the user's private per-role scratchpad note in localStorage. */
-export function writeRoleQuickNote(jobId: string, owner: string, note: string): void {
-  try {
-    if (!note.trim()) window.localStorage.removeItem(ROLE_NOTE_PREFIX + owner + '.' + jobId);
-    else window.localStorage.setItem(ROLE_NOTE_PREFIX + owner + '.' + jobId, note);
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
 export interface PostingFrictionSignal {
   id: string;
   label: string;

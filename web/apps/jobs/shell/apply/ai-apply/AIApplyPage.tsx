@@ -72,11 +72,8 @@ function AIApplyWorkspace() {
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (tab === 'apply') {
-          next.delete('view');
-        } else {
-          next.set('view', tab);
-        }
+        if (tab === 'apply') next.delete('view');
+        else next.set('view', tab);
         if (tab !== 'activity') for (const key of ACTIVITY_FILTER_PARAMS) next.delete(key);
         return next;
       },
@@ -350,6 +347,7 @@ function AIApplyWorkspace() {
               onViewProof={viewProof}
               onAllowConsents={handleAllowConsents}
               onAnswerSaved={answerSaved}
+              onRunApproved={wakeExtensionRunner}
             />
           ),
         }
@@ -534,6 +532,7 @@ function AIApplyWorkspace() {
                       onAnswerSaved={answerSaved}
                       onViewProof={viewProof}
                       onAllowConsents={handleAllowConsents}
+                      onRunApproved={wakeExtensionRunner}
                     />
                   )
             }
@@ -588,6 +587,7 @@ function AIApplyWorkspace() {
         onAnswerSaved={answerSaved}
         onViewProof={viewProof}
         onAllowConsents={handleAllowConsents}
+        onRunApproved={wakeExtensionRunner}
         onClosePreflight={() => setPreflightOpen(false)}
         onCloseSimulator={() => setSimulatorTarget({ open: false })}
         onCloseProof={() => setProofRunId(null)}

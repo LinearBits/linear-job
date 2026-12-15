@@ -32,7 +32,10 @@ const api = vi.hoisted(() => ({
   triggerDownload: vi.fn(),
 }));
 
-vi.mock('@/platform/session/authContext', () => ({ useAuth: () => auth }));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => auth,
+  useAuthOptional: () => auth,
+}));
 vi.mock('@/shell/auth/AuthButton', () => ({ AuthButton: () => null }));
 vi.mock('@/hooks/useEntitlements', () => ({ useEntitlements: () => ({ can: () => true }) }));
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', () => ({
@@ -88,6 +91,8 @@ vi.mock('./CredentialPicker', () => ({
 import { ApplicationsPage } from './ApplicationsPage';
 import { interviewWhen } from './trackerSignals';
 
+const UPDATED_AT = '2026-11-01T00:00:00Z';
+
 function app(id: string, status: Application['status']): Application {
   return {
     id,
@@ -101,7 +106,7 @@ function app(id: string, status: Application['status']): Application {
     job: null,
     appliedAt: null,
     createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-01T00:00:00Z',
+    updatedAt: UPDATED_AT,
   };
 }
 
@@ -299,7 +304,10 @@ describe('ApplicationsPage', () => {
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true });
 
     expect(await screen.findByRole('button', { name: /^Role a at Acme, Applied/ })).toBeTruthy();
-    expect(api.updateApplication).toHaveBeenCalledWith('a', { status: 'applied' });
+    expect(api.updateApplication).toHaveBeenCalledWith('a', {
+      status: 'applied',
+      expectedUpdatedAt: UPDATED_AT,
+    });
     expect(api.track).toHaveBeenCalledWith('jobs_application_move', { signed_in: 'yes' });
     expect(api.track).toHaveBeenCalledWith('jobs_apply', { signed_in: 'yes' });
 
@@ -309,6 +317,70 @@ describe('ApplicationsPage', () => {
       expect(api.push).toHaveBeenCalledWith('Moved Role a to Applied and dated it today.', 'info'),
     );
     expect(api.push.mock.calls[0]).toHaveLength(2);
+  });
+
+  it('says the stage set elsewhere was kept, with no Undo and no move recorded, when the member uses theirs', async () => {
+    const applied = { ...app('a', 'applied'), appliedAt: '2026-11-02T00:00:00Z' };
+    serve([applied]);
+    const theirs = { ...applied, status: 'rejected' as const, updatedAt: '2026-11-03T00:00:00Z' };
+    api.updateApplication.mockResolvedValue({
+      ok: false,
+      status: 409,
+      error: 'conflict',
+      conflict: theirs,
+    });
+    renderPage();
+
+    fireEvent.keyDown(await screen.findByRole('button', { name: /^Role a at Acme, Applied/ }), {
+      key: 'ArrowRight',
+      shiftKey: true,
+    });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'This application changed somewhere else',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use theirs' }));
+
+    await waitFor(() =>
+      expect(api.push).toHaveBeenCalledWith('Kept the stage Role a was given elsewhere.', 'info'),
+    );
+    expect(api.push.mock.calls.some(([text]) => String(text).startsWith('Moved'))).toBe(false);
+    expect(api.track).not.toHaveBeenCalledWith('jobs_application_move', expect.anything());
+    expect(api.updateApplication).toHaveBeenCalledOnce();
+  });
+
+  it('counts a bulk move the member resolved as theirs as kept, not moved', async () => {
+    const applied = (id: string) => ({ ...app(id, 'applied'), appliedAt: '2026-11-02T00:00:00Z' });
+    serve([applied('a'), applied('b')]);
+    api.updateApplication.mockImplementation(async (id: string) =>
+      id === 'a'
+        ? { ok: true, data: { ...applied('a'), status: 'interviewing' } }
+        : {
+            ok: false,
+            status: 409,
+            error: 'conflict',
+            conflict: { ...applied('b'), status: 'rejected', updatedAt: '2026-11-03T00:00:00Z' },
+          },
+    );
+    renderPage();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role a at Acme' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select Role b at Acme' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Bulk move selected applications' }), {
+      target: { value: 'interviewing' },
+    });
+    const dialog = await screen.findByRole('dialog', {
+      name: 'This application changed somewhere else',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use theirs' }));
+
+    await waitFor(() =>
+      expect(api.push).toHaveBeenCalledWith(
+        'Moved 1 role to Interviewing. 1 role kept the stage set elsewhere.',
+        'good',
+        expect.objectContaining({ label: 'Undo' }),
+      ),
+    );
+    const moves = api.track.mock.calls.filter(([event]) => event === 'jobs_application_move');
+    expect(moves).toHaveLength(1);
   });
 
   it('undoes a plain stage move, but not one the role has moved on from', async () => {
@@ -344,7 +416,10 @@ describe('ApplicationsPage', () => {
     api.updateApplication.mockResolvedValueOnce({ ok: true, data: applied });
     undo.onClick();
     await waitFor(() =>
-      expect(api.updateApplication).toHaveBeenLastCalledWith('a', { status: 'applied' }),
+      expect(api.updateApplication).toHaveBeenLastCalledWith('a', {
+        status: 'applied',
+        expectedUpdatedAt: UPDATED_AT,
+      }),
     );
     expect(await screen.findByRole('button', { name: /^Role a at Acme, Applied/ })).toBeTruthy();
     await waitFor(() =>
@@ -391,7 +466,10 @@ describe('ApplicationsPage', () => {
     api.updateApplication.mockResolvedValueOnce({ ok: true, data: interviewing });
     fireEvent.change(dialog.querySelector('select')!, { target: { value: 'interviewing' } });
     await waitFor(() =>
-      expect(api.updateApplication).toHaveBeenLastCalledWith('a', { status: 'interviewing' }),
+      expect(api.updateApplication).toHaveBeenLastCalledWith('a', {
+        status: 'interviewing',
+        expectedUpdatedAt: UPDATED_AT,
+      }),
     );
     const calls = api.updateApplication.mock.calls.length;
     markWithdrawn.onClick();
@@ -496,7 +574,10 @@ describe('ApplicationsPage', () => {
     fireEvent.change(dialog.querySelector('select')!, { target: { value: 'interviewing' } });
 
     await waitFor(() =>
-      expect(api.updateApplication).toHaveBeenCalledWith('a', { status: 'interviewing' }),
+      expect(api.updateApplication).toHaveBeenCalledWith('a', {
+        status: 'interviewing',
+        expectedUpdatedAt: UPDATED_AT,
+      }),
     );
     // Re-renders must not leak copies of a section (two siblings once shared a key).
     await waitFor(() =>
@@ -704,12 +785,56 @@ describe('ApplicationsPage', () => {
 
     fireEvent.keyDown(notes, { key: 'Enter', ctrlKey: true });
     await waitFor(() =>
-      expect(api.updateApplication).toHaveBeenCalledWith('a', { notes: 'Call Sam' }),
+      expect(api.updateApplication).toHaveBeenCalledWith('a', {
+        notes: 'Call Sam',
+        expectedUpdatedAt: UPDATED_AT,
+      }),
     );
     await waitFor(() => expect(api.push).toHaveBeenCalledWith('Notes saved.', 'good'));
     const after = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(after);
     expect(after.defaultPrevented).toBe(false);
+  });
+
+  it('asks before notes typed earlier overwrite notes the Companion saved meanwhile', async () => {
+    const companionAt = '2026-11-05T00:00:00Z';
+    let stored: Application = app('a', 'saved');
+    let version = 0;
+    // Like the server: a save over an older version is refused with the current row.
+    api.updateApplication.mockImplementation(
+      async (_id: string, { expectedUpdatedAt, ...change }: Record<string, unknown>) => {
+        if (expectedUpdatedAt && expectedUpdatedAt !== stored.updatedAt) {
+          return { ok: false, status: 409, error: 'conflict', conflict: stored };
+        }
+        version += 1;
+        stored = { ...stored, ...change, updatedAt: `2026-11-06T00:00:0${version}Z` };
+        return { ok: true, data: stored };
+      },
+    );
+    serve([stored]);
+    renderPage('/jobs/pipeline?app=a');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Role a' });
+    const notes = within(dialog).getByLabelText<HTMLTextAreaElement>('Notes');
+    fireEvent.change(notes, { target: { value: 'Call Sam' } });
+    // The Companion saves notes; a stage change then merges them into this row.
+    stored = { ...stored, notes: 'From the Companion', updatedAt: companionAt };
+    fireEvent.change(within(dialog).getByLabelText('Stage'), { target: { value: 'applied' } });
+    await waitFor(() => expect(stored.status).toBe('applied'));
+    expect(notes.value).toBe('Call Sam');
+
+    fireEvent.keyDown(notes, { key: 'Enter', ctrlKey: true });
+
+    const prompt = await screen.findByRole('dialog', {
+      name: 'This application changed somewhere else',
+    });
+    expect(within(prompt).getByText('From the Companion')).toBeTruthy();
+    expect(within(prompt).getByText('Call Sam')).toBeTruthy();
+    expect(api.updateApplication).toHaveBeenLastCalledWith('a', {
+      notes: 'Call Sam',
+      expectedUpdatedAt: UPDATED_AT,
+    });
+    expect(stored.notes).toBe('From the Companion');
   });
 
   it('keeps edits typed after submitting notes if that save fails', async () => {
@@ -1113,7 +1238,10 @@ describe('ApplicationsPage', () => {
       target: { value: 'applied' },
     });
     await waitFor(() => expect(api.updateApplication).toHaveBeenCalledTimes(1));
-    expect(api.updateApplication).toHaveBeenCalledWith('a', { status: 'applied' });
+    expect(api.updateApplication).toHaveBeenCalledWith('a', {
+      status: 'applied',
+      expectedUpdatedAt: UPDATED_AT,
+    });
   });
 
   it('keeps the stage pills on phones in board view while a stage filter is on', async () => {
@@ -1498,8 +1626,14 @@ describe('ApplicationsPage', () => {
       const undo = api.push.mock.calls[0]![2] as { onClick: () => void };
       undo.onClick();
       await waitFor(() => expect(api.updateApplication).toHaveBeenCalledTimes(2));
-      expect(api.updateApplication).toHaveBeenCalledWith('a', { status: 'applied' });
-      expect(api.updateApplication).toHaveBeenCalledWith('b', { status: 'applied' });
+      expect(api.updateApplication).toHaveBeenCalledWith('a', {
+        status: 'applied',
+        expectedUpdatedAt: UPDATED_AT,
+      });
+      expect(api.updateApplication).toHaveBeenCalledWith('b', {
+        status: 'applied',
+        expectedUpdatedAt: UPDATED_AT,
+      });
       await waitFor(() =>
         expect(screen.getByRole('status', { name: 'Pipeline action' }).textContent).toBe(
           'Moved 2 roles back.',

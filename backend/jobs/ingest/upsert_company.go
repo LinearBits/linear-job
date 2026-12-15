@@ -132,6 +132,8 @@ where id = $1::uuid`, compUID).Scan(&provider, &companyName, &canonicalCompanyKe
 			rj.PostedAt = now
 		}
 		sponsBool, sponsDetails := ExtractSponsorshipDetails(rj.Title, desc, rj.Sponsorship)
+		posting := contentForPosting(provider, companyName, srcPriority, rj, desc)
+		desc = posting.description
 
 		if _, spErr := tx.Exec(ctx, "SAVEPOINT sp_job"); spErr != nil {
 			return companyPollResult{}, spErr
@@ -198,6 +200,13 @@ where id = $1::uuid`, compUID).Scan(&provider, &companyName, &canonicalCompanyKe
 				}
 			}
 			if postOK {
+				if err := setPostingContent(ctx, tx, jobUID, posting); err != nil {
+					slog.Warn("jobs: posting content write failed", "extID", rj.ExternalID, "error", err)
+					_, _ = tx.Exec(ctx, "ROLLBACK TO SAVEPOINT sp_post_upsert")
+					postOK = false
+				}
+			}
+			if postOK {
 				if _, merged, cerr := clusterUpsertedJob(ctx, q, ClusterJobInput{
 					JobID:              jobUID,
 					CompanyID:          compUID,
@@ -237,11 +246,9 @@ where id = $1::uuid`, compUID).Scan(&provider, &companyName, &canonicalCompanyKe
 
 		prev, hadBefore := existingByExtID[rj.ExternalID]
 
-		if !hadBefore || prev.Status == "gone" {
-			candidateNewUIDs = append(candidateNewUIDs, jobUID)
-			kind := "first_seen"
-			if hadBefore {
-				kind = "resurrected"
+		if kind, announce := resightingEvent(hadBefore, prev.Status); kind != "" {
+			if announce {
+				candidateNewUIDs = append(candidateNewUIDs, jobUID)
 			}
 			payload, _ := json.Marshal(map[string]any{"title": rj.Title})
 			events = append(events, pendingEvent{jobUID: jobUID, kind: kind, payload: payload})
@@ -263,10 +270,11 @@ where id = $1::uuid`, compUID).Scan(&provider, &companyName, &canonicalCompanyKe
 			events = append(events, pendingEvent{jobUID: jobUID, kind: "updated", payload: payload})
 		}
 
-		score := calcGhostScore(
+		score := credibilityScore(
 			database.PgTimestamptzTime(upserted.FirstSeenAt),
 			lastChanged,
 			database.PgTimestamptzTime(upserted.PostedAt),
+			posting.flags, nil,
 		)
 		ghostIDs = append(ghostIDs, jobUID)
 		ghostScores = append(ghostScores, int32(score))
@@ -334,6 +342,9 @@ where s.source_job_id = seen.id`, compUID, listedIDs, eligibleIDs); err != nil {
 	}
 	if len(ghostIDs) > 0 {
 		bestEffort(ctx, tx, "batch ghost score update", func() error {
+			if err := addReportScores(ctx, tx, ghostIDs, ghostScores); err != nil {
+				return err
+			}
 			return q.UpdateJobtraceJobGhostScores(ctx, postgres.UpdateJobtraceJobGhostScoresParams{
 				Column1: ghostIDs,
 				Column2: ghostScores,

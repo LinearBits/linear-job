@@ -1,0 +1,251 @@
+// @vitest-environment happy-dom
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import type { ApplicationEventsMessage } from './applicationEvents';
+
+const hoisted = vi.hoisted(() => ({
+  fetchResult: vi.fn(),
+  updateApplication: vi.fn(),
+  events: null as null | ((message: ApplicationEventsMessage) => void),
+  companion: null as null | ((ids: readonly string[]) => void),
+}));
+
+vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetchResult: hoisted.fetchResult }));
+vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
+  updateApplication: hoisted.updateApplication,
+}));
+vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({
+  useGuestMigrationRefresh: () => undefined,
+}));
+vi.mock('./applicationEvents', () => ({
+  subscribeApplicationEvents: (listener: (message: ApplicationEventsMessage) => void) => {
+    hoisted.events = listener;
+    return () => {
+      hoisted.events = null;
+    };
+  },
+}));
+vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
+  onCompanionApplicationsChanged: (listener: (ids: readonly string[]) => void) => {
+    hoisted.companion = listener;
+    return () => {
+      hoisted.companion = null;
+    };
+  },
+}));
+
+import { usePipelineApplications } from './usePipelineApplications';
+import { alreadyShown, isNewerRow } from './usePipelineLiveSync';
+
+const EARLY = '2026-12-15T09:00:00Z';
+const LATER = '2026-12-15T10:00:00Z';
+
+function row(id: string, status: Application['status'], updatedAt = EARLY): Application {
+  return { id, jobId: `job-${id}`, status, notes: '', updatedAt, createdAt: EARLY } as Application;
+}
+
+const COUNTS = { tentative: 0, saved: 2, applied: 0, interviewing: 0, offer: 0 };
+
+/** The board lists `rows`; single reads answer from `server` (missing ids are 404). */
+function serve(rows: Application[], server: Record<string, Application>) {
+  hoisted.fetchResult.mockImplementation(async (path: string) => {
+    const single = /^\/api\/jobs\/applications\/([^?/]+)$/.exec(path);
+    if (single) {
+      const found = server[decodeURIComponent(single[1]!)];
+      return found
+        ? { ok: true, status: 200, data: { application: found } }
+        : { ok: false, status: 404, error: 'not found' };
+    }
+    return {
+      ok: true,
+      status: 200,
+      data: { applications: rows, total: rows.length, limit: 100, offset: 0, counts: COUNTS },
+    };
+  });
+}
+
+const singleReads = () =>
+  hoisted.fetchResult.mock.calls.filter(([path]) =>
+    /^\/api\/jobs\/applications\/[^?]+$/.test(path),
+  );
+const listReads = () =>
+  hoisted.fetchResult.mock.calls.filter(([path]) => String(path).includes('?'));
+
+async function board(rows: Application[], server: Record<string, Application>) {
+  serve(rows, server);
+  const hook = renderHook(() => usePipelineApplications(true));
+  await waitFor(() => expect(hook.result.current.loading).toBe(false));
+  await waitFor(() => expect(hoisted.events).not.toBeNull());
+  return hook;
+}
+
+function change(applicationId: string, status: string, updatedAt = LATER) {
+  act(() =>
+    hoisted.events?.({
+      kind: 'change',
+      change: { applicationId, status, updatedAt, source: 'extension' },
+    }),
+  );
+}
+
+describe('usePipelineApplications live sync', () => {
+  beforeEach(() => {
+    hoisted.fetchResult.mockReset();
+    hoisted.updateApplication.mockReset();
+  });
+
+  it('reads a row another surface changed and moves it on the board', async () => {
+    const { result } = await board([row('a', 'saved'), row('b', 'saved')], {
+      a: row('a', 'applied', LATER),
+    });
+    change('a', 'applied');
+
+    await waitFor(() =>
+      expect(result.current.applications[0]).toMatchObject({ id: 'a', status: 'applied' }),
+    );
+    expect(result.current.counts).toMatchObject({ saved: 1, applied: 1 });
+    expect(singleReads()).toHaveLength(1);
+  });
+
+  it('reads changes arriving together once', async () => {
+    const { result } = await board([row('a', 'saved'), row('b', 'saved')], {
+      a: row('a', 'applied', LATER),
+      b: row('b', 'interviewing', LATER),
+    });
+    change('a', 'applied');
+    act(() => hoisted.companion?.(['a', 'b']));
+
+    await waitFor(() =>
+      expect(result.current.applications.map((app) => app.status)).toEqual([
+        'applied',
+        'interviewing',
+      ]),
+    );
+    expect(
+      singleReads()
+        .map(([path]) => path)
+        .sort(),
+    ).toEqual(['/api/jobs/applications/a', '/api/jobs/applications/b']);
+  });
+
+  it('skips a change this board already shows', async () => {
+    await board([row('a', 'applied', LATER)], {});
+    change('a', 'applied', EARLY);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(singleReads()).toHaveLength(0);
+  });
+
+  it('drops a deleted row and adds one created elsewhere', async () => {
+    const { result } = await board([row('a', 'saved'), row('b', 'saved')], {
+      b: row('b', 'saved'),
+      c: row('c', 'applied', LATER),
+    });
+    change('a', 'withdrawn');
+    change('c', 'applied');
+
+    await waitFor(() =>
+      expect(result.current.applications.map((app) => app.id).sort()).toEqual(['b', 'c']),
+    );
+    expect(result.current.total).toBe(2);
+  });
+
+  it('leaves a row alone while this tab is still saving it', async () => {
+    let finish!: (value: unknown) => void;
+    hoisted.updateApplication.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { result } = await board([row('a', 'saved')], { a: row('a', 'interviewing', LATER) });
+    let moving!: Promise<unknown>;
+    act(() => {
+      moving = result.current.move('a', 'applied');
+    });
+    change('a', 'interviewing');
+    await waitFor(() => expect(singleReads()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current.applications[0]?.status).toBe('applied');
+
+    await act(async () => {
+      finish({ ok: true, data: row('a', 'applied', '2026-12-15T11:00:00Z') });
+      await moving;
+    });
+    expect(result.current.applications[0]?.status).toBe('applied');
+  });
+
+  it('reloads the board when the stream may have missed changes', async () => {
+    await board([row('a', 'saved')], {});
+    expect(listReads()).toHaveLength(1);
+    act(() => hoisted.events?.({ kind: 'resync' }));
+    await waitFor(() => expect(listReads()).toHaveLength(2));
+  });
+
+  it('reads a change again once a reload that overtook it has settled', async () => {
+    const { result } = await board([row('a', 'saved')], {});
+    let releaseList!: () => void;
+    const listed = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    let server: Record<string, Application> = {};
+    hoisted.fetchResult.mockImplementation(async (path: string) => {
+      const single = /^\/api\/jobs\/applications\/([^?/]+)$/.exec(path);
+      if (single) {
+        const found = server[single[1]!];
+        return found
+          ? { ok: true, status: 200, data: { application: found } }
+          : { ok: false, status: 404, error: 'not found' };
+      }
+      await listed;
+      return {
+        ok: true,
+        status: 200,
+        data: {
+          applications: [row('a', 'saved')],
+          total: 1,
+          limit: 100,
+          offset: 0,
+          counts: COUNTS,
+        },
+      };
+    });
+
+    act(() => hoisted.events?.({ kind: 'resync' }));
+    await waitFor(() => expect(result.current.loading).toBe(true));
+    server = { a: row('a', 'offer', LATER) };
+    change('a', 'offer');
+    await waitFor(() => expect(singleReads()).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(result.current.applications[0]?.status).toBe('saved');
+
+    // The reload answers with the row as it was before the change.
+    await act(async () => releaseList());
+    await waitFor(() => expect(result.current.applications[0]?.status).toBe('offer'));
+    expect(singleReads()).toHaveLength(2);
+  });
+
+  it('stops listening for a guest board', async () => {
+    serve([], {});
+    renderHook(() => usePipelineApplications(false));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(hoisted.events).toBeNull();
+    expect(hoisted.companion).toBeNull();
+  });
+});
+
+describe('live sync helpers', () => {
+  it('compares saves by the server’s updatedAt', () => {
+    expect(isNewerRow(row('a', 'applied', LATER), row('a', 'saved', EARLY))).toBe(true);
+    expect(isNewerRow(row('a', 'applied', EARLY), row('a', 'saved', LATER))).toBe(false);
+  });
+
+  it('knows an echo of this tab’s own write', () => {
+    const shown = row('a', 'applied', LATER);
+    const echo = { applicationId: 'a', status: 'applied', updatedAt: EARLY, source: 'web' };
+    expect(alreadyShown(echo, shown)).toBe(true);
+    expect(alreadyShown({ ...echo, status: 'offer' }, shown)).toBe(false);
+    expect(alreadyShown(echo, undefined)).toBe(false);
+  });
+});

@@ -178,8 +178,9 @@ func (h *Handler) savedSearchCandidates(ctx context.Context, ss SavedSearch) ([]
 	if err != nil {
 		return nil, nil, err
 	}
+	base := h.savedSearchJobFilter(ctx, ss.ProfileID, filter, ss.ResumeID, 0, alertsScanCap)
 	scan := func(after time.Time, afterID string) ([]JobSummary, error) {
-		jf := filter.toJobFilter(ss.ResumeID, 0, alertsScanCap)
+		jf := base
 		jf.Sort = "first_seen"
 		jf.SeenAfter, jf.SeenAfterID = &after, afterID
 		jf.SkipAggregates = true
@@ -313,10 +314,7 @@ func (h *Handler) scoreAndFloor(ctx context.Context, ss SavedSearch, candidates 
 		if err != nil {
 			return nil, fmt.Errorf("score saved-search candidates: %w", err)
 		}
-		matcher := newResumeMatcher(mapping)
-		for _, job := range data {
-			scores[job.ID] = matcher.evaluate(job)
-		}
+		scores = h.scoreFits(ctx, ss.ResumeID, mapping, data)
 		for _, id := range unscored {
 			if _, ok := scores[id]; !ok {
 				return nil, fmt.Errorf("saved-search candidate %s unavailable for scoring", id)

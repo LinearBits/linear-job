@@ -148,6 +148,7 @@ func (r *Repository) GetJob(ctx context.Context, id string) (*JobDetail, error) 
 		OwnerProfileID: row.OwnerProfileID,
 	}
 	r.attachDetailSources(ctx, detail)
+	r.attachContentPolicy(ctx, detail)
 	return detail, nil
 }
 
@@ -283,6 +284,7 @@ func (r *Repository) ListTopMatchesForResume(ctx context.Context, resumeID, coun
 				RequirementCount: int(row.RequirementCount),
 				MatchedSkills:    nonNilSlice(row.MatchedSkills),
 				MissingSkills:    nonNilSlice(row.MissingSkills),
+				ScorerVersion:    row.ScorerVersion,
 			},
 		}
 	}

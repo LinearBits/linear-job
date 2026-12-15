@@ -3,6 +3,7 @@ package jobs
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
 	"sort"
@@ -101,26 +102,22 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	toSave := body
+	// Only the fields the request sent are written, so a form loaded before
+	// another save cannot undo it. A role keeps its targeting; only the shared
+	// settings reach the shared row, whose own targeting is the main search's.
+	fields := preferenceWriteFields(sent)
+	merged := stored
+	copyJSONFields(&merged, body, fields)
 	if role != nil && !role.IsDefault {
-		// The role keeps its targeting; only the shared settings reach the
-		// shared row, whose own targeting is the main search's.
-		shared, err := h.repo.GetApplyPreferences(ctx, p.ID)
-		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-			return
-		}
-		shared.DailyCap, shared.Sources, shared.ExcludedCompanies, shared.AutopilotEnabled, shared.WeeklyGoal =
-			body.DailyCap, body.Sources, body.ExcludedCompanies, body.AutopilotEnabled, body.WeeklyGoal
-		toSave = shared
+		fields = sharedPreferenceWriteFields(fields)
 	}
-	saved, err := h.repo.UpsertApplyPreferences(ctx, p.ID, toSave)
+	saved, err := h.patchApplyPreferences(ctx, p.ID, body, fields)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}
 	if role != nil && !role.IsDefault {
-		targeting := targetingOf(body)
+		targeting := targetingOf(merged)
 		store, _ := h.roles()
 		if _, err := store.UpdateSearchRole(ctx, p.ID, role.ID, nil, nil, nil, &targeting); err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
@@ -205,12 +202,13 @@ func (h *Handler) handleReviewDeck(w http.ResponseWriter, r *http.Request) {
 		remoteFilter = "false"
 	}
 
-	candidates, err := h.listApplyCandidates(ctx, resumeID, p.ID, remoteFilter, prefs, reviewed)
+	candidates, skipped, err := h.listApplyCandidates(ctx, resumeID, p.ID, remoteFilter, prefs, reviewed)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	cards := make([]ReviewCard, 0, len(candidates))
+	candidates, skipReasons := withSkippedCandidates(candidates, skipped)
+	cards := make([]reviewDeckCard, 0, len(candidates))
 	descByJob := make(map[string]string, len(candidates))
 	if len(candidates) > 0 {
 		ids := make([]string, len(candidates))
@@ -235,23 +233,23 @@ func (h *Handler) handleReviewDeck(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			descByJob[job.ID] = data.Description
-			cards = append(cards, ReviewCard{Job: job, Match: result})
+			cards = append(cards, reviewDeckCard{ReviewCard: ReviewCard{Job: job, Match: result}, SkipReason: skipReasons[job.ID]})
 		}
 	}
 
 	if len(cards) == 0 {
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"cards": []ReviewCard{}})
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"cards": []reviewDeckCard{}})
 		return
 	}
 
 	// Freshness-weighted order: fit stays dominant, freshness breaks ties inside a
 	// band, and ghost risk demotes stale postings. Each card carries its rank
-	// components so the UI can explain the ordering.
+	// components so the UI can explain the ordering. Cards AI Apply skips go last.
 	now := time.Now().UTC()
 	for i := range cards {
-		cards[i].Rank = reviewRank(cards[i], now)
+		cards[i].Rank = reviewRank(cards[i].ReviewCard, now)
 	}
-	sort.SliceStable(cards, func(i, j int) bool { return cards[i].Rank.Score > cards[j].Rank.Score })
+	sort.SliceStable(cards, func(i, j int) bool { return reviewDeckOrder(cards[i], cards[j]) })
 	if len(cards) > limit {
 		cards = cards[:limit]
 	}
@@ -520,10 +518,22 @@ func (h *Handler) handleReviewDecision(w http.ResponseWriter, r *http.Request) {
 		resp["application"] = app
 		if store, ok := h.repo.(aiApplyStore); ok {
 			settings, serr := store.GetAIApplySettings(ctx, p.ID)
-			if serr == nil && (body.QueueAIApply || (settings.Enabled && settings.Mode == "hybrid")) && !h.impersonating(ctx) {
-				if !settings.Enabled && body.QueueAIApply {
-					_ = ensureAIApplyEnabled(ctx, store, p.ID)
+			queue := serr == nil && (body.QueueAIApply || (settings.Enabled && settings.Mode == "hybrid")) && !h.impersonating(ctx)
+			// Eligibility before queueing: a job the candidate cannot take is saved
+			// without spending AI Apply on it, and so is one that could not be checked.
+			if queue {
+				if skip, skerr := h.applySkipReasonForJob(ctx, p.ID, body.JobID); skip != "" || skerr != nil {
+					slog.Warn("jobs: review approval not queued for AI Apply", "job", body.JobID, "reason", skip, "error", skerr)
+					queue, resp["skipReason"] = false, firstNonBlank(skip, applySkipUnchecked)
 				}
+			}
+			if queue {
+				if err := ensureAIApplyEnabled(ctx, store, p.ID); err != nil {
+					slog.Warn("jobs: review approval not queued for AI Apply", "job", body.JobID, "error", err)
+					queue, resp["skipReason"] = false, applySkipUnchecked
+				}
+			}
+			if queue {
 				grant := aiApplyGrantCache{}
 				run, _, _, qerr := h.queueAIApplyForApplication(ctx, store, p, app.ID, "hybrid", &grant)
 				if qerr == nil && run.ID != "" {

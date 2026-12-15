@@ -6,6 +6,7 @@ import {
   type JobStats,
   type JobSummary,
 } from '@jobs/shell/jobs/data/jobsApi';
+import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
 import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { milesToKm } from './nearbyLocation';
 import { selectedEmploymentTypes, type JobsFilterState } from './jobsFilterConstants';
@@ -137,6 +138,10 @@ function jobsFilterToRequest(
     ...(filter.salaryMax != null ? { salaryMax: filter.salaryMax } : {}),
     ...(filter.salaryCurrency ? { salaryCurrency: filter.salaryCurrency } : {}),
     ...(filter.sponsorship ? { sponsorship: filter.sponsorship } : {}),
+    ...(filter.eligibleOnly !== undefined ? { eligibleOnly: filter.eligibleOnly } : {}),
+    // false is an explicit off over the vault's default.
+    ...(filter.excludeClearance !== undefined ? { excludeClearance: filter.excludeClearance } : {}),
+    ...(filter.payTransparency ? { payTransparency: filter.payTransparency } : {}),
     ...(filter.benefits.length > 0 ? { benefits: filter.benefits } : {}),
     ...(filter.industry ? { industry: filter.industry } : {}),
     ...(filter.companySize ? { companySize: filter.companySize } : {}),
@@ -219,6 +224,8 @@ export function useJobsCatalog({
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [facets, setFacets] = useState<StoredJobFacets>(EMPTY_JOB_FACETS);
   const [roleCounts, setRoleCounts] = useState<RoleCounts | null>(null);
+  const [eligibility, setEligibility] = useState<BoardEligibility | null>(null);
+  const [matchCoverage, setMatchCoverage] = useState<MatchCoverage | null>(null);
   const [stats, setStats] = useState<JobStats | null>(null);
   const [filter, setFilter] = useState<JobsFilterState>(() => initialFilter);
   const requestRef = useRef(0);
@@ -398,6 +405,9 @@ export function useJobsCatalog({
             return EMPTY_JOB_FACETS;
           });
           if (page.roleCounts || requestOffset === 0) setRoleCounts(page.roleCounts ?? null);
+          setEligibility(page.eligibility ?? null);
+          // Coverage comes with the first page only.
+          if (requestOffset === 0) setMatchCoverage(page.matchCoverage ?? null);
           if (requestOffset > maxOffset) {
             setJobs([]);
             setOffset(maxOffset);
@@ -487,6 +497,10 @@ export function useJobsCatalog({
     facets,
     /** Postings per role for the current filters minus the role filter; null when unknown. */
     roleCounts,
+    /** The eligibility filter the last page applied; null before one loads. */
+    eligibility,
+    /** "Scored N of M" for the résumé in use; null without one. */
+    matchCoverage,
     total,
     loading,
     error,

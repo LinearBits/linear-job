@@ -2,11 +2,13 @@ import { BellPlus, FilterX } from 'lucide-react';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { RADIUS_MI_OPTIONS, type JobsFilterState } from './jobsFilterConstants';
+import type { BoardEligibility } from '@jobs/lib/types/boardRankingTypes';
 
 const ACTION = 'jobs-btn-soft !h-9';
 
 export function JobSearchEmptyResults({
   filter,
+  eligibility,
   activeCount,
   activeTotal,
   nearby,
@@ -16,6 +18,7 @@ export function JobSearchEmptyResults({
   onSaveAlert,
 }: {
   filter: JobsFilterState;
+  eligibility?: BoardEligibility | null | undefined;
   activeCount: number;
   activeTotal: number;
   nearby: { active: boolean; label: string | null; clear: () => void };
@@ -61,6 +64,7 @@ export function JobSearchEmptyResults({
                 <span className="text-[length:var(--fs-xs)] text-ink3">Or drop one filter:</span>
                 <ActiveFilterChips
                   filter={filter}
+                  eligibility={eligibility}
                   onFilter={onFilter}
                   onClearAll={onClearAll}
                   onReturnFocus={onReturnFocus}

@@ -47,6 +47,7 @@ var boardFilterQueries = map[string]struct {
 	"FacetCountJobtraceCompanySizes":        {facetCountJobtraceCompanySizes, "jobtrace_facets.sql", "$32"},
 	"FacetCountJobtraceContractTypes":       {facetCountJobtraceContractTypes, "jobtrace_facets.sql", "$32"},
 	"FacetCountJobtraceDepartments":         {facetCountJobtraceDepartments, "jobtrace_facets.sql", "$32"},
+	"FacetCountJobtracePayTransparency":     {facetCountJobtracePayTransparency, "jobtrace_facets.sql", "$32"},
 	"FacetCountJobtraceEmploymentTypes":     {facetCountJobtraceEmploymentTypes, "jobtrace_facets.sql", "$32"},
 	"FacetCountJobtraceIndustries":          {facetCountJobtraceIndustries, "jobtrace_facets.sql", "$32"},
 	"FacetCountJobtraceRoleCategories":      {facetCountJobtraceRoleCategories, "jobtrace_facets.sql", "$32"},
@@ -70,18 +71,35 @@ func TestBoardQueriesMirrorQueryFiles(t *testing.T) {
 		}
 		if name == "ListJobtraceJobs" {
 			src = strings.NewReplacer(
-				"sqlc.narg(seen_after)", "$41",
-				"sqlc.narg(seen_after_id)", "$42",
-				"sqlc.narg(priority_alert_search_id)", "$43",
-				"sqlc.narg(priority_seen_before)", "$44",
-				"sqlc.arg(priority_alert_sources)", "$45",
-				"sqlc.arg('contract_types')", "$46",
-				"sqlc.arg('pay_unit')", "$47",
+				"sqlc.arg('q_synonyms')", "$41",
+				"sqlc.arg('after_key')", "$42",
+				"sqlc.narg(seen_after)", "$43",
+				"sqlc.narg(seen_after_id)", "$44",
+				"sqlc.narg(priority_alert_search_id)", "$45",
+				"sqlc.narg(priority_seen_before)", "$46",
+				"sqlc.arg(priority_alert_sources)", "$47",
+				"sqlc.arg('contract_types')", "$48",
+				"sqlc.arg('pay_unit')", "$49",
+				"sqlc.arg('exclude_clearance')", "$50",
+				"sqlc.arg('exclude_citizenship')", "$51",
+				"sqlc.arg('citizenship_barred')", "$52",
+				"sqlc.arg('citizen_of_countries')", "$53",
+				"sqlc.arg('pay_disclosed')", "$54",
+				"sqlc.arg('applyable_only')", "$55",
+				"sqlc.arg('sponsorship_ok_countries')", "$56",
 			).Replace(src)
 		} else {
 			src = strings.NewReplacer(
-				"sqlc.arg('contract_types')", "$38",
-				"sqlc.arg('pay_unit')", "$39",
+				"sqlc.arg('q_synonyms')", "$38",
+				"sqlc.arg('contract_types')", "$39",
+				"sqlc.arg('pay_unit')", "$40",
+				"sqlc.arg('exclude_clearance')", "$41",
+				"sqlc.arg('exclude_citizenship')", "$42",
+				"sqlc.arg('citizenship_barred')", "$43",
+				"sqlc.arg('citizen_of_countries')", "$44",
+				"sqlc.arg('pay_disclosed')", "$45",
+				"sqlc.arg('applyable_only')", "$46",
+				"sqlc.arg('sponsorship_ok_countries')", "$47",
 			).Replace(src)
 		}
 		// The generated const starts at the "-- name:" line the split consumed.
@@ -121,20 +139,21 @@ func TestBoardQueriesFilterDepartmentExactlyAndApplyMutes(t *testing.T) {
 }
 
 // TestBoardQueriesSearchThroughIndexes keeps the search box on
-// jobtrace_search_job_ids (migration 443) in every board query. An inline OR
-// over job and company columns cannot use an index, so each of a search's
-// ~14 queries detoasted every posting's search_vector.
+// jobtrace_search_job_ids (migration 443, through its title-synonym wrapper
+// jobtrace_search_job_ids_syn) in every board query. An inline OR over job and
+// company columns cannot use an index, so each of a search's ~14 queries
+// detoasted every posting's search_vector.
 func TestBoardQueriesSearchThroughIndexes(t *testing.T) {
 	for name, q := range boardFilterQueries {
 		sql := normalizeSQL(q.sql)
-		skill := "$37"
+		skill, synonyms := "$37", "$38"
 		if name == "ListJobtraceJobs" {
-			skill = "$40"
+			skill, synonyms = "$40", "$41"
 		}
-		want := "($4::text = '' or j.id in ( select s.id from linear_job.jobtrace_search_job_ids($4::text, " +
-			skill + "::text) as s(id))) and"
+		want := "($4::text = '' or j.id in ( select s.id from linear_job.jobtrace_search_job_ids_syn($4::text, " +
+			skill + "::text, " + synonyms + "::text) as s(id))) and"
 		if !strings.Contains(sql, want) {
-			t.Errorf("%s: q filter must read jobtrace_search_job_ids($4, %s)", name, skill)
+			t.Errorf("%s: q filter must read jobtrace_search_job_ids_syn($4, %s, %s)", name, skill, synonyms)
 		}
 		where, _, _ := strings.Cut(sql, " order by ")
 		for _, inline := range []string{"j.search_vector @@", "c.name ilike '%'", "j.title ilike '%'", "= any(j.skills)"} {
@@ -147,7 +166,7 @@ func TestBoardQueriesSearchThroughIndexes(t *testing.T) {
 
 func TestListJobtraceJobsOrderHasUniqueTiebreak(t *testing.T) {
 	sql := normalizeSQL(listJobtraceJobs)
-	if !strings.HasSuffix(sql, "j.first_seen_at desc, j.id desc limit $11 offset $12") {
+	if !strings.HasSuffix(sql, "k.s1, k.s2, k.ts, j.id limit $11 offset $12") {
 		t.Fatal("ListJobtraceJobs must end its ORDER BY with a unique key or offset paging repeats/skips rows")
 	}
 }

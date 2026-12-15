@@ -10,7 +10,6 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -88,10 +87,7 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	body.Name = clampLen(strings.TrimSpace(body.Name), 80)
-	if body.Name == "" {
-		body.Name = "My browser"
-	}
+	body.Name = extensionDeviceName(body.Name)
 	token, prefix, err := newExtensionToken()
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
@@ -105,6 +101,7 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"token": token, "device": device})
+	h.notifyExtensionConnected(p.ID, device)
 }
 
 func (h *Handler) handleListExtensionTokens(w http.ResponseWriter, r *http.Request) {
@@ -184,67 +181,24 @@ func (h *Handler) ExtensionTokenProfile(ctx context.Context, r *http.Request) (p
 // requireExtensionProfile authenticates the extension token and checks it
 // holds the scope the matched route requires (extensionRouteScope).
 func (h *Handler) requireExtensionProfile(w http.ResponseWriter, r *http.Request) (string, bool) {
-	profileID, _, ok := h.requireExtensionScopes(w, r)
-	return profileID, ok
-}
-
-func (h *Handler) requireExtensionScopes(w http.ResponseWriter, r *http.Request) (string, []string, bool) {
-	store, ok := h.extensionStore(w)
-	if !ok {
-		return "", nil, false
-	}
-	token, present := extensionBearerToken(r)
-	if !present {
-		httputil.WriteErr(w, http.StatusUnauthorized, "extension connection required")
-		return "", nil, false
-	}
-	profileID, stored, authenticated, err := store.AuthenticateExtensionToken(r.Context(), extensionTokenHash(token))
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "authentication failed")
-		return "", nil, false
-	}
-	if !authenticated {
-		httputil.WriteErr(w, http.StatusUnauthorized, "extension connection expired or revoked")
-		return "", nil, false
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	scopes := effectiveExtensionScopes(stored)
-	required, known := extensionRouteScope(r.Pattern)
-	if !known || !slices.Contains(scopes, required) {
-		writeInsufficientScope(w, required)
-		return "", nil, false
-	}
-	return profileID, scopes, true
+	conn, ok := h.requireExtensionConnection(w, r)
+	return conn.ProfileID, ok
 }
 
 func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Request) {
-	profileID, scopes, ok := h.requireExtensionScopes(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
-	provisioned, err := h.ensureApplyInbox(r.Context(), profileID)
-	if err != nil {
-		profile, getErr := h.repo.GetApplicantProfile(r.Context(), profileID)
-		if getErr != nil {
-			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "vault query failed")
-			return
-		}
-		if profile != nil {
-			provisioned = *profile
-		}
-	}
-	answers, err := h.repo.ListAnswers(r.Context(), profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
-		return
-	}
+	profileID, scopes := conn.ProfileID, conn.Scopes
 	resp := map[string]any{
-		"apiVersion":        "2026-11-11",
-		"connected":         true,
-		"profile":           applicantProfileForApplication(provisioned),
-		"answers":           answers,
-		"applyInboxAddress": provisioned.ApplyInboxAddress,
-		"scopes":            scopes,
+		"apiVersion": "2026-11-11",
+		"connected":  true,
+		"scopes":     scopes,
+	}
+	h.addExtensionBootstrapConnection(r.Context(), conn, resp)
+	if !h.addExtensionBootstrapVault(w, r.Context(), profileID, scopes, resp) {
+		return
 	}
 	if h.repo != nil {
 		if prefs, prefErr := h.repo.GetApplyPreferences(r.Context(), profileID); prefErr == nil {
@@ -330,15 +284,15 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"tracked": false, "status": "untracked"})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"tracked": application != nil, "status": application.Status, "application": application, "capture": record})
+	httputil.WriteJSON(w, http.StatusOK, extensionStatusResponse(application, record))
 }
 
 func (h *Handler) handleUpsertExtensionApplication(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
-	h.upsertApplicationByURL(w, r, profileID)
+	h.upsertApplicationByURL(w, r, extensionWriter(conn))
 }
 
 // handleUpsertApplicationByURL is the extension's capture for a signed-in
@@ -349,18 +303,17 @@ func (h *Handler) handleUpsertApplicationByURL(w http.ResponseWriter, r *http.Re
 	if !ok {
 		return
 	}
-	h.upsertApplicationByURL(w, r, p.ID)
+	h.upsertApplicationByURL(w, r, applicationWriter{ProfileID: p.ID, Source: ApplicationChangeSourceWeb})
 }
 
-func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request, profileID string) {
+func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request, writer applicationWriter) {
+	profileID := writer.ProfileID
 	store, ok := h.extensionStore(w)
 	if !ok {
 		return
 	}
 	var body extensionUpsertRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	if err := decoder.Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if !decodeExtensionUpsert(w, r, &body) {
 		return
 	}
 	// Page text can carry a NUL, which the text and jsonb columns refuse.
@@ -426,6 +379,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	if _, uuidErr := database.ParseUUID(catalogJobID); uuidErr != nil {
 		catalogJobID = ""
 	}
+	attachID := h.extensionAttachTarget(r.Context(), profileID, body.ApplicationID)
 	captureFields := make(map[string]any, 8)
 	applyURL := extensionApplyURL(body.ApplyURL)
 	if applyURL != "" {
@@ -452,19 +406,14 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	capturePayload, _ := json.Marshal(captureFields)
 	// The stage before this capture, so a saved→applied change lands on the
 	// application's timeline like every other stage move.
-	prevStatus := ""
-	if existing, findErr := store.FindExtensionCapture(r.Context(), profileID, ExtensionCaptureLookup{
+	prevStatus, edits := h.prepareExtensionCapture(r.Context(), store, profileID, ExtensionCaptureLookup{
 		SourceURL:     body.URL,
 		CanonicalURL:  canonicalURL,
 		ATSProvider:   body.ATS,
 		ATSTenant:     extensionIdentityTenant(canonicalURL, applyURL, body.ATS),
 		ExternalJobID: body.ExternalJobID,
 		ClientEventID: body.ClientEventID,
-	}); findErr == nil && existing != nil {
-		if prior, getErr := h.repo.GetApplication(r.Context(), existing.ApplicationID, profileID); getErr == nil && prior != nil {
-			prevStatus = prior.Status
-		}
-	}
+	}, attachID, body)
 	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, ExtensionCaptureInput{
 		RefreshOnly:      body.RefreshOnly,
 		SourceURL:        body.URL,
@@ -482,6 +431,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		CapturePayload:   capturePayload,
 		DetectionPayload: body.Detection,
 		CatalogJobID:     catalogJobID,
+		ApplicationID:    attachID,
 	})
 	if errors.Is(err, errExtensionRefreshUntracked) {
 		httputil.WriteErr(w, http.StatusNotFound, "save this job before refreshing its details")
@@ -491,7 +441,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}
-	h.applyExtensionUpsertLeadFields(r.Context(), profileID, record.ApplicationID, body)
+	h.applyExtensionUpsertLeadFields(r.Context(), profileID, record.ApplicationID, body, edits)
 	application, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
@@ -501,25 +451,27 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		httputil.WriteErr(w, http.StatusInternalServerError, "save failed")
 		return
 	}
+	h.recordApplicationWriter(r.Context(), writer, application.ID)
 	if created {
-		h.recordApplicationStageEvent(r.Context(), application.ID, profileID, "stage_change", "", application.Status, trackedStageNote(application.Status))
+		h.recordWriterStageEvent(r.Context(), writer, application.ID, "", application.Status, trackedStageNote(application.Status))
 	} else if prevStatus != "" && prevStatus != application.Status {
-		h.recordApplicationStageEvent(r.Context(), application.ID, profileID, "stage_change", prevStatus, application.Status, movedStageNote(application.Status))
+		h.recordWriterStageEvent(r.Context(), writer, application.ID, prevStatus, application.Status, movedStageNote(application.Status))
 	}
-	chosenResumeID := ""
+	chosenResumeID, wroteResume := "", false
 	if !body.RefreshOnly {
-		chosenResumeID = h.applyResumeSelection(r.Context(), profileID, application.ID, application.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
+		chosenResumeID, wroteResume = h.applyResumeSelection(r.Context(), profileID, application.ID, application.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
 			ID:          application.JobID,
 			Title:       firstNonBlank(body.Title, application.JobTitle),
 			CompanyName: firstNonBlank(body.Company, application.JobCompany),
 			Description: body.Description,
 		})
 	}
-	if chosenResumeID != "" && (application.ResumeID == nil || *application.ResumeID != chosenResumeID) {
+	if wroteResume {
 		if refreshed, rerr := h.repo.GetApplication(r.Context(), application.ID, profileID); rerr == nil && refreshed != nil {
 			application = refreshed
 		}
 	}
+	h.publishApplication(profileID, application, writer.Source)
 	resp := map[string]any{
 		"status":      application.Status,
 		"application": application,
@@ -529,6 +481,9 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	}
 	if chosenResumeID != "" {
 		resp["chosenResumeId"] = chosenResumeID
+	}
+	if kept := edits.conflicts(application); len(kept) > 0 {
+		resp["conflicts"] = kept
 	}
 	// Match-on-capture: score the clipped job against the profile's active résumé
 	// so the popup can show fit at capture time. Absent when there is no résumé or

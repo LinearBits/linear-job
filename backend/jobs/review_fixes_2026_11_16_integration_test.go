@@ -216,7 +216,7 @@ func TestPrivateClipsStayOutOfSharedMatchingIntegration(t *testing.T) {
 	repo := NewRepository(db)
 	c := seedReviewFixesCatalog(t, ctx, db)
 
-	candidates, err := repo.ListActiveJobsForMatch(ctx, c.otherID, 100000)
+	candidates, err := repo.ListActiveJobsForMatch(ctx, c.otherID, "", 100000)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +345,7 @@ func TestOwnClipsStillMatchForTheirOwnerIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ownerCandidates, err := repo.ListActiveJobsForMatch(ctx, c.ownerID, 100000)
+	ownerCandidates, err := repo.ListActiveJobsForMatch(ctx, c.ownerID, "", 100000)
 	if err != nil {
 		t.Fatal(err)
 	}

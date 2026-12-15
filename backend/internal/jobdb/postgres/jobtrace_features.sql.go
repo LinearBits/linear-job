@@ -1885,12 +1885,28 @@ with pay_choice as (
   select salary_min is null and salary_max is null and comp_min is null and comp_max is null as use_source_pay
   from linear_job.jobtrace_jobs
   where id = $1::uuid
+), date_choice as (
+  select (s.canonical_apply_url <> '' and s.canonical_apply_url = w.canonical_apply_url)
+         or s.source_priority >= w.source_priority as take_earliest
+  from linear_job.jobtrace_jobs w, linear_job.jobtrace_jobs s
+  where w.id = $1::uuid and s.id = $2::uuid
 )
 update linear_job.jobtrace_jobs as target
 set description = case
       when length(src.description) > length(target.description) then src.description
       else target.description
     end,
+    link_out = case
+      when length(src.description) > length(target.description) then src.link_out
+      else target.link_out
+    end,
+    link_out_url = case
+      when length(src.description) > length(target.description) then src.link_out_url
+      else target.link_out_url
+    end,
+    work_restrictions = array(
+      select distinct r from unnest(target.work_restrictions || src.work_restrictions) as r order by r
+    ),
     location = case
       when (trim(target.location) = '' or lower(trim(target.location)) in ('remote', 'anywhere'))
         and trim(src.location) <> ''
@@ -1899,7 +1915,8 @@ set description = case
       else target.location
     end,
     remote = (target.remote or src.remote),
-    posted_at = coalesce(target.posted_at, src.posted_at),
+    posted_at = case when date_choice.take_earliest then least(target.posted_at, src.posted_at) else target.posted_at end,
+    first_seen_at = case when date_choice.take_earliest then least(target.first_seen_at, src.first_seen_at) else target.first_seen_at end,
     apply_email = case when target.apply_email <> '' then target.apply_email else src.apply_email end,
     skills = case
       when array_length(src.skills, 1) > 0 then (
@@ -1941,7 +1958,7 @@ set description = case
       else target.role_category
     end,
     last_seen_at = greatest(target.last_seen_at, src.last_seen_at)
-from linear_job.jobtrace_jobs as src cross join pay_choice
+from linear_job.jobtrace_jobs as src cross join pay_choice cross join date_choice
 where target.id = $1::uuid
   and src.id = $2::uuid
 `
@@ -1951,8 +1968,59 @@ type MergeJobRichFieldsToCanonicalParams struct {
 	SourceID pgtype.UUID `json:"source_id"`
 }
 
+// The surviving posting takes the earlier first sighting and posting date
+// only from a copy of the same posting (the same canonical apply URL) or a
+// source at least as trusted, so a merge never restarts its age clock, and
+// an old aggregator copy never ages a live employer posting. link_out
+// travels with whichever description wins; work_restrictions keeps both
+// rows'.
 func (q *Queries) MergeJobRichFieldsToCanonical(ctx context.Context, arg MergeJobRichFieldsToCanonicalParams) error {
 	_, err := q.db.Exec(ctx, mergeJobRichFieldsToCanonical, arg.WinnerID, arg.SourceID)
+	return err
+}
+
+const repointJobIdentity = `-- name: RepointJobIdentity :exec
+with moved_scores as (
+  insert into linear_job.jobtrace_match_scores
+    (resume_id, job_id, score, skill_score, role_score, verdict, confidence, requirement_count,
+     matched_skills, missing_skills, scored_at, vector_score, scorer_version)
+  select resume_id, $1::uuid, score, skill_score, role_score, verdict, confidence,
+         requirement_count, matched_skills, missing_skills, scored_at, vector_score, scorer_version
+  from linear_job.jobtrace_match_scores
+  where job_id = $2::uuid and $2::uuid <> $1::uuid
+  on conflict (resume_id, job_id) do nothing
+), dropped_scores as (
+  delete from linear_job.jobtrace_match_scores
+  where job_id = $2::uuid and $2::uuid <> $1::uuid
+), moved_hits as (
+  insert into linear_job.jobtrace_saved_search_hits (search_id, job_id, score, alerted_at, priority_in_app)
+  select search_id, $1::uuid, score, alerted_at, priority_in_app
+  from linear_job.jobtrace_saved_search_hits
+  where job_id = $2::uuid and $2::uuid <> $1::uuid
+  on conflict (search_id, job_id) do nothing
+), dropped_hits as (
+  delete from linear_job.jobtrace_saved_search_hits
+  where job_id = $2::uuid and $2::uuid <> $1::uuid
+)
+insert into linear_job.jobtrace_job_reports (job_id, profile_id, reason, details, created_at)
+select $1::uuid, profile_id, reason, details, created_at
+from linear_job.jobtrace_job_reports
+where job_id = $2::uuid and $2::uuid <> $1::uuid
+on conflict (job_id, profile_id) do nothing
+`
+
+type RepointJobIdentityParams struct {
+	WinnerID pgtype.UUID `json:"winner_id"`
+	OldID    pgtype.UUID `json:"old_id"`
+}
+
+// A merged or superseded posting's match scores, saved-search alerts and
+// member reports move to the surviving posting. Alerts move rather than copy:
+// the surviving posting's row is the ledger that keeps it from being
+// announced again, and the daily alert cap counts each delivery once.
+// Alerting reads canonical postings only, so the old one needs no ledger.
+func (q *Queries) RepointJobIdentity(ctx context.Context, arg RepointJobIdentityParams) error {
+	_, err := q.db.Exec(ctx, repointJobIdentity, arg.WinnerID, arg.OldID)
 	return err
 }
 

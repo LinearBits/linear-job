@@ -32,6 +32,8 @@ import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
 import { jobAccent } from './JobRoleArt';
 import { FIT_FLOORS } from '@jobs/shell/jobs/data/fitThresholds';
+import { matchScorerLabel } from './matchScorerLabel';
+import { jobAvailabilityNote, jobIsClosed } from './jobAvailability';
 
 export interface JobCardProps {
   job: JobSummary;
@@ -232,6 +234,8 @@ function levelInTitle(level: string, title: string): boolean {
  */
 function rowFacts(job: JobSummary, mode: string | null): string[] {
   const facts: string[] = [];
+  const availability = jobAvailabilityNote(job.status);
+  if (availability) facts.push(availability);
   if (mode) facts.push(mode);
   const type = job.employmentType?.trim().toLowerCase() ?? '';
   const contract = job.contractType?.trim().toLowerCase() ?? '';
@@ -667,6 +671,7 @@ export const JobCard = memo(function JobCard({
   );
   const band = matchScore != null ? matchBand(matchScore) : null;
   const matchVerdict = match?.verdict ?? job.matchVerdict ?? band?.verdict;
+  const scorerLabel = matchScorerLabel(match?.scorerVersion ?? job.matchScorerVersion);
   const compensation = salaryLabel(job);
   const workModeKey = jobWorkMode(job);
   const mode = workModeKey ? WORK_MODE_LABELS[workModeKey] : null;
@@ -800,7 +805,7 @@ export const JobCard = memo(function JobCard({
         className={cn(
           'jobs-card jobs-card--interactive jobs-job-row group relative flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5 sm:flex-nowrap sm:gap-3',
           (selected || active) && 'jobs-card--active',
-          job.status === 'gone' && 'jobs-job-card--closed',
+          jobIsClosed(job.status) && 'jobs-job-card--closed',
           saveError && 'sm:flex-wrap',
         )}
       >
@@ -937,7 +942,7 @@ export const JobCard = memo(function JobCard({
           {showMatch && matchScore >= FIT_FLOORS.promising ? (
             <span
               className="flex shrink-0 items-center gap-1.5 max-sm:mr-auto lg:w-[6.5rem] lg:justify-end"
-              title={`${matchVerdict ?? 'Résumé fit'}: an estimate from your résumé`}
+              title={`${matchVerdict ?? 'Résumé fit'}: an estimate from your résumé${scorerLabel ? ` (${scorerLabel})` : ''}`}
             >
               <span className="whitespace-nowrap text-[length:var(--fs-xs)] text-ink3 sm:sr-only 2xl:not-sr-only">
                 {matchVerdict}
@@ -967,10 +972,12 @@ export const JobCard = memo(function JobCard({
     );
   }
 
-  const posted = job.postedAt
-    ? `Posted ${relativeAge(daysSince(job.postedAt))}`
-    : `First seen ${relativeAge(firstSeenDays)}`;
-  const freshDot = signalVisibility.freshness && job.status !== 'gone' && freshness.fresh;
+  const posted =
+    jobAvailabilityNote(job.status) ??
+    (job.postedAt
+      ? `Posted ${relativeAge(daysSince(job.postedAt))}`
+      : `First seen ${relativeAge(firstSeenDays)}`);
+  const freshDot = signalVisibility.freshness && !jobIsClosed(job.status) && freshness.fresh;
   const allSkills = (
     match?.matchedSkills.length
       ? match.matchedSkills
@@ -991,7 +998,7 @@ export const JobCard = memo(function JobCard({
       className={cn(
         'jobs-card jobs-card--interactive jobs-job-card group relative flex min-h-0 min-w-0 flex-col',
         (selected || active) && 'jobs-card--active',
-        job.status === 'gone' && 'jobs-job-card--closed',
+        jobIsClosed(job.status) && 'jobs-job-card--closed',
       )}
     >
       {/* The title button inside is the control; this area is its larger mouse target. */}
@@ -1010,7 +1017,10 @@ export const JobCard = memo(function JobCard({
           </span>
           {viewed && <ViewedMark id={viewedId} />}
           {showMatch ? (
-            <span className="flex shrink-0 items-center gap-1" title={matchVerdict ?? undefined}>
+            <span
+              className="flex shrink-0 items-center gap-1"
+              title={[matchVerdict, scorerLabel].filter(Boolean).join(' · ') || undefined}
+            >
               <span className="sr-only">{matchVerdict}</span>
               {matchLabel}
               <MatchRing score={matchScore} size={32} />
@@ -1058,7 +1068,7 @@ export const JobCard = memo(function JobCard({
                 }
                 className={cn(
                   'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap',
-                  job.status === 'gone' ? 'text-bad' : freshDot && 'text-ink2',
+                  jobIsClosed(job.status) ? 'text-bad' : freshDot && 'text-ink2',
                 )}
               >
                 {freshDot ? <span className="jobs-dot jobs-dot--good" aria-hidden /> : null}

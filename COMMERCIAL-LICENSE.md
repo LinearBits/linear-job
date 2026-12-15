@@ -1,10 +1,10 @@
 # Commercial licensing for Linear Jobs
 
-The [license map](LICENSE-MAP.md) covers first-party Linear Jobs software, including Premium features. The designated [résumé Canvas components](LICENSE-CANVAS.md) are proprietary. Separately licensed material retains its own terms.
+The [license map](LICENSE-MAP.md) covers first-party Linear Jobs software, including the résumé Canvas and Premium features. Separately licensed material retains its own terms.
 
 For Linear Jobs software covered by the AGPL, you may sell copies, support or hosted access under the [AGPL-3.0-or-later license](LICENSE) if you comply with the applicable terms. You do not owe LinearBits a fee just because you run a business or compete with us.
 
-A business can run a paid job tracker using the AGPL-covered components. Upstream postings, third-party forms and applicant records have separate rights and permissions. Access to a hosted feed or AI service is separate from the code license.
+A business can run a paid job tracker under the AGPL. Upstream postings, third-party forms and applicant records have separate rights and permissions. Access to a hosted feed or AI service is separate from the code license.
 
 ## Combined editions
 

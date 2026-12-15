@@ -25,6 +25,33 @@ export interface AIApplySettings {
   dailyLimit?: number;
   /** Minimum days before AI Apply re-applies to the same company/role (0 = off). */
   reapplyCooldownDays?: number;
+  /** Hold a run at Submit until you approve the answers AI wrote (on unless turned off). */
+  reviewBeforeSubmit?: boolean;
+  /** When AI Apply was turned on, under which terms, and by whom; null before it was. */
+  consent?: AIApplyConsent | null;
+}
+
+export interface AIApplyConsent {
+  at: string;
+  version: string;
+  actor: 'self' | 'admin';
+}
+
+/** A free-text answer AI Apply wrote that waits for approval, or one you approved. */
+export interface ReviewedAnswer {
+  question: string;
+  answer: string;
+}
+
+/** A page capture the runner took: the review page before Submit, or the confirmation. */
+export interface AIApplyScreenshot {
+  id: string;
+  kind: 'review' | 'confirmation';
+  contentType: string;
+  size: number;
+  capturedAt: string;
+  /** Session route that serves the image. */
+  url: string;
 }
 
 /** Platform pacing limits for one run origin (server `ai_apply_pacing.go`). */
@@ -154,6 +181,12 @@ export interface AIApplyRun {
   startedAt?: string;
   finishedAt?: string;
   updatedAt: string;
+  /** You approved this run's answers; it submits them as approved. */
+  approved?: boolean;
+  approvedAnswers?: ReviewedAnswer[];
+  /** The answers a review-before-submit hold waits on. */
+  reviewAnswers?: ReviewedAnswer[];
+  proofScreenshots?: AIApplyScreenshot[];
 }
 
 export interface SiteAccount {
@@ -342,6 +375,7 @@ export type AIApplySettingsPatch = Partial<
     | 'autoTailor'
     | 'dailyLimit'
     | 'reapplyCooldownDays'
+    | 'reviewBeforeSubmit'
   >
 >;
 

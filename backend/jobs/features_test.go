@@ -494,6 +494,27 @@ func TestPostingDetailWorkAuthorization(t *testing.T) {
 	}
 }
 
+func TestLinkOutSponsorshipKeepsWhatIngestReadFromTheFullText(t *testing.T) {
+	no := false
+	excerpt := "Join our platform team building payment rails for small businesses."
+	analysis := classifySponsorshipDetail(&JobDetail{
+		JobSummary:       JobSummary{Sponsorship: &no, SponsorshipDetails: "no_sponsorship_clearance"},
+		Description:      excerpt,
+		LinkOut:          true,
+		WorkRestrictions: []string{"citizenship:us", "clearance"},
+	})
+	if analysis.Status != "no" || !analysis.Clearance || !analysis.USCitizen || analysis.Details != "no_sponsorship_clearance" {
+		t.Fatalf("link-out excerpt lost the stored requirements: %+v", analysis)
+	}
+	firstParty := classifySponsorshipDetail(&JobDetail{
+		JobSummary:  JobSummary{Sponsorship: &no, SponsorshipDetails: "no_sponsorship_clearance"},
+		Description: excerpt,
+	})
+	if firstParty.Clearance || firstParty.USCitizen {
+		t.Fatalf("full text without requirements still flagged: %+v", firstParty)
+	}
+}
+
 func TestFeaturesOffersPrepSkillGapAndIntelOps(t *testing.T) {
 	appID := "99999999-9999-9999-9999-999999999999"
 	jobID := "11111111-1111-1111-1111-111111111111"

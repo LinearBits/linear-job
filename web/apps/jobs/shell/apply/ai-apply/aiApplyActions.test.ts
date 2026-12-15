@@ -54,20 +54,22 @@ describe('dispatchAIApply', () => {
       .mockResolvedValueOnce({
         queued: [run('run-1')],
         newlyQueued: 1,
-        skipped: [unsure('job-2'), { id: 'job-3', reason: 'already applied' }],
+        // The server names this skip by the role's application id, not the job id sent.
+        skipped: [unsure('app-2'), { id: 'job-3', reason: 'already applied' }],
       })
       .mockResolvedValueOnce({ queued: [run('run-2')], newlyQueued: 1, skipped: [] });
     const confirmNotSubmitted = vi.fn().mockResolvedValue(true);
 
     const res = await dispatchAIApply({
       jobIds: ['job-1', 'job-2', 'job-3'],
+      resumeId: 'resume-1',
       confirmNotSubmitted,
     });
 
-    expect(confirmNotSubmitted).toHaveBeenCalledWith([unsure('job-2')]);
+    expect(confirmNotSubmitted).toHaveBeenCalledWith([unsure('app-2')]);
     expect(queueAIApply).toHaveBeenLastCalledWith({
-      jobIds: ['job-2'],
-      applicationIds: [],
+      applicationIds: ['app-2'],
+      resumeId: 'resume-1',
       origin: 'manual',
       confirmNotSubmitted: true,
     });
@@ -83,9 +85,11 @@ describe('dispatchAIApply', () => {
 
     await dispatchAIApply({ applicationIds: ['app-9'], confirmNotSubmitted: () => true });
 
-    expect(queueAIApply).toHaveBeenLastCalledWith(
-      expect.objectContaining({ jobIds: [], applicationIds: ['app-9'], confirmNotSubmitted: true }),
-    );
+    expect(queueAIApply).toHaveBeenLastCalledWith({
+      applicationIds: ['app-9'],
+      origin: 'manual',
+      confirmNotSubmitted: true,
+    });
   });
 
   it('leaves the skip in place when the member is not sure', async () => {
@@ -168,9 +172,27 @@ describe('companionWakeAction', () => {
       expect(report).toHaveBeenCalledWith(
         'Paired Chrome. Click the button again to confirm',
         false,
+        action,
       ),
     );
     expect(quickPairCompanion).toHaveBeenCalledWith({ pairBrowser: b.pairBrowser, aiApply: true });
+
+    b.runAiApplyNow.mockResolvedValue({});
+    action?.run();
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenLastCalledWith('Paired Chrome and started AI Apply.', true),
+    );
+    expect(quickPairCompanion).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the Pair Chrome button when the click ran out before the pairing was sent', async () => {
+    quickPairCompanion.mockResolvedValue({ ok: false, error: 'Click again.', clickAgain: true });
+    const report = vi.fn();
+
+    const action = companionWakeAction('needs_pair', bridge(), report);
+    action?.run();
+
+    await vi.waitFor(() => expect(report).toHaveBeenCalledWith('Click again.', false, action));
   });
 
   it('allows AI Apply on a Chrome whose key lacks the scope', async () => {
@@ -185,7 +207,28 @@ describe('companionWakeAction', () => {
     await vi.waitFor(() =>
       expect(report).toHaveBeenCalledWith('AI Apply is allowed and on in this Chrome.', true),
     );
-    expect(allowAiApplyOnThisChrome).toHaveBeenCalledWith(b);
+    expect(allowAiApplyOnThisChrome).toHaveBeenCalledWith({ ...b, paired: false });
+  });
+
+  it('remembers a re-pair across clicks and keeps the button after a refused start', async () => {
+    allowAiApplyOnThisChrome
+      .mockResolvedValueOnce({
+        ok: false,
+        paired: true,
+        error: 'Click the button again to confirm.',
+      })
+      .mockResolvedValueOnce({ ok: true });
+    const b = bridge();
+    const report = vi.fn();
+
+    const action = companionWakeAction('needs_scope', b, report);
+    action?.run();
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenCalledWith('Click the button again to confirm.', false, action),
+    );
+    action?.run();
+    await vi.waitFor(() => expect(allowAiApplyOnThisChrome).toHaveBeenCalledTimes(2));
+    expect(allowAiApplyOnThisChrome).toHaveBeenLastCalledWith({ ...b, paired: true });
   });
 
   it('starts the runner from a click after an automatic start was refused', async () => {
@@ -201,6 +244,19 @@ describe('companionWakeAction', () => {
     );
     expect(b.setAiApplyRunner).toHaveBeenCalledWith(true);
     expect(b.runAiApplyNow).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the Start AI Apply button when Chrome refuses the start', async () => {
+    const b = bridge();
+    b.setAiApplyRunner.mockRejectedValue(new Error('Click the button again to confirm.'));
+    const report = vi.fn();
+
+    const action = companionWakeAction('wake_failed', b, report);
+    action?.run();
+
+    await vi.waitFor(() =>
+      expect(report).toHaveBeenCalledWith('Click the button again to confirm.', false, action),
+    );
   });
 
   it('offers nothing once Chrome is already running', () => {

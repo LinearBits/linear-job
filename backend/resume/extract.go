@@ -4,7 +4,6 @@ import (
 	"archive/zip"
 	"bytes"
 	"fmt"
-	"html"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -186,55 +185,9 @@ func extractDOCXText(data []byte) (string, error) {
 	if len(docXML) == 0 {
 		return "", fmt.Errorf("docx missing document.xml")
 	}
-	out := strings.TrimSpace(stripXMLText(string(docXML)))
+	out := withHeaderLines(docxHeaderText(zr), strings.TrimSpace(stripXMLText(string(docXML))))
 	if out == "" {
 		return "", fmt.Errorf("no text extracted from docx")
 	}
 	return out, nil
-}
-
-func stripXMLText(s string) string {
-	var text strings.Builder
-	var tag strings.Builder
-	inTag := false
-	for _, r := range s {
-		switch {
-		case r == '<':
-			inTag = true
-			tag.Reset()
-		case r == '>' && inTag:
-			inTag = false
-			// Every tag is a boundary between text runs, so emit whitespace to
-			// keep adjacent <w:t> runs from gluing together; treat line, row,
-			// and paragraph breaks as newlines and everything else as a space.
-			name := strings.TrimSuffix(strings.TrimSpace(tag.String()), "/")
-			if i := strings.IndexAny(name, " \t\r\n"); i >= 0 {
-				name = name[:i]
-			}
-			switch strings.ToLower(name) {
-			case "w:br", "/w:p", "/w:tr":
-				text.WriteByte('\n')
-			default:
-				text.WriteByte(' ')
-			}
-		case inTag:
-			tag.WriteRune(r)
-		default:
-			text.WriteRune(r)
-		}
-	}
-	// Decode XML entities (&amp;, &lt;, &#39;, ...) then collapse redundant
-	// whitespace, preserving paragraph/line breaks as single newlines.
-	var out strings.Builder
-	for _, line := range strings.Split(html.UnescapeString(text.String()), "\n") {
-		line = strings.Join(strings.Fields(line), " ")
-		if line == "" {
-			continue
-		}
-		if out.Len() > 0 {
-			out.WriteByte('\n')
-		}
-		out.WriteString(line)
-	}
-	return out.String()
 }

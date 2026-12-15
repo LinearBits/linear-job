@@ -6,6 +6,7 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -60,6 +61,18 @@ func (r *Repository) UpsertApplyPreferences(ctx context.Context, profileID strin
 		return ApplyPreferences{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	out, err := r.writeApplyPreferences(ctx, tx, pid, in)
+	if err != nil {
+		return ApplyPreferences{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ApplyPreferences{}, err
+	}
+	return out, nil
+}
+
+// writeApplyPreferences writes every column of in inside tx.
+func (r *Repository) writeApplyPreferences(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, in ApplyPreferences) (ApplyPreferences, error) {
 	row, err := r.db.Q.WithTx(tx).UpsertJobtraceApplyPreferences(ctx, postgres.UpsertJobtraceApplyPreferencesParams{
 		ProfileID:         pid,
 		Titles:            nonNilSlice(in.Titles),
@@ -79,9 +92,6 @@ func (r *Repository) UpsertApplyPreferences(ctx context.Context, profileID strin
 	}
 	out := applyPreferencesFromRow(postgres.GetJobtraceApplyPreferencesRow(row))
 	if err := loadPreferenceExtras(ctx, tx, pid, &out); err != nil {
-		return ApplyPreferences{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return ApplyPreferences{}, err
 	}
 	return out, nil

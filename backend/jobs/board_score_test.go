@@ -97,7 +97,7 @@ func (f *fakeBoardScoreStore) InvalidateMatchScoresForResume(context.Context, st
 	return 1, nil
 }
 
-func (f *fakeBoardScoreStore) ListActiveJobsForMatch(context.Context, string, int32) ([]JobMatchData, error) {
+func (f *fakeBoardScoreStore) ListActiveJobsForMatch(context.Context, string, string, int32) ([]JobMatchData, error) {
 	return f.jobs, nil
 }
 

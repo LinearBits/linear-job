@@ -117,8 +117,9 @@ Interviewing rows quiet for 7 days (follow up) and 14 days (stale), and times la
 date. Automatic transitions and closure reasons enter the application timeline. No response counts
 as a submitted application, never an employer reply.
 
-Forwarding an original recruiter email to the owner's Apply Inbox creates an unsubmitted
-**Tentative** entry in Saved. `jobs/pipeline_forward.go` reads original From/Subject/Date headers
+Forwarding an original recruiter email to the owner's Apply Inbox from their own account or
+applicant-vault email (never an apply alias) creates an unsubmitted **Tentative** entry in Saved;
+a forward from any other sender is stored as ordinary mail. `jobs/pipeline_forward.go` reads original From/Subject/Date headers
 from text or HTML-only forwards and retains them as unverified provenance separate from editable
 notes. Exact posting URLs or LinearBits job IDs can fill role, company, location and description
 from the visible catalog; arbitrary email URLs are never fetched. Missing details stay blank.
@@ -130,8 +131,12 @@ cannot bypass review via web or Companion stage changes and are excluded from su
 and work-search records. Both clients stop a stage update if the current application cannot be read,
 and Companion stage changes add the same timeline event as web changes. Linking a résumé or variant
 requires an available ownership-checking service; unlinking remains available. Forwarded content cannot automatically change stages or create interviews;
-automatic direct-mail stage transitions require a known quoted message reference and a meaningful
-classification. Closed rejections and withdrawals are preserved.
+automatic direct-mail stage transitions and interview events (with their scheduling link) require
+the mail's `In-Reply-To`/`References` to quote a message the candidate sent on that thread (not an
+earlier inbound Message-ID, which its sender chooses) and a meaningful classification. Other
+interview invites still land in Interviews, but without the scheduling link, the application or a
+stage move. Reminder emails never carry a
+scheduling link; Interviews shows it in-app. Closed rejections and withdrawals are preserved.
 
 Deleting a tracked application returns a conflict while an AI Apply run is queued, running, or
 waiting for user input, or while email delivery remains unresolved. Stop the run or resolve the
@@ -954,7 +959,9 @@ normalized to at most 24 characters, followed by eight random hexadecimal charac
 while legacy random addresses acquire a named preferred address on access or
 the identity worker’s next pass. Existing employer accounts retain their original sign-in email
 separately from the preferred inbox address; both old and new addresses route to the same owner.
-Aliases are included in account export and removed during account erasure.
+Aliases are included in account export. Account erasure deletes the alias registry, disables the
+inbox and clears the preferred address, and inbound routing ignores suspended or erased accounts,
+so none of an erased account's addresses receives mail.
 Settings reports inbox readiness separately from whether an address has been allocated.
 
 The match deck and automatic matching combine up to 120 stored résumé matches with up to 720
@@ -1101,6 +1108,51 @@ Feed settings save together. Source health records partial fetch failures and du
 and live-role totals count public primary postings, as do the admin KPI and platform dashboard
 "active jobs" figures (one shared count). Scheduled polls and manual probes respect a
 feed's minimum interval. Test ATS connectivity from an individual board.
+
+**Lifecycle.** A posting is `active`, `gone` or `unverified` (`jobtrace_jobs.status`). A
+complete listing that drops a role, or 21 days unseen (63 on a capped source) while its source
+still polls, closes it as `gone`. When the source itself dies (a paused, switched-off, failing
+or dead board or feed), a role unseen for twice the limit (three times on a capped source) leaves
+the active set too (`ExpireUnseenJobs`): `gone` when its board has answered 404/410 five polls in
+a row, `unverified` otherwise; a revived source that still does not list it closes it as `gone`.
+Employer postings, Job Companion captures and private clips are never expired this way. A new
+sighting reopens either state with a `resurrected` event. Neither state can be applied to
+(`eligibility.Evaluate`, `jobEligibility`); the board and saved-search alerts treat anything but
+`active` as closed. A merge (ingest clustering, dedupe sweeps, company merges) or the
+promotion of a sibling when a primary closes keeps the posting's identity: the surviving row
+takes the earliest `first_seen_at` and `posted_at`, and match scores, saved-search alerts and
+member reports move to it (`RepointJobIdentity`, `promoteSiblingsOfClosedPrimaries`); the old
+alert rows stay as the delivery ledger.
+
+**Credibility.** `backend/jobs/policyrules` is the one table of sponsorship, clearance and
+citizenship wording (US, UK, Australian and Canadian), posting-health heuristics and scam
+signals. `go generate ./jobs/policyrules` writes `jobs/policyrules/rules.json` for Job Companion
+(ECMAScript-compatible patterns, flag `i`); a test fails when it is stale. Ingest reads the
+posting's full text into `risk_flags` and `ghost_score` = staleness + flag weights + member
+reports (capped at 100); the ingest worker's `credibility` loop recomputes every active posting
+every six hours, so scores age without a poll. Members report a posting from the job detail's
+More menu (`POST /api/jobs/jobs/{id}/report`: signed in, 10 a minute and 30 new postings a day,
+one report per member and posting in `jobtrace_job_reports`). Reports count toward the score
+only once two members have reported a posting, which also adds `user_reported`.
+
+**Source compliance.** BuiltIn's API is undocumented and JSearch and SerpAPI resell text copied
+from other boards, so their postings are snippet plus link-out: ingest stores only an excerpt
+(at most 500 characters, cut at the last sentence end past 300) with `link_out` and the original
+`link_out_url`, and the job detail shows "Read the full posting on <source>". Structured fields
+(skills, pay, work mode, sponsorship, risk flags) come from the full text at ingest; the text is
+not kept, re-fetched or served, and fit scoring and tailoring read the excerpt and the structured
+fields. Clearance and citizenship requirements read from the full text are kept in
+`work_restrictions` (`clearance`, `citizenship:<us|uk|au|ca|any>`), which AI Apply and the board
+read for link-out postings. The worker's `content-backfill` loop cuts text stored before this
+rule, in batches, after reading its requirements, and fills `work_restrictions` for older rows.
+
+**Geocoding.** Forward geocoding (job coordinates for radius search, and location autocomplete)
+uses Open-Meteo's geocoding API. Its free endpoint takes no key and is for non-commercial use
+(about 10,000 calls a day); ingest keeps a 200 ms floor between calls, caches places per
+process and backs off on 429. A commercial deployment sets `JOBS_GEOCODER_URL` (for example
+Open-Meteo's customer endpoint) and `JOBS_GEOCODER_API_KEY`; `JOBS_GEOCODER=off` turns geocoding
+off. Reverse geocoding for "near me" (`jobs/geo_handler.go`) uses BigDataCloud's client endpoint
+and is not covered by these settings.
 
 Feed publishers without recognized ATS application links now enter the shared company discovery
 queue, independently of saved applications. The feed poll retains its source and

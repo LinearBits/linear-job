@@ -234,6 +234,9 @@ func absorbCollidingJob(ctx context.Context, tx pgx.Tx, q *postgres.Queries, kee
 		}); err != nil {
 			return err
 		}
+		if err := q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: winner, OldID: loser}); err != nil {
+			return err
+		}
 	}
 	if winner == mergeJob {
 		// The colliding row already roots the kept posting's cluster: leave it

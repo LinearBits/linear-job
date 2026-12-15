@@ -45,10 +45,9 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   createCoverLetter: (...args: unknown[]) => mockCreateCoverLetter(...args),
 }));
 
-// Never let the real saved-searches sync run — it would perform a network PUT.
+// Never let the real saved-searches migration run — it would call the API.
 vi.mock('@jobs/shell/hub/shared/savedSearchesSync', () => ({
-  loadLocalSavedSearches: () => [],
-  syncSavedSearchesWithServer: vi.fn().mockResolvedValue([]),
+  migrateSavedSearchesToAccount: vi.fn().mockResolvedValue(0),
 }));
 
 vi.mock('@jobs/store/guestPersistence/applicationsStore', () => ({

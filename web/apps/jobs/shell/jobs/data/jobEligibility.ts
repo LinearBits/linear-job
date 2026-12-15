@@ -4,6 +4,15 @@ export function jobEligibility(
   job: Pick<JobSummary, 'status' | 'postedAt' | 'firstSeenAt' | 'applicationEligibility'>,
   now = Date.now(),
 ) {
+  if (job.status === 'unverified') {
+    return {
+      category: 'unverified',
+      canApply: false,
+      label: 'Unverified',
+      reason:
+        "We can no longer confirm this posting with its source. Check that it is still open on the employer's site before applying.",
+    };
+  }
   if (job.status !== 'active') {
     return {
       category: 'closed',
@@ -18,6 +27,7 @@ export function jobEligibility(
       old: 'Old · 30–59 days',
       very_old: 'Very old · 60+ days',
       closed: 'Closed',
+      unverified: 'Unverified',
       unknown: 'Age unknown',
     };
     return { ...job.applicationEligibility, label: labels[job.applicationEligibility.category] };

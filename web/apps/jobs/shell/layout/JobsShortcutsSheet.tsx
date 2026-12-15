@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
 import { Keyboard, X } from 'lucide-react';
+import { ShadowScrollArea } from '@linearbits/sdk/ui';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { anyJobsPopoverOpen } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -209,12 +210,12 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="flex max-h-[84dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-edge bg-panel shadow-theme-xl outline-none"
+        className="flex max-h-[84dvh] w-full max-w-3xl flex-col overflow-hidden rounded-[var(--radius)] border border-edge bg-panel shadow-theme-xl outline-none"
       >
-        <div className="flex items-center gap-2 border-b border-edge px-4 py-2.5">
+        <div className="flex items-center gap-2 border-b border-edge bg-surface-75 px-4 py-2.5">
           <span
             aria-hidden
-            className="grid size-7 shrink-0 place-items-center rounded-lg border border-[var(--jobs-hairline)] bg-panel text-ink2"
+            className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel text-ink2"
           >
             <Keyboard className="h-3.5 w-3.5" />
           </span>
@@ -232,12 +233,15 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
             data-autofocus
             onClick={onClose}
             aria-label="Close keyboard shortcuts"
-            className="grid size-7 shrink-0 place-items-center rounded-md text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+            className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
-        <div className="grid min-h-0 gap-x-6 gap-y-4 overflow-y-auto overscroll-contain p-4 sm:grid-cols-2">
+        <ShadowScrollArea
+          className="min-h-0 flex-1"
+          viewportClassName="grid gap-x-6 gap-y-4 p-4 sm:grid-cols-2"
+        >
           {groups.map(({ group, current }) => (
             <section
               key={group.id}
@@ -246,11 +250,11 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
             >
               <h3
                 id={`${baseId}-${group.id}`}
-                className="flex items-center gap-2 text-[length:var(--fs-2xs)] font-medium text-ink3"
+                className="flex items-center gap-2 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink3"
               >
                 {group.title}
                 {current ? (
-                  <span className="jobs-pill h-[1.125rem] px-1.5 normal-case tracking-normal">
+                  <span className="jobs-pill h-[1.125rem] px-1.5 font-sans normal-case tracking-normal">
                     This page
                   </span>
                 ) : null}
@@ -277,7 +281,7 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
               </dl>
             </section>
           ))}
-        </div>
+        </ShadowScrollArea>
       </div>
     </div>,
     document.body,

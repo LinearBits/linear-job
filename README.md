@@ -4,13 +4,21 @@
 
 [Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
 
-> First-party Linear Jobs software, excluding [designated résumé Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md), [contributor agreement](CLA.md) and [third-party notices](ATTRIBUTIONS.md).
+## Licensing
+
+The [Business Source License 1.1](LICENSE) (`BUSL-1.1`) covers the [designated application code](LICENSE-MAP.md#application-code). It permits copying, modification, redistribution and non-production use. The production grant covers personal, noncommercial study and closed, no-fee courses at nonprofit educational institutions for their students and teaching staff. For other production uses, including a competing hosted service, you need [separate permission](COMMERCIAL-LICENSE.md) unless you already hold the necessary rights.
+
+Each covered version becomes available under [GNU AGPL version 3 only](LICENSE-AGPL) on December 15, 2030 or the fourth anniversary of its first public BSL distribution, whichever comes first. Until then the covered code is source available. [Canvas](LICENSE-CANVAS.md), separate packages, content, artwork, [marks](TRADEMARKS.md) and [third-party materials](ATTRIBUTIONS.md) have their own terms. [Earlier grants](LICENSE-MAP.md#earlier-grants) remain in effect.
+
+See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source release checklist](RELEASE_CHECKLIST.md).
+
+## Overview
 
 Standalone sibling suite repository for LinearBits Jobs, Résumés Studio, AI Apply, Writing Kit, Market & Salaries, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits-oss` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay.
 
 ## Release and deployment
 
-The [December 15, 2026 source prerelease](https://github.com/LinearBits/linear-job-oss/releases/tag/release/2026-12-15-source) identifies the Jobs code in this private repository. The web app, admin console and API ship with the LinearBits host. To identify the live Jobs version, look up `linear-job-oss` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md).
+The December 15, 2026 private prerelease predates the BSL terms. Check the license map at the exact revision you use. The web app, admin console and API ship with the LinearBits host. To identify the live Jobs version, look up `linear-job-oss` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md).
 
 ## Repository layout
 
@@ -53,7 +61,7 @@ For a Jobs-only frontend, run `make -C ../linear-bits-oss LINEARBITS_PROFILE=oss
    ```bash
    GOWORK=off go -C backend build -tags "erp_embedded ext_study_journal jobs_embedded" ./cmd/server
    ```
-   Without `-tags jobs_embedded` (or with `-tags no_jobs`), `linear-bits-oss/backend` builds cleanly as an open-source core with zero dependency on `linear-job-oss`. Control runtime mounting with `JOBS_ENABLED=auto|true|false`.
+   Without `-tags jobs_embedded` (or with `-tags no_jobs`), `linear-bits-oss/backend` builds cleanly without depending on `linear-job-oss`. Control runtime mounting with `JOBS_ENABLED=auto|true|false`.
 
 ### Frontend (Vite / TypeScript)
 

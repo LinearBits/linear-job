@@ -1,5 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import {
+  InnerSideBarEmptyPanel,
+  InnerSideBarFilterSearchInput,
+  InnerSideBarTitle,
+  PageContainer,
+} from '@linearbits/sdk/ui';
 
 export type SettingsNavigationGroup = {
   readonly title: string;
@@ -43,22 +49,22 @@ export function SettingsLayout({
   });
 
   return (
-    <div
+    <PageContainer
       ref={layoutRef}
-      className={'@container/settings mx-auto w-full ' + (wide ? 'max-w-[96rem]' : 'max-w-5xl')}
+      size={wide ? 'large' : 'default'}
+      className="@container/settings px-0 sm:px-0"
     >
       <div className="grid min-w-0 items-start gap-3 @4xl/settings:grid-cols-[var(--studio-rail-w,14.5rem)_minmax(0,1fr)] @4xl/settings:gap-4">
         <aside
           ref={railRef}
-          className="sticky top-0 z-10 min-w-0 space-y-1 border-b border-[var(--jobs-hairline)] bg-[var(--studio-rail,var(--surface))] p-1.5 @4xl/settings:rounded-md @4xl/settings:border"
+          className="sticky top-0 z-10 min-w-0 space-y-1.5 border-b border-edge bg-surface-75 p-2 @4xl/settings:rounded-[var(--radius)] @4xl/settings:border"
         >
-          <input
-            type="search"
-            aria-label="Find a settings section"
+          <InnerSideBarFilterSearchInput
+            label="Find a settings section"
             placeholder="Find a section"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="min-h-[var(--studio-control-h,2rem)] w-full rounded-md border border-[var(--jobs-hairline)] bg-panel px-2 text-[length:var(--studio-nav-font,0.8125rem)] text-ink outline-offset-2 placeholder:text-ink3 focus-visible:outline-accent pointer-coarse:min-h-[var(--studio-target-h,2.75rem)] pointer-coarse:text-base"
+            onClear={() => setQuery('')}
           />
           <nav
             aria-label="Settings sections"
@@ -69,19 +75,20 @@ export function SettingsLayout({
                 key={title}
                 role="group"
                 aria-label={title}
-                className="flex gap-1 @4xl/settings:flex-col"
+                className="flex gap-1 @4xl/settings:flex-col @4xl/settings:gap-0.5"
               >
-                <p className="sr-only text-[length:var(--fs-xs)] font-semibold text-ink3 @4xl/settings:not-sr-only @4xl/settings:px-2.5 @4xl/settings:pt-2">
+                <InnerSideBarTitle className="sr-only @4xl/settings:not-sr-only @4xl/settings:px-2 @4xl/settings:pt-2 @4xl/settings:pb-0.5">
                   {title}
-                </p>
+                </InnerSideBarTitle>
                 {sections.map(([id, name]) => {
                   const target = '#' + id;
+                  const isActive = hash === target;
                   return (
                     <Link
                       key={id}
                       to={{ hash: target, search }}
                       preventScrollReset
-                      aria-current={hash === target ? 'location' : undefined}
+                      aria-current={isActive ? 'location' : undefined}
                       onClick={(event) => {
                         if (
                           event.button !== 0 ||
@@ -94,8 +101,14 @@ export function SettingsLayout({
                         }
                         document.getElementById(id)?.focus({ preventScroll: true });
                       }}
-                      className="flex min-h-[var(--studio-row-h,1.875rem)] shrink-0 items-center rounded-md px-2 text-[length:var(--studio-nav-font,0.8125rem)] whitespace-nowrap text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=location]:bg-[var(--accent-bg)] aria-[current=location]:font-semibold aria-[current=location]:text-ink aria-[current=location]:shadow-[inset_2px_0_var(--accent)] pointer-coarse:min-h-[var(--studio-target-h,2.75rem)]"
+                      className="relative flex min-h-7 shrink-0 items-center rounded-[var(--radius)] px-2 text-[length:var(--studio-nav-font,0.8125rem)] whitespace-nowrap text-ink2 transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=location]:bg-[var(--accent-bg)] aria-[current=location]:font-medium aria-[current=location]:text-ink pointer-coarse:min-h-[var(--studio-target-h,2.75rem)]"
                     >
+                      {isActive ? (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-y-1 start-0 w-0.5 rounded-full bg-accent"
+                        />
+                      ) : null}
                       {name}
                     </Link>
                   );
@@ -104,15 +117,17 @@ export function SettingsLayout({
             ))}
           </nav>
           {visible.length === 0 && (
-            <p role="status" className="px-2.5 py-1.5 text-xs text-ink3">
-              No matching sections.
-            </p>
+            <InnerSideBarEmptyPanel
+              role="status"
+              title="No matching sections."
+              className="mx-0 py-3"
+            />
           )}
         </aside>
         <div className="flex min-w-0 flex-col gap-4 @max-4xl/settings:[&_[id][tabindex='-1']]:scroll-mt-[calc(var(--jobs-settings-rail-height,0px)_+_0.75rem)]">
           {children}
         </div>
       </div>
-    </div>
+    </PageContainer>
   );
 }

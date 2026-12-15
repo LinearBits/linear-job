@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { Admonition, focusRing } from '@linearbits/sdk/ui';
 import {
   guestSaveFailure,
   subscribeGuestSaveFailure,
@@ -24,20 +25,23 @@ export function GuestSaveFailureNotice() {
 
   if (!reason || dismissed === reason) return null;
   return (
-    <div
+    <Admonition
+      type="warning"
+      flush
       role="alert"
-      className="flex shrink-0 items-center justify-center gap-2 border-b border-warn bg-warnbg px-4 py-1.5 text-center text-[length:var(--fs-xs)] text-warn"
-    >
-      <AlertTriangle className="size-4 shrink-0" aria-hidden />
-      <span>{MESSAGES[reason]}</span>
-      <button
-        type="button"
-        onClick={() => setDismissed(reason)}
-        aria-label="Dismiss storage warning"
-        className="grid size-6 shrink-0 place-items-center rounded-full opacity-65 transition hover:opacity-100"
-      >
-        <X className="size-3.5" aria-hidden />
-      </button>
-    </div>
+      icon={<AlertTriangle className="size-3.5" aria-hidden="true" />}
+      description={MESSAGES[reason]}
+      className="shrink-0 border-b border-warn/40 px-4 py-2"
+      actions={
+        <button
+          type="button"
+          onClick={() => setDismissed(reason)}
+          aria-label="Dismiss storage warning"
+          className={`${focusRing} grid size-6 shrink-0 place-items-center rounded text-ink3 transition hover:bg-panel2 hover:text-ink`}
+        >
+          <X className="size-3.5" aria-hidden="true" />
+        </button>
+      }
+    />
   );
 }

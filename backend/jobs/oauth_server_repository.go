@@ -1,0 +1,214 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/jackc/pgx/v5"
+	"strings"
+	"time"
+)
+
+func (r *Repository) CreateOAuthClient(ctx context.Context, c OAuthClient) error {
+	_, err := r.db.Pool().Exec(ctx, `
+insert into linear_job.jobtrace_oauth_clients (client_id, client_name, redirect_uris) values ($1, $2, $3)`,
+		c.ClientID, c.ClientName, c.RedirectURIs)
+	return err
+}
+
+func (r *Repository) GetOAuthClient(ctx context.Context, clientID string) (*OAuthClient, error) {
+	var c OAuthClient
+	err := r.db.Pool().QueryRow(ctx, `
+select client_id, client_name, redirect_uris from linear_job.jobtrace_oauth_clients where client_id = $1`, clientID).
+		Scan(&c.ClientID, &c.ClientName, &c.RedirectURIs)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &c, nil
+}
+
+func (r *Repository) CreateOAuthCode(ctx context.Context, codeHash, clientID, profileID, redirectURI, challenge, scope string, expires time.Time) error {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Pool().Exec(ctx, `
+insert into linear_job.jobtrace_oauth_codes (code_hash, client_id, profile_id, redirect_uri, code_challenge, scope, expires_at)
+values ($1, $2, $3, $4, $5, $6, $7)`, codeHash, clientID, pid, redirectURI, challenge, scope, expires)
+	return err
+}
+
+// TakeOAuthCode consumes a code: it works once, only before it expires, and
+// only while the member's profile remains active and non-anonymous.
+func (r *Repository) TakeOAuthCode(ctx context.Context, codeHash string) (string, string, string, string, string, bool, error) {
+	var clientID, profileID, redirectURI, challenge, scope string
+	var expires time.Time
+	var active bool
+	err := r.db.Pool().QueryRow(ctx, `
+with taken as (
+  delete from linear_job.jobtrace_oauth_codes where code_hash = $1
+  returning client_id, profile_id, redirect_uri, code_challenge, scope, expires_at
+)
+select t.client_id, t.profile_id::text, t.redirect_uri, t.code_challenge, t.scope, t.expires_at,
+       coalesce(p.account_status <> 'suspended' and not p.is_anonymous, false)
+  from taken t
+  left join public.profiles p on p.id = t.profile_id`, codeHash).
+		Scan(&clientID, &profileID, &redirectURI, &challenge, &scope, &expires, &active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", "", "", "", "", false, nil
+	}
+	if err != nil {
+		return "", "", "", "", "", false, err
+	}
+	if !active || time.Now().After(expires) {
+		return "", "", "", "", "", false, nil
+	}
+	return clientID, profileID, redirectURI, challenge, scope, true, nil
+}
+
+func (r *Repository) IssueOAuthTokens(ctx context.Context, clientID, profileID, scope, accessHash, refreshHash string, accessExp, refreshExp time.Time) error {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.Pool().Exec(ctx, `
+insert into linear_job.jobtrace_oauth_tokens
+  (client_id, profile_id, access_hash, refresh_hash, scope, access_expires_at, refresh_expires_at)
+values ($1, $2, $3, $4, $5, $6, $7)`, clientID, pid, accessHash, refreshHash, scope, accessExp, refreshExp)
+	return err
+}
+
+// RotateRefreshToken swaps a refresh token for a new pair. A refresh token
+// presented after it was already rotated means it leaked: every token of that
+// app for that candidate is revoked (reused reports it).
+func (r *Repository) RotateRefreshToken(ctx context.Context, refreshHash, clientID, accessHash, newRefreshHash string, accessExp, refreshExp time.Time) (string, bool, bool, error) {
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return "", false, false, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var id, profileID, scope string
+	var revoked *time.Time
+	var refreshExpires *time.Time
+	var active bool
+	err = tx.QueryRow(ctx, `
+select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_at,
+       coalesce(p.account_status <> 'suspended' and not p.is_anonymous, false)
+  from linear_job.jobtrace_oauth_tokens t
+  left join public.profiles p on p.id = t.profile_id
+ where t.refresh_hash = $1 and t.client_id = $2
+   for update of t`, refreshHash, clientID).
+		Scan(&id, &profileID, &scope, &revoked, &refreshExpires, &active)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, false, nil
+	}
+	if err != nil {
+		return "", false, false, err
+	}
+	if revoked != nil {
+		if _, err := tx.Exec(ctx, `
+update linear_job.jobtrace_oauth_tokens set revoked_at = now()
+ where profile_id = $1::uuid and client_id = $2 and revoked_at is null`, profileID, clientID); err != nil {
+			return "", false, false, err
+		}
+		return "", false, true, tx.Commit(ctx)
+	}
+	if !active || refreshExpires == nil || time.Now().After(*refreshExpires) {
+		return "", false, false, nil
+	}
+	if _, err := tx.Exec(ctx, `update linear_job.jobtrace_oauth_tokens set revoked_at = now() where id = $1::uuid`, id); err != nil {
+		return "", false, false, err
+	}
+	if _, err := tx.Exec(ctx, `
+insert into linear_job.jobtrace_oauth_tokens
+  (client_id, profile_id, access_hash, refresh_hash, scope, access_expires_at, refresh_expires_at)
+values ($1, $2::uuid, $3, $4, $5, $6, $7)`, clientID, profileID, accessHash, newRefreshHash, scope, accessExp, refreshExp); err != nil {
+		return "", false, false, err
+	}
+	return scope, true, false, tx.Commit(ctx)
+}
+
+func (r *Repository) RevokeByRefresh(ctx context.Context, refreshHash string) error {
+	_, err := r.db.Pool().Exec(ctx, `
+update linear_job.jobtrace_oauth_tokens t set revoked_at = now()
+  from linear_job.jobtrace_oauth_tokens s
+ where s.refresh_hash = $1 and t.profile_id = s.profile_id and t.client_id = s.client_id and t.revoked_at is null`, refreshHash)
+	return err
+}
+
+func (r *Repository) LookupAccessToken(ctx context.Context, accessHash string) (*tokenGrant, error) {
+	var g tokenGrant
+	var scope string
+	var lastUsed *time.Time
+	err := r.db.Pool().QueryRow(ctx, `
+select t.id::text, t.profile_id::text, t.client_id, t.scope, t.last_used_at
+  from linear_job.jobtrace_oauth_tokens t
+  join public.profiles p on p.id = t.profile_id
+ where t.access_hash = $1 and t.revoked_at is null and t.access_expires_at > now()
+   and p.account_status <> 'suspended' and not p.is_anonymous`, accessHash).
+		Scan(&g.TokenID, &g.ProfileID, &g.ClientID, &scope, &lastUsed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	g.Scopes = strings.Fields(scope)
+	if lastUsed == nil || time.Since(*lastUsed) > 5*time.Minute {
+		_, _ = r.db.Pool().Exec(ctx, `update linear_job.jobtrace_oauth_tokens set last_used_at = now() where id = $1::uuid`, g.TokenID)
+	}
+	return &g, nil
+}
+
+func (r *Repository) ListConnectedApps(ctx context.Context, profileID string) ([]ConnectedApp, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+select t.client_id, c.client_name, string_agg(distinct t.scope, ' '), min(t.created_at), max(t.last_used_at)
+  from linear_job.jobtrace_oauth_tokens t
+  join linear_job.jobtrace_oauth_clients c on c.client_id = t.client_id
+ where t.profile_id = $1 and t.revoked_at is null
+   and (t.access_expires_at > now() or t.refresh_expires_at > now())
+ group by t.client_id, c.client_name
+ order by min(t.created_at) desc`, pid)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []ConnectedApp{}
+	for rows.Next() {
+		var app ConnectedApp
+		var scopes string
+		if err := rows.Scan(&app.ClientID, &app.ClientName, &scopes, &app.ConnectedAt, &app.LastUsedAt); err != nil {
+			return nil, err
+		}
+		for _, s := range strings.Fields(scopes) {
+			if !containsFold(app.Scopes, s) {
+				app.Scopes = append(app.Scopes, s)
+			}
+		}
+		out = append(out, app)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) RevokeConnectedApp(ctx context.Context, profileID, clientID string) (bool, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return false, err
+	}
+	// Codes approved but not yet exchanged go too: Disconnect must leave the
+	// app nothing to redeem.
+	tag, err := r.db.Pool().Exec(ctx, `
+with codes as (
+  delete from linear_job.jobtrace_oauth_codes where profile_id = $1 and client_id = $2
+)
+update linear_job.jobtrace_oauth_tokens set revoked_at = now()
+ where profile_id = $1 and client_id = $2 and revoked_at is null`, pid, clientID)
+	return tag.RowsAffected() > 0, err
+}

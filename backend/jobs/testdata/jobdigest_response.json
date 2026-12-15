@@ -1,0 +1,56 @@
+{
+  "summary": "Ashby is hiring a Solutions Engineer to join the Customer Engineering team, working remotely. You will work primarily with TypeScript, Go, PostgreSQL and AWS on systems used by millions of people every day.",
+  "sections": {
+    "responsibilities": [
+      "Design, build, and operate resilient backend services end to end",
+      "Own critical APIs from schema through rollout and on-call"
+    ],
+    "requirements": [
+      "5+ years building and scaling distributed systems",
+      "Strong background in PostgreSQL and event-driven architectures"
+    ],
+    "niceToHave": [
+      "Familiarity with Kubernetes",
+      "Bachelor's degree in Computer Science"
+    ]
+  },
+  "requirements": [
+    {
+      "label": "5+ years building and scaling distributed systems",
+      "kind": "experience",
+      "required": true,
+      "aliases": []
+    },
+    {
+      "label": "Strong background in PostgreSQL and event-driven architectures",
+      "kind": "skill",
+      "required": true,
+      "aliases": [
+        "PostgreSQL"
+      ]
+    },
+    {
+      "label": "Familiarity with Kubernetes",
+      "kind": "skill",
+      "required": false,
+      "aliases": [
+        "Kubernetes"
+      ]
+    },
+    {
+      "label": "Bachelor's degree in Computer Science",
+      "kind": "education",
+      "required": false,
+      "aliases": []
+    }
+  ],
+  "skills": [
+    "TypeScript",
+    "Go",
+    "PostgreSQL",
+    "AWS",
+    "Kubernetes"
+  ],
+  "engine": "cascade",
+  "sparse": false
+}

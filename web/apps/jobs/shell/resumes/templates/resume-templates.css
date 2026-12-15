@@ -1,0 +1,255 @@
+/* The catalog templates' structure and decoration. Faces, sizes and colours
+   come from original-template.css (`--rs-*`); this file adds the `--rt-*`
+   details and the variants ResumeTemplate marks with data-rt-* attributes.
+   The selectors repeat the class to outrank the generic rules in jobs.css. */
+
+.resume-template.resume-template[data-rs] .resume-template__name {
+  font-weight: var(--rt-name-weight, 700) !important;
+  letter-spacing: var(--rt-name-tracking, normal) !important;
+  line-height: 1.05;
+}
+
+.resume-template.resume-template[data-rs] .resume-template__section-title {
+  font-style: var(--rt-heading-style, normal);
+  letter-spacing: var(--rt-heading-tracking, normal) !important;
+}
+
+/* ── Heading treatments ─────────────────────────────────────────────────── */
+
+.resume-template.resume-template[data-rt-heading='rule'] .resume-template__section-title,
+.resume-template.resume-template[data-rt-heading='double'] .resume-template__section-title,
+.resume-template.resume-template[data-rt-heading='dashed'] .resume-template__section-title {
+  padding-bottom: 0.15em;
+  margin-bottom: 0.45em;
+}
+
+.resume-template.resume-template[data-rt-heading='bar'] .resume-template__section-title {
+  border-left: 0.22em solid var(--rt-accent) !important;
+  padding-left: 0.55em;
+  margin-bottom: 0.45em;
+}
+
+.resume-template.resume-template[data-rt-heading='box'] .resume-template__section-title {
+  background: var(--rt-tint);
+  padding: 0.22em 0.55em;
+  margin-bottom: 0.5em;
+  border-radius: 2px;
+}
+
+.resume-template.resume-template[data-rt-heading='ornament'] .resume-template__section-title {
+  border-top: 0.5px solid var(--rt-rule-color) !important;
+  border-bottom: 0.5px solid var(--rt-rule-color) !important;
+  padding: 0.25em 0;
+  margin-bottom: 0.55em;
+  text-align: center;
+}
+
+.resume-template.resume-template[data-rt-heading='numbered'] {
+  counter-reset: rt-section;
+}
+.resume-template.resume-template[data-rt-heading='numbered'] .resume-template__section {
+  counter-increment: rt-section;
+}
+.resume-template.resume-template[data-rt-heading='numbered'] .resume-template__section-title {
+  margin-bottom: 0.45em;
+}
+.resume-template.resume-template[data-rt-heading='numbered']
+  .resume-template__section-title::before {
+  content: counter(rt-section, decimal-leading-zero);
+  color: var(--rt-accent);
+  margin-right: 0.6em;
+}
+
+/* ── Headers ────────────────────────────────────────────────────────────── */
+
+.resume-template.resume-template[data-rt-header='band'] .resume-template__header {
+  background: var(--rt-panel);
+  margin: calc(-1 * var(--rs-margin)) calc(-1 * var(--rs-margin)) 1.4em;
+  padding: calc(var(--rs-margin) * 0.75) var(--rs-margin) calc(var(--rs-margin) * 0.55);
+}
+.resume-template.resume-template[data-rt-header='band']
+  .resume-template__header
+  :is(.resume-template__name, .resume-template__headline, .resume-template__tagline) {
+  color: var(--rt-panel-text) !important;
+}
+.resume-template.resume-template[data-rt-header='band']
+  .resume-template__header
+  :is(.resume-template__contact, .resume-template__links) {
+  color: var(--rt-panel-muted) !important;
+}
+
+.resume-template.resume-template[data-rt-header='split'] .resume-template__header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 1.5em;
+  align-items: end;
+  text-align: left !important;
+}
+.resume-template.resume-template[data-rt-header='split']
+  .resume-template__header
+  > :not(.resume-template__contact) {
+  grid-column: 1;
+}
+.resume-template.resume-template[data-rt-header='split']
+  .resume-template__header
+  > .resume-template__contact {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: end;
+  margin: 0;
+  text-align: right;
+}
+.resume-template.resume-template[data-rt-header='split']
+  .resume-template__header
+  > .resume-template__contact
+  > span {
+  display: block;
+}
+.resume-template.resume-template[data-rt-header='split']
+  .resume-template__contact
+  .resume-template__sep {
+  display: none;
+}
+
+/* ── Side panel layouts ─────────────────────────────────────────────────── */
+
+.resume-template__columns {
+  display: grid;
+  column-gap: 0.28in;
+  align-items: stretch;
+}
+.resume-template__columns[data-side='left'] {
+  grid-template-columns: 2.25in minmax(0, 1fr);
+}
+.resume-template__columns[data-side='right'] {
+  grid-template-columns: minmax(0, 1fr) 2.25in;
+}
+/* The story comes first in the markup (and to a parser); the panel is placed. */
+.resume-template__columns[data-side='left'] > .resume-template__sidebar {
+  grid-column: 1;
+  grid-row: 1;
+}
+.resume-template__columns[data-side='left'] > .resume-template__main {
+  grid-column: 2;
+  grid-row: 1;
+}
+.resume-template__sidebar {
+  --rs-text: var(--rt-panel-text);
+  --rs-meta: var(--rt-panel-muted);
+  --rs-heading-color: var(--rt-panel-heading);
+  --rt-rule-color: var(--rt-panel-rule);
+  --rt-accent: var(--rt-panel-accent);
+  background: var(--rt-panel);
+  padding: 0.22in 0.2in;
+  min-width: 0;
+}
+.resume-template.resume-template[data-rs]
+  .resume-template__sidebar
+  .resume-template__section-title {
+  border-bottom-color: var(--rt-panel-rule) !important;
+}
+.resume-template__sidebar .resume-template__entry-head {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.resume-template__main {
+  min-width: 0;
+}
+
+/* ── Titles in a margin column ──────────────────────────────────────────── */
+
+.resume-template[data-rt-layout='gutter'] .resume-template__section {
+  position: relative;
+  padding-left: 1.35in;
+}
+.resume-template.resume-template[data-rt-layout='gutter'] .resume-template__section-title {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1.15in;
+  margin: 0;
+  border: 0 !important;
+  line-height: 1.25;
+}
+
+/* ── Dates in a column of their own, and the timeline ───────────────────── */
+
+/* Every section's content sits beside the column; experience dates sit in it,
+   and the timeline threads a line and a dot through each entry. */
+.resume-template[data-rt-dates='gutter']
+  .resume-template__section
+  > :not(.resume-template__section-title),
+.resume-template[data-rt-dates='timeline']
+  .resume-template__section
+  > :not(.resume-template__section-title) {
+  position: relative;
+  padding-left: 1.15in;
+}
+.resume-template[data-rt-dates='gutter']
+  [data-resume-section-id='experience']
+  .resume-template__entry-head,
+.resume-template[data-rt-dates='timeline']
+  [data-resume-section-id='experience']
+  .resume-template__entry-head {
+  display: block;
+}
+.resume-template[data-rt-dates='gutter']
+  [data-resume-section-id='experience']
+  .resume-template__entry
+  .resume-template__dates,
+.resume-template[data-rt-dates='timeline']
+  [data-resume-section-id='experience']
+  .resume-template__entry
+  .resume-template__dates {
+  position: absolute;
+  left: 0;
+  top: 0.1em;
+  width: 0.95in;
+  white-space: normal;
+  line-height: 1.25;
+}
+.resume-template[data-rt-dates='timeline']
+  .resume-template__section
+  > .resume-template__entry::before {
+  content: '';
+  position: absolute;
+  left: 1in;
+  top: 0.35em;
+  bottom: -0.6em;
+  border-left: 1.5px solid color-mix(in oklab, var(--rt-accent) 35%, #ffffff);
+}
+.resume-template[data-rt-dates='timeline']
+  .resume-template__section
+  > .resume-template__entry::after {
+  content: '';
+  position: absolute;
+  left: calc(1in - 3.5px);
+  top: 0.35em;
+  width: 8.5px;
+  height: 8.5px;
+  border-radius: 50%;
+  background: var(--rt-accent);
+  box-shadow: 0 0 0 2px #ffffff;
+}
+
+/* ── Harvard entries: firm and place, then role and dates ───────────────── */
+
+.resume-template__entry-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1em;
+}
+.resume-template.resume-template[data-rs] .resume-template__entry-line .resume-template__firm {
+  font-weight: 700;
+  font-style: normal;
+  color: var(--rs-text) !important;
+  font-size: var(--rs-body-size) !important;
+}
+.resume-template.resume-template[data-rs] .resume-template__entry-line .resume-template__place {
+  color: var(--rs-text);
+}
+.resume-template.resume-template[data-rs] .resume-template__entry-line .resume-template__role {
+  font-weight: 400 !important;
+  font-style: italic;
+}

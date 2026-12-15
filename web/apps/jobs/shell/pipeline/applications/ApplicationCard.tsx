@@ -1,0 +1,327 @@
+import { memo, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  BellRing,
+  Bot,
+  CalendarClock,
+  Hourglass,
+  Loader2,
+  MapPin,
+  BriefcaseBusiness,
+  MessagesSquare,
+  Send,
+  Sparkles,
+  Trophy,
+  type LucideIcon,
+} from 'lucide-react';
+import { relativeTime } from '@linearbits/shared/ui/relativeTime';
+import { cn } from '@/lib/utils/cn';
+import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { ApplicationMailSummary } from '@jobs/shell/pipeline/inbox/mailActionsApi';
+import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
+import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
+import {
+  contractTypeLabel,
+  employmentTypeLabel,
+  leadSourceLabel,
+  seniorityLabel,
+} from '@jobs/shell/jobs/data/jobLabels';
+import { ApplicationActionsMenu } from './ApplicationActionsMenu';
+import { ApplicationMailBadge, mailBadgeKind } from './ApplicationMailBadge';
+import {
+  applicationCompany,
+  applicationPlace,
+  applicationTitle,
+  stageEvent,
+} from './applicationText';
+import { interviewWhen, needsFollowUp } from './trackerSignals';
+import '../playCards.css';
+
+export const MOVE_HINT_ID = 'pipeline-move-hint';
+
+interface NextMove {
+  icon: LucideIcon;
+  text: ReactNode;
+  title?: string;
+  /** `due`: a booked interview reads a step louder; `nudge`: a follow-up gets a warn icon. */
+  tone?: 'due' | 'nudge';
+}
+
+/** The one move a card asks for next: its interview, a nudge, or what its stage waits on. */
+function nextMove(app: Application, interview: InterviewEvent | undefined): NextMove | null {
+  if (interview) {
+    return {
+      icon: CalendarClock,
+      text: <>Interview {interviewWhen(interview.startsAt)}</>,
+      tone: 'due',
+    };
+  }
+  if (app.nextFollowUpAt) {
+    const dueMs = Date.parse(app.nextFollowUpAt);
+    const dueLabel = Number.isFinite(dueMs)
+      ? new Date(dueMs).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+      : app.nextFollowUpAt.slice(0, 10);
+    const isDueSoon = Number.isFinite(dueMs) && dueMs <= Date.now() + 24 * 60 * 60 * 1000;
+    return {
+      icon: BellRing,
+      text: app.nextAction ? `${dueLabel} · ${app.nextAction}` : `Follow up ${dueLabel}`,
+      title: app.nextAction || `Scheduled follow-up on ${dueLabel}`,
+      ...(isDueSoon ? { tone: 'nudge' as const } : {}),
+    };
+  }
+  if (needsFollowUp(app)) {
+    return {
+      icon: BellRing,
+      text: 'Follow up',
+      title: 'No change for a week — a good time to follow up.',
+      tone: 'nudge',
+    };
+  }
+  switch (app.status) {
+    case 'saved':
+      return app.kitReady
+        ? { icon: Sparkles, text: 'Kit ready · apply' }
+        : { icon: Send, text: 'Apply next' };
+    case 'applied':
+      return { icon: Hourglass, text: 'Waiting on a reply' };
+    case 'interviewing':
+      return { icon: MessagesSquare, text: 'Line up the next round' };
+    case 'offer':
+      return { icon: Trophy, text: 'Weigh the offer' };
+    default:
+      return null;
+  }
+}
+
+/**
+ * One application on the board. The whole card opens the detail; Shift+←/→
+ * moves it; the "⋯" holds the posting link, stage steps, and snooze.
+ */
+export const ApplicationCard = memo(function ApplicationCard({
+  app,
+  stageIndex,
+  stageCount,
+  interview,
+  mail,
+  selected,
+  dragging,
+  canMove,
+  canDrag = canMove,
+  onOpen,
+  onStep,
+  onAIApply,
+  aiApplyProLocked = false,
+  onSnooze,
+  aiQueued,
+  aiApplying,
+  onDragStart,
+  onDragEnd,
+}: {
+  app: Application;
+  stageIndex?: number;
+  stageCount?: number;
+  interview?: InterviewEvent | undefined;
+  /** This role's mail activity, linked from the card footer. */
+  mail?: ApplicationMailSummary | undefined;
+  selected: boolean;
+  dragging: boolean;
+  canMove: boolean;
+  /** Drag between columns (wide screens); stage steps in the ⋯ menu follow `canMove`. */
+  canDrag?: boolean;
+  onOpen: (id: string) => void;
+  onStep: (app: Application, direction: -1 | 1) => void;
+  onAIApply?: ((app: Application) => void) | undefined;
+  aiApplyProLocked?: boolean;
+  onSnooze?: ((app: Application, days: number) => void) | undefined;
+  aiQueued?: boolean;
+  aiApplying?: boolean;
+  onDragStart: (event: DragEvent<HTMLElement>, id: string) => void;
+  onDragEnd: () => void;
+}) {
+  const title = applicationTitle(app);
+  const company = applicationCompany(app);
+  const event = stageEvent(app);
+  const place = applicationPlace(app);
+  const fullPlace = app.capturedLocation || app.job?.location || place;
+  const closed =
+    app.status === 'rejected' || app.status === 'withdrawn' || app.status === 'no_response';
+  const canStepBack = canMove && typeof stageIndex === 'number' && stageIndex > 0;
+  const canStepForward =
+    canMove &&
+    typeof stageIndex === 'number' &&
+    typeof stageCount === 'number' &&
+    stageIndex < stageCount - 1;
+  const showAIControl = app.status === 'saved' && (Boolean(onAIApply) || aiQueued);
+  const postingClosed = app.job?.status === 'gone' && !closed;
+  const move = nextMove(app, interview);
+  const MoveIcon = move?.icon;
+  const mailKind = mailBadgeKind(mail);
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!canMove || !event.shiftKey) return;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      onStep(app, event.key === 'ArrowRight' ? 1 : -1);
+    }
+  };
+
+  return (
+    <li
+      draggable={canDrag}
+      onDragStart={(event) => onDragStart(event, app.id)}
+      onDragEnd={onDragEnd}
+      data-selected={selected || undefined}
+      data-dragging={dragging || undefined}
+      className={cn('jobs-app-card group', canDrag && 'cursor-grab active:cursor-grabbing')}
+    >
+      <button
+        type="button"
+        data-application-id={app.id}
+        onClick={() => onOpen(app.id)}
+        onKeyDown={onKeyDown}
+        aria-describedby={canMove ? MOVE_HINT_ID : undefined}
+        className="jobs-app-card__body flex w-full min-w-0 flex-col gap-1.5 rounded-[inherit] p-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]"
+      >
+        <span className="sr-only">
+          {closed
+            ? `${title} at ${company}.`
+            : `${title} at ${company}, ${statusLabel(app.status)}.`}
+        </span>
+        <span
+          aria-hidden
+          className="jobs-app-card__head flex w-full min-w-0 items-center gap-1.5 pr-6"
+        >
+          <CompanyAvatar
+            name={company}
+            logoUrl={app.job?.companyLogoUrl}
+            slug={app.job?.companySlug}
+            className="h-6 w-6 rounded-md border border-edge"
+            initialsClassName="text-[10px] font-semibold"
+          />
+          <span className="truncate text-xs font-medium text-ink2" title={company}>
+            {company}
+          </span>
+        </span>
+        <span
+          aria-hidden
+          title={title}
+          className="w-full line-clamp-2 break-words text-sm font-semibold leading-snug tracking-[-0.01em] text-ink"
+        >
+          {title}
+        </span>
+        {/* Where and when on one line: the place truncates, the stage date stays whole. */}
+        <span className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3">
+          {place ? (
+            <>
+              <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+              <span className="min-w-0 truncate" title={fullPlace}>
+                {place}
+              </span>
+              <span aria-hidden>·</span>
+            </>
+          ) : null}
+          <time
+            dateTime={event.at}
+            className={cn('shrink-0 tabular-nums', app.status === 'rejected' && 'text-bad')}
+          >
+            {event.verb} {relativeTime(event.at)}
+          </time>
+        </span>
+        {(() => {
+          const effType = app.contractType
+            ? contractTypeLabel(app.contractType)
+            : app.employmentType || app.job?.employmentType
+              ? employmentTypeLabel(app.employmentType || app.job?.employmentType || '')
+              : '';
+          const effSeniority = app.job?.seniority ? seniorityLabel(app.job.seniority) : '';
+          const effRate =
+            app.compMin != null || app.compMax != null
+              ? `${app.compCurrency === 'EUR' ? '€' : app.compCurrency === 'GBP' ? '£' : '$'}${
+                  app.compMin != null && app.compMax != null
+                    ? `${app.compMin.toLocaleString()}–${app.compMax.toLocaleString()}`
+                    : (app.compMin ?? app.compMax)?.toLocaleString()
+                }${app.compUnit ? `/${app.compUnit === 'hour' ? 'hr' : app.compUnit === 'year' ? 'yr' : app.compUnit}` : ''}`
+              : '';
+          const line = [effType, effRate, effSeniority].filter(Boolean).join(' · ');
+          if (!line) return null;
+          return (
+            <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink3">
+              <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="truncate">{line}</span>
+            </span>
+          );
+        })()}
+        {app.priority === 'high' || app.leadSource || app.resumeVariantId || postingClosed ? (
+          <span className="flex flex-wrap items-center gap-1 pt-0.5">
+            {app.priority === 'high' ? (
+              <span className="jobs-tag" title="High priority lead (P1)">
+                <span aria-hidden className="jobs-dot jobs-dot--warn" />
+                P1
+              </span>
+            ) : null}
+            {app.leadSource ? (
+              <span className="jobs-tag">{leadSourceLabel(app.leadSource)}</span>
+            ) : null}
+            {app.resumeVariantId ? <span className="jobs-tag">Tailored résumé</span> : null}
+            {postingClosed ? (
+              <span className="jobs-tag">
+                <span aria-hidden className="jobs-dot jobs-dot--bad" />
+                Posting closed
+              </span>
+            ) : null}
+          </span>
+        ) : null}
+        {move && MoveIcon ? (
+          <span
+            className={cn('jobs-next jobs-app-card__next', move.tone === 'due' && 'text-ink2')}
+            title={move.title}
+          >
+            <MoveIcon className={move.tone === 'nudge' ? 'text-warn' : undefined} aria-hidden />
+            <span className="truncate">{move.text}</span>
+          </span>
+        ) : null}
+      </button>
+      {showAIControl || mailKind ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2.5 py-1.5">
+          {showAIControl ? (
+            aiQueued ? (
+              <span className="jobs-tag">
+                <span aria-hidden className="jobs-dot jobs-dot--accent" />
+                AI queued
+              </span>
+            ) : (
+              <button
+                type="button"
+                disabled={aiApplying}
+                aria-label={`AI Apply to ${title}`}
+                onClick={() => onAIApply?.(app)}
+                className="jobs-tag"
+              >
+                {aiApplying ? (
+                  <Loader2 className="animate-spin" aria-hidden />
+                ) : (
+                  <Bot aria-hidden />
+                )}
+                {aiApplying ? 'Queuing…' : aiApplyProLocked ? 'AI Apply · Pro' : 'AI Apply'}
+              </button>
+            )
+          ) : null}
+          {mailKind ? (
+            <ApplicationMailBadge
+              summary={mail}
+              roleLabel={`${title} at ${company}`}
+              className="ml-auto"
+            />
+          ) : null}
+        </div>
+      ) : null}
+      <ApplicationActionsMenu
+        app={app}
+        onStep={onStep}
+        canStepBack={canStepBack}
+        canStepForward={canStepForward}
+        onSnooze={onSnooze}
+        className="jobs-app-card__more"
+      />
+    </li>
+  );
+});

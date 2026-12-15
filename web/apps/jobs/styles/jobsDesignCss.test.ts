@@ -1,0 +1,59 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const read = (file: string) =>
+  readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+
+const design = read('./jobs-design.css');
+const command = read('./jobs-command.css');
+
+/** Every declaration block whose selector list names `selector` exactly. */
+function blocksFor(css: string, selector: string): string[] {
+  const blocks: string[] = [];
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selectors = match[1]!.split(',').map((part) => part.trim().replace(/\s+/g, ' '));
+    if (selectors.includes(selector)) blocks.push(match[2]!);
+  }
+  return blocks;
+}
+
+describe('Jobs design tokens', () => {
+  it('keeps the brand gradient rule off plain cards (opt in with --accent)', () => {
+    expect(blocksFor(design, ':where(.jobs-app .jobs-card)::before')).toHaveLength(0);
+    expect(blocksFor(design, ':where(.jobs-app .jobs-card--accent)::before').join('')).toMatch(
+      /linear-gradient/,
+    );
+  });
+
+  it('mixes colours in oklab, never oklch (Learn neutrals have no hue and turn pink)', () => {
+    expect(design).not.toMatch(/in oklch/);
+    expect(command).not.toMatch(/in oklch/);
+  });
+
+  it('ships the shared loading, error and danger primitives', () => {
+    expect(blocksFor(design, '.jobs-app .jobs-page-skeleton').join('')).toMatch(/animation/);
+    expect(blocksFor(design, '.jobs-app .jobs-inline-error').join('')).toMatch(/var\(--bad\)/);
+    expect(blocksFor(design, '.jobs-app .jobs-btn-danger').join('')).toMatch(/var\(--bad\)/);
+  });
+});
+
+describe('command row', () => {
+  it('keeps the page purpose line on phones, clamped to two lines', () => {
+    const base = blocksFor(command, '.jobs-app .jobs-cmd__subtitle')[0]!;
+    expect(base).not.toMatch(/display:\s*none/);
+    expect(base).toMatch(/line-clamp:\s*2/);
+  });
+});
+
+describe('buttons', () => {
+  it('draw a solid focus ring in the theme focus colour, not a faint hue glow', () => {
+    for (const selector of [
+      '.jobs-app .jobs-btn-soft:focus-visible',
+      '.jobs-app .jobs-btn-hue:focus-visible',
+    ]) {
+      const block = blocksFor(command, selector).join('');
+      expect(block).toMatch(/0 0 0 4px var\(--ring/);
+      expect(block).not.toMatch(/--jh-glow/);
+    }
+  });
+});

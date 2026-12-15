@@ -1,0 +1,420 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  CheckCircle2,
+  Loader2,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { countLabel } from '@/lib/utils/plural';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import {
+  autofixAIApplyPreflight,
+  checkReapplyConflicts,
+  type ReapplyConflict,
+} from '@jobs/shell/jobs/data/featuresApi';
+import { APPLY_CHIP, APPLY_EYEBROW, ApplyErrorNotice } from '../applyUi';
+import { getAIApplyPreflight, type PreflightResponse } from './aiApplyApi';
+import { atsProviderLabel, errorText } from './aiApplyHelpers';
+
+interface AIApplyPreflightModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  jobIds?: string[];
+  applicationIds?: string[];
+  onProceedToQueue?: () => void;
+}
+
+function verdict(data: PreflightResponse): {
+  text: string;
+  tone: string;
+  icon: typeof CheckCircle2;
+} {
+  if (data.blockers.length > 0) {
+    return {
+      text: `Fix ${countLabel(data.blockers.length, 'blocker')} before AI Apply sends anything`,
+      tone: 'text-bad',
+      icon: ShieldAlert,
+    };
+  }
+  if (data.warnings.length > 0) {
+    return {
+      text: `Ready, with ${countLabel(data.warnings.length, 'thing')} that may pause an application`,
+      tone: 'text-warn',
+      icon: AlertTriangle,
+    };
+  }
+  return { text: 'Ready to apply', tone: 'text-good', icon: CheckCircle2 };
+}
+
+export function AIApplyPreflightModal({
+  isOpen,
+  onClose,
+  jobIds = [],
+  applicationIds = [],
+  onProceedToQueue,
+}: AIApplyPreflightModalProps) {
+  const [loading, setLoading] = useState(true);
+  const [serverData, setData] = useState<PreflightResponse | null>(null);
+  const { state: companion } = useCompanionBridge();
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [conflicts, setConflicts] = useState<ReapplyConflict[]>([]);
+  const [autofixLoading, setAutofixLoading] = useState(false);
+  const [autofixMessage, setAutofixMessage] = useState<string | null>(null);
+
+  const jobKey = jobIds.join(',');
+  const appKey = applicationIds.join(',');
+  const stableJobIds = useMemo(() => (jobKey ? jobKey.split(',') : []), [jobKey]);
+  const stableAppIds = useMemo(() => (appKey ? appKey.split(',') : []), [appKey]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    // A reopened dialog never acts on the last check while the new one loads.
+    setData(null);
+    setLoading(true);
+    setError(null);
+    setConflicts([]);
+    getAIApplyPreflight(stableJobIds, stableAppIds)
+      .then((res) => {
+        if (!cancelled) {
+          setData(res);
+          setLoading(false);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setError(errorText(err, 'Could not run the pre-flight check. Try again.'));
+          setLoading(false);
+        }
+      });
+    if (stableJobIds.length > 0 || stableAppIds.length > 0) {
+      void checkReapplyConflicts({ jobIds: stableJobIds, applicationIds: stableAppIds })
+        .then((res) => {
+          if (!cancelled && res.ok && res.data?.conflicts) {
+            setConflicts(res.data.conflicts);
+          }
+        })
+        .catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, stableJobIds, stableAppIds, attempt]);
+
+  const handleAutofixResumes = async () => {
+    if (autofixLoading || stableAppIds.length === 0) return;
+    setAutofixLoading(true);
+    setAutofixMessage(null);
+    try {
+      const res = await autofixAIApplyPreflight({ applicationIds: stableAppIds });
+      if (!res.ok) {
+        setAutofixMessage(res.error || 'Could not auto-assign résumés.');
+        return;
+      }
+      const assigned = res.data?.assignedCount ?? 0;
+      const missing = res.data?.stillMissing?.length ?? 0;
+      setAutofixMessage(
+        assigned > 0
+          ? `Assigned best matching résumé to ${countLabel(assigned, 'application')}${missing > 0 ? ` (${missing} still need a résumé)` : ''}.`
+          : missing > 0
+            ? 'No matching résumé available yet — upload one in Résumé Studio.'
+            : 'All queued applications already have a résumé assigned.',
+      );
+      setAttempt((n) => n + 1);
+    } catch {
+      setAutofixMessage('Could not auto-assign résumés.');
+    } finally {
+      setAutofixLoading(false);
+    }
+  };
+
+  const data = useMemo<PreflightResponse | null>(() => {
+    if (!serverData || !serverData.targetSummary?.browserCount) return serverData;
+    const passed = companion.connected && companion.aiApplyEnabled === true;
+    const detail = !companion.connected
+      ? 'Connect Companion in this browser before starting applications.'
+      : 'Enable the browser runner in Automation before starting applications.';
+    // The live check below supersedes the server's "extension not connected"
+    // warning: the same problem must not read as both a blocker and a warning.
+    const supersedes = (check: { id: string; passed: boolean }) =>
+      !passed && check.id === 'runner-connected' && !check.passed;
+    const superseded = serverData.checks.some(supersedes);
+    const checks = [
+      ...serverData.checks.filter((check) => !supersedes(check)),
+      {
+        id: 'live-browser-runner',
+        category: 'Automation',
+        label: 'Live browser runner',
+        passed,
+        detail: passed ? 'Connected and enabled in this browser' : detail,
+        severity: 'blocker' as const,
+      },
+    ];
+    return {
+      ...serverData,
+      checks,
+      ready: serverData.ready && passed,
+      score: Math.min(
+        serverData.score,
+        Math.round((100 * checks.filter((check) => check.passed).length) / checks.length),
+      ),
+      blockers: passed ? serverData.blockers : [...serverData.blockers, detail],
+      warnings: superseded
+        ? serverData.warnings.filter((warning) => !/job companion extension/i.test(warning))
+        : serverData.warnings,
+    };
+  }, [serverData, companion.connected, companion.aiApplyEnabled]);
+
+  if (!isOpen) return null;
+
+  const failing = data?.checks.filter((check) => !check.passed) ?? [];
+  const passing = data?.checks.filter((check) => check.passed) ?? [];
+  const summary = data ? verdict(data) : null;
+
+  return (
+    <PipelineDialog
+      title="Pre-flight check"
+      description="What employer forms will ask for, checked before anything is sent."
+      icon={ShieldCheck}
+      onClose={onClose}
+      className="max-w-2xl"
+    >
+      <div className="jobs-dialog__body grid max-h-[65vh] content-start gap-3 overflow-y-auto">
+        {loading ? (
+          <div
+            role="status"
+            className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
+          >
+            <Loader2 className="size-4 animate-spin text-ink3" aria-hidden />
+            Checking your profile, résumé and saved answers…
+          </div>
+        ) : error ? (
+          <ApplyErrorNotice
+            title="Pre-flight check failed"
+            description={error}
+            onRetry={() => setAttempt((n) => n + 1)}
+          />
+        ) : data && summary ? (
+          <>
+            <section
+              aria-label="Readiness"
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5"
+            >
+              {/* The verdict and the real check count; no made-up readiness percentage or time. */}
+              <div className="flex min-w-0 items-center gap-2">
+                <summary.icon className={cn('size-4 shrink-0', summary.tone)} aria-hidden />
+                <p className="min-w-0 text-[length:var(--fs-xs)] font-semibold text-ink">
+                  {summary.text}
+                  <span className="ml-1.5 font-normal tabular-nums text-ink3">
+                    {passing.length} of {data.checks.length} checks passed
+                  </span>
+                </p>
+              </div>
+              <dl className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] tabular-nums text-ink3">
+                {data.targetJobs > 0 ? (
+                  <div className="flex gap-1">
+                    <dt>Queued jobs</dt>
+                    <dd className="font-medium text-ink">{data.targetJobs}</dd>
+                  </div>
+                ) : null}
+                {data.creditsBalance !== undefined ? (
+                  <div className="flex gap-1">
+                    <dt>Credits</dt>
+                    <dd className="font-medium text-ink">{data.creditsBalance}</dd>
+                  </div>
+                ) : null}
+              </dl>
+              <p className="w-full text-[12px] text-ink3">
+                Employer forms may still ask for documents, answers or your review.
+              </p>
+            </section>
+            {data.targetSummary &&
+            (data.targetSummary.inspected ?? data.targetSummary.total) > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className={cn(APPLY_EYEBROW, 'mr-0.5')}>Sends through</span>
+                {data.targetSummary.browserCount > 0 ? (
+                  <span className={APPLY_CHIP}>Browser · {data.targetSummary.browserCount}</span>
+                ) : null}
+                {data.targetSummary.emailCount > 0 ? (
+                  <span className={APPLY_CHIP}>Email · {data.targetSummary.emailCount}</span>
+                ) : null}
+                {data.targetSummary.providers
+                  .map(atsProviderLabel)
+                  .filter(Boolean)
+                  .map((label) => (
+                    <span key={label} className={APPLY_CHIP}>
+                      {label}
+                    </span>
+                  ))}
+                {(data.targetSummary.inspected ?? data.targetSummary.total) <
+                data.targetSummary.total ? (
+                  <span className="text-[12px] tabular-nums text-ink3">
+                    From the first {data.targetSummary.inspected} of {data.targetSummary.total}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+
+            {data.blockers.length > 0 ? (
+              <section aria-label="Blockers" className="px-0.5">
+                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-bad">
+                  <ShieldAlert className="size-3.5" aria-hidden />
+                  Fix first · {data.blockers.length}
+                </h3>
+                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                  {data.blockers.map((blocker) => (
+                    <li key={blocker} className="flex gap-1.5">
+                      <XCircle className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
+                      {blocker}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {data.warnings.length > 0 ? (
+              <section aria-label="Warnings" className="px-0.5">
+                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
+                  <AlertTriangle className="size-3.5" aria-hidden />
+                  May pause an application · {data.warnings.length}
+                </h3>
+                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                  {data.warnings.map((warning) => (
+                    <li key={warning} className="flex gap-1.5">
+                      <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
+                      {warning}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {conflicts.length > 0 ? (
+              <section aria-label="Re-apply cooldown warnings" className="px-0.5">
+                <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
+                  <AlertTriangle className="size-3.5" aria-hidden />
+                  Re-apply cooldown detected · {conflicts.length}
+                </h3>
+                <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
+                  {conflicts.map((conflict) => (
+                    <li key={`${conflict.targetId}:${conflict.priorApplicationId}`}>
+                      <span className="font-medium text-ink">
+                        {conflict.title || conflict.company}
+                      </span>
+                      {' · '}
+                      Applied earlier ({conflict.priorStatus}) · {conflict.daysRemaining}d remaining
+                      in cooldown
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+
+            {autofixMessage ? (
+              <p role="status" className="text-[12px] text-ink2">
+                {autofixMessage}
+              </p>
+            ) : null}
+
+            <details
+              aria-label="Checks"
+              className="group grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-2.5"
+            >
+              <summary
+                className={cn(
+                  APPLY_EYEBROW,
+                  'cursor-pointer list-none hover:text-ink [&::-webkit-details-marker]:hidden',
+                )}
+              >
+                All {countLabel(data.checks.length, 'check')}
+              </summary>
+              <ul className="mt-1.5 grid gap-x-4 gap-y-2 sm:grid-cols-2">
+                {[...failing, ...passing].map((check) => (
+                  <li key={check.id} className="flex items-start gap-2">
+                    {check.passed ? (
+                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                    ) : (
+                      <AlertTriangle
+                        className={cn(
+                          'mt-0.5 size-3.5 shrink-0',
+                          check.severity === 'blocker' ? 'text-bad' : 'text-warn',
+                        )}
+                        aria-hidden
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-[length:var(--fs-xs)] font-medium text-ink">
+                        {check.label}
+                        <span className="sr-only">
+                          {check.passed ? ' (passed)' : ' (not ready)'}
+                        </span>
+                      </p>
+                      <p className="break-words text-[11px] leading-4 text-ink3">{check.detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
+        ) : null}
+      </div>
+      <div className="jobs-dialog__foot justify-between">
+        <div className="flex flex-wrap items-center gap-3 text-[12px]">
+          <Link
+            to={JOBS_PATHS.applyProfile}
+            onClick={onClose}
+            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Profile and answers
+            <ArrowUpRight className="size-3" aria-hidden />
+          </Link>
+          <Link
+            to={JOBS_PATHS.resumes}
+            onClick={onClose}
+            className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Résumés
+            <ArrowUpRight className="size-3" aria-hidden />
+          </Link>
+        </div>
+        <div className="flex items-center gap-2">
+          {stableAppIds.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => void handleAutofixResumes()}
+              disabled={autofixLoading || loading}
+              className="jobs-btn-soft"
+            >
+              {autofixLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              Auto-assign best résumés
+            </button>
+          ) : null}
+          <button type="button" onClick={onClose} className="jobs-btn-soft">
+            Close
+          </button>
+          {onProceedToQueue ? (
+            <button
+              type="button"
+              disabled={data ? !data.ready : true}
+              onClick={() => {
+                onProceedToQueue();
+                onClose();
+              }}
+              className="jobs-btn-hue"
+            >
+              Queue applications
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </PipelineDialog>
+  );
+}

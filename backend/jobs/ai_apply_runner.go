@@ -1,0 +1,465 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+)
+
+// The browser runner's half of AI Apply, under /api/extension/v1/ai-apply and
+// authenticated by the extension's bearer token. See browser-extension/extensions/job-companion/API.md.
+
+const (
+	aiApplyLease            = 10 * time.Minute
+	aiApplyMaxPages         = 12
+	aiApplyMaxQuestions     = 60
+	aiApplyMaxAIAnswers     = 8
+	aiApplyDescriptionLimit = 20000
+	aiApplyClaimSkips       = 5
+	// The runner's fetch must finish well inside Chrome's 30 s service-worker
+	// limit, so AI drafts run in parallel under one deadline.
+	aiApplyDraftDeadline  = 18 * time.Second
+	aiApplyDraftParallel  = 4
+	aiApplyMaxPasswordRef = 512
+)
+
+var aiApplyStepNames = map[string]bool{
+	"open": true, "apply-button": true, "signup": true, "signin": true, "verify": true, "fill": true,
+	"upload": true, "answers": true, "next": true, "submit": true, "confirm": true, "captcha": true, "error": true,
+}
+
+func (h *Handler) runnerStatusContext(w http.ResponseWriter, r *http.Request) (string, aiApplyStore, bool) {
+	profileID, ok := h.requireExtensionProfile(w, r)
+	if !ok {
+		return "", nil, false
+	}
+	store, ok := h.aiApplyStore(w)
+	if !ok {
+		return "", nil, false
+	}
+	return profileID, store, true
+}
+
+func (h *Handler) runnerContext(w http.ResponseWriter, r *http.Request) (string, aiApplyStore, bool) {
+	p, store, ok := h.runnerProfileContext(w, r)
+	if !ok {
+		return "", nil, false
+	}
+	return p.ID, store, true
+}
+
+// runnerProfileContext is runnerContext for handlers that also need the
+// profile it already loaded to check the entitlement.
+func (h *Handler) runnerProfileContext(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, aiApplyStore, bool) {
+	profileID, store, ok := h.runnerStatusContext(w, r)
+	if !ok {
+		return nil, nil, false
+	}
+	p, err := h.profileByID(r.Context(), profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
+		return nil, nil, false
+	}
+	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
+		httputil.WriteErr(w, code, msg)
+		return nil, nil, false
+	}
+	return p, store, true
+}
+
+// runnerRun loads the path's run and checks it belongs to this profile and is
+// still being worked by a runner (running or waiting on the candidate).
+func (h *Handler) runnerRun(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string) (*AIApplyRun, bool) {
+	id := r.PathValue("id")
+	if _, err := database.ParseUUID(id); err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid run id")
+		return nil, false
+	}
+	run, err := store.GetAIApplyRun(r.Context(), profileID, id)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "run query failed")
+		return nil, false
+	}
+	if run == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "not found")
+		return nil, false
+	}
+	if run.Status != aiRunRunning && run.Status != aiRunNeedsUser {
+		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
+		return nil, false
+	}
+	return run, true
+}
+
+// runnerHolds checks the calling runner holds the run's lease. A runner whose
+// lease lapsed and was claimed elsewhere gets 409 and stops.
+func runnerHolds(w http.ResponseWriter, run *AIApplyRun, runnerID string) bool {
+	if strings.TrimSpace(runnerID) == "" {
+		httputil.WriteErr(w, http.StatusBadRequest, "runnerId required")
+		return false
+	}
+	if run.runnerID != clampLen(runnerID, 100) {
+		httputil.WriteErr(w, http.StatusConflict, "another AI Apply runner took over this run")
+		return false
+	}
+	return true
+}
+
+func runnerHoldsActiveLease(w http.ResponseWriter, run *AIApplyRun, runnerID string) bool {
+	if !runnerHolds(w, run, runnerID) {
+		return false
+	}
+	if run.Status != aiRunRunning || run.LeaseExpiresAt == nil || !run.LeaseExpiresAt.After(time.Now()) {
+		httputil.WriteErr(w, http.StatusConflict, "this run is no longer leased")
+		return false
+	}
+	return true
+}
+
+func (h *Handler) handleRunnerStatus(w http.ResponseWriter, r *http.Request) {
+	profileID, store, ok := h.runnerStatusContext(w, r)
+	if !ok {
+		return
+	}
+	entitled := false
+	if p, err := h.profileByID(r.Context(), profileID); err == nil {
+		entitled = h.hasEntitlement(r.Context(), p, jobcontract.FlagAutoApply)
+	}
+	// A runner that died mid-run would otherwise hold its run forever: the
+	// extension only claims when this reports queued work.
+	if err := store.ReleaseExpiredAIApplyRuns(r.Context(), profileID); err != nil {
+		slog.Warn("jobs: AI Apply lease release failed", "profile", profileID, "error", err)
+	}
+	settings, err := store.GetAIApplySettings(r.Context(), profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		return
+	}
+	counts, err := store.CountAIApplyRuns(r.Context(), profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "runs query failed")
+		return
+	}
+	out := map[string]any{
+		"entitled":  entitled,
+		"enabled":   settings.Enabled && entitled,
+		"mode":      settings.Mode,
+		"queued":    counts[aiRunQueued],
+		"needsUser": counts[aiRunNeedsUser],
+	}
+	if cfg, pacedStore, paced := h.aiApplyPacing(r.Context()); paced {
+		if usage, err := pacedStore.AIApplyUsageSummary(r.Context(), profileID); err == nil {
+			view := pacingView(cfg, settings, usage, time.Now())
+			out["pacing"] = view
+		}
+	}
+	httputil.WriteJSON(w, http.StatusOK, out)
+}
+
+type runnerResumeInfo struct {
+	Available   bool   `json:"available"`
+	Filename    string `json:"filename,omitempty"`
+	ContentType string `json:"contentType,omitempty"`
+	Path        string `json:"path,omitempty"`
+}
+
+type runnerAccount struct {
+	SiteKey   string `json:"siteKey"`
+	SiteLabel string `json:"siteLabel"`
+	// Username is the login to type into a sign-in form: the stored account's
+	// login, or the apply email for a new account (what older runners type
+	// everywhere).
+	Username string `json:"username"`
+	// Email and SiteUsername are the candidate's sign-up identity: a sign-up
+	// form gets the email in its email field and SiteUsername in a separate
+	// username field.
+	Email        string `json:"email"`
+	SiteUsername string `json:"siteUsername"`
+	Password     string `json:"password"`
+	Exists       bool   `json:"exists"`
+	// PasswordRef accompanies a fresh sign-up password: its ciphertext under
+	// this run's scope. The runner echoes it on /account so the server stores
+	// exactly the password typed without the plaintext travelling back.
+	PasswordRef string `json:"passwordRef,omitempty"`
+	// FallbackPassword / FallbackPasswordRef are populated when the candidate
+	// configured a shared default password so the runner can automatically fall
+	// back to a strong per-site password if an employer site's password policy
+	// rejects the shared password.
+	FallbackPassword    string `json:"fallbackPassword,omitempty"`
+	FallbackPasswordRef string `json:"fallbackPasswordRef,omitempty"`
+}
+
+type runnerJob struct {
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Company     string `json:"company"`
+	Location    string `json:"location"`
+	ApplyURL    string `json:"applyUrl"`
+	Description string `json:"description"`
+}
+
+type runnerPacket struct {
+	Job         runnerJob        `json:"job"`
+	Profile     ApplicantProfile `json:"profile"`
+	CoverLetter string           `json:"coverLetter"`
+	Resume      runnerResumeInfo `json:"resume"`
+	Photo       runnerResumeInfo `json:"photo"`
+	Account     runnerAccount    `json:"account"`
+	Policy      map[string]any   `json:"policy"`
+}
+
+// handleRunnerClaim leases the next queued run and returns everything the
+// runner needs to complete it.
+func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	p, store, ok := h.runnerProfileContext(w, r)
+	if !ok {
+		return
+	}
+	profileID := p.ID
+	var body struct {
+		RunnerID string `json:"runnerId"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if strings.TrimSpace(body.RunnerID) == "" {
+		httputil.WriteErr(w, http.StatusBadRequest, "runnerId required")
+		return
+	}
+	settings, err := store.GetAIApplySettings(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
+		return
+	}
+	if !settings.Enabled {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	// Without secret storage no site password can be handed out; refuse before
+	// leasing so a misconfigured server does not fail the candidate's queue.
+	if !sharedcrypto.SecretsEncryptionConfigured() {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, errSecretsUnavailable.Error())
+		return
+	}
+	vault, err := h.ensureApplyInbox(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "apply inbox is not ready")
+		return
+	}
+	if !h.currentApplyInboxHealth(ctx, &vault, p.Email).Active {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "Apply inbox delivery is not ready. Your queued applications will wait until it is restored.")
+		return
+	}
+	balance, err := h.creditBalance(ctx, p, h.monthlyApplyCredits(ctx, p))
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "credit check failed")
+		return
+	}
+	if balance <= 0 {
+		httputil.WriteErr(w, http.StatusPaymentRequired, noApplicationCreditsMessage)
+		return
+	}
+	cfg, pacedStore, paced := h.aiApplyPacing(ctx)
+	for range aiApplyClaimSkips {
+		// Each running run holds one credit until it finishes, so two runners
+		// can never both submit on the last credit.
+		var run *AIApplyRun
+		var hold *AIApplyHold
+		if paced {
+			run, hold, err = pacedStore.ClaimPacedAIApplyRun(ctx, profileID, body.RunnerID, aiApplyLease, balance,
+				&aiApplyClaimPacing{Config: cfg, PersonalDaily: settings.DailyLimit})
+		} else {
+			run, err = store.ClaimAIApplyRun(ctx, profileID, body.RunnerID, aiApplyLease, balance)
+		}
+		if hold != nil {
+			writeAIApplyHold(w, *hold)
+			return
+		}
+		if errors.Is(err, errAIApplyNoHeadroom) {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "claim failed")
+			return
+		}
+		if run == nil {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		app, err := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application query failed")
+			return
+		}
+		if app == nil || app.Status != "saved" {
+			reason := "already applied"
+			if app == nil {
+				reason = "application removed"
+			}
+			if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false, []string{aiRunRunning}, body.RunnerID); err != nil {
+				slog.Warn("jobs: AI Apply stale run close failed", "run", run.ID, "error", err)
+			}
+			h.releaseRunStart(ctx, profileID, run)
+			continue
+		}
+		reason, availabilityErr := h.applicationEligibilityReason(ctx, app.JobID, profileID)
+		if availabilityErr != nil || reason != "" {
+			if availabilityErr != nil {
+				reason = "Could not verify job availability. Retry later."
+			}
+			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, reason, "", false, []string{aiRunRunning}, body.RunnerID)
+			h.releaseRunStart(ctx, profileID, run)
+			continue
+		}
+		packet, err := h.buildRunnerPacket(ctx, store, p, settings, run, app)
+		if err != nil {
+			// The run's reason is shown to the candidate; err is logged below.
+			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, "could not prepare the application", "", false, []string{aiRunRunning}, body.RunnerID)
+			h.releaseRunStart(ctx, profileID, run)
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not prepare the application")
+			return
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": run, "packet": packet})
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *jobcontract.Profile, settings AIApplySettings, run *AIApplyRun, app *Application) (runnerPacket, error) {
+	vault, err := h.ensureApplyInbox(ctx, p.ID)
+	if err != nil {
+		return runnerPacket{}, fmt.Errorf("apply inbox: %w", err)
+	}
+	packet := runnerPacket{
+		Profile: applicantProfileForApplication(vault),
+		Policy: map[string]any{
+			"acceptRequiredConsents": settings.AcceptRequiredConsents,
+			"maxPages":               aiApplyMaxPages,
+		},
+	}
+	packet.Profile.ApplyInboxLocalPart = ""
+	packet.Profile.Extra = nil
+	packet.Job = runnerJob{ID: run.JobID, Title: app.JobTitle, Company: app.JobCompany, ApplyURL: run.ApplyURL}
+	if run.JobID != "" {
+		if job, err := h.repo.GetJob(ctx, run.JobID); err == nil && job != nil {
+			packet.Job.Location = job.Location
+			packet.Job.Description = clampLen(job.Description, aiApplyDescriptionLimit)
+		}
+	}
+	if app.CoverLetterID != nil && *app.CoverLetterID != "" {
+		if letter, err := h.repo.GetCoverLetter(ctx, *app.CoverLetterID, p.ID); err == nil && letter != nil && !hasUnresolvedTemplateFields(letter.Body) {
+			packet.CoverLetter = letter.Body
+		}
+	}
+	if filename, contentType, ok := h.resolveResumeAttachmentMeta(ctx, p.ID, app); ok {
+		packet.Resume = runnerResumeInfo{
+			Available: true, Filename: filename, ContentType: contentType,
+			Path: "/ai-apply/runs/" + run.ID + "/resume",
+		}
+	}
+	if vault.HasPhoto {
+		packet.Photo = runnerResumeInfo{Available: true, Path: "/ai-apply/runs/" + run.ID + "/photo"}
+	}
+	// Prefer any candidate-chosen shared username, falling back to generating one.
+	siteUsername := ""
+	if credStore, ok := h.aiApplyCredentialsStore(); ok {
+		if rec, cerr := credStore.GetAIApplyCredentials(ctx, p.ID); cerr == nil {
+			siteUsername = rec.Username
+		}
+	}
+	if siteUsername == "" {
+		generated, gerr := h.aiApplySiteUsername(ctx, store, p.ID, firstNonBlank(vault.FullName, p.DisplayName))
+		if gerr != nil {
+			slog.Warn("jobs: AI Apply site username unavailable", "profile", p.ID, "error", gerr)
+		} else {
+			siteUsername = generated
+		}
+	}
+	account, err := h.runnerAccount(ctx, store, p.ID, run, vault.ApplyInboxAddress, siteUsername, app.JobCompany)
+	if err != nil {
+		return runnerPacket{}, err
+	}
+	packet.Account = account
+	return packet, nil
+}
+
+// runnerAccount returns the stored account for the run's site, or a new
+// random password for this site to sign up with. Every site gets its own, so
+// a page that captures one cannot open the candidate's other accounts.
+func (h *Handler) runnerAccount(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, email, siteUsername, company string) (runnerAccount, error) {
+	out := runnerAccount{
+		SiteKey:      run.SiteKey,
+		SiteLabel:    aiApplySiteLabel(company, run.ATSProvider),
+		Username:     email,
+		Email:        email,
+		SiteUsername: siteUsername,
+	}
+	if run.SiteKey != "" {
+		existing, err := store.GetSiteAccountByKey(ctx, profileID, run.SiteKey)
+		if err != nil {
+			return out, err
+		}
+		if existing != nil {
+			if plain, err := h.siteAccountPassword(profileID, existing); err == nil {
+				out.Username = existing.Username
+				out.Email = firstNonBlank(existing.LoginEmail, out.Email)
+				out.Password = plain
+				out.Exists = existing.Status != "failed"
+				out.SiteLabel = firstNonBlank(existing.SiteLabel, out.SiteLabel)
+				return out, nil
+			}
+			slog.Warn("jobs: AI Apply stored site password unreadable; signing up afresh", "profile", profileID, "site", run.SiteKey)
+		}
+	}
+	plain, refB64, fbPlain, fbRefB64, err := h.signupPasswordForRun(ctx, profileID, run.ID)
+	if err != nil {
+		return out, fmt.Errorf("site password: %w", err)
+	}
+	out.Password = plain
+	out.PasswordRef = refB64
+	out.FallbackPassword = fbPlain
+	out.FallbackPasswordRef = fbRefB64
+	return out, nil
+}
+
+func (h *Handler) handleRunnerResume(w http.ResponseWriter, r *http.Request) {
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
+		return
+	}
+	app, err := h.repo.GetApplication(r.Context(), run.ApplicationID, profileID)
+	if err != nil || app == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		return
+	}
+	attachment := h.resolveResumeAttachment(r.Context(), profileID, app)
+	if attachment == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "no résumé file on record")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", attachment.ContentType)
+	w.Header().Set("Content-Disposition", "attachment; filename="+strconv.Quote(attachment.Filename))
+	w.Header().Set("Content-Length", strconv.Itoa(len(attachment.Content)))
+	_, _ = w.Write(attachment.Content)
+}

@@ -1,0 +1,427 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const features = vi.hoisted(() => ({
+  createJobOffer: vi.fn(),
+  updateJobOffer: vi.fn(),
+  deleteJobOffer: vi.fn(),
+  listJobOffers: vi.fn(),
+  getCompBenchmark: vi.fn(),
+}));
+vi.mock('@jobs/shell/jobs/data/featuresApi', () => features);
+const auth = vi.hoisted(() => ({ signedIn: true }));
+vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => auth.signedIn }));
+
+import { resetJobsAccountScopeForTests, setJobsAccountScope } from '@jobs/store/jobsAccountScope';
+import { mergeServerOffers, OfferComparison, offerTotals } from './OfferComparison';
+import { parseAmount } from './offerAmount';
+
+const STORAGE_KEY = 'linearbits:jobs:offer-compare:v1';
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByRole('textbox', { name: label }), { target: { value } });
+}
+
+function totalCells(rowName: RegExp) {
+  const row = screen.getByRole('rowheader', { name: rowName }).closest('tr')!;
+  return within(row).getAllByRole('cell');
+}
+
+describe('OfferComparison', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.clearAllMocks();
+    auth.signedIn = true;
+    features.listJobOffers.mockResolvedValue([]);
+    features.getCompBenchmark.mockResolvedValue(null);
+  });
+  afterEach(() => {
+    cleanup();
+    resetJobsAccountScopeForTests();
+  });
+
+  it('reads typed amounts the way people write them', () => {
+    expect(parseAmount('$180,000')).toBe(180_000);
+    expect(parseAmount('180k')).toBe(180_000);
+    expect(parseAmount('')).toBe(0);
+    expect(parseAmount('abc')).toBe(0);
+    expect(parseAmount('120-150k')).toBe(120_000);
+    expect(parseAmount('€85.000')).toBe(85_000);
+    expect(parseAmount('85 000 €')).toBe(85_000);
+    expect(parseAmount('1.2M')).toBe(1_200_000);
+    expect(parseAmount('1,5k')).toBe(1_500);
+    expect(parseAmount('12.5')).toBe(12.5);
+    expect(parseAmount('$180,000.50')).toBe(180_000.5);
+    expect(parseAmount('15%')).toBe(15);
+    expect(
+      offerTotals({
+        id: 'a',
+        name: 'A',
+        base: '100000',
+        bonusPct: '15',
+        equity: '20000',
+        signOn: '10000',
+        benefits: '5000',
+      }),
+    ).toEqual({ bonus: 15_000, annualized: 140_000, firstYear: 150_000 });
+  });
+
+  it('totals each offer and marks the highest first-year and annualized pay', () => {
+    render(<OfferComparison currency="USD" />);
+    type('Offer 1 name', 'Acme');
+    type('Offer 2 name', 'Globex');
+    type('Acme base salary', '150000');
+    type('Acme target bonus (% of base)', '10');
+    type('Acme equity per year', '20000');
+    type('Acme sign-on bonus', '10000');
+    type('Acme benefits value', '5000');
+    type('Globex base salary', '170k');
+    type('Globex equity per year', '10000');
+    type('Globex sign-on bonus', '30000');
+
+    expect(screen.getByText('≈ $15,000')).toBeTruthy();
+    const [acmeFirst, globexFirst] = totalCells(/First-year total/);
+    expect(acmeFirst!.textContent).toBe('$200,000$10,000 less');
+    expect(within(globexFirst!).getByText('Highest')).toBeTruthy();
+    expect(within(globexFirst!).getByText('$210,000')).toBeTruthy();
+
+    const [acmeYear, globexYear] = totalCells(/Annualized total/);
+    expect(within(acmeYear!).getByText('$190,000')).toBeTruthy();
+    expect(within(acmeYear!).getByText('Highest')).toBeTruthy();
+    expect(globexYear!.textContent).toBe('$180,000$10,000 less');
+  });
+
+  it('marks nothing until two offers have pay to compare', () => {
+    render(<OfferComparison currency="USD" />);
+    type('Offer 1 base salary', '120000');
+    expect(screen.queryByText('Highest')).toBeNull();
+  });
+
+  it('compares up to three offers and removes back down to two', () => {
+    render(<OfferComparison currency="EUR" />);
+    const add = screen.getByRole('button', { name: 'Add offer' });
+    fireEvent.click(add);
+    expect(screen.getByRole('textbox', { name: 'Offer 3 name' })).toBeTruthy();
+    expect(add).toHaveProperty('disabled', true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Offer 2' }));
+    expect(screen.getAllByRole('textbox', { name: /^Offer \d name$/ })).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: /^Remove/ })).toBeNull();
+  });
+
+  it('keeps offers on this device and clears them on request', () => {
+    const first = render(<OfferComparison currency="USD" />);
+    type('Offer 1 name', 'Initech');
+    type('Initech base salary', '99000');
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[0]).toMatchObject({
+      name: 'Initech',
+      base: '99000',
+    });
+    first.unmount();
+
+    render(<OfferComparison currency="USD" />);
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+      'value',
+      'Initech',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty('value', '');
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo clear' }));
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+      'value',
+      'Initech',
+    );
+    expect(screen.getByRole('button', { name: 'Clear' })).toBeTruthy();
+  });
+
+  it('syncs once per click and names the percentile as an ordinal', async () => {
+    let finish: (value: { ok: true }) => void = () => {};
+    features.createJobOffer.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    features.getCompBenchmark.mockResolvedValue({
+      currency: 'USD',
+      sampleSize: 40,
+      p50: 150_000,
+      offeredPercentile: 72,
+    });
+    render(<OfferComparison currency="USD" />);
+    type('Offer 1 name', 'Acme');
+    type('Acme base salary', '160000');
+    const sync = screen.getByRole('button', { name: 'Sync & benchmark' });
+    fireEvent.click(sync);
+    fireEvent.click(screen.getByRole('button', { name: 'Syncing…' }));
+    expect(features.createJobOffer).toHaveBeenCalledTimes(1);
+    finish({ ok: true });
+    expect(await screen.findByText(/Top offer sits at the 72nd market percentile/)).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Sync & benchmark' })).toHaveProperty(
+        'disabled',
+        false,
+      ),
+    );
+  });
+
+  it('keeps offers on the device when syncing fails', async () => {
+    features.createJobOffer.mockRejectedValue(new Error('offline'));
+    render(<OfferComparison currency="USD" />);
+    type('Offer 1 name', 'Acme');
+    fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+    expect(
+      await screen.findByText(
+        'Couldn’t reach your account. Your offers are still saved on this device.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('keeps each account’s offers to itself on a shared browser', () => {
+    const signIn = (userId: string) =>
+      setJobsAccountScope({
+        configured: true,
+        loading: false,
+        userId,
+        isAnonymous: false,
+        impersonating: false,
+      });
+    signIn('user-a');
+    const first = render(<OfferComparison currency="USD" />);
+    type('Offer 1 name', 'Initech');
+    type('Initech base salary', '99000');
+    first.unmount();
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+
+    signIn('user-b');
+    const second = render(<OfferComparison currency="USD" />);
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty('value', '');
+    second.unmount();
+
+    signIn('user-a');
+    render(<OfferComparison currency="USD" />);
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+      'value',
+      'Initech',
+    );
+  });
+
+  it('starts fresh when the saved offers are unreadable', () => {
+    localStorage.setItem(STORAGE_KEY, '{not json');
+    render(<OfferComparison currency="USD" />);
+    expect(screen.getAllByRole('textbox', { name: /^Offer \d name$/ })).toHaveLength(2);
+  });
+
+  it('loads sample offers and duplicates an offer column', () => {
+    render(<OfferComparison currency="USD" />);
+    fireEvent.click(screen.getByRole('button', { name: /Try sample/i }));
+    expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+      'value',
+      'Offer A',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Duplicate Offer A' }));
+    expect(screen.getByRole('textbox', { name: 'Offer 3 name' })).toHaveProperty(
+      'value',
+      'Offer A (copy)',
+    );
+  });
+
+  describe('saving to the account', () => {
+    const record = (over: Record<string, unknown> = {}) => ({
+      id: 'srv-1',
+      companyName: 'Acme',
+      roleTitle: 'Acme',
+      currency: 'USD',
+      baseSalary: 150_000,
+      annualBonusPct: 10,
+      signOnBonus: 5_000,
+      equityTotal: 80_000,
+      equityVestYears: 4,
+      annualEquity: 20_000,
+      benefitsAnnual: 0,
+      ...over,
+    });
+
+    it('merges saved offers into empty columns and links same-named ones', () => {
+      const local = [
+        { id: 'a', name: 'Globex', base: '1', bonusPct: '', equity: '', signOn: '', benefits: '' },
+        { id: 'b', name: '', base: '', bonusPct: '', equity: '', signOn: '', benefits: '' },
+      ];
+      const merged = mergeServerOffers(
+        local,
+        [
+          record(),
+          record({ id: 'srv-2', companyName: 'globex' }),
+          record({ id: 'srv-3', currency: 'EUR' }),
+        ] as never,
+        'usd',
+      );
+      expect(merged).toHaveLength(2);
+      expect(merged[0]).toMatchObject({ id: 'a', name: 'Globex', base: '1', serverId: 'srv-2' });
+      expect(merged[1]).toMatchObject({
+        serverId: 'srv-1',
+        name: 'Acme',
+        base: '150000',
+        bonusPct: '10',
+        equity: '20000',
+        signOn: '5000',
+        benefits: '',
+      });
+      // Already linked: merging again changes nothing.
+      expect(mergeServerOffers(merged, [record()] as never, 'USD')).toEqual(merged);
+    });
+
+    it('loads saved offers, updates them on save and creates only new ones', async () => {
+      features.listJobOffers.mockResolvedValue([record()]);
+      features.updateJobOffer.mockResolvedValue({ ok: true, data: { offer: record() } });
+      features.createJobOffer.mockResolvedValue({
+        ok: true,
+        data: { offer: record({ id: 'srv-new', companyName: 'Globex' }) },
+      });
+      render(<OfferComparison currency="USD" />);
+      await waitFor(() =>
+        expect(screen.getByRole('textbox', { name: 'Offer 1 name' })).toHaveProperty(
+          'value',
+          'Acme',
+        ),
+      );
+      expect(screen.getByText(/Sync saves them to your account\./, { exact: false })).toBeTruthy();
+      type('Acme base salary', '155000');
+      type('Offer 2 name', 'Globex');
+      type('Globex base salary', '160000');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      expect(await screen.findByText('Saved 2 offers to your account.')).toBeTruthy();
+      expect(features.updateJobOffer).toHaveBeenCalledWith(
+        'srv-1',
+        expect.objectContaining({ companyName: 'Acme', baseSalary: 155_000, equityTotal: 80_000 }),
+      );
+      expect(features.createJobOffer).toHaveBeenCalledTimes(1);
+      expect(features.createJobOffer).toHaveBeenCalledWith(
+        expect.objectContaining({
+          companyName: 'Globex',
+          roleTitle: 'Globex',
+          baseSalary: 160_000,
+        }),
+      );
+      await waitFor(() =>
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')[1]).toMatchObject({
+          name: 'Globex',
+          serverId: 'srv-new',
+        }),
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      await waitFor(() => expect(features.updateJobOffer).toHaveBeenCalledTimes(3));
+      expect(features.createJobOffer).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps a saved offer in its own currency; an edited or new one takes the page’s', async () => {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify([
+          { id: 'a', serverId: 'srv-1', currency: 'USD', name: 'Acme', base: '150000' },
+          { id: 'b', serverId: 'srv-2', currency: 'USD', name: 'Globex', base: '140000' },
+        ]),
+      );
+      features.updateJobOffer.mockImplementation(async (id: string) => ({
+        ok: true,
+        data: { offer: record({ id }) },
+      }));
+      features.createJobOffer.mockResolvedValue({
+        ok: true,
+        data: { offer: record({ id: 'srv-3', currency: 'EUR' }) },
+      });
+      render(<OfferComparison currency="EUR" />);
+      type('Globex base salary', '145000');
+      fireEvent.click(screen.getByRole('button', { name: 'Add offer' }));
+      type('Offer 3 name', 'Initech');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+
+      expect(await screen.findByText('Saved 3 offers to your account.')).toBeTruthy();
+      expect(features.updateJobOffer).toHaveBeenCalledWith(
+        'srv-1',
+        expect.objectContaining({ currency: 'USD' }),
+      );
+      expect(features.updateJobOffer).toHaveBeenCalledWith(
+        'srv-2',
+        expect.objectContaining({ currency: 'EUR', baseSalary: 145_000 }),
+      );
+      expect(features.createJobOffer).toHaveBeenCalledWith(
+        expect.objectContaining({ companyName: 'Initech', currency: 'EUR' }),
+      );
+    });
+
+    it('re-creates an offer that was deleted from the account elsewhere', async () => {
+      features.listJobOffers.mockResolvedValue([record()]);
+      features.updateJobOffer.mockResolvedValue({ ok: false, status: 404, error: 'not found' });
+      features.createJobOffer.mockResolvedValue({
+        ok: true,
+        data: { offer: record({ id: 'srv-2' }) },
+      });
+      render(<OfferComparison currency="USD" />);
+      await screen.findByDisplayValue('Acme');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      expect(await screen.findByText('Saved 1 offer to your account.')).toBeTruthy();
+      expect(features.createJobOffer).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports offers the server rejects', async () => {
+      features.createJobOffer.mockResolvedValue({
+        ok: false,
+        status: 400,
+        error: 'invalid baseSalary',
+      });
+      render(<OfferComparison currency="USD" />);
+      type('Offer 1 name', 'Acme');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      expect(
+        await screen.findByText(
+          '1 couldn’t be saved (invalid baseSalary). They’re still on this device.',
+        ),
+      ).toBeTruthy();
+    });
+
+    it('deletes a removed saved offer from the account and restores it on failure', async () => {
+      features.listJobOffers.mockResolvedValue([
+        record(),
+        record({ id: 'srv-2', companyName: 'Globex' }),
+        record({ id: 'srv-3', companyName: 'Initech' }),
+      ]);
+      features.deleteJobOffer.mockResolvedValueOnce({ ok: true, data: { deleted: true } });
+      render(<OfferComparison currency="USD" />);
+      await screen.findByDisplayValue('Initech');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Initech' }));
+      expect(features.deleteJobOffer).toHaveBeenCalledWith('srv-3');
+      expect(screen.queryByDisplayValue('Initech')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Add offer' }));
+      features.deleteJobOffer.mockResolvedValueOnce({ ok: false, status: 500, error: 'boom' });
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Globex' }));
+      expect(
+        await screen.findByText('Couldn’t remove Globex from your account. Try again.'),
+      ).toBeTruthy();
+      expect(screen.getByDisplayValue('Globex')).toBeTruthy();
+    });
+
+    it('keeps guests on the device: no account calls, truthful caption', async () => {
+      auth.signedIn = false;
+      render(<OfferComparison currency="USD" />);
+      expect(screen.getByText(/Saved on this device only\./)).toBeTruthy();
+      type('Offer 1 name', 'Acme');
+      fireEvent.click(screen.getByRole('button', { name: 'Sync & benchmark' }));
+      expect(
+        await screen.findByText(
+          'Sign in to save offers to your account. They stay on this device for now.',
+        ),
+      ).toBeTruthy();
+      expect(features.listJobOffers).not.toHaveBeenCalled();
+      expect(features.createJobOffer).not.toHaveBeenCalled();
+    });
+  });
+});

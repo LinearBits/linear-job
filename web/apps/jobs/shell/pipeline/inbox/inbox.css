@@ -1,0 +1,939 @@
+/*
+ * Inbox (Pipeline › Inbox): a compact, coloured three-pane mail client.
+ * Colour carries meaning only: each folder and mail category owns one hue
+ * (`data-hue` → raw `--jh`), tinted with color-mix so light and dark both work.
+ * Selectors are `.jobs-app .mx-*` (0,2,0) so they beat the unlayered button
+ * reset and Tailwind preflight (0,0,1) without `!important`.
+ */
+
+.jobs-app .mx-hue-neutral,
+.jobs-app .mx-chip:not([data-hue]),
+.jobs-app .mx-avatar:not([data-hue]),
+.jobs-app .mx-folder:not([data-hue]) {
+  --jh: var(--text-3);
+}
+
+/* ── Chips ─────────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.25rem;
+  max-width: 100%;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in oklab, var(--jh) 28%, transparent);
+  background: color-mix(in oklab, var(--jh) 12%, var(--surface));
+  color: color-mix(in oklab, var(--jh) 70%, var(--text));
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.jobs-app button.mx-chip {
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+.jobs-app button.mx-chip:hover {
+  background: color-mix(in oklab, var(--jh) 20%, var(--surface));
+}
+.jobs-app .mx-chip[aria-pressed='true'],
+.jobs-app .mx-chip[aria-checked='true'] {
+  background: color-mix(in oklab, var(--jh) 26%, var(--surface));
+  border-color: color-mix(in oklab, var(--jh) 55%, transparent);
+  color: var(--text);
+}
+.jobs-app .mx-chip__dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  border-radius: 999px;
+  background: var(--jh);
+}
+.jobs-app .mx-chip__count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.jobs-app .mx-chip--quiet {
+  border-color: var(--jobs-hairline);
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+/* ── Avatars ───────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jh) 20%, var(--surface));
+  color: color-mix(in oklab, var(--jh) 78%, var(--text));
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  user-select: none;
+}
+.jobs-app .mx-avatar--sm {
+  width: 1.5rem;
+  height: 1.5rem;
+  font-size: 10px;
+}
+.jobs-app .mx-avatar--md {
+  width: 1.875rem;
+  height: 1.875rem;
+  font-size: 11px;
+}
+.jobs-app .mx-avatar--lg {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 13px;
+}
+.jobs-app .mx-avatar svg {
+  width: 45%;
+  height: 45%;
+}
+
+/* ── Shell: rail · list · reading pane ─────────────────────────────────── */
+
+.jobs-app .mx-shell {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .jobs-app .mx-shell {
+    grid-template-columns: minmax(17rem, 21rem) minmax(0, 1fr);
+    height: var(--mx-shell-h, calc(100dvh - 8.75rem));
+    min-height: 34rem;
+  }
+}
+@media (min-width: 1280px) {
+  .jobs-app .mx-shell {
+    /* Folders only (tags are a popover in the list head), so the list gets the width. */
+    grid-template-columns: 11rem minmax(20rem, 26rem) minmax(0, 1fr);
+  }
+}
+
+.jobs-app .mx-col {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.875rem;
+  background: var(--surface);
+}
+@media (min-width: 1024px) {
+  .jobs-app .mx-col {
+    overflow: hidden;
+  }
+}
+.jobs-app .mx-scroll {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Below lg the list and the reading pane share one column: one shows at a time. */
+@media (max-width: 1023.98px) {
+  .jobs-app .mx-col[data-narrow-hidden],
+  .jobs-app .mx-cmd[data-narrow-hidden] {
+    display: none;
+  }
+}
+
+/* ── Folder rail ───────────────────────────────────────────────────────── */
+
+.jobs-app .mx-rail {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .jobs-app .mx-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.25rem 0.125rem 0.5rem 0;
+  }
+}
+.jobs-app .mx-rail__heading {
+  margin: 0.75rem 0.5rem 0.25rem;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.jobs-app .mx-folder {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.55rem;
+  height: 1.875rem;
+  padding: 0 0.5rem 0 0.6rem;
+  border-radius: 0.55rem;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.jobs-app .mx-folder:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .mx-folder[aria-current='true'] {
+  background: color-mix(in oklab, var(--jh) 14%, var(--surface));
+  color: var(--text);
+  font-weight: 650;
+}
+.jobs-app .mx-folder[aria-current='true']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.4rem;
+  bottom: 0.4rem;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--jh);
+}
+.jobs-app .mx-folder__icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex: none;
+  color: var(--jh);
+}
+.jobs-app .mx-folder__label {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .mx-count {
+  min-width: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15rem;
+  text-align: center;
+}
+.jobs-app .mx-count--hot {
+  background: color-mix(in oklab, var(--jh) 18%, var(--surface));
+  color: color-mix(in oklab, var(--jh) 75%, var(--text));
+}
+
+/* Folder chips shown above the list when the rail is hidden (< 1280px); the
+   tag filter sits after the scroller so its popover is never clipped. */
+.jobs-app .mx-folder-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.5rem 0.625rem 0.125rem 0;
+}
+@media (min-width: 1280px) {
+  .jobs-app .mx-folder-bar {
+    display: none;
+  }
+}
+.jobs-app .mx-folder-strip {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 0.375rem;
+  overflow-x: auto;
+  padding-left: 0.625rem;
+  scrollbar-width: none;
+}
+.jobs-app .mx-folder-strip::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 1280px) {
+  .jobs-app .mx-folder-strip {
+    display: none;
+  }
+}
+.jobs-app .mx-folder-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.625rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 550;
+}
+.jobs-app .mx-folder-chip svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  color: var(--jh);
+}
+.jobs-app .mx-folder-chip:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .mx-folder-chip[aria-current='true'] {
+  border-color: color-mix(in oklab, var(--jh) 45%, transparent);
+  background: color-mix(in oklab, var(--jh) 14%, var(--surface));
+  color: var(--text);
+}
+
+/* ── List ──────────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-list-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.5rem;
+  padding: 0.375rem 0.5rem 0.375rem 0.625rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+}
+.jobs-app .mx-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.5rem 0.375rem 0.5rem 0.75rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--jobs-hairline) 70%, transparent);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+.jobs-app .mx-row:hover {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .mx-row:focus-within:has(.mx-row__main:focus-visible) {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.jobs-app .mx-row__main {
+  display: block;
+  min-width: 0;
+}
+.jobs-app .mx-row[data-unread]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.55rem;
+  bottom: 0.55rem;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+.jobs-app .mx-row[data-unread][data-hue]::before {
+  background: var(--jh);
+}
+.jobs-app .mx-row[aria-current='true'] {
+  background: color-mix(in oklab, var(--accent) 9%, var(--surface));
+}
+.jobs-app .mx-row[data-checked] {
+  background: color-mix(in oklab, var(--accent) 13%, var(--surface));
+}
+.jobs-app .mx-row__lead {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.jobs-app .mx-row__check {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+}
+.jobs-app .mx-row:hover .mx-row__check,
+.jobs-app .mx-row__check:focus-within,
+.jobs-app .mx-row[data-checked] .mx-row__check,
+.jobs-app .mx-shell[data-selecting] .mx-row__check {
+  opacity: 1;
+}
+.jobs-app .mx-row:hover .mx-row__lead .mx-avatar,
+.jobs-app .mx-row[data-checked] .mx-row__lead .mx-avatar,
+.jobs-app .mx-shell[data-selecting] .mx-row__lead .mx-avatar {
+  opacity: 0;
+}
+.jobs-app .mx-row__check input {
+  width: 0.95rem;
+  height: 0.95rem;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.jobs-app .mx-row__top {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.jobs-app .mx-row__who {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .mx-row[data-unread] .mx-row__who,
+.jobs-app .mx-row[data-unread] .mx-row__subject {
+  font-weight: 700;
+}
+.jobs-app .mx-row__count {
+  flex: none;
+  min-width: 1.125rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--jobs-muted-fill);
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1rem;
+  text-align: center;
+}
+.jobs-app .mx-row__time {
+  flex: none;
+  color: var(--text-3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .mx-row[data-unread] .mx-row__time {
+  color: color-mix(in oklab, var(--accent) 80%, var(--text));
+  font-weight: 650;
+}
+.jobs-app .mx-row__line {
+  display: block;
+  min-width: 0;
+  margin-top: 0.125rem;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .mx-row__subject {
+  color: var(--text-2);
+}
+.jobs-app .mx-row__meta {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.3rem;
+}
+.jobs-app .mx-row__meta:empty {
+  display: none;
+}
+.jobs-app .mx-star {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  border-radius: 0.375rem;
+  color: var(--text-3);
+}
+.jobs-app .mx-star svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.jobs-app .mx-star[aria-pressed='true'] {
+  color: var(--jh, var(--warn));
+}
+.jobs-app .mx-star[aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.jobs-app .mx-star:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--jh, var(--warn));
+}
+
+/* ── Bulk bar ──────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+}
+
+.jobs-app .mx-bulk-selection {
+  display: flex;
+  min-block-size: 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-inline-end: auto;
+  cursor: pointer;
+}
+
+.jobs-app .mx-bulk-actions {
+  display: flex;
+  min-inline-size: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+@media (max-width: 639px) {
+  .jobs-app .mx-bulk-actions .mx-icon-btn {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}
+
+/* ── Icon buttons & toolbars ───────────────────────────────────────────── */
+
+.jobs-app .mx-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  flex: none;
+  border-radius: 0.5rem;
+  color: var(--text-2);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+.jobs-app .mx-icon-btn svg {
+  width: 0.95rem;
+  height: 0.95rem;
+}
+.jobs-app .mx-icon-btn:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .mx-icon-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.jobs-app .mx-icon-btn[aria-pressed='true'],
+.jobs-app .mx-icon-btn[aria-expanded='true'] {
+  background: color-mix(in oklab, var(--jh, var(--accent)) 16%, var(--surface));
+  color: var(--text);
+}
+.jobs-app .mx-icon-btn--danger:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--bad) 14%, var(--surface));
+  color: var(--bad);
+}
+.jobs-app .mx-sep {
+  width: 1px;
+  height: 1.125rem;
+  margin: 0 0.125rem;
+  background: var(--jobs-hairline);
+}
+.jobs-app .mx-text-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  height: 1.75rem;
+  padding: 0 0.55rem;
+  border-radius: 0.5rem;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.jobs-app .mx-text-btn svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.jobs-app .mx-text-btn:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .mx-text-btn:disabled {
+  opacity: 0.45;
+}
+
+/* ── Popovers ──────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-pop {
+  position: absolute;
+  z-index: 40;
+  min-width: 13rem;
+  max-width: calc(100vw - 1rem);
+  margin-top: 0.375rem;
+  padding: 0.375rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 12px 32px -12px color-mix(in srgb, var(--text) 30%, transparent);
+}
+.jobs-app .mx-pop__item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.875rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  color: var(--text);
+  font-size: 12.5px;
+  text-align: left;
+}
+.jobs-app .mx-pop__item:hover,
+.jobs-app .mx-pop__item:focus-visible {
+  background: var(--jobs-muted-fill);
+  outline: none;
+}
+.jobs-app .mx-pop__item svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  color: var(--text-3);
+}
+.jobs-app .mx-pop__hint {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 11px;
+}
+.jobs-app .mx-pop__label {
+  padding: 0.375rem 0.5rem 0.25rem;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* ── Reading pane ──────────────────────────────────────────────────────── */
+
+.jobs-app .mx-pane-head {
+  display: grid;
+  /* One shrinkable column: a long role title (nowrap, truncated) otherwise set
+     the column's minimum, and on a phone the toolbar, the Older arrow and the
+     role's links were pushed past the pane's right edge. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem 0.625rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+}
+.jobs-app .mx-pane-head > * {
+  min-width: 0;
+}
+.jobs-app .mx-subject {
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.jobs-app .mx-role {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem 0.375rem 0.625rem;
+  border: 1px solid color-mix(in oklab, var(--jh) 26%, var(--jobs-hairline));
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--jh) 7%, var(--surface));
+  font-size: 12px;
+}
+.jobs-app .mx-role__title {
+  min-width: 0;
+  flex: 1 1 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 639.98px) {
+  /* The role gets its own line; the stage and links wrap under it. */
+  .jobs-app .mx-role__title {
+    flex-basis: calc(100% - 1.5rem);
+  }
+}
+.jobs-app .mx-stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.375rem;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jh) 18%, var(--surface));
+  color: color-mix(in oklab, var(--jh) 72%, var(--text));
+  font-size: 11.5px;
+  font-weight: 650;
+}
+.jobs-app select.mx-stage {
+  appearance: auto;
+  border: 0;
+  cursor: pointer;
+}
+
+.jobs-app .mx-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem 1rem;
+}
+.jobs-app .mx-msg {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+.jobs-app .mx-msg[data-out] {
+  border-color: color-mix(in oklab, var(--accent) 22%, var(--jobs-hairline));
+  background: color-mix(in oklab, var(--accent) 6%, var(--surface));
+}
+.jobs-app .mx-msg[data-collapsed] {
+  cursor: pointer;
+  padding-block: 0.45rem;
+}
+.jobs-app .mx-msg[data-collapsed]:hover {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .mx-msg__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  min-width: 0;
+}
+.jobs-app .mx-msg__from {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+}
+.jobs-app .mx-msg__addr {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .mx-msg__time {
+  margin-left: auto;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.jobs-app .mx-msg__body {
+  margin-top: 0.375rem;
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.jobs-app .mx-msg__snippet {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .mx-msg__body a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jobs-app .mx-quote {
+  margin-top: 0.5rem;
+  padding-left: 0.625rem;
+  border-left: 2px solid var(--jobs-hairline);
+  color: var(--text-3);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.jobs-app .mx-collapsed-gap {
+  align-self: center;
+  padding: 0.125rem 0.75rem;
+  border: 1px dashed var(--jobs-hairline);
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.jobs-app .mx-collapsed-gap:hover {
+  color: var(--text);
+}
+
+/* ── Composer ──────────────────────────────────────────────────────────── */
+
+.jobs-app .mx-composer {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem 0.625rem;
+  border-top: 1px solid var(--jobs-hairline);
+  background: var(--surface);
+}
+.jobs-app .mx-composer textarea {
+  width: 100%;
+  min-height: 4.5rem;
+  max-height: 16rem;
+  resize: vertical;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.55;
+  outline: none;
+}
+.jobs-app .mx-composer textarea:focus {
+  border-color: color-mix(in oklab, var(--accent) 50%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 16%, transparent);
+}
+/* The reply box rests at two lines so the conversation keeps the pane on short
+   screens; it opens up once focused or written in. */
+.jobs-app .mx-composer--reply textarea {
+  min-height: 0;
+  height: 3.25rem;
+  transition: height 120ms ease;
+}
+.jobs-app .mx-composer--reply textarea:focus,
+.jobs-app .mx-composer--reply textarea:not(:placeholder-shown) {
+  height: 7rem;
+}
+.jobs-app .mx-composer__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.jobs-app .mx-composer__notice svg {
+  margin-top: 0.1rem;
+  color: var(--text-3);
+}
+.jobs-app .mx-composer__notice a {
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jobs-app .mx-kbd {
+  display: inline-grid;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  place-items: center;
+  padding: 0 0.25rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.3rem;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+/* ── Outbox (undo send) ────────────────────────────────────────────────── */
+
+.jobs-app .mx-outbox {
+  position: fixed;
+  left: 50%;
+  /* The Jobs footer is gone: sit just above the page edge (and any toast stack). */
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px) + var(--toast-stack-offset, 0px));
+  z-index: 60;
+  display: grid;
+  gap: 0.375rem;
+  transform: translateX(-50%);
+  width: min(26rem, calc(100vw - 2rem));
+}
+.jobs-app .mx-outbox__item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--accent) 30%, var(--border));
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 12px 30px -14px color-mix(in srgb, var(--text) 40%, transparent);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.jobs-app .mx-outbox__item[data-failed] {
+  border-color: color-mix(in oklab, var(--bad) 45%, var(--border));
+}
+.jobs-app .mx-outbox__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 250ms linear;
+}
+
+/* ── Phone: thumb-sized targets ───────────────────────────────────────── */
+
+@media (max-width: 639.98px) {
+  .jobs-app .mx-icon-btn {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .jobs-app .mx-text-btn {
+    height: 2.5rem;
+  }
+  .jobs-app .mx-folder-chip,
+  .jobs-app .mx-folder-strip .mx-chip,
+  .jobs-app .mx-pop button.mx-chip,
+  .jobs-app .mx-pop .mx-pop__item {
+    height: 2.5rem;
+    padding-inline: 0.75rem;
+  }
+  .jobs-app .mx-collapsed-gap {
+    padding-block: 0.6rem;
+  }
+  .jobs-app .mx-quote-toggle {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+  }
+  /* The star keeps its size in the row; its hit area grows to 40px around it. */
+  .jobs-app .mx-star {
+    position: relative;
+  }
+  .jobs-app .mx-star::after {
+    content: '';
+    position: absolute;
+    inset: -0.625rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .mx-row,
+  .jobs-app .mx-folder,
+  .jobs-app .mx-icon-btn,
+  .jobs-app button.mx-chip,
+  .jobs-app .mx-outbox__bar,
+  .jobs-app .mx-composer--reply textarea {
+    transition: none;
+  }
+}

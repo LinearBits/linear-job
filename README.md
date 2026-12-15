@@ -1,0 +1,100 @@
+# Linear Jobs (`linear-job-oss`)
+
+> First-party Linear Jobs software, including the résumé Canvas and Premium features, uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md), [contributor agreement](CLA.md) and [third-party notices](ATTRIBUTIONS.md).
+
+Standalone sibling suite repository for LinearBits Jobs, Résumés Studio, AI Apply, Writing Kit, Market & Salaries, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits-oss` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `docs/ARCHITECTURE.md` | Canonical Jobs design reference: eligibility rules, ingest, résumés, AI Apply, Telegram, MCP/OAuth and the Jobs design system |
+| `backend/` | Standalone Go module (`github.com/LinearBits/linear-job`) implementing `github.com/LinearBits/linear-bits/shared/jobcontract.Runtime` and self-registering via `jobcontract.RegisterProvider` in `init()`. |
+| `backend/db/sqlc/queries/` | sqlc query definitions (`jobtrace*.sql`, `company_registry.sql`, `resumes.sql`) compiled against the canonical migrations in `../linear-bits-oss/backend/db/migrations/` into `backend/internal/jobdb/postgres/`. Every query needs a production caller: `scripts/check-sqlc-unused.mjs` (`make sqlc-unused`, part of `make arch`) fails on one that has none. |
+| `web/apps/jobs/` | Sealed Jobs React/Vite surface (`@jobs/*`, entrypoint `JobsApp.tsx` and `shell/legal/JobsPublicPage.tsx`). |
+| `web/jobsPlatform/` | Jobs operator admin console (`@jobs-platform/*`, entrypoint `JobsPlatformConsole.tsx`), rendered inside the host Admin console via `JobsAdminHostProvider`. |
+| `web/modules/career/career-jobs/` | `@linearbits/sdk` module manifest (`module.ts`) discovered automatically by `linear-bits-oss/web`. |
+
+## Host contract and workspace dependencies
+
+Clone both repositories with their workspace directory names. For the full app, clone [ERP](https://github.com/LinearBits/linear-erp-oss) into `linear-erp-oss` beside them.
+
+```bash
+git clone https://github.com/LinearBits/linear-bits-oss.git
+git clone https://github.com/LinearBits/linear-job-oss.git
+cd linear-job-oss
+make check
+```
+
+For a Jobs-only frontend, run `make -C ../linear-bits-oss LINEARBITS_PROFILE=oss install` before the web checks. The Go build in this repository uses the host's shared module directly.
+
+- **Go contract:** `github.com/LinearBits/linear-bits/shared/jobcontract` (resolved locally via `replace => ../../linear-bits-oss/backend/shared` in `backend/go.mod`).
+- **Database schema:** canonical SQL migrations live in `../linear-bits-oss/backend/db/migrations/` (`006_jobs_and_resumes.sql` and subsequent timestamped migrations).
+- **Web host seams:** `@jobs/*` imports `@/*`, `@linearbits/design`, `@linearbits/shared`, and `@linearbits/sdk` from the host `linear-bits-oss/web` workspace.
+- **Web architecture gate:** `node scripts/check-arch.mjs` (`make web-arch`) is `runSuiteArchGate` from `@linearbits/arch-tools` (`./suite-gate`), loaded through the package's export map in `../linear-bits-oss/packages/arch-tools`. It supplies the import graph, zero-cycle check, file-size ratchet and frozen host-import ratchet. Only the Jobs layer rules, the `scripts/fileSizeRatchet.mjs` ceilings and the `scripts/hostImportBaseline.json` allowlist of older `@/components`, `@/store`, `@/surfaces`, `@/hooks` and `@/content` imports live here; `node scripts/check-arch.mjs --prune-frozen-imports` drops entries you have removed, and the baseline never grows.
+
+## Injecting `linear-job-oss` into `linear-bits-oss`
+
+### Backend (Go)
+
+1. Point `github.com/LinearBits/linear-job` at this checkout in `linear-bits-oss/backend/go.mod`:
+   ```go
+   replace github.com/LinearBits/linear-job => ../../linear-job-oss/backend
+   ```
+2. Build with the opt-in `jobs_embedded` build tag:
+   ```bash
+   GOWORK=off go -C backend build -tags "erp_embedded ext_study_journal jobs_embedded" ./cmd/server
+   ```
+   Without `-tags jobs_embedded` (or with `-tags no_jobs`), `linear-bits-oss/backend` builds cleanly as an open-source core with zero dependency on `linear-job-oss`. Control runtime mounting with `JOBS_ENABLED=auto|true|false`.
+
+### Frontend (Vite / TypeScript)
+
+`linear-bits-oss/web` automatically resolves `@jobs/*` to `../../linear-job-oss/web/apps/jobs/*`, `@jobs-platform/*` to `../../linear-job-oss/web/jobsPlatform/*`, and loads `../../linear-job-oss/web/modules/career/career-jobs/module.ts` when this sibling repository is present. When absent, `linear-bits-oss/web` falls back to `src/lib/jobsPlatform/unavailableJobs/`. Production builds enforce presence via `LINEARBITS_REQUIRE_JOBS_SOURCE=1`.
+
+## Verification
+
+```bash
+# Backend vet, unit tests, and build
+make backend-vet
+make backend-test
+make backend-build
+
+# Regenerate sqlc queries against ../linear-bits-oss/backend/db/migrations
+sqlc generate -f backend/sqlc.yaml
+
+# Frontend Jobs test suite from the root of this checkout
+npm --prefix ../linear-bits-oss/web run test:jobs
+```
+
+### Integration tests
+
+Run `make test-feeds` to check 11 job feeds and two applicant tracking
+systems without provider accounts. It uses the sibling host checkout, Node,
+OpenSSL, Go and native PostgreSQL 18. Set `LINEAR_TEST_POSTGRES_BIN` to
+the PostgreSQL binary directory if needed. The test starts a temporary
+loopback cluster, routes requests to local fixtures and verifies two poll
+cycles against the migrated database. It checks that each job stays active
+and keeps its identity. It does not measure provider availability.
+
+Use the [host migration tool](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/TESTING.md)
+to prepare a disposable PostgreSQL database named `linear_learn_audit_test`
+on loopback. The tests write and erase data. Point `TEST_DATABASE_URL` at
+that database and `JOBTRACE_WRITE_COST_TEST_DATABASE_URL` at a second,
+empty loopback database named `linear_pad_cost_test_jobs`.
+
+```bash
+GOWORK=off go -C backend test -tags=integration -count=1 -p=1 ./...
+```
+
+Live feed checks are separate. Set `LIVE_JOB_SOURCE_TEST=1` only when
+you intend to contact providers. A live poll writes results to the
+disposable database. Some providers require credentials. Keep them out
+of the checkout.
+
+### Optional work search forms
+
+The public checkout uses generic PDF and CSV exports. Tests for [state-agency forms](ATTRIBUTIONS.md) use optional blank PDFs. To run those assertions, point `WORK_SEARCH_FORMS_DIR` at a local folder containing the 20 blank PDFs named in [templateAssets.ts](web/apps/jobs/shell/hub/workSearch/forms/templateAssets.ts). A missing file in that folder fails the tests. This variable only affects tests. Keep templates outside the checkout and never use completed forms.
+
+```bash
+WORK_SEARCH_FORMS_DIR=/absolute/path/to/blank-forms npm --prefix ../linear-bits-oss/web run test:jobs
+```

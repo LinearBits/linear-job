@@ -1,0 +1,356 @@
+package employer
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	netmail "net/mail"
+	"net/url"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/LinearBits/linear-job/access"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-bits/shared/telemetry"
+)
+
+const (
+	maxRequestBytes = 2 << 20
+	defaultPageSize = 30
+	maxPageSize     = 100
+	// maxApplicantBoardSize lets the candidates board load its whole bounded
+	// pipeline (CANDIDATE_BOARD_LIMIT) in one page.
+	maxApplicantBoardSize = 500
+)
+
+type Handler struct {
+	repo      *Repository
+	auth      profile.Authenticator
+	mail      inviteMailer
+	lookupTXT func(context.Context, string) ([]string, error)
+	now       func() time.Time
+	erpSync   *ERPSync
+
+	streamMu      sync.Mutex
+	activeStreams map[string]int
+
+	erpSyncMu       sync.Mutex
+	erpSyncInFlight map[string]bool
+	erpSyncLastAt   map[string]time.Time
+}
+
+func NewHandler(repo *Repository, auth profile.Authenticator, mailService *mail.Service) *Handler {
+	repo.SetNotificationEmailAvailable(mailService != nil && mailService.Available())
+	h := &Handler{
+		repo: repo,
+		auth: auth,
+		lookupTXT: func(ctx context.Context, name string) ([]string, error) {
+			return net.DefaultResolver.LookupTXT(ctx, name)
+		},
+		now:     time.Now,
+		erpSync: newERPSync(repo),
+	}
+	if mailService != nil {
+		h.mail = mailService
+	}
+	return h
+}
+
+// SetResumeRenderer wires the PDF renderer first-party applications attach
+// the candidate's picked résumé with.
+func (h *Handler) SetResumeRenderer(render ResumeRenderer) {
+	if h != nil {
+		h.repo.SetResumeRenderer(render)
+	}
+}
+
+func (h *Handler) Register(mux access.Router) {
+	mux.HandleFunc("GET /api/employer/organizations", h.handleListOrganizations)
+	mux.HandleFunc("POST /api/employer/organizations", h.handleCreateOrganization)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}", h.handleGetOrganization)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}", h.handleUpdateOrganization)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/claim", h.handleCreateClaim)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/verify-domain", h.handleVerifyDomain)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/manual-verification", h.handleManualVerification)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/manual-verification/approve", h.handleApproveManualVerification)
+	mux.HandleFunc("GET /api/employer/invitations", h.handleListInvitations)
+	mux.HandleFunc("POST /api/employer/invitations/{memberId}/accept", h.handleAnswerInvitation(true))
+	mux.HandleFunc("POST /api/employer/invitations/{memberId}/decline", h.handleAnswerInvitation(false))
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/members", h.handleListMembers)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/members", h.handleAddMember)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/members/{memberId}", h.handleUpdateMember)
+	mux.HandleFunc("DELETE /api/employer/organizations/{orgId}/members/{memberId}", h.handleDeleteMember)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/members/{memberId}/resend", h.handleResendInvite)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/jobs", h.handleListPostings)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/jobs", h.handleCreatePosting)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/jobs/{postingId}", h.handleGetPosting)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/jobs/{postingId}", h.handleUpdatePosting)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/jobs/{postingId}/{action}", h.handlePostingAction)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants", h.handleListApplicants)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}", h.handleGetApplicant)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/applicants/{submissionId}/stage", h.handleApplicantStage)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/applicants/{submissionId}/assignment", h.handleApplicantAssignment)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/interviews", h.handleInterviews)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/applicants/{submissionId}/interviews", h.handleInterviews)
+	mux.HandleFunc("PATCH /api/employer/organizations/{orgId}/applicants/{submissionId}/interviews/{interviewId}", h.handleUpdateInterview)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/notes", h.handleListApplicantNotes)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/applicants/{submissionId}/notes", h.handleAddApplicantNote)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/applicants/{submissionId}/resume", h.handleApplicantResume)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/analytics", h.handleAnalytics)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages", h.handleListThreads)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/messages/{threadId}", h.handleListMessages)
+	mux.HandleFunc("POST /api/employer/organizations/{orgId}/messages/{threadId}/reply", h.handleReply)
+	mux.HandleFunc("GET /api/employer/organizations/{orgId}/notification-preferences", h.handleEmployerPreferences)
+	mux.HandleFunc("PUT /api/employer/organizations/{orgId}/notification-preferences", h.handleEmployerPreferences)
+	mux.HandleFunc("GET /api/jobs/notifications/preferences", h.handleCandidatePreferences)
+	mux.HandleFunc("PUT /api/jobs/notifications/preferences", h.handleCandidatePreferences)
+	mux.HandleFunc("GET /api/jobs/notifications/stream", h.handleNotificationStream)
+	mux.HandleFunc("GET /api/employer/notifications/stream", h.handleNotificationStream)
+	mux.HandleFunc("GET /api/jobs/first-party/messages", h.handleListCandidateMessageThreads)
+	mux.HandleFunc("GET /api/jobs/first-party/messages/{threadId}", h.handleGetCandidateMessageThread)
+	mux.HandleFunc("POST /api/jobs/first-party/messages/{threadId}/read", h.handleReadCandidateMessageThread)
+	mux.HandleFunc("POST /api/jobs/applications/{applicationId}/messages/reply", h.handleCandidateReply)
+	mux.HandleFunc("GET /api/jobs/employer/{orgId}/erp-link", h.handleGetERPLink)
+	mux.HandleFunc("PUT /api/jobs/employer/{orgId}/erp-link", h.handlePutERPLink)
+	mux.HandleFunc("DELETE /api/jobs/employer/{orgId}/erp-link", h.handleDeleteERPLink)
+	mux.HandleFunc("POST /api/jobs/employer/{orgId}/erp-link/sync", h.handleSyncERPLink)
+	mux.HandleFunc("POST /api/jobs/jobs/{id}/apply", h.handleFirstPartyApply)
+	mux.HandleFunc("POST /api/jobs/{id}/apply", h.handleFirstPartyApply)
+}
+
+func (h *Handler) signedIn(w http.ResponseWriter, r *http.Request) (*profile.Profile, bool) {
+	if h == nil || h.auth == nil {
+		httputil.WriteErr(w, http.StatusUnauthorized, "missing session")
+		return nil, false
+	}
+	p, code, message := h.auth.ProfileFromRequest(r.Context(), r)
+	if code != 0 {
+		httputil.WriteErr(w, code, message)
+		return nil, false
+	}
+	if p == nil || p.IsAnonymous {
+		httputil.WriteErr(w, http.StatusUnauthorized, "sign in required")
+		return nil, false
+	}
+	return p, true
+}
+
+type accessMode int
+
+const (
+	accessMember accessMode = iota
+	accessAdmin
+	accessPublish
+	accessApplicants
+)
+
+func (h *Handler) access(w http.ResponseWriter, r *http.Request, mode accessMode, verified bool) (*profile.Profile, Access, bool) {
+	p, ok := h.signedIn(w, r)
+	if !ok {
+		return nil, Access{}, false
+	}
+	orgID := r.PathValue("orgId")
+	if !validUUID(orgID) {
+		httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+		return nil, Access{}, false
+	}
+	a, err := h.repo.GetAccess(r.Context(), orgID, p.ID)
+	if errors.Is(err, ErrNotFound) {
+		telemetry.Event(
+			r.Context(), "authorization.denied",
+			"outcome", "failure",
+			"workspace", "employer",
+			"reason", "organization_not_found",
+			"organizationId", orgID,
+			"profileId", p.ID,
+		)
+		httputil.WriteErr(w, http.StatusNotFound, "organization not found")
+		return nil, Access{}, false
+	}
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return nil, Access{}, false
+	}
+	allowed := true
+	switch mode {
+	case accessAdmin:
+		allowed = a.CanAdminister()
+	case accessPublish:
+		allowed = a.CanPublish()
+	case accessApplicants:
+		allowed = a.CanWorkWithApplicants()
+	}
+	if !allowed {
+		telemetry.Event(
+			r.Context(), "authorization.denied",
+			"outcome", "failure",
+			"workspace", "employer",
+			"reason", "insufficient_role",
+			"organizationId", orgID,
+			"profileId", p.ID,
+			"requiredMode", int(mode),
+		)
+		httputil.WriteErr(w, http.StatusForbidden, "insufficient organization role")
+		return nil, Access{}, false
+	}
+	if verified && !a.Verified() {
+		telemetry.Event(
+			r.Context(), "authorization.denied",
+			"outcome", "failure",
+			"workspace", "employer",
+			"reason", "organization_unverified",
+			"organizationId", orgID,
+			"profileId", p.ID,
+		)
+		httputil.WriteErr(w, http.StatusForbidden, "verified organization required")
+		return nil, Access{}, false
+	}
+	return p, a, true
+}
+
+func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+func decodeOptionalJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	if r.Body == nil || r.ContentLength == 0 {
+		return true
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(target); err != nil {
+		if errors.Is(err, io.EOF) {
+			return true
+		}
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	var trailing any
+	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+func pagination(r *http.Request) (int, int) {
+	return paginationUpTo(r, maxPageSize)
+}
+
+// paginationUpTo reads limit (default defaultPageSize, at most max) and offset.
+func paginationUpTo(r *http.Request, max int) (int, int) {
+	limit := defaultPageSize
+	if value, err := strconv.Atoi(r.URL.Query().Get("limit")); err == nil && value > 0 && value <= max {
+		limit = value
+	}
+	offset := 0
+	if value, err := strconv.Atoi(r.URL.Query().Get("offset")); err == nil && value >= 0 {
+		offset = value
+	}
+	return limit, offset
+}
+
+func parsePositiveInt64(raw string) int64 {
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil || value < 0 {
+		return 0
+	}
+	return value
+}
+
+func parseOptionalBool(raw string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "false":
+		return false, nil
+	case "true":
+		return true, nil
+	default:
+		return false, ErrInvalidMessage
+	}
+}
+
+func validUUID(value string) bool {
+	_, err := database.ParseUUID(value)
+	return err == nil
+}
+
+func requireUUID(w http.ResponseWriter, value, notFoundMessage string) bool {
+	if validUUID(strings.TrimSpace(value)) {
+		return true
+	}
+	httputil.WriteErr(w, http.StatusNotFound, notFoundMessage)
+	return false
+}
+
+func validHTTPURL(value string) bool {
+	parsed, err := url.Parse(value)
+	return err == nil && (parsed.Scheme == "https" || parsed.Scheme == "http") && parsed.Hostname() != ""
+}
+
+func validEmail(value string) bool {
+	if value != strings.TrimSpace(value) || strings.Count(value, "@") != 1 {
+		return false
+	}
+	at := strings.LastIndex(value, "@")
+	if at <= 0 || at > 64 || at == len(value)-1 || len(value) > 254 {
+		return false
+	}
+	address, err := netmail.ParseAddress(value)
+	if err != nil || address.Address != value {
+		return false
+	}
+	_, ok := normalizeDomain(value[at+1:])
+	return ok
+}
+
+func writeRepositoryError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrNotFound):
+		httputil.WriteErr(w, http.StatusNotFound, "not found")
+	case errors.Is(err, ErrLastOwner):
+		httputil.WriteErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrUnverified):
+		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, ErrInsufficientRole):
+		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, ErrAlreadyVerified):
+		httputil.WriteErr(w, http.StatusConflict, "Your company is already verified for this domain.")
+	case errors.Is(err, ErrInvalidAssignee):
+		httputil.WriteErr(w, http.StatusBadRequest, "Choose an owner from your hiring team.")
+	case errors.Is(err, ErrInvalidTransition), errors.Is(err, ErrConflict),
+		errors.Is(err, ErrIdempotencyConflict), errors.Is(err, ErrJobNotAccepting),
+		errors.Is(err, ErrStalePosting):
+		httputil.WriteErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, ErrNotTechRole), errors.Is(err, ErrCandidateEmailRequired):
+		httputil.WriteErr(w, http.StatusUnprocessableEntity, err.Error())
+	case errors.Is(err, ErrInvalidPosting), errors.Is(err, ErrInvalidResume),
+		errors.Is(err, ErrInvalidInterview),
+		errors.Is(err, ErrInvalidAnswers), errors.Is(err, ErrInvalidMessage):
+		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+	case IsConflict(err):
+		httputil.WriteErr(w, http.StatusConflict, "conflict")
+	default:
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "request failed")
+	}
+}

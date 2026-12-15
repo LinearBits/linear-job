@@ -1,0 +1,522 @@
+// @vitest-environment happy-dom
+
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
+import { usePipelineApplications } from './usePipelineApplications';
+
+const {
+  fetchResult,
+  createApplicationMock,
+  fetchJobMock,
+  updateApplicationMock,
+  deleteApplicationMock,
+} = vi.hoisted(() => ({
+  fetchResult: vi.fn(),
+  createApplicationMock: vi.fn(),
+  fetchJobMock: vi.fn(),
+  updateApplicationMock: vi.fn(),
+  deleteApplicationMock: vi.fn(),
+}));
+
+vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetchResult: fetchResult }));
+vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
+  createApplication: createApplicationMock,
+  fetchJob: fetchJobMock,
+  updateApplication: updateApplicationMock,
+  deleteApplicationResult: deleteApplicationMock,
+}));
+vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({
+  useGuestMigrationRefresh: () => undefined,
+}));
+
+const page = (ids: string[], total: number, offset = 0): { ok: true; data: ApplicationsPage } => ({
+  ok: true,
+  data: {
+    applications: ids.map((id) => ({ id, status: 'saved' })) as ApplicationsPage['applications'],
+    total,
+    limit: 100,
+    offset,
+  },
+});
+
+describe('usePipelineApplications', () => {
+  beforeEach(() => {
+    fetchResult.mockReset();
+    createApplicationMock.mockReset();
+    updateApplicationMock.mockReset();
+    deleteApplicationMock.mockReset();
+  });
+
+  it.each(['conflict', 'network failure'])(
+    'restores a rejected deletion and reports %s',
+    async (failure) => {
+      const message = 'Stop active AI Apply runs and resolve pending email delivery first.';
+      fetchResult.mockResolvedValue(page(['retained'], 1));
+      if (failure === 'conflict')
+        deleteApplicationMock.mockResolvedValue({ ok: false, status: 409, error: message });
+      else deleteApplicationMock.mockRejectedValue(new Error('offline'));
+      const { result } = renderHook(() => usePipelineApplications(true));
+      await waitFor(() => expect(result.current.loading).toBe(false));
+      await act(async () => {
+        expect(await result.current.remove('retained')).toEqual({
+          ok: false,
+          error: failure === 'conflict' ? message : 'Could not remove this application. Try again.',
+        });
+      });
+      expect(result.current.applications.map((row) => row.id)).toEqual(['retained']);
+      expect(result.current.total).toBe(1);
+      expect(result.current.loading).toBe(false);
+    },
+  );
+
+  it('serializes changes to the same application so a late notes save and stage move both survive', async () => {
+    const before = { id: 'a', status: 'saved', notes: 'Original' };
+    fetchResult.mockResolvedValue({
+      ok: true,
+      data: { ...page([], 1).data, applications: [before] },
+    });
+    let releaseNotes!: () => void;
+    let stored = before;
+    updateApplicationMock.mockImplementation(async (_id, patch) => {
+      if (patch.notes)
+        await new Promise<void>((resolve) => {
+          releaseNotes = resolve;
+        });
+      stored = { ...stored, ...patch };
+      return { ok: true, data: stored };
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let note!: Promise<unknown>;
+    let move!: Promise<unknown>;
+    act(() => {
+      note = result.current.patch('a', { notes: 'Saved note' });
+    });
+    await waitFor(() => expect(updateApplicationMock).toHaveBeenCalledTimes(1));
+    act(() => {
+      move = result.current.move('a', 'interviewing');
+    });
+    expect(updateApplicationMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      releaseNotes();
+      await Promise.all([note, move]);
+    });
+    expect(result.current.applications[0]).toMatchObject({
+      notes: 'Saved note',
+      status: 'interviewing',
+    });
+  });
+
+  it('does not reinsert a removed application when its earlier PATCH returns', async () => {
+    fetchResult.mockResolvedValue(page(['a'], 1));
+    let releaseMove!: (response: unknown) => void;
+    updateApplicationMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        releaseMove = resolve;
+      }),
+    );
+    deleteApplicationMock.mockResolvedValueOnce({ ok: true });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    let move!: Promise<unknown>;
+    let remove!: Promise<unknown>;
+    act(() => {
+      move = result.current.move('a', 'interviewing');
+    });
+    await waitFor(() => expect(updateApplicationMock).toHaveBeenCalledOnce());
+    act(() => {
+      remove = result.current.remove('a');
+    });
+    await act(async () => Promise.resolve());
+    await act(async () => {
+      releaseMove({ ok: true, data: { id: 'a', status: 'interviewing' } });
+      await Promise.all([move, remove]);
+    });
+    expect(result.current.applications).toEqual([]);
+    expect(result.current.total).toBe(0);
+  });
+
+  it('rolls back a rejected PATCH and can refresh once the connection comes back', async () => {
+    fetchResult.mockResolvedValueOnce(page(['a'], 1)).mockResolvedValueOnce(page(['fresh'], 1));
+    updateApplicationMock.mockRejectedValueOnce(new Error('connection lost'));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      expect(await result.current.move('a', 'interviewing')).toMatchObject({ ok: false });
+    });
+    expect(result.current.applications[0]?.status).toBe('saved');
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.applications.map((row) => row.id)).toEqual(['fresh']);
+  });
+
+  it('keeps totals stable when an older saved job is added again', async () => {
+    fetchResult
+      .mockResolvedValueOnce(page(['newest'], 101))
+      .mockResolvedValueOnce(page(['older'], 101));
+    createApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 'older', status: 'saved' },
+      created: false,
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => result.current.addJob('job-older'));
+    expect(result.current.applications.map((row) => row.id)).toEqual(['older', 'newest']);
+    expect(result.current.total).toBe(101);
+    expect(fetchResult).toHaveBeenLastCalledWith('/api/jobs/applications?limit=1&offset=0');
+  });
+
+  it('reconciles stage totals when an existing card changes status', async () => {
+    const before = {
+      total: 1,
+      saved: 1,
+      applied: 0,
+      interviewing: 0,
+      offer: 0,
+      rejected: 0,
+      withdrawn: 0,
+      appliedLast7: 0,
+      appliedLast30: 0,
+    };
+    fetchResult
+      .mockResolvedValueOnce({
+        ...page(['older'], 1),
+        data: { ...page(['older'], 1).data, counts: before },
+      })
+      .mockResolvedValueOnce({
+        ...page(['older'], 1),
+        data: { ...page(['older'], 1).data, counts: { ...before, saved: 0, applied: 1 } },
+      });
+    createApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 'older', status: 'applied' },
+      created: false,
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => result.current.addJob('job-older'));
+    await waitFor(() => expect(result.current.counts?.applied).toBe(1));
+    expect(result.current.counts?.saved).toBe(0);
+    expect(result.current.total).toBe(1);
+  });
+
+  it('keeps the newer stage totals when an upsert count request comes back out of order', async () => {
+    const counts = {
+      total: 1,
+      saved: 1,
+      applied: 0,
+      interviewing: 0,
+      offer: 0,
+      rejected: 0,
+      withdrawn: 0,
+      appliedLast7: 0,
+      appliedLast30: 0,
+    };
+    const before = { ...page(['a'], 1), data: { ...page(['a'], 1).data, counts } };
+    let finishCount!: (value: typeof before) => void;
+    fetchResult.mockResolvedValueOnce(before).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishCount = resolve;
+        }),
+    );
+    createApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      created: false,
+      data: { id: 'a', status: 'saved' },
+    });
+    updateApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 'a', status: 'interviewing' },
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    await act(async () => {
+      await result.current.addJob('already-saved');
+    });
+    await act(async () => {
+      await result.current.move('a', 'interviewing');
+    });
+    await act(async () => finishCount(before));
+
+    expect(result.current.counts).toMatchObject({ saved: 0, interviewing: 1 });
+  });
+
+  it('looks tracked stages up once per hundred jobs, not once per row', async () => {
+    fetchResult.mockResolvedValueOnce(page(['newest'], 1));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    fetchResult.mockReset();
+    fetchResult.mockImplementation(async (url: string) => ({
+      ok: true,
+      data: {
+        applications: decodeURIComponent(url).includes('job-0,')
+          ? [{ id: 'a0', jobId: 'job-0', status: 'offer' }]
+          : [],
+        total: 0,
+        limit: 100,
+        offset: 0,
+      },
+    }));
+    const ids = Array.from({ length: 150 }, (_, index) => `job-${index}`);
+    const map = await result.current.trackedStatuses(ids);
+    expect(fetchResult).toHaveBeenCalledTimes(2);
+    expect(map?.get('job-0')).toBe('offer');
+    expect(map?.has('job-1')).toBe(false);
+
+    fetchResult.mockResolvedValueOnce({ ok: false, error: 'down' });
+    expect(await result.current.trackedStatuses(['job-0'])).toBeNull();
+  });
+
+  it('never sends an imported stage that would move a tracked job back', async () => {
+    fetchResult.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        applications: [{ id: 'stale', jobId: 'job-stale', status: 'interviewing' }],
+        total: 1,
+        limit: 100,
+        offset: 0,
+      },
+    });
+    createApplicationMock.mockResolvedValue({
+      ok: true,
+      data: { id: 'x', jobId: 'job-x', status: 'applied' },
+      created: true,
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const calls = fetchResult.mock.calls.length;
+    const applied = { status: 'applied' as const, appliedAt: '2026-10-01T12:00:00.000Z' };
+
+    // The server says Offer: the stage is not sent.
+    await act(async () => result.current.addJob('job-offer', { ...applied, tracked: 'offer' }));
+    expect(createApplicationMock).toHaveBeenLastCalledWith('job-offer', undefined, undefined);
+
+    // The server says untracked: a stale board row does not overrule it.
+    await act(async () => result.current.addJob('job-stale', { ...applied, tracked: null }));
+    expect(createApplicationMock).toHaveBeenLastCalledWith(
+      'job-stale',
+      'applied',
+      '2026-10-01T12:00:00.000Z',
+    );
+
+    // The lookup failed: the board row is the fallback.
+    createApplicationMock.mockClear();
+    await act(async () => result.current.addJob('job-stale', applied));
+    expect(createApplicationMock).toHaveBeenLastCalledWith('job-stale', undefined, undefined);
+
+    // Saved is what a new row starts as: it is never sent.
+    await act(async () => result.current.addJob('job-new', { status: 'saved' }));
+    expect(createApplicationMock).toHaveBeenLastCalledWith('job-new', undefined, undefined);
+    // No per-row reads.
+    expect(fetchResult.mock.calls.length).toBe(calls);
+  });
+
+  it('keeps an imported stage and applied date for a guest', async () => {
+    localStorage.clear();
+    fetchJobMock.mockResolvedValue({ ok: true, job: { title: 'Engineer', companyName: 'Acme' } });
+    const { result } = renderHook(() => usePipelineApplications(false));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () =>
+      result.current.addJob('job-guest', {
+        status: 'applied',
+        appliedAt: '2026-10-01T12:00:00.000Z',
+      }),
+    );
+    await act(async () =>
+      result.current.addUrl({
+        url: 'https://acme.example/jobs/9',
+        title: 'Platform',
+        company: 'Acme',
+        status: 'applied',
+        appliedAt: '2026-10-02T12:00:00.000Z',
+      }),
+    );
+    expect(
+      result.current.applications.map((row) => [row.jobTitle, row.status, row.appliedAt]),
+    ).toEqual([
+      ['Platform', 'applied', '2026-10-02T12:00:00.000Z'],
+      ['Engineer', 'applied', '2026-10-01T12:00:00.000Z'],
+    ]);
+    expect(createApplicationMock).not.toHaveBeenCalled();
+  });
+
+  it('advances past duplicate pages and offers a refresh for a changed list', async () => {
+    const first = Array.from({ length: 100 }, (_, index) => `job-${index}`);
+    const overlapping = Array.from({ length: 100 }, (_, index) => `job-${index + 99}`);
+    fetchResult
+      .mockResolvedValueOnce(page(first, 200))
+      .mockResolvedValueOnce(page(overlapping, 201, 100))
+      .mockResolvedValueOnce(page(['job-199'], 201, 200));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.loadingMore).toBe(false));
+    expect(result.current.hasMore).toBe(true);
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.loadingMore).toBe(false));
+    expect(fetchResult).toHaveBeenNthCalledWith(2, '/api/jobs/applications?limit=100&offset=100');
+    expect(fetchResult).toHaveBeenNthCalledWith(3, '/api/jobs/applications?limit=100&offset=200');
+    expect(result.current.hasMore).toBe(false);
+    expect(result.current.needsRefresh).toBe(true);
+  });
+
+  it('ends loading when the initial request rejects', async () => {
+    fetchResult.mockRejectedValueOnce(new Error('network error'));
+    const { result } = renderHook(() => usePipelineApplications(true));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.error).toBe('Could not load applications. Try again.');
+  });
+
+  it('resets Load more on refresh and ignores the old page', async () => {
+    let resolveMore!: (value: ReturnType<typeof page>) => void;
+    const more = new Promise<ReturnType<typeof page>>((resolve) => {
+      resolveMore = resolve;
+    });
+    fetchResult
+      .mockResolvedValueOnce(page(['old'], 2))
+      .mockReturnValueOnce(more)
+      .mockResolvedValueOnce(page(['fresh'], 1));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.loadMore());
+    expect(result.current.loadingMore).toBe(true);
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.applications[0]?.id).toBe('fresh'));
+    expect(result.current.loadingMore).toBe(false);
+
+    await act(async () => resolveMore(page(['stale'], 2)));
+    expect(result.current.applications.map((row) => row.id)).toEqual(['fresh']);
+  });
+
+  it('keeps current stage counts when a page from before a move arrives', async () => {
+    const counts = {
+      total: 2,
+      saved: 1,
+      applied: 1,
+      interviewing: 0,
+      offer: 0,
+      rejected: 0,
+      withdrawn: 0,
+      appliedLast7: 0,
+      appliedLast30: 0,
+    };
+    let finish!: (value: ReturnType<typeof page>) => void;
+    fetchResult
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          applications: [{ id: 'a', status: 'applied' }],
+          counts,
+          total: 2,
+          limit: 100,
+          offset: 0,
+        },
+      })
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      );
+    updateApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 'a', status: 'interviewing' },
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.loadMore());
+    await act(async () => {
+      await result.current.move('a', 'interviewing');
+    });
+    await act(async () =>
+      finish({
+        ok: true,
+        data: {
+          applications: [{ id: 'b', status: 'saved' }] as ApplicationsPage['applications'],
+          counts,
+          total: 2,
+          limit: 100,
+          offset: 1,
+        },
+      }),
+    );
+    expect(result.current.applications.map((row) => row.id)).toEqual(['a', 'b']);
+    expect(result.current.counts).toMatchObject({ applied: 0, interviewing: 1 });
+  });
+
+  it('keeps a moved card when a refresh started mid-move is answered before the move lands', async () => {
+    const board = (status: string): ReturnType<typeof page> => ({
+      ok: true,
+      data: {
+        applications: [{ id: 'a', status }] as ApplicationsPage['applications'],
+        total: 1,
+        limit: 100,
+        offset: 0,
+      },
+    });
+    let resolveMove!: (value: unknown) => void;
+    let resolveRefresh!: (value: ReturnType<typeof page>) => void;
+    updateApplicationMock.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveMove = resolve;
+      }),
+    );
+    fetchResult
+      .mockResolvedValueOnce(board('applied'))
+      .mockReturnValueOnce(
+        new Promise<ReturnType<typeof page>>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+      )
+      .mockResolvedValueOnce(board('interviewing'));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Drag Applied → Interviewing, then Refresh before the PATCH returns.
+    let moved!: Promise<unknown>;
+    act(() => {
+      moved = result.current.move('a', 'interviewing');
+    });
+    act(() => result.current.reload());
+    // The PATCH settles first; the refresh was answered before the write committed.
+    await act(async () => {
+      resolveMove({ ok: true, data: { id: 'a', status: 'interviewing' } });
+      await moved;
+    });
+    await act(async () => resolveRefresh(board('applied')));
+    expect(result.current.applications[0]?.status).toBe('interviewing');
+
+    // The owed read follows and agrees.
+    await waitFor(() => expect(fetchResult).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.applications[0]?.status).toBe('interviewing');
+  });
+
+  it('ignores a signed-in response after switching to guest data', async () => {
+    let resolveCloud!: (value: ReturnType<typeof page>) => void;
+    fetchResult.mockReturnValueOnce(
+      new Promise<ReturnType<typeof page>>((resolve) => {
+        resolveCloud = resolve;
+      }),
+    );
+    const { result, rerender } = renderHook(({ signedIn }) => usePipelineApplications(signedIn), {
+      initialProps: { signedIn: true },
+    });
+
+    rerender({ signedIn: false });
+    const guestIds = result.current.applications.map((row) => row.id);
+    expect(result.current.loading).toBe(false);
+    await act(async () => resolveCloud(page(['cloud'], 1)));
+    expect(result.current.applications.map((row) => row.id)).toEqual(guestIds);
+  });
+});

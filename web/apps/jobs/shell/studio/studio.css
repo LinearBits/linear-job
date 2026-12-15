@@ -1,0 +1,882 @@
+/*
+ * Jobs Studio — header nav (split Pipeline ▾ / Writing Kit ▾ buttons, role
+ * search) + tools, page · dock shell, drawers, AI Apply Deck cards. No footer.
+ */
+
+.jobs-studio-shell {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  background: var(--bg);
+}
+
+/* No `display` here: this sheet loads after Tailwind, so it would beat the dock's
+   `hidden 2xl:flex` and keep it inline on narrow screens. */
+.jobs-studio-sidebar {
+  flex-direction: column;
+  min-height: 0;
+  background: color-mix(in srgb, var(--surface) 92%, var(--bg));
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
+/* Page tree (the phone nav drawer) */
+.jobs-app .jobs-tree {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.jobs-app .jobs-tree-row,
+.jobs-app .jobs-tree-leaf {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 2.125rem;
+  border-radius: 0.4375rem;
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.jobs-app .jobs-studio-drawer .jobs-tree-row,
+.jobs-app .jobs-studio-drawer .jobs-tree-leaf {
+  min-block-size: 2.75rem;
+  font-size: 13.5px;
+}
+
+.jobs-app .jobs-studio-drawer .jobs-topbar-btn--icon {
+  inline-size: 2.75rem;
+  block-size: 2.75rem;
+}
+
+/* A touch-only phone has no keyboard: its drawer leaves the shortcuts sheet out. */
+@media (hover: none) and (pointer: coarse) {
+  .jobs-app .jobs-studio-drawer [data-keyboard-only] {
+    display: none;
+  }
+}
+
+/* Root rows read a step above the pages that hang under them. */
+.jobs-app .jobs-tree-row {
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0 0.375rem 0 0.4375rem;
+  color: var(--text);
+  text-align: left;
+}
+
+/* A child's icon starts where its branch's label does (0.4375 + 1.125 + 0.5rem). */
+.jobs-app .jobs-tree-leaf {
+  gap: 0.4375rem;
+  margin-left: 0.3125rem;
+  padding: 0 0.375rem 0 0.75rem;
+}
+
+.jobs-app .jobs-tree-row:hover,
+.jobs-app .jobs-tree-leaf:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+.jobs-app .jobs-tree-row--static:hover {
+  background: transparent;
+}
+
+.jobs-app .jobs-tree-row:focus-visible,
+.jobs-app .jobs-tree-leaf:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.jobs-app .jobs-tree-row.is-active,
+.jobs-app .jobs-tree-leaf.is-active {
+  background: var(--jh-soft-2);
+  color: var(--text);
+  font-weight: 500;
+}
+
+.jobs-app :is(.jobs-tree-row, .jobs-tree-leaf)[aria-current='page'] {
+  position: relative;
+}
+
+.jobs-app :is(.jobs-tree-row, .jobs-tree-leaf)[aria-current='page']::before {
+  position: absolute;
+  inset-block: 0.375rem;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--jh-solid, currentColor);
+  content: '';
+}
+
+.jobs-app .jobs-tree-row.is-active:hover,
+.jobs-app .jobs-tree-leaf.is-active:hover {
+  background: var(--jh-soft-2);
+}
+
+.jobs-app .jobs-pulse-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
+  gap: 1px;
+  border: 1px solid var(--border);
+  border-radius: var(--jobs-radius-card);
+  background: var(--border);
+  overflow: hidden;
+}
+
+.jobs-app .jobs-pulse-stats__item {
+  min-width: 0;
+  padding: 0.625rem;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .jobs-pulse-stats__item:hover {
+  background: var(--jobs-muted-fill);
+}
+
+.jobs-app .jobs-pulse-stats__unread {
+  margin-block-start: 0.25rem;
+  color: var(--text);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .jobs-pulse-stats__unread[data-empty='true'] {
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+.jobs-app .jobs-pulse-stats__item:focus-visible {
+  outline: 2px solid var(--jh-solid, var(--accent));
+  outline-offset: -2px;
+}
+
+.jobs-app .jobs-tree-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  color: var(--text-3);
+  transition: color 120ms ease;
+}
+
+.jobs-app .jobs-tree-row:hover .jobs-tree-icon,
+.jobs-app .jobs-tree-leaf:hover .jobs-tree-icon {
+  color: var(--text-2);
+}
+
+.jobs-app .jobs-tree-leaf .jobs-tree-icon {
+  width: 0.875rem;
+}
+
+.jobs-app .is-active .jobs-tree-icon {
+  color: var(--text);
+}
+
+.jobs-app .jobs-tree-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobs-app .jobs-tree-trail {
+  flex-shrink: 0;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  color: var(--text-3);
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+/* Children hang off a guide line under the branch icon. */
+.jobs-app .jobs-tree-children {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  /* The guide line runs through the branch icon's centre. */
+  margin-left: 1rem;
+  padding-top: 1px;
+}
+
+.jobs-app .jobs-tree-children::before {
+  content: '';
+  position: absolute;
+  top: 0.1875rem;
+  bottom: 0.1875rem;
+  left: 0;
+  width: 1px;
+  background: var(--border);
+}
+
+.jobs-app .jobs-tree-badge,
+.jobs-app .jobs-tree-count {
+  flex-shrink: 0;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .jobs-tree-count {
+  color: var(--text-3);
+}
+
+.jobs-app .jobs-tree-badge {
+  min-width: 1.125rem;
+  padding: 0.125rem 0.3125rem;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.jobs-app .is-active .jobs-tree-badge {
+  background: var(--surface);
+}
+
+.jobs-app .jobs-tree-badge--hot,
+.jobs-app .is-active .jobs-tree-badge--hot {
+  background: var(--jh-solid);
+  color: var(--jh-on, #fff);
+}
+
+/*
+ * Header: every page in its group, the Pinned menu, then Hiring, the bell,
+ * settings and help. It is a size container, so the labels fold to icons as
+ * the bar narrows (beside Learn's logo and profile, or a phone's width) and,
+ * when even the icons don't fit, the pages move into the ≡ drawer.
+ */
+.jobs-app .jobs-topbar {
+  container: jobs-topbar / inline-size;
+  flex-shrink: 0;
+  min-width: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.jobs-app .jobs-topbar-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.5rem;
+}
+
+.jobs-app .jobs-topbar-nav,
+.jobs-app .jobs-topbar-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Attached contextual sub-bar beneath the global LinearBits header. */
+.jobs-app.jobs-subbar-host {
+  padding-inline: max(0.75rem, env(safe-area-inset-left)) max(0.75rem, env(safe-area-inset-right));
+}
+
+/* Phones: every pixel of the one-line bar goes to its 40px targets. */
+@media (max-width: 479px) {
+  .jobs-app.jobs-subbar-host {
+    padding-inline: 0.25rem;
+  }
+}
+
+.jobs-app .jobs-topbar--header {
+  flex: 1;
+  padding: 0;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.jobs-app .jobs-topbar--header .jobs-topbar-row {
+  height: 2.75rem;
+  padding: 0;
+  gap: 0.375rem;
+}
+
+.jobs-app .jobs-topbar-btn {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4375rem;
+  height: 1.875rem;
+  padding: 0 0.625rem;
+  border-radius: 0.5rem;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text-2);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.jobs-app .jobs-topbar-btn--icon {
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+}
+
+.jobs-app .jobs-topbar-jump > kbd {
+  display: none;
+}
+
+@container jobs-topbar (min-width: 75rem) {
+  .jobs-app .jobs-topbar-jump {
+    width: auto;
+    padding-inline: 0.5rem;
+  }
+
+  .jobs-app .jobs-topbar-jump > kbd {
+    display: inline-flex;
+  }
+}
+
+.jobs-app .jobs-topbar-btn:hover,
+.jobs-app .jobs-topbar-btn[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+.jobs-app .jobs-topbar-btn.is-active {
+  background: var(--jh-soft-2);
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--jh-solid);
+}
+
+.jobs-app .jobs-topbar-btn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: -2px;
+}
+
+.jobs-app .jobs-topbar-btn .jobs-tree-trail {
+  margin-left: -0.125rem;
+}
+
+.jobs-app .jobs-topbar-btn:hover .jobs-tree-trail,
+.jobs-app .jobs-topbar-btn:focus-visible .jobs-tree-trail {
+  opacity: 1;
+}
+
+/* Cluster grouping: Public discovery vs Member Workspace */
+.jobs-app .jobs-topbar-cluster {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.jobs-app .jobs-topbar-cluster--workspace {
+  position: relative;
+  padding: 1px 3px;
+  border-radius: 0.625rem;
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.jobs-app .jobs-topbar-cluster--workspace[data-signed-in='false'] {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--border));
+}
+
+.jobs-app .jobs-topbar-sep--cluster {
+  height: 1.125rem;
+  margin: 0 0.375rem;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+}
+
+/* Buttons requiring sign in */
+.jobs-app .jobs-topbar-btn--auth .jobs-topbar-icon {
+  color: var(--jh, var(--accent));
+  transition: color 120ms ease;
+}
+
+.jobs-app .jobs-topbar-btn--locked {
+  background: color-mix(in srgb, var(--jh, var(--accent)) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--jh, var(--accent)) 16%, transparent);
+  color: var(--text);
+}
+
+.jobs-app .jobs-topbar-btn--locked:hover {
+  background: color-mix(in srgb, var(--jh, var(--accent)) 12%, transparent);
+  border-color: color-mix(in srgb, var(--jh, var(--accent)) 30%, transparent);
+}
+
+.jobs-app .jobs-topbar-lock-icon {
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  pointer-events: none;
+  color: var(--jh, var(--accent));
+  opacity: 0.85;
+}
+
+.jobs-app .jobs-topbar-btn--auth[data-signed-in='true']:not(.is-active) {
+  background: color-mix(in srgb, var(--jh, var(--accent)) 4%, transparent);
+}
+
+.jobs-app .jobs-topbar-btn--auth[data-signed-in='true']:not(.is-active):hover {
+  background: color-mix(in srgb, var(--jh, var(--accent)) 10%, transparent);
+}
+
+.jobs-app .jobs-topbar-sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 1rem;
+  margin: 0 0.375rem;
+  background: var(--border);
+}
+
+.jobs-app .jobs-topbar-sep--group {
+  height: 0.875rem;
+  margin: 0 0.25rem;
+  background: color-mix(in srgb, var(--border) 70%, transparent);
+}
+
+/* ≡ only appears once the pages have moved into the drawer. */
+.jobs-app .jobs-topbar-btn--drawer {
+  display: none;
+}
+
+/* Narrower: every page keeps its name, set small under its icon. */
+@container jobs-topbar (max-width: 1019px) {
+  .jobs-app .jobs-topbar-cluster--workspace {
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+  }
+
+  .jobs-app .jobs-topbar-sep--cluster {
+    margin: 0 0.25rem;
+  }
+
+  .jobs-app .jobs-topbar-btn:has(.jobs-topbar-label) {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.1875rem;
+    width: auto;
+    height: 2.375rem;
+    min-width: 2.25rem;
+    padding: 0 0.375rem;
+  }
+
+  .jobs-app .jobs-topbar-label {
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  .jobs-app .jobs-topbar-btn .jobs-tree-trail {
+    display: none;
+  }
+
+  /* A count rides on the icon's corner. */
+  .jobs-app .jobs-topbar-btn .jobs-tree-badge {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 0.25rem);
+    padding: 0.0625rem 0.25rem;
+    border: 2px solid var(--surface);
+    font-size: 9px;
+  }
+}
+
+@container jobs-topbar (max-width: 639px) {
+  .jobs-app .jobs-topbar-btn:has(.jobs-topbar-label) {
+    min-width: 2.25rem;
+    padding: 0 0.25rem;
+  }
+
+  .jobs-app .jobs-topbar-sep--group {
+    margin: 0 0.125rem;
+  }
+}
+
+@container jobs-topbar (max-width: 959px) {
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-btn--drawer {
+    display: inline-flex;
+  }
+
+  .jobs-app
+    .jobs-topbar[data-mode='full']
+    .jobs-topbar-nav
+    .jobs-topbar-btn:not([data-phone]):not(.is-active),
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-nav .jobs-topbar-sep,
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-tools > :not([data-phone-keep]) {
+    display: none;
+  }
+}
+
+@container jobs-topbar (max-width: 459px) {
+  .jobs-app .jobs-topbar-row,
+  .jobs-app .jobs-topbar--header .jobs-topbar-row {
+    height: 3rem;
+    gap: 0;
+    padding: 0 0.25rem;
+  }
+
+  .jobs-app .jobs-topbar-tools {
+    gap: 0;
+  }
+
+  .jobs-app .jobs-topbar-row > .jobs-topbar-spacer {
+    min-width: 0;
+  }
+
+  .jobs-app .jobs-topbar-btn:has(.jobs-topbar-label) {
+    min-width: 2.75rem;
+    height: 2.75rem;
+    padding: 0 0.125rem;
+  }
+
+  .jobs-app .jobs-topbar-cluster--workspace {
+    border: 0;
+  }
+
+  /* `.jobs-topbar-row` outranks the base rules declared later on. */
+  .jobs-app .jobs-topbar-row .jobs-topbar-credits {
+    margin-inline: 0;
+  }
+
+  .jobs-app .jobs-topbar-row .jobs-topbar-credits > button {
+    height: 2.5rem;
+    padding-inline: 0.5rem;
+  }
+
+  /* An open page without a phone slot (Interviews, Résumés, Market…) shows in
+     the bar, so AI Apply steps into the drawer; otherwise the gear spills
+     past a 375px screen. */
+  .jobs-app
+    .jobs-topbar-nav:has(.jobs-topbar-btn.is-active:not([data-phone]))
+    .jobs-topbar-btn[data-phone][href$='/apply/ai']:not(.is-active) {
+    display: none;
+  }
+}
+
+@container jobs-topbar (max-width: 373px) {
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-nav .jobs-topbar-btn:not(.is-active),
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-split:not(.is-current) {
+    display: none;
+  }
+}
+
+/*
+ * Split header buttons (Pipeline ▾, Writing Kit ▾): the page link, then a
+ * slim chevron listing the pages it leads. Lit softly while any of them is open.
+ */
+.jobs-app .jobs-topbar-split {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: stretch;
+  border-radius: 0.5rem;
+}
+
+.jobs-app .jobs-topbar-split .jobs-topbar-btn {
+  padding-right: 0.375rem;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.jobs-app .jobs-topbar-split.is-current {
+  background: color-mix(in srgb, var(--jh-soft-2) 55%, transparent);
+}
+
+.jobs-app .jobs-topbar-split__more {
+  display: flex;
+}
+
+.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill {
+  width: 1.125rem;
+  height: auto;
+  min-height: 1.875rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0 0.5rem 0.5rem 0;
+  background: transparent;
+  color: var(--text-3);
+  justify-content: center;
+}
+
+.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill:hover,
+.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--text) 45%, transparent);
+  outline-offset: -2px;
+}
+
+@container jobs-topbar (max-width: 959px) {
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-split__more {
+    display: none;
+  }
+
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-split .jobs-topbar-btn {
+    padding-right: 0.125rem;
+  }
+
+  .jobs-app
+    .jobs-topbar[data-mode='full']
+    .jobs-topbar-nav
+    .jobs-topbar-split:not([data-phone]):not(.is-current) {
+    display: none;
+  }
+}
+
+/* The role search: a quiet pill before the Hiring switch. */
+.jobs-app .jobs-topbar-role {
+  display: inline-flex;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.jobs-app .jobs-topbar-role > .jobs-filter-pill {
+  max-width: 10rem;
+  height: 1.875rem;
+  color: var(--text-2);
+}
+
+@container jobs-topbar (max-width: 1179px) {
+  .jobs-app .jobs-topbar-role > .jobs-filter-pill > span,
+  .jobs-app .jobs-topbar-role > .jobs-filter-pill > svg:last-child {
+    display: none;
+  }
+
+  .jobs-app .jobs-topbar-role > .jobs-filter-pill {
+    justify-content: center;
+    width: 1.875rem;
+    padding: 0;
+  }
+}
+
+/* Credits ride in the header's tools. */
+.jobs-app .jobs-topbar-credits {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline: 0.125rem;
+}
+
+.jobs-app .jobs-topbar-credits > button {
+  height: 1.875rem;
+}
+
+/* The ⚙ workspace menu matches the header's icon buttons. */
+.jobs-app .jobs-topbar-menu .jobs-more--icon > .jobs-filter-pill {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-color: transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--text-2);
+}
+
+.jobs-app .jobs-topbar-menu .jobs-more--icon > .jobs-filter-pill > svg:first-child {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.jobs-app .jobs-topbar-menu .jobs-more--icon > .jobs-filter-pill:hover,
+.jobs-app .jobs-topbar-menu .jobs-more--icon > .jobs-filter-pill[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+/*
+ * Wide bars spell the credits out ("✦ 5 credits"); narrower ones keep the
+ * icon and count, the full sentence stays in the tooltip and accessible name.
+ */
+@container jobs-topbar (max-width: 1019px) {
+  .jobs-app .jobs-topbar-credits .jobs-credits-btn__unit {
+    display: none;
+  }
+}
+
+@container jobs-topbar (max-width: 639px) {
+  .jobs-app .jobs-topbar-credits > button {
+    gap: 0.25rem;
+    padding-inline: 0.4375rem;
+  }
+}
+
+/*
+ * A page bar with nothing but its title (no meta, no actions — an empty
+ * portal slot counts as none) folds away inside the Studio: the header marks
+ * the page and its command row titles it. Visually hidden, not removed, so
+ * the h1 stays.
+ */
+.jobs-app
+  .jobs-section-bar[data-studio='true']:not(:has([data-section-meta])):not(
+    :has([data-section-actions] > :not(:empty))
+  ) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.jobs-studio-sidebar--right {
+  border-left: 1px solid var(--border);
+  flex: 0 0 auto;
+  position: relative;
+}
+
+.jobs-studio-canvas {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.jobs-studio-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 6px;
+  cursor: col-resize;
+  z-index: 10;
+}
+
+.jobs-studio-resizer::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 2px;
+  width: 2px;
+  background: transparent;
+  transition: background-color 140ms ease;
+}
+
+.jobs-studio-resizer:hover::after,
+.jobs-studio-resizer[data-resizing='true']::after {
+  background: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+/* Keyboard resizing (←/→) shows where the handle is. */
+.jobs-studio-resizer:focus-visible {
+  outline: none;
+}
+
+.jobs-studio-resizer:focus-visible::after {
+  background: var(--accent);
+}
+
+/* Mobile & tablet slide-in modal drawer via native <dialog> */
+dialog.jobs-studio-drawer {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  max-width: min(88vw, 360px);
+  width: min(88vw, 360px);
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.35);
+  overscroll-behavior: contain;
+  opacity: 0;
+  transform: translateX(-100%);
+  transition:
+    opacity 180ms ease,
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+
+dialog.jobs-studio-drawer--right {
+  margin-left: auto;
+  transform: translateX(100%);
+}
+
+dialog.jobs-studio-drawer[open] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+/* A modal <dialog> doesn't stop the page behind it scrolling under a swipe or wheel. */
+:root:has(dialog.jobs-studio-drawer[open]) {
+  overflow: hidden;
+}
+
+@starting-style {
+  dialog.jobs-studio-drawer[open] {
+    opacity: 0;
+    transform: translateX(-100%);
+  }
+
+  dialog.jobs-studio-drawer--right[open] {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+}
+
+dialog.jobs-studio-drawer::backdrop {
+  background: rgb(15 23 42 / 0.42);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition:
+    opacity 180ms ease,
+    overlay 200ms allow-discrete,
+    display 200ms allow-discrete;
+}
+
+dialog.jobs-studio-drawer[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.jobs-studio-drawer[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Active tab indicator shape+accent border */
+.jobs-studio-tab[aria-selected='true'] {
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: inset 0 -2px 0 var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog.jobs-studio-drawer,
+  dialog.jobs-studio-drawer::backdrop,
+  .jobs-studio-resizer::after,
+  .jobs-app .jobs-tree-trail {
+    transition: none;
+  }
+}

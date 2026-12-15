@@ -1,0 +1,481 @@
+import { PLACEHOLDER_SOURCE_FILENAME } from '@jobs/shell/resumes/data/placeholderSource';
+import {
+  createApplication,
+  listApplications,
+  updateApplication,
+  type Application,
+  type ApplicationPatch,
+} from '@jobs/shell/jobs/data/jobsApi';
+import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
+import { listResumesResult, updateResume, uploadResume } from '@jobs/shell/resumes/data/resumesApi';
+import { createAnswer, createCoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { upsertApplicationByUrl } from '@jobs/shell/pipeline/applications/applicationsByUrlApi';
+import {
+  loadLocalSavedSearches,
+  syncSavedSearchesWithServer,
+  type SavedSearch,
+} from '@jobs/shell/hub/shared/savedSearchesSync';
+import { setHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
+import {
+  deleteGuestApplication,
+  listGuestApplications,
+} from '@jobs/store/guestPersistence/applicationsStore';
+import {
+  deleteGuestResume,
+  getGuestResume,
+  listGuestResumes,
+} from '@jobs/store/guestPersistence/resumesStore';
+import {
+  deleteGuestResumeFile,
+  getGuestResumeFile,
+} from '@jobs/store/guestPersistence/resumeFiles';
+import {
+  deleteGuestCoverLetter,
+  listGuestCoverLetters,
+} from '@jobs/store/guestPersistence/coverLettersStore';
+import { deleteGuestAnswer, listGuestAnswers } from '@jobs/store/guestPersistence/answersStore';
+import { isLocalId } from '@/store/guestPersistence/localId';
+import type {
+  LocalApplication,
+  LocalResume,
+  MigrationResult,
+} from '@jobs/store/guestPersistence/types';
+import { STORAGE_KEYS } from '@jobs/store/storageKeys';
+import { readStorageJson, removeStorageValue, writeStorageJson } from '@/store/persistence/storage';
+import { countLabel } from '@/lib/utils/plural';
+
+/*
+ * Guest migration coverage (sign-in sync), run by Learn's app-wide migrator
+ * through `jobsGuestMigrator`:
+ * - pipeline applications (catalog jobs, and links captured from other sites),
+ * - résumés (+ their files) when the plan includes résumé storage,
+ * - cover letters and answers,
+ * - saved searches → the `jobs.savedSearches` settings namespace.
+ */
+
+export interface MigrateGuestOptions {
+  canResumes: boolean;
+}
+
+/** Cloud UUID for a guest resume id, or undefined when it must not be sent. */
+function cloudResumeId(
+  localId: string | null | undefined,
+  localToCloud: Map<string, string>,
+): string | undefined {
+  if (!localId) return undefined;
+  const mapped = localToCloud.get(localId);
+  if (mapped) return mapped;
+  // Never PUT a guest `local-…` id onto a cloud application / saved search.
+  if (isLocalId(localId)) return undefined;
+  return localId;
+}
+
+/** Remap (or clear) the hub active-resume pointer after uploads assign cloud ids. */
+function remapHubActiveResume(localToCloud: Map<string, string>): void {
+  const stored = readStorageJson<string | null | undefined>(
+    STORAGE_KEYS.HUB_ACTIVE_RESUME,
+    undefined,
+    (value): value is string | null | undefined =>
+      value === undefined || value === null || typeof value === 'string',
+  );
+  if (typeof stored !== 'string' || !isLocalId(stored)) return;
+  const cloudId = localToCloud.get(stored);
+  if (cloudId) {
+    setHubActiveResume(cloudId);
+    return;
+  }
+  // Stale guest pointer with no remaining local resume — drop it so match-count
+  // / studio URL sync never GETs /api/resumes/local-….
+  if (!listGuestResumes().some((r) => r.id === stored)) {
+    setHubActiveResume(null);
+  }
+}
+
+function guestApplicationPatch(
+  guest: LocalApplication,
+  server: Application,
+  created: boolean,
+  resumeIdMap: Map<string, string>,
+): ApplicationPatch {
+  const patch: ApplicationPatch = {};
+  if (
+    guest.status !== server.status &&
+    (created || isStagePromotion(server.status, guest.status))
+  ) {
+    patch.status = guest.status;
+  }
+  const guestNotes = guest.notes.trim();
+  const serverNotes = (server.notes ?? '').trim();
+  if (guestNotes && !`\n\n${serverNotes}\n\n`.includes(`\n\n${guestNotes}\n\n`)) {
+    patch.notes = serverNotes ? `${server.notes}\n\n${guestNotes}` : guest.notes;
+  }
+
+  const resumeId = cloudResumeId(guest.resumeId, resumeIdMap);
+  if (resumeId && !server.resumeId && !server.resumeVariantId) patch.resumeId = resumeId;
+  if (
+    guest.resumeVariantId &&
+    !isLocalId(guest.resumeVariantId) &&
+    !server.resumeVariantId &&
+    (!server.resumeId || server.resumeId === resumeId)
+  ) {
+    patch.resumeVariantId = guest.resumeVariantId;
+  }
+  return patch;
+}
+
+async function migrateApplications(
+  resumeIdMap: Map<string, string>,
+): Promise<{ migrated: number; failed: number }> {
+  const local = listGuestApplications();
+  if (local.length === 0) return { migrated: 0, failed: 0 };
+
+  const existing = new Map<string, Application>();
+  const pageSize = 100;
+  const maxPages = 50;
+  for (let page = 0; page < maxPages; page++) {
+    const batch = await listApplications({ limit: pageSize, offset: page * pageSize });
+    for (const app of batch.applications) existing.set(app.jobId, app);
+    if (batch.applications.length < pageSize) break;
+  }
+
+  let migrated = 0;
+  let failed = 0;
+  for (const app of local) {
+    let server = existing.get(app.jobId);
+    let created = false;
+    // A link captured from another careers site has no catalog job: save it by
+    // its URL. Demo fixtures have neither and stay local.
+    if (isLocalId(app.jobId)) {
+      if (!app.sourceUrl) continue;
+      const captured = await upsertApplicationByUrl({
+        url: app.sourceUrl,
+        title: app.jobTitle,
+        company: app.jobCompany,
+        ...(app.capturedLocation ? { location: app.capturedLocation } : {}),
+        status: app.status === 'saved' ? 'saved' : 'applied',
+      });
+      if (!captured.ok) {
+        failed++;
+        continue;
+      }
+      server = captured.data;
+      created = captured.created !== false;
+    } else if (!server) {
+      const res = await createApplication(app.jobId, app.status);
+      if (!res.ok) {
+        failed++;
+        continue;
+      }
+      server = res.data;
+      created = res.created !== false;
+    }
+
+    const patch = guestApplicationPatch(app, server, created, resumeIdMap);
+    const needsPatch = Object.keys(patch).length > 0;
+    if (needsPatch) {
+      const updated = await updateApplication(server.id, {
+        ...patch,
+        expectedUpdatedAt: server.updatedAt,
+      });
+      if (!updated.ok) {
+        failed++;
+        continue;
+      }
+      server = updated.data;
+    }
+    existing.set(app.jobId, server);
+    const current = listGuestApplications().find((item) => item.id === app.id);
+    if (current && JSON.stringify(current) !== JSON.stringify(app)) {
+      failed++;
+      continue;
+    }
+    if (current) deleteGuestApplication(app.id);
+    if (created || needsPatch) migrated++;
+  }
+  return { migrated, failed };
+}
+
+async function migrateResumes(): Promise<{
+  migrated: number;
+  failed: number;
+  retained: number;
+  localToCloud: Map<string, string>;
+}> {
+  const local = listGuestResumes();
+  const localToCloud = new Map<string, string>();
+  if (local.length === 0) return { migrated: 0, failed: 0, retained: 0, localToCloud };
+
+  const uploaded = await accountResumeUploads();
+  const migratedIds: string[] = [];
+  let migrated = 0;
+  let failed = 0;
+  for (const resume of local) {
+    const file = await getGuestResumeFile(resume.id);
+    let cloudId = uploaded[resume.id];
+    if (!cloudId) {
+      const uploadFile =
+        file ??
+        new File([resume.mapping.summary || resume.title], PLACEHOLDER_SOURCE_FILENAME, {
+          type: 'text/plain',
+        });
+      const res = await uploadResume(uploadFile, {
+        title: resume.title,
+        isPublic: resume.isPublic,
+      });
+      if (!res.ok) {
+        failed++;
+        continue;
+      }
+      cloudId = res.resume.id;
+      if (cloudId) {
+        uploaded[resume.id] = cloudId;
+        saveResumeUploads(uploaded);
+      }
+    }
+
+    const updated = await updateResume(cloudId, {
+      title: resume.title,
+      mapping: resume.mapping,
+      isPublic: resume.isPublic,
+    });
+    if (!updated) {
+      failed++;
+      continue;
+    }
+
+    migrated++;
+    if (!guestResumeUnchanged(resume)) {
+      failed++;
+      continue;
+    }
+    if (file) {
+      const sourceDeleted = await deleteGuestResumeFile(resume.id);
+      if (!sourceDeleted) {
+        failed++;
+        continue;
+      }
+      if (!guestResumeUnchanged(resume)) {
+        failed++;
+        continue;
+      }
+    }
+    migratedIds.push(resume.id);
+    if (cloudId) localToCloud.set(resume.id, cloudId);
+  }
+  let deleted = 0;
+  for (const id of migratedIds) {
+    if (deleteGuestResume(id)) deleted++;
+    else failed++;
+  }
+  const kept = new Set(listGuestResumes().map((resume) => resume.id));
+  saveResumeUploads(Object.fromEntries(Object.entries(uploaded).filter(([id]) => kept.has(id))));
+  remapHubActiveResume(localToCloud);
+  return { migrated, failed, retained: local.length - deleted, localToCloud };
+}
+
+function guestResumeUnchanged(snapshot: LocalResume): boolean {
+  const current = getGuestResume(snapshot.id);
+  return !current || JSON.stringify(current) === JSON.stringify(snapshot);
+}
+
+const isUploadLedger = (value: unknown): value is Record<string, string> =>
+  !!value &&
+  typeof value === 'object' &&
+  !Array.isArray(value) &&
+  Object.values(value).every((id) => typeof id === 'string');
+
+/**
+ * Guest résumés already uploaded, by guest id. A step after the upload can fail
+ * (the mapping write, local cleanup) and the résumé stays for a retry, which
+ * then updates that copy instead of uploading another. A copy this account no
+ * longer lists (deleted there, or another account's) is uploaded again.
+ */
+async function accountResumeUploads(): Promise<Record<string, string>> {
+  const stored = readStorageJson<Record<string, string>>(
+    STORAGE_KEYS.GUEST_RESUME_UPLOADS,
+    {},
+    isUploadLedger,
+  );
+  if (Object.keys(stored).length === 0) return {};
+  const account = await listResumesResult();
+  if (!account.ok) return stored;
+  const live = new Set(account.data.map((resume) => resume.id));
+  return Object.fromEntries(Object.entries(stored).filter(([, cloudId]) => live.has(cloudId)));
+}
+
+function saveResumeUploads(uploaded: Record<string, string>): void {
+  if (Object.keys(uploaded).length > 0) {
+    writeStorageJson(STORAGE_KEYS.GUEST_RESUME_UPLOADS, uploaded);
+  } else {
+    removeStorageValue(STORAGE_KEYS.GUEST_RESUME_UPLOADS);
+  }
+}
+
+/**
+ * The server's limits for library text, in characters (code points). It
+ * refuses longer text rather than cutting it, so a guest draft past a limit is
+ * cut here; otherwise every sign-in would retry the same refused copy forever.
+ */
+const SERVER_LIMITS = { question: 2000, answer: 2000, letter: 20000 } as const;
+
+function fitServerLimit(text: string, max: number): string {
+  const chars = Array.from(text.trim());
+  return chars.length > max ? chars.slice(0, max).join('').trimEnd() : text;
+}
+
+async function migrateCoverLetters(): Promise<{ migrated: number; failed: number }> {
+  const local = listGuestCoverLetters();
+  if (local.length === 0) return { migrated: 0, failed: 0 };
+  const migratedIds: string[] = [];
+  let migrated = 0;
+  let failed = 0;
+  for (const letter of local) {
+    try {
+      await createCoverLetter({
+        // Demo job fixtures are not cloud UUIDs.
+        ...(letter.jobId && !isLocalId(letter.jobId) ? { jobId: letter.jobId } : {}),
+        ...(letter.jobTitle ? { jobTitle: letter.jobTitle } : {}),
+        ...(letter.jobCompany ? { jobCompany: letter.jobCompany } : {}),
+        title: letter.title,
+        body: fitServerLimit(letter.body, SERVER_LIMITS.letter),
+        tone: letter.tone,
+      });
+      migrated++;
+      migratedIds.push(letter.id);
+    } catch {
+      failed++; // keep local draft for retry
+    }
+  }
+  for (const id of migratedIds) deleteGuestCoverLetter(id);
+  return { migrated, failed };
+}
+
+async function migrateAnswers(): Promise<{ migrated: number; failed: number }> {
+  const local = listGuestAnswers();
+  if (local.length === 0) return { migrated: 0, failed: 0 };
+  const migratedIds: string[] = [];
+  let migrated = 0;
+  let failed = 0;
+  for (const answer of local) {
+    try {
+      await createAnswer({
+        category: answer.category,
+        question: fitServerLimit(answer.question, SERVER_LIMITS.question),
+        answer: fitServerLimit(answer.answer, SERVER_LIMITS.answer),
+        isDefault: answer.isDefault,
+      });
+      migrated++;
+      migratedIds.push(answer.id);
+    } catch {
+      failed++; // keep local draft for retry
+    }
+  }
+  for (const id of migratedIds) deleteGuestAnswer(id);
+  return { migrated, failed };
+}
+
+function stripLocalResumeIds(list: SavedSearch[]): SavedSearch[] {
+  return list.map((search) => {
+    if (!search.resumeId || !isLocalId(search.resumeId)) return search;
+    const { resumeId: _drop, ...rest } = search;
+    return rest;
+  });
+}
+
+async function migrateSavedSearches(): Promise<number> {
+  const local = stripLocalResumeIds(loadLocalSavedSearches() as SavedSearch[]);
+  if (local.length === 0) {
+    // Still pull server presets onto this device when signed in.
+    await syncSavedSearchesWithServer([]);
+    return 0;
+  }
+  const beforeIds = new Set(local.map((s) => s.id));
+  const merged = await syncSavedSearchesWithServer(local);
+  // Count local presets that are now on the account (all local ones that survived merge).
+  return merged.filter((s) => beforeIds.has(s.id)).length;
+}
+
+export async function migrateGuestData(opts: MigrateGuestOptions): Promise<MigrationResult> {
+  // Resumes first so application patches can remap local resume ids to cloud ids.
+  const localResumeCount = listGuestResumes().length;
+  const skippedResumes = !opts.canResumes && localResumeCount > 0;
+  const resumeMigration = opts.canResumes
+    ? await migrateResumes()
+    : {
+        migrated: 0,
+        failed: 0,
+        retained: localResumeCount,
+        localToCloud: new Map<string, string>(),
+      };
+  if (!opts.canResumes) {
+    // Still clear a dangling local pointer when entitlements block upload — the
+    // cloud repo cannot open it, and leaving it triggers match-count / studio GETs.
+    remapHubActiveResume(new Map());
+  }
+
+  const applications = await migrateApplications(resumeMigration.localToCloud);
+  const coverLetters = await migrateCoverLetters();
+  const answers = await migrateAnswers();
+  const savedSearches = await migrateSavedSearches();
+
+  return {
+    applications: applications.migrated,
+    failedApplications: applications.failed,
+    resumes: resumeMigration.migrated,
+    failedResumes: resumeMigration.failed,
+    retainedResumes: resumeMigration.retained,
+    coverLetters: coverLetters.migrated,
+    failedCoverLetters: coverLetters.failed,
+    answers: answers.migrated,
+    failedAnswers: answers.failed,
+    savedSearches,
+    skippedResumes,
+  };
+}
+
+export function buildMigrationMessage(result: MigrationResult): string | null {
+  const parts: string[] = [];
+  if (result.applications > 0) parts.push(countLabel(result.applications, 'tracked job'));
+  if (result.resumes > 0) parts.push(countLabel(result.resumes, 'résumé'));
+  if (result.coverLetters > 0) parts.push(countLabel(result.coverLetters, 'cover letter'));
+  if (result.answers > 0) parts.push(countLabel(result.answers, 'answer'));
+  if (result.savedSearches > 0) {
+    parts.push(countLabel(result.savedSearches, 'saved search', 'saved searches'));
+  }
+
+  const messages: string[] = [];
+  if (parts.length > 0) {
+    const saved =
+      parts.length === 1
+        ? parts[0]!
+        : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+    messages.push(`Saved ${saved} to your account.`);
+  }
+
+  // Failed rows stay in guest storage and go up on the next sign-in.
+  const stayed = (count: number, one: string) =>
+    `${countLabel(count, one)} couldn’t be saved yet and ${count === 1 ? 'stays' : 'stay'} on this device.`;
+  if (result.failedApplications > 0) {
+    messages.push(stayed(result.failedApplications, 'tracked job'));
+  }
+  if (result.failedCoverLetters > 0) {
+    messages.push(stayed(result.failedCoverLetters, 'cover letter'));
+  }
+  if (result.failedAnswers > 0) messages.push(stayed(result.failedAnswers, 'answer'));
+
+  const retained = result.retainedResumes;
+  const remain = retained === 1 ? 'remains' : 'remain';
+  if (result.failedResumes > 0) {
+    messages.push(
+      `${countLabel(result.failedResumes, 'résumé')} ${result.failedResumes === 1 ? 'needs' : 'need'} attention; ` +
+        `${countLabel(retained, 'résumé')} ${remain} safely on this device.`,
+    );
+  } else if (result.skippedResumes) {
+    messages.push(
+      `Your ${countLabel(retained, 'résumé')} ${retained === 1 ? 'stays' : 'stay'} on this device until your plan includes résumé storage.`,
+    );
+  } else if (retained > 0) {
+    messages.push(`${countLabel(retained, 'résumé')} ${remain} on this device.`);
+  }
+  return messages.length > 0 ? messages.join(' ') : null;
+}

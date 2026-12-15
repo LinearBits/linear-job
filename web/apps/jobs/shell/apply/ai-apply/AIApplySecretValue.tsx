@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { APPLY_ICON_BTN } from '../applyUi';
+import { copyToClipboard } from './aiApplyHelpers';
+
+/**
+ * Displays a masked credential and fetches the plaintext secret only on explicit
+ * reveal or copy. Copied secrets are never cached in component state.
+ */
+export function AIApplySecretValue({
+  load,
+  label,
+}: {
+  load: () => Promise<string>;
+  label: string;
+}) {
+  const [value, setValue] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const [state, setState] = useState<'idle' | 'loading' | 'copied' | 'error'>('idle');
+  const pending = useRef<Promise<string | null> | null>(null);
+  const copyTimer = useRef<number | null>(null);
+
+  const clearCopyTimer = () => {
+    if (copyTimer.current !== null) {
+      window.clearTimeout(copyTimer.current);
+      copyTimer.current = null;
+    }
+  };
+
+  useEffect(() => clearCopyTimer, []);
+
+  const fetchValue = () => {
+    if (pending.current) return pending.current;
+    clearCopyTimer();
+    setState('loading');
+    const request = Promise.resolve()
+      .then(load)
+      .then((next) => {
+        setState('idle');
+        return next;
+      })
+      .catch(() => {
+        clearCopyTimer();
+        setState('error');
+        return null;
+      })
+      .finally(() => {
+        pending.current = null;
+      });
+    pending.current = request;
+    return request;
+  };
+
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <code className="min-w-0 flex-1 truncate rounded-md bg-[var(--jobs-muted-fill)] px-2 py-1 font-mono text-[length:var(--fs-2xs)] text-ink">
+        {shown && value ? value : '••••••••••••••••••••'}
+      </code>
+      <button
+        type="button"
+        className={APPLY_ICON_BTN}
+        aria-label={shown ? `Hide ${label}` : `Show ${label}`}
+        disabled={state === 'loading'}
+        onClick={() => {
+          if (shown) {
+            setShown(false);
+            setValue(null);
+            return;
+          }
+          void fetchValue().then((next) => {
+            if (next) {
+              setValue(next);
+              setShown(true);
+            }
+          });
+        }}
+      >
+        {state === 'loading' ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+        ) : shown ? (
+          <EyeOff className="h-3.5 w-3.5" aria-hidden />
+        ) : (
+          <Eye className="h-3.5 w-3.5" aria-hidden />
+        )}
+      </button>
+      <button
+        type="button"
+        className={APPLY_ICON_BTN}
+        aria-label={`Copy ${label}`}
+        disabled={state === 'loading'}
+        onClick={() => {
+          void (shown && value ? Promise.resolve(value) : fetchValue()).then(async (next) => {
+            if (next && (await copyToClipboard(next))) {
+              clearCopyTimer();
+              setState('copied');
+              copyTimer.current = window.setTimeout(() => {
+                copyTimer.current = null;
+                setState('idle');
+              }, 1500);
+            }
+          });
+        }}
+      >
+        {state === 'copied' ? (
+          <CheckCircle2 className="h-3.5 w-3.5 text-good" aria-hidden />
+        ) : (
+          <Copy className="h-3.5 w-3.5" aria-hidden />
+        )}
+      </button>
+      {state === 'error' ? (
+        <span role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+          Unavailable
+        </span>
+      ) : null}
+    </div>
+  );
+}

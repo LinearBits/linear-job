@@ -1,0 +1,137 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
+import { writeSignedInHint } from '@/store/auth/signedInHint';
+import { jobsAccountScope, resetJobsAccountScopeForTests } from '@jobs/store/jobsAccountScope';
+
+const auth = vi.hoisted(() => ({
+  configured: true,
+  loading: false,
+  authUnavailable: false,
+  identityEpoch: 0,
+  userId: null as string | null,
+  isAnonymous: true,
+  impersonating: false,
+}));
+const header = vi.hoisted(() => ({ available: false, phone: false }));
+vi.mock('@/platform/session/authContext', () => ({ useAuth: () => auth }));
+vi.mock('@/shell/AppHeaderContext', () => ({
+  AppHeaderModuleNav: ({ children }: { children: ReactNode }) =>
+    header.available ? children : null,
+  useAppHeaderModuleNavAvailable: () => header.available,
+}));
+vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/utils/useMediaQuery')>()),
+  useIsMobile: () => header.phone,
+}));
+vi.mock('@/surfaces/account/settings/useJobSearchPrefsSync', () => ({
+  useJobSearchPrefsSync: () => {},
+}));
+vi.mock('@jobs/hooks/useUnsavedEdits', () => ({ useUnsavedNavigationGuard: () => {} }));
+vi.mock('@jobs/shell/studio/JobsStudioContext', () => ({
+  JobsStudioProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock('@jobs/shell/studio/JobsTopBar', () => ({
+  JobsTopBar: ({ placement }: { placement: string }) => (
+    <div data-testid="jobs-topbar" data-placement={placement} />
+  ),
+}));
+vi.mock('@jobs/shell/studio/JobsRightRail', () => ({ JobsRightRail: () => null }));
+vi.mock('@jobs/shell/studio/JobsNavDrawer', () => ({
+  JobsNavDrawer: () => <div data-testid="jobs-nav-drawer" />,
+}));
+vi.mock('@jobs/shell/studio/JobsStudioBar', () => ({ JobsStudioBar: () => null }));
+vi.mock('@jobs/shell/pipeline/inbox/MailOutboxBar', () => ({ MailOutboxBar: () => null }));
+vi.mock('@jobs/shell/roles/rolesDialogStore', () => ({ RolesDialogHost: () => null }));
+
+import { JobsLayout } from './JobsLayout';
+
+/** A page that reads its account once, on mount, like the Offer Comparison. */
+function Page() {
+  const [account] = useState(jobsAccountScope);
+  return <p data-testid="page-account">{account}</p>;
+}
+
+function tree() {
+  return (
+    <MemoryRouter>
+      <Routes>
+        <Route element={<JobsLayout />}>
+          <Route index element={<Page />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  writeSignedInHint(false);
+  resetJobsAccountScopeForTests();
+  setUnifiedRailVisible(false);
+  Object.assign(header, { available: false, phone: false });
+  Object.assign(auth, {
+    authUnavailable: false,
+    userId: null,
+    isAnonymous: true,
+  });
+});
+
+function signIn() {
+  Object.assign(auth, { authUnavailable: false, userId: 'user-a', isAnonymous: false });
+}
+
+describe('JobsLayout', () => {
+  it('remounts pages read as the last account when auth answers signed out', () => {
+    writeSignedInHint(true, 'user-a');
+    // /api/auth/me failed: pages read as the last verified account on this browser.
+    Object.assign(auth, { authUnavailable: true, userId: null, isAnonymous: true });
+    const view = render(tree());
+    expect(screen.getByTestId('page-account').textContent).toBe('user-a');
+
+    // The retry finds the session expired: same epoch, still no userId.
+    Object.assign(auth, { authUnavailable: false });
+    view.rerender(tree());
+    expect(screen.getByTestId('page-account').textContent).toBe('guest');
+  });
+
+  it('keeps the nav drawer while the bar stands in the page', () => {
+    signIn();
+    setUnifiedRailVisible(true);
+    render(tree());
+    expect(screen.getByTestId('jobs-topbar').getAttribute('data-placement')).toBe('page');
+    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+  });
+
+  it('drops the nav drawer beside the unified rail, which lists every workspace', () => {
+    signIn();
+    header.available = true;
+    render(tree());
+    expect(screen.getByTestId('jobs-topbar').getAttribute('data-placement')).toBe('header');
+    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+
+    act(() => setUnifiedRailVisible(true));
+    expect(screen.queryByTestId('jobs-nav-drawer')).toBeNull();
+
+    act(() => setUnifiedRailVisible(false));
+    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+  });
+
+  it('keeps the nav drawer beside the rail for guests and on phones', () => {
+    header.available = true;
+    setUnifiedRailVisible(true);
+    const view = render(tree());
+    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+    view.unmount();
+
+    signIn();
+    header.phone = true;
+    render(tree());
+    expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+  });
+});

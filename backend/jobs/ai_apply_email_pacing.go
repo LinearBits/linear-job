@@ -1,0 +1,219 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
+)
+
+// Email applications are paced like browser runs (see ai_apply_pacing.go):
+// the same per-mode daily, hourly, per-employer and gap limits, and a gap
+// between messages to one employer address across every customer. A send
+// that may not go now becomes a queued email run with its hold; the email
+// worker sends it once the hold passes. Email has no open-run caps.
+
+type aiApplyEmailPacingStore interface {
+	TakeAIApplySlot(ctx context.Context, profileID, origin, siteKey string, pacing *aiApplyClaimPacing) (*AIApplyHold, error)
+	ReleaseAIApplyStart(ctx context.Context, profileID, siteKey string) error
+	SetAIApplyRunHold(ctx context.Context, profileID, runID string, hold AIApplyHold) error
+	ClaimDueAIApplyEmailRuns(ctx context.Context, limit int) ([]dueEmailRun, error)
+}
+
+// emailSiteKey paces by employer address: two employers on one mail host
+// (say gmail.com) are different employers.
+func emailSiteKey(employer string) string {
+	return clampLen("email:"+strings.ToLower(strings.TrimSpace(employer)), 300)
+}
+
+// emailSendMayHaveLeft reports whether a send attempt could have reached the
+// employer, so its pacing start must be kept.
+func emailSendMayHaveLeft(err error) bool {
+	return err == nil || errors.Is(err, errEmailApplyPending) || errors.Is(err, errEmailApplyNeedsReview)
+}
+
+// takeEmailSlot spends one pacing start for an email send now, or returns the
+// hold. release gives the start back when the send was refused before
+// anything left. Without pacing storage every send may go.
+func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey string) (*AIApplyHold, func(), error) {
+	noop := func() {}
+	cfg, _, paced := h.aiApplyPacing(ctx)
+	store, ok := h.repo.(aiApplyEmailPacingStore)
+	if !paced || !ok {
+		return nil, noop, nil
+	}
+	personal := 0
+	if settingsStore, ok := h.repo.(aiApplyStore); ok {
+		if settings, err := settingsStore.GetAIApplySettings(ctx, profileID); err == nil {
+			personal = settings.DailyLimit
+		}
+	}
+	hold, err := store.TakeAIApplySlot(ctx, profileID, origin, siteKey, &aiApplyClaimPacing{Config: cfg, PersonalDaily: personal})
+	if err != nil || hold != nil {
+		return hold, noop, err
+	}
+	return nil, func() {
+		if err := store.ReleaseAIApplyStart(context.WithoutCancel(ctx), profileID, siteKey); err != nil {
+			slog.Warn("jobs: AI Apply start release failed", "profile", profileID, "error", err)
+		}
+	}, nil
+}
+
+// deferEmailRun queues an email application that pacing held back.
+func (h *Handler) deferEmailRun(ctx context.Context, store aiApplyStore, profileID, appID, jobID, origin, employer, siteKey string, hold AIApplyHold, initialGrant, queueMax int) (AIApplyRun, bool, *aiApplySkip, error) {
+	pacer, ok := h.repo.(aiApplyEmailPacingStore)
+	if !ok {
+		return AIApplyRun{}, false, nil, errors.New("email pacing unavailable")
+	}
+	// Reserved like a browser run, so concurrent queueing cannot promise more
+	// credits or queued slots than the candidate has.
+	run, created, err := store.ReserveAIApplyRun(ctx, AIApplyRunInput{
+		ProfileID: profileID, ApplicationID: appID, JobID: jobID, Origin: origin, Channel: "email",
+		Status: aiRunQueued, ApplyURL: "mailto:" + employer, ATSProvider: "email", SiteKey: siteKey,
+	}, initialGrant, queueMax)
+	if errors.Is(err, errAIApplyQueueFull) {
+		return AIApplyRun{}, false, &aiApplySkip{ID: appID, Reason: aiApplyQueueFullMessage}, nil
+	}
+	if errors.Is(err, errAIApplyQueueCapacity) {
+		return AIApplyRun{}, false, &aiApplySkip{ID: appID, Reason: noApplicationCreditsMessage}, nil
+	}
+	if errors.Is(err, errAIApplyApplicationChanged) {
+		return AIApplyRun{}, false, &aiApplySkip{ID: appID, Reason: "already applied"}, nil
+	}
+	if err != nil || !created || run.ID == "" {
+		return run, created, nil, err
+	}
+	if err := pacer.SetAIApplyRunHold(ctx, profileID, run.ID, hold); err != nil {
+		return run, created, nil, err
+	}
+	if held, err := store.GetAIApplyRun(ctx, profileID, run.ID); err == nil && held != nil {
+		run = *held
+	}
+	return run, created, nil, nil
+}
+
+// drainPacedEmailRuns sends deferred email applications whose hold passed.
+func (h *Handler) drainPacedEmailRuns(ctx context.Context) {
+	pacer, ok := h.repo.(aiApplyEmailPacingStore)
+	store, ok2 := h.repo.(aiApplyStore)
+	if !ok || !ok2 {
+		return
+	}
+	due, err := pacer.ClaimDueAIApplyEmailRuns(ctx, emailApplyBatchLimit)
+	if err != nil {
+		slog.Warn("jobs: AI Apply email pacing claim failed", "error", err)
+		return
+	}
+	for _, d := range due {
+		h.sendDeferredEmailRun(ctx, pacer, store, d)
+	}
+	if pruner, ok := h.repo.(interface {
+		PruneAIApplyStarts(ctx context.Context, limit int) (int64, error)
+	}); ok {
+		if _, err := pruner.PruneAIApplyStarts(ctx, 5000); err != nil {
+			slog.Warn("jobs: AI Apply start prune failed", "error", err)
+		}
+	}
+}
+
+func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPacingStore, store aiApplyStore, d dueEmailRun) {
+	finish := func(status, reason, confirmation string, charged bool) *AIApplyRun {
+		run, err := store.FinishAIApplyRun(ctx, d.ProfileID, d.ID, status, reason, confirmation, charged, []string{aiRunRunning}, aiApplyEmailPacer)
+		if err != nil {
+			slog.Warn("jobs: AI Apply email run finish failed", "run", d.ID, "error", err)
+		}
+		return run
+	}
+	settings, err := store.GetAIApplySettings(ctx, d.ProfileID)
+	if err == nil && !settings.Enabled {
+		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldModePaused, time.Now().Add(time.Hour)})
+		return
+	}
+	p, err := h.profileByID(ctx, d.ProfileID)
+	if err != nil || p == nil {
+		finish(aiRunFailed, "profile unavailable", "", false)
+		return
+	}
+	if !h.hasEntitlement(ctx, p, entitlement.FlagAutoApply) {
+		finish(aiRunCanceled, "AI Apply is not included in your plan", "", false)
+		return
+	}
+	// An application sent or tracked some other way since it was queued must
+	// not spend a pacing slot or report a second "Applied".
+	if app, err := h.repo.GetApplication(ctx, d.ApplicationID, d.ProfileID); err != nil {
+		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		return
+	} else if app == nil {
+		finish(aiRunCanceled, "application removed", "", false)
+		return
+	} else if app.Status != "saved" {
+		finish(aiRunCanceled, "already applied", "", false)
+		return
+	}
+	hold, release, err := h.takeEmailSlot(ctx, d.ProfileID, d.Origin, d.SiteKey)
+	if err != nil {
+		slog.Warn("jobs: AI Apply email slot failed", "run", d.ID, "error", err)
+		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		return
+	}
+	if hold != nil {
+		h.holdEmailRun(ctx, pacer, d, *hold)
+		return
+	}
+	employer := strings.TrimPrefix(d.ApplyURL, "mailto:")
+	sent, _, sendErr := h.applyApplicationByEmail(ctx, p, d.ApplicationID)
+	if !emailSendMayHaveLeft(sendErr) {
+		release()
+	}
+	switch {
+	case sendErr == nil && sent != nil && sent.ApplyMethod != "email":
+		finish(aiRunCanceled, "already applied", "", false)
+	case sendErr == nil && sent != nil:
+		// Delivery completion settles this run itself (and sends the
+		// "Emailed application" notification); finish only if it has not.
+		confirmation := "Emailed " + employer + " from your apply address with your résumé attached."
+		run := finish(aiRunSubmitted, "", confirmation, true)
+		if run == nil {
+			run, _ = store.GetAIApplyRun(ctx, d.ProfileID, d.ID)
+		}
+		if run != nil && run.Status == aiRunSubmitted {
+			h.persistRunSubmissionProof(ctx, store, d.ProfileID, run, d.ApplyURL, confirmation)
+		}
+	case errors.Is(sendErr, errEmailApplyNeedsReview):
+		// Settled by the Email reviews resolution.
+		finish(aiRunNeedsUser, "email-review", "", false)
+	case errors.Is(sendErr, errEmailApplyPending):
+		// The delivery retries on its own and settles this run when it lands.
+		finish(aiRunNeedsUser, "email-pending", "", false)
+	default:
+		// The reason is shown to the candidate, and sendErr can wrap database
+		// or provider text: it is logged, and only our own messages are shown.
+		reason := "email application could not be sent"
+		var unavailable *applicationUnavailableError
+		switch {
+		case sendErr == nil:
+		case errors.As(sendErr, &unavailable):
+			reason = clampLen(unavailable.Error(), 200)
+		case sendErr.Error() == noApplicationCreditsMessage:
+			reason = noApplicationCreditsMessage
+		default:
+			slog.Warn("jobs: AI Apply email run failed", "run", d.ID, "error", sendErr)
+			if detail := sendErr.Error(); strings.Contains(detail, "inbox") || strings.Contains(detail, "employer email") || strings.Contains(detail, "kit") {
+				reason = emailApplyBadRequestMessage(detail)
+			}
+		}
+		if run := finish(aiRunFailed, reason, "", false); run != nil {
+			h.notifyRun(ctx, d.ProfileID, run, "AI Apply could not apply: "+run.JobTitle,
+				"Retry it from AI Apply or apply yourself ("+reason+").")
+		}
+	}
+}
+
+func (h *Handler) holdEmailRun(ctx context.Context, pacer aiApplyEmailPacingStore, d dueEmailRun, hold AIApplyHold) {
+	if err := pacer.SetAIApplyRunHold(ctx, d.ProfileID, d.ID, hold); err != nil {
+		slog.Warn("jobs: AI Apply email hold failed", "run", d.ID, "error", err)
+	}
+}

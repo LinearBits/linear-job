@@ -1,0 +1,36 @@
+import {
+  registerGuestProductMigrator,
+  type GuestProductMigrator,
+} from '@/store/guestPersistence/productMigrators';
+
+/**
+ * Jobs' guest stores (`linear-pad:jobs:*`) as one product migrator. Learn's
+ * app-wide sign-in hook runs it for the account that signed in from the guest
+ * session — on any page, OAuth included — once Jobs has registered it. The
+ * migration code itself loads only when a migration actually runs.
+ */
+const jobsGuestMigrator: GuestProductMigrator = {
+  id: 'jobs',
+  async migrate({ can }) {
+    const [{ buildMigrationMessage, migrateGuestData }, { dispatchGuestDataMigrated }] =
+      await Promise.all([
+        import('./migrateGuestData'),
+        import('@jobs/store/guestPersistence/events'),
+      ]);
+    const result = await migrateGuestData({ canResumes: can('resumes') });
+    dispatchGuestDataMigrated(result);
+    return {
+      message: buildMigrationMessage(result),
+      retry:
+        result.failedResumes > 0 ||
+        result.failedApplications > 0 ||
+        result.failedCoverLetters > 0 ||
+        result.failedAnswers > 0,
+    };
+  },
+};
+
+/** Call once when the Jobs module loads. Idempotent. */
+export function registerJobsGuestMigrator(): void {
+  registerGuestProductMigrator(jobsGuestMigrator);
+}

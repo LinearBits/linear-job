@@ -1,0 +1,883 @@
+/*
+ * Primitive rules sit inside `:where()` so a Tailwind utility on the same
+ * element always wins; the hue tokens and `.jobs-card__link` (which must beat
+ * preflight's button reset) keep their specificity.
+ *
+ * The Jobs design layer: section hues, cards, icon chips, empty-state art, and
+ * dialog chrome shared by every Jobs page. Scoped to `.jobs-app` like the rest
+ * of the module's CSS. Neutral colours, type, and radius stay Learn's tokens;
+ * the hue adds a light tint on top, never a second theme.
+ */
+
+/* ── Brand ─────────────────────────────────────────────────────────────── */
+
+/*
+ * The LinearBits mark's colours: green and aqua squares on a deep teal tile,
+ * plus the light blue they fade into. Every section hue below is a member of
+ * this family, and the primary actions wear the mark's gradient.
+ */
+.jobs-app {
+  --jobs-radius-section: calc(var(--radius, 0.75rem) + 0.5rem);
+  --jobs-radius-card: var(--radius, 0.75rem);
+  --jobs-radius-icon: max(0.375rem, calc(var(--jobs-radius-card) - 0.25rem));
+  --jobs-green: #3ad07f;
+  --jobs-aqua: #4fd3c4;
+  --jobs-sky: #56b8ee;
+  --jobs-deep: #0b2522;
+  --jobs-mint: #e5fff9;
+  --jobs-white: #ffffff;
+  --jobs-green-ink: #12854f;
+  --jobs-aqua-ink: #0f7d72;
+  --jobs-sky-ink: #1673a8;
+  --jobs-grad: linear-gradient(
+    120deg,
+    var(--jobs-green) 0%,
+    var(--jobs-aqua) 55%,
+    var(--jobs-sky) 100%
+  );
+  --jobs-grad-soft: linear-gradient(
+    120deg,
+    color-mix(in oklab, var(--jobs-green) 13%, var(--surface)) 0%,
+    color-mix(in oklab, var(--jobs-aqua) 11%, var(--surface)) 52%,
+    color-mix(in oklab, var(--jobs-sky) 14%, var(--surface)) 100%
+  );
+  --jobs-shadow-card:
+    0 1px 2px color-mix(in srgb, var(--jobs-deep) 6%, transparent),
+    0 10px 28px -18px color-mix(in srgb, var(--jobs-aqua-ink) 45%, transparent);
+  --jobs-shadow-lift:
+    0 2px 4px color-mix(in srgb, var(--jobs-deep) 6%, transparent),
+    0 18px 40px -20px color-mix(in srgb, var(--jobs-aqua-ink) 60%, transparent);
+}
+:root.dark .jobs-app {
+  --jobs-green-ink: #63e3a2;
+  --jobs-aqua-ink: #6fe0d2;
+  --jobs-sky-ink: #8dd0f7;
+  --jobs-grad-soft: linear-gradient(
+    120deg,
+    color-mix(in oklab, var(--jobs-green) 12%, var(--surface)) 0%,
+    color-mix(in oklab, var(--jobs-aqua) 9%, var(--surface)) 52%,
+    color-mix(in oklab, var(--jobs-sky) 12%, var(--surface)) 100%
+  );
+  --jobs-shadow-card:
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 10px 28px -18px color-mix(in srgb, var(--jobs-aqua) 30%, transparent);
+  --jobs-shadow-lift:
+    0 2px 4px rgb(0 0 0 / 0.35),
+    0 18px 40px -20px color-mix(in srgb, var(--jobs-aqua) 42%, transparent);
+}
+/*
+ * Learn's accent becomes the mark's green inside Jobs (the colour-blind theme
+ * keeps its own). `--accent` is also a text colour, so light surfaces get the
+ * deeper green ink (4.7:1 on white) with white on fills; dark surfaces carry
+ * the bright logo green with deep ink. The bright green stays in the gradient.
+ */
+:root:not(.cb) .jobs-app {
+  --accent: var(--jobs-green-ink);
+  --accent-bg: color-mix(in srgb, var(--jobs-green) 16%, transparent);
+  --accent-contrast: var(--jobs-white);
+  --ring: var(--jobs-aqua-ink);
+}
+:root.dark:not(.cb) .jobs-app {
+  --accent: var(--jobs-green);
+  --accent-contrast: var(--jobs-deep);
+  --ring: var(--jobs-aqua);
+}
+
+/* ── Hues ──────────────────────────────────────────────────────────────── */
+
+/* Each section hue is a shade of the brand family: green, aqua or light blue. */
+.jobs-app[data-hue='teal'],
+.jobs-app [data-hue='teal'] {
+  --jh: oklch(0.6 0.105 180);
+  --jh-2: oklch(0.72 0.16 152);
+}
+.jobs-app[data-hue='sky'],
+.jobs-app [data-hue='sky'] {
+  --jh: oklch(0.6 0.12 235);
+  --jh-2: oklch(0.76 0.11 200);
+}
+.jobs-app[data-hue='amber'],
+.jobs-app [data-hue='amber'] {
+  --jh: oklch(0.6 0.14 152);
+  --jh-2: oklch(0.78 0.11 182);
+}
+.jobs-app[data-hue='indigo'],
+.jobs-app [data-hue='indigo'] {
+  --jh: oklch(0.58 0.11 212);
+  --jh-2: oklch(0.76 0.15 155);
+}
+.jobs-app[data-hue='fuchsia'],
+.jobs-app [data-hue='fuchsia'] {
+  --jh: oklch(0.6 0.12 168);
+  --jh-2: oklch(0.76 0.11 230);
+}
+.jobs-app[data-hue='emerald'],
+.jobs-app [data-hue='emerald'] {
+  --jh: oklch(0.6 0.14 150);
+  --jh-2: oklch(0.8 0.15 135);
+}
+.jobs-app[data-hue='orange'],
+.jobs-app [data-hue='orange'] {
+  --jh: oklch(0.62 0.14 135);
+  --jh-2: oklch(0.8 0.12 170);
+}
+.jobs-app[data-hue='cyan'],
+.jobs-app [data-hue='cyan'] {
+  --jh: oklch(0.6 0.1 200);
+  --jh-2: oklch(0.78 0.11 182);
+}
+.jobs-app[data-hue='violet'],
+.jobs-app [data-hue='violet'] {
+  --jh: oklch(0.56 0.12 245);
+  --jh-2: oklch(0.74 0.11 215);
+}
+.jobs-app[data-hue='rose'],
+.jobs-app [data-hue='rose'] {
+  --jh: oklch(0.5 0.09 190);
+  --jh-2: oklch(0.72 0.14 160);
+}
+
+/* Dark surfaces get brighter shades of the same family. */
+:root.dark .jobs-app[data-hue='teal'],
+:root.dark .jobs-app [data-hue='teal'] {
+  --jh: oklch(0.8 0.11 180);
+  --jh-2: oklch(0.82 0.16 152);
+}
+:root.dark .jobs-app[data-hue='sky'],
+:root.dark .jobs-app [data-hue='sky'] {
+  --jh: oklch(0.78 0.11 232);
+  --jh-2: oklch(0.84 0.1 195);
+}
+:root.dark .jobs-app[data-hue='amber'],
+:root.dark .jobs-app [data-hue='amber'] {
+  --jh: oklch(0.8 0.16 152);
+  --jh-2: oklch(0.84 0.11 182);
+}
+:root.dark .jobs-app[data-hue='indigo'],
+:root.dark .jobs-app [data-hue='indigo'] {
+  --jh: oklch(0.8 0.1 212);
+  --jh-2: oklch(0.84 0.15 155);
+}
+:root.dark .jobs-app[data-hue='fuchsia'],
+:root.dark .jobs-app [data-hue='fuchsia'] {
+  --jh: oklch(0.8 0.12 168);
+  --jh-2: oklch(0.82 0.1 230);
+}
+:root.dark .jobs-app[data-hue='emerald'],
+:root.dark .jobs-app [data-hue='emerald'] {
+  --jh: oklch(0.8 0.15 150);
+  --jh-2: oklch(0.86 0.15 135);
+}
+:root.dark .jobs-app[data-hue='orange'],
+:root.dark .jobs-app [data-hue='orange'] {
+  --jh: oklch(0.82 0.15 135);
+  --jh-2: oklch(0.86 0.11 170);
+}
+:root.dark .jobs-app[data-hue='cyan'],
+:root.dark .jobs-app [data-hue='cyan'] {
+  --jh: oklch(0.8 0.1 200);
+  --jh-2: oklch(0.84 0.11 182);
+}
+:root.dark .jobs-app[data-hue='violet'],
+:root.dark .jobs-app [data-hue='violet'] {
+  --jh: oklch(0.76 0.11 245);
+  --jh-2: oklch(0.82 0.1 215);
+}
+:root.dark .jobs-app[data-hue='rose'],
+:root.dark .jobs-app [data-hue='rose'] {
+  --jh: oklch(0.74 0.1 190);
+  --jh-2: oklch(0.82 0.14 160);
+}
+
+/*
+ * Derived hue tokens: tinted washes, lines and ink from the local `--jh`, so
+ * anything inside a hued host picks it up. Primary fills use the brand pair.
+ */
+.jobs-app,
+.jobs-app [data-hue] {
+  --jh-soft: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 8%, var(--surface));
+  --jh-soft-2: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 15%, var(--surface));
+  --jh-line: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 34%, var(--border));
+  --jh-ink: color-mix(in oklab, var(--jh, var(--jobs-aqua-ink)) 80%, var(--text));
+  --jh-glow: color-mix(in srgb, var(--jh, var(--jobs-aqua)) 40%, transparent);
+  --jh-solid: var(--jobs-green);
+  --jh-solid-2: var(--jobs-aqua);
+  --jh-on: var(--jobs-deep);
+  --jobs-hairline: color-mix(in oklab, var(--jobs-aqua) 20%, var(--border));
+  --jobs-muted-fill: color-mix(
+    in oklab,
+    var(--jobs-aqua) 9%,
+    color-mix(in srgb, var(--surface-2) 50%, var(--surface))
+  );
+}
+
+/* ── Page frame & Linear-grade compact workspace tokens ────────────────── */
+
+.jobs-app {
+  --jobs-pad: 0.5rem;
+  --jobs-gap: 0.5rem;
+  --jobs-row-py: 0.375rem;
+}
+.jobs-app[data-jobs-ui-density='comfortable'] {
+  --jobs-pad: 0.9375rem;
+  --jobs-gap: 0.875rem;
+  --jobs-row-py: 0.5625rem;
+}
+
+/* A faint brand aurora behind the workspace canvas: green top-left, light blue top-right. */
+.jobs-app .jobs-scroll-frame {
+  background:
+    radial-gradient(
+      60rem 22rem at 0% -6rem,
+      color-mix(in srgb, var(--jobs-green) 9%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      50rem 20rem at 100% -4rem,
+      color-mix(in srgb, var(--jobs-sky) 10%, transparent),
+      transparent 70%
+    );
+}
+
+.jobs-app .jobs-section-bar {
+  position: relative;
+  /* backdrop-filter makes a stacking context; keep its popovers above the page. */
+  z-index: 20;
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: saturate(1.1) blur(8px);
+}
+
+.jobs-app .jobs-section-tab[aria-current='page'] {
+  border-color: var(--jobs-green);
+  color: var(--text);
+}
+
+.jobs-app .jobs-section-tab[aria-current='page'] .jobs-section-tab__icon {
+  color: var(--jh);
+}
+
+/* ── Icon chips ────────────────────────────────────────────────────────── */
+
+:where(.jobs-app .jobs-icon-chip) {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--jobs-radius-icon);
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklab, var(--jh, var(--jobs-green)) 16%, var(--surface)),
+    color-mix(in oklab, var(--jh-2, var(--jobs-aqua)) 12%, var(--surface))
+  );
+  color: var(--jh, var(--jobs-green-ink));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--jh, var(--jobs-aqua)) 24%, transparent);
+}
+
+:where(.jobs-app .jobs-icon-chip[data-size='xs']) {
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 0.4375rem;
+}
+:where(.jobs-app .jobs-icon-chip[data-size='sm']) {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 0.4375rem;
+}
+:where(.jobs-app .jobs-icon-chip[data-size='md']) {
+  width: 2rem;
+  height: 2rem;
+}
+:where(.jobs-app .jobs-icon-chip[data-size='lg']) {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+}
+
+:where(.jobs-app .jobs-icon-chip[data-solid]) {
+  background: var(--jobs-grad);
+  color: var(--jobs-deep);
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--jobs-green) 70%, transparent);
+}
+
+/* ── Brand cards + coloured status dots ────────────────────────────────── */
+
+/*
+ * A card: white surface, a mint-tinted hairline and a soft aqua shadow. The
+ * brand gradient is for emphasis only: `.jobs-card--accent` (a hero card, the
+ * one card a view leads with) draws it as a thin rule along the top edge,
+ * tinted by the card's hue. Every card wearing it made each page read as a
+ * stack of banners.
+ */
+:where(.jobs-app .jobs-card) {
+  position: relative;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: var(--jobs-radius-card);
+  background: var(--surface);
+  box-shadow: var(--jobs-shadow-card);
+}
+:where(.jobs-app .jobs-card--accent)::before {
+  content: '';
+  position: absolute;
+  inset: -1px -1px auto;
+  height: 3px;
+  border-radius: inherit;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  background: linear-gradient(
+    90deg,
+    var(--jh, var(--jobs-green)),
+    var(--jh-2, var(--jobs-aqua)) 60%,
+    var(--jobs-sky)
+  );
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+:where(.jobs-app .jobs-card--interactive) {
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+:where(.jobs-app .jobs-card--interactive:hover) {
+  border-color: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 45%, var(--border));
+  box-shadow: var(--jobs-shadow-lift);
+}
+:where(.jobs-app .jobs-card--interactive):is(:focus-visible, :has(:focus-visible)) {
+  outline: 2px solid var(--jh-solid, var(--accent));
+  outline-offset: 2px;
+}
+
+:where(.jobs-app .jobs-card--active) {
+  border-color: color-mix(in oklab, var(--jh, var(--jobs-green)) 60%, var(--border));
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--jh, var(--jobs-green)) 16%, transparent),
+    var(--jobs-shadow-card);
+}
+
+:where(.jobs-app .jobs-dot) {
+  display: inline-block;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  background: var(--jh, var(--accent));
+}
+:where(.jobs-app .jobs-dot--good) {
+  background: var(--good);
+}
+:where(.jobs-app .jobs-dot--warn) {
+  background: var(--warn);
+}
+:where(.jobs-app .jobs-dot--bad) {
+  background: var(--bad);
+}
+:where(.jobs-app .jobs-dot--info) {
+  background: var(--jobs-sky);
+}
+:where(.jobs-app .jobs-dot--accent) {
+  background: var(--accent);
+}
+:where(.jobs-app .jobs-dot--neutral) {
+  background: var(--text-3);
+}
+
+.jobs-app .jobs-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  color: var(--jobs-aqua-ink);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+.jobs-app .jobs-card__link:hover {
+  color: var(--jobs-green-ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jobs-app .jobs-card__link:focus-visible {
+  outline: 2px solid var(--jh);
+  outline-offset: 2px;
+}
+
+/* Monochrome pill with optional `.jobs-dot` focal accent. */
+:where(.jobs-app .jobs-pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 1.375rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 999px;
+  padding: 0 0.5rem;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 11px);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* A hairline progress meter with subtle colored fill. */
+:where(.jobs-app .jobs-meter) {
+  position: relative;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jobs-aqua) 14%, var(--surface-2));
+}
+:where(.jobs-app .jobs-meter > span) {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: var(--jobs-grad);
+}
+
+/* Company initials tiles: a stable brand tint per company (`monogramTint`). */
+.jobs-app .jobs-monogram {
+  --mono: var(--jobs-green);
+  --mono-ink: var(--jobs-green-ink);
+  border-color: color-mix(in oklab, var(--mono) 34%, var(--border));
+  background: linear-gradient(
+    150deg,
+    color-mix(in oklab, var(--mono) 24%, var(--surface)),
+    color-mix(in oklab, var(--mono) 8%, var(--surface))
+  );
+  color: var(--mono-ink);
+  font-weight: 700;
+}
+.jobs-app .jobs-monogram[data-tint='aqua'] {
+  --mono: var(--jobs-aqua);
+  --mono-ink: var(--jobs-aqua-ink);
+}
+.jobs-app .jobs-monogram[data-tint='sky'] {
+  --mono: var(--jobs-sky);
+  --mono-ink: var(--jobs-sky-ink);
+}
+
+/* ── Tags (neutral chips) ─────────────────────────────────────────────── */
+
+/*
+ * A neutral tag: muted fill, no border; any colour comes from a dot or icon
+ * inside. Inside `:where()` so a Tailwind colour utility on the tag still wins.
+ */
+:where(.jobs-app .jobs-tag) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+:where(.jobs-app .jobs-tag > svg) {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+/*
+ * The same shape as a quiet button (AI Apply, quick templates, a code to copy).
+ * The global button reset (font: inherit, transparent background, no padding)
+ * outranks a zero-specificity :where(), so the shape is restated at one
+ * element of specificity: it wins over the reset by coming later, and a
+ * Tailwind utility on the tag still wins over it.
+ */
+:where(.jobs-app) button:where(.jobs-tag) {
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+:where(.jobs-app) button:where(.jobs-tag:hover:not(:disabled)) {
+  background: color-mix(in oklab, var(--jobs-aqua) 20%, var(--surface));
+  color: var(--text);
+}
+:where(.jobs-app) button:where(.jobs-tag:focus-visible) {
+  outline: 2px solid var(--ring, var(--jobs-aqua-ink));
+  outline-offset: 1px;
+}
+:where(.jobs-app) button:where(.jobs-tag:disabled) {
+  opacity: 0.55;
+}
+
+/* ── Table row ─────────────────────────────────────────────────────────── */
+
+/* A quiet hover a step lighter than a tag's fill, so the row's tags keep their shape. */
+.jobs-app .jobs-row {
+  transition: background-color 0.12s ease;
+}
+.jobs-app .jobs-row:hover {
+  background: color-mix(in oklab, var(--jobs-aqua) 6%, var(--surface));
+}
+.jobs-app .jobs-row[data-selected] {
+  background: var(--jh-soft-2);
+}
+
+/* ── Empty states ──────────────────────────────────────────────────────── */
+
+:where(.jobs-app .jobs-empty) {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 1.25rem 1rem;
+  text-align: center;
+}
+:where(.jobs-app .jobs-empty[data-compact]) {
+  padding: 0.75rem 0.5rem;
+}
+:where(.jobs-app .jobs-empty__art) {
+  width: 6.5rem;
+  max-width: 60%;
+  height: auto;
+  margin-bottom: 0.375rem;
+}
+:where(.jobs-app .jobs-empty[data-compact] .jobs-empty__art) {
+  width: 4.5rem;
+  margin-bottom: 0.25rem;
+}
+:where(.jobs-app .jobs-empty__title) {
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+:where(.jobs-app .jobs-empty[data-compact] .jobs-empty__title) {
+  font-size: 0.8125rem;
+}
+:where(.jobs-app .jobs-empty__hint) {
+  max-width: 24rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.5;
+}
+:where(.jobs-app .jobs-empty[data-compact] .jobs-empty__hint) {
+  font-size: var(--fs-xs, 12px);
+}
+:where(.jobs-app .jobs-empty__actions) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+
+:where(.jobs-app .jobs-empty[data-inline]) {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem;
+  text-align: left;
+  border: 1px dashed var(--border);
+  border-radius: 0.625rem;
+  background: transparent;
+}
+:where(.jobs-app .jobs-empty[data-inline] .jobs-empty__art) {
+  width: 2.5rem;
+  filter: none;
+  max-width: none;
+  flex-shrink: 0;
+  margin: 0;
+}
+:where(.jobs-app .jobs-empty__text) {
+  min-width: 0;
+  flex: 1;
+}
+:where(.jobs-app .jobs-empty[data-inline] .jobs-empty__hint) {
+  max-width: none;
+}
+:where(.jobs-app .jobs-empty[data-inline] .jobs-empty__actions) {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+/* Illustration paint: the brand family on Learn's surfaces, tinted by the host hue. */
+.jobs-app .ji-wash {
+  fill: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 14%, var(--surface));
+}
+.jobs-app .ji-wash-2 {
+  fill: color-mix(in oklab, var(--jobs-sky) 16%, var(--surface));
+}
+.jobs-app .ji-paper {
+  fill: var(--surface);
+  stroke: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 40%, var(--border));
+  stroke-width: 1.5;
+}
+.jobs-app .ji-line {
+  fill: color-mix(in oklab, var(--jobs-deep) 22%, var(--surface));
+}
+.jobs-app .ji-line-soft {
+  fill: color-mix(in oklab, var(--jobs-aqua) 22%, var(--surface));
+}
+.jobs-app .ji-hue {
+  fill: var(--jobs-green);
+}
+.jobs-app .ji-hue-2 {
+  fill: var(--jobs-sky);
+}
+.jobs-app .ji-hue-soft {
+  fill: color-mix(in oklab, var(--jobs-aqua) 45%, var(--surface));
+}
+.jobs-app .ji-stroke {
+  fill: none;
+  stroke: var(--jobs-aqua);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.jobs-app .ji-stroke-dash {
+  fill: none;
+  stroke: color-mix(in oklab, var(--jobs-aqua) 55%, var(--border));
+  stroke-width: 1.5;
+  stroke-dasharray: 3 4;
+  stroke-linecap: round;
+}
+.jobs-app .ji-white {
+  fill: var(--jobs-white, #fff);
+}
+.jobs-app .ji-ink-stroke {
+  fill: none;
+  stroke: var(--jobs-white, #fff);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────────── */
+
+/*
+ * One compact dialog standard: a neutral scrim, a flat panel with a hairline,
+ * a 52px head (icon · title · close), a 16px body, and a foot whose actions
+ * sit right with the primary last.
+ */
+:where(.jobs-app .jobs-dialog-backdrop) {
+  background: rgb(15 23 42 / 0.42);
+  backdrop-filter: blur(2px);
+}
+
+:where(.jobs-app .jobs-dialog) {
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.375rem);
+  background: var(--surface);
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--text) 8%, transparent),
+    0 24px 48px -20px color-mix(in srgb, var(--text) 32%, transparent);
+}
+
+:where(.jobs-app .jobs-dialog__head) {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.625rem 0.5rem 1rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+  background: var(--surface);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+:where(.jobs-app .jobs-dialog__body) {
+  padding: 1rem;
+}
+
+:where(.jobs-app .jobs-dialog__foot) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.625rem 1rem;
+  border-top: 1px solid var(--jobs-hairline);
+  background: color-mix(in srgb, var(--surface) 96%, var(--text) 4%);
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
+
+:where(.jobs-app .jobs-job-dialog__head) {
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.jobs-app .jobs-dialog) {
+    animation: jobs-dialog-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+}
+
+@keyframes jobs-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Mission control & master-detail primitives ────────────────────────── */
+
+:where(.jobs-app .jobs-live-dot) {
+  position: relative;
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(.jobs-app .jobs-live-dot[data-pulse='true']::after) {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 999px;
+    background: currentColor;
+    opacity: 0.32;
+    animation: jobs-pulse-ring 1.8s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  }
+}
+
+@keyframes jobs-pulse-ring {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.45;
+  }
+  75%,
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+:where(.jobs-app .jobs-kbd) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.3125rem;
+  border-radius: 0.3125rem;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-3);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* ── Loading, error and destructive primitives ─────────────────────────── */
+
+/*
+ * The page skeleton (JobsPageFallback): the shape of a page while its code or
+ * session loads. It waits a beat before showing, so a fast load never flashes.
+ */
+.jobs-app .jobs-page-skeleton {
+  animation: jobs-skeleton-in 160ms ease-out 180ms both;
+}
+.jobs-app .jobs-page-skeleton__hero {
+  height: 4.5rem;
+  border-radius: calc(var(--radius) + 0.625rem);
+}
+.jobs-app .jobs-page-skeleton__card {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.375rem);
+  background: var(--surface);
+}
+@keyframes jobs-skeleton-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes jobs-skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .jobs-page-skeleton {
+    animation: none;
+  }
+}
+
+/* A failed load or save inside a card (JobsInlineError): one sentence, Retry. */
+.jobs-app .jobs-inline-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid color-mix(in oklab, var(--bad) 28%, var(--border));
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--bad) 6%, var(--surface));
+  color: var(--text);
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.45;
+}
+.jobs-app .jobs-inline-error__icon {
+  width: 0.9375rem;
+  height: 0.9375rem;
+  flex-shrink: 0;
+  color: var(--bad);
+}
+.jobs-app .jobs-inline-error .jobs-inline-error__retry {
+  height: 1.75rem;
+  padding: 0 0.625rem;
+}
+
+/*
+ * Destructive: bordered like a secondary button, in the danger tone, filled
+ * on hover. Pair it with a confirm step or an Undo toast.
+ */
+.jobs-app .jobs-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in oklab, var(--bad) 40%, var(--border));
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: color-mix(in oklab, var(--bad) 85%, var(--text));
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.14s ease,
+    border-color 0.14s ease,
+    color 0.14s ease;
+}
+.jobs-app .jobs-btn-danger:hover:not(:disabled) {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--surface);
+}
+.jobs-app .jobs-btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.jobs-app .jobs-btn-danger:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--bad);
+}

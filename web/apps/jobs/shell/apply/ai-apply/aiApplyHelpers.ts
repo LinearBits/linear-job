@@ -1,0 +1,461 @@
+import { quotedCsvCell as csvCell } from '@linearbits/shared/csv';
+import { aiProviderLabel } from '@/lib/integrations/aiProviderLabels';
+import { sourceLabel } from '@jobs/shell/jobs/data/jobLabels';
+import {
+  canceledReason,
+  needsUserReason,
+  type AIApplyHoldReason,
+  type AIApplyRun,
+  type AIApplyRunStatus,
+  type SiteAccount,
+} from './aiApplyApi';
+
+export const STATUS_COPY: Record<AIApplyRunStatus, { label: string; tone: string }> = {
+  queued: { label: 'Queued', tone: 'bg-[var(--jobs-muted-fill)] text-ink2' },
+  running: { label: 'Applying', tone: 'bg-[var(--jobs-muted-fill)] text-ink' },
+  needs_user: { label: 'Needs you', tone: 'bg-[var(--jobs-muted-fill)] text-warn' },
+  submitted: { label: 'Applied', tone: 'bg-[var(--jobs-muted-fill)] text-good' },
+  failed: { label: 'Failed', tone: 'bg-[var(--jobs-muted-fill)] text-bad' },
+  canceled: { label: 'Canceled', tone: 'bg-[var(--jobs-muted-fill)] text-ink3' },
+};
+
+/** History state on the page's own address rewrites, so they never read as a followed link. */
+export const AI_APPLY_OWN_REWRITE = { aiApplyRewrite: true } as const;
+
+/** Activity's filters in the address: `?q=`, `?status=`, `?source=`, `?sort=oldest`. */
+export const ACTIVITY_FILTER_PARAMS = ['q', 'status', 'source', 'sort'] as const;
+export type ActivityFilterParam = (typeof ACTIVITY_FILTER_PARAMS)[number];
+
+export interface ActivityFilters {
+  query: string;
+  status: AIApplyRunStatus | 'all';
+  origin: AIApplyRun['origin'] | 'all';
+  newestFirst: boolean;
+}
+
+/** Activity's filters read from the address; unknown values fall back to showing everything. */
+export function activityFiltersFromUrl(params: URLSearchParams): ActivityFilters {
+  const status = params.get('status') ?? '';
+  const source = params.get('source');
+  return {
+    query: (params.get('q') ?? '').slice(0, 120),
+    status: Object.hasOwn(STATUS_COPY, status) ? (status as AIApplyRunStatus) : 'all',
+    origin: source === 'manual' || source === 'auto' || source === 'hybrid' ? source : 'all',
+    newestFirst: params.get('sort') !== 'oldest',
+  };
+}
+
+export const STEP_COPY: Record<string, string> = {
+  open: 'Opened the apply page',
+  'apply-button': 'Clicked Apply',
+  signup: 'Created a site account',
+  signin: 'Signed in',
+  verify: 'Entered the email verification',
+  fill: 'Filled the form',
+  upload: 'Attached your résumé',
+  answers: 'Answered screening questions',
+  next: 'Went to the next page',
+  submit: 'Clicked Submit',
+  confirm: 'Saw the confirmation',
+  retry: 'Another attempt requested',
+  captcha: 'Stopped at a CAPTCHA',
+  error: 'Hit an error',
+};
+
+/** An empty AI draft: no AI right now, or a question only the candidate can answer. */
+export const NO_AI_DRAFT =
+  "AI couldn't draft this one: AI isn't available right now, or the question needs your own answer. Type it below.";
+
+export const APPLY_STAGES = ['Opened', 'Account', 'Form', 'Finishing', 'Confirmed'] as const;
+
+function currentAttemptSteps<T extends { step: string }>(run: { steps: readonly T[] }): T[] {
+  return run.steps.slice(run.steps.findLastIndex((step) => step.step === 'retry') + 1);
+}
+
+/** Which of the five APPLY_STAGES a run has reached (0 = not started). */
+export function runProgress(run: {
+  status: AIApplyRunStatus;
+  steps: readonly Pick<AIApplyRun['steps'][number], 'step'>[];
+}): number {
+  if (run.status === 'submitted') return 5;
+  if (run.status === 'queued') return 0;
+  const steps = new Set(currentAttemptSteps(run).map((step) => step.step));
+  if (steps.size === 0) return 0;
+  if (steps.has('confirm')) return run.status === 'running' ? 5 : 4;
+  if (steps.has('submit') || steps.has('next')) return 4;
+  if (steps.has('fill') || steps.has('upload') || steps.has('answers')) return 3;
+  if (steps.has('signup') || steps.has('signin') || steps.has('verify')) return 2;
+  return 1;
+}
+
+/**
+ * The AI providers a step used that its own detail does not already name, so
+ * "2 AI via Anthropic" is not followed by a second "AI: Anthropic".
+ */
+export function unmentionedProviders(step: { detail?: string; providers?: string[] }): string[] {
+  const detail = (step.detail ?? '').toLowerCase();
+  return [...new Set((step.providers ?? []).map(aiProviderLabel))].filter(
+    (label) => !detail.includes(label.toLowerCase()),
+  );
+}
+
+/** An application system's name ("ashby" → "Ashby"); empty for none or the generic fallback. */
+export function atsProviderLabel(provider?: string): string {
+  return provider && provider !== 'generic' ? sourceLabel(provider) : '';
+}
+
+export function applyHost(url: string): string {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' ? parsed.hostname : '';
+  } catch {
+    return '';
+  }
+}
+
+export function timeAgo(iso?: string, now = Date.now()): string {
+  if (!iso) return '';
+  const at = Date.parse(iso);
+  // A missing or garbled timestamp says nothing rather than "NaN" or "Invalid Date".
+  if (!Number.isFinite(at)) return '';
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 60) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours} h ago`;
+  const date = new Date(at);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return date.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
+/** A step's clock time; empty for a garbled timestamp. */
+export function stepTime(iso: string): string {
+  const at = Date.parse(iso);
+  return Number.isFinite(at)
+    ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : '';
+}
+
+/**
+ * Whether Retry can work: the server only requeues a browser run whose
+ * application is still waiting to be sent (not applied, interviewing, …).
+ */
+export function canRetryRun(
+  run: Pick<AIApplyRun, 'status' | 'channel' | 'applicationStatus'>,
+): boolean {
+  if (run.status !== 'failed' && run.status !== 'canceled' && run.status !== 'needs_user') {
+    return false;
+  }
+  return !run.applicationStatus || run.applicationStatus === 'saved';
+}
+
+const SITE_ACCOUNT_STATUS: Record<SiteAccount['status'], string> = {
+  created: 'Created by AI Apply',
+  verified: 'Verified',
+  failed: 'Sign-up failed',
+};
+
+export function siteAccountStatusLabel(account: Pick<SiteAccount, 'status' | 'createdBy'>): string {
+  if (account.status === 'created' && account.createdBy === 'user') return 'Saved by you';
+  return SITE_ACCOUNT_STATUS[account.status] ?? 'Saved';
+}
+
+export function needsReviewBeforeRetry(run: AIApplyRun): boolean {
+  return (
+    run.reason === 'uncertain-submit' ||
+    currentAttemptSteps(run).some((step) => step.step === 'submit' || step.step === 'confirm')
+  );
+}
+
+export function extractUnknownFieldQuestion(reason?: string): string | null {
+  if (!reason || !reason.startsWith('unknown-field:')) return null;
+  const question = reason.slice('unknown-field:'.length).trim();
+  return question || null;
+}
+
+export function isAccountBlocker(reason?: string): boolean {
+  return reason === 'account' || reason === 'account-site';
+}
+
+export interface BlockerGuidance {
+  title: string;
+  actionHint: string;
+}
+
+export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
+  const reason = run.reason ?? '';
+  if (extractUnknownFieldQuestion(reason)) {
+    return {
+      title: 'Employer form asked an unanswered question',
+      actionHint:
+        'Save an answer below so AI Apply can reuse it automatically, then retry or finish in the employer tab.',
+    };
+  }
+  switch (reason) {
+    case 'captcha':
+      return {
+        title: 'Human verification (CAPTCHA) required',
+        actionHint:
+          'Open the handed-off employer tab, solve the challenge and submit, then choose “I finished it”.',
+      };
+    case 'consent':
+    case 'signature':
+    case 'attestation':
+      return {
+        title: 'Personal agreement or signature required',
+        actionHint:
+          'AI Apply pauses before legal terms, signatures, or attestations. Review and submit in the employer tab, then mark finished.',
+      };
+    case 'account':
+    case 'account-site':
+      return {
+        title: 'Employer site sign-in needs attention',
+        actionHint:
+          'Check or update the saved credentials for this employer portal below, then sign in or retry.',
+      };
+    case 'verification':
+      return {
+        title: 'Email verification code did not arrive in time',
+        actionHint:
+          'Check your Jobs inbox for a verification email from this employer, complete sign-in in the tab, or retry.',
+      };
+    case 'uncertain-submit':
+      return {
+        title: 'Check whether the application already went through',
+        actionHint:
+          'Contact was lost right around Submit. Check your Jobs inbox or the employer portal before retrying so you do not double-apply.',
+      };
+    case 'changed-page':
+    case 'no-submit-button':
+    case 'stuck':
+      return {
+        title: 'Application page needs manual review',
+        actionHint:
+          'Open the employer tab to inspect what is still unfilled or click Submit, then mark as finished or retry.',
+      };
+    default:
+      return {
+        title: needsUserReason(reason),
+        actionHint: 'Continue in the handed-off employer tab or retry when ready.',
+      };
+  }
+}
+
+export function sameRunView(before: AIApplyRun, after: AIApplyRun): boolean {
+  return (
+    before.id === after.id &&
+    before.applicationId === after.applicationId &&
+    before.jobId === after.jobId &&
+    before.origin === after.origin &&
+    before.channel === after.channel &&
+    before.updatedAt === after.updatedAt &&
+    before.status === after.status &&
+    before.atsProvider === after.atsProvider &&
+    before.siteKey === after.siteKey &&
+    before.attempts === after.attempts &&
+    before.totalAttempts === after.totalAttempts &&
+    before.reason === after.reason &&
+    before.confirmation === after.confirmation &&
+    before.creditCharged === after.creditCharged &&
+    before.queuedAt === after.queuedAt &&
+    before.startedAt === after.startedAt &&
+    before.finishedAt === after.finishedAt &&
+    before.leaseExpiresAt === after.leaseExpiresAt &&
+    before.holdReason === after.holdReason &&
+    before.holdUntil === after.holdUntil &&
+    before.steps.length === after.steps.length &&
+    before.steps.every((step, index) => {
+      const next = after.steps[index];
+      return (
+        next !== undefined &&
+        step.at === next.at &&
+        step.step === next.step &&
+        step.detail === next.detail &&
+        step.url === next.url &&
+        (step.providers?.length ?? 0) === (next.providers?.length ?? 0) &&
+        (step.providers ?? []).every(
+          (provider, providerIndex) => provider === next.providers?.[providerIndex],
+        )
+      );
+    }) &&
+    before.jobTitle === after.jobTitle &&
+    before.jobCompany === after.jobCompany &&
+    before.applyUrl === after.applyUrl
+  );
+}
+
+const OPEN_PRIORITY: Partial<Record<AIApplyRunStatus, number>> = {
+  needs_user: 0,
+  running: 1,
+  queued: 2,
+};
+
+/** The server's open-queue order: needs-you, applying, queued; newest queued first. */
+function compareOpenRuns(left: AIApplyRun, right: AIApplyRun): number {
+  return (
+    (OPEN_PRIORITY[left.status] ?? 3) - (OPEN_PRIORITY[right.status] ?? 3) ||
+    Date.parse(right.queuedAt) - Date.parse(left.queuedAt) ||
+    (right.id > left.id ? 1 : right.id < left.id ? -1 : 0)
+  );
+}
+
+export function mergeActiveChanges(
+  previous: AIApplyRun[],
+  changes: AIApplyRun[],
+  limit: number,
+): AIApplyRun[] {
+  const byId = new Map(previous.map((run) => [run.id, run]));
+  for (const run of changes) {
+    if (OPEN_PRIORITY[run.status] === undefined) byId.delete(run.id);
+    else byId.set(run.id, run);
+  }
+  return [...byId.values()].sort(compareOpenRuns).slice(0, limit);
+}
+
+export function activeWindowIsExact(
+  previous: AIApplyRun[],
+  merged: AIApplyRun[],
+  limit: number,
+  activeTotal: number,
+): boolean {
+  if (merged.length !== Math.min(activeTotal, limit)) return false;
+  if (previous.length < limit || activeTotal <= limit) return true;
+  const boundary = previous.at(-1);
+  const last = merged.at(-1);
+  return !boundary || !last || compareOpenRuns(last, boundary) <= 0;
+}
+
+const ORIGIN_COPY: Record<AIApplyRun['origin'], string> = {
+  manual: 'Picked by me',
+  auto: 'Picked for me',
+  hybrid: 'Hybrid',
+};
+
+/** "2026-11-18 09:40" in local time: readable, and spreadsheets still parse it. */
+function csvTime(iso: string): string {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return '';
+  const date = new Date(at);
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function activityCsv(runs: AIApplyRun[]): string {
+  const rows = [
+    [
+      'Role',
+      'Company',
+      'Status',
+      'Source',
+      'Channel',
+      'Latest step',
+      'Outcome detail',
+      'AI providers',
+      'Total attempts',
+      'Credit charged',
+      'Queued at',
+      'Updated at',
+    ],
+    ...runs.map((run) => [
+      run.jobTitle,
+      run.jobCompany,
+      STATUS_COPY[run.status]?.label ?? run.status,
+      ORIGIN_COPY[run.origin] ?? run.origin,
+      run.channel === 'email' ? 'Email' : 'Browser',
+      run.steps.at(-1)?.detail || run.steps.at(-1)?.step || '',
+      run.status === 'needs_user' || run.status === 'failed'
+        ? needsUserReason(run.reason)
+        : run.status === 'submitted'
+          ? run.confirmation || 'Submitted'
+          : run.status === 'canceled'
+            ? canceledReason(run.reason)
+            : '',
+      [...new Set(run.steps.flatMap((step) => step.providers ?? []))]
+        .map(aiProviderLabel)
+        .join(', '),
+      String(run.totalAttempts ?? run.attempts),
+      run.creditCharged ? 'Yes' : 'No',
+      csvTime(run.queuedAt),
+      csvTime(run.updatedAt),
+    ]),
+  ];
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+export function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+export async function copyToClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function matchingSiteAccount(
+  run: AIApplyRun,
+  accounts: readonly SiteAccount[],
+): SiteAccount | null {
+  if (accounts.length === 0) return null;
+  if (run.siteKey) {
+    const exact = accounts.find((account) => account.siteKey === run.siteKey);
+    if (exact) return exact;
+  }
+  const host = applyHost(run.applyUrl);
+  if (!host) return null;
+  return (
+    accounts.find((account) => {
+      const loginHost = applyHost(account.loginUrl);
+      return loginHost === host || account.siteKey.includes(host);
+    }) ?? null
+  );
+}
+
+const HOLD_COPY: Record<AIApplyHoldReason, string> = {
+  personal_daily: 'Waiting: you reached your daily limit.',
+  mode_paused: 'Waiting: this mode is paused for now.',
+  daily: "Waiting: today's limit for this mode is used.",
+  hourly: "Waiting: this hour's limit is used.",
+  gap: 'Spacing applications out.',
+  site_daily: 'Waiting: already applied at this employer today.',
+  site_busy: 'Waiting for the employer site to be free.',
+  provider_busy: 'Waiting for the application system to be free.',
+  site_pacing: 'Spacing applications to this employer.',
+  site_cooldown: 'Employer site asked for a break.',
+};
+
+/** Words a queued run's pacing hold, with when it may start. */
+export function queuedRunDetail(
+  run: Pick<AIApplyRun, 'holdReason' | 'holdUntil'> & Partial<Pick<AIApplyRun, 'channel'>>,
+  now = Date.now(),
+): string {
+  if (!run.holdReason) {
+    return run.channel === 'email' ? 'Sending by email shortly.' : 'Waiting for the extension.';
+  }
+  const copy = HOLD_COPY[run.holdReason] ?? 'Pacing applications.';
+  const until = run.holdUntil ? Date.parse(run.holdUntil) : NaN;
+  if (!Number.isFinite(until) || until <= now) return copy;
+  return `${copy} Next try ${formatHoldTime(until, now)}.`;
+}
+
+export function formatHoldTime(until: number, now = Date.now()): string {
+  const minutes = Math.round((until - now) / 60_000);
+  if (minutes < 1) return 'in under a minute';
+  if (minutes < 60) return `in ${minutes} min`;
+  const date = new Date(until);
+  const time = date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const today = new Date(now);
+  if (today.toDateString() === date.toDateString()) return `at ${time}`;
+  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  if (tomorrow.toDateString() === date.toDateString()) return `tomorrow at ${time}`;
+  const day = date.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return `on ${day} at ${time}`;
+}

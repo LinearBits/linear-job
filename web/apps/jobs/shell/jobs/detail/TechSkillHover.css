@@ -1,0 +1,204 @@
+/* Prep-style skill marks + popover body for job detail (encyclopedia-backed). */
+
+.tech-skill-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  max-width: 100%;
+  padding: 0.05em 0.28em;
+  border-radius: 0.28rem;
+  background: color-mix(in srgb, var(--accent, #0f766e) 10%, transparent);
+  color: inherit;
+  font-weight: 600;
+  box-decoration-break: clone;
+  cursor: help;
+  outline: none;
+  transition: background-color 0.12s ease;
+}
+
+.tech-skill-mark:hover,
+.tech-skill-mark:focus-visible,
+.tech-skill-mark[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--accent, #0f766e) 18%, transparent);
+}
+
+.tech-skill-mark__icon {
+  width: 0.7rem;
+  height: 0.7rem;
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+/* A neutral tag: muted fill, no border until hovered. */
+.tech-skill-chip-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  background: var(--jobs-muted-fill, var(--panel2));
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: help;
+  outline: none;
+  transition: border-color 0.12s ease;
+}
+
+.tech-skill-chip-mark:hover,
+.tech-skill-chip-mark:focus-visible,
+.tech-skill-chip-mark[aria-expanded='true'] {
+  border-color: var(--border);
+}
+
+.tech-skill-chip-mark--missing {
+  color: var(--bad, #ef4444);
+}
+
+.tech-skill-chip-mark--missing:hover,
+.tech-skill-chip-mark--missing:focus-visible,
+.tech-skill-chip-mark--missing[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--bad, #ef4444) 40%, var(--border));
+}
+
+.tech-skill-chip-mark__icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.tech-skill-hover {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.85rem 0.95rem;
+  width: min(24rem, 84vw);
+  color: var(--ink2);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.tech-skill-hover__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--edge) 75%, transparent);
+}
+
+.tech-skill-hover__icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--panel2);
+  flex-shrink: 0;
+}
+
+.tech-skill-hover__term {
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.tech-skill-hover__kind {
+  padding: 0.08rem 0.38rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill, var(--panel2));
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tech-skill-hover__cat-pill {
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: var(--panel2);
+  color: var(--ink3);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tech-skill-hover__tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--panel2) 85%, transparent);
+  border: 1px solid color-mix(in srgb, var(--edge) 60%, transparent);
+}
+
+.tech-skill-hover__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  flex: 1;
+  padding: 0.25rem 0.45rem;
+  border-radius: 0.375rem;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink3);
+  transition:
+    color 0.12s ease,
+    background-color 0.12s ease;
+}
+
+.tech-skill-hover__tab:hover {
+  color: var(--ink);
+}
+
+.tech-skill-hover__tab--active {
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--edge);
+}
+
+.tech-skill-hover__what {
+  display: block;
+}
+
+.tech-skill-hover__section,
+.tech-skill-hover__know {
+  display: grid;
+  gap: 0.3rem;
+  padding-top: 0.45rem;
+  border-top: 1px dashed var(--edge);
+  color: var(--ink);
+}
+
+.tech-skill-hover__know-label {
+  color: var(--ink3);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+}
+
+.tech-skill-hover__rel-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 0.375rem;
+  border: 1px solid transparent;
+  background: var(--jobs-muted-fill, var(--panel2));
+  color: var(--ink2);
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.tech-skill-hover__rel-chip:hover {
+  border-color: var(--edge);
+  color: var(--ink);
+}

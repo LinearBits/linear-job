@@ -1,0 +1,268 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+
+	"github.com/LinearBits/linear-job/internal/jobai"
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-bits/shared/safe"
+)
+
+// handleRunnerAnswers answers still-empty form fields: saved answers first,
+// then the applicant vault, then (for free-text questions only) the AI. An
+// attestation the candidate has not answered before always comes back "none".
+func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	var body struct {
+		RunnerID  string       `json:"runnerId"`
+		Questions []aiQuestion `json:"questions"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+		return
+	}
+	if len(body.Questions) > aiApplyMaxQuestions {
+		body.Questions = body.Questions[:aiApplyMaxQuestions]
+	}
+	vault, err := h.repo.GetApplicantProfile(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "vault query failed")
+		return
+	}
+	library, err := h.repo.ListAnswers(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		return
+	}
+	answerIndex := indexExactAnswers(library)
+	app, _ := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
+	coverLetter := ""
+	if app != nil && app.CoverLetterID != nil && *app.CoverLetterID != "" {
+		if letter, err := h.repo.GetCoverLetter(ctx, *app.CoverLetterID, profileID); err == nil && letter != nil {
+			coverLetter = letter.Body
+		}
+	}
+	aiBudget := aiApplyMaxAIAnswers
+	questions := make([]aiQuestion, 0, len(body.Questions))
+	out := make([]aiAnswer, 0, len(body.Questions))
+	var toDraft []int
+	for _, q := range body.Questions {
+		q.Label = clampLen(strings.TrimSpace(q.Label), maxLongFieldLen)
+		q.Key = clampLen(q.Key, 200)
+		if len(q.Options) > 100 {
+			q.Options = q.Options[:100]
+		}
+		answer := aiAnswer{Key: q.Key, Source: "none"}
+		libraryAnswer, libraryMatched := "", false
+		if !jobSpecificQuestion(q.Label) {
+			libraryAnswer, libraryMatched = exactAnswerFromIndex(q, answerIndex)
+		}
+		if profileFieldLabel(normalizeQuestion(q.Label), "email", "email address", "contact email", "best email") {
+			if text, ok := answerFromProfile(q, vault, coverLetter); ok {
+				answer.Answer, answer.Source = text, "profile"
+			}
+		} else if libraryMatched {
+			answer.Answer, answer.Source = libraryAnswer, "library"
+		} else if text, ok := answerFromProfile(q, vault, coverLetter); ok {
+			answer.Answer, answer.Source = text, "profile"
+		} else if canDraftAIApplyQuestion(q) && aiBudget > 0 {
+			aiBudget--
+			toDraft = append(toDraft, len(out))
+		}
+		questions = append(questions, q)
+		out = append(out, answer)
+	}
+	if len(toDraft) > 0 {
+		drafter, draftSource, draftProvider := h.runnerAIDrafter(ctx, profileID, run, app)
+		for index, text := range draftAnswers(ctx, drafter, questions, toDraft) {
+			out[index].Answer, out[index].Source = text, draftSource
+			if draftSource == "ai" {
+				out[index].Provider = draftProvider
+			}
+		}
+	}
+	for i := range out {
+		if hasUnresolvedTemplateFields(out[i].Answer) {
+			out[i].Answer, out[i].Source = "", "none"
+			out[i].Provider = ""
+		}
+		if out[i].Source != "none" && len(questions[i].Options) > 0 {
+			picked := pickOption(out[i].Answer, questions[i].Options)
+			if picked == "" {
+				out[i].Answer, out[i].Source = "", "none"
+				out[i].Provider = ""
+			} else {
+				out[i].Answer = picked
+			}
+		}
+	}
+	h.recordRunnerAnswers(ctx, profileID, run, questions, out)
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"answers": out})
+}
+
+// draftAnswers drafts the indexed questions in parallel and returns what
+// finished before the deadline; a question still drafting is left unanswered.
+func draftAnswers(ctx context.Context, drafter func(context.Context, aiQuestion) string, questions []aiQuestion, indexes []int) map[int]string {
+	out := map[int]string{}
+	if drafter == nil || len(indexes) == 0 {
+		return out
+	}
+	draftCtx, cancel := context.WithTimeout(ctx, aiApplyDraftDeadline)
+	defer cancel()
+	type result struct {
+		index int
+		text  string
+	}
+	results := make(chan result, len(indexes))
+	slots := make(chan struct{}, aiApplyDraftParallel)
+	for _, index := range indexes {
+		index := index
+		safe.Go(draftCtx, "jobs.ai_apply.draft_answer", func(ctx context.Context) {
+			sent := false
+			defer func() {
+				if !sent {
+					results <- result{index: index}
+				}
+			}()
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return
+			}
+			defer func() { <-slots }()
+			text := drafter(ctx, questions[index])
+			sent = true
+			results <- result{index: index, text: text}
+		})
+	}
+	for range indexes {
+		select {
+		case res := <-results:
+			if res.text != "" {
+				out[res.index] = res.text
+			}
+		case <-draftCtx.Done():
+			return out
+		}
+	}
+	return out
+}
+
+// aiApplyAIClient is the AI runtime AI Apply drafts answers with: the
+// candidate's own provider, or the platform AI when their plan includes it.
+// Nil means no AI is available, so drafts fall back to templates. The runner,
+// the preview and the overview's "AI available" flag all use this one rule.
+func (h *Handler) aiApplyAIClient(ctx context.Context, p *jobcontract.Profile) *resumeopenai.Client {
+	if p == nil {
+		return nil
+	}
+	ai, err := h.resolveAIFeatureClient(ctx, p.ID, FeatureApply, ModeUser)
+	if err != nil || ai == nil || !ai.Enabled() {
+		return nil
+	}
+	if ai == h.ai && !h.hasEntitlement(ctx, p, jobcontract.FlagAIResume) {
+		return nil
+	}
+	return ai
+}
+
+// runnerAIDrafter returns the draft function, answer source, and safe provider ID.
+func (h *Handler) runnerAIDrafter(ctx context.Context, profileID string, run *AIApplyRun, app *Application) (func(context.Context, aiQuestion) string, string, string) {
+	p, err := h.profileByID(ctx, profileID)
+	if err != nil {
+		return templateDrafter(run, app), "template", ""
+	}
+	ai := h.aiApplyAIClient(ctx, p)
+	if ai == nil {
+		return templateDrafter(run, app), "template", ""
+	}
+	provider := ai.Provider()
+	if ai == h.ai {
+		provider = "platform"
+	}
+	var job JobMatchData
+	if run.JobID != "" {
+		if rows, err := h.listJobsForMatch(ctx, []string{run.JobID}, profileID); err == nil && len(rows) > 0 {
+			job = rows[0]
+		}
+	}
+	if job.Title == "" && app != nil {
+		job.Title, job.CompanyName = app.JobTitle, app.JobCompany
+	}
+	if h.resumes == nil {
+		return templateDrafter(run, app), "template", ""
+	}
+	resumeSummary := h.runnerResumeSummary(ctx, profileID, app)
+	return func(draftCtx context.Context, q aiQuestion) string {
+		question := q.Label
+		if len(q.Options) > 0 {
+			question += "\nAnswer with exactly one of: " + strings.Join(q.Options, " | ")
+		}
+		draft, err := jobai.AnswerScreeningQuestion(draftCtx, ai, question, job.Title, job.CompanyName, job.Description, resumeSummary)
+		if err != nil {
+			slog.Warn("jobs: AI Apply answer draft failed", "profile", profileID, "error", err)
+			return ""
+		}
+		return strings.TrimSpace(draft)
+	}, "ai", provider
+}
+
+func (h *Handler) runnerResumeSummary(ctx context.Context, profileID string, app *Application) string {
+	if h.resumes == nil {
+		return ""
+	}
+	var mapping json.RawMessage
+	var found bool
+	var err error
+	switch {
+	case app != nil && app.ResumeVariantID != nil && *app.ResumeVariantID != "":
+		mapping, found, err = h.resumes.ResumeMappingForVariant(ctx, *app.ResumeVariantID, profileID)
+	case app != nil && app.ResumeID != nil && *app.ResumeID != "":
+		mapping, found, err = h.resumes.ResumeMappingForOwner(ctx, *app.ResumeID, profileID)
+	default:
+		resumeID, latestFound, latestErr := h.resumes.LatestResumeIDForOwner(ctx, profileID)
+		if latestErr != nil || !latestFound {
+			return ""
+		}
+		mapping, found, err = h.resumes.ResumeMappingForOwner(ctx, resumeID, profileID)
+	}
+	if err != nil || !found {
+		return ""
+	}
+	return clampLen(string(mapping), 12000)
+}
+
+// templateDrafter answers only the motivation/logistics questions the
+// template covers well; anything else is left for the candidate.
+func templateDrafter(run *AIApplyRun, app *Application) func(context.Context, aiQuestion) string {
+	job := JobMatchData{}
+	if app != nil {
+		job.Title, job.CompanyName = app.JobTitle, app.JobCompany
+	}
+	return func(_ context.Context, q aiQuestion) string {
+		if q.Type != "text" && q.Type != "textarea" {
+			return ""
+		}
+		l := strings.ToLower(q.Label)
+		if strings.Contains(l, "why") || strings.Contains(l, "salary") || strings.Contains(l, "compensation") || strings.Contains(l, "relocat") {
+			return fallbackAnswerDraft(q.Label, job)
+		}
+		return ""
+	}
+}

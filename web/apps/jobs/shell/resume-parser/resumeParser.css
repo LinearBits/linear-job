@@ -1,0 +1,229 @@
+/* Résumé template previews: a miniature of the exported document, drawn in the
+   template's own palette and type, so it ignores the app theme on purpose. */
+
+.erp-resume-parser .template-preview {
+  overflow: hidden;
+  min-height: 260px;
+  padding: 24px;
+  color: var(--template-ink);
+  border-radius: 11px;
+  background: var(--template-paper);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--template-ink) 18%, transparent);
+  font-family: var(--template-body);
+  text-align: left;
+}
+
+.erp-resume-parser .template-preview--detailed {
+  min-height: 620px;
+  padding: 34px;
+}
+
+.erp-resume-parser .template-preview--compact {
+  padding: 20px;
+}
+
+.erp-resume-parser .template-preview__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.erp-resume-parser .template-preview__header h3 {
+  margin: 0;
+  font-family: var(--template-heading);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__header h3 {
+  font-size: 30px;
+}
+
+.erp-resume-parser .template-preview__header p,
+.erp-resume-parser .template-preview__header span {
+  margin: 5px 0 0;
+  color: var(--template-muted);
+  font-size: 7px;
+}
+
+.erp-resume-parser .template-preview__rule {
+  height: 3px;
+  margin: 12px 0 13px;
+  background: var(--template-accent);
+}
+
+.erp-resume-parser .template-preview__sections {
+  display: grid;
+  gap: 10px;
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__sections {
+  gap: 17px;
+}
+
+.erp-resume-parser .template-preview__sections section {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 10px;
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__sections section {
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 18px;
+}
+
+.erp-resume-parser .template-preview__sections h4 {
+  margin: 0;
+  color: var(--template-accent);
+  font-family: var(--template-heading);
+  font-size: 7px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__sections h4 {
+  font-size: 9px;
+}
+
+.erp-resume-parser .template-preview__sections p,
+.erp-resume-parser .template-preview__sections strong,
+.erp-resume-parser .template-preview__sections span {
+  display: block;
+  margin: 0;
+  font-size: 7px;
+  line-height: 1.45;
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__sections p,
+.erp-resume-parser .template-preview--detailed .template-preview__sections strong,
+.erp-resume-parser .template-preview--detailed .template-preview__sections span {
+  font-size: 9px;
+}
+
+.erp-resume-parser .template-preview__sections span,
+.erp-resume-parser .template-preview__sections em {
+  color: var(--template-muted);
+}
+
+.erp-resume-parser .template-preview__entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.erp-resume-parser .template-preview__entry-head em {
+  font-style: normal;
+  white-space: nowrap;
+}
+
+.erp-resume-parser .template-preview__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.erp-resume-parser .template-preview__chip {
+  display: inline-block;
+  padding: 2px 6px;
+  color: var(--template-ink) !important;
+  font-size: 6px !important;
+  line-height: 1.3;
+  border: 1px solid color-mix(in srgb, var(--template-accent) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--template-accent) 12%, transparent);
+}
+
+.erp-resume-parser .template-preview--detailed .template-preview__chip {
+  padding: 3px 7px;
+  font-size: 8px !important;
+}
+
+.erp-resume-parser .template-preview__sections article + article {
+  margin-top: 8px;
+}
+
+.erp-resume-parser .template-preview--stacked .template-preview__rule {
+  height: 1px;
+  margin-bottom: 15px;
+}
+
+.erp-resume-parser .template-preview--stacked .template-preview__sections section,
+.erp-resume-parser
+  .template-preview--stacked.template-preview--detailed
+  .template-preview__sections
+  section {
+  display: block;
+}
+
+.erp-resume-parser .template-preview--stacked .template-preview__sections h4 {
+  margin-bottom: 5px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--template-accent) 28%, transparent);
+  letter-spacing: 0.12em;
+}
+
+.erp-resume-parser .template-preview--centered .template-preview__header {
+  display: block;
+  text-align: center;
+}
+
+.erp-resume-parser .template-preview--centered .template-preview__header h3 {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.erp-resume-parser .template-preview--centered .template-preview__rule {
+  height: 1px;
+  margin-bottom: 16px;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--template-accent) 34%, transparent);
+}
+
+.erp-resume-parser .template-preview--centered .template-preview__sections h4 {
+  text-align: right;
+}
+
+.erp-resume-parser .template-preview--sidebar {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--template-accent) 7%, var(--template-paper)) 0 34%,
+    var(--template-paper) 34%
+  );
+}
+
+.erp-resume-parser .template-preview--sidebar .template-preview__sections {
+  grid-template-columns: minmax(0, 0.48fr) minmax(0, 1fr);
+  grid-auto-flow: dense;
+  column-gap: 18px;
+}
+
+.erp-resume-parser .template-preview--sidebar .template-preview__sections section,
+.erp-resume-parser
+  .template-preview--sidebar.template-preview--detailed
+  .template-preview__sections
+  section {
+  display: block;
+  min-width: 0;
+}
+
+.erp-resume-parser .template-preview--sidebar .template-preview__section--contact,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--skills,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--education,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--certifications,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--languages {
+  grid-column: 1;
+}
+
+.erp-resume-parser .template-preview--sidebar .template-preview__section--summary,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--experience,
+.erp-resume-parser .template-preview--sidebar .template-preview__section--projects {
+  grid-column: 2;
+}
+
+.erp-resume-parser .template-preview--sidebar .template-preview__sections h4 {
+  margin-bottom: 4px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--template-accent) 24%, transparent);
+}

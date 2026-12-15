@@ -1,0 +1,360 @@
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { Bell, CheckCheck, Loader2, Settings } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import {
+  getCandidateInboxUnread,
+  listInbox,
+  markAllInboxRead,
+} from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { JobsNotification } from '@jobs/lib/types/jobTypes';
+// The barrel's hook, so screens that stub the pipeline module stub the bell's count too.
+import { useInboxUnread } from '@jobs/shell/pipeline';
+import { publishInboxUnread } from './pipelineBadges';
+
+/** One bell row: every notification of a kind, newest first. */
+export interface NotificationGroup {
+  kind: string;
+  title: string;
+  latest: JobsNotification;
+  count: number;
+  unread: number;
+  to: string;
+}
+
+const GROUPS: Record<string, { title: (n: number) => string; to: string }> = {
+  autopilot: {
+    title: (n) => (n === 1 ? 'New matches to review' : `${n} rounds of new matches`),
+    to: JOBS_PATHS.applyAI,
+  },
+  ai_apply: {
+    title: (n) => (n === 1 ? 'AI Apply update' : `${n} AI Apply updates`),
+    to: `${JOBS_PATHS.applyAI}?view=activity`,
+  },
+  interview_request: {
+    title: (n) => (n === 1 ? 'Interview request' : `${n} interview requests`),
+    to: JOBS_PATHS.interviews,
+  },
+  email_reply: { title: (n) => (n === 1 ? 'New email' : `${n} new emails`), to: JOBS_PATHS.inbox },
+};
+
+/** Groups notifications by kind, the group with the newest item first. */
+export function groupNotifications(items: JobsNotification[]): NotificationGroup[] {
+  const groups = new Map<string, JobsNotification[]>();
+  for (const n of items) groups.set(n.kind, [...(groups.get(n.kind) ?? []), n]);
+  const out: NotificationGroup[] = [];
+  for (const [kind, list] of groups) {
+    list.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    const latest = list[0]!;
+    const known = GROUPS[kind];
+    out.push({
+      kind,
+      title: known ? known.title(list.length) : latest.title,
+      latest,
+      count: list.length,
+      unread: list.filter((n) => !n.readAt).length,
+      to: known?.to ?? JOBS_PATHS.inbox,
+    });
+  }
+  return out.sort((a, b) => Date.parse(b.latest.createdAt) - Date.parse(a.latest.createdAt));
+}
+
+/** The latest line of a notification body, without the inbox's deep-link prefixes. */
+function bodyLine(body: string): string {
+  return (
+    body
+      .split('\n')
+      .map((l) => l.trim())
+      .find((l) => l && !/^(mail-thread|interview-event):/.test(l)) ?? ''
+  );
+}
+
+function ago(iso: string, now: number): string {
+  const at = Date.parse(iso);
+  if (!Number.isFinite(at)) return '';
+  const minutes = Math.max(0, Math.round((now - at) / 60000));
+  if (minutes < 60) return `${minutes || 1}m`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.round(hours / 24)}d`;
+}
+
+/**
+ * The Jobs bell: unread count from the inbox badge, and on open the recent
+ * notifications grouped by kind, with Mark all read and a link to settings.
+ * Nothing is fetched until it opens. It lives in the header, so the panel
+ * opens downward.
+ */
+export function NotificationBell() {
+  const unread = useInboxUnread();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
+  const [groups, setGroups] = useState<NotificationGroup[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [marking, setMarking] = useState(false);
+  const [status, setStatus] = useState('');
+  const panelId = useId();
+  const headingRef = useRef<HTMLParagraphElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) {
+      panelRef.current?.querySelector<HTMLElement>('button:not(:disabled), a[href]')?.focus();
+    }
+  }, [open]);
+
+  const load = useCallback(() => {
+    setError(null);
+    setStatus('');
+    listInbox({ source: 'updates', limit: 40 })
+      .then((res) => setGroups(groupNotifications(res.notifications)))
+      .catch((err: unknown) => {
+        setGroups([]);
+        setError(err instanceof Error ? err.message : 'Could not load notifications');
+      });
+  }, []);
+
+  useEffect(() => {
+    if (open) load();
+  }, [open, load]);
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  // Anchored to the bell's right edge, the panel ran past the left edge of a
+  // phone (the bell is not the last control there). Nudge it back inside.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return;
+    const margin = 8;
+    const positionPanel = () => {
+      const anchor = triggerRef.current?.getBoundingClientRect();
+      if (!anchor) return;
+      const viewport = document.documentElement.clientWidth || window.innerWidth;
+      const width = panel.offsetWidth;
+      const rightAligned = anchor.right - width;
+      const left = Math.max(margin, Math.min(rightAligned, viewport - width - margin));
+      panel.style.transform = `translateX(${Math.round(left - rightAligned)}px)`;
+      panel.style.maxHeight = `${Math.max(0, window.innerHeight - panel.getBoundingClientRect().top - margin)}px`;
+    };
+    positionPanel();
+    const tools = panel.closest('.jobs-topbar-tools');
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(positionPanel);
+    if (tools) observer?.observe(tools);
+    window.addEventListener('resize', positionPanel);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', positionPanel);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      if (panelRef.current?.contains(document.activeElement)) {
+        triggerRef.current?.focus({ preventScroll: true });
+      }
+      setOpen(false);
+    };
+    const onDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open]);
+
+  const markAll = async () => {
+    setMarking(true);
+    const mailUnread = Math.max(0, unread - (groups ?? []).reduce((sum, g) => sum + g.unread, 0));
+    try {
+      await markAllInboxRead();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not mark them read');
+      setMarking(false);
+      return;
+    }
+    setGroups((prev) => prev?.map((g) => ({ ...g, unread: 0 })) ?? prev);
+    setStatus('All notifications marked read.');
+    // The button disables under the focus; keep the keyboard in the panel.
+    headingRef.current?.focus();
+    // A failed recount must not report the marking as failed: unread mail is what remains.
+    const recount = await getCandidateInboxUnread().catch(() => mailUnread);
+    publishInboxUnread(recount);
+    setMarking(false);
+  };
+
+  const now = Date.now();
+  const anyUnread = groups?.some((g) => g.unread > 0) ?? false;
+  // The badge also counts unread mail, which lives in the Inbox, not here.
+  const elsewhere = groups ? Math.max(0, unread - groups.reduce((sum, g) => sum + g.unread, 0)) : 0;
+
+  return (
+    <div ref={rootRef} className="relative inline-flex shrink-0" data-phone-keep="">
+      <button
+        ref={triggerRef}
+        type="button"
+        className="jobs-topbar-btn jobs-topbar-btn--icon"
+        title="Jobs notifications"
+        aria-label={unread > 0 ? `Jobs notifications, ${unread} unread` : 'Jobs notifications'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={panelId}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <Bell className="size-5" aria-hidden />
+        {unread > 0 ? (
+          <span
+            aria-hidden
+            className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[10px] font-bold leading-4 text-white tabular-nums"
+          >
+            {unread > 99 ? '99+' : unread}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div
+          ref={panelRef}
+          id={panelId}
+          role="dialog"
+          aria-label="Jobs notifications"
+          className="absolute right-0 top-full z-40 mt-2 flex w-[min(22rem,calc(100vw-1rem))] flex-col rounded-xl border border-[var(--jobs-hairline)] bg-panel shadow-theme-md"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] px-3 py-2">
+            <p
+              ref={headingRef}
+              tabIndex={-1}
+              className="text-[length:var(--fs-sm)] font-semibold text-ink focus:outline-none"
+            >
+              Jobs notifications
+            </p>
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                disabled={!anyUnread || marking}
+                onClick={() => void markAll()}
+              >
+                {marking ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <CheckCheck className="h-3.5 w-3.5" aria-hidden />
+                )}
+                Mark all read
+              </button>
+              <Link
+                to={`${JOBS_PATHS.settings}#notifications`}
+                className="jobs-btn-soft"
+                aria-label="Notification settings"
+                onClick={() => setOpen(false)}
+              >
+                <Settings className="h-3.5 w-3.5" aria-hidden />
+              </Link>
+            </span>
+          </div>
+          {error && groups && groups.length > 0 ? (
+            <p
+              role="alert"
+              className="border-b border-[var(--jobs-hairline)] px-3 py-2 text-[length:var(--fs-xs)] text-bad"
+            >
+              {error}
+            </p>
+          ) : null}
+          <p role="status" className="sr-only">
+            {status}
+          </p>
+          <div className="min-h-0 max-h-96 overflow-y-auto overscroll-contain">
+            {groups === null ? (
+              <p
+                role="status"
+                className="flex items-center gap-2 px-3 py-4 text-[length:var(--fs-xs)] text-ink3"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                Loading…
+              </p>
+            ) : groups.length === 0 ? (
+              <div className="grid justify-items-center gap-2 px-3 py-6 text-center text-[length:var(--fs-xs)] text-ink3">
+                <p role={error ? 'alert' : undefined}>{error ?? 'You are all caught up.'}</p>
+                {error ? (
+                  <button type="button" className="jobs-btn-soft" onClick={load}>
+                    Try again
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <ul className="flex flex-col">
+                {groups.map((g) => (
+                  <li key={g.kind}>
+                    <Link
+                      to={g.to}
+                      onClick={() => setOpen(false)}
+                      className="flex items-start gap-2.5 px-3 py-2 transition hover:bg-[var(--jobs-muted-fill)]"
+                    >
+                      <span
+                        aria-hidden
+                        className={cn(
+                          'mt-1.5 size-2 shrink-0 rounded-full',
+                          g.unread > 0 ? 'bg-[var(--jh)]' : 'bg-transparent',
+                        )}
+                      />
+                      <span className="min-w-0 flex-1">
+                        {g.unread > 0 ? <span className="sr-only">Unread: </span> : null}
+                        <span className="flex items-baseline justify-between gap-2">
+                          <span
+                            className={cn(
+                              'truncate text-[length:var(--fs-sm)] text-ink',
+                              g.unread > 0 && 'font-semibold',
+                            )}
+                          >
+                            {g.title}
+                          </span>
+                          <time
+                            dateTime={g.latest.createdAt}
+                            title={
+                              ago(g.latest.createdAt, now)
+                                ? new Date(g.latest.createdAt).toLocaleString()
+                                : undefined
+                            }
+                            className="shrink-0 text-[length:var(--fs-2xs)] tabular-nums text-ink3"
+                          >
+                            {ago(g.latest.createdAt, now)}
+                          </time>
+                        </span>
+                        {/* A lone notification of an unknown kind is its own group title: say it once. */}
+                        {g.count > 1 || g.latest.title.trim() !== g.title.trim() ? (
+                          <span className="block truncate text-[length:var(--fs-xs)] text-ink3">
+                            {g.count > 1 ? 'Most recent: ' : ''}
+                            {g.latest.title}
+                          </span>
+                        ) : null}
+                        {bodyLine(g.latest.body) ? (
+                          <span className="block truncate text-[length:var(--fs-2xs)] text-ink3">
+                            {bodyLine(g.latest.body)}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <Link
+            to={JOBS_PATHS.inbox}
+            onClick={() => setOpen(false)}
+            className="border-t border-[var(--jobs-hairline)] px-3 py-2 text-center text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline"
+          >
+            View all in Inbox{elsewhere > 0 ? ` · ${elsewhere} more unread` : ''}
+          </Link>
+        </div>
+      ) : null}
+    </div>
+  );
+}

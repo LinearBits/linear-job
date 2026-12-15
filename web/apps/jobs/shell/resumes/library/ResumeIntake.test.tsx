@@ -1,0 +1,143 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { createRef } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetResumeFormatCatalogCacheForTests } from '../useResumeFormats';
+import { ResumeIntake } from './ResumeIntake';
+
+const api = vi.hoisted(() => ({
+  listResumeFormats: vi.fn(),
+  uploadResume: vi.fn(),
+}));
+
+vi.mock('../data/resumesApi', () => api);
+vi.mock('../guestUpload', () => ({ createGuestResumeFromFile: vi.fn() }));
+
+const DEGRADED_CATALOG = {
+  available: false,
+  source: 'go',
+  maxUploadBytes: 2 * 1024 * 1024,
+  formats: [
+    { id: 'pdf', label: 'PDF', extensions: ['.pdf'], mimeTypes: ['application/pdf'], maxBytes: 0 },
+    {
+      id: 'docx',
+      label: 'DOCX',
+      extensions: ['.docx'],
+      mimeTypes: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
+      maxBytes: 0,
+    },
+    { id: 'txt', label: 'TXT', extensions: ['.txt'], mimeTypes: ['text/plain'], maxBytes: 0 },
+  ],
+};
+
+function renderIntake(overrides: Partial<Parameters<typeof ResumeIntake>[0]> = {}) {
+  const props = {
+    inputRef: createRef<HTMLInputElement>(),
+    onUploaded: vi.fn(),
+    onOpenSettings: vi.fn(),
+    onPasteText: vi.fn(),
+    ensureSignedIn: vi.fn(async () => 'user-1'),
+    useLocal: false,
+    disabled: false,
+    atLimit: false,
+    ...overrides,
+  };
+  render(<ResumeIntake {...props} />);
+  return props;
+}
+
+describe('ResumeIntake', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    resetResumeFormatCatalogCacheForTests();
+    api.listResumeFormats.mockResolvedValue(DEGRADED_CATALOG);
+  });
+
+  it('states the honest size limit and offers paste as the secondary path', async () => {
+    const props = renderIntake();
+
+    expect(
+      await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default'),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Paste text instead' }));
+    expect(props.onPasteText).toHaveBeenCalledOnce();
+  });
+
+  it('does not render Python parser selection UI', async () => {
+    renderIntake();
+
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default');
+    expect(screen.queryByRole('button', { name: /Advanced parsing/ })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/python|spacy|spark nlp|document reader/i);
+  });
+
+  it('uploads a chosen file and hands the résumé back', async () => {
+    const resume = { id: 'resume-1', title: 'Uploaded' };
+    api.uploadResume.mockResolvedValue({ ok: true, resume });
+    const props = renderIntake();
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default');
+
+    fireEvent.change(screen.getByLabelText('Upload résumé file'), {
+      target: { files: [new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })] },
+    });
+
+    await waitFor(() => expect(props.onUploaded).toHaveBeenCalledWith(resume));
+    expect(api.uploadResume).toHaveBeenCalledWith(expect.any(File));
+  });
+
+  it('names the failure and gives the scanned-PDF next step when a PDF has no text', async () => {
+    api.uploadResume.mockResolvedValue({ ok: false, error: 'no text', code: 'no_text' });
+    const props = renderIntake();
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default');
+
+    fireEvent.change(screen.getByLabelText('Upload résumé file'), {
+      target: { files: [new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' })] },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('No readable text found.');
+    expect(alert.textContent).toContain('scanned PDF');
+    expect(props.onUploaded).not.toHaveBeenCalled();
+  });
+
+  it('size-checks JSON and Markdown imports too, and says how big the file is', async () => {
+    renderIntake();
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default');
+    const big = new File(['{}'], 'cv.json', { type: 'application/json' });
+    Object.defineProperty(big, 'size', { value: 3 * 1024 * 1024 });
+
+    fireEvent.change(screen.getByLabelText('Upload résumé file'), { target: { files: [big] } });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('This file is 3MB. Résumé files must be 2MB or smaller');
+    expect(api.uploadResume).not.toHaveBeenCalled();
+  });
+
+  it('names every type it really takes when a file is refused', async () => {
+    renderIntake();
+    await screen.findByText('PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default');
+    const input = screen.getByLabelText('Upload résumé file') as HTMLInputElement;
+    expect(input.accept.split(',')).toEqual(
+      expect.arrayContaining(['.pdf', '.docx', '.txt', '.md', '.markdown', '.json']),
+    );
+
+    fireEvent.change(input, {
+      target: { files: [new File(['x'], 'photo.png', { type: 'image/png' })] },
+    });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Choose a PDF, DOCX, TXT, Markdown, or JSON résumé.');
+    expect(api.uploadResume).not.toHaveBeenCalled();
+  });
+
+  it('explains the limit instead of offering an upload when four résumés are saved', () => {
+    renderIntake({ atLimit: true });
+
+    expect(screen.getByText('4 of 4 résumés saved')).toBeTruthy();
+    expect((screen.getByLabelText('Upload résumé file') as HTMLInputElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Choose a file' })).toBeNull();
+  });
+});

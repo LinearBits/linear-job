@@ -1,0 +1,408 @@
+import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  ClipboardList,
+  FileCheck2,
+  FolderGit2,
+  HelpCircle,
+  Sparkles,
+  Users,
+  Video,
+} from 'lucide-react';
+import { Button } from '@linearbits/shared/ui/formControls';
+import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
+import { useFocusTrap } from '@/lib/utils/useFocusTrap';
+import { cn } from '@/lib/utils/cn';
+import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import {
+  ACTIVITY_CATEGORIES,
+  type ManualActivityCategory,
+  type ManualActivityMethod,
+  type ManualActivityOwner,
+  type ManualWorkSearchActivity,
+} from './manualActivities';
+import { toIsoDate, type IsoDate } from './workSearchEntries';
+import { saveActivity } from './workSearchStore';
+
+interface LogActivityModalProps {
+  owner: ManualActivityOwner;
+  defaultDate?: IsoDate | undefined;
+  initialActivity?: ManualWorkSearchActivity | undefined;
+  onSaved?: (activity: ManualWorkSearchActivity) => void;
+  onClose: () => void;
+}
+
+const CATEGORY_LIST: Array<{ id: ManualActivityCategory; label: string; icon: typeof Users }> = [
+  { id: 'application', label: 'Application', icon: FileCheck2 },
+  { id: 'interview', label: 'Interview', icon: Video },
+  { id: 'networking', label: 'Networking', icon: Users },
+  { id: 'job_fair', label: 'Job fair', icon: Sparkles },
+  { id: 'workshop', label: 'Workshop', icon: FolderGit2 },
+  { id: 'other', label: 'Other', icon: HelpCircle },
+];
+
+const METHOD_OPTIONS: Array<{ value: ManualActivityMethod; label: string }> = [
+  { value: 'Online', label: 'Online or job board' },
+  { value: 'In-person', label: 'In person' },
+  { value: 'Email', label: 'Email' },
+  { value: 'Phone', label: 'Phone call' },
+  { value: 'Video', label: 'Video call' },
+];
+
+const MAX_TEXT = 200;
+const MAX_NOTES = 1000;
+
+export function todayIso(now = new Date()): IsoDate {
+  return toIsoDate(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+type Field = 'date' | 'organization' | 'roleOrTopic';
+
+/** Field-level problems, in the order the form shows them. */
+export function validateActivity(
+  input: { date: string; organization: string; roleOrTopic: string },
+  today: IsoDate,
+): Partial<Record<Field, string>> {
+  const errors: Partial<Record<Field, string>> = {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) errors.date = 'Pick the date you did this.';
+  else if (input.date > today)
+    errors.date = 'Log activities you have already done, not future ones.';
+  if (!input.organization.trim()) errors.organization = 'Add the employer or organization.';
+  if (!input.roleOrTopic.trim())
+    errors.roleOrTopic = 'Add the job title or what the event was about.';
+  return errors;
+}
+
+const inputClass =
+  'h-10 w-full rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-sm)] text-ink outline-none transition-colors placeholder:text-ink3 focus:border-edge2 focus:ring-2 focus:ring-[var(--jh-glow,var(--accent))] aria-[invalid=true]:border-bad';
+const labelClass = 'mb-1 block text-[length:var(--fs-xs)] font-medium text-ink2';
+
+export function LogActivityModal({
+  owner,
+  defaultDate,
+  initialActivity,
+  onSaved,
+  onClose,
+}: LogActivityModalProps) {
+  const baseId = useId();
+  const titleId = `${baseId}-title`;
+  const modalRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(true, modalRef, { onEscape: onClose, initialFocusSelector: '[data-autofocus]' });
+  useBodyScrollLock(true);
+
+  const today = todayIso();
+  const editing = Boolean(initialActivity);
+  const [category, setCategory] = useState<ManualActivityCategory>(
+    initialActivity?.category ?? 'application',
+  );
+  // A week's "log for this week" can pass a week ending still ahead of today.
+  const [date, setDate] = useState<IsoDate>(() => {
+    const start = initialActivity?.date ?? defaultDate ?? today;
+    return start > today ? today : start;
+  });
+  const [organization, setOrganization] = useState(initialActivity?.organization ?? '');
+  const [roleOrTopic, setRoleOrTopic] = useState(initialActivity?.roleOrTopic ?? '');
+  const [contactPerson, setContactPerson] = useState(initialActivity?.contactPerson ?? '');
+  const [method, setMethod] = useState<ManualActivityMethod>(initialActivity?.method ?? 'Online');
+  const [result, setResult] = useState(
+    initialActivity?.result ?? ACTIVITY_CATEGORIES[category].defaultResult,
+  );
+  // The result follows the type until the reader types their own.
+  const [resultEdited, setResultEdited] = useState(editing);
+  const [notes, setNotes] = useState(initialActivity?.notes ?? '');
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [saveError, setSaveError] = useState('');
+
+  const fieldId = (field: string) => `${baseId}-${field}`;
+  const errorProps = (field: Field) =>
+    errors[field]
+      ? { 'aria-invalid': true as const, 'aria-describedby': fieldId(`${field}-error`) }
+      : {};
+
+  const pickCategory = (id: ManualActivityCategory) => {
+    setCategory(id);
+    if (!resultEdited) setResult(ACTIVITY_CATEGORIES[id].defaultResult);
+  };
+
+  const onCategoryKey = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = CATEGORY_LIST.findIndex((c) => c.id === category);
+    const next = CATEGORY_LIST[(index + step + CATEGORY_LIST.length) % CATEGORY_LIST.length]!;
+    pickCategory(next.id);
+    modalRef.current?.querySelector<HTMLButtonElement>(`[data-category="${next.id}"]`)?.focus();
+  };
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    const found = validateActivity({ date, organization, roleOrTopic }, today);
+    setErrors(found);
+    const firstBad = (['date', 'organization', 'roleOrTopic'] as const).find((f) => found[f]);
+    if (firstBad) {
+      document.getElementById(fieldId(firstBad))?.focus();
+      return;
+    }
+    const saved = saveActivity(owner, {
+      ...(initialActivity ? { id: initialActivity.id } : {}),
+      date,
+      category,
+      organization: organization.trim().slice(0, MAX_TEXT),
+      roleOrTopic: roleOrTopic.trim().slice(0, MAX_TEXT),
+      contactPerson: contactPerson.trim().slice(0, MAX_TEXT) || undefined,
+      method,
+      result: result.trim().slice(0, MAX_TEXT) || ACTIVITY_CATEGORIES[category].defaultResult,
+      notes: notes.trim().slice(0, MAX_NOTES) || undefined,
+    });
+    if (!saved) {
+      setSaveError(
+        'This browser would not save the activity (storage is full or blocked). Free some space and try again.',
+      );
+      return;
+    }
+    onSaved?.(saved);
+    onClose();
+  };
+
+  return (
+    <div className="jobs-dialog-backdrop fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-hidden
+        onClick={onClose}
+        className="absolute inset-0 cursor-default"
+      />
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="jobs-dialog relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-b-none sm:rounded-b-[calc(var(--radius)+0.5rem)]"
+      >
+        <JobsDialogHeader
+          titleId={titleId}
+          title={editing ? 'Edit activity' : 'Log a work-search activity'}
+          description="Counts toward your weekly requirement and goes into your exported record."
+          icon={ClipboardList}
+          onClose={onClose}
+        />
+
+        <form
+          noValidate
+          onSubmit={handleSubmit}
+          className="flex min-h-0 flex-1 flex-col"
+          aria-describedby={saveError ? fieldId('save-error') : undefined}
+        >
+          <div className="jobs-dialog__body min-h-0 flex-1 space-y-4 overflow-y-auto">
+            {saveError ? (
+              <p
+                id={fieldId('save-error')}
+                role="alert"
+                className="rounded-lg border border-edge border-l-2 border-l-bad bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
+              >
+                {saveError}
+              </p>
+            ) : null}
+
+            <fieldset>
+              <legend className={labelClass}>Type of activity</legend>
+              <div
+                role="radiogroup"
+                aria-label="Type of activity"
+                className="grid grid-cols-3 gap-1.5 sm:grid-cols-6"
+                onKeyDown={onCategoryKey}
+              >
+                {CATEGORY_LIST.map(({ id, label, icon: Icon }) => {
+                  const selected = category === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      tabIndex={selected ? 0 : -1}
+                      data-category={id}
+                      {...(selected ? { 'data-autofocus': true } : {})}
+                      onClick={() => pickCategory(id)}
+                      className={cn(
+                        'flex min-h-11 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-1.5 text-center text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))]',
+                        selected
+                          ? 'border-[var(--jh-line,var(--border))] bg-[var(--jh-soft,var(--panel-2))] font-semibold text-[var(--jh-ink,var(--text))]'
+                          : 'border-edge bg-panel text-ink2 hover:border-edge2',
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden />
+                      <span className="w-full truncate">{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={fieldId('date')} className={labelClass}>
+                  Date{' '}
+                  <span aria-hidden className="text-bad">
+                    *
+                  </span>
+                </label>
+                <input
+                  id={fieldId('date')}
+                  type="date"
+                  required
+                  max={today}
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className={inputClass}
+                  {...errorProps('date')}
+                />
+                {errors.date ? (
+                  <p
+                    id={fieldId('date-error')}
+                    className="mt-1 text-[length:var(--fs-xs)] text-bad"
+                  >
+                    {errors.date}
+                  </p>
+                ) : null}
+              </div>
+              <div>
+                <label htmlFor={fieldId('method')} className={labelClass}>
+                  How you made contact
+                </label>
+                <select
+                  id={fieldId('method')}
+                  value={method}
+                  onChange={(e) => setMethod(e.target.value as ManualActivityMethod)}
+                  className={cn(inputClass, 'cursor-pointer')}
+                >
+                  {METHOD_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('organization')} className={labelClass}>
+                Employer or organization{' '}
+                <span aria-hidden className="text-bad">
+                  *
+                </span>
+              </label>
+              <input
+                id={fieldId('organization')}
+                type="text"
+                required
+                maxLength={MAX_TEXT}
+                autoComplete="organization"
+                placeholder="Acme Health, a career fair, your state job center"
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                className={inputClass}
+                {...errorProps('organization')}
+              />
+              {errors.organization ? (
+                <p
+                  id={fieldId('organization-error')}
+                  className="mt-1 text-[length:var(--fs-xs)] text-bad"
+                >
+                  {errors.organization}
+                </p>
+              ) : null}
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('roleOrTopic')} className={labelClass}>
+                Job title or event{' '}
+                <span aria-hidden className="text-bad">
+                  *
+                </span>
+              </label>
+              <input
+                id={fieldId('roleOrTopic')}
+                type="text"
+                required
+                maxLength={MAX_TEXT}
+                placeholder="Senior Frontend Engineer, résumé workshop"
+                value={roleOrTopic}
+                onChange={(e) => setRoleOrTopic(e.target.value)}
+                className={inputClass}
+                {...errorProps('roleOrTopic')}
+              />
+              {errors.roleOrTopic ? (
+                <p
+                  id={fieldId('roleOrTopic-error')}
+                  className="mt-1 text-[length:var(--fs-xs)] text-bad"
+                >
+                  {errors.roleOrTopic}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor={fieldId('contact')} className={labelClass}>
+                  Person you contacted <span className="font-normal text-ink3">(optional)</span>
+                </label>
+                <input
+                  id={fieldId('contact')}
+                  type="text"
+                  maxLength={MAX_TEXT}
+                  placeholder="Jane Doe, recruiter"
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor={fieldId('result')} className={labelClass}>
+                  Result
+                </label>
+                <input
+                  id={fieldId('result')}
+                  type="text"
+                  maxLength={MAX_TEXT}
+                  placeholder="Applied, interviewed, attended"
+                  value={result}
+                  onChange={(e) => {
+                    setResult(e.target.value);
+                    setResultEdited(true);
+                  }}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor={fieldId('notes')} className={labelClass}>
+                Notes or confirmation number{' '}
+                <span className="font-normal text-ink3">(optional)</span>
+              </label>
+              <textarea
+                id={fieldId('notes')}
+                rows={2}
+                maxLength={MAX_NOTES}
+                placeholder="Applied on the company site; confirmation #12345"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className={cn(inputClass, 'h-auto min-h-16 resize-y py-2')}
+              />
+            </div>
+          </div>
+
+          <div className="jobs-dialog__foot">
+            <Button size="sm" variant="quiet" type="button" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button size="sm" variant="primary" type="submit">
+              {editing ? 'Save changes' : 'Save activity'}
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,568 @@
+package jobs
+
+import (
+	"context"
+	"encoding/base64"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+
+	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
+	"github.com/LinearBits/linear-bits/shared/httputil"
+	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+)
+
+// handleRunnerAccount records an employer-site account the runner created or
+// signed into. A sign-up stores the password named by the claim's passwordRef.
+func (h *Handler) handleRunnerAccount(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	var body struct {
+		RunnerID    string `json:"runnerId"`
+		SiteKey     string `json:"siteKey"`
+		SiteLabel   string `json:"siteLabel"`
+		LoginURL    string `json:"loginUrl"`
+		Status      string `json:"status"`
+		PasswordRef string `json:"passwordRef"`
+		// LoginWith says which identifier the sign-up form took: "username"
+		// when it had a username field, otherwise the email.
+		LoginWith string `json:"loginWith"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+		return
+	}
+	if len(body.PasswordRef) > aiApplyMaxPasswordRef {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid passwordRef")
+		return
+	}
+	siteKey := firstNonBlank(clampLen(body.SiteKey, 300), run.SiteKey)
+	if siteKey == "" {
+		httputil.WriteErr(w, http.StatusBadRequest, "siteKey required")
+		return
+	}
+	status := body.Status
+	if status != "created" && status != "verified" && status != "failed" {
+		status = "created"
+	}
+	vault, err := h.ensureApplyInbox(ctx, profileID)
+	if err != nil {
+		writeApplyInboxErr(w, err, "apply inbox unavailable")
+		return
+	}
+	login := vault.ApplyInboxAddress
+	if body.LoginWith == "username" {
+		siteUsername, err := h.aiApplySiteUsername(ctx, store, profileID, vault.FullName)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "username setup failed")
+			return
+		}
+		login = siteUsername
+	}
+	in := SiteAccountInput{
+		LoginEmail: vault.ApplyInboxAddress,
+		SiteKey:    siteKey,
+		SiteLabel:  clampLen(firstNonBlank(body.SiteLabel, runnerSiteLabel(run, siteKey)), 200),
+		LoginURL:   stripQuery(safeApplyURL(body.LoginURL)),
+		Username:   login,
+		Status:     status,
+		CreatedBy:  "ai",
+	}
+	existing, err := store.GetSiteAccountByKey(ctx, profileID, siteKey)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account query failed")
+		return
+	}
+	if body.PasswordRef == "" && existing == nil {
+		httputil.WriteErr(w, http.StatusBadRequest, "passwordRef required for a new account")
+		return
+	}
+	if body.PasswordRef != "" {
+		// Only the password generated for this run decrypts under its scope.
+		var plain string
+		ref, decodeErr := base64.StdEncoding.DecodeString(body.PasswordRef)
+		if decodeErr == nil {
+			plain, err = sharedcrypto.DecryptSecretScoped(ref, aiApplySignupScope(profileID, run.ID))
+		}
+		if decodeErr != nil || err != nil || plain == "" {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid passwordRef")
+			return
+		}
+		enc, err := sharedcrypto.EncryptSecretScoped(plain, AIApplySiteAccountScope(profileID, siteKey))
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "secure storage unavailable")
+			return
+		}
+		in.PasswordEnc = enc
+	}
+	if existing != nil {
+		// A sign-in report keeps the stored login; a fresh sign-up (one with a
+		// passwordRef) replaces the account, so it records the login just used.
+		if body.PasswordRef == "" {
+			in.Username = existing.Username
+			in.LoginEmail = existing.LoginEmail
+		}
+		in.CreatedBy = existing.CreatedBy
+	}
+	account, err := store.UpsertSiteAccount(ctx, profileID, in)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account save failed")
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"account": account})
+}
+
+// runnerSiteLabel names an account the runner reported. A site key other than
+// the run's (the employer redirected to another ATS) is named from the key.
+func runnerSiteLabel(run *AIApplyRun, siteKey string) string {
+	if siteKey == run.SiteKey {
+		return aiApplySiteLabel(run.JobCompany, run.ATSProvider)
+	}
+	provider, tenant, _ := strings.Cut(siteKey, ":")
+	if label := atsLabels[provider]; label != "" {
+		return label + " · " + tenant
+	}
+	return tenant
+}
+
+// handleRunnerVerification returns the newest verification code or link that
+// reached the candidate's apply inbox since the runner asked for it.
+func (h *Handler) handleRunnerVerification(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, r.Header.Get("X-AI-Apply-Runner-Id")) {
+		return
+	}
+	now := time.Now()
+	since := now.Add(-10 * time.Minute)
+	if raw := strings.TrimSpace(r.URL.Query().Get("since")); raw != "" {
+		parsed, err := time.Parse(time.RFC3339, raw)
+		if err != nil {
+			httputil.WriteErr(w, http.StatusBadRequest, "since must be RFC3339")
+			return
+		}
+		since = parsed
+	}
+	// Allow for clock skew between the browser and the mail provider, but never
+	// reach back far enough to pick up an older site's code.
+	since = since.Add(-30 * time.Second)
+	if floor := now.Add(-30 * time.Minute); since.Before(floor) {
+		since = floor
+	}
+	mails, err := store.RecentInboundApplyMail(ctx, profileID, since, 10)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "inbox query failed")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	for _, m := range mails {
+		code, link := extractVerificationForRun(m, run)
+		if code == "" && link == "" {
+			continue
+		}
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{
+			"found": true, "code": code, "link": link, "from": m.From,
+			"subject": clampLen(m.Subject, 200), "receivedAt": m.ReceivedAt,
+		})
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"found": false})
+}
+
+func aiApplyEventProviders(step string, input []string) ([]string, bool) {
+	if len(input) > aiApplyMaxAIAnswers || (step != "answers" && len(input) > 0) {
+		return nil, false
+	}
+	out := make([]string, 0, len(input))
+	seen := make(map[string]bool, len(input))
+	for _, provider := range input {
+		if provider != "platform" {
+			definition, ok := profile.AIProviderByID(provider)
+			if !ok || definition.ID != provider {
+				return nil, false
+			}
+		}
+		if !seen[provider] {
+			out = append(out, provider)
+			seen[provider] = true
+		}
+	}
+	return out, true
+}
+
+// handleRunnerEvent logs a step and renews the lease. 409 tells the runner the
+// candidate canceled the run.
+func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	var body struct {
+		RunnerID  string   `json:"runnerId"`
+		Step      string   `json:"step"`
+		Detail    string   `json:"detail"`
+		URL       string   `json:"url"`
+		Providers []string `json:"providers"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+		return
+	}
+	if !aiApplyStepNames[body.Step] {
+		httputil.WriteErr(w, http.StatusBadRequest, "unknown step")
+		return
+	}
+	providers, valid := aiApplyEventProviders(body.Step, body.Providers)
+	if !valid {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid AI provider event")
+		return
+	}
+	if run.Status != aiRunRunning {
+		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
+		return
+	}
+	updated, err := store.AppendAIApplyStep(r.Context(), profileID, run.ID, body.RunnerID, AIApplyStep{
+		At: time.Now().UTC(), Step: body.Step, Detail: clampLen(body.Detail, 300), URL: stripQuery(body.URL), Providers: providers,
+	}, aiApplyLease)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "event save failed")
+		return
+	}
+	if updated == nil || updated.Status != aiRunRunning {
+		httputil.WriteErr(w, http.StatusConflict, "this run is no longer running")
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"leaseExpiresAt": updated.LeaseExpiresAt})
+}
+
+func stripQuery(raw string) string {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || parsed.Host == "" {
+		return ""
+	}
+	parsed.RawQuery, parsed.Fragment, parsed.User = "", "", nil
+	return clampLen(parsed.String(), 500)
+}
+
+// handleRunnerFinish closes a run. "submitted" marks the application applied
+// (apply method "ai") and spends one application credit.
+func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	profileID, store, ok := h.runnerContext(w, r)
+	if !ok {
+		return
+	}
+	run, ok := h.runnerRun(w, r, store, profileID)
+	if !ok {
+		return
+	}
+	var body struct {
+		RunnerID            string `json:"runnerId"`
+		Outcome             string `json:"outcome"`
+		Reason              string `json:"reason"`
+		Confirmation        string `json:"confirmation"`
+		ConfirmationURL     string `json:"confirmationUrl"`
+		ConfirmationSnippet string `json:"confirmationSnippet"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+		return
+	}
+	reason := clampLen(strings.TrimSpace(body.Reason), 300)
+	confirmation := clampLen(strings.TrimSpace(body.Confirmation), 500)
+	confirmationURL := stripQuery(body.ConfirmationURL)
+	confirmationSnippet := clampLen(strings.TrimSpace(body.ConfirmationSnippet), 1000)
+	var updated *AIApplyRun
+	struck := false
+	var err error
+	switch body.Outcome {
+	case aiRunSubmitted:
+		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet)
+	case aiRunNeedsUser:
+		updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, reason, "", false, []string{aiRunRunning}, body.RunnerID)
+		if err == nil && updated != nil {
+			h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,
+				"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy(reason)+").")
+		}
+	case aiRunFailed:
+		if reason == "interrupted" && aiApplyStepsHavePossibleSubmit(run.Steps) {
+			updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, "uncertain-submit", "", false,
+				[]string{aiRunRunning, aiRunNeedsUser}, body.RunnerID)
+			if err == nil && updated != nil {
+				h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,
+					"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy("uncertain-submit")+").")
+			}
+			break
+		}
+		var requeued *AIApplyRun
+		requeued, struck = h.requeueBlockedRun(ctx, profileID, run, body.RunnerID, reason)
+		if requeued != nil {
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": requeued})
+			return
+		}
+		updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, firstNonBlank(reason, "failed"), "", false,
+			[]string{aiRunRunning, aiRunNeedsUser}, body.RunnerID)
+		if err == nil && updated != nil {
+			if updated.Status == aiRunNeedsUser && updated.Reason == "uncertain-submit" {
+				h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,
+					"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy("uncertain-submit")+").")
+			} else {
+				h.notifyRun(ctx, profileID, run, "AI Apply could not apply: "+run.JobTitle,
+					"Retry it from AI Apply or apply yourself ("+failedRunCopy(reason)+").")
+			}
+		}
+	default:
+		httputil.WriteErr(w, http.StatusBadRequest, "outcome must be submitted, needs_user, or failed")
+		return
+	}
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "finish failed")
+		return
+	}
+	if updated == nil {
+		httputil.WriteErr(w, http.StatusConflict, "this run already finished")
+		return
+	}
+	if !struck {
+		paceOutcome, paceReason := body.Outcome, reason
+		if updated.Status == aiRunNeedsUser && updated.Reason == "uncertain-submit" {
+			paceOutcome, paceReason = aiRunNeedsUser, "uncertain-submit"
+		}
+		h.paceSiteAfterRun(ctx, run.SiteKey, paceOutcome, paceReason)
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": updated})
+}
+
+// aiApplyStepsHavePossibleSubmit mirrors aiApplyPossibleSubmitSQL: true when
+// a submit or confirm step was recorded after the most recent retry step.
+func aiApplyStepsHavePossibleSubmit(steps []AIApplyStep) bool {
+	lastSubmit, lastRetry := 0, 0
+	for i, s := range steps {
+		pos := i + 1
+		switch s.Step {
+		case "submit", "confirm":
+			lastSubmit = pos
+		case "retry":
+			lastRetry = pos
+		}
+	}
+	return lastSubmit > lastRetry
+}
+
+func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, confirmation, confirmationURL, confirmationSnippet string) (*AIApplyRun, error) {
+	// A run that crosses into a new calendar month spends that month's grant.
+	if p, err := h.profileByID(ctx, profileID); err != nil {
+		slog.Warn("jobs: AI Apply profile lookup failed before submit", "profile", profileID, "run", run.ID, "error", err)
+	} else if err := h.ensureMonthlyCredits(ctx, p, h.monthlyApplyCredits(ctx, p)); err != nil {
+		slog.Warn("jobs: AI Apply monthly grant failed before submit", "profile", profileID, "run", run.ID, "error", err)
+	}
+	// The submit and its credit charge commit together (see
+	// SubmitRunnerAIApplyRun), so an apply can never go out unpaid because a
+	// separate charge call failed afterwards.
+	updated, claimed, err := store.SubmitRunnerAIApplyRun(ctx, profileID, run.ID, runnerID, confirmation)
+	if err != nil {
+		return nil, err
+	}
+	if updated == nil {
+		return nil, nil
+	}
+	if claimed && !updated.CreditCharged {
+		// Only reachable when the balance was spent outside the run's
+		// reservation; the employer already has the application.
+		slog.Warn("jobs: AI Apply submit found no credit to spend", "profile", profileID, "run", run.ID)
+	}
+	// Proof and notification must not die with the runner's request.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	updated = h.persistRunSubmissionProof(ctx, store, profileID, updated, confirmationURL, confirmationSnippet)
+	h.notifyRun(ctx, profileID, run, "Applied: "+run.JobTitle,
+		"AI Apply submitted your application to "+firstNonBlank(run.JobCompany, "the employer")+" from your apply address.")
+	return updated, nil
+}
+
+func needsUserCopy(reason string) string {
+	switch {
+	case reason == "captcha":
+		return "the site asked for a CAPTCHA"
+	case reason == "consent":
+		return "a privacy or terms box needs your OK"
+	case reason == "signature":
+		return "the employer form needs your signature"
+	case reason == "attestation":
+		return "a legal declaration needs your personal confirmation"
+	case reason == "verification":
+		return "the site's verification step did not arrive in your inbox"
+	case reason == "account" || reason == "account-site":
+		return "the site's sign-in needs you"
+	case reason == "email-pending":
+		return "the email is still being delivered"
+	case reason == "email-review":
+		return "the email needs a check in Email reviews"
+	case reason == "rate-limited":
+		return "the employer site kept limiting requests"
+	case reason == "blocked":
+		return "the employer site blocked automated applications"
+	case reason == "no-submit-button":
+		return "AI Apply could not find the Submit button"
+	case reason == "stuck":
+		return "the page stopped moving forward"
+	case reason == "changed-page":
+		return "the application page changed; check the open tab before continuing"
+	case reason == "stopped":
+		return "the runner was turned off mid-application"
+	case reason == "uncertain-submit":
+		return "the runner lost contact near Submit; check the employer site or confirmation email before retrying"
+	case strings.HasPrefix(reason, "unknown-field:"):
+		return "it needs your answer to “" + strings.TrimSpace(strings.TrimPrefix(reason, "unknown-field:")) + "”"
+	case reason == "":
+		return "the page needs you"
+	}
+	return reason
+}
+
+// failedRunCopy words why a run stopped for good, for the "could not apply"
+// notification; the runner's codes never reach the candidate raw.
+func failedRunCopy(reason string) string {
+	switch reason {
+	case "", "failed":
+		return "the page did not finish"
+	case "closed":
+		return "the tab was closed before it finished"
+	case "timeout":
+		return "the application took too long"
+	case "error":
+		return "the page hit an error"
+	case "invalid-url":
+		return "the apply link is not a web page"
+	case "invalid-packet":
+		return "the application details were incomplete"
+	case "interrupted":
+		return "Chrome restarted the extension mid-application"
+	case "max-pages":
+		return "the application had more pages than AI Apply follows"
+	case "no-form":
+		return "no application form was found; it may already be submitted"
+	}
+	return needsUserCopy(reason)
+}
+
+func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyRun, title, body string) {
+	var jobID *string
+	if run.JobID != "" {
+		jobID = &run.JobID
+	}
+	appID := run.ApplicationID
+	if _, err := h.repo.CreateNotification(ctx, profileID, "ai_apply", clampLen(title, 200), clampLen(body, 500), jobID, &appID); err != nil {
+		slog.Warn("jobs: AI Apply notification failed", "profile", profileID, "run", run.ID, "error", err)
+	}
+}
+
+// writeAIApplyHold answers a claim that pacing held back with no run and when
+// to look again, so the runner sleeps instead of polling. It is a 200 with a
+// null run (older runners read that as "nothing to do") rather than a 204, so
+// the hold reaches the runner without exposing custom headers.
+func writeAIApplyHold(w http.ResponseWriter, hold AIApplyHold) {
+	wait := time.Until(hold.Until)
+	if wait < 30*time.Second {
+		wait = 30 * time.Second
+	}
+	if wait > 15*time.Minute {
+		wait = 15 * time.Minute
+	}
+	w.Header().Set("Retry-After", strconv.Itoa(int(wait.Seconds())))
+	w.Header().Set("Cache-Control", "no-store")
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"run": nil,
+		"hold": map[string]any{
+			"reason": hold.Reason, "until": hold.Until, "retryAfterSeconds": int(wait.Seconds()),
+		},
+	})
+}
+
+// paceSiteAfterRun rests an employer site that pushed back and takes a strike
+// off one that accepted a submission.
+func (h *Handler) paceSiteAfterRun(ctx context.Context, siteKey, outcome, reason string) {
+	if siteKey == "" {
+		return
+	}
+	cfg, store, ok := h.aiApplyPacing(ctx)
+	if !ok {
+		return
+	}
+	var err error
+	switch {
+	case outcome == aiRunSubmitted:
+		err = store.EaseAIApplySite(ctx, siteKey)
+	case siteStrikeReason(reason):
+		_, err = store.StrikeAIApplySite(ctx, siteKey, reason, cfg.Site)
+	}
+	if err != nil {
+		slog.Warn("jobs: AI Apply site pacing update failed", "site", siteKey, "error", err)
+	}
+}
+
+// requeueBlockedRun handles a run that met a rate-limit or block page: the
+// site rests for every candidate and the run waits in the queue until then,
+// up to aiApplyBlockedRetries visits. A CAPTCHA is not retried: it waits for
+// the candidate.
+// struck reports whether the site was already rested here.
+func (h *Handler) requeueBlockedRun(ctx context.Context, profileID string, run *AIApplyRun, runnerID, reason string) (requeued *AIApplyRun, struck bool) {
+	if run.SiteKey == "" || (reason != "rate-limited" && reason != "blocked") {
+		return nil, false
+	}
+	cfg, store, ok := h.aiApplyPacing(ctx)
+	if !ok {
+		return nil, false
+	}
+	until, err := store.StrikeAIApplySite(ctx, run.SiteKey, reason, cfg.Site)
+	if err != nil {
+		slog.Warn("jobs: AI Apply site pacing update failed", "site", run.SiteKey, "error", err)
+		return nil, false
+	}
+	requeued, err = store.RequeueBlockedAIApplyRun(ctx, profileID, run.ID, runnerID, AIApplyHold{aiHoldSiteCooldown, until})
+	if err != nil {
+		slog.Warn("jobs: AI Apply blocked requeue failed", "run", run.ID, "error", err)
+	}
+	// Out of retries (or the lease moved on): the strike stands and the
+	// caller fails the run without striking the site again.
+	return requeued, true
+}
+
+// releaseRunStart gives back the pacing start a claim recorded for a run the
+// server closed before the runner opened the employer's page.
+func (h *Handler) releaseRunStart(ctx context.Context, profileID string, run *AIApplyRun) {
+	store, ok := h.repo.(aiApplyEmailPacingStore)
+	if !ok || run == nil {
+		return
+	}
+	if err := store.ReleaseAIApplyStart(context.WithoutCancel(ctx), profileID, run.SiteKey); err != nil {
+		slog.Warn("jobs: AI Apply start release failed", "run", run.ID, "error", err)
+	}
+}

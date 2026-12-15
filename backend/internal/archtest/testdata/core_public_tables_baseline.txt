@@ -1,0 +1,14 @@
+# Packages that name a Linear Learn public table, as "<package dir>\tpublic.<table>".
+# Shrink-only: move a read behind the core contract and delete its line; never add one.
+employer	public.profiles
+internal/jobdb/postgres	public.profiles
+jobs	public.learning_mistake_journal
+jobs	public.problem_progress
+jobs	public.profiles
+jobs	public.study_events
+notify	public.profiles
+resume	public.credential_evidence
+resume	public.credentials
+resume	public.learning_activity_days
+resume	public.problem_progress
+resume	public.user_files

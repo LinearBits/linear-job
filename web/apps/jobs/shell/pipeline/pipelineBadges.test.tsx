@@ -1,0 +1,124 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+
+const state = vi.hoisted(() => ({ signedIn: true, hidden: false, userId: 'account-a' }));
+const api = vi.hoisted(() => ({
+  getCandidateInboxUnread: vi.fn(),
+  fetchApplicationsPage: vi.fn(),
+  subscribe: vi.fn((_options: { onEvent: () => void }) => () => {}),
+}));
+
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => ({ loading: false, userId: state.userId }),
+}));
+vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => state.signedIn }));
+vi.mock('@jobs/hooks/useJobsPrivateSurface', () => ({
+  useJobsPrivateSurface: () => ({ hidden: state.hidden }),
+}));
+vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
+  getCandidateInboxUnread: api.getCandidateInboxUnread,
+}));
+vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
+  fetchApplicationsPage: api.fetchApplicationsPage,
+}));
+vi.mock('@jobs/platform/api/notificationApi', () => ({
+  subscribeNotificationEvents: api.subscribe,
+}));
+
+import { useActiveApplicationsCount, useInboxUnread } from './pipelineBadges';
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function Badges() {
+  const active = useActiveApplicationsCount();
+  const unread = useInboxUnread();
+  return (
+    <p>
+      active:{active ?? 'unknown'} unread:{unread}
+    </p>
+  );
+}
+
+describe('pipeline badges', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.signedIn = true;
+    state.hidden = false;
+    state.userId = 'account-a';
+    api.getCandidateInboxUnread.mockResolvedValue(3);
+    api.fetchApplicationsPage.mockResolvedValue({
+      applications: [],
+      total: 9,
+      limit: 1,
+      offset: 0,
+      counts: {
+        total: 9,
+        saved: 2,
+        applied: 3,
+        interviewing: 1,
+        offer: 1,
+        rejected: 1,
+        withdrawn: 1,
+        appliedLast7: 0,
+        appliedLast30: 0,
+      },
+    });
+  });
+  afterEach(() => cleanup());
+
+  it('counts active applications and unread inbox items', async () => {
+    render(<Badges />);
+    await waitFor(() => expect(screen.getByText('active:7 unread:3')).toBeTruthy());
+    expect(api.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('never reads or shows the inbox count while an admin impersonates', async () => {
+    state.hidden = true;
+    render(<Badges />);
+    await waitFor(() => expect(screen.getByText('active:7 unread:0')).toBeTruthy());
+    expect(api.getCandidateInboxUnread).not.toHaveBeenCalled();
+    expect(api.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('ignores an older unread refresh after a newer event response', async () => {
+    const old = deferred<number>();
+    api.getCandidateInboxUnread.mockImplementationOnce(() => old.promise).mockResolvedValueOnce(5);
+    render(<Badges />);
+    await waitFor(() => expect(api.getCandidateInboxUnread).toHaveBeenCalledTimes(1));
+    api.subscribe.mock.calls[0]?.[0].onEvent();
+    await waitFor(() => expect(screen.getByText('active:7 unread:5')).toBeTruthy());
+    await act(async () => old.resolve(1));
+    expect(screen.getByText('active:7 unread:5')).toBeTruthy();
+  });
+
+  it('discards old-account badge responses when the signed-in account changes', async () => {
+    const oldInbox = deferred<number>();
+    const oldApplications = deferred<unknown>();
+    api.getCandidateInboxUnread
+      .mockImplementationOnce(() => oldInbox.promise)
+      .mockResolvedValueOnce(8);
+    api.fetchApplicationsPage
+      .mockImplementationOnce(() => oldApplications.promise)
+      .mockResolvedValueOnce({ counts: { saved: 4, applied: 0, interviewing: 0, offer: 0 } });
+    const { rerender } = render(<Badges />);
+    await waitFor(() => expect(api.getCandidateInboxUnread).toHaveBeenCalledTimes(1));
+    state.userId = 'account-b';
+    rerender(<Badges />);
+    await waitFor(() => expect(screen.getByText('active:4 unread:8')).toBeTruthy());
+    await act(async () => {
+      oldInbox.resolve(1);
+      oldApplications.resolve({ counts: { saved: 7, applied: 0, interviewing: 0, offer: 0 } });
+    });
+    expect(screen.getByText('active:4 unread:8')).toBeTruthy();
+    expect(api.subscribe).toHaveBeenCalledTimes(2);
+  });
+});

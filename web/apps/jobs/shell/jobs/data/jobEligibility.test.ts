@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { jobEligibility } from './jobEligibility';
+
+describe('job application eligibility', () => {
+  const now = Date.parse('2026-11-19T12:00:00Z');
+  const date = (days: number) => new Date(now - days * 86_400_000).toISOString();
+  it.each([
+    [29.999, 'current', true],
+    [30, 'old', false],
+    [59.999, 'old', false],
+    [60, 'very_old', false],
+  ])('categorizes %s days at exact elapsed-time boundaries', (age, category, canApply) => {
+    expect(
+      jobEligibility({ status: 'active', postedAt: date(Number(age)), firstSeenAt: date(0) }, now),
+    ).toMatchObject({ category, canApply });
+  });
+  it('does not let recrawling or a changed posting date reset known age', () => {
+    for (const [posted, seen] of [
+      [45, 0],
+      [0, 45],
+    ]) {
+      expect(
+        jobEligibility({ status: 'active', postedAt: date(posted!), firstSeenAt: date(seen!) }, now)
+          .canApply,
+      ).toBe(false);
+    }
+  });
+  it('preserves unknown dates but blocks listings known for at least 30 days', () => {
+    expect(jobEligibility({ status: 'active', firstSeenAt: date(0) }, now).category).toBe(
+      'unknown',
+    );
+    expect(jobEligibility({ status: 'active', firstSeenAt: date(30) }, now).canApply).toBe(false);
+    expect(
+      jobEligibility({ status: 'active', postedAt: 'invalid', firstSeenAt: date(30) }, now)
+        .canApply,
+    ).toBe(false);
+    expect(
+      jobEligibility({ status: 'active', postedAt: date(-1), firstSeenAt: date(0) }, now).category,
+    ).toBe('unknown');
+  });
+  it('honors a server block when local dates are incomplete', () => {
+    expect(
+      jobEligibility(
+        {
+          status: 'active',
+          firstSeenAt: date(0),
+          applicationEligibility: { category: 'old', canApply: false, reason: 'Old posting' },
+        },
+        now,
+      ).canApply,
+    ).toBe(false);
+  });
+  it('blocks closed listings even when newly posted', () => {
+    expect(
+      jobEligibility({ status: 'gone', postedAt: date(0), firstSeenAt: date(0) }, now),
+    ).toMatchObject({ category: 'closed', canApply: false });
+  });
+});

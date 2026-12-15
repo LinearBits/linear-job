@@ -204,7 +204,7 @@ describe('Jobs Studio components', () => {
     expect(screen.getByText('Companies')).toBeTruthy();
   });
 
-  it('opens the nav drawer with every page and closes it once a page is picked', () => {
+  it('opens the current drawer group and reveals the others on demand', () => {
     render(
       <MemoryRouter initialEntries={['/jobs/search']}>
         <JobsStudioProvider>
@@ -216,6 +216,12 @@ describe('Jobs Studio components', () => {
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
+    expect(within(pages).getByRole('button', { name: 'Home', expanded: true })).toBeTruthy();
+    for (const name of ['Discover', /^Pipeline/, 'Apply Kit']) {
+      const trigger = within(pages).getByRole('button', { name, expanded: false });
+      fireEvent.click(trigger);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    }
     expect(
       within(pages)
         .getAllByRole('link')
@@ -229,6 +235,8 @@ describe('Jobs Studio components', () => {
       '/jobs/pipeline',
       '/jobs/pipeline/inbox',
       '/jobs/pipeline/interviews',
+      '/jobs/pipeline/scheduler',
+      '/jobs/pipeline/interviews/mock',
       '/jobs/work-search',
       '/jobs/pipeline/network',
       '/jobs/apply/ai',

@@ -74,19 +74,19 @@ describe('EmployerErpLinkCard', () => {
     await waitFor(() => expect(container.innerHTML).toBe(''));
   });
 
-  it('links an administered company, greying out ones without Applicant Tracking', async () => {
+  it('auto-selects the first Applicant Tracking company and links in one click, greying out disabled ones', async () => {
     api.get.mockResolvedValue({ ok: true, data: state() });
     api.put.mockResolvedValue({ ok: true, data: linked });
     render(<EmployerErpLinkCard organization={organization} />);
 
     const select = (await screen.findByLabelText('ERP company')) as HTMLSelectElement;
+    expect(select.value).toBe('t-1\u0000c-1');
     const off = Array.from(select.options).find((o) => o.value.startsWith('t-2'));
     expect(off?.disabled).toBe(true);
     expect(screen.getByText(/Turn on Applicant Tracking in that workspace/)).toBeTruthy();
 
     const link = screen.getByRole('button', { name: 'Link' });
-    expect((link as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.change(select, { target: { value: 't-1\u0000c-1' } });
+    expect((link as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(link);
 
     await waitFor(() =>
@@ -98,6 +98,17 @@ describe('EmployerErpLinkCard', () => {
     expect(screen.getByText('Not synced yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Change' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Unlink' })).toBeTruthy();
+  });
+
+  it('keeps Link disabled with Choose a company when no company has Applicant Tracking enabled', async () => {
+    api.get.mockResolvedValue({
+      ok: true,
+      data: state({ companies: [state().companies[1]!] }),
+    });
+    render(<EmployerErpLinkCard organization={organization} />);
+    const select = (await screen.findByLabelText('ERP company')) as HTMLSelectElement;
+    expect(select.value).toBe('');
+    expect((screen.getByRole('button', { name: 'Link' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('explains a 409 and a 403 from the server', async () => {

@@ -18,11 +18,13 @@ function blocksFor(css: string, selector: string): string[] {
 }
 
 describe('Jobs design tokens', () => {
-  it('keeps the brand gradient rule off plain cards (opt in with --accent)', () => {
+  it('adds a slim, solid theme accent only to cards that opt in', () => {
     expect(blocksFor(design, ':where(.jobs-app .jobs-card)::before')).toHaveLength(0);
-    expect(blocksFor(design, ':where(.jobs-app .jobs-card--accent)::before').join('')).toMatch(
-      /linear-gradient/,
-    );
+    const accent = blocksFor(design, ':where(.jobs-app .jobs-card--accent)::before');
+    expect(accent).toHaveLength(1);
+    expect(accent[0]).toMatch(/height:\s*2px;/);
+    expect(accent[0]).toMatch(/background:\s*var\(--jh,\s*var\(--accent\)\);/);
+    expect(accent[0]).not.toMatch(/gradient\(/);
   });
 
   it('mixes colours in oklab, never oklch (Learn neutrals have no hue and turn pink)', () => {

@@ -12,21 +12,19 @@
 /* ── Brand ─────────────────────────────────────────────────────────────── */
 
 /*
- * The LinearBits mark's colours: green and aqua squares on a deep teal tile,
- * plus the light blue they fade into. Every section hue below is a member of
- * this family.
+ * Mint anchors the interface. Aqua and sky distinguish section accents.
  */
 .jobs-app {
   --jobs-radius-section: 0.5rem;
   --jobs-radius-card: 0.5rem;
   --jobs-radius-icon: max(0.375rem, calc(var(--jobs-radius-card) - 0.25rem));
-  --jobs-green: #3ad07f;
+  --jobs-green: #3ecf8e;
   --jobs-aqua: #4fd3c4;
   --jobs-sky: #56b8ee;
   --jobs-deep: #0b2522;
   --jobs-mint: #e5fff9;
   --jobs-white: #ffffff;
-  --jobs-green-ink: #12854f;
+  --jobs-green-ink: #06734d;
   --jobs-aqua-ink: #0f7d72;
   --jobs-sky-ink: #1673a8;
   --jobs-grad: linear-gradient(
@@ -45,7 +43,7 @@
   --jobs-shadow-lift: 0 2px 5px rgb(0 0 0 / 0.08);
 }
 :root.dark .jobs-app {
-  --jobs-green-ink: #63e3a2;
+  --jobs-green-ink: var(--jobs-green);
   --jobs-aqua-ink: #6fe0d2;
   --jobs-sky-ink: #8dd0f7;
   --jobs-grad-soft: linear-gradient(
@@ -56,21 +54,18 @@
   );
 }
 /*
- * Learn's accent becomes the mark's green inside Jobs (the colour-blind theme
- * keeps its own). `--accent` is also a text colour, so light surfaces get the
- * deeper green ink (4.7:1 on white) with white on fills; dark surfaces carry
- * the bright logo green with deep ink. The bright green stays in the gradient.
+ * The accent doubles as text and button fill. Light surfaces use deeper green
+ * with white on fills. Dark surfaces use bright mint with deep ink.
  */
 :root:not(.cb) .jobs-app {
   --accent: var(--jobs-green-ink);
-  --accent-bg: color-mix(in srgb, var(--jobs-green) 16%, transparent);
+  --accent-bg: color-mix(in srgb, var(--accent) 11%, transparent);
   --accent-contrast: var(--jobs-white);
-  --ring: var(--jobs-aqua-ink);
+  --ring: var(--accent);
 }
 :root.dark:not(.cb) .jobs-app {
-  --accent: var(--jobs-green);
+  --accent: var(--jobs-green-ink);
   --accent-contrast: var(--jobs-deep);
-  --ring: var(--jobs-aqua);
 }
 
 /* ── Hues ──────────────────────────────────────────────────────────────── */
@@ -217,16 +212,23 @@
 .jobs-app .jobs-section-bar {
   position: relative;
   z-index: 20;
-  background: var(--surface);
+  min-block-size: calc(var(--studio-control-h, 2rem) + 0.25rem);
+  background: var(--studio-rail, var(--surface));
+}
+
+@media (pointer: coarse) {
+  .jobs-app .jobs-section-bar {
+    min-block-size: var(--studio-target-h, 2.75rem);
+  }
 }
 
 .jobs-app .jobs-section-tab[aria-current='page'] {
-  border-color: var(--jobs-green);
+  border-color: var(--accent);
   color: var(--text);
 }
 
 .jobs-app .jobs-section-tab[aria-current='page'] .jobs-section-tab__icon {
-  color: var(--jh);
+  color: var(--accent);
 }
 
 /* ── Icon chips ────────────────────────────────────────────────────────── */
@@ -236,13 +238,9 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: var(--jobs-radius-icon);
-  background: linear-gradient(
-    140deg,
-    color-mix(in oklab, var(--jh, var(--jobs-green)) 16%, var(--surface)),
-    color-mix(in oklab, var(--jh-2, var(--jobs-aqua)) 12%, var(--surface))
-  );
-  color: var(--jh, var(--jobs-green-ink));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--jh, var(--jobs-aqua)) 24%, transparent);
+  background: var(--jh-soft);
+  color: var(--jh-ink);
+  box-shadow: inset 0 0 0 1px var(--jh-line);
 }
 
 :where(.jobs-app .jobs-icon-chip[data-size='xs']) {
@@ -266,9 +264,9 @@
 }
 
 :where(.jobs-app .jobs-icon-chip[data-solid]) {
-  background: var(--jobs-grad);
-  color: var(--jobs-deep);
-  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--jobs-green) 70%, transparent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
 }
 
 /* ── Brand cards + coloured status dots ────────────────────────────────── */
@@ -284,17 +282,11 @@
   content: '';
   position: absolute;
   inset: -1px -1px auto;
-  height: 3px;
+  height: 2px;
   border-radius: inherit;
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
-  background: linear-gradient(
-    90deg,
-    var(--jh, var(--jobs-green)),
-    var(--jh-2, var(--jobs-aqua)) 60%,
-    var(--jobs-sky)
-  );
-  opacity: 0.85;
+  background: var(--jh, var(--accent));
   pointer-events: none;
 }
 
@@ -308,7 +300,7 @@
   box-shadow: var(--jobs-shadow-lift);
 }
 :where(.jobs-app .jobs-card--interactive):is(:focus-visible, :has(:focus-visible)) {
-  outline: 2px solid var(--jh-solid, var(--accent));
+  outline: 2px solid var(--ring);
   outline-offset: 2px;
 }
 
@@ -393,7 +385,7 @@
   position: absolute;
   inset: 0 auto 0 0;
   border-radius: inherit;
-  background: var(--jobs-grad);
+  background: var(--accent);
 }
 
 /* Company initials tiles: a stable brand tint per company (`monogramTint`). */

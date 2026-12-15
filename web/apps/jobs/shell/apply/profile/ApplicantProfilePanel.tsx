@@ -854,7 +854,9 @@ export function ApplicantProfilePanel() {
           onChange={(e) => {
             const raw = e.target.value.trim();
             const n = Number(raw);
-            set(key, raw === '' || !Number.isFinite(n) ? null : n);
+            const next = raw === '' || !Number.isFinite(n) ? null : n;
+            set(key, next);
+            if (key === 'gpa' && next != null && profile.gpaScale == null) set('gpaScale', 4);
           }}
           onBlur={() => touch(key)}
           {...errorProps(key)}
@@ -1315,7 +1317,7 @@ export function ApplicantProfilePanel() {
                 touch('gpa');
               }}
             >
-              <option value="">Pick a scale</option>
+              {profile.gpaScale == null ? <option value="">Not set</option> : null}
               {GPA_SCALES.map((scale) => (
                 <option key={scale} value={scale}>
                   {scale.toFixed(scale % 1 ? 1 : 0)}

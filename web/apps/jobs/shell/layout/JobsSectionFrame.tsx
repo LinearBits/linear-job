@@ -46,14 +46,17 @@ export function JobsSectionBar({
   return (
     <div
       className={cn(
-        'jobs-section-bar flex h-9 shrink-0 items-center gap-2 border-b border-edge px-3 sm:gap-3 sm:px-4',
+        'jobs-section-bar flex shrink-0 items-center gap-2 border-b border-edge px-3',
         className,
       )}
       data-studio={inStudio ? 'true' : undefined}
       {...(folds ? {} : tourAnchor(TOUR_ANCHORS.jobsSection))}
     >
-      <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
-      <h1 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-ink">
+      <Icon
+        className="size-[var(--studio-nav-icon,1rem)] shrink-0 text-[var(--jh,var(--accent))]"
+        aria-hidden
+      />
+      <h1 className="min-w-0 flex-1 truncate text-[length:var(--studio-nav-font,0.8125rem)] font-semibold tracking-tight text-ink">
         {title}
       </h1>
       {meta ? (

@@ -7,10 +7,11 @@ import {
 } from '@jobs/platform/api/employerApi';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { readSessionDraftParsed } from '@jobs/lib/persistence/sessionDraft';
+import { HIRING_ROLE_CATEGORIES } from './roleCategories';
 
 export const EMPTY_JOB: EmployerJobInput = {
   title: '',
-  department: '',
+  department: HIRING_ROLE_CATEGORIES[0].label,
   location: '',
   workMode: 'remote',
   employmentType: 'full_time',

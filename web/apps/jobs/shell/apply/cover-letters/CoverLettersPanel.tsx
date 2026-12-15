@@ -225,7 +225,10 @@ export function CoverLettersPanel({
   const [loadingMore, setLoadingMore] = useState(false);
   const requestVersion = useRef(0);
   const [loading, setLoading] = useState(true);
-  const [resumeId, setResumeId] = useState('');
+  const [resumeId, setResumeId] = useState(() => resumes[0]?.id ?? '');
+  useEffect(() => {
+    if (!resumeId && resumes[0]) setResumeId(resumes[0].id);
+  }, [resumeId, resumes]);
   const [jobId, setJobId] = useState('');
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
   const [jobSearch, setJobSearch] = useState('');
@@ -822,7 +825,7 @@ export function CoverLettersPanel({
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Select résumé…</option>
+                {!resumeId ? <option value="">Select résumé…</option> : null}
                 {resumes.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.title}
@@ -860,7 +863,7 @@ export function CoverLettersPanel({
                 }}
                 className={INPUT_CLASS}
               >
-                <option value="">Select job…</option>
+                <option value="">General letter (no tracked job)</option>
                 {jobOptions.map((j) => (
                   <option key={j.id} value={j.id}>
                     {j.title} — {j.companyName}

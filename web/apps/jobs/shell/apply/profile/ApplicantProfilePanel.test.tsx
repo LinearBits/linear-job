@@ -139,7 +139,7 @@ describe('ApplicantProfilePanel', () => {
       target: { value: '120000.50' },
     });
     fireEvent.change(screen.getByLabelText('GPA'), { target: { value: '3.7' } });
-    fireEvent.change(screen.getByLabelText('GPA out of'), { target: { value: '4' } });
+    expect((screen.getByLabelText('GPA out of') as HTMLSelectElement).value).toBe('4');
     fireEvent.click(screen.getByText('Voluntary EEO disclosures (optional)'));
     fireEvent.change(screen.getByLabelText('Race or ethnicity'), {
       target: { value: 'Prefer not to say' },

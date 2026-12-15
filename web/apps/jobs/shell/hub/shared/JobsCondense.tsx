@@ -14,7 +14,7 @@ import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import './jobSearch.css';
 
 const ITEM =
-  'group flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[length:var(--fs-xs)] font-medium text-ink2 transition hover:bg-[var(--jh-soft)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)] disabled:cursor-not-allowed disabled:opacity-50';
+  'group flex min-h-9 w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:bg-[var(--jh-soft)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)] disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
  * One action in a page's "More" popover: a link, a download, or a button, with

@@ -127,6 +127,7 @@ export function FilterDropdown({
   onClear,
   ariaLabel,
   panelAriaLabel,
+  keepMounted = false,
   variant = 'pill',
   className,
   children,
@@ -144,6 +145,8 @@ export function FilterDropdown({
   /** Shows a clear button joined to the pill while it is active. */
   onClear?: () => void;
   ariaLabel?: string;
+  /** Retains a small panel so the closing transition can finish. */
+  keepMounted?: boolean;
   /** `quiet` drops the border for toolbar-end controls (sort, view). */
   variant?: 'pill' | 'quiet';
   className?: string;
@@ -224,6 +227,7 @@ export function FilterDropdown({
       const panel = panelRef.current;
       if (!panel || panel.contains(document.activeElement)) return;
       const target =
+        panel.querySelector<HTMLElement>('[data-option][aria-current="page"]') ??
         panel.querySelector<HTMLElement>('[data-option][aria-pressed="true"]:not(:disabled)') ??
         listFocusables(panel)[0] ??
         panel;
@@ -269,6 +273,10 @@ export function FilterDropdown({
 
   const quiet = variant === 'quiet';
   const shown = value && (active || quiet) ? value : label;
+  const openPanel = () => {
+    setHue(triggerRef.current?.closest('[data-hue]')?.getAttribute('data-hue') ?? 'sky');
+    setOpen(true);
+  };
 
   return (
     <span className={cn('relative inline-flex shrink-0 items-stretch', className)}>
@@ -277,18 +285,16 @@ export function FilterDropdown({
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-controls={open ? panelId : undefined}
+        aria-controls={open || keepMounted ? panelId : undefined}
         aria-label={ariaLabel ?? (active && value ? `${label}: ${value}` : label)}
-        onClick={() => {
-          if (open) {
-            close();
-            return;
-          }
-          setHue(triggerRef.current?.closest('[data-hue]')?.getAttribute('data-hue') ?? 'sky');
-          setOpen(true);
+        onClick={() => (open ? close() : openPanel())}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowDown' || open) return;
+          event.preventDefault();
+          openPanel();
         }}
         className={cn(
-          'jobs-filter-pill inline-flex h-8 min-w-0 max-w-[15rem] items-center gap-1.5 whitespace-nowrap text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+          'jobs-filter-pill inline-flex h-8 min-w-0 max-w-[15rem] items-center gap-1.5 whitespace-nowrap text-[length:var(--fs-xs)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]',
           quiet ? 'rounded-md px-2' : 'rounded-lg border pl-2.5 pr-2',
           active && onClear && !quiet && 'rounded-r-none border-r-0 pr-2',
           active
@@ -315,12 +321,12 @@ export function FilterDropdown({
             triggerRef.current?.focus();
           }}
           aria-label={`Clear ${label.toLowerCase()} filter`}
-          className="jobs-filter-pill jobs-filter-pill--on jobs-filter-pill__clear grid h-8 w-7 shrink-0 place-items-center rounded-r-lg pr-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+          className="jobs-filter-pill jobs-filter-pill--on jobs-filter-pill__clear grid h-8 w-7 shrink-0 place-items-center rounded-r-lg pr-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
         >
           <X className="h-3.5 w-3.5" aria-hidden />
         </button>
       ) : null}
-      {open &&
+      {(open || (keepMounted && typeof document !== 'undefined')) &&
         createPortal(
           <div className="jobs-app" data-density={density} data-hue={hue}>
             <div
@@ -329,9 +335,13 @@ export function FilterDropdown({
               role="dialog"
               aria-label={panelAriaLabel || label}
               tabIndex={-1}
-              {...{ [JOBS_POPOVER_ATTR]: '' }}
+              hidden={!open}
+              inert={!open}
+              aria-hidden={!open || undefined}
+              {...(open ? { [JOBS_POPOVER_ATTR]: '' } : {})}
               onKeyDown={onPanelKeyDown}
               onBlur={(event) => {
+                if (!open) return;
                 const next = event.relatedTarget as Node | null;
                 if (!next) return;
                 if (panelRef.current?.contains(next) || triggerRef.current?.contains(next)) return;
@@ -348,7 +358,10 @@ export function FilterDropdown({
                 visibility: position ? 'visible' : 'hidden',
               }}
               data-placement={position?.bottom != null ? 'top' : 'bottom'}
-              className="jobs-filter-panel z-[60] flex flex-col overflow-y-auto overscroll-contain rounded-lg border border-edge bg-panel text-ink shadow-theme-lg outline-none [scrollbar-width:thin]"
+              className={cn(
+                'jobs-filter-panel z-[60] flex flex-col overflow-y-auto overscroll-contain rounded-lg border border-edge bg-panel text-ink shadow-theme-lg outline-none [scrollbar-width:thin]',
+                keepMounted && 'jobs-filter-panel--retained',
+              )}
             >
               {children(() => close())}
             </div>
@@ -376,7 +389,7 @@ export function DropdownHeader({
           type="button"
           onClick={onClear}
           aria-label={`Clear ${title.toLowerCase()}`}
-          className="rounded-md px-1.5 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+          className="rounded-md px-1.5 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
           Clear
         </button>
@@ -446,7 +459,7 @@ export function DropdownOption({
       onClick={onSelect}
       data-hue={hue}
       className={cn(
-        'grid min-h-8 w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1 text-left text-[length:var(--fs-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]',
+        'grid min-h-8 w-full grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 rounded-md px-2 py-1 text-left text-[length:var(--fs-sm)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]',
         selected
           ? 'bg-[var(--jobs-muted-fill)] font-medium text-ink'
           : 'text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',

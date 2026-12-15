@@ -209,7 +209,7 @@ export function NotificationBell() {
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        <Bell className="size-5" aria-hidden />
+        <Bell className="jobs-nav-icon" aria-hidden />
         {unread > 0 ? (
           <span
             aria-hidden

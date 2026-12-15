@@ -59,6 +59,28 @@ afterEach(() => {
 });
 
 describe('CoverLettersPanel', () => {
+  it('auto-defaults the first résumé and labels untargeted drafts as General letter', async () => {
+    const resumes = [
+      { id: 'resume-1', title: 'Backend résumé' },
+      { id: 'resume-2', title: 'Systems résumé' },
+    ] as ResumeSummary[];
+    const { rerender } = render(
+      <MemoryRouter>
+        <CoverLettersPanel resumes={[]} jobs={[]} />
+      </MemoryRouter>,
+    );
+    const jobSelect = (await screen.findByRole('combobox', { name: 'Job' })) as HTMLSelectElement;
+    expect(within(jobSelect).getByRole('option', { name: 'General letter (no tracked job)' })).toBeTruthy();
+
+    rerender(
+      <MemoryRouter>
+        <CoverLettersPanel resumes={resumes} jobs={[]} />
+      </MemoryRouter>,
+    );
+    const resumeSelect = screen.getByRole('combobox', { name: 'Résumé' }) as HTMLSelectElement;
+    await waitFor(() => expect(resumeSelect.value).toBe('resume-1'));
+  });
+
   it('retries a failed tracked-job search', async () => {
     jobsApi.listApplicationsStrict
       .mockRejectedValueOnce(new Error('offline'))

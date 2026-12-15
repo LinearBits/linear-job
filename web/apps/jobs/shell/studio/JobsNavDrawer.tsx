@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { parsePath, useLocation } from 'react-router-dom';
-import { Keyboard, Pin, Search, X, type LucideIcon } from 'lucide-react';
+import { ChevronDown, Keyboard, Pin, Search, X, type LucideIcon } from 'lucide-react';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
-import { isNavActive, JOBS_UTILITY_PAGES } from '@jobs/shell/nav/jobsNav';
+import { isNavActive, JOBS_UTILITY_PAGES, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import { JobsNavLink, NavCount } from '@jobs/shell/nav/JobsNavLink';
 import {
   useJobsSignedIn,
@@ -38,22 +38,40 @@ function Branch({
   icon: Icon,
   hue,
   aside,
+  defaultOpen = false,
   children,
 }: {
   label: string;
   icon: LucideIcon;
   hue?: string;
   aside?: ReactNode;
+  defaultOpen?: boolean;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const id = useId();
   return (
     <li data-hue={hue}>
-      <div className="jobs-tree-branch">
+      <button
+        type="button"
+        className="jobs-tree-branch"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((value) => !value)}
+      >
         <Icon className="jobs-nav-icon" aria-hidden />
         <span className="jobs-nav-label">{label}</span>
         {aside}
-      </div>
-      <ul className="jobs-tree-children" aria-label={label}>
+        <ChevronDown className="jobs-tree-chevron" aria-hidden />
+      </button>
+      <ul
+        id={id}
+        className="jobs-tree-children"
+        aria-label={label}
+        hidden={!open}
+        inert={!open}
+        aria-hidden={!open || undefined}
+      >
         {children}
       </ul>
     </li>
@@ -92,6 +110,7 @@ function ActionRow({
 export function JobsNavDrawer() {
   const { pathname, search, hash } = useLocation();
   const address = pathname + search + hash;
+  const current = resolveJobsRoute(pathname);
   const { prefs, mobileNavOpen, setMobileNavOpen, requestOpenShortcuts, requestOpenPalette } =
     useJobsStudio();
   const workspaces = useJobsWorkspaces();
@@ -184,7 +203,7 @@ export function JobsNavDrawer() {
             <ul className="jobs-tree">
               {workspaces.map((workspace) => {
                 const [only] = workspace.pages;
-                if (workspace.pages.length === 1 && only) {
+                if (workspace.pages.length === 1 && only && !only.children?.length && !only.subroutes?.length) {
                   return (
                     <li key={workspace.id} data-hue={workspace.hue}>
                       <JobsNavLink
@@ -207,26 +226,30 @@ export function JobsNavDrawer() {
                     label={workspace.label}
                     icon={workspace.icon}
                     hue={workspace.hue}
+                    defaultOpen={workspace.id === (current.workspace?.id ?? 'home')}
                     aside={badge ? <NavCount badge={badge} /> : null}
                   >
-                    {/* A page with children (the Writing Kit) lists them in its place. */}
-                    {workspace.pages.flatMap((page) =>
-                      (page.children ?? [page]).map((entry) => (
-                        <li key={entry.id}>
-                          <JobsNavLink
-                            to={entry.to}
-                            icon={entry.icon}
-                            label={entry.label}
-                            active={isNavActive(entry, pathname)}
-                            badge={entry === page ? badgeFor(page) : null}
-                            requiresAuth={page.requiresAuth}
-                            signedIn={signedIn}
-                            className="jobs-tree-leaf"
-                            onNavigate={close}
-                          />
-                        </li>
-                      )),
-                    )}
+                    {workspace.pages.flatMap((page) => {
+                      const entries = [...(page.children ?? [page]), ...(page.subroutes ?? [])];
+                      return entries.map((entry) => {
+                        const href = 'to' in entry ? entry.to : entry.path;
+                        return (
+                          <li key={href}>
+                            <JobsNavLink
+                              to={href}
+                              icon={entry.icon}
+                              label={entry.label}
+                              active={(current.leaf ?? current.page) === entry}
+                              badge={entry === page ? badgeFor(page) : null}
+                              requiresAuth={page.requiresAuth}
+                              signedIn={signedIn}
+                              className="jobs-tree-leaf"
+                              onNavigate={close}
+                            />
+                          </li>
+                        );
+                      });
+                    })}
                   </Branch>
                 );
               })}
@@ -234,6 +257,7 @@ export function JobsNavDrawer() {
                 <Branch
                   label="Pinned"
                   icon={Pin}
+                  defaultOpen
                   aside={<span className="jobs-tree-count">{prefs.pins.length}</span>}
                 >
                   {prefs.pins.map((pin) => (

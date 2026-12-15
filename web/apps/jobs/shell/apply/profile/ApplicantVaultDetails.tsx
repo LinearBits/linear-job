@@ -104,7 +104,7 @@ export function ApplicantVaultDetails({
               value={item.proficiency}
               onChange={(e) => setLanguage(index, { proficiency: e.target.value })}
             >
-              <option value="">Proficiency</option>
+              {!item.proficiency ? <option value="">Proficiency</option> : null}
               {PROFICIENCIES.map((level) => (
                 <option key={level} value={level}>
                   {level}
@@ -134,7 +134,9 @@ export function ApplicantVaultDetails({
           <button
             type="button"
             className={cn(APPLY_CHIP, 'self-start hover:text-ink')}
-            onClick={() => onChange('languages', [...languages, { language: '', proficiency: '' }])}
+            onClick={() =>
+              onChange('languages', [...languages, { language: '', proficiency: 'Professional' }])
+            }
           >
             <Plus className="size-3" aria-hidden />
             Add language

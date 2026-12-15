@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Copy, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
+import { DataInput } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 
 /**
@@ -28,7 +29,7 @@ export function SettingsCard({
       tabIndex={-1}
       className="jobs-card flex min-w-0 scroll-mt-20 flex-col gap-3 p-4"
     >
-      <div className="-mx-4 -mt-4 flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2 rounded-t-[inherit] border-b border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-3">
+      <div className="-mx-4 -mt-4 flex min-w-0 flex-wrap items-start gap-x-2.5 gap-y-2 rounded-t-[inherit] border-b border-edge bg-surface-75 px-4 py-3">
         <span aria-hidden className="mt-0.5 text-ink3 [&_svg]:size-3.5">
           {icon}
         </span>
@@ -70,31 +71,13 @@ export function LoadingLine({ children }: { children: ReactNode }) {
 export function CopyField({ label, value }: { label: string; value: string }) {
   const { push: toast } = useToast();
   return (
-    <div className="flex min-w-0 items-center gap-2">
-      <input
-        readOnly
-        aria-label={label}
-        value={value}
-        onFocus={(e) => e.currentTarget.select()}
-        className="min-w-0 flex-1 rounded-lg border border-edge bg-panel2 px-2.5 py-1.5 font-mono text-[length:var(--fs-xs)] text-ink"
-      />
-      <button
-        type="button"
-        className="jobs-btn-soft"
-        onClick={() => {
-          const failed = () => toast('Could not copy. Select the text and copy it.', 'bad');
-          if (!navigator.clipboard?.writeText) {
-            failed();
-            return;
-          }
-          void navigator.clipboard
-            .writeText(value)
-            .then(() => toast(`${label} copied.`, 'info'), failed);
-        }}
-      >
-        <Copy className="size-3.5" aria-hidden />
-        Copy
-      </button>
-    </div>
+    <DataInput
+      readOnly
+      mono
+      copy
+      aria-label={label}
+      value={value}
+      onCopied={() => toast(`${label} copied.`, 'info')}
+    />
   );
 }

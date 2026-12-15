@@ -30,7 +30,7 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'data',
     icon: <Database className="h-4 w-4" />,
     title: 'Data the extension handles',
-    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link, saved only when you save the job), locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill. While AI Apply is on, it also handles the queued job, your applicant vault, saved and generated screening answers, the cover letter, your résumé file, employer-site account credentials issued by Linear Job, and email verification codes or links read from your apply inbox.',
+    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link, saved only when you save the job), locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill. While AI Apply is on, it also handles the queued job, your applicant vault, saved and generated screening answers, the cover letter, your résumé file, employer-site account credentials issued by Linear Jobs, and email verification codes or links read from your apply inbox.',
   },
   {
     id: 'use',
@@ -48,7 +48,7 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'ai-apply',
     icon: <Bot className="h-4 w-4" />,
     title: 'AI Apply (optional)',
-    body: 'AI Apply is off until you turn it on. While it is on, the extension checks your AI Apply queue once a minute, claims one application at a time, and fills and submits it in a background tab it opens, signing into the employer site only with the credentials Linear Job issued for that site. It sends Linear Job progress steps, page addresses without query strings, required questions it could not fill, the employer-site account status, and the outcome. Answers you approved in Linear Job are typed exactly as approved. If you turn on proof screenshots (off by default), it uploads a screenshot of its own tab just before Submit and of the confirmation page, only while that tab is the visible tab of the focused window, and sends them only to your account. It opens emailed verification links only on the employer’s own site, never solves CAPTCHAs, never sends passwords or codes back, and stops and asks you when it cannot finish. The run’s data is kept in memory for that run only.',
+    body: 'AI Apply is off until you turn it on. While it is on, the extension checks your AI Apply queue once a minute, claims one application at a time, and fills and submits it in a background tab it opens, signing into the employer site only with the credentials Linear Jobs issued for that site. It sends Linear Jobs progress steps, page addresses without query strings, required questions it could not fill, the employer-site account status, and the outcome. Answers you approved in Linear Jobs are typed exactly as approved. If you turn on proof screenshots (off by default), it uploads a screenshot of its own tab just before Submit and of the confirmation page, only while that tab is the visible tab of the focused window, and sends them only to your account. It opens emailed verification links only on the employer’s own site, never solves CAPTCHAs, never sends passwords or codes back, and stops and asks you when it cannot finish. The run’s data is kept in memory for that run only.',
   },
   {
     id: 'storage',
@@ -60,7 +60,7 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'security',
     icon: <LockKeyhole className="h-4 w-4" />,
     title: 'Security and control',
-    body: 'Production sync uses HTTPS and a scoped bearer token. Each request names the extension version and build type (for example 0.9.0 and store) so Linear Job can ask for an update; that identifies no person or device. The token is stored encrypted with AES-GCM under a key the browser creates as non-extractable and keeps in the extension’s own IndexedDB, so the stored settings alone do not reveal it. Pairing from Linear Jobs needs a click, uses a single-use pairing code, and asks you to confirm a first connection or a different account in the extension’s own window, which shows that account’s email. Disconnecting or connecting again revokes the old token, and long-lived connections are replaced with a fresh token. Job URLs are stripped of fragments, marketing parameters, and credential-like query values before transmission. You can revoke a browser connection at any time from Jobs.',
+    body: 'Production sync uses HTTPS and a scoped bearer token. Each request names the extension version and build type (for example 0.9.0 and store) so Linear Jobs can ask for an update; that identifies no person or device. The token is stored encrypted with AES-GCM under a key the browser creates as non-extractable and keeps in the extension’s own IndexedDB, so the stored settings alone do not reveal it. Pairing from Linear Jobs needs a click, uses a single-use pairing code, and asks you to confirm a first connection or a different account in the extension’s own window, which shows that account’s email. Disconnecting or connecting again revokes the old token, and long-lived connections are replaced with a fresh token. Job URLs are stripped of fragments, marketing parameters, and credential-like query values before transmission. You can revoke a browser connection at any time from Jobs.',
   },
 ];
 
@@ -85,7 +85,7 @@ export function BrowserExtensionPrivacyPage() {
       contents={CONTENTS}
     >
       <p className="rounded-xl border border-accent/25 bg-accent/5 px-4 py-3 text-[length:var(--fs-sm)] leading-relaxed text-ink2">
-        Linear Job Companion helps you capture job postings, track applications, explicitly autofill
+        Job Companion helps you capture job postings, track applications, explicitly autofill
         application forms, and, only if you turn on AI Apply, submit queued applications for you
         through your LinearBits account.
       </p>

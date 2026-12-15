@@ -32,7 +32,7 @@ function diagnosticsSupportMailto(): string {
     'Do not include your connection key.',
   ].join('\n');
   return `mailto:support@linearbits.com?subject=${encodeURIComponent(
-    'Linear Job Companion support',
+    'Job Companion support',
   )}&body=${encodeURIComponent(body)}`;
 }
 
@@ -41,7 +41,7 @@ const GUIDES = [
     id: 'connect',
     icon: Puzzle,
     title: 'Connect or reconnect',
-    body: 'Install Linear Job Companion from the Chrome Web Store, open Jobs → AI Apply → Setup, and click Connect this Chrome to pair in one click (or create a connection key and paste it into the extension settings). Revoke old browsers from the same screen.',
+    body: 'Install Job Companion from the Chrome Web Store, open Linear Jobs → AI Apply → Setup, and click Connect this Chrome to pair in one click (or create a connection key and paste it into the extension settings). Revoke old browsers from the same screen.',
   },
   {
     id: 'queued-updates',

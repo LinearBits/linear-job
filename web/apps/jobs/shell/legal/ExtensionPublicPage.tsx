@@ -100,7 +100,7 @@ export function ExtensionPublicPage({
           <ExtensionIcon>{icon}</ExtensionIcon>
           <div className="min-w-0">
             <p className={`text-[length:var(--fs-xs)] font-semibold ${ACCENT_INK}`}>
-              Linear Job Companion
+              Job Companion
             </p>
             <h1
               id={titleId}

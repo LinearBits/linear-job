@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   setAutopilot: vi.fn(),
   getApplicantProfile: vi.fn(),
   saveApplicantProfile: vi.fn(),
+  openAuthDialog: vi.fn(),
+  signedIn: true,
   impersonating: false,
   extensionOn: true,
   bridge: { installed: false, connected: false } as Record<string, boolean>,
@@ -46,7 +48,8 @@ vi.mock('@/platform/session/authContext', () => ({
   useAuth: () => ({ loading: false, impersonating: mocks.impersonating }),
   useAuthOptional: () => ({ loading: false, impersonating: mocks.impersonating }),
 }));
-vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
+vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => mocks.signedIn }));
+vi.mock('@/platform/session/authDialogStore', () => ({ openAuthDialog: mocks.openAuthDialog }));
 
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { GetStartedPage } from './GetStartedPage';
@@ -95,6 +98,7 @@ const SAFARI_UA =
 describe('Get started', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.signedIn = true;
     mocks.impersonating = false;
     mocks.extensionOn = true;
     mocks.bridge = { installed: false, connected: false };
@@ -107,6 +111,18 @@ describe('Get started', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('offers visitors job search and labels the signup action accurately', () => {
+    mocks.signedIn = false;
+    renderPage();
+    expect(screen.getByText('Linear Jobs', { selector: '.lbx-hero__chip span' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe(
+      '/jobs/search',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
+    expect(mocks.openAuthDialog).toHaveBeenCalledWith(expect.objectContaining({ tab: 'signup' }));
+    expect(mocks.getSetupStatus).not.toHaveBeenCalled();
   });
 
   it('opens the first unfinished step and saves targets', async () => {

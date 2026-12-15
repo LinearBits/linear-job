@@ -407,31 +407,7 @@ func mergeJobPair(ctx context.Context, q *postgres.Queries, jobID pgtype.UUID, j
 	if jobPriority > candPriority {
 		winner, loser, childMerged = jobID, candUUID, false
 	}
-	if err := q.MarkJobDuplicateOf(ctx, postgres.MarkJobDuplicateOfParams{
-		WinnerID: winner,
-		ChildID:  loser,
-	}); err != nil {
-		return jobID, false, err
-	}
-	if err := q.RepointJobSourceSightings(ctx, postgres.RepointJobSourceSightingsParams{
-		WinnerID: winner,
-		OldID:    loser,
-	}); err != nil {
-		return jobID, false, err
-	}
-	if err := q.DeleteOldJobSourceSightings(ctx, postgres.DeleteOldJobSourceSightingsParams{
-		OldID:    loser,
-		WinnerID: winner,
-	}); err != nil {
-		return jobID, false, err
-	}
-	if err := q.MergeJobRichFieldsToCanonical(ctx, postgres.MergeJobRichFieldsToCanonicalParams{
-		WinnerID: winner,
-		SourceID: loser,
-	}); err != nil {
-		return jobID, false, err
-	}
-	if err := q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: winner, OldID: loser}); err != nil {
+	if err := mergeJobIdentity(ctx, q, winner, loser); err != nil {
 		return jobID, false, err
 	}
 	return winner, childMerged, nil
@@ -451,30 +427,5 @@ func promoteReplacementCanonicalOnGone(ctx context.Context, q *postgres.Queries,
 	if err != nil {
 		return nil
 	}
-	if err := q.MarkJobDuplicateOf(ctx, postgres.MarkJobDuplicateOfParams{
-		WinnerID: repUUID,
-		ChildID:  goneID,
-	}); err != nil {
-		return err
-	}
-	if err := q.RepointJobSourceSightings(ctx, postgres.RepointJobSourceSightingsParams{
-		WinnerID: repUUID,
-		OldID:    goneID,
-	}); err != nil {
-		return err
-	}
-	// These run in the poll transaction: an error there aborts it, so report it.
-	if err := q.DeleteOldJobSourceSightings(ctx, postgres.DeleteOldJobSourceSightingsParams{
-		OldID:    goneID,
-		WinnerID: repUUID,
-	}); err != nil {
-		return err
-	}
-	if err := q.MergeJobRichFieldsToCanonical(ctx, postgres.MergeJobRichFieldsToCanonicalParams{
-		WinnerID: repUUID,
-		SourceID: goneID,
-	}); err != nil {
-		return err
-	}
-	return q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: repUUID, OldID: goneID})
+	return mergeJobIdentity(ctx, q, repUUID, goneID)
 }

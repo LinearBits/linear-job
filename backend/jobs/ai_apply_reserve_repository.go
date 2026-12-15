@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -105,23 +104,14 @@ where application_id=$1 and status in ('queued', 'running', 'needs_user') limit 
 	if possibleSubmit && !in.ConfirmNotSubmitted {
 		return AIApplyRun{}, false, errAIApplyPossibleSubmit
 	}
-	if err := r.db.Q.WithTx(tx).EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{Column1: pid, Balance: int32(initialGrant)}); err != nil {
+	credits, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{initialGrant: initialGrant})
+	if err != nil {
 		return AIApplyRun{}, false, err
 	}
-	var balance int
-	if err := tx.QueryRow(ctx, `select balance from linear_job.jobtrace_apply_credits
-where profile_id=$1 for update`, pid).Scan(&balance); err != nil {
-		return AIApplyRun{}, false, err
-	}
-	var active, queued int
-	if err := tx.QueryRow(ctx, `select count(*) filter (where `+aiApplyHoldsCreditSQL+`)::int, count(*) filter (where status='queued')::int
-from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and status in ('queued','running','needs_user')`, pid).Scan(&active, &queued); err != nil {
-		return AIApplyRun{}, false, err
-	}
-	if queueMax > 0 && queued >= queueMax {
+	if queueMax > 0 && credits.queued >= queueMax {
 		return AIApplyRun{}, false, errAIApplyQueueFull
 	}
-	if balance <= active {
+	if credits.available == 0 {
 		return AIApplyRun{}, false, errAIApplyQueueCapacity
 	}
 	var id string

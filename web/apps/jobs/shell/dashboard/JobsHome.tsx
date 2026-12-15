@@ -154,10 +154,10 @@ function VisitorCard() {
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="jobs-home-visitor" className="jobs-visitor-card__title">
-          Make this search yours
+          Track jobs across devices
         </h2>
         <p className="jobs-visitor-card__text">
-          Save jobs across devices, get alerts, and see how your résumé matches each role.
+          Sign in to save searches and get alerts when new jobs match.
         </p>
       </div>
       <button

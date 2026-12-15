@@ -1,6 +1,6 @@
 import { useEffect, type MouseEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { LogIn, Rocket } from 'lucide-react';
+import { Rocket, UserPlus } from 'lucide-react';
 import { ProductHero } from '@/components/shared/product-layers/ProductHero';
 import { ProductLayers } from '@/components/shared/product-layers/ProductLayers';
 import { track } from '@/lib/analytics/track';
@@ -34,15 +34,15 @@ export function JobsLanding() {
         eyebrow={
           <>
             <Rocket aria-hidden="true" />
-            <span>Linear Job · the land-it layer of LinearBits</span>
+            <span>Linear Jobs</span>
           </>
         }
         title={
           <>
-            Your whole job hunt, <span className="lbx-accent">on rails</span>.
+            Find tech jobs. <span className="lbx-accent">Track your applications.</span>
           </>
         }
-        lede="Search roles, track every application in one pipeline, tailor résumés and cover letters, and prepare for interviews — set up in four steps on your LinearBits account."
+        lede="Search by skill, company, or location. Tailor your résumé and cover letter to each role and see which applications need a follow-up."
         actions={
           <>
             <button
@@ -55,15 +55,15 @@ export function JobsLanding() {
                 })
               }
             >
-              <LogIn aria-hidden="true" />
-              Sign in free
+              <UserPlus aria-hidden="true" />
+              Create a free account
             </button>
             <Link to={JOBS_PATHS.search} className="lbx-btn lbx-btn--ghost">
-              Browse open roles
+              Browse jobs
             </Link>
           </>
         }
-        fine="Sign in, add your résumé, say what you're looking for, and let AI Apply bring you matches."
+        fine="You can browse jobs without an account. Sign in to save searches and get alerts."
         layers={<ProductLayers focus="jobs" onNavigate={onLayerLink} />}
       />
     </div>

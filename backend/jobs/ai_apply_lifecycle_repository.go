@@ -502,20 +502,11 @@ where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyUn
 	// A waiting run still holding its credit keeps it; any other run needs a
 	// free one (an expired needs_user run released its own).
 	if !holdsCredit {
-		if _, err := tx.Exec(ctx, `insert into linear_job.jobtrace_apply_credits (profile_id, balance)
-values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
+		credits, err := r.lockApplyCredits(ctx, tx, pid, applyCreditRequest{})
+		if err != nil {
 			return nil, err
 		}
-		var balance, active int
-		if err := tx.QueryRow(ctx, `select balance from linear_job.jobtrace_apply_credits
-where profile_id=$1 for update`, pid).Scan(&balance); err != nil {
-			return nil, err
-		}
-		if err := tx.QueryRow(ctx, `select count(*)::int from linear_job.jobtrace_ai_apply_runs
-where profile_id=$1 and `+aiApplyHoldsCreditSQL, pid).Scan(&active); err != nil {
-			return nil, err
-		}
-		if balance <= active {
+		if credits.available == 0 {
 			return nil, errAIApplyQueueCapacity
 		}
 	}

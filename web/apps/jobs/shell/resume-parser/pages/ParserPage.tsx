@@ -261,7 +261,7 @@ export default function ParserPage() {
     <PageFrame
       icon={ScanText}
       title="Résumé parser"
-      description="Turn a résumé into structured details, check its readiness, correct anything, and export a polished CV. Everything runs in this browser tab."
+      description="Correct any mistakes, then download a formatted résumé or copy the details as JSON."
       actions={
         <ParserActions
           result={result}

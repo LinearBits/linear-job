@@ -198,26 +198,12 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 		return EmailApplyPrepareResult{}, errAIApplyRunOpen
 	}
 
-	if _, err := tx.Exec(ctx, `
-    insert into linear_job.jobtrace_apply_credits (profile_id, balance)
-    values ($1, 0)
-    on conflict (profile_id) do nothing`, profileID); err != nil {
+	credits, err := r.lockApplyCredits(ctx, tx, profileID, applyCreditRequest{convertingEmailFor: applicationID})
+	if err != nil {
 		return EmailApplyPrepareResult{}, err
 	}
-	var balance int
-	if err := tx.QueryRow(ctx, `
-    select balance from linear_job.jobtrace_apply_credits
-    where profile_id=$1 for update`, profileID).Scan(&balance); err != nil {
-		return EmailApplyPrepareResult{}, err
-	}
-	var reserved int
-	if err := tx.QueryRow(ctx, `
-    select count(*)::int from linear_job.jobtrace_ai_apply_runs
-    where profile_id=$1 and `+aiApplyHoldsCreditSQL+`
-      and not (application_id=$2::uuid and channel='email')`, profileID, applicationID).Scan(&reserved); err != nil {
-		return EmailApplyPrepareResult{}, err
-	}
-	if balance <= reserved {
+	balance := credits.balance
+	if credits.available == 0 {
 		if err := tx.Commit(ctx); err != nil {
 			return EmailApplyPrepareResult{}, err
 		}

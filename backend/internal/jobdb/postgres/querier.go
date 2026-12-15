@@ -109,7 +109,6 @@ type Querier interface {
 	// and :execrows so the caller can tell "undone" from "was never decided".
 	DeleteJobtraceReviewDecision(ctx context.Context, arg DeleteJobtraceReviewDecisionParams) (int64, error)
 	DeleteJobtraceWorkSearchActivity(ctx context.Context, arg DeleteJobtraceWorkSearchActivityParams) (int64, error)
-	DeleteOldJobSourceSightings(ctx context.Context, arg DeleteOldJobSourceSightingsParams) error
 	DeleteResumeChunks(ctx context.Context, resumeID pgtype.UUID) error
 	DeleteResumeSnapshot(ctx context.Context, arg DeleteResumeSnapshotParams) (int64, error)
 	DeleteResumeVariant(ctx context.Context, arg DeleteResumeVariantParams) (int64, error)
@@ -426,7 +425,6 @@ type Querier interface {
 	LockJobtraceWorkSearchActivities(ctx context.Context, profileID string) error
 	MarkAllJobtraceEmailMessagesRead(ctx context.Context, profileID pgtype.UUID) (int64, error)
 	MarkAllJobtraceNotificationsRead(ctx context.Context, dollar_1 pgtype.UUID) (int64, error)
-	MarkJobDuplicateOf(ctx context.Context, arg MarkJobDuplicateOfParams) error
 	// Records a failed enrichment attempt and schedules the next try (growing
 	// backoff). Never touches logo_url/logo_source, so a miss can't blank a logo.
 	MarkJobtraceCompanyLogoFailed(ctx context.Context, arg MarkJobtraceCompanyLogoFailedParams) error
@@ -460,13 +458,9 @@ type Querier interface {
 	// Undo for "mark handled" / "dismiss": back to scheduled when the event has a
 	// time, else back to awaiting the candidate's reply. Open events are untouched.
 	ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJobtraceInterviewEventParams) (ReopenJobtraceInterviewEventRow, error)
-	// A merged or superseded posting's match scores, saved-search alerts and
-	// member reports move to the surviving posting. Alerts move rather than copy:
-	// the surviving posting's row is the ledger that keeps it from being
-	// announced again, and the daily alert cap counts each delivery once.
-	// Alerting reads canonical postings only, so the old one needs no ledger.
+	// A single explicit merge and a full expiry pass both supply old/winner pairs.
+	// Keep only the surviving alert ledger entry so the daily cap counts a delivery once.
 	RepointJobIdentity(ctx context.Context, arg RepointJobIdentityParams) error
-	RepointJobSourceSightings(ctx context.Context, arg RepointJobSourceSightingsParams) error
 	RescheduleJobtraceEmailForward(ctx context.Context, arg RescheduleJobtraceEmailForwardParams) (int64, error)
 	ResendWebhookEventExists(ctx context.Context, eventID string) (bool, error)
 	ResolveCanonicalJobID(ctx context.Context, jobID pgtype.UUID) (string, error)

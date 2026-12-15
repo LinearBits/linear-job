@@ -12,6 +12,7 @@ import { JobsTopBar } from './JobsTopBar';
 
 const env = vi.hoisted(() => ({
   phone: false,
+  narrow: false,
   auth: {
     configured: true,
     loading: false,
@@ -24,6 +25,7 @@ vi.mock('@/platform/session/authContext', () => ({ useAuthOptional: () => env.au
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/utils/useMediaQuery')>()),
   useIsMobile: () => env.phone,
+  useMediaQuery: () => env.narrow,
 }));
 vi.mock('@jobs/shell/pipeline', () => ({
   useActiveApplicationsCount: () => 4,
@@ -80,6 +82,7 @@ afterEach(() => {
   cleanup();
   setUnifiedRailVisible(false);
   env.phone = false;
+  env.narrow = false;
   Object.assign(env.auth, { userId: 'user-a', isAnonymous: false });
 });
 
@@ -258,6 +261,21 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
   it('shows the workspace switcher on a phone, where the rail is an overlay', () => {
     env.phone = true;
     expectFull(renderBar('/jobs/pipeline/inbox').container);
+  });
+
+  it('groups member tools on small phones and restores focus on Escape', () => {
+    env.phone = true;
+    env.narrow = true;
+    renderBar('/jobs');
+    const trigger = screen.getByLabelText('Jobs tools');
+    const menu = trigger.closest('details')!;
+    expect(menu.open).toBe(false);
+    fireEvent.click(trigger);
+    expect(menu.open).toBe(true);
+    const bell = within(menu).getByRole('button', { name: 'Jobs notifications' });
+    fireEvent.keyDown(bell, { key: 'Escape' });
+    expect(menu.open).toBe(false);
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('expands only the current workspace in the phone drawer and exposes the Interview subroutes', () => {

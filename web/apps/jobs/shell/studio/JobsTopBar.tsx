@@ -265,8 +265,8 @@ function WorkspacePages({
  * workspace switcher (Home · Discover · Pipeline · Apply Kit | Hiring), the
  * open workspace's pages, then the role search and the tools.
  *
- * Under Learn's header it is the module's sub-bar; standalone (tests, embeds)
- * it is its own row. Beside the unified rail, which already lists the
+ * It takes the centre of the app header or renders in place in an embed.
+ * Beside the unified rail, which already lists the
  * workspaces, it drops the switcher and the ≡ drawer (tools mode). As the bar
  * narrows labels fold to icons; on a phone the switcher moves into the drawer.
  */

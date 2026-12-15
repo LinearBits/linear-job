@@ -50,9 +50,7 @@ function JobsAccessDenied() {
  * between them.
  * The nav rides between the logo and the profile, collapsing into the Jobs
  * drawer on phones. Without a host (tests, embeds) it stands above the page.
- * Beside the unified
- * rail the rail lists the workspaces, so the header keeps its tools mode and
- * no drawer is mounted.
+ * The unified rail lists the workspaces for members on large screens.
  */
 export function JobsLayout() {
   const auth = useAuth();

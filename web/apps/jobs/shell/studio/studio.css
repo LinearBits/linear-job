@@ -450,7 +450,7 @@
 }
 
 /* Wide bars: every workspace wears its name, and Jump shows its shortcut. */
-@container jobs-topbar (min-width: 58rem) {
+@container jobs-topbar (min-width: 52rem) {
   .jobs-app .jobs-topbar-space:not(.is-active) .jobs-nav-label {
     position: static;
     width: auto;
@@ -558,7 +558,7 @@
 
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-spaces,
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-sep,
-  .jobs-app .jobs-topbar-role {
+  .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-role {
     display: none;
   }
 

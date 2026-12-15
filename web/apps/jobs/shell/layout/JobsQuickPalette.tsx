@@ -2,39 +2,23 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity,
-  Banknote,
   Bot,
-  Briefcase,
-  Building2,
-  CalendarCheck2,
-  CalendarClock,
-  Cog,
   Compass,
-  FileText,
   Globe,
-  House,
-  Inbox,
   Handshake,
   Hourglass,
   Kanban,
   Keyboard,
-  LayoutTemplate,
   ListChecks,
   Mail,
   MessagesSquare,
-  Mic,
-  Package,
   PanelRight,
   PenSquare,
   Pin,
-  Rocket,
-  ScrollText,
   Search,
   Settings2,
   SlidersHorizontal,
   Star,
-  UserRound,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -46,6 +30,7 @@ import { inboxPath, JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { jobsModuleForPath } from '@jobs/lib/jobsModules';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { JOBS_DESTINATIONS } from '@jobs/shell/nav/jobsNav';
 import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
 
 interface PaletteEntry {
@@ -64,6 +49,58 @@ interface PaletteEntry {
 }
 
 const GROUP_LABELS: Record<PaletteEntry['group'], string> = { Page: 'Pages', Action: 'Actions' };
+
+/** Views inside a page that are worth a jump of their own (the nav lists the pages). */
+const PAGE_VIEWS: readonly {
+  id: string;
+  label: string;
+  icon: LucideIcon;
+  to: string;
+  keywords: string;
+}[] = [
+  {
+    id: 'inbox-unread',
+    label: 'Inbox · Unread',
+    icon: Mail,
+    to: inboxPath({ folder: 'unread' }),
+    keywords: 'inbox unread new mail messages replies',
+  },
+  {
+    id: 'inbox-starred',
+    label: 'Inbox · Starred',
+    icon: Star,
+    to: inboxPath({ folder: 'starred' }),
+    keywords: 'inbox starred pinned flagged important mail',
+  },
+  {
+    id: 'inbox-awaiting',
+    label: 'Inbox · Waiting on reply',
+    icon: Hourglass,
+    to: inboxPath({ folder: 'awaiting' }),
+    keywords: 'inbox waiting awaiting reply sent no response nudge follow up mail',
+  },
+  {
+    id: 'apply-review',
+    label: 'AI Apply · Match deck',
+    icon: ListChecks,
+    to: `${JOBS_PATHS.applyAI}?view=deck`,
+    keywords: 'apply review queue deck swipe matches approve decline',
+  },
+  {
+    id: 'apply-ai',
+    label: 'AI Apply · Queue & runs',
+    icon: Bot,
+    to: `${JOBS_PATHS.applyAI}?view=apply`,
+    keywords: 'apply ai runs queue automation blockers',
+  },
+  {
+    id: 'apply-settings',
+    label: 'AI Apply · Setup & extension',
+    icon: Settings2,
+    to: `${JOBS_PATHS.applyAI}?view=setup`,
+    keywords: 'apply settings extension chrome companion preferences setup',
+  },
+];
 
 const IS_MAC =
   typeof navigator !== 'undefined' &&
@@ -124,176 +161,10 @@ export function JobsQuickPalette({
       keywords: string,
     ): PaletteEntry => ({ id, label, group: 'Page', icon, keywords, path: to, run: () => go(to) });
     return [
-      page('home', 'Home · For you', House, JOBS_PATHS.home, 'home for you dashboard overview'),
-      page(
-        'search',
-        'Home · Find jobs',
-        Search,
-        JOBS_PATHS.search,
-        'home discover search board jobs filter',
+      ...JOBS_DESTINATIONS.map((place) =>
+        page(`page-${place.id}`, place.label, place.icon, place.to, place.keywords),
       ),
-      page(
-        'companies',
-        'Home · Companies',
-        Building2,
-        JOBS_PATHS.companies,
-        'home discover companies employers directory',
-      ),
-      page(
-        'market',
-        'Market · Trends',
-        Activity,
-        JOBS_PATHS.market,
-        'discover market pulse trends hiring skills',
-      ),
-      page(
-        'salaries',
-        'Market · Salaries',
-        Banknote,
-        JOBS_PATHS.salaries,
-        'discover salaries compensation pay ranges',
-      ),
-      page(
-        'pipeline',
-        'Pipeline · Applications',
-        Kanban,
-        JOBS_PATHS.pipeline,
-        'pipeline applications board table tracker',
-      ),
-      page(
-        'inbox',
-        'Pipeline · Inbox',
-        Inbox,
-        JOBS_PATHS.inbox,
-        'pipeline inbox mail messages threads',
-      ),
-      page(
-        'inbox-unread',
-        'Inbox · Unread',
-        Mail,
-        inboxPath({ folder: 'unread' }),
-        'inbox unread new mail messages replies',
-      ),
-      page(
-        'inbox-starred',
-        'Inbox · Starred',
-        Star,
-        inboxPath({ folder: 'starred' }),
-        'inbox starred pinned flagged important mail',
-      ),
-      page(
-        'inbox-awaiting',
-        'Inbox · Waiting on reply',
-        Hourglass,
-        inboxPath({ folder: 'awaiting' }),
-        'inbox waiting awaiting reply sent no response nudge follow up mail',
-      ),
-      page(
-        'interviews',
-        'Pipeline · Interviews',
-        CalendarCheck2,
-        JOBS_PATHS.interviews,
-        'pipeline interviews prep requests',
-      ),
-      page(
-        'mock-interviews',
-        'Interviews · Mock interviews',
-        Mic,
-        JOBS_PATHS.mockInterviews,
-        'mock interview practice rehearse questions',
-      ),
-      page(
-        'scheduler',
-        'Interviews · Scheduler',
-        CalendarClock,
-        JOBS_PATHS.scheduler,
-        'pipeline scheduler calendar availability booking',
-      ),
-      page(
-        'work-search',
-        'Pipeline · Work Search Log',
-        ScrollText,
-        JOBS_PATHS.workSearch,
-        'pipeline work search unemployment record log pdf',
-      ),
-      page(
-        'network',
-        'Pipeline · Network',
-        Handshake,
-        JOBS_PATHS.network,
-        'contacts recruiters networking follow up',
-      ),
-      page('resumes', 'Résumés', FileText, JOBS_PATHS.resumes, 'apply resumes cv studio matches'),
-      page(
-        'apply-review',
-        'AI Apply · Match deck',
-        ListChecks,
-        `${JOBS_PATHS.applyAI}?view=deck`,
-        'apply review queue deck swipe matches approve decline',
-      ),
-      page(
-        'apply-ai',
-        'AI Apply · Queue & runs',
-        Bot,
-        `${JOBS_PATHS.applyAI}?view=apply`,
-        'apply ai runs queue automation blockers',
-      ),
-      page(
-        'apply-settings',
-        'AI Apply · Setup & extension',
-        Settings2,
-        `${JOBS_PATHS.applyAI}?view=setup`,
-        'apply settings extension chrome companion preferences setup',
-      ),
-      page(
-        'apply-profile',
-        'Writing Kit · Profile & answers',
-        UserRound,
-        JOBS_PATHS.applyProfile,
-        'apply kit writing profile screening answers',
-      ),
-      page(
-        'apply-letters',
-        'Writing Kit · Cover letters',
-        Mail,
-        JOBS_PATHS.applyCoverLetters,
-        'apply kit writing cover letters',
-      ),
-      page(
-        'apply-templates',
-        'Writing Kit · Templates',
-        LayoutTemplate,
-        JOBS_PATHS.applyTemplates,
-        'templates emails follow up thank you referral linkedin cover letter answers resume',
-      ),
-      page(
-        'apply-kits',
-        'Writing Kit · Application kits',
-        Package,
-        JOBS_PATHS.applyKits,
-        'apply kit writing application kits bundle resume letter answers',
-      ),
-      page(
-        'employer',
-        'Hiring Studio',
-        Briefcase,
-        JOBS_PATHS.employer,
-        'hiring employer workspace roles candidates applicants',
-      ),
-      page(
-        'settings',
-        'Settings',
-        Cog,
-        JOBS_PATHS.settings,
-        'settings notifications inbox assistants telegram export data account',
-      ),
-      page(
-        'get-started',
-        'Get started',
-        Rocket,
-        JOBS_PATHS.getStarted,
-        'get started onboarding guided setup guide first steps',
-      ),
+      ...PAGE_VIEWS.map((view) => page(view.id, view.label, view.icon, view.to, view.keywords)),
       ...(studio
         ? studio.prefs.pins.map((pin): PaletteEntry => ({
             id: `pin-${pin.id}`,

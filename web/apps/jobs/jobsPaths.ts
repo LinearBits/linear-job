@@ -118,44 +118,6 @@ export const LEARN_LINKS = {
   profileIntegrations: () => `${pagePath('profile')}#integrations`,
 } as const;
 
-/** One tab of a sectioned page (Job tracker, Auto-apply, Market insights). */
-export interface JobsSectionTab {
-  id: string;
-  label: string;
-  to: string;
-}
-
-type JobsSectionId = 'home' | 'discover' | 'pipeline' | 'apply';
-
-/** The sub-pages of each sectioned area, in tab order. The first tab is the index route. */
-export const JOBS_SECTION_TABS: Readonly<Record<JobsSectionId, readonly JobsSectionTab[]>> = {
-  home: [
-    { id: 'for-you', label: 'For you', to: JOBS_PATHS.home },
-    { id: 'search', label: 'Find jobs', to: JOBS_PATHS.search },
-    { id: 'companies', label: 'Companies', to: JOBS_PATHS.companies },
-  ],
-  discover: [
-    { id: 'pulse', label: 'Trends', to: JOBS_PATHS.market },
-    { id: 'salaries', label: 'Salaries', to: JOBS_PATHS.salaries },
-  ],
-  pipeline: [
-    { id: 'applications', label: 'Tracker', to: JOBS_PATHS.pipeline },
-    { id: 'inbox', label: 'Inbox', to: JOBS_PATHS.inbox },
-    { id: 'interviews', label: 'Interviews', to: JOBS_PATHS.interviews },
-    { id: 'scheduler', label: 'Scheduler', to: JOBS_PATHS.scheduler },
-    { id: 'network', label: 'Network', to: JOBS_PATHS.network },
-    { id: 'work-search', label: 'Work search', to: JOBS_PATHS.workSearch },
-  ],
-  apply: [
-    { id: 'resumes', label: 'Résumés', to: JOBS_PATHS.resumes },
-    { id: 'ai-apply', label: 'AI Apply', to: JOBS_PATHS.applyAI },
-    { id: 'profile', label: 'Profile & answers', to: JOBS_PATHS.applyProfile },
-    { id: 'cover-letters', label: 'Cover letters', to: JOBS_PATHS.applyCoverLetters },
-    { id: 'templates', label: 'Templates', to: JOBS_PATHS.applyTemplates },
-    { id: 'kits', label: 'Application kits', to: JOBS_PATHS.applyKits },
-  ],
-};
-
 /**
  * Auto-apply cards that links open directly: the card's element `id` on its
  * page, and the in-module path with that anchor.

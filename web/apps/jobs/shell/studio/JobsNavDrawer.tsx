@@ -1,34 +1,26 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Link, parsePath, useLocation } from 'react-router-dom';
+import { parsePath, useLocation } from 'react-router-dom';
 import { Keyboard, Pin, Search, Settings, X, type LucideIcon } from 'lucide-react';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
-import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { useAuthOptional } from '@/platform/session/authContext';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
-import { useActiveApplicationsCount, useInboxUnread } from '@jobs/shell/pipeline';
+import { isNavActive } from '@jobs/shell/nav/jobsNav';
+import { JobsNavLink, NavCount } from '@jobs/shell/nav/JobsNavLink';
+import {
+  useJobsSignedIn,
+  useJobsWorkspaces,
+  useNavBadges,
+  workspaceBadge,
+} from '@jobs/shell/nav/useJobsNav';
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { useJobsStudio } from './JobsStudioContext';
 import { pinIcon } from './pinIcon';
-import {
-  isStudioItemActive,
-  STUDIO_EMPLOYER_ITEM,
-  STUDIO_NAV_GROUPS,
-  useStudioItemVisible,
-  visibleStudioGroups,
-} from './studioNav';
 
-interface NavBadge {
-  count: number;
-  label: string;
-}
-
-function matchesPinnedAddress(address: string, pin: string): boolean {
+function samePinnedAddress(address: string, pin: string): boolean {
   const current = parsePath(address);
   const target = parsePath(pin);
-  const canonicalQuery = (search?: string) => {
+  const query = (search?: string) => {
     const params = new URLSearchParams(search);
     params.sort();
     return params.toString();
@@ -36,73 +28,29 @@ function matchesPinnedAddress(address: string, pin: string): boolean {
   return (
     current.pathname === target.pathname &&
     current.hash === target.hash &&
-    canonicalQuery(current.search) === canonicalQuery(target.search)
+    query(current.search) === query(target.search)
   );
 }
 
-function DrawerLink({
-  to,
-  icon: Icon,
-  label,
-  active,
-  nested,
-  badge,
-  onNavigate,
-}: {
-  to: string;
-  icon: LucideIcon;
-  label: string;
-  active: boolean;
-  nested: boolean;
-  badge?: NavBadge | null;
-  onNavigate: () => void;
-}) {
-  return (
-    <Link
-      to={to}
-      aria-current={active ? 'page' : undefined}
-      onClick={(event) => {
-        guardUnsavedLinkClick(event);
-        if (!event.defaultPrevented) onNavigate();
-      }}
-      className={cn(nested ? 'jobs-tree-leaf' : 'jobs-tree-row', active && 'is-active')}
-    >
-      <span className="jobs-tree-icon">
-        <Icon
-          className={nested ? 'h-3.5 w-3.5' : 'h-4 w-4'}
-          strokeWidth={active ? 2.25 : 2}
-          aria-hidden
-        />
-      </span>
-      <span className="jobs-tree-label">{label}</span>
-      {badge ? (
-        <span role="img" aria-label={badge.label} className="jobs-tree-badge">
-          {badge.count > 99 ? '99+' : badge.count}
-        </span>
-      ) : null}
-    </Link>
-  );
-}
-
-function DrawerBranch({
+function Branch({
   label,
   icon: Icon,
-  count,
+  hue,
+  aside,
   children,
 }: {
   label: string;
   icon: LucideIcon;
-  count?: number;
+  hue?: string;
+  aside?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <li>
-      <div className="jobs-tree-row jobs-tree-row--branch jobs-tree-row--static">
-        <span className="jobs-tree-icon">
-          <Icon className="h-4 w-4" aria-hidden />
-        </span>
-        <span className="jobs-tree-label">{label}</span>
-        {count != null ? <span className="jobs-tree-count">{count}</span> : null}
+    <li data-hue={hue}>
+      <div className="jobs-tree-branch">
+        <Icon className="jobs-nav-icon" aria-hidden />
+        <span className="jobs-nav-label">{label}</span>
+        {aside}
       </div>
       <ul className="jobs-tree-children" aria-label={label}>
         {children}
@@ -111,29 +59,53 @@ function DrawerBranch({
   );
 }
 
+function ActionRow({
+  icon: Icon,
+  label,
+  keyboardOnly,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  keyboardOnly?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-keyboard-only={keyboardOnly ? '' : undefined}
+      onClick={onClick}
+      className="jobs-tree-row"
+    >
+      <Icon className="jobs-nav-icon" aria-hidden />
+      <span className="jobs-nav-label">{label}</span>
+    </button>
+  );
+}
+
 /**
- * Every Jobs page where the header has no room for them (a phone): the page
- * groups, pins, the role search, Hiring Studio, settings and help. The header's
- * ≡ button opens it; picking a page closes it.
+ * The side menu where the header has no room (phones) or no rail lists the
+ * workspaces: every workspace and its pages, pins, the role search, Settings
+ * and help. The header's ≡ opens it; picking a page closes it.
  */
 export function JobsNavDrawer() {
   const { pathname, search, hash } = useLocation();
   const address = pathname + search + hash;
   const { prefs, mobileNavOpen, setMobileNavOpen, requestOpenShortcuts, requestOpenPalette } =
     useJobsStudio();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const activeApps = useActiveApplicationsCount() ?? 0;
-  const unreadInbox = useInboxUnread();
-  const visible = useStudioItemVisible();
-  const globalSearchEnabled = useFeatureGate()(['global_search']);
-  const groups = visibleStudioGroups(STUDIO_NAV_GROUPS, visible);
+  const workspaces = useJobsWorkspaces();
+  const badgeFor = useNavBadges();
+  const signedIn = useJobsSignedIn();
   const accessDenied = useJobsAccessDenied();
-  const auth = useAuthOptional();
-  const signedIn = Boolean(auth?.configured && !auth.loading && auth.userId && !auth.isAnonymous);
-  const pins = prefs.pins;
-  const close = () => setMobileNavOpen(false);
+  const globalSearchEnabled = useFeatureGate()(['global_search']);
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const shownAddress = useRef(address);
+  const close = () => setMobileNavOpen(false);
+  const closeThen = (action: () => void) => () => {
+    close();
+    action();
+  };
 
   useEffect(() => {
     const el = dialogRef.current;
@@ -165,19 +137,6 @@ export function JobsNavDrawer() {
     setMobileNavOpen(false);
   }, [address, setMobileNavOpen]);
 
-  const badgeFor = (id: string): NavBadge | null => {
-    if (id === 'tracker' && activeApps > 0) {
-      return {
-        count: activeApps,
-        label: `${activeApps} active application${activeApps === 1 ? '' : 's'}`,
-      };
-    }
-    if (id === 'inbox' && unreadInbox > 0) {
-      return { count: unreadInbox, label: `${unreadInbox} unread in your inbox` };
-    }
-    return null;
-  };
-
   return (
     <dialog
       id="jobs-navigation"
@@ -185,19 +144,15 @@ export function JobsNavDrawer() {
       aria-label="Jobs navigation"
       onClose={close}
       onKeyDown={(event) => {
-        if (
-          globalSearchEnabled &&
-          !event.defaultPrevented &&
-          (event.metaKey || event.ctrlKey) &&
-          event.key.toLowerCase() === 'k'
-        ) {
-          event.preventDefault();
-          const opener = openerRef.current;
-          event.currentTarget.close();
-          close();
-          if (opener) openGlobalSearch(opener);
-          else openGlobalSearch();
-        }
+        const searchKey =
+          (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+        if (!globalSearchEnabled || event.defaultPrevented || !searchKey) return;
+        event.preventDefault();
+        const opener = openerRef.current;
+        event.currentTarget.close();
+        close();
+        if (opener) openGlobalSearch(opener);
+        else openGlobalSearch();
       }}
       onClick={(event) => {
         if (event.target === dialogRef.current) close();
@@ -205,131 +160,116 @@ export function JobsNavDrawer() {
       className="jobs-studio-drawer"
     >
       {mobileNavOpen ? (
-        <div className="flex h-full flex-col bg-panel">
-          <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] px-3">
-            <span className="text-[length:var(--fs-sm)] font-semibold text-ink">Jobs</span>
+        <div className="jobs-drawer">
+          <header className="jobs-drawer__head">
+            <span className="jobs-drawer__title">Jobs</span>
             <button
               type="button"
               onClick={close}
               aria-label="Close Jobs navigation"
               className="jobs-topbar-btn jobs-topbar-btn--icon"
             >
-              <X className="h-4 w-4" aria-hidden />
+              <X className="jobs-nav-icon" aria-hidden />
             </button>
-          </div>
+          </header>
 
           {signedIn && !accessDenied ? (
-            <div className="shrink-0 px-2 pt-2">
+            <div className="jobs-drawer__role">
               <RoleSwitcher className="w-full" />
             </div>
           ) : null}
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-3 pt-2 [scrollbar-width:thin]">
-            <nav aria-label="All Jobs pages">
-              <ul className="jobs-tree">
-                {groups.map((group) => {
-                  const [only] = group.items;
-                  if (group.items.length === 1 && only) {
-                    return (
-                      <li key={group.id}>
-                        <DrawerLink
-                          to={only.to}
-                          icon={only.icon}
-                          label={only.label}
-                          active={isStudioItemActive(only, pathname)}
-                          nested={false}
-                          badge={badgeFor(only.id)}
-                          onNavigate={close}
-                        />
-                      </li>
-                    );
-                  }
+          <nav aria-label="All Jobs pages" className="jobs-drawer__body">
+            <ul className="jobs-tree">
+              {workspaces.map((workspace) => {
+                const [only] = workspace.pages;
+                if (workspace.pages.length === 1 && only) {
                   return (
-                    <DrawerBranch key={group.id} label={group.label} icon={group.icon}>
-                      {group.items.map((item) => (
-                        <li key={item.id}>
-                          <DrawerLink
-                            to={item.to}
-                            icon={item.icon}
-                            label={item.label}
-                            active={isStudioItemActive(item, pathname)}
-                            nested
-                            badge={badgeFor(item.id)}
-                            onNavigate={close}
-                          />
-                        </li>
-                      ))}
-                    </DrawerBranch>
+                    <li key={workspace.id} data-hue={workspace.hue}>
+                      <JobsNavLink
+                        to={only.to}
+                        icon={only.icon}
+                        label={only.label}
+                        active={isNavActive(only, pathname)}
+                        requiresAuth={only.requiresAuth}
+                        signedIn={signedIn}
+                        className="jobs-tree-row"
+                        onNavigate={close}
+                      />
+                    </li>
                   );
-                })}
-                {pins.length > 0 ? (
-                  <DrawerBranch label="Pinned" icon={Pin} count={pins.length}>
-                    {pins.map((pin) => (
-                      <li key={pin.id}>
-                        <DrawerLink
-                          to={pin.to}
-                          icon={pinIcon(pin)}
-                          label={pin.label}
-                          active={matchesPinnedAddress(address, pin.to)}
-                          nested
+                }
+                const badge = workspaceBadge(workspace, badgeFor);
+                return (
+                  <Branch
+                    key={workspace.id}
+                    label={workspace.label}
+                    icon={workspace.icon}
+                    hue={workspace.hue}
+                    aside={badge ? <NavCount badge={badge} /> : null}
+                  >
+                    {workspace.pages.map((page) => (
+                      <li key={page.id}>
+                        <JobsNavLink
+                          to={page.to}
+                          icon={page.icon}
+                          label={page.label}
+                          active={isNavActive(page, pathname)}
+                          badge={badgeFor(page)}
+                          requiresAuth={page.requiresAuth}
+                          signedIn={signedIn}
+                          className="jobs-tree-leaf"
                           onNavigate={close}
                         />
                       </li>
                     ))}
-                  </DrawerBranch>
-                ) : null}
-              </ul>
-            </nav>
-          </div>
+                  </Branch>
+                );
+              })}
+              {prefs.pins.length > 0 ? (
+                <Branch
+                  label="Pinned"
+                  icon={Pin}
+                  aside={<span className="jobs-tree-count">{prefs.pins.length}</span>}
+                >
+                  {prefs.pins.map((pin) => (
+                    <li key={pin.id}>
+                      <JobsNavLink
+                        to={pin.to}
+                        icon={pinIcon(pin)}
+                        label={pin.label}
+                        active={samePinnedAddress(address, pin.to)}
+                        className="jobs-tree-leaf"
+                        onNavigate={close}
+                      />
+                    </li>
+                  ))}
+                </Branch>
+              ) : null}
+            </ul>
+          </nav>
 
-          <div className="flex shrink-0 flex-col gap-px border-t border-[var(--jobs-hairline)] p-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
-            {/* Phones leave Jump out of the bar to keep it on one line; it lives here. */}
-            <button
-              type="button"
-              onClick={() => {
-                close();
-                requestOpenPalette();
-              }}
-              className="jobs-tree-row"
-            >
-              <span className="jobs-tree-icon">
-                <Search className="h-4 w-4" aria-hidden />
-              </span>
-              <span className="jobs-tree-label">Jump to a page or action</span>
-            </button>
-            {visible(STUDIO_EMPLOYER_ITEM) ? (
-              <DrawerLink
-                to={STUDIO_EMPLOYER_ITEM.to}
-                icon={STUDIO_EMPLOYER_ITEM.icon}
-                label={STUDIO_EMPLOYER_ITEM.label}
-                active={isStudioItemActive(STUDIO_EMPLOYER_ITEM, pathname)}
-                nested={false}
-                onNavigate={close}
-              />
-            ) : null}
-            <DrawerLink
+          <footer className="jobs-drawer__foot">
+            <ActionRow
+              icon={Search}
+              label="Jump to a page or action"
+              onClick={closeThen(requestOpenPalette)}
+            />
+            <JobsNavLink
               to={JOBS_PATHS.settings}
               icon={Settings}
               label="Settings"
               active={pathname === JOBS_PATHS.settings}
-              nested={false}
+              className="jobs-tree-row"
               onNavigate={close}
             />
-            <button
-              type="button"
-              data-keyboard-only=""
-              onClick={() => {
-                close();
-                requestOpenShortcuts();
-              }}
-              className="jobs-tree-row"
-            >
-              <span className="jobs-tree-icon">
-                <Keyboard className="h-4 w-4" aria-hidden />
-              </span>
-              <span className="jobs-tree-label">Keyboard shortcuts</span>
-            </button>
-          </div>
+            <ActionRow
+              icon={Keyboard}
+              label="Keyboard shortcuts"
+              keyboardOnly
+              onClick={closeThen(requestOpenShortcuts)}
+            />
+          </footer>
         </div>
       ) : null}
     </dialog>

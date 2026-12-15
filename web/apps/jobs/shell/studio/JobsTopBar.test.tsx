@@ -84,7 +84,7 @@ afterEach(() => {
 });
 
 describe('JobsTopBar beside the unified rail (tools mode)', () => {
-  it('keeps the tools and the Pipeline tabs, leaving the workspaces to the rail', () => {
+  it('keeps the tools and the open workspace’s pages, leaving the workspaces to the rail', () => {
     const { container } = renderBar('/jobs/pipeline/inbox');
     expect(container.querySelector('.jobs-topbar')!.getAttribute('data-mode')).toBe('tools');
     expect(screen.queryByRole('navigation', { name: 'Jobs' })).toBeNull();
@@ -92,7 +92,6 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     expect(screen.queryByRole('link', { name: /^Hiring/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Home/ })).toBeNull();
 
-    // Interviews and Network are not on the rail: the open workspace keeps them.
     expect(tabLinks('Pipeline')).toEqual([
       ['Applications4', '/jobs/pipeline'],
       ['Inbox2', '/jobs/pipeline/inbox'],
@@ -130,12 +129,22 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     ]);
   });
 
-  it('shows no tabs where the rail lists the pages, and keeps the tour anchor on the bar', () => {
+  it('lists Home’s views on Home, and keeps the tour anchor on the bar', () => {
     const { container } = renderBar('/jobs');
-    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(tabLinks('Home')).toEqual([
+      ['For you', '/jobs'],
+      ['Find jobs', '/jobs/search'],
+      ['Companies', '/jobs/companies'],
+    ]);
     const anchor = container.querySelector('[data-tour="jobs.nav"]');
     expect(anchor?.className).toContain('jobs-topbar-row');
     expectTools();
+  });
+
+  it('names a single-page workspace instead of listing tabs', () => {
+    renderBar('/jobs/employer');
+    expect(screen.queryByRole('navigation')).toBeNull();
+    expect(document.querySelector('.jobs-topbar-crumb')?.textContent).toBe('Hiring Studio');
   });
 
   it('keeps Jobs settings in the ⚙ menu', () => {
@@ -181,7 +190,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
   });
 });
 
-describe('JobsTopBar full mode', () => {
+describe('JobsTopBar full mode (switcher, pages and tools)', () => {
   function expectFull(container: HTMLElement) {
     expect(container.querySelector('.jobs-topbar')!.getAttribute('data-mode')).toBe('full');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
@@ -190,38 +199,30 @@ describe('JobsTopBar full mode', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual([
-      'Home',
-      'Market',
-      'Pipeline4',
-      'Inbox2',
-      'Interviews',
-      'AI Apply',
-      'Résumés',
-      'Writing Kit',
-    ]);
+    ).toEqual(['Home', 'Discover', 'Pipeline2', 'Apply Kit', 'Hiring']);
+    expect(tabLinks('Pipeline').map(([, href]) => href)).toContain('/jobs/pipeline/inbox');
     expect(screen.getByRole('button', { name: 'Open Jobs navigation' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Hiring/ }).getAttribute('href')).toBe(
       '/jobs/employer',
     );
   }
 
-  it('lists every page while the rail is hidden', () => {
+  it('shows the workspace switcher while the rail is hidden', () => {
     setUnifiedRailVisible(false);
     expectFull(renderBar('/jobs/pipeline/inbox').container);
   });
 
-  it('lists every page for a guest, whose rail has no Jobs entry', () => {
+  it('shows the workspace switcher for a guest, whose rail has no Jobs entry', () => {
     Object.assign(env.auth, { userId: null, isAnonymous: true });
     expectFull(renderBar('/jobs/pipeline/inbox').container);
   });
 
-  it('lists every page on a phone, where the rail is an overlay', () => {
+  it('shows the workspace switcher on a phone, where the rail is an overlay', () => {
     env.phone = true;
     expectFull(renderBar('/jobs/pipeline/inbox').container);
   });
 
-  it('lists every page when the bar stands in the page (tests, embeds)', () => {
+  it('shows the workspace switcher when the bar stands in the page (tests, embeds)', () => {
     expectFull(renderBar('/jobs/pipeline/inbox', 'page').container);
   });
 });

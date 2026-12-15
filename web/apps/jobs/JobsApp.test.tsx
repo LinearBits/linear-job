@@ -324,7 +324,7 @@ describe('Jobs routes', () => {
 });
 
 describe('Jobs navigation', () => {
-  it('puts every page in the header, no sidebar, and highlights the active one', async () => {
+  it('puts the workspaces and the open one’s pages in the header, with no sidebar', async () => {
     renderAt('/market/salaries');
     await screen.findByTestId('page');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
@@ -332,26 +332,20 @@ describe('Jobs navigation', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual([
-      '/jobs',
-      '/jobs/market',
-      '/jobs/pipeline',
-      '/jobs/pipeline/inbox',
-      '/jobs/pipeline/interviews',
-      '/jobs/apply/ai',
-      '/jobs/resumes',
-      '/jobs/apply/profile',
-    ]);
+    ).toEqual(['/jobs', '/jobs/market', '/jobs/pipeline', '/jobs/apply/ai', '/jobs/employer']);
     expect(
       within(nav)
-        .getByRole('link', { name: /^Market/ })
+        .getByRole('link', { name: /^Discover/ })
         .getAttribute('aria-current'),
-    ).toBe('page');
+    ).toBe('true');
     expect(within(nav).getByRole('link', { name: /^Home/ }).getAttribute('aria-current')).toBe(
       null,
     );
+    const pages = screen.getByRole('navigation', { name: 'Discover' });
+    expect(within(pages).getByRole('link', { name: 'Salaries' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
     expect(screen.queryByRole('complementary', { name: /navigation sidebar/ })).toBeNull();
-    // No footer: Pipeline and Writing Kit are header buttons, and there is no breadcrumb strip.
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
   });
 
@@ -359,10 +353,10 @@ describe('Jobs navigation', () => {
     ['/', 'For you', 'Jobs'],
     ['/search?q=go', 'Find jobs', 'Find jobs · Jobs'],
     ['/companies', 'Companies', 'Companies · Jobs'],
-  ])('shows %s as a Home view under one view bar', async (path, view, title) => {
+  ])('shows %s as a Home view in the header', async (path, view, title) => {
     renderAt(path);
     await screen.findByTestId('page');
-    const views = screen.getByRole('navigation', { name: 'Home views' });
+    const views = screen.getByRole('navigation', { name: 'Home' });
     expect(
       within(views)
         .getAllByRole('link')
@@ -371,28 +365,31 @@ describe('Jobs navigation', () => {
     expect(within(views).getByRole('link', { name: view }).getAttribute('aria-current')).toBe(
       'page',
     );
-    // The header's Home button stays lit on every view.
+    // The switcher's Home stays lit on every view.
     const header = screen.getByRole('navigation', { name: 'Jobs' });
     expect(within(header).getByRole('link', { name: /^Home/ }).getAttribute('aria-current')).toBe(
-      'page',
+      'true',
     );
     expect(document.title.startsWith(title)).toBe(true);
   });
 
-  it('badges the Pipeline button with active applications and inbox with unread mail', async () => {
-    renderAt('/');
+  it('badges Pipeline with unread mail, and its pages with their counts', async () => {
+    renderAt('/pipeline');
     await screen.findByTestId('page');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
     const pipeline = within(nav).getByRole('link', { name: /^Pipeline/ });
-    const inbox = within(nav).getByRole('link', { name: /^Inbox/ });
-    expect(within(pipeline).getByRole('img', { name: '7 active applications' })).toBeTruthy();
+    expect(within(pipeline).getByRole('img', { name: '2 new in Pipeline' })).toBeTruthy();
+    const pages = screen.getByRole('navigation', { name: 'Pipeline' });
+    const tracker = within(pages).getByRole('link', { name: /^Applications/ });
+    const inbox = within(pages).getByRole('link', { name: /^Inbox/ });
+    expect(within(tracker).getByRole('img', { name: '7 active applications' })).toBeTruthy();
     expect(within(inbox).getByRole('img', { name: '2 unread in your inbox' })).toBeTruthy();
   });
 
   it('opens the nav drawer and the Hiring switch from the employer workspace', async () => {
     renderAt('/employer');
     await screen.findByTestId('page');
-    expect(screen.getByRole('link', { name: 'Hiring' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'Hiring' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
     fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));

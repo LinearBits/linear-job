@@ -29,23 +29,6 @@
   }
 }
 
-/* ── View bar ───────────────────────────────────────────────────────────── */
-
-.jobs-app .jobs-hub-bar {
-  display: flex;
-  flex-shrink: 0;
-  align-items: stretch;
-  height: 2.25rem;
-  padding: 0 0.75rem;
-  border-bottom: 1px solid var(--jobs-hairline);
-  background: var(--surface);
-}
-@media (min-width: 640px) {
-  .jobs-app .jobs-hub-bar {
-    padding: 0 1rem;
-  }
-}
-
 /* ── For you frame ──────────────────────────────────────────────────────── */
 
 .jobs-app .jobs-home {

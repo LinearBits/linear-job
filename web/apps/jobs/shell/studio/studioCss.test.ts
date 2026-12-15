@@ -69,13 +69,13 @@ describe('studio phone overrides', () => {
     expect(lost).toEqual([]);
   });
 
-  it('folds the header ▾ menus away on narrow widths, where the drawer lists every page', () => {
+  it('moves the switcher into the drawer on phones and keeps compact icon buttons', () => {
     expect(css).toMatch(
-      /@container jobs-topbar \(max-width: 959px\) \{\s*\.jobs-app \.jobs-topbar\[data-mode='full'\] \.jobs-topbar-split__more \{\s*display: none;/,
+      /@container jobs-topbar \(max-width: 639px\) \{\s*\.jobs-app \.jobs-topbar\[data-mode='full'\] \.jobs-topbar-btn--drawer \{\s*display: inline-flex;/,
     );
-    expect(css).not.toMatch(/\.jobs-footer|\.jobs-dock/);
+    expect(css).not.toMatch(/\.jobs-footer|\.jobs-dock|\.jobs-tree-trail|\.jobs-topbar-cluster/);
     const iconButton = '.jobs-app .jobs-topbar-btn--icon';
-    expect(sizeOf(iconButton, 'width', /^$/)).toBe('2.75rem');
-    expect(sizeOf(iconButton, 'height', /^$/)).toBe('2.75rem');
+    expect(sizeOf(iconButton, 'width', /^$/)).toBe('2.25rem');
+    expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('2.75rem');
   });
 });

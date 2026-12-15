@@ -11,7 +11,7 @@ import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
 import { JOBS_COUNTRY, useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
-import { JOBS_PATHS, JOBS_SECTION_TABS } from '@jobs/jobsPaths';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LocalSaveNotice } from '@jobs/shell/components/LocalSaveNotice';
 import { SectionTabs } from '@jobs/shell/pipeline/SectionTabs';
 import {
@@ -746,7 +746,7 @@ export function JobSearchPage({
             <span className="hidden text-[length:var(--fs-xs)] font-medium text-ink3 sm:inline">
               Home
             </span>
-            <SectionTabs tabs={JOBS_SECTION_TABS.home} label="Home views" />
+            <SectionTabs workspace="home" label="Home views" />
           </div>
           <FilterDropdown
             label="Shortcuts"

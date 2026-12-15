@@ -19,12 +19,11 @@ import { JobsNavDrawer } from '@jobs/shell/studio/JobsNavDrawer';
 import { JobsStudioBar } from '@jobs/shell/studio/JobsStudioBar';
 import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import { JobsTopBar } from '@jobs/shell/studio/JobsTopBar';
-import { studioPageTitle } from '@jobs/shell/studio/studioNav';
 import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
+import { jobsPageTitle, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import '@jobs/shell/studio/studio.css';
 import { JobsPageFallback } from './JobsPageFallback';
 import { useJobsDensity } from './useJobsDensity';
-import { activeNavItem } from './jobsNavItems';
 import { useJobsRailToolsMode } from './useJobsRailToolsMode';
 
 export { JobsPageFallback };
@@ -86,10 +85,10 @@ export function JobsLayout() {
   const navInHeader = useAppHeaderModuleNavAvailable();
   const signedIn = Boolean(auth.configured && !auth.loading && userId && !auth.isAnonymous);
   const railTools = useJobsRailToolsMode(navInHeader ? 'header' : 'page', signedIn);
-  const hue = activeNavItem(pathname)?.hue ?? 'teal';
+  const { hue } = resolveJobsRoute(pathname);
   // Board preferences are a Learn preference; carry them on the account here too.
   useJobSearchPrefsSync();
-  useDocumentTitle(pageTitle(studioPageTitle(pathname)));
+  useDocumentTitle(pageTitle(jobsPageTitle(pathname)));
   // Links and Back/Forward ask before a view unmounts unsaved edits.
   useUnsavedNavigationGuard();
 

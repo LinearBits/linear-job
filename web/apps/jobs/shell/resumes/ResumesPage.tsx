@@ -5,9 +5,7 @@ import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';
-import { JOBS_SECTION_TABS } from '@jobs/jobsPaths';
 import { JobsPageBar } from '@jobs/shell/layout/JobsPageBar';
-import { SectionTabs } from '@jobs/shell/pipeline/SectionTabs';
 import { useHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
@@ -976,13 +974,7 @@ export function ResumesPage() {
         // next one lands.
         {...(keepShowing ? { inert: true, 'aria-busy': true } : {})}
       >
-        {showLanding ? (
-          <div className="border-b border-edge bg-panel px-4 py-1.5 sm:px-6">
-            <SectionTabs tabs={JOBS_SECTION_TABS.apply} label="Apply Kit sections" />
-          </div>
-        ) : (
-          <h1 className="sr-only">{headerTitle}</h1>
-        )}
+        {showLanding ? null : <h1 className="sr-only">{headerTitle}</h1>}
         {loading || showOpeningLoader ? (
           <div
             className="flex flex-1 flex-col items-center justify-center gap-3 text-center"

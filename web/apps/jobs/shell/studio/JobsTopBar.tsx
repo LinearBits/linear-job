@@ -1,104 +1,135 @@
-import { Fragment, useEffect, useMemo, type KeyboardEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { ArrowLeftRight, ChevronDown, Lock, Menu } from 'lucide-react';
+import { useEffect, type KeyboardEvent } from 'react';
+import { useLocation } from 'react-router-dom';
+import { ChevronDown, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
-import { useAuthOptional } from '@/platform/session/authContext';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
-import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { MenuItem, MenuLabel } from '@jobs/shell/hub/shared/JobsCondense';
-import { jobsWorkspaceTabs } from '@jobs/shell/layout/jobsWorkspaceTabs';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
-import { useActiveApplicationsCount, useInboxUnread } from '@jobs/shell/pipeline';
+import {
+  isNavActive,
+  resolveJobsRoute,
+  shortLabel,
+  workspaceHref,
+  type JobsNavPage,
+  type JobsWorkspace,
+} from '@jobs/shell/nav/jobsNav';
+import { JobsNavLink } from '@jobs/shell/nav/JobsNavLink';
+import {
+  useJobsSignedIn,
+  useJobsWorkspaces,
+  useNavBadges,
+  workspaceBadge,
+  type NavBadge,
+} from '@jobs/shell/nav/useJobsNav';
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { JobsHeaderTools } from './JobsHeaderTools';
 import { useJobsStudio } from './JobsStudioContext';
-import {
-  isStudioItemActive,
-  STUDIO_EMPLOYER_ITEM,
-  STUDIO_NAV_GROUPS,
-  type StudioMenuPage,
-  type StudioNavItem,
-  useStudioItemVisible,
-  visibleStudioGroups,
-  WRITING_KIT_PAGES,
-} from './studioNav';
 
-const JOBS_DRAWER_TRIGGER = 'button[aria-controls="jobs-navigation"]';
-const JOBS_NAVIGATION = `${JOBS_DRAWER_TRIGGER}, #jobs-navigation, .jobs-topbar-nav`;
-const JOBS_DRAWER_TARGETS = [JOBS_DRAWER_TRIGGER];
-const JOBS_TAB_TARGETS = [
-  '.jobs-topbar-nav a[aria-current="page"]',
-  '.jobs-topbar-nav a',
+const DRAWER_TRIGGER = 'button[aria-controls="jobs-navigation"]';
+const NAVIGATION = `${DRAWER_TRIGGER}, #jobs-navigation, .jobs-topbar-nav`;
+// Where focus goes when the control holding it vanishes as the mode flips:
+// beside the rail to the open page's tab, otherwise to ≡ or the switcher.
+const TOOLS_FOCUS = [
+  '.jobs-topbar-pages a[aria-current="page"]',
+  '.jobs-topbar-pages a',
   '.jobs-topbar-row button',
 ];
+const FULL_FOCUS = [DRAWER_TRIGGER, '.jobs-topbar-spaces a[aria-current]', '.jobs-topbar-spaces a'];
 
-/**
- * The header's pages, in their groups (Home · Discover · Pipeline · Apply),
- * without the pages of switched-off modules.
- */
-function useHeaderGroups() {
-  const visible = useStudioItemVisible();
-  return useMemo(() => {
-    const header = visibleStudioGroups(
-      STUDIO_NAV_GROUPS,
-      (item) => item.place === 'header' && visible(item),
-    );
-    return {
-      publicGroups: header.filter((group) => group.id === 'command' || group.id === 'discover'),
-      workspaceGroups: header.filter((group) => group.id === 'pipeline' || group.id === 'apply'),
-      hiring: visible(STUDIO_EMPLOYER_ITEM),
-    };
-  }, [visible]);
+const NAV_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'Home', 'End']);
+
+/** ←/→ walk a nav's visible links (wrapping), Home/End jump to the ends. */
+function walkNavLinks(event: KeyboardEvent<HTMLElement>) {
+  if (!NAV_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href]'));
+  const shown = all.filter((el) => el.getClientRects().length > 0);
+  const links = shown.length > 0 ? shown : all;
+  const index = links.indexOf(document.activeElement as HTMLElement);
+  if (index === -1) return;
+  event.preventDefault();
+  const step = event.key === 'ArrowRight' ? 1 : -1;
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? links.length - 1
+        : (index + step + links.length) % links.length;
+  links[next]?.focus();
 }
 
-const PIPELINE_ITEMS = STUDIO_NAV_GROUPS.find((group) => group.id === 'pipeline')?.items ?? [];
-
-/**
- * The pages a header button folds under its ▾: Pipeline holds the pipeline
- * pages without a button of their own (Work Search, Network); Writing Kit
- * holds its four pages.
- */
-function useMenuPages(): (item: StudioNavItem) => readonly StudioMenuPage[] | null {
-  const visible = useStudioItemVisible();
-  return useMemo(() => {
-    const pipeline = PIPELINE_ITEMS.filter((page) => page.place === 'menu' && visible(page));
-    return (item: StudioNavItem) => {
-      if (item.id === 'tracker') {
-        return pipeline.length > 0 ? [item, ...pipeline] : null;
-      }
-      if (item.id === 'writing-kit') return WRITING_KIT_PAGES;
-      return null;
-    };
-  }, [visible]);
-}
-
-/** A header button with a ▾ beside it listing the pages it leads. */
-function SplitLink({
-  item,
-  pages,
-  badge,
+/** The workspaces, one button each; the open one wears its name, Hiring sits apart. */
+function WorkspaceSwitcher({
+  workspaces,
+  current,
+  badgeFor,
   signedIn,
 }: {
-  item: StudioNavItem;
-  pages: readonly StudioMenuPage[];
-  badge?: { count: number; label: string; quiet?: boolean } | null;
+  workspaces: readonly JobsWorkspace[];
+  current: JobsWorkspace | null;
+  badgeFor: (page: JobsNavPage) => NavBadge | null;
   signedIn: boolean;
 }) {
-  const { pathname } = useLocation();
-  const current = pages.some((page) => pathname === page.to || pathname.startsWith(`${page.to}/`));
-  const label = item.shortLabel ?? item.label;
+  const accessDenied = useJobsAccessDenied();
   return (
-    <span
-      data-hue={item.hue}
-      data-phone={item.phone ? '' : undefined}
-      className={cn('jobs-topbar-split', current && 'is-current')}
+    <nav
+      aria-label="Jobs"
+      className="jobs-topbar-nav jobs-topbar-spaces"
+      onKeyDown={walkNavLinks}
+      {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}
     >
-      <TopLink item={item} signedIn={signedIn} badge={badge ?? null} />
+      {workspaces.map((workspace) => (
+        <JobsNavLink
+          key={workspace.id}
+          to={workspaceHref(workspace)}
+          icon={workspace.icon}
+          label={workspace.label}
+          active={workspace.id === current?.id}
+          current="true"
+          badge={workspaceBadge(workspace, badgeFor)}
+          requiresAuth={workspace.pages.every((page) => page.requiresAuth)}
+          signedIn={signedIn}
+          hue={workspace.hue}
+          className={cn(
+            'jobs-topbar-btn jobs-topbar-space',
+            workspace.secondary && 'jobs-topbar-space--secondary',
+          )}
+        />
+      ))}
+    </nav>
+  );
+}
+
+/** A page with children: its link, then a ▾ listing them. Lit while any child is open. */
+function SplitPage({
+  page,
+  signedIn,
+  badge,
+}: {
+  page: JobsNavPage;
+  signedIn: boolean;
+  badge: NavBadge | null;
+}) {
+  const { pathname } = useLocation();
+  const children = page.children ?? [];
+  const open = isNavActive(page, pathname);
+  return (
+    <span className={cn('jobs-topbar-split', open && 'is-current')}>
+      <JobsNavLink
+        to={page.to}
+        icon={page.icon}
+        label={shortLabel(page)}
+        subtitle={page.subtitle}
+        active={open}
+        badge={badge}
+        requiresAuth={page.requiresAuth}
+        signedIn={signedIn}
+        className="jobs-topbar-btn"
+      />
       <FilterDropdown
-        label={`${label} pages`}
+        label={`${page.label} pages`}
         icon={ChevronDown}
         align="start"
         width={280}
@@ -106,15 +137,15 @@ function SplitLink({
       >
         {(close) => (
           <div className="flex flex-col gap-px p-1.5">
-            <MenuLabel>{label}</MenuLabel>
-            {pages.map((page) => (
+            <MenuLabel>{page.label}</MenuLabel>
+            {children.map((child) => (
               <MenuItem
-                key={page.id}
-                icon={page.icon}
-                label={page.label}
-                hint={page.subtitle}
-                to={page.to}
-                current={pathname === page.to || pathname.startsWith(`${page.to}/`)}
+                key={child.id}
+                icon={child.icon}
+                label={child.label}
+                hint={child.subtitle}
+                to={child.to}
+                current={isNavActive(child, pathname)}
                 close={close}
               />
             ))}
@@ -125,178 +156,79 @@ function SplitLink({
   );
 }
 
-function TopLink({
-  item,
-  badge,
-  trail,
-  title,
-  label,
-  signedIn = true,
-}: {
-  item: StudioNavItem;
-  badge?: { count: number; label: string; quiet?: boolean } | null;
-  trail?: boolean;
-  title?: string;
-  label?: string | undefined;
-  signedIn?: boolean;
-}) {
-  const { pathname } = useLocation();
-  const active = isStudioItemActive(item, pathname);
-  const Icon = item.icon;
-  const needsAuth = Boolean(item.requiresAuth);
-  const isLocked = needsAuth && !signedIn;
-  const defaultTitle = isLocked
-    ? `${item.label} — ${item.subtitle} (Sign-in required)`
-    : `${item.label} — ${item.subtitle}`;
-  const resolvedTitle = title ? (isLocked ? `${title} (Sign-in required)` : title) : defaultTitle;
-
-  return (
-    <Link
-      to={item.to}
-      data-hue={item.hue}
-      data-phone={item.phone ? '' : undefined}
-      data-requires-auth={needsAuth ? 'true' : undefined}
-      data-signed-in={signedIn ? 'true' : 'false'}
-      title={resolvedTitle}
-      aria-current={active ? 'page' : undefined}
-      onClick={guardUnsavedLinkClick}
-      className={cn(
-        'jobs-topbar-btn',
-        active && 'is-active',
-        needsAuth && 'jobs-topbar-btn--auth',
-        isLocked && 'jobs-topbar-btn--locked',
-      )}
-    >
-      <Icon
-        className="h-4 w-4 shrink-0 jobs-topbar-icon"
-        strokeWidth={active ? 2.25 : 2}
-        aria-hidden
-      />
-      <span className="jobs-topbar-label">{label ?? item.shortLabel ?? item.label}</span>
-      {isLocked ? (
-        <Lock className="jobs-topbar-lock-icon h-1.5 w-1.5 shrink-0" aria-hidden />
-      ) : null}
-      {badge ? (
-        <span
-          role="img"
-          aria-label={badge.label}
-          className={cn('jobs-tree-badge', !badge.quiet && 'jobs-tree-badge--hot')}
-        >
-          {badge.count > 99 ? '99+' : badge.count}
-        </span>
-      ) : null}
-      {trail ? <ArrowLeftRight className="jobs-tree-trail" aria-hidden /> : null}
-    </Link>
-  );
-}
-
-const NAV_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'Home', 'End']);
-
 /**
- * ←/→ walk the header's page links (wrapping), Home/End jump to the ends; Tab
- * still moves through them one by one. Only links on screen count, so the
- * pages a phone moves into the drawer are skipped.
+ * The open workspace's pages as tabs — or, for a single-page workspace or a
+ * utility page, just where you are.
  */
-function walkNavLinks(event: KeyboardEvent<HTMLElement>) {
-  if (!NAV_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
-  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href]'));
-  const anyRects = all.some((el) => el.getClientRects().length > 0);
-  const links = anyRects ? all.filter((el) => el.getClientRects().length > 0) : all;
-  const index = links.indexOf(document.activeElement as HTMLElement);
-  if (index === -1 || links.length === 0) return;
-  event.preventDefault();
-  const next =
-    event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? links.length - 1
-        : (index + (event.key === 'ArrowRight' ? 1 : -1) + links.length) % links.length;
-  links[next]?.focus();
-}
-
-type NavBadge = { count: number; label: string; quiet?: boolean };
-
-/** The count a page's button wears: unread inbox threads, active applications. */
-function useNavBadges(): (item: StudioNavItem) => NavBadge | null {
-  const unreadInbox = useInboxUnread();
-  const activeApps = useActiveApplicationsCount() ?? 0;
-  return (item) =>
-    item.badgeKey === 'inboxUnread' && unreadInbox > 0
-      ? { count: unreadInbox, label: `${unreadInbox} unread in your inbox` }
-      : item.badgeKey === 'activeApplications' && activeApps > 0
-        ? {
-            count: activeApps,
-            label: `${activeApps} active application${activeApps === 1 ? '' : 's'}`,
-            quiet: true,
-          }
-        : null;
-}
-
-/**
- * Tools mode's nav: the open workspace's pages as tabs (Pipeline: Applications,
- * Inbox, Interviews, Work Search, Network; Apply Kit: AI Apply, Résumés,
- * Writing Kit ▾). The rail beside Jobs carries the workspaces themselves.
- */
-function WorkspaceTabs({
+function WorkspacePages({
+  workspace,
   signedIn,
   badgeFor,
 }: {
+  workspace: JobsWorkspace | null;
   signedIn: boolean;
-  badgeFor: (item: StudioNavItem) => NavBadge | null;
+  badgeFor: (page: JobsNavPage) => NavBadge | null;
 }) {
   const { pathname } = useLocation();
-  const visible = useStudioItemVisible();
-  const menuPages = useMenuPages();
-  const tabs = jobsWorkspaceTabs(pathname);
-  const items = tabs?.items.filter(visible) ?? [];
-  if (!tabs || items.length === 0) return null;
-
+  if (!workspace || workspace.pages.length < 2) {
+    const { page, icon: Icon } = resolveJobsRoute(pathname);
+    return (
+      <span className="jobs-topbar-crumb" aria-hidden>
+        <Icon className="jobs-nav-icon" />
+        <span className="jobs-nav-label">{page.label}</span>
+      </span>
+    );
+  }
   return (
-    <nav aria-label={tabs.label} className="jobs-topbar-nav" onKeyDown={walkNavLinks}>
-      {items.map((item) => {
-        const pages = item.id === 'writing-kit' ? menuPages(item) : null;
-        if (pages) {
-          return <SplitLink key={item.id} item={item} pages={pages} signedIn={signedIn} />;
-        }
-        return (
-          <TopLink
-            key={item.id}
-            item={item}
+    <nav
+      aria-label={workspace.label}
+      className="jobs-topbar-nav jobs-topbar-pages"
+      onKeyDown={walkNavLinks}
+    >
+      {workspace.pages.map((page) =>
+        page.children ? (
+          <SplitPage key={page.id} page={page} signedIn={signedIn} badge={badgeFor(page)} />
+        ) : (
+          <JobsNavLink
+            key={page.id}
+            to={page.to}
+            icon={page.icon}
+            label={shortLabel(page)}
+            subtitle={page.subtitle}
+            active={isNavActive(page, pathname)}
+            badge={badgeFor(page)}
+            requiresAuth={page.requiresAuth}
             signedIn={signedIn}
-            badge={badgeFor(item)}
-            // A tab never repeats its workspace's name: the tracker reads "Applications".
-            label={item.shortLabel === tabs.label ? item.label : undefined}
+            className="jobs-topbar-btn"
           />
-        );
-      })}
+        ),
+      )}
     </nav>
   );
 }
 
 /**
- * The Jobs header, the only Jobs chrome above the page (there is no footer):
- * every page in its group (Home · Market | Pipeline ▾, Inbox, Interviews |
- * AI Apply, Résumés, Writing Kit ▾), then the role search, the Hiring Studio
- * switch and the tools — Jump, credits, notifications and the ⚙ workspace
- * menu. Under Learn's header it is the module's sub-bar; standalone (phones,
- * tests) it is its own row. As the bar narrows each page's name folds to its
- * icon, and on a phone the pages that don't fit move into the ≡ drawer.
+ * The Jobs header, the only Jobs chrome above the page. It follows you: the
+ * workspace switcher (Home · Discover · Pipeline · Apply Kit | Hiring), the
+ * open workspace's pages, then the role search and the tools.
  *
- * Beside the unified rail (a signed-in member on a wider screen) the rail
- * already lists the workspaces, so the sub-bar turns to tools mode: the open
- * workspace's tabs, the role search and the tools, without ≡ or Hiring.
+ * Under Learn's header it is the module's sub-bar; standalone (tests, embeds)
+ * it is its own row. Beside the unified rail, which already lists the
+ * workspaces, it drops the switcher and the ≡ drawer (tools mode). As the bar
+ * narrows labels fold to icons; on a phone the switcher moves into the drawer.
  */
 export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
+  const { pathname } = useLocation();
   const { mobileNavOpen, setMobileNavOpen } = useJobsStudio();
-  const { publicGroups, workspaceGroups, hiring } = useHeaderGroups();
+  const workspaces = useJobsWorkspaces();
   const badgeFor = useNavBadges();
-  const menuPages = useMenuPages();
   const accessDenied = useJobsAccessDenied();
-  const auth = useAuthOptional();
-  const signedIn = Boolean(auth?.configured && !auth.loading && auth.userId && !auth.isAnonymous);
+  const signedIn = useJobsSignedIn();
   const toolsMode = useJobsRailToolsMode(placement, signedIn);
-  useNavigationFocusHandoff(JOBS_NAVIGATION, toolsMode ? JOBS_TAB_TARGETS : JOBS_DRAWER_TARGETS);
-  const navAnchor = accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav);
+  useNavigationFocusHandoff(NAVIGATION, toolsMode ? TOOLS_FOCUS : FULL_FOCUS);
+
+  const routeWorkspace = resolveJobsRoute(pathname).workspace;
+  const current = workspaces.find((workspace) => workspace.id === routeWorkspace?.id) ?? null;
 
   // The ≡ drawer has no opener beside the rail; one left open at phone width shuts.
   useEffect(() => {
@@ -308,10 +240,11 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
       className={cn('jobs-topbar', placement === 'header' && 'jobs-topbar--header')}
       data-mode={toolsMode ? 'tools' : 'full'}
     >
-      <div className="jobs-topbar-row" {...(toolsMode ? navAnchor : {})}>
-        {toolsMode ? (
-          <WorkspaceTabs signedIn={signedIn} badgeFor={badgeFor} />
-        ) : (
+      <div
+        className="jobs-topbar-row"
+        {...(toolsMode && !accessDenied ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
+      >
+        {toolsMode ? null : (
           <>
             <button
               type="button"
@@ -323,82 +256,27 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               title="All Jobs pages"
               className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-btn--drawer"
             >
-              <Menu className="h-4 w-4 shrink-0" aria-hidden />
-              <span className="jobs-topbar-label">More</span>
+              <Menu className="jobs-nav-icon" aria-hidden />
             </button>
-
-            <nav
-              aria-label="Jobs"
-              className="jobs-topbar-nav"
-              onKeyDown={walkNavLinks}
-              {...navAnchor}
-            >
-              <div className="jobs-topbar-cluster jobs-topbar-cluster--public">
-                {publicGroups.map((group, index) => (
-                  <Fragment key={group.id}>
-                    {index > 0 ? (
-                      <span className="jobs-topbar-sep jobs-topbar-sep--group" aria-hidden />
-                    ) : null}
-                    {group.items.map((item) => (
-                      <TopLink key={item.id} item={item} signedIn={signedIn} />
-                    ))}
-                  </Fragment>
-                ))}
-              </div>
-
-              <span className="jobs-topbar-sep jobs-topbar-sep--cluster" aria-hidden />
-
-              <div
-                className="jobs-topbar-cluster jobs-topbar-cluster--workspace"
-                data-signed-in={signedIn ? 'true' : 'false'}
-                role="group"
-                aria-label="Workspace"
-              >
-                {workspaceGroups.map((group, index) => (
-                  <Fragment key={group.id}>
-                    {index > 0 ? (
-                      <span className="jobs-topbar-sep jobs-topbar-sep--group" aria-hidden />
-                    ) : null}
-                    {group.items.map((item) => {
-                      const badge = badgeFor(item);
-                      const pages = menuPages(item);
-                      return pages ? (
-                        <SplitLink
-                          key={item.id}
-                          item={item}
-                          pages={pages}
-                          badge={badge}
-                          signedIn={signedIn}
-                        />
-                      ) : (
-                        <TopLink key={item.id} item={item} signedIn={signedIn} badge={badge} />
-                      );
-                    })}
-                  </Fragment>
-                ))}
-              </div>
-            </nav>
+            <WorkspaceSwitcher
+              workspaces={workspaces}
+              current={current}
+              badgeFor={badgeFor}
+              signedIn={signedIn}
+            />
+            <span className="jobs-topbar-sep" aria-hidden />
           </>
         )}
 
-        <span className="jobs-topbar-spacer min-w-2 flex-1" />
+        <WorkspacePages workspace={current} signedIn={signedIn} badgeFor={badgeFor} />
 
-        <div className="jobs-topbar-tools inline-flex items-center gap-1 rounded-lg border border-edge/60 bg-panel2/40 p-0.5">
+        <span className="jobs-topbar-spacer" />
+
+        <div className="jobs-topbar-tools">
           {signedIn && !accessDenied ? (
             <span className="jobs-topbar-role">
               <RoleSwitcher quiet />
             </span>
-          ) : null}
-          {hiring && !toolsMode ? (
-            <>
-              <TopLink
-                item={STUDIO_EMPLOYER_ITEM}
-                trail
-                signedIn={signedIn}
-                title="Switch to the employer workspace"
-              />
-              <span className="jobs-topbar-sep" aria-hidden />
-            </>
           ) : null}
           <JobsHeaderTools signedIn={signedIn} />
         </div>

@@ -5,7 +5,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactElement } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APPLY_CARDS, JOBS_SECTION_TABS } from '@jobs/jobsPaths';
+import { APPLY_CARDS } from '@jobs/jobsPaths';
+import { JOBS_WORKSPACES } from '@jobs/shell/nav/jobsNav';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 
 const mockProfileDirty = vi.hoisted(() => ({ value: false }));
@@ -112,11 +113,16 @@ beforeEach(() => {
   });
 });
 
-describe('Auto-apply tabs', () => {
-  it('are résumés, AI Apply (review deck + settings merged in), profile & answers, cover letters, templates, and kits', () => {
-    expect(JOBS_SECTION_TABS.apply.map(({ label, to }) => [label, to])).toEqual([
-      ['Résumés', '/jobs/resumes'],
+describe('Apply Kit pages', () => {
+  it('are AI Apply, résumés and the Writing Kit with its four pages', () => {
+    const apply = JOBS_WORKSPACES.find((workspace) => workspace.id === 'apply')!;
+    expect(apply.pages.map(({ label, to }) => [label, to])).toEqual([
       ['AI Apply', '/jobs/apply/ai'],
+      ['Résumés', '/jobs/resumes'],
+      ['Writing Kit', '/jobs/apply/profile'],
+    ]);
+    const kit = apply.pages.find((page) => page.id === 'writing-kit')!;
+    expect(kit.children?.map(({ label, to }) => [label, to])).toEqual([
       ['Profile & answers', '/jobs/apply/profile'],
       ['Cover letters', '/jobs/apply/cover-letters'],
       ['Templates', '/jobs/apply/templates'],

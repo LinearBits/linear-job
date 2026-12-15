@@ -4,7 +4,6 @@ import { FolderLock, Send, Sparkles, Wand2 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
-import { JOBS_SECTION_TABS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsSectionFrame } from '@jobs/shell/layout/JobsSectionFrame';
 
@@ -20,11 +19,7 @@ export function ApplyKitLayout() {
   const accountKey = `${userId ?? 'anon'}:${impersonating ? 'imp' : 'self'}`;
 
   return (
-    <JobsSectionFrame
-      title="Apply Kit"
-      {...(gated || loading ? {} : { tabs: JOBS_SECTION_TABS.apply })}
-      width="wide"
-    >
+    <JobsSectionFrame title="Apply Kit" width="wide">
       {loading ? (
         <Skeleton className="h-64 w-full" />
       ) : gated ? (

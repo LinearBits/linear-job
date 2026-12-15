@@ -60,33 +60,60 @@ describe('Jobs Studio components', () => {
     return within(pages).getAllByRole('link');
   }
 
-  it('folds Work Search and Network under the header’s Pipeline ▾', () => {
+  it('lights the open workspace and lists its pages, with counts', () => {
     renderTopBar('/jobs/work-search');
-    const tracker = screen.getByRole('link', { name: /^Pipeline/ });
-    expect(tracker.getAttribute('href')).toBe('/jobs/pipeline');
-    expect(within(tracker).getByRole('img', { name: '4 active applications' })).toBeTruthy();
-    // On another Pipeline page the split is lit without claiming that page.
-    expect(tracker.getAttribute('aria-current')).toBeNull();
-    expect(tracker.closest('.jobs-topbar-split')!.className).toContain('is-current');
+    const spaces = screen.getByRole('navigation', { name: 'Jobs' });
+    expect(
+      within(spaces)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('href')]),
+    ).toEqual([
+      ['Home', '/jobs'],
+      ['Discover', '/jobs/market'],
+      ['Pipeline2', '/jobs/pipeline'],
+      ['Apply Kit', '/jobs/apply/ai'],
+      ['Hiring', '/jobs/employer'],
+    ]);
+    const pipeline = within(spaces).getByRole('link', { name: /^Pipeline/ });
+    // The workspace is the current group; only the page link says "page".
+    expect(pipeline.getAttribute('aria-current')).toBe('true');
+    // A closed workspace still signals what wants attention inside it.
+    expect(within(pipeline).getByRole('img', { name: '2 new in Pipeline' })).toBeTruthy();
 
-    const links = menuLinks('Pipeline pages');
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([
-      '/jobs/pipeline',
-      '/jobs/work-search',
-      '/jobs/pipeline/network',
+    const pages = screen.getByRole('navigation', { name: 'Pipeline' });
+    const links = within(pages).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Applications4',
+      'Inbox2',
+      'Interviews',
+      'Work Search',
+      'Network',
     ]);
     expect(
       links
         .filter((link) => link.getAttribute('aria-current') === 'page')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/jobs/work-search']);
+    const applications = within(pages).getByRole('link', { name: /^Applications/ });
+    expect(within(applications).getByRole('img', { name: '4 active applications' })).toBeTruthy();
+    // Every entry wears an icon, so the bar still reads when its labels fold away.
+    for (const link of [...within(spaces).getAllByRole('link'), ...links]) {
+      expect(link.querySelector('svg')).not.toBeNull();
+    }
   });
 
-  it('marks the Pipeline button as the current page on the tracker', () => {
-    renderTopBar('/jobs/pipeline');
-    expect(screen.getByRole('link', { name: /^Pipeline/ }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+  it('follows the route: another workspace swaps the page tabs', () => {
+    renderTopBar('/jobs/market/salaries');
+    expect(screen.queryByRole('navigation', { name: 'Pipeline' })).toBeNull();
+    const pages = screen.getByRole('navigation', { name: 'Discover' });
+    expect(
+      within(pages)
+        .getAllByRole('link')
+        .map((link) => [link.textContent, link.getAttribute('aria-current')]),
+    ).toEqual([
+      ['Trends', null],
+      ['Salaries', 'page'],
+    ]);
   });
 
   it('opens the Writing Kit at the profile, with ▾ for its four pages', () => {
@@ -107,49 +134,16 @@ describe('Jobs Studio components', () => {
     ]);
   });
 
-  it('lists every page in the header in its groups, Pipeline and Writing Kit included', () => {
-    render(
-      <MemoryRouter initialEntries={['/jobs/pipeline/inbox']}>
-        <JobsStudioProvider>
-          <JobsTopBar placement="page" />
-        </JobsStudioProvider>
-      </MemoryRouter>,
-    );
-    const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.textContent),
-    ).toEqual([
-      'Home',
-      'Market',
-      'Pipeline4',
-      'Inbox2',
-      'Interviews',
-      'AI Apply',
-      'Résumés',
-      'Writing Kit',
-    ]);
-    const inbox = within(nav).getByRole('link', { name: /^Inbox/ });
-    expect(inbox.getAttribute('aria-current')).toBe('page');
-    expect(within(inbox).getByRole('img', { name: '2 unread in your inbox' })).toBeTruthy();
-    // Phones keep Home, Pipeline, Inbox and AI Apply; the rest wait in the drawer.
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .filter((link) => link.hasAttribute('data-phone'))
-        .map((link) => link.textContent),
-    ).toEqual(['Home', 'Pipeline4', 'Inbox2', 'AI Apply']);
-    // Every page wears an icon, so the bar still reads when the labels fold away.
-    for (const link of within(nav).getAllByRole('link')) {
-      expect(link.querySelector('svg')).not.toBeNull();
-    }
+  it('names a page without sibling tabs instead of listing tabs', () => {
+    renderTopBar('/jobs/settings');
+    expect(screen.queryByRole('navigation', { name: 'Home' })).toBeNull();
+    expect(document.querySelector('.jobs-topbar-crumb')?.textContent).toBe('Settings');
+  });
 
-    expect(screen.getByRole('link', { name: /^Hiring/ }).getAttribute('href')).toBe(
-      '/jobs/employer',
-    );
-    // Settings, the dock, density and shortcuts share one ⚙ menu beside Jump.
+  it('keeps settings, the dock, density and shortcuts in one ⚙ menu beside Jump', () => {
+    renderTopBar('/jobs/pipeline/inbox');
     expect(screen.getByRole('button', { name: 'Jump to a page or action' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open Jobs navigation' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
     const menu = screen.getByRole('dialog', { name: 'Workspace menu' });
     expect(
@@ -158,60 +152,24 @@ describe('Jobs Studio components', () => {
         .getAttribute('href'),
     ).toBe('/jobs/settings');
     expect(within(menu).getByRole('button', { name: /Keyboard shortcuts/ })).toBeTruthy();
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Open Jobs navigation' })).toBeTruthy();
-    // The tracker's button reads "Pipeline", not its page title.
-    expect(screen.queryByRole('link', { name: /^Applications/ })).toBeNull();
     expect(screen.queryByRole('complementary')).toBeNull();
   });
 
-  it('groups buttons that need login into the Workspace cluster and marks them locked for guests', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <JobsStudioProvider>
-          <JobsTopBar placement="page" />
-        </JobsStudioProvider>
-      </MemoryRouter>,
-    );
-    const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    const workspaceGroup = within(nav).getByRole('group', { name: 'Workspace' });
-    expect(workspaceGroup).toBeTruthy();
-    // Visible Workspace text is removed from the header
-    expect(within(workspaceGroup).queryByText('Workspace')).toBeNull();
-
-    const authLinks = within(nav)
+  it('marks members-only pages locked for a guest', () => {
+    renderTopBar('/jobs/pipeline');
+    const pages = screen.getByRole('navigation', { name: 'Pipeline' });
+    const members = within(pages)
       .getAllByRole('link')
       .filter((link) => link.getAttribute('data-requires-auth') === 'true');
-    expect(authLinks.map((link) => link.textContent)).toEqual([
-      'Inbox2',
-      'Interviews',
-      'AI Apply',
-      'Writing Kit',
-    ]);
-
-    // For a guest, these links have locked styling and mention sign-in in title
-    for (const link of authLinks) {
-      expect(link.className).toContain('jobs-topbar-btn--locked');
+    expect(members.map((link) => link.textContent)).toEqual(['Inbox2', 'Interviews']);
+    for (const link of members) {
+      expect(link.className).toContain('is-locked');
       expect(link.getAttribute('title')).toContain('Sign-in required');
-      expect(link.querySelector('.jobs-topbar-lock-icon')).not.toBeNull();
+      expect(link.querySelector('.jobs-nav-lock')).not.toBeNull();
     }
+    const applications = within(pages).getByRole('link', { name: /^Applications/ });
+    expect(applications.getAttribute('data-requires-auth')).toBeNull();
 
-    // Public links (Home, Market, Résumés) do not require auth
-    expect(
-      within(nav).getByRole('link', { name: /^Home/ }).getAttribute('data-requires-auth'),
-    ).toBeNull();
-    expect(
-      within(nav)
-        .getByRole('link', { name: /^Market/ })
-        .getAttribute('data-requires-auth'),
-    ).toBeNull();
-    expect(
-      within(nav)
-        .getByRole('link', { name: /^Résumés/ })
-        .getAttribute('data-requires-auth'),
-    ).toBeNull();
-
-    // Hiring and Settings also require auth
     const hiring = screen.getByRole('link', { name: /^Hiring/ });
     expect(hiring.getAttribute('data-requires-auth')).toBe('true');
     expect(hiring.getAttribute('title')).toContain('Sign-in required');
@@ -255,7 +213,10 @@ describe('Jobs Studio components', () => {
         .map((link) => link.getAttribute('href')),
     ).toEqual([
       '/jobs',
+      '/jobs/search',
+      '/jobs/companies',
       '/jobs/market',
+      '/jobs/market/salaries',
       '/jobs/pipeline',
       '/jobs/pipeline/inbox',
       '/jobs/pipeline/interviews',
@@ -264,14 +225,21 @@ describe('Jobs Studio components', () => {
       '/jobs/apply/ai',
       '/jobs/resumes',
       '/jobs/apply/profile',
+      '/jobs/employer',
+      // Pins
       '/jobs/search',
       '/jobs/companies',
     ]);
+    expect(
+      within(pages)
+        .getAllByRole('list')
+        .map((list) => list.getAttribute('aria-label'))
+        .filter(Boolean),
+    ).toEqual(['Home', 'Discover', 'Pipeline', 'Apply Kit', 'Pinned']);
     const applications = within(pages).getByRole('link', { name: /^Applications/ });
     expect(within(applications).getByRole('img', { name: '4 active applications' })).toBeTruthy();
-    expect(within(pages).getByRole('link', { name: /^Home/ }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    const [findJobs] = within(pages).getAllByRole('link', { name: /^Find jobs/ });
+    expect(findJobs!.getAttribute('aria-current')).toBe('page');
 
     fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();

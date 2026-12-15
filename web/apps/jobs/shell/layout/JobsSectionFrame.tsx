@@ -3,10 +3,9 @@ import { useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
-import { SectionTabs, type SectionTab } from '@jobs/shell/pipeline/SectionTabs';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
+import { resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
-import { activeNavItem } from './jobsNavItems';
 
 const FRAME_WIDTH = {
   narrow: 'max-w-5xl',
@@ -18,62 +17,45 @@ const FRAME_WIDTH = {
 export type JobsFrameWidth = keyof typeof FRAME_WIDTH;
 
 /**
- * The one compact header row a Jobs page gets, flush under the module nav: the
- * section's icon and title (from `lg` when there are sub-pages), the
- * sub-pages, and the page's actions on the right. The title is always the
- * page's `h1`.
+ * A Jobs page's compact title row, flush under the header: the page's icon
+ * and `h1`, a short status, and its actions. The header carries the page
+ * tabs, so in the Studio a bar holding only its title folds away (studio.css)
+ * while its `h1` stays for screen readers.
  */
 export function JobsSectionBar({
   title,
   icon,
-  tabs,
   meta,
   actions,
   className,
 }: {
   title: string;
-  /** Defaults to the active nav item's icon. */
+  /** Defaults to the open page's icon. */
   icon?: LucideIcon;
-  tabs?: readonly SectionTab[];
-  /** Short status beside the title or tabs (a count, a sync state). */
+  /** Short status beside the title (a count, a sync state). */
   meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
 }) {
   const { pathname } = useLocation();
   const inStudio = useJobsStudioOptional() !== null;
-  const Icon = icon ?? activeNavItem(pathname)?.icon;
-  const hasTabs = !inStudio && Boolean(tabs && tabs.length > 0);
+  const Icon = icon ?? resolveJobsRoute(pathname).icon;
   // A folded bar is a 1px box: the tour's "page bar" step goes to the page's
   // own command row instead (JobsCommandRow carries the same anchor).
   const folds = inStudio && !meta && !actions;
   return (
     <div
       className={cn(
-        'jobs-section-bar flex h-9 shrink-0 items-stretch gap-2 border-b border-edge px-3 sm:gap-3 sm:px-4',
+        'jobs-section-bar flex h-9 shrink-0 items-center gap-2 border-b border-edge px-3 sm:gap-3 sm:px-4',
         className,
       )}
-      // In the Studio the header marks the page and its command row titles it,
-      // so a bar holding nothing but its title folds away (studio.css); the h1 stays.
       data-studio={inStudio ? 'true' : undefined}
       {...(folds ? {} : tourAnchor(TOUR_ANCHORS.jobsSection))}
     >
-      <div className={cn('flex min-w-0 shrink-0 items-center gap-2', hasTabs && 'max-lg:sr-only')}>
-        {Icon ? (
-          <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
-        ) : null}
-        <h1 className="truncate text-[13px] font-semibold tracking-tight text-ink">{title}</h1>
-      </div>
-      {hasTabs ? (
-        <>
-          <span aria-hidden className="hidden h-4 w-px shrink-0 self-center bg-edge lg:block" />
-          <div className="min-w-0 flex-1">
-            <SectionTabs label={title} tabs={tabs ?? []} />
-          </div>
-        </>
-      ) : (
-        <div className="flex-1" />
-      )}
+      <Icon className="h-3.5 w-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
+      <h1 className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-ink">
+        {title}
+      </h1>
       {meta ? (
         <div
           data-section-meta
@@ -129,19 +111,14 @@ export function JobsScrollFrame({
   );
 }
 
-/** A section bar over its scrolling body: the frame of every sectioned Jobs area. */
+/** A title bar over its scrolling body: the frame of every sectioned Jobs area. */
 export function JobsSectionFrame({
-  title,
-  icon,
-  tabs,
-  meta,
-  actions,
   width,
   children,
+  ...bar
 }: {
   title: string;
   icon?: LucideIcon;
-  tabs?: readonly SectionTab[];
   meta?: ReactNode;
   actions?: ReactNode;
   width?: JobsFrameWidth;
@@ -149,13 +126,7 @@ export function JobsSectionFrame({
 }) {
   return (
     <>
-      <JobsSectionBar
-        title={title}
-        {...(icon ? { icon } : {})}
-        {...(tabs ? { tabs } : {})}
-        {...(meta ? { meta } : {})}
-        {...(actions ? { actions } : {})}
-      />
+      <JobsSectionBar {...bar} />
       <JobsScrollFrame {...(width ? { width } : {})}>{children}</JobsScrollFrame>
     </>
   );

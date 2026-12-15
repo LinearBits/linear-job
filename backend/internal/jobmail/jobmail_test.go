@@ -32,7 +32,7 @@ func TestEveryJobsMessageRendersItsSample(t *testing.T) {
 		if !registered[msg.ID] {
 			t.Errorf("%s is not registered with the host catalog", msg.ID)
 		}
-		if !strings.HasPrefix(msg.SourcePath, "linear-job-oss/backend/") {
+		if !strings.HasPrefix(msg.SourcePath, "linear-job/backend/") {
 			t.Errorf("%s: source %q is not a Jobs file", msg.ID, msg.SourcePath)
 		}
 		if _, err := mail.RenderMessageSample(msg.ID); err != nil {
@@ -48,8 +48,8 @@ func TestCatalogCoversJobsMailOwners(t *testing.T) {
 		sources[spec.SourcePath] = true
 	}
 	carriers := map[string]bool{
-		"linear-job-oss/backend/notify/worker.go":            true,
-		"linear-job-oss/backend/internal/jobmail/jobmail.go": true,
+		"linear-job/backend/notify/worker.go":            true,
+		"linear-job/backend/internal/jobmail/jobmail.go": true,
 	}
 	methods := map[string]bool{"SendNotification": true, "SendFrom": true, "SendPlain": true, "SendPlainReplyTo": true, "SendRaw": true, "SendTemplate": true, "SendPasswordReset": true, "SendAccountActivation": true, "SendCompInvitation": true, "SendCompGranted": true, "SendSavedSearchDigest": true, "SendVerificationCode": true, "SendPlatformReport": true}
 	const backend = "../.."
@@ -71,7 +71,7 @@ func TestCatalogCoversJobsMailOwners(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		relative = "linear-job-oss/backend/" + filepath.ToSlash(relative)
+		relative = "linear-job/backend/" + filepath.ToSlash(relative)
 		ast.Inspect(file, func(node ast.Node) bool {
 			call, ok := node.(*ast.CallExpr)
 			if !ok {

@@ -9,12 +9,12 @@ import (
 )
 
 // boardMigration reads one of this phase's migrations from the
-// linear-bits-oss checkout beside this repository.
+// linear-bits checkout beside this repository.
 func boardMigration(t *testing.T, name string) string {
 	t.Helper()
-	body, err := os.ReadFile(filepath.Join("..", "..", "..", "linear-bits-oss", "backend", "db", "migrations", name))
+	body, err := os.ReadFile(filepath.Join("..", "..", "..", "linear-bits", "backend", "db", "migrations", name))
 	if err != nil {
-		t.Skipf("linear-bits-oss checkout not beside this repository (%v)", err)
+		t.Skipf("linear-bits checkout not beside this repository (%v)", err)
 	}
 	return string(body)
 }

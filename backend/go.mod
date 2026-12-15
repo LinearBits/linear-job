@@ -17,4 +17,4 @@ require (
 )
 
 // Local-only shared module resolved from sibling linear-bits checkout.
-replace github.com/LinearBits/linear-bits/shared => ../../linear-bits-oss/backend/shared
+replace github.com/LinearBits/linear-bits/shared => ../../linear-bits/backend/shared

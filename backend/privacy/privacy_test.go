@@ -244,9 +244,9 @@ func TestApplicantProfileScrubClearsTheInboxAndEveryPersonalColumn(t *testing.T)
 // new column cannot slip past erasure. Reads the host's migrations beside
 // this checkout, as the architecture tests do.
 func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
-	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits-oss", "backend", "db", "migrations", "*.sql"))
+	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits", "backend", "db", "migrations", "*.sql"))
 	if len(migrations) == 0 {
-		t.Skip("linear-bits-oss checkout not beside this repository")
+		t.Skip("linear-bits checkout not beside this repository")
 	}
 	create := regexp.MustCompile(`(?is)create table linear_job\.jobtrace_applicant_profile \((.*?)\n\);`)
 	addColumn := regexp.MustCompile(`(?i)alter table (?:only )?linear_job\.jobtrace_applicant_profile\s+add column (?:if not exists )?([a-z_][a-z0-9_]*)`)

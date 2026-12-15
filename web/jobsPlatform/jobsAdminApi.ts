@@ -18,7 +18,7 @@ export { fetchJobsKpis, type JobsKpis };
 
 /**
  * The Jobs operator console's client. Every route here is served by Learn's
- * own API (`../linear-job-oss/backend` via `shared/jobcontract`) and gated on `CanManageJobSources`
+ * own API (`../linear-job/backend` via `shared/jobcontract`) and gated on `CanManageJobSources`
  * (Site Config manage) — reads included — so the module opens on that grant.
  */
 

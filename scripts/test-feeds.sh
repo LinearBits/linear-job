@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")/.."
-source ../linear-bits-oss/scripts/test-postgres.sh
+source ../linear-bits/scripts/test-postgres.sh
 test_postgres_select
 if [[ -z "$test_postgres_bin" ]]; then
   echo 'make test-feeds requires native PostgreSQL 18.' >&2

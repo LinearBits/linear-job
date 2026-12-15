@@ -4,6 +4,10 @@
 
 Standalone sibling suite repository for LinearBits Jobs, Résumés Studio, AI Apply, Writing Kit, Market & Salaries, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits-oss` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay.
 
+## Release and deployment
+
+The [December 15, 2026 source prerelease](https://github.com/LinearBits/linear-job-oss/releases/tag/release/2026-12-15-source) identifies the Jobs code in this private repository. The web app, admin console and API ship with the LinearBits host. To identify the live Jobs version, look up `linear-job-oss` in `.github/workspace-revisions.json` at the deployed host commit. See the [host deployment guide](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md).
+
 ## Repository layout
 
 | Path | Contents |
@@ -93,7 +97,7 @@ of the checkout.
 
 ### Optional work search forms
 
-The public checkout uses generic PDF and CSV exports. Tests for [state-agency forms](ATTRIBUTIONS.md) use optional blank PDFs. To run those assertions, point `WORK_SEARCH_FORMS_DIR` at a local folder containing the 20 blank PDFs named in [templateAssets.ts](web/apps/jobs/shell/hub/workSearch/forms/templateAssets.ts). A missing file in that folder fails the tests. This variable only affects tests. Keep templates outside the checkout and never use completed forms.
+This checkout uses generic PDF and CSV exports by default. Tests for [state-agency forms](ATTRIBUTIONS.md) use optional blank PDFs. To run those assertions, point `WORK_SEARCH_FORMS_DIR` at a local folder containing the 20 blank PDFs named in [templateAssets.ts](web/apps/jobs/shell/hub/workSearch/forms/templateAssets.ts). A missing file in that folder fails the tests. This variable only affects tests. Keep templates outside the checkout and never use completed forms.
 
 ```bash
 WORK_SEARCH_FORMS_DIR=/absolute/path/to/blank-forms npm --prefix ../linear-bits-oss/web run test:jobs

@@ -1,4 +1,4 @@
-import { Keyboard, PanelRight, Search, Settings, Settings2, SlidersHorizontal } from 'lucide-react';
+import { Command, Keyboard, PanelRight, Settings, Settings2, SlidersHorizontal } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
@@ -58,7 +58,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         aria-haspopup="dialog"
         className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
       >
-        <Search className="jobs-nav-icon" aria-hidden />
+        <Command className="jobs-nav-icon" aria-hidden />
         <kbd className="jobs-kbd" aria-hidden>
           {JOBS_PALETTE_KEY_LABEL}
         </kbd>

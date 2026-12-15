@@ -1,6 +1,7 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { PanelsTopLeft } from 'lucide-react';
+import { ChevronDown, Ellipsis, PanelsTopLeft } from 'lucide-react';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
@@ -28,6 +29,50 @@ import {
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { JobsHeaderTools } from './JobsHeaderTools';
 import { useJobsStudio } from './JobsStudioContext';
+
+function HeaderTools({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
+  const narrow = useMediaQuery('(max-width: 559px)');
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const { pathname } = useLocation();
+  const compact = narrow && signedIn;
+
+  useEffect(() => {
+    const menu = disclosure.current;
+    if (!menu) return;
+    menu.open = false;
+    const closeOutside = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && !menu.contains(target) && !target.closest('[role="dialog"]')) {
+        menu.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('focusin', closeOutside);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('focusin', closeOutside);
+    };
+  }, [compact, pathname]);
+
+  const tools = <div className="jobs-topbar-tools">{children}</div>;
+  if (!compact) return tools;
+  return (
+    <details
+      ref={disclosure}
+      className="jobs-topbar-overflow"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector('summary')?.focus();
+      }}
+    >
+      <summary className="jobs-topbar-btn jobs-topbar-btn--icon" aria-label="Jobs tools">
+        <Ellipsis className="jobs-nav-icon" aria-hidden />
+      </summary>
+      {tools}
+    </details>
+  );
+}
 
 const DRAWER_TRIGGER = 'button[aria-controls="jobs-navigation"]';
 const NAVIGATION = `${DRAWER_TRIGGER}, #jobs-navigation, .jobs-topbar-nav`;
@@ -235,7 +280,8 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
   const toolsMode = useJobsRailToolsMode(placement, signedIn);
   useNavigationFocusHandoff(NAVIGATION, toolsMode ? TOOLS_FOCUS : FULL_FOCUS);
 
-  const routeWorkspace = resolveJobsRoute(pathname).workspace;
+  const { workspace: routeWorkspace, page, leaf, icon: PageIcon } = resolveJobsRoute(pathname);
+  const pageLabel = leaf?.label ?? page?.label ?? 'Jobs';
   const current = workspaces.find((workspace) => workspace.id === routeWorkspace?.id) ?? null;
 
   // The ≡ drawer has no opener beside the rail; one left open at phone width shuts.
@@ -261,10 +307,13 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               aria-expanded={mobileNavOpen}
               aria-haspopup="dialog"
               aria-controls="jobs-navigation"
-              title="All Jobs pages"
-              className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-btn--drawer"
+              title={`${pageLabel} · All Jobs pages`}
+              className="jobs-topbar-btn jobs-topbar-btn--drawer"
             >
-              <PanelsTopLeft className="jobs-nav-icon" aria-hidden />
+              <PanelsTopLeft className="jobs-nav-icon jobs-topbar-drawer-icon" aria-hidden />
+              <PageIcon className="jobs-nav-icon jobs-topbar-page-icon" aria-hidden />
+              <span className="jobs-nav-label">{pageLabel}</span>
+              <ChevronDown className="size-3.5 shrink-0" aria-hidden />
             </button>
             <WorkspaceSwitcher
               workspaces={workspaces}
@@ -280,14 +329,14 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
 
         <span className="jobs-topbar-spacer" />
 
-        <div className="jobs-topbar-tools">
+        <HeaderTools signedIn={signedIn}>
           {signedIn && !accessDenied ? (
             <span className="jobs-topbar-role">
               <RoleSwitcher quiet />
             </span>
           ) : null}
           <JobsHeaderTools signedIn={signedIn} />
-        </div>
+        </HeaderTools>
       </div>
     </div>
   );

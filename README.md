@@ -67,6 +67,12 @@ For a Jobs-only frontend, run `make -C ../linear-bits-oss LINEARBITS_PROFILE=oss
 
 `linear-bits-oss/web` automatically resolves `@jobs/*` to `../../linear-job-oss/web/apps/jobs/*`, `@jobs-platform/*` to `../../linear-job-oss/web/jobsPlatform/*`, and loads `../../linear-job-oss/web/modules/career/career-jobs/module.ts` when this sibling repository is present. When absent, `linear-bits-oss/web` falls back to `src/lib/jobsPlatform/unavailableJobs/`. Production builds enforce presence via `LINEARBITS_REQUIRE_JOBS_SOURCE=1`.
 
+## Location services
+
+To show a place name for **Near me**, set `JOBS_BIGDATACLOUD_API_KEY` in the Go server’s environment using a key authorized for BigDataCloud’s [server API](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api). Leave it unset to keep the coordinates-only radius search without sending device coordinates to BigDataCloud. Keep provider keys out of the frontend and source control.
+
+Job coordinates and place suggestions use a separate forward geocoder. The default Open-Meteo endpoint permits noncommercial use only. For a commercial deployment, set `JOBS_GEOCODER_URL` and `JOBS_GEOCODER_API_KEY` for an authorized service or set `JOBS_GEOCODER=off` to disable forward lookups. See [location service terms](ATTRIBUTIONS.md#location-services).
+
 ## Verification
 
 ```bash

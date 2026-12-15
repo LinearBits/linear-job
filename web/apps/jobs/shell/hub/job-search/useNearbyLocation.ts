@@ -61,8 +61,7 @@ export function useNearbyLocation(): UseNearbyLocationResult {
       if (version !== requestVersion.current) return null;
       const latitude = position.coords.latitude;
       const longitude = position.coords.longitude;
-      // GPS is enough for radius search — don't fail the whole action if the
-      // free reverse-geocode endpoint is blocked or unreachable.
+      // GPS is enough for radius search when reverse geocoding is unavailable.
       let resolved: NearbyPlace;
       try {
         resolved = await reverseGeocode(latitude, longitude);

@@ -9,3 +9,9 @@ Job Companion can fill blank state-agency PDF work-search forms. Those templates
 ## Dependencies
 
 npm and Go dependencies keep the licenses recorded in their package metadata and shipped with their sources.
+
+## Location services
+
+The default [forward geocoder](backend/jobs/ingest/geocoder_config.go) uses [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) location data based on [GeoNames](https://www.geonames.org/). Jobs selects matching places and reformats results for location search. Open-Meteo supplies data under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Preserve attribution and identify changes when reusing the data. The [free API terms](https://open-meteo.com/en/terms) limit service access to noncommercial use.
+
+When configured, the [reverse geocoder](backend/jobs/geo_handler.go) resolves coordinates through BigDataCloud’s [server API](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api). Use an account authorized for that service. BigDataCloud’s [free client endpoint](https://www.bigdatacloud.com/docs/free-api/free-reverse-geocode-to-city-api) prohibits proxying. See [location settings](README.md#location-services) for credentials and the coordinates-only fallback.

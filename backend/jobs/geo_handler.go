@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,7 +19,7 @@ import (
 )
 
 const (
-	bigDataCloudReverseURL = "https://api.bigdatacloud.net/data/reverse-geocode-client"
+	bigDataCloudReverseURL = "https://api-bdc.net/data/reverse-geocode"
 	geoHTTPTimeout         = 8 * time.Second
 	geoMinInterval         = 100 * time.Millisecond
 	// geoThrottleBudget caps how long a request may wait for the shared
@@ -29,9 +30,15 @@ const (
 )
 
 var (
-	geoHTTPClient = &http.Client{Timeout: geoHTTPTimeout}
-	geoMu         sync.Mutex
-	geoLastCall   time.Time
+	geoHTTPClient        = &http.Client{Timeout: geoHTTPTimeout}
+	geoReverseHTTPClient = &http.Client{
+		Timeout: geoHTTPTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	geoMu       sync.Mutex
+	geoLastCall time.Time
 	// geoFetchURL is overridable in tests.
 	geoFetchURL = bigDataCloudReverseURL
 )
@@ -93,7 +100,7 @@ func placeFromBigDataCloud(payload bigDataCloudPayload) GeoPlace {
 	}
 }
 
-func fetchBigDataCloud(ctx context.Context, params url.Values) (GeoPlace, error) {
+func fetchBigDataCloud(ctx context.Context, params url.Values, key string) (GeoPlace, error) {
 	params.Set("localityLanguage", "en")
 	reqURL := geoFetchURL + "?" + params.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
@@ -101,11 +108,12 @@ func fetchBigDataCloud(ctx context.Context, params url.Values) (GeoPlace, error)
 		return GeoPlace{}, err
 	}
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("X-BDC-Key", key)
 	req.Header.Set("User-Agent", "linear-pad-geo/1.0")
 
-	res, err := geoHTTPClient.Do(req)
+	res, err := geoReverseHTTPClient.Do(req)
 	if err != nil {
-		return GeoPlace{}, err
+		return GeoPlace{}, fmt.Errorf("bigdatacloud request failed")
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, geoMaxBodyBytes))
@@ -129,6 +137,7 @@ func fetchBigDataCloud(ctx context.Context, params url.Values) (GeoPlace, error)
 // handleGeoReverse reverse-geocodes GPS coordinates via BigDataCloud.
 // Public (no auth) — used by Near me.
 func (h *Handler) handleGeoReverse(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
 	q := r.URL.Query()
 	latRaw := strings.TrimSpace(q.Get("latitude"))
 	lngRaw := strings.TrimSpace(q.Get("longitude"))
@@ -142,6 +151,11 @@ func (h *Handler) handleGeoReverse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	key := strings.TrimSpace(os.Getenv("JOBS_BIGDATACLOUD_API_KEY"))
+	if key == "" {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "reverse geocoding is not configured")
+		return
+	}
 	if !throttleGeo(r.Context()) {
 		if r.Context().Err() != nil {
 			return
@@ -152,11 +166,10 @@ func (h *Handler) handleGeoReverse(w http.ResponseWriter, r *http.Request) {
 	params := url.Values{}
 	params.Set("latitude", strconv.FormatFloat(lat, 'f', -1, 64))
 	params.Set("longitude", strconv.FormatFloat(lng, 'f', -1, 64))
-	place, err := fetchBigDataCloud(r.Context(), params)
+	place, err := fetchBigDataCloud(r.Context(), params, key)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusBadGateway, "geo lookup failed")
 		return
 	}
-	w.Header().Set("Cache-Control", "public, max-age=86400")
 	httputil.WriteJSON(w, http.StatusOK, place)
 }

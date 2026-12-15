@@ -71,7 +71,8 @@ describe('Jobs Studio components', () => {
       ['Home', '/jobs'],
       ['Discover', '/jobs/market'],
       ['Pipeline2', '/jobs/pipeline'],
-      ['Apply Kit', '/jobs/apply/ai'],
+      // A guest lands on Résumés, the first Apply Kit page open without signing in.
+      ['Apply Kit', '/jobs/resumes'],
       ['Hiring', '/jobs/employer'],
     ]);
     const pipeline = within(spaces).getByRole('link', { name: /^Pipeline/ });
@@ -138,6 +139,14 @@ describe('Jobs Studio components', () => {
     renderTopBar('/jobs/settings');
     expect(screen.queryByRole('navigation', { name: 'Home' })).toBeNull();
     expect(document.querySelector('.jobs-topbar-crumb')?.textContent).toBe('Settings');
+  });
+
+  it('lights no workspace on a page outside the nav', () => {
+    renderTopBar('/jobs/resume-parser');
+    const spaces = screen.getByRole('navigation', { name: 'Jobs' });
+    expect(within(spaces).queryAllByRole('link', { current: 'true' })).toHaveLength(0);
+    expect(screen.queryByRole('navigation', { name: 'Home' })).toBeNull();
+    expect(document.querySelector('.jobs-topbar-crumb')).toBeNull();
   });
 
   it('keeps settings, the dock, density and shortcuts in one ⚙ menu beside Jump', () => {
@@ -224,7 +233,11 @@ describe('Jobs Studio components', () => {
       '/jobs/pipeline/network',
       '/jobs/apply/ai',
       '/jobs/resumes',
+      // The Writing Kit's pages, which the header folds under its ▾.
       '/jobs/apply/profile',
+      '/jobs/apply/cover-letters',
+      '/jobs/apply/templates',
+      '/jobs/apply/kits',
       '/jobs/employer',
       // Pins
       '/jobs/search',

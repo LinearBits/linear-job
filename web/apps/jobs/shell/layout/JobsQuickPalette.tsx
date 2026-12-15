@@ -27,7 +27,7 @@ import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { useFeatureFlagReader } from '@/platform/config/useSiteConfigFeatures';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { inboxPath, JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
-import { jobsModuleForPath } from '@jobs/lib/jobsModules';
+import { jobsModuleForPath, type JobsModuleFlag } from '@jobs/lib/jobsModules';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JOBS_DESTINATIONS } from '@jobs/shell/nav/jobsNav';
@@ -45,6 +45,8 @@ interface PaletteEntry {
   keywords: string;
   /** The in-module page it opens: hides the entry while that page's module is off. */
   path?: string;
+  /** A module that hides the entry while it is off, where `path` alone does not say. */
+  flag?: JobsModuleFlag;
   run: () => void;
 }
 
@@ -161,9 +163,10 @@ export function JobsQuickPalette({
       keywords: string,
     ): PaletteEntry => ({ id, label, group: 'Page', icon, keywords, path: to, run: () => go(to) });
     return [
-      ...JOBS_DESTINATIONS.map((place) =>
-        page(`page-${place.id}`, place.label, place.icon, place.to, place.keywords),
-      ),
+      ...JOBS_DESTINATIONS.map((place) => ({
+        ...page(`page-${place.id}`, place.label, place.icon, place.to, place.keywords),
+        ...(place.flag ? { flag: place.flag } : {}),
+      })),
       ...PAGE_VIEWS.map((view) => page(view.id, view.label, view.icon, view.to, view.keywords)),
       ...(studio
         ? studio.prefs.pins.map((pin): PaletteEntry => ({
@@ -327,8 +330,8 @@ export function JobsQuickPalette({
   // Pages first, then actions: the order the list is drawn and arrowed in.
   const filtered = useMemo(() => {
     const shown = entries.filter((entry) => {
-      const owner = entry.path ? jobsModuleForPath(entry.path) : null;
-      return (!owner || readFlag(owner)) && matchesQuery(entry, query);
+      const owners = [entry.flag, entry.path ? jobsModuleForPath(entry.path) : null];
+      return owners.every((owner) => !owner || readFlag(owner)) && matchesQuery(entry, query);
     });
     return [
       ...shown.filter((entry) => entry.group === 'Page'),

@@ -1,9 +1,10 @@
-import { useEffect, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ChevronDown, Menu } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { MenuItem, MenuLabel } from '@jobs/shell/hub/shared/JobsCondense';
@@ -72,18 +73,12 @@ function WorkspaceSwitcher({
   badgeFor: (page: JobsNavPage) => NavBadge | null;
   signedIn: boolean;
 }) {
-  const accessDenied = useJobsAccessDenied();
   return (
-    <nav
-      aria-label="Jobs"
-      className="jobs-topbar-nav jobs-topbar-spaces"
-      onKeyDown={walkNavLinks}
-      {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}
-    >
+    <nav aria-label="Jobs" className="jobs-topbar-nav jobs-topbar-spaces" onKeyDown={walkNavLinks}>
       {workspaces.map((workspace) => (
         <JobsNavLink
           key={workspace.id}
-          to={workspaceHref(workspace)}
+          to={workspaceHref(workspace, signedIn)}
           icon={workspace.icon}
           label={workspace.label}
           active={workspace.id === current?.id}
@@ -170,8 +165,12 @@ function WorkspacePages({
   badgeFor: (page: JobsNavPage) => NavBadge | null;
 }) {
   const { pathname } = useLocation();
+  const navRef = useRef<HTMLElement>(null);
+  // A phone's tab row scrolls: keep the open tab in view.
+  useScrollRow(navRef, { selector: '[aria-current="page"]', key: pathname });
   if (!workspace || workspace.pages.length < 2) {
     const { page, icon: Icon } = resolveJobsRoute(pathname);
+    if (!page) return null;
     return (
       <span className="jobs-topbar-crumb" aria-hidden>
         <Icon className="jobs-nav-icon" />
@@ -181,6 +180,7 @@ function WorkspacePages({
   }
   return (
     <nav
+      ref={navRef}
       aria-label={workspace.label}
       className="jobs-topbar-nav jobs-topbar-pages"
       onKeyDown={walkNavLinks}
@@ -240,10 +240,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
       className={cn('jobs-topbar', placement === 'header' && 'jobs-topbar--header')}
       data-mode={toolsMode ? 'tools' : 'full'}
     >
-      <div
-        className="jobs-topbar-row"
-        {...(toolsMode && !accessDenied ? tourAnchor(TOUR_ANCHORS.jobsNav) : {})}
-      >
+      <div className="jobs-topbar-row" {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}>
         {toolsMode ? null : (
           <>
             <button

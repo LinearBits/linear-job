@@ -194,7 +194,8 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
   function expectFull(container: HTMLElement) {
     expect(container.querySelector('.jobs-topbar')!.getAttribute('data-mode')).toBe('full');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    expect(nav.getAttribute('data-tour')).toBe('jobs.nav');
+    // The tour points at the row, which stays visible on phones where the switcher folds away.
+    expect(container.querySelector('[data-tour="jobs.nav"]')?.className).toContain('jobs-topbar-row');
     expect(
       within(nav)
         .getAllByRole('link')

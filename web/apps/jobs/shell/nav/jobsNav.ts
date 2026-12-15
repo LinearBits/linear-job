@@ -342,6 +342,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
   {
     id: 'extension-privacy',
     label: 'Extension privacy policy',
+    flag: 'jobs_extension',
     subtitle: 'What the Job Companion reads and stores',
     keywords: 'companion chrome data',
     to: JOBS_PATHS.extensionPrivacy,
@@ -350,6 +351,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
   {
     id: 'extension-support',
     label: 'Extension support',
+    flag: 'jobs_extension',
     subtitle: 'Install, pair and troubleshoot the Job Companion',
     keywords: 'help install pair troubleshoot companion chrome',
     to: JOBS_PATHS.extensionSupport,
@@ -381,9 +383,10 @@ export function shortLabel(entry: JobsNavLeaf): string {
   return entry.short ?? entry.label;
 }
 
-/** The workspace's landing address: its first page. */
-export function workspaceHref(workspace: JobsWorkspace): string {
-  return workspace.pages[0]?.to ?? JOBS_PATHS.home;
+/** The workspace's landing address: its first page a guest can open, for a guest. */
+export function workspaceHref(workspace: JobsWorkspace, signedIn: boolean): string {
+  const open = signedIn ? undefined : workspace.pages.find((page) => !page.requiresAuth);
+  return (open ?? workspace.pages[0])?.to ?? JOBS_PATHS.home;
 }
 
 /** Workspaces with switched-off modules' pages removed, and any left empty dropped. */
@@ -397,9 +400,10 @@ export function visibleWorkspaces(
 }
 
 export interface JobsRoute {
-  /** Null on utility pages (Settings, Get started, help). */
+  /** Null on utility pages (Settings, Get started, help) and pages outside the nav. */
   workspace: JobsWorkspace | null;
-  page: JobsNavPage;
+  /** Null on pages outside the nav (the Résumé Parser, a missing page). */
+  page: JobsNavPage | null;
   /** The open child (Cover letters) or sub-route (Scheduler), when one is. */
   leaf: JobsNavLeaf | JobsNavSubroute | null;
   /** The icon of what is open: the leaf's, else the page's. */
@@ -407,7 +411,7 @@ export interface JobsRoute {
   hue: JobsHue;
 }
 
-/** Where `pathname` sits in the nav. Unknown Jobs paths resolve to Home. */
+/** Where `pathname` sits in the nav; nothing is lit on a page outside it. */
 export function resolveJobsRoute(pathname: string): JobsRoute {
   for (const workspace of JOBS_WORKSPACES) {
     for (const page of workspace.pages) {
@@ -423,19 +427,18 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
   if (utility) {
     return { workspace: null, page: utility, leaf: null, icon: utility.icon, hue: 'teal' };
   }
-  const home = JOBS_WORKSPACES[0]!;
-  const page = home.pages[0]!;
-  return { workspace: home, page, leaf: null, icon: page.icon, hue: home.hue };
+  return { workspace: null, page: null, leaf: null, icon: House, hue: 'teal' };
 }
 
 /**
  * The browser tab's title: the open page (or child), its workspace, then
  * "Jobs" — "Inbox · Pipeline · Jobs". Home's views, single-page workspaces and
- * utility pages skip the middle step; Home's own view is just "Jobs".
+ * utility pages skip the middle step; Home's own view and pages outside the
+ * nav are just "Jobs".
  */
 export function jobsPageTitle(pathname: string): string {
   const { workspace, page, leaf } = resolveJobsRoute(pathname);
-  if (workspace?.id === 'home' && page.end) return 'Jobs';
+  if (!page || (workspace?.id === 'home' && page.end)) return 'Jobs';
   const named = leaf && leaf !== page.children?.[0] ? leaf : page;
   const group =
     workspace && workspace.id !== 'home' && workspace.pages.length > 1 ? workspace.label : null;
@@ -444,6 +447,8 @@ export function jobsPageTitle(pathname: string): string {
 
 export interface JobsDestination {
   id: string;
+  /** The module whose switch hides it. */
+  flag?: JobsModuleFlag;
   /** "Pipeline · Inbox", "Writing Kit · Templates", "Settings". */
   label: string;
   icon: LucideIcon;
@@ -464,14 +469,17 @@ export const JOBS_DESTINATIONS: readonly JobsDestination[] = [
       if (page.children) {
         return page.children.map((child) => ({
           id: `${page.id}:${child.id}`,
+          ...(page.flag ? { flag: page.flag } : {}),
           label: `${page.label} · ${child.label}`,
           icon: child.icon,
           to: child.to,
           keywords: words(child.label, child.keywords),
         }));
       }
+      const flag = page.flag ? { flag: page.flag } : {};
       const own: JobsDestination = {
         id: page.id,
+        ...flag,
         label: workspace.pages.length > 1 ? `${workspace.label} · ${page.label}` : page.label,
         icon: page.icon,
         to: page.to,
@@ -479,6 +487,7 @@ export const JOBS_DESTINATIONS: readonly JobsDestination[] = [
       };
       const subs = (page.subroutes ?? []).map((sub) => ({
         id: `${page.id}:${sub.label.toLowerCase().replace(/\s+/g, '-')}`,
+        ...flag,
         label: `${page.label} · ${sub.label}`,
         icon: sub.icon,
         to: sub.path,
@@ -489,6 +498,7 @@ export const JOBS_DESTINATIONS: readonly JobsDestination[] = [
   ),
   ...JOBS_UTILITY_PAGES.map((page) => ({
     id: page.id,
+    ...(page.flag ? { flag: page.flag } : {}),
     label: page.label,
     icon: page.icon,
     to: page.to,

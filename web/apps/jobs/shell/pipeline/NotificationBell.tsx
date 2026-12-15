@@ -197,7 +197,7 @@ export function NotificationBell() {
   const elsewhere = groups ? Math.max(0, unread - groups.reduce((sum, g) => sum + g.unread, 0)) : 0;
 
   return (
-    <div ref={rootRef} className="relative inline-flex shrink-0" data-phone-keep="">
+    <div ref={rootRef} className="relative inline-flex shrink-0">
       <button
         ref={triggerRef}
         type="button"

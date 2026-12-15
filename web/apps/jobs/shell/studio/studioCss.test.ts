@@ -78,4 +78,15 @@ describe('studio phone overrides', () => {
     expect(sizeOf(iconButton, 'width', /^$/)).toBe('2.25rem');
     expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('2.75rem');
   });
+
+  it('lets a phone’s tab row scroll and keeps the open Writing Kit ▾', () => {
+    const phone = /max-width: 639px/;
+    expect(sizeOf('.jobs-app .jobs-topbar-pages', 'overflow-x', phone)).toBe('auto');
+    expect(sizeOf('.jobs-app .jobs-topbar-pages', 'min-width', phone)).toBe('0');
+    const hidden = all
+      .filter((rule) => phone.test(rule.at) && rule.props.get('display') === 'none')
+      .map((rule) => rule.selector);
+    expect(hidden).toContain('.jobs-app .jobs-topbar-split:not(.is-current) .jobs-topbar-split__more');
+    expect(hidden).not.toContain('.jobs-app .jobs-topbar-split__more');
+  });
 });

@@ -481,9 +481,17 @@
 
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-spaces,
   .jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-sep,
-  .jobs-app .jobs-topbar-split__more,
+  .jobs-app .jobs-topbar-split:not(.is-current) .jobs-topbar-split__more,
   .jobs-app .jobs-topbar-role {
     display: none;
+  }
+
+  /* Many pages: the tab row scrolls between ≡ and the tools instead of pushing them off. */
+  .jobs-app .jobs-topbar-pages {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .jobs-app .jobs-topbar-row {

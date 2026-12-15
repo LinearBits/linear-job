@@ -6,6 +6,7 @@ import {
   jobsPageTitle,
   resolveJobsRoute,
   visibleWorkspaces,
+  workspaceHref,
 } from './jobsNav';
 
 const pages = JOBS_WORKSPACES.flatMap((workspace) => workspace.pages);
@@ -92,7 +93,13 @@ describe('resolveJobsRoute', () => {
   it('names utility pages instead of falling back to Home', () => {
     const route = resolveJobsRoute('/jobs/legal/browser-extension-privacy');
     expect([route.workspace, route.page.label]).toEqual([null, 'Extension privacy policy']);
-    expect(resolveJobsRoute('/jobs/nowhere').page.id).toBe('home');
+  });
+
+  it('lights nothing on a page outside the nav', () => {
+    for (const path of ['/jobs/nowhere', '/jobs/resume-parser/templates']) {
+      expect(resolveJobsRoute(path)).toMatchObject({ workspace: null, page: null, hue: 'teal' });
+      expect(jobsPageTitle(path)).toBe('Jobs');
+    }
   });
 });
 
@@ -147,5 +154,24 @@ describe('JOBS_DESTINATIONS', () => {
     const workSearch = JOBS_DESTINATIONS.find((place) => place.to === '/jobs/work-search')!;
     expect(workSearch.keywords).toContain('pipeline');
     expect(workSearch.keywords).toContain('unemployment');
+  });
+});
+
+describe('workspaceHref', () => {
+  it('lands a guest on the first page they can open, a member on the first page', () => {
+    const apply = JOBS_WORKSPACES.find((workspace) => workspace.id === 'apply')!;
+    expect(workspaceHref(apply, true)).toBe('/jobs/apply/ai');
+    expect(workspaceHref(apply, false)).toBe('/jobs/resumes');
+    const hiring = JOBS_WORKSPACES.find((workspace) => workspace.id === 'employer')!;
+    expect(workspaceHref(hiring, false)).toBe('/jobs/employer');
+  });
+});
+
+describe('destination flags', () => {
+  it('ties the extension help pages to the Companion module', () => {
+    const help = JOBS_DESTINATIONS.filter((place) => place.to.includes('browser-extension'));
+    expect(help.map((place) => place.flag)).toEqual(['jobs_extension', 'jobs_extension']);
+    const letters = JOBS_DESTINATIONS.find((place) => place.to === '/jobs/apply/cover-letters')!;
+    expect(letters.flag).toBe('jobs_writing_kit');
   });
 });

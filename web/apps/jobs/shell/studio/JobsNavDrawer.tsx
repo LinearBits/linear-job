@@ -1,11 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { parsePath, useLocation } from 'react-router-dom';
-import { Keyboard, Pin, Search, Settings, X, type LucideIcon } from 'lucide-react';
+import { Keyboard, Pin, Search, X, type LucideIcon } from 'lucide-react';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
-import { isNavActive } from '@jobs/shell/nav/jobsNav';
+import { isNavActive, JOBS_UTILITY_PAGES } from '@jobs/shell/nav/jobsNav';
 import { JobsNavLink, NavCount } from '@jobs/shell/nav/JobsNavLink';
 import {
   useJobsSignedIn,
@@ -16,6 +15,8 @@ import {
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { useJobsStudio } from './JobsStudioContext';
 import { pinIcon } from './pinIcon';
+
+const SETTINGS = JOBS_UTILITY_PAGES.find((page) => page.id === 'settings')!;
 
 function samePinnedAddress(address: string, pin: string): boolean {
   const current = parsePath(address);
@@ -208,21 +209,24 @@ export function JobsNavDrawer() {
                     hue={workspace.hue}
                     aside={badge ? <NavCount badge={badge} /> : null}
                   >
-                    {workspace.pages.map((page) => (
-                      <li key={page.id}>
-                        <JobsNavLink
-                          to={page.to}
-                          icon={page.icon}
-                          label={page.label}
-                          active={isNavActive(page, pathname)}
-                          badge={badgeFor(page)}
-                          requiresAuth={page.requiresAuth}
-                          signedIn={signedIn}
-                          className="jobs-tree-leaf"
-                          onNavigate={close}
-                        />
-                      </li>
-                    ))}
+                    {/* A page with children (the Writing Kit) lists them in its place. */}
+                    {workspace.pages.flatMap((page) =>
+                      (page.children ?? [page]).map((entry) => (
+                        <li key={entry.id}>
+                          <JobsNavLink
+                            to={entry.to}
+                            icon={entry.icon}
+                            label={entry.label}
+                            active={isNavActive(entry, pathname)}
+                            badge={entry === page ? badgeFor(page) : null}
+                            requiresAuth={page.requiresAuth}
+                            signedIn={signedIn}
+                            className="jobs-tree-leaf"
+                            onNavigate={close}
+                          />
+                        </li>
+                      )),
+                    )}
                   </Branch>
                 );
               })}
@@ -256,10 +260,10 @@ export function JobsNavDrawer() {
               onClick={closeThen(requestOpenPalette)}
             />
             <JobsNavLink
-              to={JOBS_PATHS.settings}
-              icon={Settings}
-              label="Settings"
-              active={pathname === JOBS_PATHS.settings}
+              to={SETTINGS.to}
+              icon={SETTINGS.icon}
+              label={SETTINGS.label}
+              active={isNavActive(SETTINGS, pathname)}
               className="jobs-tree-row"
               onNavigate={close}
             />

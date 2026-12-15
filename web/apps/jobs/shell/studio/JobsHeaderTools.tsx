@@ -62,7 +62,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
       </button>
 
       {signedIn ? (
-        <span className="jobs-topbar-credits" data-phone-keep="">
+        <span className="jobs-topbar-credits">
           <CreditsWidget />
         </span>
       ) : null}
@@ -72,7 +72,6 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
       <span
         className="jobs-topbar-menu relative inline-flex shrink-0"
         data-hue={companion.hue}
-        data-phone-keep=""
         // The trigger is a bare gear: the tooltip says what is behind it.
         title={companionAlert ? `Settings and layout · ${companion.label}` : 'Settings and layout'}
         {...tourAnchor(TOUR_ANCHORS.jobsPrefs)}

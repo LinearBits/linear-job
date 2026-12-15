@@ -449,7 +449,6 @@
   color: var(--text);
 }
 
-/* Wide bars: every workspace wears its name, and Jump shows its shortcut. */
 @container jobs-topbar (min-width: 52rem) {
   .jobs-app .jobs-topbar-space:not(.is-active) .jobs-nav-label {
     position: static;
@@ -458,6 +457,9 @@
     clip-path: none;
   }
 
+}
+
+@container jobs-topbar (min-width: 58rem) {
   .jobs-app .jobs-topbar-jump {
     width: auto;
     padding-inline: 0.5rem;

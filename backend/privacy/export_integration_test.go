@@ -68,7 +68,7 @@ func TestRetentionOnlyTrimsFinishedRecords(t *testing.T) {
 		name, columns string
 		days          int
 	}{
-		{"notification_email_outbox", "delivered_at dead_lettered_at suppressed_at", 90},
+		{"jobs_notification_email_outbox", "delivered_at dead_lettered_at suppressed_at", 90},
 		{"email_forward_outbox", "delivered_at", 90},
 		{"resend_webhook_events", "processed_at", 30},
 		{"extension_tokens", "expires_at revoked_at", 30},

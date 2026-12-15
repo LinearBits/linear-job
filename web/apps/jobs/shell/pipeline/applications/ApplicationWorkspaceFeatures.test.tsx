@@ -1,0 +1,169 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApplicationDetailFeatures } from './ApplicationWorkspaceFeatures';
+
+const api = vi.hoisted(() => ({
+  addApplicationReminder: vi.fn(),
+  addApplicationTimelineEvent: vi.fn(),
+  completeApplicationReminder: vi.fn(),
+  createInterviewPrepNote: vi.fn(),
+  deleteInterviewPrepNote: vi.fn(),
+  updateInterviewPrepNote: vi.fn(),
+  getAnalyticsFunnel: vi.fn(),
+  getPipelineNudges: vi.fn(),
+  listApplicationReminders: vi.fn(),
+  listApplicationTimeline: vi.fn(),
+  listInterviewPrepNotes: vi.fn(),
+}));
+
+vi.mock('@jobs/shell/jobs/data/featuresApi', () => api);
+
+describe('ApplicationDetailFeatures', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    api.listApplicationTimeline.mockResolvedValue([
+      {
+        id: 'e1',
+        applicationId: 'a1',
+        kind: 'stage_change',
+        fromStatus: 'applied',
+        toStatus: 'interviewing',
+        note: '',
+        createdAt: '2026-11-01T00:00:00Z',
+      },
+    ]);
+    api.listApplicationReminders.mockResolvedValue([
+      {
+        id: 'r1',
+        applicationId: 'a1',
+        kind: 'reminder',
+        note: 'Ping the recruiter',
+        dueAt: '2020-01-02T12:00:00Z',
+        createdAt: '2020-01-01T00:00:00Z',
+      },
+    ]);
+    api.listInterviewPrepNotes.mockResolvedValue([
+      {
+        id: 'p1',
+        applicationId: 'a1',
+        roundName: 'Loop',
+        roundType: 'system_design',
+        interviewers: '',
+        questionsAsked: '',
+        notes: 'Bring the cache design',
+        outcome: 'upcoming',
+      },
+    ]);
+    api.addApplicationTimelineEvent.mockResolvedValue({ ok: true });
+    api.deleteInterviewPrepNote.mockResolvedValue({ ok: false, error: 'Server error' });
+  });
+  afterEach(() => cleanup());
+
+  it('names round types and outcomes, and flags an overdue reminder', async () => {
+    render(
+      <ApplicationDetailFeatures applicationId="a1" status="interviewing" signedIn canWrite />,
+    );
+    expect(await screen.findByText(/Loop \(System design\) · Upcoming/)).toBeTruthy();
+    expect(screen.getByText(/Overdue · was due/)).toBeTruthy();
+    // Stage history lives in the sheet's one Timeline, not a second list here.
+    expect(screen.queryByText(/Stage history/)).toBeNull();
+    expect(api.listApplicationTimeline).not.toHaveBeenCalled();
+  });
+
+  it('keeps the round form behind a button until the role is interviewing', async () => {
+    api.listInterviewPrepNotes.mockResolvedValue([]);
+    const view = render(
+      <ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />,
+    );
+    expect(await screen.findByText(/Plan each round/)).toBeTruthy();
+    expect(screen.queryByRole('textbox', { name: 'Round name' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add a round' }));
+    expect(screen.getByRole('textbox', { name: 'Round name' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'Round name' })).toBeNull();
+
+    view.rerender(
+      <ApplicationDetailFeatures applicationId="a1" status="interviewing" signedIn canWrite />,
+    );
+    expect(screen.getByRole('textbox', { name: 'Round name' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a round' })).toBeNull();
+    await waitFor(() => expect(api.listInterviewPrepNotes).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks before deleting a debrief and says when the delete fails', async () => {
+    const original = window.confirm;
+    window.confirm = vi.fn(() => true);
+    try {
+      render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete Loop' }));
+      expect(window.confirm).toHaveBeenCalled();
+      expect(await screen.findByRole('alert')).toBeTruthy();
+      expect(screen.getByRole('alert').textContent).toBe('Server error');
+    } finally {
+      window.confirm = original;
+    }
+  });
+
+  it('edits a saved debrief in place and reloads the list', async () => {
+    api.updateInterviewPrepNote.mockResolvedValue({ ok: true });
+    render(<ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Loop' }));
+
+    const form = screen.getByRole('form', { name: 'Edit Loop debrief' });
+    expect(
+      (screen.getByRole('textbox', { name: 'Edit prep plan or debrief' }) as HTMLTextAreaElement)
+        .value,
+    ).toBe('Bring the cache design');
+    expect(
+      (screen.getByRole('combobox', { name: 'Edit confidence rating' }) as HTMLSelectElement).value,
+    ).toBe('');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Edit round outcome' }), {
+      target: { value: 'passed' },
+    });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Edit confidence rating' }), {
+      target: { value: '5' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Edit prep plan or debrief' }), {
+      target: { value: 'Went well; follow up on sharding' },
+    });
+    api.listInterviewPrepNotes.mockClear();
+    fireEvent.submit(form);
+
+    await waitFor(() =>
+      expect(api.updateInterviewPrepNote).toHaveBeenCalledWith('p1', {
+        roundName: 'Loop',
+        roundType: 'system_design',
+        outcome: 'passed',
+        questionsAsked: '',
+        notes: 'Went well; follow up on sharding',
+        rating: 5,
+      }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('form', { name: 'Edit Loop debrief' })).toBeNull(),
+    );
+    expect(api.listInterviewPrepNotes).toHaveBeenCalled();
+  });
+
+  it('keeps the debrief editor open when the update fails, and hides edit when read-only', async () => {
+    api.updateInterviewPrepNote.mockResolvedValue({ ok: false, error: 'invalid outcome' });
+    const view = render(
+      <ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Loop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('invalid outcome');
+    expect(screen.getByRole('form', { name: 'Edit Loop debrief' })).toBeTruthy();
+
+    view.unmount();
+    render(
+      <ApplicationDetailFeatures applicationId="a1" status="applied" signedIn canWrite={false} />,
+    );
+    await screen.findByText(/Loop \(System design\)/);
+    expect(screen.queryByRole('button', { name: 'Edit Loop' })).toBeNull();
+  });
+});

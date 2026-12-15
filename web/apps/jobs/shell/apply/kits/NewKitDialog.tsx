@@ -1,0 +1,394 @@
+import { useEffect, useId, useState, type FormEvent } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { FileText, Loader2, Mail, PackagePlus, Send, Sparkles } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
+import { APPLY_INPUT, APPLY_LABEL, APPLY_TEXTAREA, idList } from '../applyUi';
+import { createKit, type NewKitResult } from './kitsApi';
+import { applicationPath, KitDocuments, kitHeading, kitPath } from './KitDocuments';
+
+const MIN_POSTING = 80;
+const MAX_POSTING = 20000;
+const TONES = [
+  { value: 'professional', label: 'Professional' },
+  { value: 'enthusiastic', label: 'Enthusiastic' },
+  { value: 'concise', label: 'Concise' },
+  { value: 'formal', label: 'Formal' },
+  { value: 'conversational', label: 'Conversational' },
+] as const;
+
+/**
+ * A pasted job link as the server accepts it: http(s) with a dotted host. A
+ * bare "jobs.example.com/123" gets https:// in front; anything else is null.
+ */
+function normalizeJobLink(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  if (/\s/.test(trimmed)) return null;
+  const candidate = /^[a-z][a-z\d+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(candidate);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && url.hostname.includes('.')
+      ? candidate
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Paste a job description and get the whole kit: a tracked application with a
+ * tailored résumé, a cover letter and a follow-up email.
+ */
+export function NewKitDialog({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated?: (result: NewKitResult) => void;
+}) {
+  const ids = useId();
+  const { pathname } = useLocation();
+  const [resumes, setResumes] = useState<ResumeSummary[] | null>(null);
+  const [resumesFailed, setResumesFailed] = useState(false);
+  const [resumesAttempt, setResumesAttempt] = useState(0);
+  const [linkTouched, setLinkTouched] = useState(false);
+  const [resumeId, setResumeId] = useState('');
+  const [posting, setPosting] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [company, setCompany] = useState('');
+  const [jobUrl, setJobUrl] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [tone, setTone] = useState('professional');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<NewKitResult | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    setResumes(null);
+    setResumesFailed(false);
+    // A failed read is not "no résumés": it offers Retry instead of "Add a résumé first".
+    void listResumesResult()
+      .then((res) => {
+        if (!alive) return;
+        if (!res.ok) {
+          setResumesFailed(true);
+          setResumes([]);
+          return;
+        }
+        setResumes(res.data);
+        if (res.data[0]) setResumeId((current) => current || res.data[0]!.id);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setResumesFailed(true);
+        setResumes([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [resumesAttempt]);
+
+  const length = posting.trim().length;
+  const tooShort = length < MIN_POSTING;
+  const jobLink = normalizeJobLink(jobUrl);
+  const linkError =
+    jobLink === null
+      ? 'Enter the job link as a web address, like https://jobs.example.com/123.'
+      : null;
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (jobLink === null) setLinkTouched(true);
+    if (busy || tooShort || !resumeId || jobLink === null) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await createKit({
+        resumeId,
+        jobDescription: posting.trim(),
+        ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}),
+        ...(company.trim() ? { company: company.trim() } : {}),
+        ...(jobLink ? { jobUrl: jobLink } : {}),
+        ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+        tone,
+      });
+      setResult(created);
+      onCreated?.(created);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not build the kit. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (result) {
+    const { kit, warnings } = result;
+    const trackerPath = applicationPath(kit.applicationId);
+    return (
+      <PipelineDialog
+        title="Your application kit"
+        description={kitHeading(kit)}
+        icon={PackagePlus}
+        onClose={onClose}
+        className="max-w-4xl"
+      >
+        <div className="jobs-dialog__body grid min-h-0 gap-3">
+          {warnings.length ? (
+            <ul className="grid gap-1 rounded-lg border border-[color-mix(in_oklab,var(--warn)_30%,transparent)] bg-[color-mix(in_oklab,var(--warn)_8%,transparent)] px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
+              {warnings.map((w) => (
+                <li key={w}>{w}</li>
+              ))}
+            </ul>
+          ) : null}
+          <KitDocuments kit={kit} columns />
+        </div>
+        <div className="jobs-dialog__foot">
+          {pathname === JOBS_PATHS.applyKits ? (
+            <button type="button" onClick={onClose} className="jobs-btn-soft">
+              Done
+            </button>
+          ) : (
+            <Link to={kitPath(kit.applicationId)} onClick={onClose} className="jobs-btn-soft">
+              All kits
+            </Link>
+          )}
+          <Link to={trackerPath} onClick={onClose} className="jobs-btn-hue">
+            Open in tracker
+          </Link>
+        </div>
+      </PipelineDialog>
+    );
+  }
+
+  const linkInvalid = linkTouched && linkError;
+  return (
+    <PipelineDialog
+      title="New application kit"
+      description="Paste a job description; get a tracked application with a tailored résumé, a cover letter and a follow-up."
+      icon={PackagePlus}
+      onClose={onClose}
+      className="max-w-4xl"
+    >
+      <form className="flex min-h-0 flex-col" onSubmit={(e) => void submit(e)}>
+        <div className="jobs-dialog__body grid gap-4 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-1">
+            <label htmlFor={`${ids}-posting`} className={APPLY_LABEL}>
+              Job description
+            </label>
+            <textarea
+              id={`${ids}-posting`}
+              required
+              rows={12}
+              maxLength={MAX_POSTING}
+              className={cn(APPLY_TEXTAREA, 'min-h-48 flex-1 resize-y md:min-h-80')}
+              placeholder="Paste the whole posting: title, company, responsibilities and requirements."
+              value={posting}
+              onChange={(e) => setPosting(e.target.value)}
+              aria-describedby={`${ids}-posting-count`}
+            />
+            <span
+              id={`${ids}-posting-count`}
+              className={cn(
+                'text-[length:var(--fs-2xs)] tabular-nums',
+                tooShort && length > 0 ? 'text-bad' : 'text-ink3',
+              )}
+            >
+              {tooShort
+                ? `${MIN_POSTING - length} more ${MIN_POSTING - length === 1 ? 'character' : 'characters'} to go`
+                : `${length.toLocaleString()} / ${MAX_POSTING.toLocaleString()} characters`}
+            </span>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1">
+                <label htmlFor={`${ids}-title`} className={APPLY_LABEL}>
+                  Job title (optional)
+                </label>
+                <input
+                  id={`${ids}-title`}
+                  className={APPLY_INPUT}
+                  placeholder="Read from the posting"
+                  value={jobTitle}
+                  onChange={(e) => setJobTitle(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1">
+                <label htmlFor={`${ids}-company`} className={APPLY_LABEL}>
+                  Company (optional)
+                </label>
+                <input
+                  id={`${ids}-company`}
+                  className={APPLY_INPUT}
+                  placeholder="Read from the posting"
+                  value={company}
+                  onChange={(e) => setCompany(e.target.value)}
+                />
+              </div>
+              <div className="grid gap-1 sm:col-span-2">
+                <label htmlFor={`${ids}-url`} className={APPLY_LABEL}>
+                  Job link (optional)
+                </label>
+                <input
+                  id={`${ids}-url`}
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  spellCheck={false}
+                  className={APPLY_INPUT}
+                  placeholder="https://"
+                  value={jobUrl}
+                  onChange={(e) => setJobUrl(e.target.value)}
+                  onBlur={() => setLinkTouched(true)}
+                  aria-invalid={linkInvalid ? true : undefined}
+                  aria-describedby={idList(linkInvalid && `${ids}-url-error`)}
+                />
+                {linkInvalid ? (
+                  <span id={`${ids}-url-error`} className="text-[length:var(--fs-2xs)] text-bad">
+                    {linkError}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem]">
+              <div className="grid min-w-0 gap-1">
+                <label htmlFor={`${ids}-resume`} className={APPLY_LABEL}>
+                  Résumé
+                </label>
+                {resumes === null ? (
+                  <p className="flex h-9 items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    Loading your résumés…
+                  </p>
+                ) : resumesFailed ? (
+                  <p
+                    role="alert"
+                    className="flex min-h-9 flex-wrap items-center gap-x-2 text-[length:var(--fs-xs)] text-bad"
+                  >
+                    Could not load your résumés.
+                    <button
+                      type="button"
+                      onClick={() => setResumesAttempt((n) => n + 1)}
+                      className="font-medium text-ink hover:underline"
+                    >
+                      Retry
+                    </button>
+                  </p>
+                ) : resumes.length === 0 ? (
+                  <p className="flex h-9 items-center text-[length:var(--fs-xs)] text-ink3">
+                    <Link
+                      to={JOBS_PATHS.resumes}
+                      onClick={onClose}
+                      className="font-medium text-[var(--jh-ink)] hover:underline"
+                    >
+                      Add a résumé first
+                    </Link>
+                  </p>
+                ) : (
+                  <select
+                    id={`${ids}-resume`}
+                    className={APPLY_INPUT}
+                    value={resumeId}
+                    onChange={(e) => setResumeId(e.target.value)}
+                  >
+                    {resumes.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.title || 'Untitled résumé'}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <div className="grid gap-1">
+                <label htmlFor={`${ids}-tone`} className={APPLY_LABEL}>
+                  Letter tone
+                </label>
+                <select
+                  id={`${ids}-tone`}
+                  className={APPLY_INPUT}
+                  value={tone}
+                  onChange={(e) => setTone(e.target.value)}
+                >
+                  {TONES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid gap-1">
+              <label htmlFor={`${ids}-notes`} className={APPLY_LABEL}>
+                Notes for the writer (optional)
+              </label>
+              <textarea
+                id={`${ids}-notes`}
+                rows={2}
+                maxLength={2000}
+                className={APPLY_TEXTAREA}
+                placeholder="What to stress or leave out, e.g. “lead with my payments work”."
+                value={instructions}
+                onChange={(e) => setInstructions(e.target.value)}
+              />
+            </div>
+            <KitOutputs busy={busy} />
+            {error ? (
+              <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
+                {error}
+              </p>
+            ) : null}
+          </div>
+        </div>
+        <div className="jobs-dialog__foot">
+          <button type="button" className="jobs-btn-soft" onClick={onClose}>
+            Cancel
+          </button>
+          <button type="submit" className="jobs-btn-hue" disabled={busy || tooShort || !resumeId}>
+            {busy ? (
+              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Sparkles className="size-3.5" aria-hidden />
+            )}
+            {busy ? 'Building your kit…' : 'Build kit'}
+          </button>
+        </div>
+      </form>
+    </PipelineDialog>
+  );
+}
+
+const KIT_OUTPUTS = [
+  { icon: FileText, label: 'Tailored résumé', busy: 'Tailoring your résumé…' },
+  { icon: Mail, label: 'Cover letter', busy: 'Writing the letter…' },
+  { icon: Send, label: 'Follow-up email', busy: 'Drafting the follow-up…' },
+] as const;
+
+/** What the kit holds, and while it builds, what is being written. */
+function KitOutputs({ busy }: { busy: boolean }) {
+  return (
+    <div className="rounded-lg bg-[var(--jobs-muted-fill)] px-3 py-2.5">
+      <p className="mb-1.5 text-[12px] font-medium text-ink3">
+        {busy ? 'Building your kit' : 'You get'}
+      </p>
+      <ul className="grid gap-1.5" aria-busy={busy || undefined}>
+        {KIT_OUTPUTS.map(({ icon: Icon, label, busy: busyLabel }) => (
+          <li
+            key={label}
+            className="flex min-w-0 items-center gap-2 text-[length:var(--fs-xs)] text-ink2"
+          >
+            {busy ? (
+              <Loader2 className="size-3.5 shrink-0 animate-spin text-ink3" aria-hidden />
+            ) : (
+              <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            )}
+            <span className="truncate">{busy ? busyLabel : label}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

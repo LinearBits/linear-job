@@ -1,0 +1,250 @@
+/*
+ * A result is an article whose heading holds the one control that opens it
+ * (the title button). The area around the title is a larger mouse target for
+ * it, and keyboard focus on the title rings that whole area, as when the card
+ * itself was the button.
+ */
+.jobs-app .jobs-result-area {
+  cursor: pointer;
+}
+.jobs-app .jobs-result-area:has(.jobs-result-title:focus-visible) {
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .jobs-result-area--inset:has(.jobs-result-title:focus-visible) {
+  box-shadow: inset 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .jobs-result-title {
+  text-align: left;
+}
+.jobs-app .jobs-result-title:focus-visible {
+  outline: none;
+}
+
+/* Wide rows: pay and the key facts in one aligned column beside the title. */
+.jobs-app .jobs-job-row__facts {
+  width: 16rem;
+  overflow: hidden;
+}
+@container job-row (min-width: 72rem) {
+  .jobs-app .jobs-job-row__facts {
+    width: 19rem;
+  }
+}
+.jobs-app .jobs-job-row__pay {
+  flex-shrink: 0;
+  margin-right: 0.25rem;
+  color: var(--text);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Apply on a result: quiet, in brand ink; the dialog it opens holds the real Apply. */
+.jobs-app .jobs-btn-soft.jobs-job-apply {
+  color: var(--jobs-green-ink);
+  font-weight: 600;
+}
+.jobs-app .jobs-btn-soft.jobs-job-apply:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--jobs-green) 45%, var(--border));
+  color: var(--jobs-green-ink);
+}
+
+/*
+ * Phones scroll the filter pills sideways; the right edge fades so the row
+ * reads as "more this way" instead of a pill cut off mid-word. The extra end
+ * padding lets the last pill scroll clear of the fade.
+ */
+@media (max-width: 639.98px) {
+  .jobs-app .jobs-filter-scroll {
+    padding-right: 2.25rem;
+    -webkit-mask-image: linear-gradient(90deg, black calc(100% - 2rem), transparent);
+    mask-image: linear-gradient(90deg, black calc(100% - 2rem), transparent);
+  }
+}
+
+/*
+ * Results are calm hairline rows: no role-colour band, no gradient wash, no
+ * background illustration. Hover and the open row get a quiet tint.
+ */
+.jobs-app .jobs-job-card,
+.jobs-app .jobs-job-row {
+  border-color: var(--jobs-hairline);
+  background: var(--surface);
+  box-shadow: none;
+}
+.jobs-app .jobs-job-card:hover,
+.jobs-app .jobs-job-row:hover {
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--jobs-muted-fill) 55%, var(--surface));
+}
+.jobs-app .jobs-job-row:hover {
+  transform: none;
+  box-shadow: none;
+}
+.jobs-app :is(.jobs-job-card, .jobs-job-row).jobs-card--active {
+  border-color: color-mix(in oklab, var(--accent) 48%, var(--border));
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+  box-shadow: inset 3px 0 var(--accent);
+}
+.jobs-app .jobs-job-preview {
+  min-width: 0;
+  max-height: max(18rem, calc(100dvh - var(--jobs-deck-h, 0px) - 6rem));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.jobs-app .jobs-job-row[data-viewed='true']:not(:hover, .jobs-card--active) {
+  background: color-mix(in srgb, var(--jobs-muted-fill) 35%, var(--surface));
+}
+.jobs-app .jobs-job-card__pay {
+  width: fit-content;
+  max-width: 100%;
+  color: var(--jobs-green-ink);
+  font-weight: 650;
+}
+.jobs-app .jobs-job-dialog__head {
+  position: relative;
+  isolation: isolate;
+  background: var(--jobs-muted-fill);
+  border-bottom: 1px solid var(--jobs-hairline);
+}
+.jobs-app .jobs-job-dialog__head .jobs-tag {
+  border-color: var(--jh-line);
+  background: var(--surface);
+}
+.jobs-app .jobs-job-dialog__head .jobs-detail-pay {
+  background: var(--jh-soft);
+  color: var(--jh-ink);
+  font-weight: 700;
+}
+.jobs-app .jobs-detail-rail > .jobs-card {
+  border-radius: var(--jobs-radius-card);
+}
+.jobs-app .jobs-detail-content .jobs-card {
+  padding: 0.875rem;
+}
+@media (max-width: 639.98px) {
+  .jobs-app .jobs-job-card .jobs-result-area {
+    padding: 0.75rem;
+  }
+}
+
+.jobs-app
+  :is(.jobs-job-card, .jobs-job-row, .jobs-job-dialog__head, .jobs-detail-content)[data-hue] {
+  --jh: oklch(0.61 0.17 var(--role-hue, 165));
+  --jh-2: oklch(0.76 0.14 calc(var(--role-hue, 165) + 35));
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='indigo'] {
+  --role-hue: 275;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='violet'] {
+  --role-hue: 300;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='fuchsia'] {
+  --role-hue: 325;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='rose'] {
+  --role-hue: 15;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='amber'] {
+  --role-hue: 80;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='orange'] {
+  --role-hue: 50;
+}
+.jobs-app
+  :is(.jobs-job-card, .jobs-job-row, .jobs-job-dialog__head, .jobs-detail-content)[data-hue='sky'] {
+  --role-hue: 240;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='cyan'] {
+  --role-hue: 205;
+}
+.jobs-app
+  :is(
+    .jobs-job-card,
+    .jobs-job-row,
+    .jobs-job-dialog__head,
+    .jobs-detail-content
+  )[data-hue='teal'] {
+  --role-hue: 185;
+}
+:root.dark
+  .jobs-app
+  :is(.jobs-job-card, .jobs-job-row, .jobs-job-dialog__head, .jobs-detail-content)[data-hue] {
+  --jh: oklch(0.78 0.14 var(--role-hue, 165));
+  --jh-2: oklch(0.7 0.15 calc(var(--role-hue, 165) + 35));
+}
+
+.jobs-app .jobs-detail-rail {
+  order: 2;
+}
+.jobs-app .jobs-detail-content .jobs-detail-section-heading {
+  gap: 0.5rem;
+  color: var(--jh-ink);
+}
+.jobs-app .jobs-detail-section-heading > svg {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.375rem;
+  border-radius: 0.5rem;
+  background: var(--jh-soft);
+  color: var(--jh-ink);
+}
+.jobs-app .jobs-detail-rail dl {
+  row-gap: 0.625rem;
+}
+
+.jobs-app .jobs-job-card h3 {
+  font-size: 1rem;
+  line-height: 1.35;
+}
+.jobs-app .jobs-job-card .jobs-result-meta {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.jobs-app .jobs-detail-content > * {
+  min-width: 0;
+}

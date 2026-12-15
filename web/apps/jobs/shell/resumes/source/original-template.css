@@ -1,0 +1,96 @@
+/* The `original` template: every face, size and colour comes from the style
+   measured off the uploaded file (`--rs-*`, set inline by ResumeTemplate).
+   ResumeTemplate leaves off the generic accent, text-colour and font-scale
+   attributes for this template, so the !important presentation rules in
+   jobs.css never compete with these. */
+
+.resume-template.resume-template[data-rs] {
+  color: var(--rs-text);
+  font-size: var(--rs-body-size);
+}
+
+.resume-template.resume-template[data-rs] :is(.text-sm, .text-xs),
+.resume-template.resume-template[data-rs]
+  :is(
+    .resume-template__summary,
+    .resume-template__skills,
+    .resume-template__role,
+    .resume-template__project-name,
+    .resume-template__education-title,
+    .resume-template__bullets,
+    .resume-template__headline,
+    .resume-template__tagline
+  ) {
+  font-size: var(--rs-body-size) !important;
+}
+
+.resume-template.resume-template[data-rs]
+  :is(.resume-template__summary, .resume-template__skills, .resume-template__bullets) {
+  line-height: var(--rs-line, 1.35) !important;
+}
+
+.resume-template.resume-template[data-rs]
+  :is(
+    .resume-template__summary,
+    .resume-template__skills,
+    .resume-template__role,
+    .resume-template__project-name,
+    .resume-template__education-title,
+    .resume-template__bullets,
+    .resume-template__headline,
+    .resume-template__tagline
+  ) {
+  color: var(--rs-text) !important;
+}
+
+.resume-template.resume-template[data-rs]
+  :is(
+    .resume-template__contact,
+    .resume-template__links,
+    .resume-template__company,
+    .resume-template__dates
+  ) {
+  color: var(--rs-meta) !important;
+  font-size: var(--rs-meta-size) !important;
+}
+.resume-template.resume-template[data-rs] :is(.resume-template__company, .resume-template__dates) {
+  font-style: var(--rs-meta-style, normal);
+}
+
+.resume-template.resume-template[data-rs] .resume-template__name {
+  color: var(--rs-name-color) !important;
+  font-family: var(--rs-name-font, inherit) !important;
+  font-size: var(--rs-name-size) !important;
+  letter-spacing: normal;
+  text-transform: var(--rs-name-case);
+}
+
+.resume-template.resume-template[data-rs] .resume-template__section-title {
+  border: 0 !important;
+  border-bottom: var(--rs-rule) !important;
+  color: var(--rs-heading-color) !important;
+  font-family: var(--rs-heading-font, inherit) !important;
+  font-size: var(--rs-heading-size) !important;
+  font-weight: var(--rs-heading-weight) !important;
+  letter-spacing: normal;
+  text-transform: var(--rs-heading-case);
+}
+
+.resume-template.resume-template[data-rs] .resume-template__header {
+  border: 0 !important;
+}
+
+/* The file's own bullet glyph instead of the browser disc. */
+.resume-template.resume-template[data-rs] .resume-template__bullets {
+  list-style: none !important;
+  padding-left: 1.15em !important;
+}
+.resume-template.resume-template[data-rs] .resume-template__bullets > li {
+  position: relative;
+}
+.resume-template.resume-template[data-rs] .resume-template__bullets > li::before {
+  position: absolute;
+  left: -1.05em;
+  content: var(--rs-bullet);
+  color: var(--rs-text);
+}

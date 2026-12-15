@@ -1,0 +1,239 @@
+import type {
+  Application,
+  ApplicationPatch,
+  ApplicationStatus,
+  JobSummary,
+} from '@jobs/lib/types/jobTypes';
+import { createSyncStore } from '@/store/createSyncStore';
+import { STORAGE_KEYS } from '@jobs/store/storageKeys';
+import { createGuestStoreLoadSave } from './guestStorePersistence';
+import { createLocalId } from '@jobs/lib/persistence/localId';
+import type { LocalApplication } from './types';
+import { nowIso } from '@jobs/lib/format';
+import { isValidApplication } from './validators';
+import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
+import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
+import { stampOwner, visibleToViewer } from './guestOwner';
+
+type ApplicationsData = LocalApplication[];
+
+const { load, save: saveItems } = createGuestStoreLoadSave(
+  STORAGE_KEYS.GUEST_APPLICATIONS,
+  isValidApplication,
+);
+
+function save(items: ApplicationsData): void {
+  saveItems(items);
+  notifyApplicationsChanged();
+}
+
+const store = createSyncStore<ApplicationsData>(STORAGE_KEYS.GUEST_APPLICATIONS, load, save);
+
+/** Signed out (no viewer): unstamped rows only. An account also sees the rows stamped for it. */
+export function listGuestApplications(viewer?: string | null): LocalApplication[] {
+  return visibleToViewer(store.get(), viewer);
+}
+
+/** Marks the rows in `ids` (all unstamped rows when omitted) as `userId`'s leftovers. */
+export function claimGuestApplications(userId: string, ids?: ReadonlySet<string>): void {
+  store.update((prev) => stampOwner(prev, userId, ids));
+}
+
+export function guestApplicationToApi(app: LocalApplication): Application {
+  return {
+    id: app.id,
+    jobId: app.jobId,
+    status: app.status,
+    notes: app.notes,
+    resumeId: app.resumeId,
+    resumeVariantId: app.resumeVariantId,
+    jobTitle: app.jobTitle,
+    jobCompany: app.jobCompany,
+    ...(app.sourceUrl ? { sourceUrl: app.sourceUrl } : {}),
+    ...(app.capturedLocation ? { capturedLocation: app.capturedLocation } : {}),
+    job: null,
+    appliedAt: app.appliedAt,
+    createdAt: app.createdAt,
+    updatedAt: app.updatedAt,
+    ...(app.pipelineActivityAt ? { pipelineActivityAt: app.pipelineActivityAt } : {}),
+  };
+}
+
+export function listGuestApplicationsAsApi(): Application[] {
+  return listGuestApplications().map(guestApplicationToApi);
+}
+
+export function createGuestApplication(
+  job: JobSummary,
+  status: ApplicationStatus = 'saved',
+): LocalApplication {
+  const existing = listGuestApplications().find((a) => a.jobId === job.id);
+  if (existing) {
+    return isStagePromotion(existing.status, status)
+      ? (updateGuestApplication(existing.id, { status }) ?? existing)
+      : existing;
+  }
+  const ts = nowIso();
+  const app: LocalApplication = {
+    id: createLocalId(),
+    jobId: job.id,
+    status,
+    notes: '',
+    resumeId: null,
+    resumeVariantId: null,
+    jobTitle: job.title,
+    jobCompany: job.companyName,
+    ...(job.applyUrl ? { sourceUrl: job.applyUrl } : {}),
+    ...(job.location ? { capturedLocation: job.location } : {}),
+    appliedAt: status === 'applied' ? ts : null,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  store.update((prev) => [app, ...prev]);
+  return app;
+}
+
+/** A past applied time from an import, or now when it is missing or unreadable. */
+function appliedTime(appliedAt: string | undefined, fallback: string): string {
+  if (!appliedAt) return fallback;
+  const at = Date.parse(appliedAt);
+  return Number.isFinite(at) && at <= Date.now() + 86_400_000
+    ? new Date(at).toISOString()
+    : fallback;
+}
+
+/** Moves an existing row forward to `status`, keeping (or backdating) its applied time. */
+function promoteGuestApplication(
+  existing: LocalApplication,
+  status: ApplicationStatus,
+  appliedAt: string | undefined,
+): LocalApplication {
+  const promoted = updateGuestApplication(existing.id, { status });
+  if (!promoted || status !== 'applied' || existing.appliedAt || !appliedAt) {
+    return promoted ?? existing;
+  }
+  const backdated: LocalApplication = {
+    ...promoted,
+    appliedAt: appliedTime(appliedAt, promoted.appliedAt ?? promoted.updatedAt),
+  };
+  store.update((prev) => prev.map((app) => (app.id === backdated.id ? backdated : app)));
+  return backdated;
+}
+
+/**
+ * Tracks a catalog job on this device. A job already tracked only ever moves
+ * forward: a re-save or an import never takes an Offer back to Applied or
+ * reopens a closed role. `appliedAt` backdates a new applied row (imports).
+ */
+export function createGuestApplicationByJobId(
+  jobId: string,
+  jobTitle: string,
+  jobCompany: string,
+  status: ApplicationStatus = 'saved',
+  appliedAt?: string,
+): LocalApplication {
+  const existing = listGuestApplications().find((a) => a.jobId === jobId);
+  if (existing) {
+    return isStagePromotion(existing.status, status)
+      ? promoteGuestApplication(existing, status, appliedAt)
+      : existing;
+  }
+  const ts = nowIso();
+  const app: LocalApplication = {
+    id: createLocalId(),
+    jobId,
+    status,
+    notes: '',
+    resumeId: null,
+    resumeVariantId: null,
+    jobTitle,
+    jobCompany,
+    appliedAt: status === 'applied' ? appliedTime(appliedAt, ts) : null,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  store.update((prev) => [app, ...prev]);
+  return app;
+}
+
+/**
+ * A posting saved from an outside careers site by its link. It has no catalog
+ * job, so the job id is a local id and the URL is what dedupes a second paste.
+ * Like the server's by-link save, a row already tracked only moves from Saved
+ * to Applied.
+ */
+export function createGuestApplicationFromUrl(input: {
+  url: string;
+  title: string;
+  company: string;
+  location?: string;
+  status?: ApplicationStatus;
+  /** When the role was applied to (spreadsheet imports). */
+  appliedAt?: string;
+}): LocalApplication {
+  const status = input.status ?? 'saved';
+  const existing = listGuestApplications().find((a) => a.sourceUrl === input.url);
+  if (existing) {
+    return existing.status === 'saved' && status === 'applied'
+      ? promoteGuestApplication(existing, status, input.appliedAt)
+      : existing;
+  }
+  const ts = nowIso();
+  const app: LocalApplication = {
+    id: createLocalId(),
+    jobId: createLocalId(),
+    status,
+    notes: '',
+    resumeId: null,
+    resumeVariantId: null,
+    jobTitle: input.title.trim(),
+    jobCompany: input.company.trim(),
+    sourceUrl: input.url,
+    ...(input.location?.trim() ? { capturedLocation: input.location.trim() } : {}),
+    appliedAt: status === 'applied' ? appliedTime(input.appliedAt, ts) : null,
+    createdAt: ts,
+    updatedAt: ts,
+  };
+  store.update((prev) => [app, ...prev]);
+  return app;
+}
+
+export function updateGuestApplication(
+  id: string,
+  patch: ApplicationPatch,
+): LocalApplication | null {
+  let updated: LocalApplication | null = null;
+  store.update((prev) =>
+    prev.map((app) => {
+      if (app.id !== id) return app;
+      const next: LocalApplication = {
+        ...app,
+        ...(patch.status !== undefined ? { status: patch.status } : {}),
+        ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+        ...(patch.resumeId !== undefined
+          ? { resumeId: patch.resumeId, resumeVariantId: null }
+          : {}),
+        ...(patch.resumeVariantId !== undefined ? { resumeVariantId: patch.resumeVariantId } : {}),
+        updatedAt: nowIso(),
+      };
+      if (patch.status && patch.status !== app.status && patch.status !== 'no_response')
+        next.pipelineActivityAt = next.updatedAt;
+      if (patch.status === 'applied' && !next.appliedAt) {
+        next.appliedAt = next.updatedAt;
+      }
+      updated = next;
+      return next;
+    }),
+  );
+  return updated;
+}
+
+export function deleteGuestApplication(id: string): boolean {
+  const before = store.get().length;
+  store.update((prev) => prev.filter((a) => a.id !== id));
+  return store.get().length < before;
+}
+
+export function clearGuestApplications(): void {
+  store.set([]);
+}

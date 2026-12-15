@@ -1,0 +1,555 @@
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  BadgeCheck,
+  Brain,
+  Check,
+  Copy,
+  Download,
+  FileUp,
+  Globe,
+  GraduationCap,
+  ListChecks,
+  Loader2,
+  PencilLine,
+  Sparkles,
+  SquarePen,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { relativeTime } from '@jobs/lib/utils/relativeTime';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { PinButton } from '@jobs/shell/studio/PinButton';
+import type { ResumeSummary } from '../data/resumesApi';
+import { RESUME_MATCH_FLOOR } from '../intel/ResumeMatchesButton';
+import { confidencePercent } from '../parseDiagnostics';
+import { StrengthRing } from '../ResumeStrength';
+import { ResumeTemplate } from '../ResumeTemplate';
+import type { ResumeOpenTarget } from '../useResumeStudioRouting';
+import {
+  displayResumeTitle,
+  isPlaceholderSource,
+  learnerParseNote,
+  parseStatusLabel,
+  parseStatusTone,
+  placeholderSourceLabel,
+} from './resumeSummary';
+import type { ResumeCardInsight } from './useResumeCardInsights';
+
+function initials(text: string): string {
+  const words = text
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  const letters = words.length > 1 ? [words[0]![0], words[1]![0]] : [words[0]?.[0]];
+  return letters.filter(Boolean).join('').toUpperCase() || 'CV';
+}
+
+const STATUS_ICON = { warn: AlertTriangle, bad: AlertTriangle, neutral: BadgeCheck } as const;
+
+/**
+ * One source résumé as a flat card: the page as its thumbnail, the strength
+ * ring and match count as inline meta, and one clear primary move (Open). The
+ * switcher stacks these; `current` marks the open one.
+ */
+export function ResumeCard({
+  summary,
+  insight,
+  onOpen,
+  onTailor,
+  onPractice,
+  onDownloadSource,
+  onDelete,
+  onRename,
+  onDuplicate,
+  canWrite,
+  canDownloadSource,
+  opening,
+  duplicating = false,
+  current = false,
+  foldActions = false,
+  isDefault = false,
+  onMakeDefault,
+  onInsights,
+  onUpdateFile,
+}: {
+  summary: ResumeSummary;
+  insight: ResumeCardInsight | undefined;
+  onOpen: () => void;
+  onTailor: () => void;
+  onPractice?: (() => void) | undefined;
+  onDownloadSource: () => void;
+  onDelete: () => void;
+  onRename?: ((nextTitle: string) => Promise<boolean>) | undefined;
+  onDuplicate?: (() => void) | undefined;
+  canWrite: boolean;
+  canDownloadSource: boolean;
+  opening: ResumeOpenTarget | null;
+  duplicating?: boolean;
+  /** This résumé is the one open in the editor. */
+  current?: boolean;
+  /**
+   * Fold the secondary actions (practice, duplicate, download, delete and the
+   * hub extras) behind one "⋯" menu. The switcher keeps its inline icons: it
+   * is already a popover and a nested one would close it.
+   */
+  foldActions?: boolean;
+  /** The résumé Home, matches and AI Apply rank jobs against. */
+  isDefault?: boolean;
+  onMakeDefault?: (() => void) | undefined;
+  onInsights?: (() => void) | undefined;
+  onUpdateFile?: (() => void) | undefined;
+}) {
+  const titleId = useId();
+  const [renaming, setRenaming] = useState(false);
+  const [draftTitle, setDraftTitle] = useState(summary.title);
+  const [savingRename, setSavingRename] = useState(false);
+  const [renameError, setRenameError] = useState('');
+  const renameInputRef = useRef<HTMLInputElement>(null);
+  const renameButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef(false);
+  // Any in-flight open/duplicate freezes the card's other actions.
+  const busy = opening !== null || duplicating;
+
+  useEffect(() => {
+    if (!renaming) {
+      // The rename form unmounts with focus inside it: hand focus back to the pencil.
+      if (returnFocusRef.current) renameButtonRef.current?.focus();
+      returnFocusRef.current = false;
+      return;
+    }
+    renameInputRef.current?.focus();
+    renameInputRef.current?.select();
+  }, [renaming]);
+
+  const closeRename = () => {
+    returnFocusRef.current = true;
+    setRenaming(false);
+  };
+  const cancelRename = () => {
+    closeRename();
+    setRenameError('');
+  };
+  const submitRename = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!onRename) return;
+    const next = draftTitle.trim();
+    if (!next) return;
+    if (next === summary.title) {
+      closeRename();
+      return;
+    }
+    setSavingRename(true);
+    setRenameError('');
+    const ok = await onRename(next);
+    setSavingRename(false);
+    if (ok) closeRename();
+    else setRenameError('Could not rename — please try again.');
+  };
+
+  const statusTone = parseStatusTone(summary);
+  // 0 means "not recorded" (legacy or hand-edited), not a failed read.
+  const parsedPercent =
+    summary.parseConfidence && summary.parseConfidence > 0
+      ? confidencePercent(summary.parseConfidence)
+      : null;
+  const parseNote = learnerParseNote(summary);
+  // Only a file we could not read spells its note out; otherwise the chip says it.
+  const noteShown = Boolean(parseNote) && summary.parseStatus === 'failed';
+  const displayTitle = displayResumeTitle(summary.title);
+  const updated = relativeTime(summary.updatedAt);
+  const mapping = insight?.mapping ?? null;
+  const placeholderSource = isPlaceholderSource(summary);
+  const subtitle =
+    insight?.role ||
+    (placeholderSource ? placeholderSourceLabel(summary) : summary.originalFilename);
+  const statusLabel = parseStatusLabel(summary);
+  const monogram = initials(mapping?.contact?.name?.trim() || summary.title);
+  const StatusIcon = STATUS_ICON[statusTone];
+
+  return (
+    <article
+      className="resume-card"
+      data-current={current || undefined}
+      aria-labelledby={titleId}
+      aria-busy={busy || undefined}
+    >
+      <div className="resume-card__hero">
+        <div className="resume-card__thumb" aria-hidden="true">
+          {mapping ? (
+            <div className="resume-card__page">
+              <ResumeTemplate mapping={mapping} />
+            </div>
+          ) : (
+            <span className="resume-card__monogram">{monogram}</span>
+          )}
+        </div>
+        <div className="min-w-0 flex-1">
+          {renaming ? (
+            <form
+              onSubmit={(event) => void submitRename(event)}
+              className="flex items-center gap-1"
+            >
+              <input
+                ref={renameInputRef}
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                disabled={savingRename}
+                maxLength={200}
+                aria-label={`Rename ${displayTitle}`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    cancelRename();
+                  }
+                }}
+                className="resume-card__rename"
+              />
+              <button
+                type="submit"
+                disabled={savingRename || !draftTitle.trim()}
+                aria-label="Save name"
+                className="jobs-btn-soft"
+                data-icon-only
+              >
+                {savingRename ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={cancelRename}
+                disabled={savingRename}
+                aria-label="Cancel rename"
+                className="jobs-btn-soft"
+                data-icon-only
+              >
+                <X className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            </form>
+          ) : (
+            <div className="flex items-start gap-1">
+              <h3 id={titleId} className="resume-card__title" title={summary.title}>
+                {displayTitle}
+              </h3>
+              {onRename ? (
+                <button
+                  ref={renameButtonRef}
+                  type="button"
+                  onClick={() => {
+                    setDraftTitle(summary.title);
+                    setRenameError('');
+                    setRenaming(true);
+                  }}
+                  disabled={busy}
+                  aria-label={`Rename ${displayTitle}`}
+                  className="resume-card__icon"
+                >
+                  <PencilLine className="h-3 w-3" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          )}
+          {renameError ? (
+            <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
+              {renameError}
+            </p>
+          ) : null}
+          <p className="resume-card__subtitle" title={subtitle}>
+            {subtitle}
+          </p>
+          {/* One status chip; what it means and the parse share ride along as its
+              tooltip. Private is the default, so only a public résumé earns a badge. */}
+          <div className="resume-card__chips">
+            <span
+              className={cn('resume-card__chip', `resume-card__chip--${statusTone}`)}
+              title={
+                [
+                  parseNote && !noteShown ? parseNote : null,
+                  parsedPercent !== null
+                    ? `${parsedPercent}% of the file became résumé fields`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || undefined
+              }
+              aria-hidden
+            >
+              <StatusIcon className="h-3 w-3" />
+              {statusLabel}
+            </span>
+            {summary.hasParseProposal ? (
+              <span
+                className="resume-card__chip resume-card__chip--warn"
+                title="A new reading of your file is ready — open the résumé to review it"
+                aria-hidden
+              >
+                <ListChecks className="h-3 w-3" />
+                Review reading
+              </span>
+            ) : null}
+            {summary.isPublic ? (
+              <span className="resume-card__chip resume-card__chip--public" aria-hidden>
+                <Globe className="h-3 w-3" />
+                Public
+              </span>
+            ) : null}
+            {isDefault ? (
+              <span
+                className="resume-card__chip resume-card__chip--default"
+                title="Job matches, Home and AI Apply use this résumé"
+              >
+                <Star className="h-3 w-3" fill="currentColor" aria-hidden />
+                Default
+              </span>
+            ) : null}
+            {current ? (
+              <span className="resume-card__chip resume-card__chip--now">Editing</span>
+            ) : null}
+          </div>
+          <p className="sr-only">
+            {[
+              `Status: ${statusLabel}`,
+              parseNote && !noteShown ? parseNote : null,
+              parsedPercent !== null ? `${parsedPercent}% of the file parsed` : null,
+              summary.hasParseProposal ? 'A new reading of the file is ready to review' : null,
+              summary.isPublic ? 'Public' : 'Private',
+            ]
+              .filter(Boolean)
+              .join('. ')}
+          </p>
+        </div>
+      </div>
+
+      <div className="resume-card__body">
+        {noteShown && parseNote ? (
+          <p
+            className={cn(
+              'resume-card__parse-error',
+              summary.parseStatus === 'failed' ? 'text-bad' : 'text-warn',
+            )}
+            title={parseNote}
+          >
+            {parseNote}
+          </p>
+        ) : null}
+        <dl className="resume-card__stats">
+          {typeof insight?.strength === 'number' ? (
+            <div className="resume-card__stat">
+              <dd>
+                <StrengthRing score={insight.strength} size={24} stroke={2.5} />
+                <span className="sr-only">{insight.strength} out of 100</span>
+              </dd>
+              <dt>Strength</dt>
+            </div>
+          ) : null}
+          {typeof insight?.matchCount === 'number' && insight.matchCount > 0 ? (
+            <div
+              className="resume-card__stat"
+              title={`Open jobs that score ${RESUME_MATCH_FLOOR}% or better for this résumé`}
+            >
+              <dd>{insight.matchCount.toLocaleString()}</dd>
+              <dt>
+                {insight.matchCount === 1 ? 'Job' : 'Jobs'} scoring {RESUME_MATCH_FLOOR}%+
+              </dt>
+            </div>
+          ) : null}
+          {typeof insight?.variantCount === 'number' ? (
+            <div className="resume-card__stat">
+              <dd>{insight.variantCount}</dd>
+              <dt>Tailored</dt>
+            </div>
+          ) : null}
+          {updated ? (
+            <div className="resume-card__stat resume-card__stat--meta">
+              <dt>Updated {updated}</dt>
+            </div>
+          ) : null}
+        </dl>
+
+        <div className="resume-card__actions">
+          <button
+            type="button"
+            onClick={onOpen}
+            disabled={busy}
+            className="jobs-btn-hue"
+            aria-describedby={titleId}
+            aria-current={current ? 'true' : undefined}
+          >
+            {opening === 'editor' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <SquarePen className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Open
+          </button>
+          <button
+            type="button"
+            onClick={onTailor}
+            disabled={busy}
+            className="jobs-btn-soft"
+            aria-describedby={titleId}
+            title="Tailor a copy of this résumé to a job"
+          >
+            {opening === 'tailor' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            ) : (
+              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            )}
+            Tailor
+          </button>
+          <span className="ml-auto flex items-center gap-0.5">
+            <PinButton
+              className="resume-card__pin"
+              item={{
+                id: `resume:${summary.id}`,
+                kind: 'resume',
+                label: displayResumeTitle(summary.title),
+                subtitle: subtitle || 'Résumé draft',
+                to: `${JOBS_PATHS.resumes}?resume=${encodeURIComponent(summary.id)}`,
+                badge: parsedPercent !== null ? `${parsedPercent}%` : undefined,
+              }}
+            />
+            {foldActions ? (
+              <MoreMenu label={`More actions for ${displayTitle}`} iconOnly width={240}>
+                {(close) => (
+                  <>
+                    {onMakeDefault && !isDefault ? (
+                      <MenuItem
+                        icon={Star}
+                        label="Make default"
+                        hint="Rank job matches with this résumé"
+                        close={close}
+                        disabled={busy}
+                        onClick={onMakeDefault}
+                      />
+                    ) : null}
+                    {onInsights ? (
+                      <MenuItem
+                        icon={Brain}
+                        label="Insights"
+                        hint="Seniority, implied skills and risks"
+                        close={close}
+                        disabled={busy}
+                        onClick={onInsights}
+                      />
+                    ) : null}
+                    {onPractice ? (
+                      <MenuItem
+                        icon={GraduationCap}
+                        label="Practice"
+                        hint="Interview prep from this résumé"
+                        close={close}
+                        disabled={busy}
+                        onClick={onPractice}
+                      />
+                    ) : null}
+                    {onUpdateFile ? (
+                      <MenuItem
+                        icon={FileUp}
+                        label="Update from a file"
+                        hint="Merge a newer version in"
+                        close={close}
+                        disabled={busy}
+                        onClick={onUpdateFile}
+                      />
+                    ) : null}
+                    {onDuplicate ? (
+                      <MenuItem
+                        icon={Copy}
+                        label="Duplicate"
+                        close={close}
+                        disabled={busy}
+                        onClick={onDuplicate}
+                      />
+                    ) : null}
+                    {canDownloadSource && !placeholderSource ? (
+                      <MenuItem
+                        icon={Download}
+                        label="Download original"
+                        close={close}
+                        disabled={busy}
+                        onClick={onDownloadSource}
+                      />
+                    ) : null}
+                    {canWrite ? (
+                      <MenuItem
+                        icon={Trash2}
+                        label="Delete"
+                        close={close}
+                        disabled={busy}
+                        opensDialog
+                        onClick={onDelete}
+                      />
+                    ) : null}
+                  </>
+                )}
+              </MoreMenu>
+            ) : (
+              <>
+                {onPractice ? (
+                  <button
+                    type="button"
+                    onClick={onPractice}
+                    disabled={busy}
+                    className="resume-card__icon"
+                    aria-label={`Practice with LinearBits: ${summary.title}`}
+                    title="Practice with LinearBits"
+                  >
+                    <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                ) : null}
+                {onDuplicate ? (
+                  <button
+                    type="button"
+                    onClick={onDuplicate}
+                    disabled={busy}
+                    className="resume-card__icon"
+                    aria-label={`Duplicate ${summary.title}`}
+                    title="Duplicate"
+                  >
+                    {duplicating ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" aria-hidden />
+                    )}
+                  </button>
+                ) : null}
+                {canDownloadSource && !placeholderSource ? (
+                  <button
+                    type="button"
+                    onClick={onDownloadSource}
+                    disabled={busy}
+                    className="resume-card__icon"
+                    aria-label={`Download original file for ${summary.title}`}
+                    title="Download original file"
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                ) : null}
+                {canWrite ? (
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    disabled={busy}
+                    className="resume-card__icon resume-card__icon--danger"
+                    aria-label={`Delete ${summary.title}`}
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  </button>
+                ) : null}
+              </>
+            )}
+          </span>
+        </div>
+      </div>
+    </article>
+  );
+}

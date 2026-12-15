@@ -1,0 +1,368 @@
+package employer
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+)
+
+type preferenceDefault struct {
+	Event   string
+	Channel string
+	Cadence string
+	Enabled bool
+}
+
+var candidatePreferenceDefaults = []preferenceDefault{
+	{Event: "*", Channel: "in_app", Cadence: "immediate", Enabled: true},
+	{Event: "reply", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "interview", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "stage_change", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "job_match", Channel: "email", Cadence: "daily", Enabled: true},
+	{Event: "ai_apply_needs_you", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "*", Channel: "web_push", Cadence: "off", Enabled: false},
+}
+
+var employerPreferenceDefaults = []preferenceDefault{
+	{Event: "*", Channel: "in_app", Cadence: "immediate", Enabled: true},
+	{Event: "new_application", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "candidate_reply", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "interview", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "stage_change", Channel: "email", Cadence: "immediate", Enabled: true},
+	{Event: "*", Channel: "web_push", Cadence: "off", Enabled: false},
+}
+
+// knownPreferenceEvent is whether workspace has a preference row for event:
+// the events it seeds by default, each of which includes the "*" wildcard.
+// Anything else (a typo, or the employer-only candidate_reply on the
+// candidate side) would be stored but never consulted.
+func knownPreferenceEvent(workspace, event string) bool {
+	defaults := candidatePreferenceDefaults
+	if workspace == "employer" {
+		defaults = employerPreferenceDefaults
+	}
+	for _, pref := range defaults {
+		if pref.Event == event {
+			return true
+		}
+	}
+	return false
+}
+
+func (r *Repository) EnsureDefaultPreferences(ctx context.Context, profileID, organizationID, workspace string) error {
+	defaults := candidatePreferenceDefaults
+	if workspace == "employer" {
+		defaults = employerPreferenceDefaults
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	for _, pref := range defaults {
+		if _, err := tx.Exec(ctx, `
+			insert into linear_job.notification_preferences(
+			  profile_id, organization_id, workspace, event, channel, cadence, enabled
+			)
+			select $1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6, $7
+			where not exists (
+			  select 1 from linear_job.notification_preferences
+			  where profile_id=$1::uuid
+			    and organization_id is not distinct from nullif($2, '')::uuid
+			    and workspace=$3 and event=$4 and channel=$5
+			)
+			on conflict do nothing`,
+			profileID, organizationID, workspace, pref.Event, pref.Channel,
+			pref.Cadence, pref.Enabled); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
+func (r *Repository) ListPreferences(ctx context.Context, profileID, organizationID, workspace string) ([]NotificationPreference, error) {
+	if err := r.EnsureDefaultPreferences(ctx, profileID, organizationID, workspace); err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+		select id::text, profile_id::text, coalesce(organization_id::text, ''),
+		  workspace, event, channel, cadence, enabled, timezone,
+		  case when quiet_hours_start is null then null else to_char(quiet_hours_start, 'HH24:MI') end,
+		  case when quiet_hours_end is null then null else to_char(quiet_hours_end, 'HH24:MI') end
+		from linear_job.notification_preferences
+		where profile_id=$1::uuid
+		  and organization_id is not distinct from nullif($2, '')::uuid
+		  and workspace=$3
+		order by channel, event`, profileID, organizationID, workspace)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]NotificationPreference, 0)
+	for rows.Next() {
+		var pref NotificationPreference
+		if err := rows.Scan(
+			&pref.ID, &pref.ProfileID, &pref.OrganizationID, &pref.Workspace,
+			&pref.Event, &pref.Channel, &pref.Cadence, &pref.Enabled, &pref.Timezone,
+			&pref.QuietHoursStart, &pref.QuietHoursEnd,
+		); err != nil {
+			return nil, err
+		}
+		// A row for an unknown event (stored before events were checked) is
+		// never consulted; hiding it keeps a client that saves back every row
+		// it loaded from tripping the event check.
+		if !knownPreferenceEvent(workspace, pref.Event) {
+			continue
+		}
+		out = append(out, pref)
+	}
+	return out, rows.Err()
+}
+
+func (r *Repository) PutPreferences(ctx context.Context, profileID, organizationID, workspace string, preferences []NotificationPreference) ([]NotificationPreference, error) {
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	for _, pref := range preferences {
+		tag, err := tx.Exec(ctx, `
+			update linear_job.notification_preferences
+			set cadence=$6, enabled=$7, timezone=$8,
+			  quiet_hours_start=nullif($9, '')::time,
+			  quiet_hours_end=nullif($10, '')::time,
+			  updated_at=now()
+			where profile_id=$1::uuid
+			  and organization_id is not distinct from nullif($2, '')::uuid
+			  and workspace=$3 and event=$4 and channel=$5`,
+			profileID, organizationID, workspace, pref.Event, pref.Channel,
+			pref.Cadence, pref.Enabled, pref.Timezone,
+			stringValue(pref.QuietHoursStart), stringValue(pref.QuietHoursEnd))
+		if err != nil {
+			return nil, err
+		}
+		if tag.RowsAffected() == 0 {
+			if _, err := tx.Exec(ctx, `
+				insert into linear_job.notification_preferences(
+				  profile_id, organization_id, workspace, event, channel, cadence,
+				  enabled, timezone, quiet_hours_start, quiet_hours_end
+				) values (
+				  $1::uuid, nullif($2, '')::uuid, $3, $4, $5, $6, $7, $8,
+				  nullif($9, '')::time, nullif($10, '')::time
+				)`,
+				profileID, organizationID, workspace, pref.Event, pref.Channel,
+				pref.Cadence, pref.Enabled, pref.Timezone,
+				stringValue(pref.QuietHoursStart), stringValue(pref.QuietHoursEnd)); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return r.ListPreferences(ctx, profileID, organizationID, workspace)
+}
+
+func stringValue(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}
+
+func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, organizationID string, candidateAfter, employerAfter int64) ([]NotificationEvent, int64, int64, error) {
+	var active bool
+	if err := r.db.Pool().QueryRow(ctx, `
+		select exists (
+		  select 1 from public.profiles
+		  where id=$1::uuid and not is_anonymous and account_status <> 'suspended'
+		)`, profileID).Scan(&active); err != nil {
+		return nil, candidateAfter, employerAfter, err
+	}
+	if !active {
+		return nil, candidateAfter, employerAfter, errors.New("account is not active")
+	}
+	events := make([]NotificationEvent, 0)
+	rows, err := r.db.Pool().Query(ctx, `
+		select id, kind, title, body, created_at
+		from linear_job.jobtrace_notifications
+		where profile_id=$1::uuid and id > $2
+		order by id limit 100`, profileID, candidateAfter)
+	if err != nil {
+		return nil, candidateAfter, employerAfter, err
+	}
+	for rows.Next() {
+		var event NotificationEvent
+		event.Scope = "candidate"
+		if err := rows.Scan(&event.ID, &event.Kind, &event.Title, &event.Body, &event.CreatedAt); err != nil {
+			rows.Close()
+			return nil, candidateAfter, employerAfter, err
+		}
+		if event.ID > candidateAfter {
+			candidateAfter = event.ID
+		}
+		events = append(events, event)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, candidateAfter, employerAfter, err
+	}
+	rows.Close()
+	if organizationID == "" {
+		return events, candidateAfter, employerAfter, nil
+	}
+	rows, err = r.db.Pool().Query(ctx, `
+		select id, organization_id::text, kind, title, body, created_at
+		from linear_job.employer_notifications
+		where profile_id=$1::uuid and organization_id=$2::uuid and id > $3
+		order by id limit 100`, profileID, organizationID, employerAfter)
+	if err != nil {
+		return nil, candidateAfter, employerAfter, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var event NotificationEvent
+		event.Scope = "employer"
+		if err := rows.Scan(
+			&event.ID, &event.OrganizationID, &event.Kind,
+			&event.Title, &event.Body, &event.CreatedAt,
+		); err != nil {
+			return nil, candidateAfter, employerAfter, err
+		}
+		if event.ID > employerAfter {
+			employerAfter = event.ID
+		}
+		events = append(events, event)
+	}
+	return events, candidateAfter, employerAfter, rows.Err()
+}
+
+func normalizePreference(pref NotificationPreference) NotificationPreference {
+	pref.Event = strings.TrimSpace(pref.Event)
+	pref.Channel = strings.TrimSpace(pref.Channel)
+	pref.Cadence = strings.TrimSpace(pref.Cadence)
+	pref.Timezone = strings.TrimSpace(pref.Timezone)
+	pref.QuietHoursStart = normalizeQuietHour(pref.QuietHoursStart)
+	pref.QuietHoursEnd = normalizeQuietHour(pref.QuietHoursEnd)
+	if pref.Timezone == "" {
+		pref.Timezone = "UTC"
+	}
+	return pref
+}
+
+func normalizeQuietHour(value *string) *string {
+	if value == nil {
+		return nil
+	}
+	normalized := strings.TrimSpace(*value)
+	if normalized == "" {
+		return nil
+	}
+	return &normalized
+}
+
+func validPreference(pref NotificationPreference) bool {
+	if pref.Event == "" || len(pref.Event) > 80 {
+		return false
+	}
+	if pref.Channel != "in_app" && pref.Channel != "email" && pref.Channel != "web_push" {
+		return false
+	}
+	if pref.Cadence != "immediate" && pref.Cadence != "daily" &&
+		pref.Cadence != "weekly" && pref.Cadence != "off" {
+		return false
+	}
+	if _, err := time.LoadLocation(pref.Timezone); err != nil {
+		return false
+	}
+	if (pref.QuietHoursStart == nil) != (pref.QuietHoursEnd == nil) {
+		return false
+	}
+	for _, value := range []*string{pref.QuietHoursStart, pref.QuietHoursEnd} {
+		if value != nil {
+			if _, err := time.Parse("15:04", *value); err != nil {
+				return false
+			}
+		}
+	}
+	if pref.QuietHoursStart != nil && *pref.QuietHoursStart == *pref.QuietHoursEnd {
+		return false
+	}
+	return true
+}
+
+func notificationPreferenceProviderAvailable(pref NotificationPreference) bool {
+	return pref.Channel != "web_push" || !pref.Enabled
+}
+
+func notificationPreferenceEvent(scope, kind string) string {
+	switch kind {
+	case "employer_stage_change", "applicant_stage_change":
+		return "stage_change"
+	case "interview_scheduled", "interview_updated", "interview_reminder", "interview_request":
+		return "interview"
+	case "employer_reply", "email_reply":
+		return "reply"
+	case "saved_search", "autopilot":
+		return "job_match"
+	case "candidate_reply":
+		if scope == "employer" {
+			return "candidate_reply"
+		}
+		return "reply"
+	default:
+		return kind
+	}
+}
+
+type notificationDisposition int
+
+const (
+	notificationDeliver notificationDisposition = iota
+	notificationSuppress
+	notificationDefer
+)
+
+func notificationDispositionAt(preferences []NotificationPreference, event, channel string, at time.Time) notificationDisposition {
+	var selected *NotificationPreference
+	for i := range preferences {
+		pref := &preferences[i]
+		if pref.Channel != channel || pref.Event != event && pref.Event != "*" {
+			continue
+		}
+		if selected == nil || pref.Event == event {
+			selected = pref
+		}
+		if pref.Event == event {
+			break
+		}
+	}
+	if selected == nil {
+		return notificationDeliver
+	}
+	if !selected.Enabled || selected.Cadence == "off" {
+		return notificationSuppress
+	}
+	if selected.QuietHoursStart == nil || selected.QuietHoursEnd == nil {
+		return notificationDeliver
+	}
+	location, err := time.LoadLocation(selected.Timezone)
+	if err != nil {
+		return notificationSuppress
+	}
+	local := at.In(location)
+	current := local.Hour()*60 + local.Minute()
+	start, _ := time.Parse("15:04", *selected.QuietHoursStart)
+	end, _ := time.Parse("15:04", *selected.QuietHoursEnd)
+	startMinute := start.Hour()*60 + start.Minute()
+	endMinute := end.Hour()*60 + end.Minute()
+	quiet := current >= startMinute && current < endMinute
+	if startMinute > endMinute {
+		quiet = current >= startMinute || current < endMinute
+	}
+	if quiet {
+		return notificationDefer
+	}
+	return notificationDeliver
+}

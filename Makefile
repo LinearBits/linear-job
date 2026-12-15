@@ -1,0 +1,31 @@
+.PHONY: test-feeds backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+
+GO ?= go
+
+backend-vet:
+	GOWORK=off $(GO) -C backend vet ./...
+
+backend-arch:
+	GOWORK=off $(GO) -C backend test ./internal/archtest -count=1
+
+backend-test:
+	GOWORK=off $(GO) -C backend test -short ./... -count=1
+
+test-feeds:
+	bash scripts/test-feeds.sh
+
+backend-build:
+	GOWORK=off $(GO) -C backend build ./...
+
+sqlc-unused:
+	node scripts/check-sqlc-unused.mjs
+
+web-arch:
+	node scripts/check-arch.mjs
+
+arch: backend-arch sqlc-unused web-arch
+
+check: backend-vet backend-build arch backend-test
+
+sqlc-generate:
+	cd backend && sqlc generate

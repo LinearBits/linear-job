@@ -1,0 +1,260 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Sparkles } from 'lucide-react';
+import { useAnchoredPopover } from '@linearbits/shared/ui/useAnchoredPopover';
+import { relativeTime } from '@linearbits/shared/ui/relativeTime';
+import { Button } from '@linearbits/shared/ui/formControls';
+import { Skeleton } from '@linearbits/design/components';
+import { cn } from '@/lib/utils/cn';
+import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { useAuthOptional } from '@/platform/session/authContext';
+import {
+  getCredits,
+  type CreditLedgerEntry,
+  type JobsCredits,
+} from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { useCreditsVersion } from './creditsSignal';
+import { CREDIT_PLANS_HREF, creditRefillLabel } from './creditsRefill';
+
+const LEDGER_LIMIT = 5;
+
+const REASONS: Record<string, string> = {
+  assisted_apply: 'Assisted apply',
+  email_apply: 'Applied by email',
+  email_apply_refund: 'Email apply refunded',
+  ai_apply: 'AI Apply sent an application',
+  ai_apply_duplicate: 'AI Apply (duplicate charge)',
+  ai_apply_duplicate_refund: 'Duplicate charge refunded',
+  monthly_grant: 'Monthly credits',
+  initial_grant: 'Starting credits',
+  admin_grant: 'Added by support',
+  admin_grant_revoke: 'Removed by support',
+  admin_adjustment: 'Adjusted by support',
+  credit_debt: 'AI Apply sent with no credit left',
+  credit_debt_settled: 'Owed credits taken from monthly credits',
+};
+
+/**
+ * A ledger line in words. Anything unrecognised is a support correction: never
+ * echo the raw reason, which for those rows is an operator's internal note.
+ */
+function reasonLabel(entry: CreditLedgerEntry): string {
+  // Support's manual corrections all reach members as `admin_adjustment`
+  // (their notes stay private), so the sign says which way it went.
+  const known = entry.reason === 'admin_adjustment' ? undefined : REASONS[entry.reason];
+  return known ?? (entry.delta > 0 ? 'Added by support' : 'Adjusted by support');
+}
+
+type State = { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; credits: JobsCredits };
+
+/**
+ * Application-credit badge for the Jobs navigation. Reads only
+ * `GET /api/jobs/credits` — the ledger that managed and email applies spend from —
+ * and explains what a credit is. Credits are not sold separately.
+ */
+export function CreditsWidget() {
+  const signedIn = useSignedIn();
+  const userId = useAuthOptional()?.userId ?? null;
+  const version = useCreditsVersion();
+  const [state, setState] = useState<State>({ phase: 'loading' });
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const { anchorRef, panelRef, pos, panelStyle } = useAnchoredPopover({
+    open,
+    onClose: close,
+    align: 'right',
+    panelWidth: 300,
+  });
+  const requestRef = useRef(0);
+  const sessionKey = signedIn ? (userId ?? 'signed-in') : 'signed-out';
+  const prevSessionKeyRef = useRef(sessionKey);
+
+  const load = useCallback(() => {
+    const id = ++requestRef.current;
+    void getCredits().then(
+      (credits) => {
+        if (id === requestRef.current) setState({ phase: 'ready', credits });
+      },
+      () => {
+        if (id === requestRef.current) setState({ phase: 'error' });
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    const sessionChanged = prevSessionKeyRef.current !== sessionKey;
+    prevSessionKeyRef.current = sessionKey;
+    if (!signedIn) {
+      ++requestRef.current;
+      setOpen(false);
+      setState({ phase: 'loading' });
+      return;
+    }
+    if (sessionChanged) {
+      setOpen(false);
+      setState({ phase: 'loading' });
+    }
+    load();
+  }, [load, sessionKey, signedIn, version]);
+
+  if (!signedIn) return null;
+
+  const credits = state.phase === 'ready' ? state.credits : null;
+  const available = credits?.availableBalance ?? credits?.balance ?? 0;
+  const badge = credits
+    ? credits.unlimited
+      ? '∞'
+      : String(available)
+    : state.phase === 'error'
+      ? '—'
+      : null;
+  const label = credits
+    ? credits.unlimited
+      ? 'Application credits: unlimited'
+      : `Application credits: ${available} left`
+    : state.phase === 'error'
+      ? 'Application credits: could not load'
+      : 'Application credits: loading';
+
+  return (
+    <>
+      <button
+        ref={anchorRef}
+        type="button"
+        onClick={() => {
+          if (!open && credits) load();
+          setOpen(!open);
+        }}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-label={label}
+        title={`${label}. A credit is used when Jobs sends an application by AI Apply or email.`}
+        className={cn(
+          'jobs-credits-btn inline-flex h-8 items-center gap-1.5 rounded-theme border border-edge px-2.5 text-[length:var(--fs-xs)] font-medium tabular-nums transition hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring,var(--accent))]',
+          credits && !credits.unlimited && available === 0 ? 'text-warn' : 'text-ink2',
+        )}
+      >
+        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        {badge ?? (
+          <Skeleton
+            className="h-3 w-4"
+            style={{ background: 'color-mix(in oklab, var(--text) 14%, var(--surface))' }}
+          />
+        )}
+        {credits ? (
+          // The count alone ("5") read as a mystery number; wide bars spell it out.
+          <span className="jobs-credits-btn__unit" aria-hidden>
+            {credits.unlimited ? 'credits' : available === 1 ? 'credit' : 'credits'}
+          </span>
+        ) : null}
+      </button>
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={panelRef}
+              role="dialog"
+              aria-label="Application credits"
+              style={panelStyle}
+              className={cn(
+                'fixed z-[80] grid gap-3 overflow-y-auto overscroll-contain rounded-theme border border-edge bg-panel p-3 shadow-theme-md',
+                !pos && 'invisible',
+              )}
+            >
+              <div>
+                <p className="text-[length:var(--fs-sm)] font-semibold text-ink">
+                  {credits?.unlimited
+                    ? 'Unlimited application credits'
+                    : credits
+                      ? `${available} application credit${available === 1 ? '' : 's'} left`
+                      : 'Application credits'}
+                </p>
+                <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
+                  One credit per application sent by AI Apply or email. Assisted Apply, kits and
+                  tracking are free.
+                </p>
+                {credits && !credits.unlimited && credits.reserved > 0 ? (
+                  <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
+                    AI Apply runs in progress are holding {credits.reserved} of your{' '}
+                    {credits.balance}.
+                  </p>
+                ) : null}
+                {credits &&
+                !credits.unlimited &&
+                credits.monthlyAllowance === null &&
+                available === 0 ? (
+                  <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
+                    <a href={CREDIT_PLANS_HREF} className="underline underline-offset-2">
+                      Get more credits
+                    </a>
+                  </p>
+                ) : null}
+                {credits && !credits.unlimited && credits.monthlyAllowance !== null ? (
+                  <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
+                    {credits.monthlyAllowance > 0
+                      ? `Your plan adds ${credits.monthlyAllowance} each month, next on ${creditRefillLabel()}.`
+                      : 'Your plan has no monthly refill.'}{' '}
+                    <a href={CREDIT_PLANS_HREF} className="underline underline-offset-2">
+                      Compare plans
+                    </a>
+                  </p>
+                ) : null}
+              </div>
+              {state.phase === 'error' ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[length:var(--fs-xs)] text-bad">
+                    Your balance could not be loaded.
+                  </span>
+                  <Button size="xs" onClick={load}>
+                    Retry
+                  </Button>
+                </div>
+              ) : null}
+              {credits?.ledgerUnavailable ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[length:var(--fs-xs)] text-ink3">
+                    Recent activity could not be loaded.
+                  </span>
+                  <Button size="xs" onClick={load}>
+                    Retry activity
+                  </Button>
+                </div>
+              ) : null}
+              {credits && credits.ledger.length > 0 ? (
+                <div className="grid gap-1">
+                  <p className="text-[length:var(--fs-xs)] font-medium text-ink3">
+                    Recent activity
+                  </p>
+                  <ul className="grid gap-1">
+                    {credits.ledger.slice(0, LEDGER_LIMIT).map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="flex items-center gap-2 text-[length:var(--fs-xs)]"
+                      >
+                        <span className="min-w-0 flex-1 truncate text-ink2">
+                          {reasonLabel(entry)}
+                        </span>
+                        <span className="text-ink3">{relativeTime(entry.createdAt)}</span>
+                        <span
+                          className={cn(
+                            'w-8 text-right font-medium tabular-nums',
+                            entry.delta < 0 ? 'text-ink2' : 'text-good',
+                          )}
+                        >
+                          {entry.delta > 0
+                            ? `+${entry.delta}`
+                            : entry.delta < 0
+                              ? `−${Math.abs(entry.delta)}`
+                              : '0'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </div>,
+            document.body,
+          )
+        : null}
+    </>
+  );
+}

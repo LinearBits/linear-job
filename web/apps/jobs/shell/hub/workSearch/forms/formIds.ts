@@ -1,0 +1,22 @@
+/** Bundled fillable-form adapters (see templateAssets.ts). */
+export type FormId =
+  | 'AK_WORK_SEARCH_LOG'
+  | 'AZ_UB101A'
+  | 'CT_UI230'
+  | 'GA_DOL2798'
+  | 'IL_ADJ034F'
+  | 'IN_WORK_SEARCH_LOG'
+  | 'MA_FORM_1750'
+  | 'MI_UIA1583'
+  | 'ND_SFN58789'
+  | 'NJ_WORK_SEARCH_RECORD'
+  | 'NM_WORK_SEARCH_LOG'
+  | 'NV_NUCS4482'
+  | 'NY_WS5'
+  | 'OK_OES622'
+  | 'PA_UC304'
+  | 'SD_FORM66'
+  | 'TN_TUC_LOG'
+  | 'TX_BN900E'
+  | 'WA_EMS10313'
+  | 'WV_WORK_SEARCH_LOG';

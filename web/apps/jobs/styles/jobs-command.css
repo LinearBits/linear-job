@@ -1,0 +1,1158 @@
+/*
+ * The Jobs command layer: the page's opening row (`.jobs-cmd`, flat and
+ * compact), stat pills (`.jobs-stat`), the segmented view
+ * switch (`.jobs-seg`), and the big swipeable match card (`.jobs-game-*`).
+ * Colour comes from the brand tokens in jobs-design.css: the mark's green,
+ * aqua and light blue.
+ */
+
+/* ── Command row ───────────────────────────────────────────────────────── */
+
+/*
+ * The page's opening row: flat, one line where it fits, a hairline under it.
+ * `z-index` lifts its own popovers above the page below.
+ */
+.jobs-app .jobs-cmd {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+  min-height: 2.25rem;
+  padding: 0 0 0.625rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+}
+
+.jobs-app .jobs-cmd__lead {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.jobs-app .jobs-cmd__tile {
+  display: inline-grid;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--text-2);
+}
+.jobs-app .jobs-cmd__tile svg {
+  width: 0.9375rem;
+  height: 0.9375rem;
+}
+
+.jobs-app .jobs-cmd__title {
+  overflow: hidden;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * The page's one-line purpose. Phones keep it too (it carries status such as
+ * "2 of 4 done"), wrapping to at most two lines instead of vanishing.
+ */
+.jobs-app .jobs-cmd__subtitle {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 34rem;
+  margin-top: 0.125rem;
+  font-size: var(--fs-xs, 0.75rem);
+  line-height: 1.4;
+  color: var(--text-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+@media (min-width: 768px) {
+  .jobs-app .jobs-cmd__subtitle {
+    display: block;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.jobs-app .jobs-cmd__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+/* A slot that renders nothing (an empty portal target) must not add a gap. */
+.jobs-app .jobs-cmd__actions:empty,
+.jobs-app .jobs-cmd__actions:has(> .contents:empty):not(:has(> :not(.contents:empty))) {
+  display: none;
+}
+
+/* ── Condensing: "⋯" menus and folded stat pills ─────────────────────── */
+
+/* An icon-only ⋯ trigger is a quiet ghost button: no border or fill until hovered. */
+.jobs-app .jobs-more--icon > .jobs-filter-pill {
+  width: 1.75rem;
+  height: 1.75rem;
+  justify-content: center;
+  padding-inline: 0;
+  border-color: transparent;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-3);
+}
+.jobs-app .jobs-more--icon > .jobs-filter-pill:hover,
+.jobs-app .jobs-more--icon > .jobs-filter-pill[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .jobs-more--icon > .jobs-filter-pill > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.jobs-app .jobs-more--icon > .jobs-filter-pill > svg:last-child {
+  display: none;
+}
+.jobs-app .jobs-stats__more > .jobs-filter-pill {
+  height: 1.75rem;
+  padding-inline: 0.5rem 0.375rem;
+  font-size: 0.6875rem;
+}
+.jobs-app .jobs-stats--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+.jobs-app .jobs-stats--stack > .jobs-stat {
+  justify-content: flex-start;
+}
+
+/* ── Live marker ───────────────────────────────────────────────────────── */
+
+.jobs-app .jobs-live {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3125rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  background: transparent;
+  color: color-mix(in oklab, var(--good, #16a34a) 80%, var(--text));
+  font-size: 0.6875rem;
+  font-weight: 500;
+}
+.jobs-app .jobs-live[data-tone='warn'] {
+  background: transparent;
+  color: color-mix(in oklab, var(--warn, #d97706) 80%, var(--text));
+}
+.jobs-app .jobs-live[data-tone='idle'] {
+  background: transparent;
+  color: var(--text-3);
+}
+.jobs-app .jobs-live__dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 0 currentColor;
+  animation: jobs-live-pulse 2.2s ease-out infinite;
+}
+.jobs-app .jobs-live[data-tone='idle'] .jobs-live__dot {
+  animation: none;
+}
+
+@keyframes jobs-live-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 0.375rem transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+/* ── Sideways rows ─────────────────────────────────────────────────────── */
+
+/*
+ * A row that scrolls sideways (`useScrollRow` marks it) fades the edge that
+ * hides more pills or tabs, so a cut-off item reads as "scroll for more".
+ */
+.jobs-app [data-scroll-edges] {
+  --jobs-fade-start: 0px;
+  --jobs-fade-end: 0px;
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--jobs-fade-start),
+    black calc(100% - var(--jobs-fade-end)),
+    transparent
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--jobs-fade-start),
+    black calc(100% - var(--jobs-fade-end)),
+    transparent
+  );
+}
+.jobs-app [data-scroll-edges~='start'] {
+  --jobs-fade-start: 1.5rem;
+}
+.jobs-app [data-scroll-edges~='end'] {
+  --jobs-fade-end: 1.5rem;
+}
+
+/* ── Stat pills ────────────────────────────────────────────────────────── */
+
+.jobs-app .jobs-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.jobs-app .jobs-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  height: 1.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.375rem;
+  background: var(--surface);
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease;
+}
+.jobs-app .jobs-stat__icon {
+  width: 0.8125rem;
+  height: 0.8125rem;
+  color: var(--jh, var(--jobs-aqua-ink));
+}
+.jobs-app .jobs-stat__dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--jh, var(--jobs-aqua));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jh, var(--jobs-aqua)) 20%, transparent);
+}
+.jobs-app .jobs-stat__value {
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.jobs-app .jobs-stat__label {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.jobs-app .jobs-stat--action {
+  cursor: pointer;
+}
+.jobs-app .jobs-stat--action:hover {
+  border-color: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 50%, transparent);
+  background: color-mix(in oklab, var(--jh, var(--jobs-aqua)) 16%, var(--surface));
+  color: var(--text-2);
+}
+.jobs-app .jobs-stat--action:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.jobs-app .jobs-stat[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.jobs-app .jobs-stat[aria-pressed='true'] .jobs-stat__value,
+.jobs-app .jobs-stat[aria-pressed='true'] .jobs-stat__label,
+.jobs-app .jobs-stat[aria-pressed='true'] .jobs-stat__icon {
+  color: var(--text);
+}
+.jobs-app .jobs-stat[aria-pressed='true'] .jobs-stat__dot {
+  background: var(--accent);
+  box-shadow: none;
+}
+.jobs-app .jobs-stat[data-alert] {
+  border-color: color-mix(in oklab, var(--warn) 32%, transparent);
+  background: color-mix(in oklab, var(--warn) 9%, var(--surface));
+}
+.jobs-app .jobs-stat[data-alert] .jobs-stat__value {
+  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+}
+.jobs-app .jobs-stat[data-alert] .jobs-stat__dot {
+  background: var(--warn);
+}
+.jobs-app .jobs-stat[data-alert] .jobs-stat__icon {
+  color: var(--warn);
+}
+
+/* ── Segmented switch ──────────────────────────────────────────────────── */
+
+.jobs-app .jobs-seg {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+}
+.jobs-app .jobs-seg__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  color: var(--text-3);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.14s ease,
+    color 0.14s ease,
+    box-shadow 0.14s ease;
+}
+.jobs-app .jobs-seg[data-size='sm'] .jobs-seg__btn {
+  height: 1.5rem;
+  padding: 0 0.5625rem;
+  font-size: 0.6875rem;
+}
+.jobs-app .jobs-seg__btn:hover {
+  color: var(--text);
+}
+.jobs-app .jobs-seg__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--ring);
+}
+.jobs-app .jobs-seg__btn[aria-selected='true'],
+.jobs-app .jobs-seg__btn[aria-checked='true'] {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 -2px var(--accent);
+}
+.jobs-app .jobs-seg__icon {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.jobs-app .jobs-seg__btn[aria-selected='true'] .jobs-seg__icon,
+.jobs-app .jobs-seg__btn[aria-checked='true'] .jobs-seg__icon {
+  color: var(--accent);
+}
+.jobs-app .jobs-seg__btn[aria-selected='true'] .jobs-seg__badge,
+.jobs-app .jobs-seg__btn[aria-checked='true'] .jobs-seg__badge {
+  background: var(--accent-bg);
+  color: var(--text);
+}
+.jobs-app .jobs-seg__badge {
+  display: inline-grid;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 0.3125rem;
+  place-items: center;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jobs-aqua) 18%, var(--surface));
+  color: var(--jobs-aqua-ink);
+  font-size: 0.625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
+/*
+ * Normal specificity on purpose: preflight resets a button's padding, font
+ * size and background, and a zero-specificity `:where()` would lose to it. To
+ * resize one next to a taller field, use important utilities (`!h-9 !px-4`).
+ */
+.jobs-app .jobs-btn-hue,
+.jobs-app .jobs-btn-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  height: 2rem;
+  padding: 0 0.875rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jobs-app .jobs-btn-soft {
+  padding: 0 0.75rem;
+  font-weight: 500;
+}
+.jobs-app .jobs-btn-soft[data-icon-only] {
+  width: 2rem;
+  padding: 0;
+}
+
+.jobs-app .jobs-btn-hue {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    var(--jobs-shadow-card);
+  transition: filter 0.12s ease;
+}
+.jobs-app .jobs-btn-hue:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.jobs-app .jobs-btn-hue:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.jobs-app .jobs-btn-hue:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ring, var(--jobs-aqua-ink));
+}
+
+/* Secondary: a bordered button with a mint hover. */
+.jobs-app .jobs-btn-soft {
+  border: 1px solid var(--jobs-hairline);
+  background: var(--surface);
+  color: var(--text-2);
+  transition:
+    border-color 0.14s ease,
+    color 0.14s ease,
+    background-color 0.14s ease;
+}
+.jobs-app .jobs-btn-soft:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--jobs-aqua) 55%, var(--border));
+  background: color-mix(in oklab, var(--jobs-aqua) 10%, var(--surface));
+  color: var(--text);
+}
+.jobs-app .jobs-btn-soft:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+/*
+ * Focus: a solid ring in the theme's focus colour, offset from the button by
+ * the surface. A 40%-alpha hue glow read as barely-there on white (well under
+ * the 3:1 a focus indicator needs).
+ */
+.jobs-app .jobs-btn-soft:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ring, var(--jobs-aqua-ink));
+}
+
+/* ── Game card (swipe deck) ────────────────────────────────────────────── */
+
+.jobs-app .jobs-game {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  /*
+   * A dragged or flying card is transformed past the page edge, and transforms
+   * count toward the scroll frame's overflow: unclipped, a swipe makes the page
+   * scroll sideways (on phones, for as long as the decision is in flight).
+   * `clip`, unlike `hidden`, keeps the vertical axis visible and scroll-free.
+   */
+  overflow-x: clip;
+}
+
+.jobs-app .jobs-game__stack {
+  position: relative;
+  width: min(100%, 58rem);
+  /* Room for the peeking card edges below the top one. */
+  padding-bottom: 0.75rem;
+}
+
+.jobs-app .jobs-game__ghost {
+  position: absolute;
+  inset: 0 0 0.75rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.75rem);
+  background: color-mix(in oklab, var(--jobs-aqua) 8%, var(--surface));
+  pointer-events: none;
+}
+.jobs-app .jobs-game__ghost[data-depth='1'] {
+  transform: translateY(0.375rem) scale(0.975);
+}
+.jobs-app .jobs-game__ghost[data-depth='2'] {
+  transform: translateY(0.75rem) scale(0.95);
+}
+
+.jobs-app .jobs-game-card {
+  --swipe-x: 0px;
+  --swipe-rot: 0deg;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.75rem);
+  background: var(--surface);
+  box-shadow: var(--jobs-shadow-lift);
+  transform: translateX(var(--swipe-x)) rotate(var(--swipe-rot));
+  transition:
+    transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 0.28s ease,
+    border-color 0.12s ease;
+  touch-action: pan-y;
+  user-select: none;
+}
+.jobs-app .jobs-game-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 4px;
+  background: var(--jobs-grad);
+  pointer-events: none;
+}
+.jobs-app .jobs-game-card[data-dragging] {
+  border-color: color-mix(in oklab, var(--jobs-aqua) 55%, var(--border));
+  transition: none;
+  cursor: grabbing;
+}
+.jobs-app .jobs-game-card[data-fly='right'] {
+  transform: translateX(130%) rotate(16deg);
+  opacity: 0;
+}
+.jobs-app .jobs-game-card[data-fly='left'] {
+  transform: translateX(-130%) rotate(-16deg);
+  opacity: 0;
+}
+.jobs-app .jobs-game-card[data-fly='up'] {
+  transform: translateY(-40%) scale(0.92);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .jobs-game-card,
+  .jobs-app .jobs-game-card[data-fly] {
+    transition: opacity 0.15s ease;
+    transform: none;
+  }
+}
+
+.jobs-app .jobs-game-card__body {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+@media (max-width: 639px) {
+  .jobs-app .jobs-game-card__body {
+    padding: 1rem;
+  }
+}
+
+/* Swipe stamps: the decision's meaning in its status colour, flat. */
+.jobs-app .jobs-game-stamp {
+  position: absolute;
+  top: 1rem;
+  z-index: 2;
+  padding: 0.125rem 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 0.375rem;
+  background: var(--surface);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.08s linear;
+}
+.jobs-app .jobs-game-stamp[data-side='approve'] {
+  left: 1rem;
+  color: var(--good);
+  transform: rotate(-8deg);
+  opacity: var(--swipe-approve, 0);
+}
+.jobs-app .jobs-game-stamp[data-side='decline'] {
+  right: 1rem;
+  color: var(--bad);
+  transform: rotate(8deg);
+  opacity: var(--swipe-decline, 0);
+}
+.jobs-app .jobs-game-stamp[data-side='later'] {
+  left: 50%;
+  color: var(--warn);
+  transform: translateX(-50%);
+}
+.jobs-app .jobs-game-card[data-fly='right'] .jobs-game-stamp[data-side='approve'],
+.jobs-app .jobs-game-card[data-fly='left'] .jobs-game-stamp[data-side='decline'],
+.jobs-app .jobs-game-card[data-fly='up'] .jobs-game-stamp[data-side='later'] {
+  opacity: 1;
+}
+
+/* The deck's toolbar: count, fit filter, then the deck's own controls. */
+.jobs-app .jobs-deck-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jobs-app .jobs-deck-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+}
+
+/* The deck's action row: Decline, Later, Details, then Approve (the one primary). */
+.jobs-app .jobs-game-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(100%, 58rem);
+}
+.jobs-app .jobs-game-btn {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    color 0.12s ease,
+    filter 0.12s ease;
+}
+.jobs-app .jobs-game-btn:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .jobs-game-btn:disabled,
+.jobs-app .jobs-game-btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.jobs-app .jobs-game-btn:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px color-mix(in srgb, var(--jobs-aqua) 75%, var(--text));
+}
+.jobs-app .jobs-game-btn .jobs-kbd {
+  border-color: transparent;
+  background: var(--jobs-muted-fill);
+  color: var(--text-3);
+}
+.jobs-app .jobs-game-btn[data-kind='info'] {
+  flex: 0 0 auto;
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-weight: 500;
+}
+.jobs-app .jobs-game-btn[data-kind='decline'] {
+  border-color: color-mix(in oklab, var(--bad) 35%, var(--border));
+  background: color-mix(in oklab, var(--bad) 7%, var(--surface));
+  color: color-mix(in oklab, var(--bad) 80%, var(--text));
+}
+.jobs-app .jobs-game-btn[data-kind='decline']:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: color-mix(in oklab, var(--bad) 55%, var(--border));
+  background: color-mix(in oklab, var(--bad) 12%, var(--surface));
+  color: color-mix(in oklab, var(--bad) 85%, var(--text));
+}
+.jobs-app .jobs-game-btn[data-kind='approve'] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-weight: 650;
+  box-shadow: var(--jobs-shadow-card);
+}
+.jobs-app .jobs-game-btn[data-kind='approve']:hover:not(:disabled, [aria-disabled='true']) {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  filter: brightness(1.05);
+}
+.jobs-app .jobs-game-btn[data-kind='approve'] .jobs-kbd {
+  background: color-mix(in srgb, var(--jobs-deep) 14%, transparent);
+  color: inherit;
+}
+/* Phones swipe; the key hints only crowd the row. */
+@media (max-width: 639px) {
+  .jobs-app .jobs-game-actions {
+    gap: 0.375rem;
+  }
+  .jobs-app .jobs-game-btn {
+    padding: 0 0.625rem;
+  }
+  .jobs-app .jobs-game-btn .jobs-kbd {
+    display: none;
+  }
+}
+
+/*
+ * Phones: stats and views scroll sideways in one line each instead of
+ * wrapping, and nothing claims a row it does not need — stats share the
+ * title's line when there is room, and the actions join the row's own flow so
+ * they sit beside the view switch where they fit.
+ */
+@media (max-width: 639px) {
+  .jobs-app .jobs-deck-toolbar,
+  .jobs-app .jobs-deck-toolbar__end {
+    flex-wrap: nowrap;
+  }
+  .jobs-app .jobs-deck-toolbar {
+    max-width: 100%;
+    /* Room for focus rings, which the scroller would otherwise clip. */
+    padding-block: 0.1875rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .jobs-app .jobs-deck-toolbar::-webkit-scrollbar {
+    display: none;
+  }
+  .jobs-app .jobs-deck-toolbar > *,
+  .jobs-app .jobs-deck-toolbar__end > * {
+    flex-shrink: 0;
+  }
+  .jobs-app .jobs-cmd {
+    /* A grid or flex item: its wrapped rows never push it past a 375px screen. */
+    min-width: 0;
+    gap: 0.5rem;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats,
+  .jobs-app .jobs-cmd > .jobs-seg {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  /*
+   * Room for the pills' focus rings, which the scroller would otherwise clip,
+   * and for their 40px tap areas (below), without taller pills.
+   */
+  .jobs-app .jobs-cmd > .jobs-stats {
+    margin-block: -0.375rem;
+    padding: 0.375rem 0.1875rem;
+    margin-inline: -0.1875rem;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats > .jobs-stat,
+  .jobs-app .jobs-cmd > .jobs-stats > .jobs-stats__more > .jobs-filter-pill,
+  .jobs-app .jobs-cmd .jobs-seg .jobs-seg__btn {
+    position: relative;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats > .jobs-stat::after,
+  .jobs-app .jobs-cmd > .jobs-stats > .jobs-stats__more > .jobs-filter-pill::after {
+    content: '';
+    position: absolute;
+    inset: -0.375rem -0.1875rem;
+  }
+  /* Any view switch in the row, also one a page wraps in a `display: contents` box. */
+  .jobs-app .jobs-cmd .jobs-seg {
+    padding: 0.125rem;
+  }
+  .jobs-app .jobs-cmd .jobs-seg .jobs-seg__btn {
+    height: 2.25rem;
+  }
+  .jobs-app .jobs-cmd .jobs-seg .jobs-seg__btn::after {
+    content: '';
+    position: absolute;
+    inset: -0.125rem 0;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats {
+    flex: 1 1 12rem;
+  }
+  /* A view switch keeps its own width; only stat pills take the spare room. */
+  .jobs-app .jobs-cmd > .jobs-seg {
+    flex: 0 1 auto;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats::-webkit-scrollbar,
+  .jobs-app .jobs-cmd > .jobs-seg::-webkit-scrollbar {
+    display: none;
+  }
+  .jobs-app .jobs-cmd > .jobs-stats > .jobs-stat {
+    flex-shrink: 0;
+  }
+  .jobs-app .jobs-cmd > .jobs-seg .jobs-seg__btn {
+    flex: 0 0 auto;
+    justify-content: center;
+  }
+  .jobs-app .jobs-cmd__actions {
+    display: contents;
+  }
+  /* Rows whose actions are icon-sized share the title's line instead of adding their own. */
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__lead {
+    order: -2;
+    flex: 1 1 auto;
+  }
+  .jobs-app .jobs-cmd--phone-actions-top > .jobs-cmd__actions > * {
+    order: -1;
+  }
+  /* Labelled actions that fold to their icon on phones; the name stays for screen readers. */
+  .jobs-app .jobs-cmd .jobs-cmd-phone-icon__label,
+  .jobs-app .jobs-cmd .jobs-cmd-phone-icon .jobs-filter-pill > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}
+
+/* Last, so it outranks the hover lifts and pulses above at equal specificity. */
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .jobs-live__dot,
+  .jobs-app .jobs-stat[data-alert] .jobs-stat__dot,
+  .jobs-app .jobs-stat[data-alert] .jobs-stat__icon {
+    animation: none;
+  }
+  .jobs-app .jobs-stat--action:hover,
+  .jobs-app .jobs-btn-hue:hover:not(:disabled),
+  .jobs-app .jobs-game-btn:hover:not(:disabled, [aria-disabled='true']) {
+    transform: none;
+  }
+}
+
+/* ── AI Apply dashboard: status, stat tiles, mode cards, guidance banners ── */
+
+.jobs-app .jobs-ai-overview {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 768px) {
+  .jobs-app .jobs-ai-overview {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .jobs-app .jobs-ai-overview > .jobs-ai-status {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1280px) {
+  .jobs-app .jobs-ai-overview {
+    grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr));
+  }
+  .jobs-app .jobs-ai-overview > .jobs-ai-status {
+    grid-column: auto;
+  }
+}
+
+/* The status card leads the row: the engine's state in words, then its one switch. */
+.jobs-app .jobs-ai-status {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+  overflow: hidden;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.5rem);
+  background: var(--surface);
+  box-shadow: var(--jobs-shadow-card);
+}
+.jobs-app .jobs-ai-status[data-state='running'] {
+  border-color: color-mix(in oklab, var(--jobs-green) 40%, var(--jobs-hairline));
+  background: color-mix(in oklab, var(--jobs-green) 6%, var(--surface));
+}
+.jobs-app .jobs-ai-status[data-state='paused'],
+.jobs-app .jobs-ai-status[data-state='blocked'] {
+  border-color: color-mix(in oklab, var(--warn) 35%, var(--jobs-hairline));
+}
+.jobs-app .jobs-ai-status__title {
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: var(--text);
+}
+.jobs-app .jobs-ai-status__title .jobs-live {
+  height: auto;
+  gap: 0.5rem;
+  padding: 0;
+  color: var(--text);
+  font-size: inherit;
+  font-weight: inherit;
+}
+.jobs-app .jobs-ai-status__title .jobs-live__dot {
+  width: 0.5625rem;
+  height: 0.5625rem;
+}
+.jobs-app .jobs-ai-status__progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--jobs-green) 16%, var(--surface));
+}
+.jobs-app .jobs-ai-status__progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--jobs-grad);
+  transition: width 0.3s ease;
+}
+.jobs-app .jobs-ai-toggle {
+  display: inline-flex;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition:
+    background-color 0.12s ease,
+    border-color 0.12s ease,
+    filter 0.12s ease;
+}
+.jobs-app .jobs-ai-toggle:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .jobs-ai-toggle[data-resume] {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.jobs-app .jobs-ai-toggle[data-resume]:hover:not(:disabled) {
+  filter: brightness(1.05);
+}
+.jobs-app .jobs-ai-toggle:disabled {
+  opacity: 0.5;
+}
+.jobs-app .jobs-ai-toggle:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ring, var(--jobs-aqua-ink));
+}
+
+/* Stat tiles: a sentence-case label over one compact number. */
+.jobs-app .jobs-ai-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.5rem);
+  background: var(--surface);
+  box-shadow: var(--jobs-shadow-card);
+  text-align: left;
+}
+.jobs-app button.jobs-ai-stat {
+  transition: border-color 0.12s ease;
+}
+.jobs-app button.jobs-ai-stat:hover {
+  border-color: color-mix(in oklab, var(--jobs-aqua) 45%, var(--border));
+}
+.jobs-app button.jobs-ai-stat:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ring, var(--jobs-aqua-ink));
+}
+.jobs-app .jobs-ai-stat__label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-2);
+}
+.jobs-app .jobs-ai-stat__value {
+  font-size: 1.75rem;
+  font-weight: 650;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+.jobs-app .jobs-ai-stat__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: var(--text-3);
+}
+
+/* Guidance banners: what the engine is doing for you, and what it still needs. */
+.jobs-app .jobs-ai-banner {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.625rem 0.75rem 0.625rem 0.875rem;
+  border: 1px solid color-mix(in oklab, var(--jobs-green) 30%, var(--jobs-hairline));
+  border-radius: calc(var(--radius) + 0.375rem);
+  background: color-mix(in oklab, var(--jobs-green) 8%, var(--surface));
+  font-size: 0.8125rem;
+  color: var(--text-2);
+}
+.jobs-app .jobs-ai-banner[data-tone='ask'] {
+  border-color: color-mix(in oklab, var(--jobs-sky) 35%, var(--jobs-hairline));
+  background: color-mix(in oklab, var(--jobs-sky) 8%, var(--surface));
+}
+.jobs-app .jobs-ai-banner__action {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  gap: 0.375rem;
+  margin-left: auto;
+  padding: 0 0.875rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jobs-app .jobs-ai-banner__action:hover {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .jobs-ai-banner__action:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--ring, var(--jobs-aqua-ink));
+}
+
+/* Application mode: three large radio cards, hands-off to full control. */
+.jobs-app .jobs-mode-cards {
+  display: grid;
+  overflow: hidden;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.375rem);
+}
+.jobs-app .jobs-mode-card {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.875rem;
+  padding: 0.875rem 1rem;
+  background: var(--surface);
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+.jobs-app .jobs-mode-card + .jobs-mode-card {
+  border-top: 1px solid var(--jobs-hairline);
+}
+.jobs-app .jobs-mode-card:hover:not([aria-disabled='true']) {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .jobs-mode-card[aria-checked='true'] {
+  background: color-mix(in oklab, var(--jobs-green) 9%, var(--surface));
+}
+.jobs-app .jobs-mode-card[aria-disabled='true'] {
+  opacity: 0.6;
+}
+.jobs-app .jobs-mode-card:focus-visible {
+  position: relative;
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--ring, var(--jobs-aqua-ink));
+}
+.jobs-app .jobs-mode-card__icon {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--accent);
+}
+.jobs-app .jobs-mode-card__check {
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  flex-shrink: 0;
+  place-items: center;
+  margin-top: 0.125rem;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  color: var(--accent);
+}
+.jobs-app .jobs-mode-card[aria-checked='true'] .jobs-mode-card__check {
+  border-color: transparent;
+}
+
+/* Review card: the job on the left, why it fits (and where it does not) on the right. */
+.jobs-app .jobs-game-card {
+  container-type: inline-size;
+}
+.jobs-app .jobs-game-split {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+@container (min-width: 42rem) {
+  .jobs-app .jobs-game-split {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    gap: 1.25rem;
+  }
+}
+.jobs-app .jobs-fit-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  align-content: start;
+  gap: 0.875rem;
+  padding: 1rem 1.125rem;
+  border-radius: calc(var(--radius) + 0.375rem);
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .jobs-fit-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+}
+.jobs-app .jobs-fit-line__icon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  margin-top: 0.0625rem;
+}
+.jobs-app .jobs-game-tag {
+  display: inline-flex;
+  height: 1.75rem;
+  max-width: 100%;
+  align-items: center;
+  padding: 0 0.625rem;
+  border-radius: 999px;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jobs-app .jobs-game-footnote {
+  width: min(100%, 58rem);
+  color: var(--text-3);
+  font-size: 0.75rem;
+  text-align: center;
+}

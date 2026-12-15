@@ -1,0 +1,138 @@
+.company-hover-trigger {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  cursor: help;
+  outline: none;
+  border-radius: calc(var(--radius) + 2px);
+}
+
+.company-hover-trigger:focus-visible,
+.company-hover-trigger[aria-expanded='true'] {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--text) 18%, transparent);
+}
+
+.company-popover {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.15rem 0.05rem;
+}
+
+.company-popover__header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+}
+
+.company-popover__name {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+
+.company-popover__meta,
+.company-popover__muted {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: var(--fs-xs);
+  color: var(--ink3);
+  line-height: 1.35;
+}
+
+.company-popover__desc {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--ink2);
+  line-height: 1.45;
+}
+
+.company-popover__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.company-popover__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill, var(--panel2));
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--ink2);
+  text-decoration: none;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+
+.company-popover__link:hover {
+  background: var(--panel2);
+  color: var(--ink);
+}
+
+.company-popover__link:focus-visible,
+.company-popover__cta:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow, color-mix(in oklab, var(--text) 30%, transparent));
+}
+
+/* The role count while the profile loads: a quiet bar, never a "—" placeholder. */
+.company-popover__skeleton {
+  display: inline-block;
+  width: 5.5rem;
+  height: 0.65rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--text) 8%, transparent);
+  vertical-align: middle;
+}
+
+/* A thumb needs a 40px target for each link out. */
+@media (max-width: 639px) {
+  .company-popover__link {
+    min-height: 2.5rem;
+    padding: 0 0.75rem;
+  }
+  .company-popover__cta {
+    min-height: 2.5rem;
+  }
+}
+
+.company-popover__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid color-mix(in oklab, var(--edge) 80%, transparent);
+}
+
+.company-popover__count {
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink3);
+}
+
+.company-popover__cta {
+  border: none;
+  border-radius: 0.375rem;
+  background: transparent;
+  padding: 0 0.25rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--ink2);
+  cursor: pointer;
+}
+
+.company-popover__cta:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

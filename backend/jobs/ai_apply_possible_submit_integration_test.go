@@ -1,0 +1,232 @@
+//go:build integration
+
+package jobs
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type possibleSubmitFixture struct {
+	t     *testing.T
+	ctx   context.Context
+	pool  *pgxpool.Pool
+	repo  *Repository
+	owner string
+}
+
+func newPossibleSubmitFixture(t *testing.T) *possibleSubmitFixture {
+	t.Helper()
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	f := &possibleSubmitFixture{t: t, ctx: context.Background(), pool: db.Pool(), repo: NewRepository(db), owner: uuid.NewString()}
+	cleanApplyFixtureProfiles(t, f.pool, f.owner)
+	if _, err := f.pool.Exec(f.ctx, `insert into public.profiles(id,email) values($1,$2)`, f.owner, f.owner+"@example.test"); err != nil {
+		t.Fatal(err)
+	}
+	return f
+}
+
+func (f *possibleSubmitFixture) application(capture string) string {
+	f.t.Helper()
+	var id string
+	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_applications(profile_id,status,job_title,job_company,capture_payload)
+values($1,'saved','Backend Engineer','Example',$2::jsonb) returning id::text`, f.owner, capture).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+// run inserts a run for the application with the given steps; a running run
+// holds a live lease for runner-1.
+func (f *possibleSubmitFixture) run(appID, status string, steps ...string) string {
+	f.t.Helper()
+	var id string
+	if err := f.pool.QueryRow(f.ctx, `
+insert into linear_job.jobtrace_ai_apply_runs(profile_id,application_id,status,apply_url,ats_provider,site_key,steps,runner_id,lease_expires_at,attempts)
+select $1,$2,$3,'https://jobs.example.test/apply','generic','generic:jobs.example.test',
+  coalesce((select jsonb_agg(jsonb_build_object('at', now(), 'step', s)) from unnest($4::text[]) s), '[]'::jsonb),
+  case when $3 = 'running' then 'runner-1' else '' end,
+  case when $3 = 'running' then now() + interval '5 minutes' end, 1
+returning id::text`, f.owner, appID, status, steps).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+func (f *possibleSubmitFixture) get(id string) *AIApplyRun {
+	f.t.Helper()
+	run, err := f.repo.GetAIApplyRun(f.ctx, f.owner, id)
+	if err != nil || run == nil {
+		f.t.Fatalf("run %s: %v", id, err)
+	}
+	return run
+}
+
+func TestFinishAfterPossibleSubmitWaitsForCandidateInSQL(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	active := []string{aiRunQueued, aiRunRunning, aiRunNeedsUser}
+	for _, tc := range []struct {
+		name, status, reason, runner string
+		steps                        []string
+		wantStatus, wantReason       string
+	}{
+		{name: "older runner times out after submit", status: aiRunFailed, reason: "timeout", runner: "runner-1",
+			steps: []string{"fill", "submit"}, wantStatus: aiRunNeedsUser, wantReason: "uncertain-submit"},
+		{name: "older runner cancels after confirm", status: aiRunCanceled, reason: "closed", runner: "runner-1",
+			steps: []string{"submit", "confirm"}, wantStatus: aiRunNeedsUser, wantReason: "uncertain-submit"},
+		{name: "candidate cancels after submit", status: aiRunCanceled, reason: "canceled by you",
+			steps: []string{"fill", "submit"}, wantStatus: aiRunNeedsUser, wantReason: "uncertain-submit"},
+		{name: "failure after a retry", status: aiRunFailed, reason: "timeout", runner: "runner-1",
+			steps: []string{"submit", "retry", "fill"}, wantStatus: aiRunFailed, wantReason: "timeout"},
+		{name: "failure before submit", status: aiRunFailed, reason: "no-form", runner: "runner-1",
+			steps: []string{"open", "fill"}, wantStatus: aiRunFailed, wantReason: "no-form"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			id := f.run(f.application(`{}`), aiRunRunning, tc.steps...)
+			got, err := f.repo.FinishAIApplyRun(f.ctx, f.owner, id, tc.status, tc.reason, "", false, active, tc.runner)
+			if err != nil || got == nil {
+				t.Fatalf("finish: %+v %v", got, err)
+			}
+			if got.Status != tc.wantStatus || got.Reason != tc.wantReason {
+				t.Fatalf("finished %s/%s, want %s/%s", got.Status, got.Reason, tc.wantStatus, tc.wantReason)
+			}
+			if (got.Status == aiRunNeedsUser) != (got.FinishedAt == nil) {
+				t.Fatalf("finished_at = %v for %s", got.FinishedAt, got.Status)
+			}
+		})
+	}
+
+	t.Run("candidate dismisses an uncertain run", func(t *testing.T) {
+		id := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "submit")
+		got, err := f.repo.FinishAIApplyRun(f.ctx, f.owner, id, aiRunCanceled, "canceled by you", "", false, active, "")
+		if err != nil || got == nil || got.Status != aiRunCanceled {
+			t.Fatalf("cancel needs_user run: %+v %v", got, err)
+		}
+	})
+}
+
+func TestReserveRefusesPossiblePreviousSubmitUnlessConfirmed(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	appID := f.application(`{"applyUrl":"https://boards.greenhouse.io/acme/jobs/1"}`)
+	earlier := f.run(appID, aiRunCanceled, "fill", "submit")
+	in := AIApplyRunInput{ProfileID: f.owner, ApplicationID: appID, Channel: "browser", Status: aiRunQueued,
+		ApplyURL: "https://jobs.example.test/apply", ATSProvider: "generic", SiteKey: "generic:jobs.example.test"}
+
+	if possible, err := f.repo.AIApplyApplicationPossiblySubmitted(f.ctx, f.owner, appID); err != nil || !possible {
+		t.Fatalf("possibly submitted = %v, %v", possible, err)
+	}
+	if applyURL, err := f.repo.AIApplyCaptureApplyURL(f.ctx, f.owner, appID); err != nil || applyURL != "https://boards.greenhouse.io/acme/jobs/1" {
+		t.Fatalf("capture applyUrl = %q, %v", applyURL, err)
+	}
+	if _, created, err := f.repo.ReserveAIApplyRun(f.ctx, in, 5, 0); !errors.Is(err, errAIApplyPossibleSubmit) || created {
+		t.Fatalf("reserve without confirmation: created=%v err=%v", created, err)
+	}
+	var reserved int
+	if err := f.pool.QueryRow(f.ctx, `select count(*)::int from linear_job.jobtrace_ai_apply_runs where application_id=$1`, appID).Scan(&reserved); err != nil || reserved != 1 {
+		t.Fatalf("refused reservation left %d runs: %v", reserved, err)
+	}
+
+	in.ConfirmNotSubmitted = true
+	run, created, err := f.repo.ReserveAIApplyRun(f.ctx, in, 5, 0)
+	if err != nil || !created || run.Status != aiRunQueued {
+		t.Fatalf("confirmed reserve: %+v created=%v err=%v", run, created, err)
+	}
+	old := f.get(earlier)
+	if last := old.Steps[len(old.Steps)-1]; last.Step != "retry" || !strings.Contains(last.Detail, "not submitted") {
+		t.Fatalf("earlier run steps = %+v, want the confirmation recorded", old.Steps)
+	}
+	if possible, err := f.repo.AIApplyApplicationPossiblySubmitted(f.ctx, f.owner, appID); err != nil || possible {
+		t.Fatalf("after confirmation possibly submitted = %v, %v", possible, err)
+	}
+}
+
+func TestCompleteAfterPossibleSubmitChargesOnce(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	if _, err := f.pool.Exec(f.ctx, `insert into linear_job.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	balance := func() int {
+		t.Helper()
+		var n int
+		if err := f.pool.QueryRow(f.ctx, `select balance from linear_job.jobtrace_apply_credits where profile_id=$1`, f.owner).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	ledger := func(runID string) int {
+		t.Helper()
+		var n int
+		if err := f.pool.QueryRow(f.ctx, `select count(*)::int from linear_job.jobtrace_credit_ledger
+where profile_id=$1 and reason='ai_apply' and ref_id=$2`, f.owner, runID).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+
+	submitted := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "submit")
+	got, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, submitted)
+	if err != nil || got == nil || got.Status != aiRunSubmitted || !got.CreditCharged {
+		t.Fatalf("complete after submit: %+v %v", got, err)
+	}
+	if again, err := f.repo.CompleteAIApplyRun(f.ctx, f.owner, submitted); err != nil || again != nil {
+		t.Fatalf("second completion: %+v %v", again, err)
+	}
+	if ledger(submitted) != 1 || balance() != 2 {
+		t.Fatalf("ledger=%d balance=%d, want one charge", ledger(submitted), balance())
+	}
+
+	handoff := f.run(f.application(`{}`), aiRunNeedsUser, "fill", "captcha")
+	got, err = f.repo.CompleteAIApplyRun(f.ctx, f.owner, handoff)
+	if err != nil || got == nil || got.Status != aiRunSubmitted || got.CreditCharged {
+		t.Fatalf("complete after a handoff: %+v %v", got, err)
+	}
+	if ledger(handoff) != 0 || balance() != 2 {
+		t.Fatalf("a handoff the candidate finished spent a credit: ledger=%d balance=%d", ledger(handoff), balance())
+	}
+}
+
+func TestBlockedRunAfterPossibleSubmitIsNotRequeued(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	hold := AIApplyHold{Reason: "rate-limited", Until: time.Now().Add(time.Hour)}
+	submitted := f.run(f.application(`{}`), aiRunRunning, "fill", "submit")
+	if got, err := f.repo.RequeueBlockedAIApplyRun(f.ctx, f.owner, submitted, "runner-1", hold); err != nil || got != nil {
+		t.Fatalf("requeued a run that may have submitted: %+v %v", got, err)
+	}
+	clean := f.run(f.application(`{}`), aiRunRunning, "fill")
+	if got, err := f.repo.RequeueBlockedAIApplyRun(f.ctx, f.owner, clean, "runner-1", hold); err != nil || got == nil || got.Status != aiRunQueued {
+		t.Fatalf("blocked run before submit: %+v %v", got, err)
+	}
+}
+
+func TestRetryRefusesWhileAnotherRunMayHaveSubmitted(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	if _, err := f.pool.Exec(f.ctx, `insert into linear_job.jobtrace_apply_credits(profile_id,balance) values($1,3)`, f.owner); err != nil {
+		t.Fatal(err)
+	}
+	appID := f.application(`{}`)
+	earlier := f.run(appID, aiRunCanceled, "fill", "submit")
+	later := f.run(appID, aiRunFailed, "fill")
+
+	if run, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, later, false); !errors.Is(err, errAIApplyPossibleSubmit) || run != nil {
+		t.Fatalf("retry without confirmation: %+v, %v", run, err)
+	}
+	if got := f.get(later); got.Status != aiRunFailed {
+		t.Fatalf("refused retry moved the run to %s", got.Status)
+	}
+
+	run, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, later, true)
+	if err != nil || run == nil || run.Status != aiRunQueued {
+		t.Fatalf("confirmed retry: %+v, %v", run, err)
+	}
+	old := f.get(earlier)
+	if last := old.Steps[len(old.Steps)-1]; last.Step != "retry" || !strings.Contains(last.Detail, "not submitted") {
+		t.Fatalf("earlier run steps = %+v, want the confirmation recorded", old.Steps)
+	}
+}

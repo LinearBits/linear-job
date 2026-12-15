@@ -1,0 +1,125 @@
+import { useId, useRef, type ReactNode } from 'react';
+import { X, type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
+import { useFocusTrap } from '@/lib/utils/useFocusTrap';
+import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
+import type { JobsHue } from '@jobs/design/jobsHue';
+
+const SHEET_WIDTH = {
+  md: 'max-w-xl',
+  // Records with many sections (an application) use the extra width on desktops.
+  lg: 'max-w-xl lg:max-w-2xl xl:max-w-3xl',
+} as const;
+
+/**
+ * Right-hand sheet (full screen on phones) with a focus trap and scroll lock.
+ * The head takes an icon chip, or a `leading` node such as a company logo.
+ */
+export function SideSheet({
+  title,
+  subtitle,
+  icon,
+  hue,
+  leading,
+  actions,
+  onClose,
+  children,
+  footer,
+  size = 'md',
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  icon?: LucideIcon;
+  hue?: JobsHue;
+  leading?: ReactNode;
+  actions?: ReactNode;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: keyof typeof SHEET_WIDTH;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const subtitleId = useId();
+  useFocusTrap(true, panelRef, { onEscape: onClose });
+  useBodyScrollLock(true);
+
+  return (
+    <div className="fixed inset-0 z-[70] flex justify-end sm:p-2">
+      <button
+        type="button"
+        aria-label="Close"
+        tabIndex={-1}
+        onClick={onClose}
+        className="jobs-dialog-backdrop absolute inset-0 cursor-default"
+      />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={subtitle ? subtitleId : undefined}
+        data-hue={hue}
+        className={cn(
+          'jobs-dialog relative flex h-full w-full flex-col overflow-hidden max-sm:rounded-none max-sm:border-0',
+          SHEET_WIDTH[size],
+        )}
+      >
+        {leading ? (
+          <div className="jobs-dialog__head max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain max-sm:flex-wrap">
+            {leading}
+            <div className="min-w-0 flex-1 self-center">
+              <h2
+                id={titleId}
+                title={title}
+                className="text-sm font-semibold leading-5 text-ink [overflow-wrap:anywhere]"
+              >
+                {title}
+              </h2>
+              {subtitle ? (
+                <div
+                  id={subtitleId}
+                  className="text-[length:var(--fs-xs)] leading-4 text-ink3 [overflow-wrap:anywhere]"
+                >
+                  {subtitle}
+                </div>
+              ) : null}
+            </div>
+            {actions ? (
+              <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1 self-center max-sm:order-last max-sm:basis-full max-sm:justify-end sm:gap-1.5">
+                {actions}
+              </div>
+            ) : null}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              className="sticky top-0 grid size-8 shrink-0 place-items-center self-start rounded-lg bg-panel text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+            >
+              <X className="h-4 w-4" aria-hidden />
+            </button>
+          </div>
+        ) : (
+          <JobsDialogHeader
+            titleId={titleId}
+            title={title}
+            description={subtitle}
+            descriptionId={subtitleId}
+            {...(icon ? { icon } : {})}
+            actions={actions}
+            onClose={onClose}
+          />
+        )}
+        <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          {children}
+        </div>
+        {footer ? (
+          <footer className="jobs-dialog__foot max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain">
+            {footer}
+          </footer>
+        ) : null}
+      </div>
+    </div>
+  );
+}

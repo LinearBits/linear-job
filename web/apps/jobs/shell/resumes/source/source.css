@@ -1,0 +1,420 @@
+/* File panel: how an upload was read. The X-ray is paper (white in every
+   theme), so its role tints are a fixed palette, not theme tokens. */
+
+.jobs-app .rsource {
+  --rs-role-name: #7c3aed;
+  --rs-role-headline: #a855f7;
+  --rs-role-contact: #0891b2;
+  --rs-role-heading: #2563eb;
+  --rs-role-entry: #059669;
+  --rs-role-date: #65a30d;
+  --rs-role-bullet: #d97706;
+  --rs-role-body: #94a3b8;
+}
+.jobs-app .rsource-compare {
+  --rs-role-name: #7c3aed;
+  --rs-role-headline: #a855f7;
+  --rs-role-contact: #0891b2;
+  --rs-role-heading: #2563eb;
+  --rs-role-entry: #059669;
+  --rs-role-date: #65a30d;
+  --rs-role-bullet: #d97706;
+  --rs-role-body: #94a3b8;
+}
+
+/* ── File chip ─────────────────────────────────────────────────────────── */
+
+.jobs-app .rsource-file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0.25rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface-2, var(--jobs-muted-fill));
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+}
+.jobs-app .rsource-file__name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rsource-file__meta {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+
+/* ── Steps ─────────────────────────────────────────────────────────────── */
+
+.jobs-app .rsource-steps {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+.jobs-app .rsource-step {
+  position: relative;
+  display: flex;
+  gap: 0.625rem;
+  padding: 0.3125rem 0 0.4375rem;
+}
+/* The thread between dots. */
+.jobs-app .rsource-step:not(:last-child)::before {
+  position: absolute;
+  top: 1.5rem;
+  bottom: -0.25rem;
+  left: 0.5625rem;
+  width: 1px;
+  background: var(--jobs-hairline);
+  content: '';
+}
+.jobs-app .rsource-step__dot {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  place-items: center;
+  margin-top: 0.0625rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--good) 16%, var(--surface));
+  color: color-mix(in oklab, var(--good) 80%, var(--text));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--good) 35%, transparent);
+}
+.jobs-app .rsource-step[data-state='active'] .rsource-step__dot {
+  background: color-mix(in oklab, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.jobs-app .rsource-step[data-state='warn'] .rsource-step__dot {
+  background: color-mix(in oklab, var(--warn) 16%, var(--surface));
+  color: color-mix(in oklab, var(--warn) 85%, var(--text));
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--warn) 40%, transparent);
+}
+.jobs-app .rsource-step[data-state='skip'] .rsource-step__dot {
+  background: var(--jobs-muted-fill);
+  color: var(--text-3);
+  box-shadow: 0 0 0 1px var(--jobs-hairline);
+}
+.jobs-app .rsource-step__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rsource-step__num {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.jobs-app .rsource-step[data-state='skip'] .rsource-step__title {
+  color: var(--text-2);
+}
+.jobs-app .rsource-step__summary {
+  margin-top: 0.0625rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  line-height: 1.45;
+}
+.jobs-app .rsource-step__more {
+  margin-top: 0.125rem;
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rsource-step__details {
+  margin-top: 0.25rem;
+  border-left: 2px solid var(--jobs-hairline);
+  padding-left: 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  line-height: 1.5;
+}
+
+/* ── X-ray ─────────────────────────────────────────────────────────────── */
+
+.jobs-app .rsource-thumb {
+  overflow: hidden;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: #f1f5f9;
+  padding: 0.5rem;
+}
+.rsource-xray {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 2px;
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.12),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+.rsource-xray__paper {
+  fill: var(--rs-paper, #ffffff);
+}
+.rsource-xray__box {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 0.6;
+  transition:
+    fill 120ms ease,
+    stroke 120ms ease;
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='name'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-name) 20%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='headline'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-headline) 18%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='contact'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-contact) 18%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='heading'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-heading) 20%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='entry'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-entry) 17%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='date'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-date) 18%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='bullet'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-bullet) 14%, transparent);
+}
+.rsource-xray[data-roles] .rsource-xray__line[data-role='body'] .rsource-xray__box {
+  fill: color-mix(in oklab, var(--rs-role-body) 14%, transparent);
+}
+/* Pointing at a section dims the rest of the page. */
+.rsource-xray[data-active] .rsource-xray__line:not([data-lit]) {
+  opacity: 0.38;
+}
+.rsource-xray__line[data-lit] .rsource-xray__box {
+  stroke: rgba(15, 23, 42, 0.45);
+}
+.rsource-xray__line[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+.rsource-xray__line[role='button']:focus-visible .rsource-xray__box {
+  stroke: var(--accent, #4338ca);
+  stroke-width: 1.2;
+}
+.rsource-xray__flow {
+  overflow: hidden;
+  white-space: normal;
+}
+
+.jobs-app .rsource-legend,
+.jobs-app .rsource-compare .rsource-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.625rem;
+  margin-top: 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rsource-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+.jobs-app .rsource-legend__swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 0.1875rem;
+}
+.jobs-app .rsource-legend li[data-role='name'] .rsource-legend__swatch {
+  background: var(--rs-role-name);
+}
+.jobs-app .rsource-legend li[data-role='headline'] .rsource-legend__swatch {
+  background: var(--rs-role-headline);
+}
+.jobs-app .rsource-legend li[data-role='contact'] .rsource-legend__swatch {
+  background: var(--rs-role-contact);
+}
+.jobs-app .rsource-legend li[data-role='heading'] .rsource-legend__swatch {
+  background: var(--rs-role-heading);
+}
+.jobs-app .rsource-legend li[data-role='entry'] .rsource-legend__swatch {
+  background: var(--rs-role-entry);
+}
+.jobs-app .rsource-legend li[data-role='date'] .rsource-legend__swatch {
+  background: var(--rs-role-date);
+}
+.jobs-app .rsource-legend li[data-role='bullet'] .rsource-legend__swatch {
+  background: var(--rs-role-bullet);
+}
+.jobs-app .rsource-legend li[data-role='body'] .rsource-legend__swatch {
+  background: var(--rs-role-body);
+}
+
+.jobs-app .rsource-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  cursor: pointer;
+}
+.jobs-app .rsource-toggle input {
+  accent-color: var(--accent);
+}
+
+/* ── Measured style ────────────────────────────────────────────────────── */
+
+.jobs-app .rsource-fonts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.jobs-app .rsource-font {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.jobs-app .rsource-font__sample {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--rs-paper, #ffffff);
+  color: var(--rs-paper-ink, #111111);
+  font-size: 1.125rem;
+}
+.jobs-app .rsource-font__name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rsource-font__meta {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rsource-share {
+  position: relative;
+  display: block;
+  width: 3.5rem;
+  height: 0.3125rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rsource-share > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: color-mix(in oklab, var(--accent) 70%, var(--text));
+}
+.jobs-app .rsource-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  margin-top: 0.625rem;
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rsource-colors li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  color: var(--text-2);
+}
+.jobs-app .rsource-colors__chip {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 0.25rem;
+  box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.18);
+}
+.jobs-app .rsource-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1875rem 0.75rem;
+  margin-top: 0.625rem;
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rsource-facts > div {
+  display: contents;
+}
+.jobs-app .rsource-facts dt {
+  color: var(--text-3);
+}
+.jobs-app .rsource-facts dd {
+  min-width: 0;
+  color: var(--text);
+}
+.jobs-app .rsource-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.625rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  line-height: 1.45;
+}
+.jobs-app .rsource-notes li {
+  display: flex;
+  gap: 0.375rem;
+}
+.jobs-app .rsource-notes svg {
+  margin-top: 0.125rem;
+}
+
+/* ── Side by side ──────────────────────────────────────────────────────── */
+
+.jobs-app .rsource-compare__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: 0 1rem 1rem;
+}
+.jobs-app .rsource-compare__col {
+  min-width: 0;
+}
+.jobs-app .rsource-compare__label {
+  display: flex;
+  min-height: 1.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.375rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rsource-compare__rebuilt {
+  overflow: hidden;
+  border-radius: 2px;
+  box-shadow:
+    0 10px 28px rgba(15, 23, 42, 0.12),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+/* The rebuilt page is a fixed 8.5in sheet zoomed to the column (inline zoom). */
+.jobs-app .rsource-compare__paper {
+  width: 8.5in;
+}
+.jobs-app .rsource-compare__paper .resume-template {
+  min-height: 11in;
+  box-shadow: none;
+}
+.jobs-app .rsource-compare [data-rsource-lit] {
+  border-radius: 4px;
+  outline: 2px solid rgba(67, 56, 202, 0.55);
+  outline-offset: 4px;
+  background: rgba(99, 102, 241, 0.06);
+}
+@media (max-width: 767px) {
+  .jobs-app .rsource-compare__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

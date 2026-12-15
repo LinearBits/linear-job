@@ -1,0 +1,89 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const fetchAccess = vi.hoisted(() => vi.fn());
+const ent = vi.hoisted(() => ({ ai: false }));
+const upgrade = vi.hoisted(() => ({ open: vi.fn() }));
+
+vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetch: fetchAccess }));
+vi.mock('@/platform/session/authContext', () => ({
+  useAuthOptional: () => ({ userId: 'member-1', isAnonymous: false }),
+}));
+vi.mock('@linearbits/shared/billing/EntitlementsProvider', () => ({
+  useOptionalEntitlements: () => ({ can: (key: string) => key === 'ai_resume' && ent.ai }),
+}));
+vi.mock('@/store/billing/premiumUpgradeContext', () => ({
+  useOptionalPremiumUpgrade: () => upgrade,
+}));
+
+import { resetAiResumeAccessCache, useAiResumeAccess } from './useAiResumeAccess';
+
+afterEach(() => {
+  resetAiResumeAccessCache();
+  vi.clearAllMocks();
+  ent.ai = false;
+});
+
+describe('useAiResumeAccess', () => {
+  it('reads the ai_resume gate from /api/jobs/access, loading first', async () => {
+    fetchAccess.mockResolvedValue({
+      features: { ai_resume: { allowed: false, state: 'upgrade', message: 'Pro includes it' } },
+    });
+    const { result } = renderHook(() => useAiResumeAccess('test'));
+    expect(result.current.state).toBe('loading');
+    await waitFor(() => expect(result.current.state).toBe('upgrade'));
+    expect(result.current.allowed).toBe(false);
+    expect(result.current.message).toBe('Pro includes it');
+    expect(fetchAccess).toHaveBeenCalledWith('/api/jobs/access');
+
+    result.current.startUpgrade();
+    expect(upgrade.open).toHaveBeenCalledWith(
+      expect.objectContaining({ featureLabel: 'AI résumé tools', source: 'jobs:test' }),
+    );
+  });
+
+  it('says when no plan includes the tools yet', async () => {
+    fetchAccess.mockResolvedValue({
+      features: { ai_resume: { allowed: false, state: 'unavailable' } },
+    });
+    const { result } = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(result.current.state).toBe('unavailable'));
+    expect(result.current.message).toMatch(/aren’t part of any plan yet/);
+  });
+
+  it('keeps the last answer through a re-check, and hides only when the new one says no', async () => {
+    const granted = { features: { ai_resume: { allowed: true, state: 'granted' } } };
+    fetchAccess.mockResolvedValue(granted);
+    const { result } = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(result.current.state).toBe('granted'));
+
+    // Back on the tab: the re-check is still in flight, and the tools stay.
+    let answer: (value: unknown) => void = () => {};
+    fetchAccess.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    act(() => resetAiResumeAccessCache());
+    expect(fetchAccess).toHaveBeenCalledTimes(2);
+    expect(result.current.allowed).toBe(true);
+
+    // A re-check that fails is no answer.
+    await act(async () => answer(null));
+    expect(result.current.state).toBe('granted');
+
+    fetchAccess.mockResolvedValueOnce({
+      features: { ai_resume: { allowed: false, state: 'upgrade' } },
+    });
+    await act(async () => resetAiResumeAccessCache());
+    expect(result.current.state).toBe('upgrade');
+    expect(result.current.allowed).toBe(false);
+  });
+
+  it('falls back to the entitlement flag, without an upgrade pitch, when the gate is unreadable', async () => {
+    fetchAccess.mockResolvedValue(null);
+    ent.ai = true;
+    const { result } = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(result.current.state).toBe('granted'));
+    expect(result.current.allowed).toBe(true);
+  });
+});

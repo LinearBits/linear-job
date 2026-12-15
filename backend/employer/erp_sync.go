@@ -1,0 +1,442 @@
+package employer
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-bits/shared/safe"
+)
+
+const (
+	// erpSyncBatch bounds one organization's pass: the postings and the
+	// applicants a pass mirrors, and the open applicants per hire lookup.
+	erpSyncBatch = 500
+	// erpSyncOverlap replays a little before the watermark, so a change that
+	// committed while the previous pass read is not skipped.
+	erpSyncOverlap = 5 * time.Minute
+	// erpReconcileInterval is how often the reconcile worker passes over every
+	// linked organization.
+	erpReconcileInterval   = 10 * time.Minute
+	erpReconcileFirstDelay = time.Minute
+	// erpAfterCommitTimeout bounds the mirror of one applicant after a Jobs
+	// request committed.
+	erpAfterCommitTimeout = 30 * time.Second
+	// erpReconcileLockKey is the advisory lock one reconcile pass holds
+	// ("JobsERPs"), so replicas do not run the same pass at once.
+	erpReconcileLockKey int64 = 0x4a6f627345525073
+)
+
+// ERPSyncReport counts what one sync mirrored.
+type ERPSyncReport struct {
+	Postings     int `json:"postings"`
+	Applications int `json:"applications"`
+	Hired        int `json:"hired"`
+	Failed       int `json:"failed"`
+}
+
+// ERPSync mirrors linked organizations' postings and applicants into their
+// ERP company, and moves an applicant the ERP hired to hired in Jobs.
+//
+// Every write is an idempotent upsert keyed by the Jobs ID, so the three ways
+// in — right after a Jobs change, the ERP's hire event, and the periodic
+// reconcile that replays what changed since the link's watermark and asks the
+// ERP which open applicants it hired — can overlap, repeat or arrive out of
+// order without duplicating anything. Pad's event bus drops events when full;
+// the reconcile is what makes a dropped one harmless.
+type ERPSync struct {
+	repo *Repository
+	erp  ERPHiring
+	now  func() time.Time
+	// afterCommit runs fn once a Jobs request has committed, detached from the
+	// request. Tests run it inline.
+	afterCommit func(fn func(ctx context.Context))
+}
+
+type companyHireReadback interface {
+	HiredApplicationsForCompany(ctx context.Context, tenantID, companyID string, submissionIDs []string) ([]string, error)
+	CompanyApplicationForEvent(ctx context.Context, tenantID, entityID string) (submissionID, companyID string, hired bool, err error)
+}
+
+var errERPCompanyHireUnavailable = errors.New("company-scoped ERP hire readback is not available")
+
+func newERPSync(repo *Repository) *ERPSync {
+	return &ERPSync{
+		repo: repo,
+		now:  time.Now,
+		afterCommit: func(fn func(ctx context.Context)) {
+			safe.GoFunc("employer.erp_sync.after_commit", func() {
+				ctx, cancel := context.WithTimeout(context.Background(), erpAfterCommitTimeout)
+				defer cancel()
+				fn(ctx)
+			})
+		},
+	}
+}
+
+func (s *ERPSync) enabled(ctx context.Context) bool {
+	return s != nil && s.erp != nil && s.repo != nil && s.erp.Available(ctx)
+}
+
+// submissionChanged mirrors one applicant after the request that changed it
+// committed. A failure is logged; the reconcile retries it.
+func (s *ERPSync) submissionChanged(submissionID string) {
+	if s == nil || s.erp == nil || s.afterCommit == nil || submissionID == "" {
+		return
+	}
+	s.afterCommit(func(ctx context.Context) {
+		if !s.enabled(ctx) {
+			return
+		}
+		if err := s.SyncSubmission(ctx, submissionID); err != nil {
+			slog.Warn("jobs: erp mirror of applicant failed; the reconcile will retry",
+				"submission_id", submissionID, "error", err)
+		}
+	})
+}
+
+// SyncSubmission mirrors one applicant and its posting into its
+// organization's linked company. An unlinked organization is left alone.
+func (s *ERPSync) SyncSubmission(ctx context.Context, submissionID string) error {
+	if !s.enabled(ctx) {
+		return ErrERPUnavailable
+	}
+	sub, link, err := s.repo.erpSyncSubmissionByID(ctx, submissionID)
+	if err != nil || link == nil {
+		return err
+	}
+	posting, err := s.repo.erpSyncPostingByID(ctx, sub.OrganizationID, sub.PostingID)
+	if err != nil {
+		return err
+	}
+	if err := s.erp.UpsertPosting(ctx, postingMirror(*link, posting)); err != nil {
+		return err
+	}
+	_, err = s.mirrorApplicant(ctx, *link, sub)
+	return err
+}
+
+// mirrorApplicant upserts the applicant's application and reports whether
+// the ERP has hired them, moving them to hired in Jobs when it has.
+func (s *ERPSync) mirrorApplicant(ctx context.Context, link ERPLink, sub erpSyncSubmission) (bool, error) {
+	state, err := s.erp.UpsertApplication(ctx, applicationMirror(link, sub))
+	if err != nil {
+		return false, err
+	}
+	if state.Status != "hired" {
+		return false, nil
+	}
+	return s.markHired(ctx, link, sub.ID, sub.Stage)
+}
+
+// markHired moves an applicant the ERP hired to hired, as no team member.
+// One already hired is left alone; one Jobs closed (rejected, withdrawn) is
+// reported and kept.
+func (s *ERPSync) markHired(ctx context.Context, link ERPLink, submissionID, stage string) (bool, error) {
+	if stage == "hired" {
+		return false, nil
+	}
+	changed, err := s.repo.updateApplicantStage(ctx, link.OrganizationID, submissionID, "", "hired", &link)
+	if errors.Is(err, ErrInvalidTransition) {
+		slog.Warn("jobs: the ERP hired an applicant Jobs has closed; left as is",
+			"organization_id", link.OrganizationID, "submission_id", submissionID, "stage", stage)
+		return false, nil
+	}
+	return changed, err
+}
+
+// SyncOrganization mirrors a linked organization. full replays its most
+// recent postings and applicants whatever the watermark (Sync now, a new
+// link); otherwise only what changed since the watermark is mirrored. Either
+// way it then asks the ERP which open applicants it has hired. The watermark
+// advances only past a pass that mirrored everything it read.
+func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool) (ERPSyncReport, error) {
+	var report ERPSyncReport
+	if !s.enabled(ctx) {
+		return report, ErrERPUnavailable
+	}
+	started := s.now().UTC()
+	var since *time.Time
+	if !full && link.LastSyncedAt != nil {
+		from := link.LastSyncedAt.Add(-erpSyncOverlap)
+		since = &from
+	}
+	postings, err := s.repo.erpSyncPostings(ctx, link.OrganizationID, since, erpSyncBatch)
+	if err != nil {
+		return report, err
+	}
+	mirrored := map[string]bool{}
+	for _, posting := range postings {
+		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
+			report.Failed++
+			slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
+				"posting_id", posting.ID, "error", err)
+			continue
+		}
+		mirrored[posting.ID] = true
+		report.Postings++
+	}
+	submissions, err := s.repo.erpSyncSubmissions(ctx, link.OrganizationID, since, erpSyncBatch)
+	if err != nil {
+		return report, err
+	}
+	missingPostingIDs := make([]string, 0)
+	seenMissing := map[string]bool{}
+	for _, sub := range submissions {
+		if !mirrored[sub.PostingID] && !seenMissing[sub.PostingID] {
+			seenMissing[sub.PostingID] = true
+			missingPostingIDs = append(missingPostingIDs, sub.PostingID)
+		}
+	}
+	var missingPostings map[string]erpSyncPosting
+	if len(missingPostingIDs) > 0 {
+		missingPostings, err = s.repo.erpSyncPostingsByIDs(ctx, link.OrganizationID, missingPostingIDs)
+		if err != nil {
+			return report, err
+		}
+	}
+	for _, sub := range submissions {
+		if !mirrored[sub.PostingID] {
+			posting, found := missingPostings[sub.PostingID]
+			var perr error
+			if !found {
+				perr = ErrNotFound
+			} else {
+				perr = s.erp.UpsertPosting(ctx, postingMirror(link, posting))
+			}
+			if perr != nil {
+				report.Failed++
+				slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
+					"posting_id", sub.PostingID, "error", perr)
+				continue
+			}
+			mirrored[sub.PostingID] = true
+			report.Postings++
+		}
+		hired, err := s.mirrorApplicant(ctx, link, sub)
+		if err != nil {
+			report.Failed++
+			slog.Warn("jobs: erp mirror of applicant failed", "organization_id", link.OrganizationID,
+				"submission_id", sub.ID, "error", err)
+			continue
+		}
+		report.Applications++
+		if hired {
+			report.Hired++
+		}
+	}
+	hired, err := s.reconcileHires(ctx, link)
+	report.Hired += hired
+	if err != nil {
+		report.Failed++
+		slog.Warn("jobs: erp hire reconcile failed", "organization_id", link.OrganizationID, "error", err)
+	}
+	watermark := erpSyncWatermark(started, since, postings, submissions)
+	if report.Failed == 0 {
+		if err := s.repo.markERPSynced(ctx, link, watermark); err != nil {
+			return report, err
+		}
+	}
+	return report, nil
+}
+
+// erpSyncWatermark is where the next incremental pass starts. A list that
+// reached the batch limit holds it back: the next pass resumes just after the
+// last change that list read (the watermark minus the overlap). The list
+// holds every row sharing that change's updated_at (erpSyncWindow), so the
+// pass moves past it rather than reading the same batch again, and postings
+// past the limit are not skipped when the applicants fit in one batch.
+func erpSyncWatermark(started time.Time, since *time.Time, postings []erpSyncPosting, submissions []erpSyncSubmission) time.Time {
+	watermark := started
+	if since == nil {
+		return watermark
+	}
+	resume := func(last time.Time) time.Time { return last.Add(erpSyncOverlap + time.Microsecond) }
+	if len(postings) >= erpSyncBatch {
+		watermark = minTime(watermark, resume(postings[len(postings)-1].UpdatedAt))
+	}
+	if len(submissions) >= erpSyncBatch {
+		watermark = minTime(watermark, resume(submissions[len(submissions)-1].UpdatedAt))
+	}
+	return watermark
+}
+
+func minTime(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
+}
+
+// reconcileHires moves the organization's open applicants the ERP has hired
+// to hired: the path that catches a hire event Pad's bus dropped.
+func (s *ERPSync) reconcileHires(ctx context.Context, link ERPLink) (int, error) {
+	hiring, ok := s.erp.(companyHireReadback)
+	moved := 0
+	after := ""
+	for {
+		open, err := s.repo.openSubmissionIDs(ctx, link.OrganizationID, after, erpSyncBatch)
+		if err != nil || len(open) == 0 {
+			return moved, err
+		}
+		if !ok || link.CompanyID == "" {
+			return moved, errERPCompanyHireUnavailable
+		}
+		hiredIDs, err := hiring.HiredApplicationsForCompany(ctx, link.TenantID, link.CompanyID, open)
+		if err != nil {
+			return moved, err
+		}
+		for _, id := range hiredIDs {
+			ok, err := s.markHired(ctx, link, id, "")
+			if err != nil {
+				return moved, err
+			}
+			if ok {
+				moved++
+			}
+		}
+		if len(open) < erpSyncBatch {
+			return moved, nil
+		}
+		after = open[len(open)-1]
+	}
+}
+
+// Reconcile syncs every linked organization from its watermark.
+func (s *ERPSync) Reconcile(ctx context.Context) {
+	if !s.enabled(ctx) {
+		return
+	}
+	links, err := s.repo.ListERPLinks(ctx)
+	if err != nil {
+		slog.Warn("jobs: erp reconcile could not list links", "error", err)
+		return
+	}
+	for _, link := range links {
+		if ctx.Err() != nil {
+			return
+		}
+		if _, err := s.SyncOrganization(ctx, link, false); err != nil {
+			slog.Warn("jobs: erp reconcile of organization failed", "organization_id", link.OrganizationID, "error", err)
+		}
+	}
+}
+
+// RunReconcileWorker reconciles every linked organization every
+// erpReconcileInterval while active, one replica at a time.
+func (s *ERPSync) RunReconcileWorker(ctx context.Context, active func(context.Context) bool) {
+	if s == nil || s.repo == nil || s.repo.db == nil {
+		<-ctx.Done()
+		return
+	}
+	timer := time.NewTimer(erpReconcileFirstDelay)
+	defer timer.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-timer.C:
+		}
+		if active == nil || active(ctx) {
+			s.reconcileOnce(ctx)
+		}
+		timer.Reset(erpReconcileInterval)
+	}
+}
+
+func (s *ERPSync) reconcileOnce(ctx context.Context) {
+	if !s.enabled(ctx) {
+		return
+	}
+	conn, err := s.repo.db.Pool().Acquire(ctx)
+	if err != nil {
+		slog.Warn("jobs: erp reconcile could not acquire a connection", "error", err)
+		return
+	}
+	defer conn.Release()
+	var locked bool
+	if err := conn.QueryRow(ctx, `select pg_try_advisory_lock($1)`, erpReconcileLockKey).Scan(&locked); err != nil || !locked {
+		return
+	}
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `select pg_advisory_unlock($1)`, erpReconcileLockKey)
+	}()
+	s.Reconcile(ctx)
+}
+
+// HandleERPEvent brings an ERP hire of a mirrored application back to Jobs.
+// Only workspaces some organization links into are asked about the record.
+func (s *ERPSync) HandleERPEvent(ctx context.Context, eventType, tenantID, entityID string) {
+	if !isERPStatusEvent(eventType) || tenantID == "" || entityID == "" || !s.enabled(ctx) {
+		return
+	}
+	hiring, ok := s.erp.(companyHireReadback)
+	if !ok {
+		return
+	}
+	linked, err := s.repo.linksForTenant(ctx, tenantID)
+	if err != nil || len(linked) == 0 {
+		if err != nil {
+			slog.Warn("jobs: erp event link lookup failed", "error", err)
+		}
+		return
+	}
+	submissionID, companyID, hired, err := hiring.CompanyApplicationForEvent(ctx, tenantID, entityID)
+	if err != nil {
+		slog.Warn("jobs: erp event lookup failed; the reconcile will retry", "error", err)
+		return
+	}
+	if !hired || companyID == "" || !validUUID(submissionID) {
+		return
+	}
+	sub, link, err := s.repo.erpSyncSubmissionByID(ctx, submissionID)
+	if err != nil || link == nil || link.TenantID != tenantID || link.CompanyID != companyID {
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			slog.Warn("jobs: erp hire lookup failed; the reconcile will retry", "error", err)
+		}
+		return
+	}
+	if _, err := s.markHired(ctx, *link, sub.ID, sub.Stage); err != nil {
+		slog.Warn("jobs: erp hire could not move the applicant; the reconcile will retry",
+			"submission_id", sub.ID, "error", err)
+	}
+}
+
+func isERPStatusEvent(eventType string) bool {
+	return eventType == "entity.status_changed" ||
+		strings.HasSuffix(eventType, ".hired")
+}
+
+func postingMirror(link ERPLink, p erpSyncPosting) ERPPostingMirror {
+	return ERPPostingMirror{
+		TenantID:       link.TenantID,
+		CompanyID:      link.CompanyID,
+		ExternalID:     p.ID,
+		Title:          strings.TrimSpace(p.Title),
+		Description:    p.Description,
+		Department:     p.Department,
+		Location:       p.Location,
+		EmploymentType: p.EmploymentType,
+		Status:         erpPostingStatus(p.Status),
+		Currency:       p.Currency,
+		SalaryMin:      p.SalaryMin,
+		SalaryMax:      p.SalaryMax,
+		Posted:         p.PublishedAt,
+	}
+}
+
+func applicationMirror(link ERPLink, sub erpSyncSubmission) ERPApplicationMirror {
+	return ERPApplicationMirror{
+		TenantID:          link.TenantID,
+		CompanyID:         link.CompanyID,
+		ExternalID:        sub.ID,
+		PostingExternalID: sub.PostingID,
+		CandidateName:     strings.TrimSpace(sub.CandidateName),
+		CandidateEmail:    strings.TrimSpace(sub.CandidateEmail),
+		ApplicantURL:      applicantPath(sub.OrganizationID, sub.ID),
+		Status:            erpApplicationStatus(sub.Stage),
+		AppliedOn:         sub.SubmittedAt,
+	}
+}

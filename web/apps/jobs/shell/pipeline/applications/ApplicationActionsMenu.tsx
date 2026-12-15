@@ -1,0 +1,91 @@
+import { AlarmClock, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import { PIPELINE_STAGES, stageOf } from '@jobs/shell/hub/applications/pipelineMeta';
+import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { applicationCompany, applicationTitle } from './applicationText';
+import { safeExternalUrl } from '@jobs/lib/utils/url';
+import { SNOOZE_OPTIONS } from './trackerSnooze';
+
+/**
+ * A card's or row's secondary actions behind one "⋯": the original posting,
+ * stepping a stage either way, and snoozing it off the board for a while.
+ */
+export function ApplicationActionsMenu({
+  app,
+  onStep,
+  canStepBack = false,
+  canStepForward = false,
+  onSnooze,
+  className,
+}: {
+  app: Application;
+  onStep?: ((app: Application, direction: -1 | 1) => void) | undefined;
+  canStepBack?: boolean;
+  canStepForward?: boolean;
+  onSnooze?: ((app: Application, days: number) => void) | undefined;
+  className?: string;
+}) {
+  const sourceUrl = safeExternalUrl(app.sourceUrl);
+  const steps = Boolean(onStep) && (canStepBack || canStepForward);
+  // Name the column a step lands in, so the reader knows where the role goes.
+  const stageIndex = PIPELINE_STAGES.findIndex((stage) => stage.id === stageOf(app.status).id);
+  const previousStage = PIPELINE_STAGES[stageIndex - 1];
+  const nextStage = PIPELINE_STAGES[stageIndex + 1];
+  if (!sourceUrl && !steps && !onSnooze) return null;
+  const title = applicationTitle(app);
+  const company = applicationCompany(app);
+  return (
+    <MoreMenu
+      iconOnly
+      label={`More actions: ${title}${company ? `, ${company}` : ''}`}
+      width={240}
+      {...(className ? { className } : {})}
+    >
+      {(close) => (
+        <>
+          {sourceUrl ? (
+            <MenuItem
+              icon={ExternalLink}
+              label="Open the posting"
+              hint={new URL(sourceUrl).hostname.replace(/^www\./, '')}
+              close={close}
+              onClick={() => window.open(sourceUrl, '_blank', 'noopener,noreferrer')}
+            />
+          ) : null}
+          {steps && canStepForward && nextStage ? (
+            <MenuItem
+              icon={ChevronRight}
+              label={`Move to ${nextStage.label}`}
+              hint="Next stage · Shift+→"
+              close={close}
+              onClick={() => onStep?.(app, 1)}
+            />
+          ) : null}
+          {steps && canStepBack && previousStage ? (
+            <MenuItem
+              icon={ChevronLeft}
+              label={`Move back to ${previousStage.label}`}
+              hint="Previous stage · Shift+←"
+              close={close}
+              onClick={() => onStep?.(app, -1)}
+            />
+          ) : null}
+          {onSnooze ? (
+            <>
+              <MenuLabel>Hide until later</MenuLabel>
+              {SNOOZE_OPTIONS.map((option) => (
+                <MenuItem
+                  key={option.id}
+                  icon={AlarmClock}
+                  label={option.label}
+                  close={close}
+                  onClick={() => onSnooze(app, option.days)}
+                />
+              ))}
+            </>
+          ) : null}
+        </>
+      )}
+    </MoreMenu>
+  );
+}

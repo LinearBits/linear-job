@@ -1,0 +1,382 @@
+package resume
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+const MaxResumesPerOwner = 4
+
+var ErrResumeLimitReached = errors.New("resume limit reached")
+
+type Repository struct {
+	db    *database.DB
+	files FileStore
+}
+
+func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
+
+func (r *Repository) ListResumes(ctx context.Context, ownerID string) ([]ResumeSummary, error) {
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Q.ListResumeSummaries(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ResumeSummary, len(rows))
+	for i, row := range rows {
+		out[i] = ResumeSummary{
+			ID:               row.ID,
+			Title:            row.Title,
+			OriginalFilename: row.OriginalFilename,
+			IsPublic:         row.IsPublic,
+			FileSizeBytes:    int(row.FileSizeBytes),
+			ParseStatus:      row.ParseStatus,
+			ParseMode:        row.ParseMode,
+			ParseError:       row.ParseError,
+			ParseConfidence:  row.ParseConfidence,
+			HasParseProposal: row.HasParseProposal,
+			MappingVersion:   int(row.MappingVersion),
+			ChunkCount:       int(row.ChunkCount),
+			SemanticReady:    row.SemanticReady,
+			UpdatedAt:        database.PgTimestamptzTime(row.UpdatedAt),
+		}
+	}
+	return out, nil
+}
+
+// LatestResumeIDForOwner satisfies jobs.ResumeSource: returns the most
+// recently created resume id for a profile, used by the autopilot worker
+// which has no per-request "active resume" selection to work from.
+func (r *Repository) LatestResumeIDForOwner(ctx context.Context, ownerID string) (string, bool, error) {
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return "", false, err
+	}
+	id, err := r.db.Q.LatestResumeIDForOwner(ctx, uid)
+	if database.IsNoRows(err) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return id, true, nil
+}
+
+func (r *Repository) ListResumeDirectory(ctx context.Context) ([]ResumeDirectoryEntry, error) {
+	rows, err := r.db.Q.ListPublicResumeDirectory(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ResumeDirectoryEntry, len(rows))
+	for i, row := range rows {
+		out[i] = ResumeDirectoryEntry{
+			ID:               row.ID,
+			Title:            row.Title,
+			OriginalFilename: row.OriginalFilename,
+			UpdatedAt:        database.PgTimestamptzTime(row.UpdatedAt),
+			OwnerProfileID:   row.OwnerProfileID,
+			OwnerDisplayName: row.OwnerDisplayName,
+			OwnerAvatarSeed:  row.OwnerAvatarSeed,
+		}
+	}
+	return out, nil
+}
+
+func (r *Repository) CreateResume(
+	ctx context.Context,
+	ownerID, title, filename, contentType string,
+	fileBytes []byte,
+	rawText string,
+	mapping json.RawMessage,
+	isPublic bool,
+) (*Resume, error) {
+	return r.CreateResumeUpload(
+		ctx,
+		ownerID,
+		title,
+		filename,
+		contentType,
+		fileBytes,
+		rawText,
+		mapping,
+		isPublic,
+		"ready",
+		"basic",
+		"",
+		basicParseDiagnostics(mapping, nil),
+		BuildResumeChunks(mapping, rawText),
+	)
+}
+
+// CreateResumeUpload atomically stores the immutable source, canonical mapping,
+// and derived chunks while serializing the four-source quota for the owner.
+func (r *Repository) CreateResumeUpload(
+	ctx context.Context,
+	ownerID, title, filename, contentType string,
+	fileBytes []byte,
+	rawText string,
+	mapping json.RawMessage,
+	isPublic bool,
+	parseStatus, parseMode, parseError string,
+	diagnostics *ResumeParseDiagnostics,
+	chunks []ResumeChunk,
+) (*Resume, error) {
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(
+		ctx,
+		`select pg_advisory_xact_lock(hashtextextended('linear_job.resume_quota:' || $1, 0))`,
+		ownerID,
+	); err != nil {
+		return nil, err
+	}
+	qtx := r.db.Q.WithTx(tx)
+	count, err := qtx.CountResumesForOwner(ctx, uid)
+	if err != nil {
+		return nil, err
+	}
+	if count >= MaxResumesPerOwner {
+		return nil, ErrResumeLimitReached
+	}
+
+	fileHash := sha256.Sum256(fileBytes)
+	parsedAt := pgtype.Timestamptz{}
+	if parseStatus != "processing" {
+		parsedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
+	}
+	row, err := qtx.CreateResume(ctx, postgres.CreateResumeParams{
+		OwnerProfileID:   uid,
+		Title:            title,
+		OriginalFilename: filename,
+		ContentType:      contentType,
+		FileBytes:        fileBytes,
+		RawText:          rawText,
+		Mapping:          []byte(mapping),
+		IsPublic:         isPublic,
+		FileSizeBytes:    int32(len(fileBytes)),
+		FileSha256:       fmt.Sprintf("%x", fileHash),
+		ParseStatus:      parseStatus,
+		ParseMode:        parseMode,
+		ParseError:       parseError,
+		ParseDiagnostics: encodeParseDiagnostics(diagnostics),
+		MappingVersion:   1,
+		ParsedAt:         parsedAt,
+	})
+	if err != nil {
+		return nil, normalizeResumeCreateError(err)
+	}
+	resumeID, err := database.ParseUUID(row.ID)
+	if err != nil {
+		return nil, err
+	}
+	chunks = EnsureLocalChunkEmbeddings(chunks)
+	if err := insertResumeChunks(ctx, tx, resumeID, chunks); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, normalizeResumeCreateError(err)
+	}
+	res := resumeFromCreate(row)
+	res.ChunkCount = len(chunks)
+	res.SemanticReady = chunksSemanticReady(chunks)
+	return &res, nil
+}
+
+func normalizeResumeCreateError(err error) error {
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Message == "resume_retained_limit_reached" {
+		return ErrResumeRetainedLimitReached
+	}
+	if errors.As(err, &pgErr) && pgErr.Message == "resume_storage_limit_reached" {
+		return ErrResumeStorageLimitReached
+	}
+	if errors.As(err, &pgErr) && pgErr.Message == "resume_limit_reached" {
+		return ErrResumeLimitReached
+	}
+	return err
+}
+
+func (r *Repository) GetResume(ctx context.Context, id string) (*Resume, error) {
+	resumeID, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, nil
+	}
+	row, err := r.db.Q.GetResumeByID(ctx, resumeID)
+	if database.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := resumeFromGet(row)
+	return &res, nil
+}
+
+func (r *Repository) GetResumeForOwner(ctx context.Context, id, ownerID string) (*Resume, error) {
+	resumeID, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, nil
+	}
+	ownerUUID, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := r.db.Q.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{
+		ID:             resumeID,
+		OwnerProfileID: ownerUUID,
+	})
+	if database.IsNoRows(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	res := resumeFromOwner(row)
+	return &res, nil
+}
+
+// ResumeMappingForOwner satisfies jobs.ResumeSource without that package
+// importing resume types: it returns just the raw mapping JSON, with found
+// reporting whether the resume exists and belongs to ownerID.
+func (r *Repository) ResumeMappingForOwner(ctx context.Context, id, ownerID string) (json.RawMessage, bool, error) {
+	res, err := r.GetResumeForOwner(ctx, id, ownerID)
+	if err != nil || res == nil {
+		return nil, false, err
+	}
+	return res.Mapping, true, nil
+}
+
+// ErrResumeVersionConflict is a save from a copy older than the stored one.
+var ErrResumeVersionConflict = errors.New("resume changed since it was read")
+
+func (r *Repository) UpdateResume(
+	ctx context.Context,
+	id, ownerID string,
+	title *string,
+	mapping json.RawMessage,
+	isPublic *bool,
+	expectedVersion *int,
+) (*Resume, bool, error) {
+	resumeID, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, false, nil
+	}
+	ownerUUID, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, false, err
+	}
+
+	var mappingBytes []byte
+	if mapping != nil {
+		mappingBytes = []byte(mapping)
+	}
+
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	qtx := r.db.Q.WithTx(tx)
+	if expectedVersion != nil {
+		var current int
+		err := tx.QueryRow(ctx, `
+select mapping_version from linear_job.resumes
+where id = $1 and owner_profile_id = $2 and deleted_at is null
+for update`, resumeID, ownerUUID).Scan(&current)
+		if database.IsNoRows(err) {
+			return nil, false, nil
+		}
+		if err != nil {
+			return nil, false, err
+		}
+		if current != *expectedVersion {
+			return nil, false, ErrResumeVersionConflict
+		}
+	}
+	rows, err := qtx.UpdateResume(ctx, postgres.UpdateResumeParams{
+		Title:          database.OptionalText(title),
+		Mapping:        mappingBytes,
+		IsPublic:       optionalBool(isPublic),
+		ID:             resumeID,
+		OwnerProfileID: ownerUUID,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if rows == 0 {
+		return nil, false, nil
+	}
+	row, err := qtx.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{
+		ID: resumeID, OwnerProfileID: ownerUUID,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if mapping != nil {
+		chunks := BuildResumeChunks(json.RawMessage(row.Mapping), row.RawText)
+		chunks, err = preserveResumeChunkEmbeddings(ctx, qtx, resumeID, chunks)
+		if err != nil {
+			return nil, false, err
+		}
+		chunks = EnsureLocalChunkEmbeddings(chunks)
+		if err := qtx.DeleteResumeChunks(ctx, resumeID); err != nil {
+			return nil, false, err
+		}
+		if err := insertResumeChunks(ctx, tx, resumeID, chunks); err != nil {
+			return nil, false, err
+		}
+		row, err = qtx.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{
+			ID: resumeID, OwnerProfileID: ownerUUID,
+		})
+		if err != nil {
+			return nil, false, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, err
+	}
+	res := resumeFromOwner(row)
+	return &res, true, nil
+}
+
+// DeleteResume moves a live résumé to the owner's recently deleted list: it
+// leaves every read path at once and is purged after deletedResumeRetention
+// unless RestoreResume brings it back. False means no such live résumé.
+func (r *Repository) DeleteResume(ctx context.Context, id, ownerID string) (bool, error) {
+	resumeID, ok := database.ResourceUUID(id)
+	if !ok {
+		return false, nil
+	}
+	ownerUUID, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return false, err
+	}
+	n, err := r.db.Q.SoftDeleteResume(ctx, postgres.SoftDeleteResumeParams{
+		ID:             resumeID,
+		OwnerProfileID: ownerUUID,
+	})
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}

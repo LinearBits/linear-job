@@ -1,0 +1,128 @@
+import { useCallback, useState, type MutableRefObject } from 'react';
+import { track } from '@/lib/analytics/track';
+import {
+  downloadResumeExport,
+  exportResumeToStorage,
+  type ResumeMapping,
+} from './data/resumesApi';
+
+export function useResumeExports({
+  resumeId,
+  title,
+  mapping,
+  isGuest,
+  readOnly,
+  dirtyRef,
+}: {
+  resumeId: string;
+  title: string;
+  mapping: ResumeMapping;
+  isGuest: boolean;
+  readOnly: boolean;
+  dirtyRef: MutableRefObject<boolean>;
+}) {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+  const [exportingDocx, setExportingDocx] = useState(false);
+  const [storageExporting, setStorageExporting] = useState(false);
+  const [storageNotice, setStorageNotice] = useState('');
+
+  const handleExport = useCallback(
+    async (fileStem?: string) => {
+      if (exporting) return;
+      if (!isGuest && dirtyRef.current) {
+        setExportError('Save your latest changes before exporting PDF.');
+        return;
+      }
+      setExporting(true);
+      setExportError('');
+      setStorageNotice('');
+      try {
+        if (!isGuest) {
+          const res = await downloadResumeExport(resumeId, 'pdf', fileStem || title || 'resume');
+          if (!res.ok) setExportError(res.error || 'PDF export failed');
+          else track('jobs_resume_export', { signed_in: 'yes' });
+          return;
+        }
+        const exportMapping = readOnly
+          ? {
+              ...mapping,
+              contact: {
+                ...mapping.contact,
+                email: 'Contact details available from the résumé owner',
+                phone: '',
+                location: '',
+                links: [],
+              },
+            }
+          : mapping;
+        const { downloadSelectableResumePdf } = await import('./export/selectableResumePdf');
+        const { truncated } = await downloadSelectableResumePdf(
+          exportMapping,
+          fileStem || title || 'resume',
+        );
+        track('jobs_resume_export', { signed_in: 'no' });
+        if (truncated) {
+          setStorageNotice(
+            'PDF saved. Some content was omitted after reaching the 100-page limit.',
+          );
+        }
+      } catch (err) {
+        const detail = err instanceof Error ? err.message : '';
+        setExportError(detail ? `PDF export failed: ${detail}` : 'PDF export failed');
+      } finally {
+        setExporting(false);
+      }
+    },
+    [dirtyRef, exporting, isGuest, mapping, readOnly, resumeId, title],
+  );
+
+  const handleExportDocx = useCallback(
+    async (fileStem?: string) => {
+      if (exportingDocx) return;
+      if (dirtyRef.current) {
+        setExportError('Save your latest changes before exporting DOCX.');
+        return;
+      }
+      setExportingDocx(true);
+      setExportError('');
+      const res = await downloadResumeExport(resumeId, 'docx', fileStem || title || 'resume');
+      setExportingDocx(false);
+      if (!res.ok) setExportError(res.error || 'DOCX export failed');
+      else track('jobs_resume_export', { signed_in: 'yes' });
+    },
+    [dirtyRef, exportingDocx, resumeId, title],
+  );
+
+  const handleStorageExport = useCallback(async () => {
+    if (storageExporting) return;
+    if (dirtyRef.current) {
+      setExportError('Save your latest changes before exporting them to storage.');
+      return;
+    }
+    setStorageExporting(true);
+    setExportError('');
+    setStorageNotice('');
+    const res = await exportResumeToStorage(resumeId, 'docx');
+    setStorageExporting(false);
+    if (!res.ok) {
+      setExportError(res.error || 'Storage export failed');
+      return;
+    }
+    track('jobs_resume_export', { signed_in: 'yes' });
+    setStorageNotice(`${res.data.filename} was saved to your active storage.`);
+  }, [dirtyRef, resumeId, storageExporting]);
+
+  return {
+    exporting,
+    exportError,
+    setExportError,
+    exportingDocx,
+    storageExporting,
+    storageNotice,
+    setStorageNotice,
+    handleExport,
+    handleExportDocx,
+    handleStorageExport,
+  };
+}

@@ -1,0 +1,234 @@
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Inbox, Mail, PenSquare, RefreshCw } from 'lucide-react';
+import { relativeTime } from '@linearbits/shared/ui/relativeTime';
+import { Button } from '@linearbits/shared/ui/formControls';
+import { Skeleton } from '@linearbits/design/components';
+import { cn } from '@/lib/utils/cn';
+import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
+import { inboxPath, inboxThreadPath } from '@jobs/jobsPaths';
+import { listMailThreads, type EmailThread } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import { MailAvatar, MailLabelChip, NUDGE_AFTER_DAYS, waitingLabel } from '../inbox/mailUi';
+import { daysSince } from '@jobs/lib/format';
+import { applicationCompany, applicationTitle } from './applicationText';
+
+const EmailComposeDialog = lazy(() =>
+  import('../inbox/EmailComposeDialog').then((m) => ({ default: m.EmailComposeDialog })),
+);
+
+const THREAD_LIMIT = 10;
+
+type MailState =
+  | { status: 'loading' }
+  | { status: 'error'; message: string }
+  | { status: 'ready'; threads: EmailThread[]; total: number };
+
+/** A new mail's subject when the candidate writes about this role from its sheet. */
+function applicationMailSubject(app: Application): string {
+  const title = applicationTitle(app);
+  const company = applicationCompany(app);
+  return company ? `${title} application — ${company}` : `${title} application`;
+}
+
+function MailRow({ thread }: { thread: EmailThread }) {
+  const sender = thread.counterpartName || thread.counterpart || 'Unknown sender';
+  const unread = thread.unreadCount > 0;
+  const waitingDays = thread.lastDirection === 'outbound' ? daysSince(thread.lastMessageAt) : 0;
+  return (
+    <li>
+      <Link
+        to={inboxThreadPath(thread.id)}
+        className="-mx-1.5 flex items-start gap-2.5 rounded-lg px-1.5 py-1.5 transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+      >
+        <MailAvatar name={sender} size="sm" className="mt-0.5" />
+        <span className="grid min-w-0 flex-1 gap-0.5">
+          <span className="flex min-w-0 items-center gap-1.5">
+            {unread ? (
+              <>
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-accent" />
+                <span className="sr-only">Unread. </span>
+              </>
+            ) : null}
+            <span
+              className={cn(
+                'min-w-0 truncate text-[13px]',
+                unread ? 'font-semibold text-ink' : 'font-medium text-ink2',
+              )}
+            >
+              {sender}
+            </span>
+            <MailLabelChip
+              label={thread.label}
+              tagged={thread.labelSource === 'user'}
+              className="shrink-0"
+            />
+            {waitingDays >= 1 ? (
+              <span
+                className="mx-chip mx-chip--quiet shrink-0"
+                data-hue={waitingDays >= NUDGE_AFTER_DAYS ? 'amber' : undefined}
+                title="You wrote last; no reply yet"
+              >
+                {waitingLabel(thread.lastMessageAt)}
+              </span>
+            ) : null}
+            <time
+              dateTime={thread.lastMessageAt}
+              className="ml-auto shrink-0 pl-1 text-[length:var(--fs-2xs)] tabular-nums text-ink3"
+            >
+              {relativeTime(thread.lastMessageAt)}
+            </time>
+          </span>
+          <span
+            className={cn(
+              'truncate text-[length:var(--fs-xs)]',
+              unread ? 'text-ink2' : 'text-ink3',
+            )}
+          >
+            {thread.subject || '(no subject)'}
+          </span>
+        </span>
+      </Link>
+    </li>
+  );
+}
+
+/**
+ * The role sheet's Messages section: this application's mail threads, newest
+ * first, each opening in the inbox, and a compose filed under the role.
+ * Private mail: nothing renders signed out or while an admin views the member.
+ */
+export function ApplicationMailPanel({
+  app,
+  signedIn,
+  canWrite,
+}: {
+  app: Application;
+  signedIn: boolean;
+  canWrite: boolean;
+}) {
+  const { hidden } = useJobsPrivateSurface();
+  const enabled = signedIn && !hidden;
+  const [state, setState] = useState<MailState>({ status: 'loading' });
+  const [version, setVersion] = useState(0);
+  const [composing, setComposing] = useState(false);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    setState({ status: 'loading' });
+    listMailThreads({ folder: 'all', application: app.id, limit: THREAD_LIMIT })
+      .then((page) => {
+        if (alive) setState({ status: 'ready', threads: page.threads, total: page.total });
+      })
+      .catch((err: unknown) => {
+        if (!alive) return;
+        setState({
+          status: 'error',
+          message: err instanceof Error && err.message ? err.message : 'Try again.',
+        });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [app.id, enabled, version]);
+
+  if (!enabled) return null;
+
+  const empty = state.status === 'ready' && state.threads.length === 0;
+  const unread =
+    state.status === 'ready'
+      ? state.threads.reduce((sum, thread) => sum + (thread.unreadCount > 0 ? 1 : 0), 0)
+      : 0;
+
+  const composeButton = canWrite ? (
+    <Button size="xs" variant={empty ? 'ghost' : 'quiet'} onClick={() => setComposing(true)}>
+      <PenSquare className="h-3.5 w-3.5" aria-hidden />
+      Email
+    </Button>
+  ) : null;
+
+  return (
+    <section
+      aria-labelledby={`application-mail-${app.id}`}
+      className="grid gap-2.5 border-t border-[var(--jobs-hairline)] pt-5"
+    >
+      {/* One header row: the title, unread count, and the section's actions. */}
+      <div className="ad-section__head">
+        <h3 id={`application-mail-${app.id}`} className="ad-section__title">
+          <Mail aria-hidden />
+          Messages
+          {unread > 0 ? (
+            <span className="jobs-tag ml-1 tabular-nums">
+              <span aria-hidden className="jobs-dot jobs-dot--accent" />
+              {unread} unread
+            </span>
+          ) : null}
+        </h3>
+        <span className="flex flex-wrap items-center gap-1">
+          <Button
+            size="xs"
+            variant="quiet"
+            disabled={state.status === 'loading'}
+            onClick={reload}
+            aria-label="Refresh messages"
+            title="Refresh messages"
+          >
+            <RefreshCw size={12} aria-hidden />
+          </Button>
+          <Button asChild size="xs" variant="quiet">
+            <Link to={inboxPath({ app: app.id })}>
+              <Inbox className="h-3.5 w-3.5" aria-hidden />
+              {state.status === 'ready' && state.total > state.threads.length
+                ? `All ${state.total}`
+                : 'Open in inbox'}
+            </Link>
+          </Button>
+          {empty ? null : composeButton}
+        </span>
+      </div>
+      {state.status === 'loading' ? (
+        <div role="status" aria-label="Loading messages" className="grid gap-1.5">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      ) : state.status === 'error' ? (
+        <div role="alert" className="flex items-center justify-between gap-3">
+          <p className="text-[length:var(--fs-xs)] text-ink3">
+            Mail could not be loaded. {state.message}
+          </p>
+          <Button size="xs" onClick={reload}>
+            Retry
+          </Button>
+        </div>
+      ) : empty ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[length:var(--fs-xs)] text-ink3">No mail about this role yet.</p>
+          {composeButton}
+        </div>
+      ) : (
+        <ul aria-label={`Mail about ${applicationTitle(app)}`} className="grid gap-0.5">
+          {state.threads.map((thread) => (
+            <MailRow key={thread.id} thread={thread} />
+          ))}
+        </ul>
+      )}
+
+      {composing ? (
+        <Suspense fallback={null}>
+          <EmailComposeDialog
+            isOpen
+            onClose={() => setComposing(false)}
+            onSent={reload}
+            initial={{
+              applicationId: app.id,
+              ...(app.jobId ? { jobId: app.jobId } : {}),
+              subject: applicationMailSubject(app),
+            }}
+          />
+        </Suspense>
+      ) : null}
+    </section>
+  );
+}

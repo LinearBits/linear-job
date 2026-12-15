@@ -1,0 +1,7 @@
+/*
+ * Jobs › Scheduler embeds Learn's scheduler, which centres a 64rem column.
+ * Inside the Jobs card it fills the width instead of leaving empty sides.
+ */
+.jobs-app .jobs-scheduler .max-w-5xl {
+  max-width: none;
+}

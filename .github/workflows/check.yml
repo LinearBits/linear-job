@@ -1,0 +1,58 @@
+name: Check
+
+on:
+  push:
+    branches: [development, main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: linear-job-oss
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-bits-oss
+          ref: main
+          path: linear-bits-oss
+          sparse-checkout: backend
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: linear-job-oss/backend/go.mod
+          cache-dependency-path: linear-job-oss/backend/go.sum
+      - working-directory: linear-job-oss/backend
+        env:
+          GOWORK: 'off'
+        run: |
+          go vet ./...
+          go build ./...
+          go test ./internal/archtest -count=1
+          go test -short ./... -count=1
+
+  check-web-arch:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: linear-job-oss
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: linear-job-oss
+      - uses: actions/checkout@v4
+        with:
+          repository: LinearBits/linear-bits-oss
+          ref: main
+          path: linear-bits-oss
+          sparse-checkout: packages/arch-tools
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          # The workspace's pinned Node (sparse checkouts keep root files).
+          node-version-file: linear-bits-oss/.nvmrc
+      - run: node scripts/check-arch.mjs

@@ -1,0 +1,311 @@
+package jobs
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/LinearBits/linear-bits/shared/httputil"
+)
+
+// maxExtensionUpsertBytes bounds a capture: a long CJK description and its
+// snapshot fit, and anything larger gets a 413 the extension can trim and retry.
+const maxExtensionUpsertBytes = 256 << 10
+
+type extensionUpsertRequest struct {
+	RefreshOnly   bool            `json:"refreshOnly"`
+	ClientEventID string          `json:"clientEventId"`
+	URL           string          `json:"url"`
+	CanonicalURL  string          `json:"canonicalUrl"`
+	ATS           string          `json:"ats"`
+	ExternalJobID string          `json:"externalJobId"`
+	Title         string          `json:"title"`
+	Company       string          `json:"company"`
+	Location      string          `json:"location"`
+	Description   string          `json:"description"`
+	Snapshot      string          `json:"snapshot"`
+	Notes         *string         `json:"notes"`
+	Status        string          `json:"status"`
+	AppliedAt     *time.Time      `json:"appliedAt"`
+	Detection     json.RawMessage `json:"detection"`
+	CatalogJobID  string          `json:"catalogJobId"`
+	// ApplicationID is the application an "Apply with Companion" tab was
+	// opened for; the capture attaches to it when the profile owns it.
+	ApplicationID   string          `json:"applicationId"`
+	ApplyURL        string          `json:"applyUrl"`
+	Post            json.RawMessage `json:"post"`
+	ResumeID        string          `json:"resumeId"`
+	ResumeVariantID string          `json:"resumeVariantId"`
+	// ObservedUpdatedAt is the application's updatedAt when the extension last
+	// read it; a newer row keeps its notes and lead fields.
+	ObservedUpdatedAt applicationVersion `json:"observedUpdatedAt"`
+	applicationLeadPatchPayload
+}
+
+type extensionPatchApplicationBody struct {
+	Status            *string            `json:"status"`
+	Notes             *string            `json:"notes"`
+	ResumeID          json.RawMessage    `json:"resumeId"`
+	ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
+	ExpectedUpdatedAt applicationVersion `json:"expectedUpdatedAt"`
+	applicationLeadPatchPayload
+}
+
+// decodeExtensionUpsert reads a capture body and answers it when it cannot be
+// used: 413 past maxExtensionUpsertBytes, 400 for bad JSON or an appliedAt no
+// one could have applied on.
+func decodeExtensionUpsert(w http.ResponseWriter, r *http.Request, body *extensionUpsertRequest) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxExtensionUpsertBytes)).Decode(body)
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge):
+		httputil.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload too large", "code": "payload_too_large"})
+	case err != nil:
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	case body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt):
+		httputil.WriteErr(w, http.StatusBadRequest, "appliedAt must be a past date")
+	default:
+		return true
+	}
+	return false
+}
+
+// addExtensionBootstrapVault adds the autofill vault to bootstrap: profile,
+// saved answers and apply inbox address. A token without vault:read gets
+// profile null, answers [] and applyInboxAddress "", and provisions nothing.
+func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.Context, profileID string, scopes []string, resp map[string]any) bool {
+	resp["profile"], resp["answers"], resp["applyInboxAddress"] = nil, []Answer{}, ""
+	if !slices.Contains(scopes, scopeVaultRead) {
+		return true
+	}
+	provisioned, err := h.ensureApplyInbox(ctx, profileID)
+	if err != nil {
+		profile, getErr := h.repo.GetApplicantProfile(ctx, profileID)
+		if getErr != nil {
+			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "vault query failed")
+			return false
+		}
+		if profile != nil {
+			provisioned = *profile
+		}
+	}
+	answers, err := h.repo.ListAnswers(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		return false
+	}
+	resp["profile"] = h.extensionVaultProfile(ctx, profileID, applicantProfileForApplication(provisioned))
+	resp["answers"], resp["applyInboxAddress"] = answers, provisioned.ApplyInboxAddress
+	return true
+}
+
+// extensionStatusResponse answers /applications/status for a tracked job.
+// Notes, tags and updatedAt also sit at the top level, so the extension can
+// show the server's copy and send its version back.
+func extensionStatusResponse(app *Application, capture *ExtensionCaptureRecord) map[string]any {
+	return map[string]any{
+		"tracked": true, "status": app.Status, "application": app, "capture": capture,
+		"notes": app.Notes, "tags": nonNilSlice(app.Tags), "updatedAt": app.UpdatedAt,
+	}
+}
+
+func (m extensionBatchStatusMatch) payload() map[string]any {
+	return map[string]any{
+		"tracked": true, "status": m.Status, "applicationId": m.ApplicationID,
+		"updatedAt": m.UpdatedAt, "notes": m.Notes, "tags": nonNilSlice(m.Tags),
+	}
+}
+
+func extensionBatchMatchOf(app *Application) extensionBatchStatusMatch {
+	return extensionBatchStatusMatch{ApplicationID: app.ID, Status: app.Status, UpdatedAt: app.UpdatedAt, Notes: app.Notes, Tags: app.Tags}
+}
+
+type extensionEditResult int
+
+const (
+	extensionEditsApplied extensionEditResult = iota
+	extensionEditsKept
+	extensionEditsMissing
+)
+
+// extensionCaptureEditStore writes a capture's notes and lead fields unless
+// the row changed after the extension's observedUpdatedAt or the capture's
+// clientEventId was already applied. Handler fakes may leave it out.
+type extensionCaptureEditStore interface {
+	ApplyExtensionCaptureEdits(ctx context.Context, profileID, applicationID string, upd ApplicationUpdate, clientEventID string, observedUpdatedAt *time.Time) (extensionEditResult, error)
+}
+
+// extensionCaptureEdits are the notes and lead fields a capture carries.
+// pending means they still have to be written after the capture (a new row);
+// kept means the server kept its own values.
+type extensionCaptureEdits struct {
+	update  ApplicationUpdate
+	pending bool
+	kept    bool
+}
+
+func newExtensionCaptureEdits(body extensionUpsertRequest) extensionCaptureEdits {
+	if body.RefreshOnly {
+		return extensionCaptureEdits{}
+	}
+	var upd ApplicationUpdate
+	if body.Notes != nil {
+		trimmed := clampLen(strings.TrimSpace(*body.Notes), maxCoverLetterLen)
+		upd.Notes = &trimmed
+	}
+	// A bad lead field is dropped, not the rest.
+	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
+		slog.Info("jobs: extension upsert dropped lead field", "reason", msg)
+	}
+	return extensionCaptureEdits{update: upd, pending: upd.Notes != nil || upd.hasLeadFieldUpdates()}
+}
+
+// conflicts names the sent fields the server kept, or nil.
+func (e extensionCaptureEdits) conflicts(app *Application) []string {
+	if !e.kept {
+		return nil
+	}
+	return keptApplicationFields(e.update, app)
+}
+
+// prepareExtensionCapture returns the stage of the row a capture will update
+// (attachID when set, else the row the lookup matches) and writes the
+// capture's edits to that row first, while its version and last
+// clientEventId are still the ones the extension saw.
+func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, attachID string, body extensionUpsertRequest) (string, extensionCaptureEdits) {
+	edits := newExtensionCaptureEdits(body)
+	existing := &ExtensionCaptureRecord{ApplicationID: attachID}
+	if attachID == "" {
+		var err error
+		if existing, err = store.FindExtensionCapture(ctx, profileID, lookup); err != nil || existing == nil {
+			return "", edits
+		}
+	}
+	prevStatus := ""
+	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
+		prevStatus = prior.Status
+	}
+	guarded, ok := store.(extensionCaptureEditStore)
+	if !edits.pending || !ok {
+		return prevStatus, edits
+	}
+	result, err := guarded.ApplyExtensionCaptureEdits(ctx, profileID, existing.ApplicationID, edits.update, body.ClientEventID, body.ObservedUpdatedAt.at)
+	if err != nil {
+		slog.Warn("jobs: extension upsert lead fields failed", "error", err)
+	}
+	edits.pending = err == nil && result == extensionEditsMissing
+	edits.kept = err == nil && result == extensionEditsKept
+	return prevStatus, edits
+}
+
+func (h *Handler) enrichExtensionBootstrap(ctx context.Context, profileID, tz string, resp map[string]any) {
+	if h.repo == nil {
+		return
+	}
+	if prefs, ok := resp["preferences"].(ApplyPreferences); ok {
+		goal := prefs.WeeklyGoal
+		if goal <= 0 {
+			goal = 10
+		}
+		resp["weeklyGoal"] = goal
+	} else {
+		resp["weeklyGoal"] = 10
+	}
+	if store, ok := h.roles(); ok {
+		if roles, rerr := h.listRolesWithDefault(ctx, store, profileID); rerr == nil && len(roles) > 0 {
+			resp["searchRoles"] = roles
+		}
+	}
+	if plan, perr := h.buildDailyPlanForProfile(ctx, profileID, "", tz); perr == nil {
+		resp["followUpsDueCount"] = plan.FollowUpsDueCount
+		resp["dailyPlanSummary"] = map[string]any{
+			"weeklyGoal":        plan.WeeklyGoal,
+			"appliedThisWeek":   plan.AppliedThisWeek,
+			"appliedToday":      plan.AppliedToday,
+			"followUpsDueCount": plan.FollowUpsDueCount,
+			"needsContactCount": plan.NeedsContactCount,
+			"staleSavedCount":   plan.StaleSavedCount,
+			"topTask":           firstSprintTask(plan.SprintTasks),
+		}
+	}
+}
+
+func firstSprintTask(tasks []SprintTask) *SprintTask {
+	if len(tasks) == 0 {
+		return nil
+	}
+	t := tasks[0]
+	return &t
+}
+
+func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID, appID string, body extensionUpsertRequest, edits extensionCaptureEdits) {
+	if body.RefreshOnly {
+		return
+	}
+	if edits.pending {
+		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, edits.update); err != nil {
+			slog.Warn("jobs: extension upsert lead fields failed", "error", err)
+		}
+	}
+	repo, ok := h.repo.(*Repository)
+	if !ok {
+		return
+	}
+	// Values read off the page only fill what is still empty, so a later
+	// capture never overwrites what the user chose on the web.
+	d := applicationLeadDefaults{LeadSource: "extension"}
+	d.EmploymentType, d.ContractType, d.WorkMode, d.CompMin, d.CompMax, d.CompCurrency, d.CompUnit =
+		extractExtensionLeadMetadata(body.Title, body.Description, body.Detection)
+	if post := strings.TrimSpace(string(body.Post)); len(post) > 2 && post != "null" && post != "{}" {
+		d.LeadSource = "hiring_post"
+	}
+	if err := repo.fillApplicationLeadDefaults(ctx, appID, profileID, d); err != nil {
+		slog.Warn("jobs: extension upsert lead defaults failed", "error", err)
+	}
+}
+
+func (h *Handler) handleExtensionPutWeeklyGoal(w http.ResponseWriter, r *http.Request) {
+	profileID, ok := h.requireExtensionProfile(w, r)
+	if !ok {
+		return
+	}
+	h.executePutWeeklyGoal(w, r, profileID)
+}
+
+func (h *Handler) handlePutWeeklyGoal(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.requireSignedIn(w, r)
+	if !ok {
+		return
+	}
+	if h.refuseWhileImpersonating(w, r) {
+		return
+	}
+	h.executePutWeeklyGoal(w, r, p.ID)
+}
+
+func (h *Handler) executePutWeeklyGoal(w http.ResponseWriter, r *http.Request, profileID string) {
+	var body struct {
+		WeeklyGoal int `json:"weeklyGoal"`
+	}
+	if !decodeJSONBody(w, r, &body) {
+		return
+	}
+	if body.WeeklyGoal < 1 || body.WeeklyGoal > 200 {
+		httputil.WriteErr(w, http.StatusBadRequest, "weeklyGoal must be between 1 and 200")
+		return
+	}
+	saved, err := h.patchApplyPreferences(r.Context(), profileID, ApplyPreferences{WeeklyGoal: body.WeeklyGoal}, []string{"weeklyGoal"})
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save weekly goal")
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"ok":         true,
+		"weeklyGoal": saved.WeeklyGoal,
+	})
+}

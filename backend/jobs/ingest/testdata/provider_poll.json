@@ -1,0 +1,257 @@
+{
+  "4dayweek.io/api/v2/jobs": {
+    "body": {
+      "data": [
+        {
+          "category": "engineering",
+          "company": {
+            "name": "Week Fixture"
+          },
+          "id": "134",
+          "locations": [
+            {
+              "country": "United States"
+            }
+          ],
+          "title": "Senior Backend Software Engineer",
+          "url": "https://4dayweek.io/job/134"
+        }
+      ]
+    },
+    "externalID": "4dw-134",
+    "source": "fourdayweek"
+  },
+  "acme.eightfold.ai/api/pcsx/search": {
+    "body": {
+      "data": {
+        "count": 1,
+        "positions": [
+          {
+            "department": "Engineering",
+            "displayJobId": "136",
+            "id": 136,
+            "locations": [
+              "Austin, Texas, United States"
+            ],
+            "name": "Senior Backend Software Engineer",
+            "positionUrl": "/careers/job/136"
+          }
+        ]
+      },
+      "status": 200
+    },
+    "externalID": "136",
+    "source": "eightfold"
+  },
+  "acme.wd5.myworkdayjobs.com/wday/cxs/acme/External/jobs": {
+    "body": {
+      "jobPostings": [
+        {
+          "bulletFields": [
+            "JR135"
+          ],
+          "externalPath": "/job/US-TX-Austin/Senior-Software-Engineer_JR135",
+          "locationsText": "Austin, Texas, United States",
+          "postedOn": "Posted 3 Days Ago",
+          "title": "Senior Backend Software Engineer"
+        }
+      ],
+      "total": 1
+    },
+    "externalID": "JR135",
+    "source": "workday"
+  },
+  "api.adzuna.com/v1/api/jobs/us/search/1": {
+    "body": {
+      "results": [
+        {
+          "company": {
+            "display_name": "Adzuna Fixture"
+          },
+          "description": "Distributed storage",
+          "id": "125",
+          "location": {
+            "display_name": "Austin, TX"
+          },
+          "redirect_url": "https://www.adzuna.com/land/ad/125",
+          "title": "Senior Backend Software Engineer"
+        }
+      ]
+    },
+    "externalID": "adzuna-125",
+    "source": "adzuna"
+  },
+  "builtin.com/api/jobs": {
+    "body": {
+      "jobs": [
+        {
+          "company_name": "Builtin Fixture",
+          "id": 132,
+          "location": "Boston, MA",
+          "title": "Senior Backend Software Engineer",
+          "url": "https://builtin.com/job/132"
+        }
+      ]
+    },
+    "externalID": "builtin-132",
+    "source": "builtin"
+  },
+  "data.usajobs.gov/api/search": {
+    "body": {
+      "SearchResult": {
+        "SearchResultCount": 1,
+        "SearchResultCountAll": 1,
+        "SearchResultItems": [
+          {
+            "MatchedObjectDescriptor": {
+              "ApplyURI": [
+                "https://www.usajobs.gov/job/1234"
+              ],
+              "OrganizationName": "Federal Fixture",
+              "PositionID": "usa1234",
+              "PositionLocationDisplay": "Washington, DC",
+              "PositionTitle": "Senior Backend Software Engineer",
+              "PositionURI": "https://www.usajobs.gov/job/1234"
+            },
+            "MatchedObjectId": "usa1234"
+          }
+        ]
+      }
+    },
+    "externalID": "usa1234",
+    "source": "usajobs"
+  },
+  "findwork.dev/api/jobs/": {
+    "body": {
+      "next": null,
+      "results": [
+        {
+          "company_name": "Findwork Fixture",
+          "id": 128,
+          "location": "Boston, MA",
+          "remote": true,
+          "role": "Senior Backend Software Engineer",
+          "text": "Distributed storage",
+          "url": "https://findwork.dev/jobs/128"
+        }
+      ]
+    },
+    "externalID": "findwork-128",
+    "source": "findwork"
+  },
+  "golang.cafe/api/jobs": {
+    "body": {
+      "jobs": [
+        {
+          "company": "Cafe Fixture",
+          "id": "133",
+          "location": "Boston, MA",
+          "remote": true,
+          "title": "Senior Backend Software Engineer",
+          "url": "https://golang.cafe/133"
+        }
+      ]
+    },
+    "externalID": "golangcafe-133",
+    "source": "golangcafe"
+  },
+  "jooble.org/api/local-fixture": {
+    "body": {
+      "jobs": [
+        {
+          "company": "Jooble Fixture",
+          "id": 126,
+          "link": "https://jooble.org/desc/126",
+          "location": "Boston, MA",
+          "snippet": "Distributed storage",
+          "title": "Senior Backend Software Engineer"
+        }
+      ]
+    },
+    "externalID": "jooble-126",
+    "source": "jooble"
+  },
+  "jsearch.p.rapidapi.com/search-v2": {
+    "body": {
+      "data": {
+        "cursor": null,
+        "jobs": [
+          {
+            "employer_name": "Jsearch Fixture",
+            "job_apply_link": "https://jobs.example.org/130",
+            "job_city": "Austin",
+            "job_country": "US",
+            "job_description": "Distributed storage",
+            "job_id": "js-130",
+            "job_is_remote": true,
+            "job_title": "Senior Backend Software Engineer"
+          }
+        ]
+      },
+      "status": "OK"
+    },
+    "externalID": "jsearch-js-130",
+    "source": "jsearch"
+  },
+  "www.reed.co.uk/api/1.0/search": {
+    "body": {
+      "results": [
+        {
+          "employerName": "Reed Fixture",
+          "jobId": 127,
+          "jobTitle": "Senior Backend Software Engineer",
+          "jobUrl": "https://www.reed.co.uk/jobs/127",
+          "locationName": "Boston, MA"
+        }
+      ]
+    },
+    "externalID": "reed-127",
+    "source": "reed"
+  },
+  "serpapi.com/search.json": {
+    "body": {
+      "jobs_results": [
+        {
+          "apply_options": [
+            {
+              "link": "https://jobs.example.org/129",
+              "title": "Apply"
+            }
+          ],
+          "company_name": "Serp Fixture",
+          "description": "Distributed storage",
+          "job_id": "129",
+          "location": "Austin, TX",
+          "title": "Senior Backend Software Engineer"
+        }
+      ]
+    },
+    "externalID": "serpapi-129",
+    "source": "serpapi"
+  },
+  "www.themuse.com/api/public/jobs": {
+    "body": {
+      "page_count": 1,
+      "results": [
+        {
+          "company": {
+            "name": "Muse Fixture"
+          },
+          "contents": "Distributed storage",
+          "id": 131,
+          "locations": [
+            {
+              "name": "Boston, MA"
+            }
+          ],
+          "name": "Senior Backend Software Engineer",
+          "refs": {
+            "landing_page": "https://www.themuse.com/jobs/131"
+          }
+        }
+      ]
+    },
+    "externalID": "themuse-131",
+    "source": "themuse"
+  }
+}

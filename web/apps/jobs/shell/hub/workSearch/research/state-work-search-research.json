@@ -1,0 +1,1017 @@
+{
+  "researchedAt": "2026-07-29",
+  "source": "web research of official state agency sites",
+  "states": [
+    {
+      "state": "Alabama",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer name",
+        "employer contact information",
+        "method of contact",
+        "result"
+      ],
+      "notes": "Effective Jan 1, 2023 Alabama law requires 3 work-search contacts per week, reported on each weekly certification via the ADOL Claimant Portal (labor.alabama.gov / uiclaimantportal.labor.alabama.gov). Claimants must be able to provide proof of contacts with at least 3 prospective employers per claimed week if audited. No official standalone downloadable work-search log PDF was found on labor.alabama.gov or adol.alabama.gov (searches of the forms directory and claimant pages found none); contacts are captured in the weekly certification, so claimants keep their own records. The Benefit Rights and Responsibilities guide (labor.alabama.gov/docs/guides/uc_brr.pdf) exists (fetched as PDF) but its work-search text could not be machine-extracted; logColumns above reflect the contact details ADOL guidance says to report/keep, not a published form \u2014 treat as indicative, not verbatim."
+    },
+    {
+      "state": "Alaska",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 (1 if more than 55 road miles from a job center)",
+      "officialFormName": "Work Search Log",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://labor.alaska.gov/unemployment/documents/work_search_log.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact (mm/dd/yyyy)",
+        "employer/business name",
+        "method of contact",
+        "employer phone/fax, email, website, or mailing address (with city/state)"
+      ],
+      "notes": "Verified: PDF fetched and read; also linked from labor.alaska.gov/unemployment/work_search.htm. Claimants report work-search contacts when filing each weekly claim (2 activities/week within 55 road miles of a job center, 1 in rural areas); contacts may be audited, and the log must be submitted to job center staff if selected for RESEA. The form has no printed form number. The log is described as 'available for record keeping' (an aid); the state does not explicitly mandate this exact format, so an equivalent self-made record capturing the same fields is acceptable in practice (not explicitly stated on the page)."
+    },
+    {
+      "state": "Arizona",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "4 contacts, on at least 4 different days",
+      "officialFormName": "Work Search Log (English/Spanish)",
+      "officialFormNumber": "UB-101-A",
+      "officialFormUrl": "https://des.az.gov/sites/default/files/legacy/dl/UB-101-A.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of activity/contact",
+        "employer name and address",
+        "employer phone/email/website",
+        "name and title of person contacted",
+        "method of contact",
+        "position/type of work sought",
+        "result/outcome or confirmation number"
+      ],
+      "notes": "UNVERIFIED URL: des.az.gov returns HTTP 403 to all automated fetches (pages and PDFs), so the UB-101-A PDF could not be fetched directly. The URL and form identity come from DES's own site appearing in search listings ('UB-101A - Work Search Log' at that path, plus the DES Digital Library page des.az.gov/digital-library/work-search-log-english-spanish) and third-party mirrors of the form (templateroller/formsbank). Requirement (per DES guidance corroborated by multiple sources): systematic/sustained effort with at least 4 work-search contacts per week on at least 4 different days; activities are entered in the weekly claim portal, and DES says to keep verifiable records because claims can be audited up to 2 years. The UB-101-A log is a tracking aid; claimants may keep their own equivalent records. | verify: Direct WebFetch of https://des.az.gov/sites/default/files/legacy/dl/UB-101-A.pdf returned HTTP 403 (des.az.gov blocks automated fetchers; not a 404), so the PDF body could not be read directly. However, two independent web searches confirm the URL is live and indexed under the titles \"UB-101-A (4-17) ARIZONA DEPARTMENT OF ECONOMIC SECURITY\" and \"UB-101A - Work Search Log\", matching the official Arizona DES Work Search Log form. The official DES digital-library landing page for this form is https://des.az.gov/digital-library/work-search-log-english-spanish (\"Work Search Log (English / Spanish)\"), which hosts this same PDF. Form revision indexed is UB-101-A (4-17), English/Spanish. Sources: des.az.gov search results for the PDF and digital-library page."
+    },
+    {
+      "state": "Arkansas",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 (current weekly claim form, Rev 01-24); earlier rules were 3 metro / 2 rural (4/3 for Extended Benefits)",
+      "officialFormName": "Claim for Unemployment Benefits \u2013 Regular (weekly claim form containing a work-search/job-contacts table); the ADWS Claimant Handbook also contains a 'Job Contacts Log'",
+      "officialFormNumber": "ESD-ARK-502 RB (Rev. 01-24)",
+      "officialFormUrl": "https://dws.arkansas.gov/wp-content/uploads/ESD-ARK-502RB-wWork-Search-1.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date",
+        "employer name, address, and phone/website",
+        "method of contact",
+        "type of work",
+        "results"
+      ],
+      "notes": "Verified: PDF fetched and read. Arkansas has no standalone work-search-log-only PDF on dws.arkansas.gov; the official artifact is the weekly paper claim form ESD-ARK-502 RB, whose Question 5 asks 'did you make the required five (5) contacts this week?' and provides a 5-row job-contacts table with the columns listed. Most claimants file online via ArkNet/EZARC and report contacts there. Per DWS regulations/handbook, claimants must record weekly job contacts in the handbook's Job Contacts Log upon written DWS notification, and from the 13th compensable week must submit in writing: employer name, date of contact, kind of work sought, method of contact, and results. Qualifying contact types (per form instructions): submitting application/resume, completing an interview, attending a job fair, or job-skills training at a workforce center. The 2020 reinstatement release (fetched) documented the older 3-metro/2-rural minimums; the Rev 01-24 form reflects the current 5-contact standard. Any log format capturing the equivalent fields is acceptable for records."
+    },
+    {
+      "state": "California",
+      "requiresWorkSearchLog": false,
+      "minActivitiesPerWeek": "none stated statewide (reasonable effort; claim-specific instructions on the Notice of Unemployment Insurance Award, DE 429Z)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "job search dates",
+        "employer name/company contacted",
+        "employer contact information",
+        "type of work sought",
+        "result of contact"
+      ],
+      "notes": "California requires claimants to look for work each week (certification question 'Did you look for work?') but EDD only RECOMMENDS keeping a record: 'keep a record of your job search dates and contacts' (edd.ca.gov/en/unemployment/eligibility/ \u2014 fetched). No official downloadable work-search log PDF exists on edd.ca.gov; searches of the EDD forms/publications center found none (DE 8814 'You must search for work' is an informational flyer, fetched and read; DE 8405 is the CalJOBS registration notice, fetched and read; a 'DE 8578 Work Search Record' mentioned on a third-party forum could not be found on any EDD source and appears to be incorrect). Under federal-state Extended Benefits, more detailed records are required (date applied, company name/address, person contacted, type of work, result). Claimants use their own format; no fixed weekly minimum is published for regular UI."
+    },
+    {
+      "state": "Colorado",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "varies; CDLE recommends at least 5 per week (activities must be reported weekly in MyUI+)",
+      "officialFormName": "Track Your Work-Search Activities (work-search log template)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://mcusercontent.com/0c9f1034f13a6317da989429f/files/57167bf2-f51a-4df4-ad67-867592bbf677/WorkSearchLog.02.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date (MM/DD/YY)",
+        "activity completed (checkboxes: submit application, submit resume, interview, test/exam, job board, referral, networking, reemployment service, skills development, other)",
+        "completed activity details (employer name, address, phone, email, website; class name & location; networking event name & location)",
+        "name & title of person contacted or confirmation number",
+        "how contacted (in person, phone/fax, mail, email, web site)",
+        "work sought or skills developed"
+      ],
+      "notes": "CAVEAT ON URL: cdle.colorado.gov and co.colorado.gov return HTTP 403 to automated fetches, and the legacy colorado.gov/pacific/.../WorkSearchLog.pdf returned 503, so the canonical .gov-hosted URL could not be confirmed live. The URL given is CDLE's own distributed copy (Mailchimp asset linked from larimer.gov's official work-search page); it was fetched and the log contents read/confirmed \u2014 the sheet itself says 'Go to www.coloradoui.gov/forms to download additional sheets' (coloradoui.gov redirects to CDLE forms). Requirements (cdle.colorado.gov/eligibility-and-work-search-requirements, via search excerpts): claimants must complete verifiable work-search activities, report them each week when requesting payment in MyUI+, and keep records because claims can be audited up to 2 years; CDLE recommends at least 5 activities/week rather than publishing a single fixed statewide minimum. The template is an example of how to track activities, so equivalent self-made logs are acceptable."
+    },
+    {
+      "state": "Connecticut",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 work-search activities, including at least 1 employer contact",
+      "officialFormName": "Unemployment Insurance Work Search Record",
+      "officialFormNumber": "UI-230 (Rev. 03/2025)",
+      "officialFormUrl": "https://portal.ct.gov/dol/-/media/dolui/work-search-record-ui-230.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "name of employer/organization",
+        "type of work sought",
+        "method of contact",
+        "result of contact",
+        "remarks"
+      ],
+      "notes": "Verified: PDF fetched from portal.ct.gov and contents confirmed. CTDOL requires 3 work-search activities per week (e.g., 3 employer contacts, or 2 contacts + 1 other activity, or 1 contact + 2 other activities), reported on the ReEmployCT weekly certification. Claimants must keep all work-search documentation for at least 3 years and produce it if CTDOL requests (audits/RESEA). The CTDOL work-search FAQ page (fetched) describes UI-230 as 'a sample tracking log,' so an equivalent self-made record with the same information is acceptable; supporting evidence (job posting copies, application confirmations, workshop materials) should be kept alongside."
+    },
+    {
+      "state": "Delaware",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "at least 1 new work-search contact (unique employer/position) per week, per DE DOL Work Search FAQ",
+      "officialFormName": "Work Search Log (printed at the back of the UI Claimant Handbook / 'UI Guide'; not a standalone form)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://laborfiles.delaware.gov/main/dui/handbook/UI%20Claimant%20Handbook.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "employer/business name",
+        "employer address, phone, email",
+        "name and title of person contacted",
+        "date of contact",
+        "position sought",
+        "method/verification (online tool documentation, job-board submission confirmation, reemployment service details)",
+        "result"
+      ],
+      "notes": "Delaware DOL's Work Search FAQ (labor.delaware.gov/divisions/unemployment-insurance/unemployment-benefits-faqs/works-search-frequently-asked-questions/ \u2014 fetched) states there is 'a work search log at the back of every UI Guide' and that claimants 'are expected to maintain their work search information on the log'; failure to complete it can result in denial. The handbook PDF URL was fetched successfully (1.4MB PDF downloaded), but the log page's exact column headings could not be machine-extracted, so logColumns reflects the verifiable-information list from the official FAQ rather than verbatim form headers. ownLogAllowed set false because DOL directs claimants to the handbook log and does not explicitly authorize alternative formats (equivalent records are not explicitly prohibited either). No standalone work-search log PDF was found on labor.delaware.gov."
+    },
+    {
+      "state": "District of Columbia",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2",
+      "officialFormName": "Work Search Log",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://does.dc.gov/sites/default/files/dc/sites/does/page_content/attachments/4_WorkSearchLog_0.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer name and address (incl. URL)",
+        "contact name and title (incl. phone)",
+        "method of contact (codes: T=telephone, P=in person, R=resume, A=paper application, I=interview, N=internet)",
+        "position (incl. job #)",
+        "results or follow-up action (incl. 'confirmation email received' checkbox)"
+      ],
+      "notes": "Verified: PDF fetched from does.dc.gov and contents read (DOES 'Work Search Log', REV 7/2012 / 9/2014; no form number; 4 weekly sections, 2+ entries each; return to DOES Benefit Accuracy Measurement Program if requested). DC requires at least 2 verifiable work-search activities/contacts per week (unemployment.dc.gov/page/work-search-requirements-0 \u2014 fetched) and states claimants 'are required to maintain an active log for every week you claim benefits' and may be asked to produce work-search records at any time; failure delays/interrupts benefits. The DOES page says claimants MAY use the DOES work search log form, i.e., an equivalent self-made record is acceptable. Required details per DC guidance: date of application, employer name, position applied for, employer contact info (phone/address/email/website), and method of contact."
+    },
+    {
+      "state": "Florida",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 employer contacts per week (3 per week if the claimant lives in a county with 75,000 or fewer residents)",
+      "officialFormName": "Work Search Record (printable work search log referenced on FloridaCommerce/floridajobs.org; work searches are formally submitted online in the Reconnect system)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://floridajobs.org/docs/default-source/reemployment-assistance-center/unemployment/forms/work-search-record.pdf",
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer/business name",
+        "employer contact detail (physical address, phone, email, or website - at least one required)",
+        "method of contact",
+        "type of work / position sought",
+        "result of contact"
+      ],
+      "notes": "Work search contacts are not mailed on a form; claimants must enter the required 5 (or 3) contacts directly into the Reconnect online system with each biweekly benefit request, so any personal paper log format is fine for tracking. floridajobs.org returns HTTP 403 to automated fetchers, so the work-search-record.pdf URL (surfaced in search results) could not be fetched and confirmed - treat it as unverified. FloridaCommerce publishes supporting guidance PDFs ('Work Search Requirements' graphic, 'Completing Your Work Search Form') under floridajobs.org/docs/default-source/reemployment-assistance-center/work-search/. Same employer at same location cannot be counted in 3 consecutive weeks unless actively hiring; contacts are subject to random audit and false entries are treated as fraud."
+    },
+    {
+      "state": "Georgia",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 new reportable job contacts per week (employers not previously contacted)",
+      "officialFormName": "Weekly Work Search Activities Record",
+      "officialFormNumber": "DOL-2798",
+      "officialFormUrl": "https://dol.georgia.gov/document/unemployment-benefits/ui-weekly-work-search-record-dol-2798/download",
+      "urlVerified": true,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "date of contact",
+        "company name or job reference number",
+        "person contacted",
+        "company address, phone number, email, or web link",
+        "position title",
+        "method of contact",
+        "results of contact"
+      ],
+      "notes": "Verified via dol.georgia.gov 'Learn About Work Search Requirements' page and by fetching the DOL-2798 download endpoint (222 KB PDF, rev 01-24). GDOL states the DOL-2798 'is the only form that will be accepted' when submitting work search by fax (claimants may alternatively report online via the GDOL system), so a self-made log is NOT accepted. Signature required for the form to be complete; entries are subject to GDOL verification. A Spanish version is also published."
+    },
+    {
+      "state": "Hawaii",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 work search activities/job contacts per week",
+      "officialFormName": "UC-253 Record of Work Search Activities (page title: 'Record of Contacts Made for Work')",
+      "officialFormNumber": "UC-253",
+      "officialFormUrl": "https://labor.hawaii.gov/ui/files/2024/07/UC-253-Record-of-Work-Search-Activities.pdf.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "date of contact",
+        "employer name",
+        "employer address and phone number",
+        "website / email / phone used",
+        "type of work search activity (telephone, online, job fair/event, RESEA workshop, HireNet Hawaii)",
+        "result/outcome of contact"
+      ],
+      "notes": "Verified by fetching the UC-253 PDF (213 KB, 2-page 07/24 revision, note the double .pdf.pdf in the real URL) and the labor.hawaii.gov/ui/ui-forms/form-uc-253/ page. DLIR handbook/FAQ language: 'You must keep a record of all your work search contacts on Form UC-253... and submit it when requested by your local claims office' - the form (or the online claimant portal record) is the prescribed method; DLIR does not explicitly authorize arbitrary self-made formats, so ownLogAllowed is set false. Newer fillable copies also exist under labor.hawaii.gov/wdd/files/ (e.g. 2024/09/UC-253-Work-Search-Activities-fillable.pdf). Column list synthesized from the 07/24 form as described on official pages; older 11/05 revision also had person-contacted and type-of-work-sought columns."
+    },
+    {
+      "state": "Idaho",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 work search actions per week (per labor.idaho.gov work-search-requirements page as of July 2026; previously 2 contacts)",
+      "officialFormName": "Work Search Log",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://www.labor.idaho.gov/wp-content/uploads/2026/07/Work-search-log.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact/action",
+        "employer/business name and contact information",
+        "position / job applied for",
+        "method of contact",
+        "outcome/result"
+      ],
+      "notes": "Verified by fetching the current log PDF (243 KB, July 2026 upload) linked from labor.idaho.gov/unemployment-benefits/work-search-requirements/, plus the prior Nov 2024 revision (labor.idaho.gov/wp-content/uploads/2024/11/Work-search-log_Nov-2024.pdf, also live). The log is offered as a tracking aid ('Track contact information for your weekly report'); work search actions are actually reported through the Claimant Portal weekly certification, so a personal log format is acceptable for record keeping. Older revisions carried form number I-77 (e.g. I-77-21); the current PDF's number could not be read from the binary, so officialFormNumber is left null rather than guessed. Column list is based on the older I-77 log description (date, employer contact info, job applied for, outcome) and portal certification questions - not read directly off the 2026 PDF."
+    },
+    {
+      "state": "Illinois",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "No fixed statewide number; claimant must actively look for work each week and IDES expects multiple employer contacts weekly (some IDES materials cite applying at least 2 times per claim week)",
+      "officialFormName": "Work Search Record",
+      "officialFormNumber": "ADJ034F",
+      "officialFormUrl": "https://ides.illinois.gov/content/dam/soi/en/web/ides/ides_forms_and_publications/ADJ034F.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "week ending date",
+        "date of contact",
+        "name and address of employer/contact",
+        "person contacted",
+        "method of contact",
+        "type of work sought",
+        "results"
+      ],
+      "notes": "Verified by fetching the ADJ034F PDF directly from ides.illinois.gov (425 KB; embedded metadata title 'Work Search Record'). Per IDES Benefit Rights Information (CLI100L): claimants 'may also maintain your work search on the Work Search Form (ADJ034F)' - i.e. the form is optional; activity recorded in IllinoisJobLink.com also counts, and an equivalent written record is acceptable. Work search records must be produced on request and kept until one year (form instructions say 53 weeks) after the end of each claimed week, longer if an appeal is pending. Column list from IDES form as documented by legalclarity.org (the PDF itself is image-compressed and not machine-readable via fetch)."
+    },
+    {
+      "state": "Indiana",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 work search activities per week (per in.gov/dwd work-search page fetched July 2026: 'Complete two Work Search Activities each week'; some older materials cite 1 or 3)",
+      "officialFormName": "Work Search Activity Log (referred to as 'DWD's Work Search Log')",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://www.in.gov/dA/194d8c26e2/Work-Search-Activity-Log.pdf?language_id=1",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of activity",
+        "type of work search activity",
+        "employer/company name and contact information",
+        "position sought",
+        "result / supporting confirmation (save confirmation emails and documentation)"
+      ],
+      "notes": "Verified by fetching the PDF from in.gov (176 KB; embedded metadata title 'Work Search Activity Log'; linked from www.in.gov/dwd/indiana-unemployment/individuals/work-search, which also offers Spanish, Burmese, Arabic, and Haitian Creole versions). DWD requires claimants to 'keep a written record of your weekly Work Search Activities' and to save confirmation emails/documentation for 6 months; the DWD log is offered to 'simplify this process,' i.e. recommended not mandated, so an equivalent self-made written record is acceptable. Weekly vouchers are filed in Uplink and DWD may demand the log at any time. Exact column headers could not be read from the image-based PDF; logColumns is a cautious synthesis from DWD's stated proof requirements - flag as partially unverified."
+    },
+    {
+      "state": "Iowa",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "4 reemployment activities per week, at least 3 of which must be job applications",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of activity",
+        "type of reemployment activity (job application, interview, workshop, etc.)",
+        "employer name and contact information",
+        "position applied for",
+        "result / proof of application"
+      ],
+      "notes": "Verified via workforce.iowa.gov claimant handbook 'Continued Eligibility' page. Iowa no longer distributes a paper work search log: since the June 2025 IowaWORKS upgrade, claimants record and certify their 4 weekly reemployment activities in the online 'Job Contact and Reemployment Activity Log' on iowaworks.gov when filing the weekly claim. Claimants must ALSO keep their own log/records of all reemployment activities (any format with equivalent info) for 1 year after they stop claiming and provide copies on request. Same position at same employer cannot be counted more than once every 6 weeks; searches must be a 'reasonable and honest effort to find suitable work.' The old IWD 60-0316 paper Work Search Log could not be found on the current site - treat it as retired. logColumns reflects the information IWD expects claimants to be able to produce; exact online-log field labels were not independently verified."
+    },
+    {
+      "state": "Kansas",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 work search activities per week (KDOL guidance; at least 2 must be job applications/resume submissions - explicitly stated for RESEA participants)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of activity",
+        "employer name",
+        "type of work search activity completed",
+        "employer contact information",
+        "result"
+      ],
+      "notes": "Kansas historically published paper form K-BEN 987 'Work Search Activity Log' on GetKansasBenefits.gov, but that domain (including /Files/PDF/kben987.pdf) now 301-redirects to the new kansasui.gov portal homepage - the legacy PDF URL is dead, and no current official downloadable log PDF could be located, so officialFormName is reported as null for the present system (K-BEN 987 copies survive only on third-party form sites). Under the new system claimants enter work search activities directly in the Claimant Self Service Portal (kansasui.gov); KDOL publishes a 'Claimant Work Search Activities Guide' (K-CM-G 009) on dol.ks.gov/unemployment/guides explaining data entry. For work search verification/audits claimants must provide at least the date, employer name, and type of activity for each week, so any personal log capturing that info suffices. dol.ks.gov returns HTTP 403 to automated fetchers, so KDOL page details (guides/FAQs) rest on search-result snippets rather than direct fetches - minor uncertainty flagged."
+    },
+    {
+      "state": "Kentucky",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 (3 of which must be formally submitting a job application or interviewing)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Employer name",
+        "Name & title of contact person",
+        "Contact method",
+        "Employer address",
+        "Phone / email / fax / website",
+        "Date of submission (or date of activity)",
+        "Result of application",
+        "Interview date and position interviewed for (for interview activities)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "No official downloadable work-search log/record form is published by the Kentucky Career Center / Office of Unemployment Insurance. Requirement (HB 4, effective 1/1/2023): at least 5 verifiable work search activities each week, 3 of which must be formally submitting an application or interviewing. Activities are reported in the UI Claims Portal (uiclaimsportal.ky.gov) with each bi-weekly benefit request. Claimant Guide PAM-UI-400/ES-513 (fetched and text-extracted: https://kcc.ky.gov/career/Documents/PAM400.pdf, Rev. 07/26; also listed as https://kcc.ky.gov/career/Documents/PAM400_en_2-26.pdf) states 'Keep records of all your work search activities... Work search activities may be verified or randomly audited for up to one (1) year after your claim expires,' and its 'Supporting Documents to Verify Work Search Activities' table lists the per-activity data above plus acceptable proof (application confirmation email/text/screenshot, completed application signed and dated by Kentucky Career Center staff, etc.). Because no form is prescribed, a self-made log containing those fields plus supporting documents is acceptable. Also verified: work-search flyer https://kcc.ky.gov/career/Documents/Work%20Search%20Requirements%20Flyer%2012_8_2022.pdf (activity list + 5/week rule), and https://kcc.ky.gov/Pages/Reports-and-forms.aspx (forms list contains no work-search log)."
+    },
+    {
+      "state": "Louisiana",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 for claims filed on/after Jan 4, 2026 (3 for claims filed before that date)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Date of contact/activity",
+        "Employer name",
+        "Method of contact (online, in person, phone, job board/agency)",
+        "Position or type of work applied for",
+        "Result/outcome of the contact",
+        "Type of activity (application, interview, job fair, registration with staffing agency, resume update, etc.)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Louisiana Workforce Commission (Louisiana Works / LWC) publishes no work-search log form. Verified: the current Benefit Rights Information claimant handbook PDF (https://www.laworks.net/Downloads/UI/UIBenefitRightsInformation.pdf, fetched and text-extracted) states 'You must complete at least five work search activities each week. When you file your weekly claim, you will be required to report these activities' and lists qualifying activities (applying online/in person/job boards, interviews, registering with placement or staffing agencies, reemployment/training services, job fairs and networking events, updating resume/cover letter/job profiles). The claimant FAQ (https://www.laworks.net/faqs/faq_ui_claimantbenefits.asp, fetched) states 'You will need to keep a detailed record of your work search activities as you may be required to provide proof later,' and that the 5-activity rule applies to new claims filed on or after January 4, 2026 (3/week for earlier claims). Activities are entered weekly in HiRE (louisianaworks.net/HiRE). The complete alphabetical downloads listing (https://www.laworks.net/downloads/downloads_alpha.asp, fetched) contains no work-search log/record form, so a self-made log with date, employer, method, position and outcome is what claimants must keep."
+    },
+    {
+      "state": "Maine",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "1",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Date of activity/contact",
+        "Business (employer) name",
+        "Business address",
+        "Business phone number",
+        "Name of contact person at the business",
+        "Position called about, discussed at a CareerCenter event, or applied for",
+        "Type of activity / method",
+        "Result or supporting documentation"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Maine DOL publishes no standalone work-search log PDF. Verified page: https://www.maine.gov/unemployment/faq/worksearch/ \u2014 'All claimants must conduct at least one work search related activity each week'; activities are entered on the weekly certification in ReEmployME, and claimants must be able to document business address and phone number, the name of the contact person at the business, and the position called about/applied for. 'Work search activities are subject to random audits... Benefits may be denied for that week if you cannot provide documents to support your work search activity.' All claimants must also have an active Maine JobLink account (browsing JobLink alone does not count). The only PDF linked from that page is the audit-change notice https://www.maine.gov/unemployment/docs/2022/WorkSearchAuditChangesMay2022.pdf (not a log form); the MDOL publications/forms page (https://www.maine.gov/unemployment/publications/, fetched) lists only employer tax forms \u2014 no work-search record form. Self-made logs are therefore the norm; format is not prescribed."
+    },
+    {
+      "state": "Maryland",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 (at least 1 must be a direct job contact)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Date of contact",
+        "Employer name",
+        "Employer address",
+        "Contact method (email, website, phone, in person, application)",
+        "Contact person name and title",
+        "Contact person email/phone",
+        "Job title / type of work sought",
+        "Field of work",
+        "Level of interest in the position",
+        "Result of the contact",
+        "Valid reemployment activity type (for non-contact activities)"
+      ],
+      "ownLogAllowed": false,
+      "notes": "Maryland has no downloadable PDF log \u2014 the official record is the electronic 'Job Contact and Reemployment Activity Log' (REX module, formerly the Work Search Log) inside the Maryland Workforce Exchange (mwejobs.maryland.gov); entries flow automatically into BEACON and the log can be downloaded as a permanent record. Verified sources: https://labor.maryland.gov/unemployment-insurance/claimants/job-search.shtml (3 job search activities weekly including at least 1 direct job contact; documentation fields listed above) and the flyer https://labor.maryland.gov/employment/clmtguide/uiworksearchrequirements.pdf ('Maryland's Job Search Requirements' \u2014 fetched and text-extracted: 'You must complete at least three job search activities each week, which must include at least one direct job contact'; 'Each week, you must document your completed job search activities and direct job contact(s) in the Job Contact and Reemployment Activity Log in MWE'; requires MWE registration and an employer-viewable resume; per-contact data includes date of contact, employer name, type of work sought, and result of contact). Related official PDFs (not log forms): https://labor.maryland.gov/employment/clmtguide/uivalidreemploymentactivities.pdf (list of valid reemployment activities) and https://mwejobs.maryland.gov/admin/gsipub/htmlarea/uploads/uirex.pdf. Maryland does not present a self-made log as an accepted substitute, so ownLogAllowed is false (a personal log may still be useful as backup for audits)."
+    },
+    {
+      "state": "Massachusetts",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": "Work Search Activity Log (Work Search Log)",
+      "officialFormNumber": "1750",
+      "officialFormUrl": "https://www.mass.gov/doc/work-search-log-english-0/download",
+      "urlVerified": true,
+      "logColumns": [
+        "Claimant name",
+        "Claimant ID",
+        "Week starting Sunday (date) and week ending Saturday (date)",
+        "Date of activity",
+        "Position",
+        "Pay rate",
+        "Employer name and address / employer website",
+        "Method of contact (Online, Phone, Email, In Person)",
+        "Person contacted",
+        "Contact phone number",
+        "Contact email",
+        "Action taken (e.g. submitted job application)",
+        "Results",
+        "Attached documentation (email with employer, application receipt, job posting, job fair announcement, networking club info, MassHire Career Center services)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "URL NOT VERIFIED: every mass.gov /doc/.../download URL returned HTTP 403 to automated fetches (Akamai bot block), so the exact current mass.gov path could not be confirmed. Search indexing shows the English log at https://www.mass.gov/doc/work-search-log-english-0/download (indexed as 'Form 1750 English Work Search Log', rev. 08-14-25); related indexed variants: https://www.mass.gov/doc/work-search-log-0/download and https://www.mass.gov/doc/work-search-activity-log-0/download. Content was verified from an official MassHire career-center copy of the same form: https://masshiremvcc.com/wp-content/uploads/WorkSearchLog2020.pdf (fetched and text-extracted) \u2014 titled 'Work Search Activity Log', footer 'Form 1750 - rev. 09-03-19', with the column set above and the instruction 'To continue receiving benefits, you must look for work at least 3 times per week. You must also keep a record of your work searches.' The form says 'Get more copies of this form at any MassHire Career Center or at www.mass.gov/dua/forms' and warns that failure to submit a complete form may result in disqualification and overpayment. Union members who may only accept work through their union must track all contacts with the union. DUA no longer requires a paper log each week \u2014 activities are reported online at unemployment.mass.gov/claimants \u2014 but claimants must keep a written record (type of activity and date) and produce a log if selected for a random work-search audit or at MassHire appointments, so an equivalent self-made record is acceptable. | verify: Direct WebFetch of the URL (and other mass.gov pages) returned HTTP 403 due to CDN bot protection, so PDF content could not be read directly; this is not a 404. Verification is indirect but strong: (1) the exact URL https://www.mass.gov/doc/work-search-log-english-0/download appears in search results for the query mass.gov \"Work Search Activity Log\" form 1750, indicating the indexed PDF at that URL contains that title and form number; (2) the slug work-search-log-english resolves to the official hosting page \"Work Search Log - Multilingual\" at https://www.mass.gov/info-details/work-search-log-multilingual, which offers the English PDF (~799 KB) of the DUA work-search record form; (3) Mass Legal Services and third-party form repositories confirm the MA DUA \"Work Search Activity Log\" is Form 1750. Conclusion: the URL is the current official English-language download of the Massachusetts Work Search Activity Log (Form 1750). For human users the URL should work in a normal browser; automated fetchers are blocked."
+    },
+    {
+      "state": "Michigan",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 (effective July 19, 2026; previously 1 \u2014 the printed UIA 1583 form still says a minimum of two employer contacts per week)",
+      "officialFormName": "Record of Work Search",
+      "officialFormNumber": "UIA 1583",
+      "officialFormUrl": "https://app.leo.state.mi.us/DAM/documents/Work%20Search%20Form%20UIA%201583%204-4-19%20662513%207.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Claimant name",
+        "Social Security Number",
+        "Week ending date (must be a Saturday) \u2014 two week blocks",
+        "Date of contact",
+        "Name of employer",
+        "Employer address / telephone number / website address",
+        "Method of contact (In Person, Mail, Telephone, Fax, Internet, Other)",
+        "Certification: signature, date, telephone number"
+      ],
+      "ownLogAllowed": true,
+      "notes": "URL VERIFIED: fetched the PDF from the State of Michigan LEO document repository and extracted its text \u2014 'UIA 1583 (Rev. 03-19) ... RECORD OF WORK SEARCH', including the instruction 'You must contact a minimum of two employers within each week and report the details for each work search' and the columns listed above with a worked example. The form is also referenced from michigan.gov/uia under Forms and is available at Michigan Works! Agency service centers. Michigan explicitly allows alternative formats: work search may be submitted through the MiWAM account, or by fax/mail/in person using Form UIA 1583 or an alternative format such as an Excel spreadsheet or handwritten record. CAVEAT: the posted 1583 (Rev. 03-19) predates the law change \u2014 per LEO/UIA, effective the week beginning Sunday July 19, 2026, claimants must complete and report at least three work search activities per week (2024 bipartisan legislation); michigan.gov pages (https://www.michigan.gov/leo/bureaus-agencies/uia/uia-resources-for-claimants/finding-employment-work-search/work-search-requirement and the 7/20/2026 news release) return 403 to automated fetches, so that count comes from indexed michigan.gov content plus corroborating Michigan press coverage rather than a direct fetch."
+    },
+    {
+      "state": "Minnesota",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "No numeric minimum published \u2014 applicants must be 'actively seeking suitable employment' each week (Minn. Stat. 268.085, subd. 16)",
+      "officialFormName": "Work Search Record",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://mn.gov/uimn/assets/work-search-record_tcm1068-192634.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Contact name & address of company",
+        "Phone/Fax #",
+        "Name of person contacted",
+        "Position applied for",
+        "Method of contact (Phone, Resume, Application, In-Person)",
+        "Results (not hiring, interview date, decision pending, etc.)",
+        "Other work search activities section: Date of activity",
+        "Other work search activities section: Type of activity (job clubs, workshops, online & newspaper searching, etc.)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "URL VERIFIED: fetched https://mn.gov/uimn/assets/work-search-record_tcm1068-192634.pdf and extracted its column headings (listed above); the same asset is served at https://uimn.org/assets/work-search-record_tcm1068-192634.pdf. It is linked from the UIMN 'Job search tools and resources' page (https://mn.gov/uimn/applicants/job-search-tools.jsp), which states: 'You can also download a Work Search Record form to record your work search activities or create your own' \u2014 so a self-made log is explicitly permitted. NUANCE: Minnesota publishes no weekly numeric activity minimum and the UIMN 'Seeking suitable employment' page (https://mn.gov/uimn/applicants/getpaid/stay-eligible/seeking.jsp, fetched) lists qualifying activities but does not itself state a record-keeping mandate; Minn. Stat. 268.085 subd. 16 defines actively seeking suitable employment without an explicit log-retention clause. In practice the record is required because accounts are audited \u2014 UIMN's audit page (https://uimn.org/applicants/needtoknow/fraud/account-audit.jsp) says applicants may be selected at any time during the benefit year and audit specialists verify work search \u2014 and third-party guides commonly say applicants must keep a record and retain it about a year. Treat 'requiresWorkSearchLog: true' as 'record needed to survive an audit', not as a codified weekly-log filing requirement."
+    },
+    {
+      "state": "Mississippi",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 employer contacts (at least 1 must be a completed job application)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "What you did (activity/type of contact)",
+        "How you did it (method: in person, phone, email/fax, internet)",
+        "Date you did it",
+        "Company name",
+        "Name of person you spoke with",
+        "Phone number of person contacted (if called)",
+        "Employer address (if visited in person)",
+        "Email or fax address (if sent electronically)",
+        "Web address (if contacted online)",
+        "Type of work applied for / whether an application was completed"
+      ],
+      "ownLogAllowed": true,
+      "notes": "MDES publishes no work-search log/record PDF. Verified page: https://mdes.ms.gov/unemployment-claims/benefit-information/worksearch-requirements/ \u2014 'You MUST contact three (3) employers each week to apply for full time work (35 hours or more)'; 'An actual application must be completed with at least one of the three employer contacts'; work search information is collected during the weekly certification (ReEmployMS / WINGS) and 'All work search information is subject to verification with the employer.' The page tells claimants to record what they did, how they did it, the date, the company name and the name and phone number of the person they spoke with, plus method-specific detail (phone number, street address, email/fax, or web address). The MDES UI Claimant Handbook page (https://mdes.ms.gov/unemployment-claims/benefit-information/ui-claimant-handbook/, fetched) adds no form and no stated retention period, and the MDES downloadable-forms page is employer-tax only. A self-made log containing the fields above is what a claimant needs for verification; MDES does not prescribe a format."
+    },
+    {
+      "state": "Missouri",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "date of activity",
+        "type of work search activity (application, interview, job fair, Job Center workshop, online search, etc.)",
+        "employer/organization name and contact details",
+        "position applied for",
+        "result"
+      ],
+      "notes": "MO requires at least 3 work search activities per week (unless in approved training, on recall, or Shared Work), entered in the UInteract portal (uinteract.labor.mo.gov) during the week or with the Weekly Request for Payment ('Enter Work Search Details'); failure to complete 3 results in denial. Recording is digital-only via UInteract \u2014 a paper log is not the compliance mechanism, so ownLogAllowed=false. A 'Work Search Record' PDF formerly at https://labor.mo.gov/media/22141/download is still Google-indexed but returned HTTP 404 on fetch (2026-07); labor.mo.gov site search shows no current work-search form, so no verified downloadable official form exists today. Column list above reflects what UInteract prompts for per DES guidance; the state does not publish a fixed column list. Sources: labor.mo.gov/faqs/knowledge-base/do-i-need-search-work (fetched), molabor.uservoice.com knowledgebase article 282930 (fetched), labor.mo.gov press release (fetched)."
+    },
+    {
+      "state": "Montana",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "1",
+      "officialFormName": "Work Search Log (included in the Montana UI Claimant Handbook, back pages; no standalone form)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://uid.dli.mt.gov/_docs/claims-processing/claimant-handbook.pdf",
+      "urlVerified": false,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "business name",
+        "person contacted",
+        "date of contact",
+        "position applied for",
+        "business telephone number",
+        "URL if internet application",
+        "result of contact"
+      ],
+      "notes": "Verified via fetch of https://uid.dli.mt.gov/claimants/work-search-requirements: minimum 1 work search contact per week, made within the claimed week on days hiring is normally done; claimants must maintain a detailed record daily and keep it 3 years for audit. The log is provided in the Claimant Handbook 'for your convenience' \u2014 the requirement defines record CONTENT (fields listed above), not format, so an own-format log with equivalent info is acceptable (implied, not stated verbatim). The handbook PDF URL responds but exceeds the 10MB fetch limit, so the log page inside it could not be inspected \u2014 urlVerified=false. No form number exists; there is no standalone downloadable log PDF on uid.dli.mt.gov."
+    },
+    {
+      "state": "Nebraska",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 reemployment activities (at least 2 must be applications for suitable work)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "date of activity",
+        "type of reemployment activity",
+        "employer name / job applied for",
+        "for internet job searches: site searched and date accessed",
+        "for applications: proof of date of application and job applied for",
+        "result"
+      ],
+      "notes": "Verified via fetch of https://dol.nebraska.gov/UIBenefits/Claims/ReemploymentActivities and search of NDOL pages: 5 reemployment activities per benefit week, 2 of which must be applications for suitable work; exempt if employer-confirmed recall within 16 weeks. Activities MUST be logged in the NEworks online 'Work Search Log' (NEworks.nebraska.gov, Unemployment Services dashboard) before/at weekly claim submission \u2014 cannot be added after the weekly claim is filed. No official downloadable paper work-search log PDF was found; the linked 'Reemployment Activities UI Benefits' PDF is informational. Because the NEworks electronic log is mandatory, a self-made paper log is not a substitute (ownLogAllowed=false). Exact NEworks per-entry field labels not independently verified; list above reflects NDOL-stated documentation requirements."
+    },
+    {
+      "state": "Nevada",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "no fixed statewide number published ('several different work search activities each week'; active search required)",
+      "officialFormName": "Work Search Record (also referred to as Work Search Activity Record, printable from ui.nv.gov)",
+      "officialFormNumber": "NUCS 4482",
+      "officialFormUrl": "https://cms.detr.nv.gov/Content/Media/NUCS_4482_Work_Search_Record_English.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": false,
+      "logColumns": [
+        "date of work search activity",
+        "business/employer name and contact person",
+        "business address",
+        "type of work sought",
+        "method of contact (phone, email, in person, online, etc.)",
+        "result of contact"
+      ],
+      "notes": "Since May 2021 all NV claimants must actively seek work and keep a record of businesses/individuals contacted; records must be available to DETR on request (failure can delay/deny benefits) and per DETR guidance kept ~2 years. Online filers at ui.nv.gov are automatically prompted each week to enter the activity details listed above; a printable Work Search Record is offered for paper tracking. The official PDF URL (filename carries form number NUCS_4482, hosted on official cms.detr.nv.gov) appears in the state's own search-indexed content, but both detr.nv.gov and cms.detr.nv.gov returned HTTP 403 to automated fetches, so the PDF could not be opened \u2014 urlVerified=false; form number is from the official URL filename and third-party form libraries (templateroller/pdfFiller/uslegalforms all describe a DETR 'Work Search Record'). No explicit statement found that an own-format log substitutes (online system entry is the norm), so ownLogAllowed=false with uncertainty. DETR does not publish a fixed weekly minimum; sources (unemploymentcalculator.org, KTNV citing DETR) state no specific number is set. | verify: URL verified as the official Nevada DETR form NUCS 4482 \"Work Search Record\". Direct WebFetch returned HTTP 403 (DETR blocks non-browser user agents), but search-engine indexing confirms the exact URL serves a PDF titled \"WORK SEARCH RECORD\" with Date/Claimant ID/Name fields, matching the NUCS 4482 work-search activity record printable per ui.nv.gov instructions. Both cms.detr.nv.gov and detr.nv.gov are official .nv.gov hosts; an equivalent mirror exists at https://detr.nv.gov/Content/Media/NUCS_4482_Work_Search_Record_English.pdf. Note: the PDF may not load for automated/scripted downloads due to bot protection, but loads in a normal browser."
+    },
+    {
+      "state": "New Hampshire",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "no fixed statewide number; a 'reasonable' weekly search \u2014 the local NHES office may assign a number of contacts based on occupation and labor market",
+      "officialFormName": "Work Search Log",
+      "officialFormNumber": "NHES 0162",
+      "officialFormUrl": "https://www.nhes.nh.gov/forms/documents/nhes-0162.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer name and contact details (address/phone)",
+        "method of contact",
+        "type of work / position sought",
+        "action taken (application, resume sent, interview)",
+        "result"
+      ],
+      "notes": "NH requires a weekly work search as an eligibility condition: claimants report their work search contacts each week when filing the weekly continued claim AND must keep a record of them; records must be brought to mandatory Employment Service/RESEA meetings. NHES guidance ('A Guide to Collecting Benefits', NHES 0188) states you do not have to use a special form \u2014 one is available to assist on the NHES site under Forms & Publications \u2014 so ownLogAllowed=true. The Work Search Log form NHES-0162 is Google-indexed at the URL above on the official nhes.nh.gov site, but nhes.nh.gov, mm.nh.gov, and search.nh.gov all returned HTTP 403 to automated fetches, so the PDF could not be opened \u2014 urlVerified=false; exact column headers on the form are unconfirmed (list above is from NHES's stated record-keeping guidance, not the form itself). | verify: Direct WebFetch of the PDF (and of every nhes.nh.gov page tried, including /forms/claimants.htm) returned HTTP 403 Forbidden \u2014 the state site bot-blocks automated fetchers, so the document body could not be read directly. However, a domain-restricted web search (site:nhes.nh.gov \"work search log\") returns exactly https://www.nhes.nh.gov/forms/documents/nhes-0162.pdf with the indexed title \"Work Search Log\", confirming the URL is currently live and indexed on the official NH Employment Security .gov site. A third-party form repository (Templateroller) independently identifies form NHES0162 as the \"Work Search Log \u2014 New Hampshire\" claimant form (daily record of employer contacts for weekly unemployment continued claims) and cites the same official URL. The hosting page is the NHES claimant forms page at https://www.nhes.nh.gov/forms/claimants.htm. No 404 observed and no newer canonical URL found on the redesigned site; the 403 is a bot-block, not a missing document. Conclusion: the URL points to the official NHES 0162 Work Search Log with high confidence, though the PDF contents were not directly inspected. Sources: nhes.nh.gov search-index result for the PDF, templateroller.com/template/83787, nhes.nh.gov/forms/claimants.htm."
+    },
+    {
+      "state": "New Jersey",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "no fixed number on the official page ('active search for work' each week; must contact DIFFERENT employers each week; ~3 employer contacts/week is cited as a reasonable search in NJ DOL guidance)",
+      "officialFormName": "Work Search Record",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://www.nj.gov/labor/myunemployment/assets/pdfs/log.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer name, address, phone number",
+        "method of contact",
+        "name of person contacted",
+        "position applied for",
+        "was application taken?",
+        "result of contact"
+      ],
+      "notes": "VERIFIED: PDF fetched and read (70.6KB, one-page 'WORK SEARCH RECORD' table). Header text: list all employers and labor unions contacted each week; 'This template may help you keep a record of your work search contacts'; the Division may ask for proof of work search at any time; must contact different employers each week; continue on separate sheets when full. The official worksearch page (nj.gov/labor/myunemployment/before/about/howtoapply/worksearch.shtml, fetched) links this template as optional and claimants do NOT return it to NJDOL \u2014 ownLogAllowed=true. The form carries no printed form number; a duplicate copy also exists at nj.gov/labor/myunemployment/assets/forms/work_search_record.pdf, and the related BC-514 booklet covers reporting requirements. Telephone, internet, in-person contacts and sending resumes are acceptable methods."
+    },
+    {
+      "state": "New Mexico",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 (minimum of two different work search contacts every week, unless exempted)",
+      "officialFormName": "Work Search Log - For your Personal Records",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://www.dws.state.nm.us/Portals/0/DM/UI/Regular_Work_Search_Log_Fillable_05112015.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact",
+        "employer name and job location",
+        "type of work sought",
+        "type of contact and contact information (phone number or web address)",
+        "result of contact"
+      ],
+      "notes": "NMDWS requires at least 2 different work search contacts per week, reported at the time of weekly certification; NMDWS may verify contacts and conduct random audits, and claimants may be asked to produce their work search record at any time during the benefit year (unofficial summaries cite keeping records ~2 years from filing). The fillable 'Work Search Log \u2014 For your Personal Records' PDF is hosted on the official dws.state.nm.us site (title from Google's index of the official site); a second 'worksearchform.pdf' exists on dws.nm.gov. Both dws.state.nm.us and dws.nm.gov are behind a WAF that returned 'The requested URL was rejected' to automated fetches, so neither PDF could be opened \u2014 urlVerified=false; columns above are from NMDWS requirement descriptions in search-indexed official content, not the form itself. The log is an optional personal-records aid (contacts are actually reported during certification), so an own-format record with equivalent info is acceptable. | verify: Direct fetch of the PDF returned a WAF bot-block (\"The requested URL was rejected\"), not a 404 \u2014 the NMDWS site blocks automated fetchers, so content could not be read directly. Search-engine indexing confirms the exact URL is live with the title \"WORK SEARCH LOG- For your Personal Records\" (no form number), matching the expected official NM unemployment work-search personal-records form, dated 05/11/2015. The identical file is also served on the agency's newer domain at https://www.dws.nm.gov/Portals/0/DM/UI/Regular_Work_Search_Log_Fillable_05112015.pdf, and it is linked from the NMDWS \"Work Search Requirement Information\" page (https://www.dws.state.nm.us/Work-Search-Requirement-Information). URL judged OK; the dws.nm.gov variant is a valid alternative if the state.nm.us domain is ever retired."
+    },
+    {
+      "state": "New York",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": "Work Search Record",
+      "officialFormNumber": "WS5",
+      "officialFormUrl": "https://forms.labor.ny.gov/DEWS/WS5.pdf",
+      "urlVerified": true,
+      "ownLogAllowed": true,
+      "logColumns": [
+        "date of contact (MM/DD/YYYY)",
+        "employer/business name",
+        "position applied for",
+        "person contacted (name and title)",
+        "method of contact",
+        "contact information",
+        "result of contact",
+        "other work search activities: date and description"
+      ],
+      "notes": "VERIFIED: fetched https://dol.ny.gov/WS5-doc (official NYSDOL download page for 'Work Search Record WS5', available in 16 languages) and the direct PDF https://forms.labor.ny.gov/DEWS/WS5.pdf (123.8KB; form has 5 employer-contact rows plus a separate 'other work search activities' section). Fetch of https://dol.ny.gov/work-search confirms: at least 3 work search activities each week (more encouraged); keep a Work Search Record for each week claimed and provide a copy to NYSDOL on request; NYSDOL verifies listed contacts. Alternatives explicitly allowed: the online JobZone work search record, or 'a similar written record instead of the Work Search Record form if it includes the required information' \u2014 ownLogAllowed=true. Paper records kept ~1 year with supporting documentation (application confirmations, emails). A dated copy also exists at dol.ny.gov/system/files/documents/2022/07/ws5.pdf."
+    },
+    {
+      "state": "North Carolina",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 job contacts",
+      "officialFormName": "Work Search Record",
+      "officialFormNumber": "NCCLM 506e",
+      "officialFormUrl": "https://www.des.nc.gov/work-search-record-english",
+      "urlVerified": false,
+      "logColumns": [
+        "date of contact",
+        "company/employer or activity name",
+        "method of contact (in person, phone, email, online)",
+        "contact information (address, phone, email, or website depending on method)",
+        "person spoken to / who you contacted",
+        "position applied for",
+        "result of contact"
+      ],
+      "ownLogAllowed": false,
+      "notes": "NCGS 96-14.9 requires at least 3 job contacts per week and a record of them. As of a phased rollout beginning March 23, 2025, claimants MUST enter work search activities into the MyNCUIBenefits online account before filing their weekly certification (DES recommends saving copies 2 years; DES may review up to 5 years). A paper 'Work Search Record' (Form ID 128, NCCLM 506e) was historically downloadable at des.nc.gov, but the direct document endpoints (des.nc.gov/documents/files/work-search-record-english and /open, /download variants) now return HTTP 404 \u2014 I fetched the landing page des.nc.gov/work-search-record-english, which resolves but only rendered site navigation, so the PDF itself could not be verified. NCUI 506E is now the 'Work Search Activity Correction Form' for fixing online entries; NCUI IB10-A (Eligibility Review Notice and Work Search Record) exists for interstate claimants. Own/paper logs are not a substitute for online entry."
+    },
+    {
+      "state": "North Dakota",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "typically 4 job contacts (or the number assigned to the claimant; varies by occupation/labor market)",
+      "officialFormName": "Job Contacts Record (Job Service North Dakota, Unemployment Insurance)",
+      "officialFormNumber": "SFN 58789 (R. 08-19)",
+      "officialFormUrl": "https://www.jobsnd.com/sites/www/files/documents/jsnd-documents/uijobcontactsrecordsfn58789.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "contact date",
+        "employer name, address, and telephone number",
+        "how contacted (in person / telephone / mail-fax / internet checkboxes)",
+        "person or website contacted",
+        "position applied for",
+        "job order number",
+        "application or resume submitted? (yes/no)"
+      ],
+      "ownLogAllowed": false,
+      "notes": "PDF fetched and read directly \u2014 confirmed SFN 58789. Form instructions: 'You must actively seek employment during the period you collect UI benefits. After you file your UI claim, keep a record of the job contacts you make using this form. You may be asked to produce this record at any time.' Job Service ND guidance says a minimum of four job contacts per week or the number assigned; Job Service verifies contacts. The form's wording directs claimants to use this form; an equivalent self-made log is not explicitly addressed on the sources reviewed, so ownLogAllowed is marked false (uncertain rather than prohibited)."
+    },
+    {
+      "state": "Ohio",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 job-search activities",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "date of contact/activity",
+        "employer name and address",
+        "method of contact/application",
+        "type of work sought / position applied for",
+        "action taken (e.g., application submitted, interview, job fair attended)",
+        "outcome/result"
+      ],
+      "ownLogAllowed": true,
+      "notes": "No official ODJFS downloadable work-search log form was found (searched jfs.ohio.gov / unemployment.ohio.gov). Requirements verified from the official ODJFS policy PDF 'Active Work Search and OhioMeansJobs.com Reemployment Activities' (effective Sept 1, 2025), fetched and read from dam.assets.ohio.gov (jfs.ohio.gov asset): claimants must complete two job-search activities each week, keep a record of job-search efforts, and maintain records for 18 months; all activities must be documented and verifiable (calling or 'dropping by' does not count). ORC 4141.29 requires producing the record 'in the manner and means prescribed by the director.' Additional OhioMeansJobs.com milestones: searchable resume by week 4, Career Profile survey by week 8, or benefits are denied. Since no state form exists, claimants keep their own written record containing the details listed (ownLogAllowed true by necessity, though not framed as an explicit 'own format' allowance)."
+    },
+    {
+      "state": "Oklahoma",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 work search efforts (contacts with different employers)",
+      "officialFormName": "Work Search Form (Oklahoma Employment Security Commission)",
+      "officialFormNumber": "OES-622 (Rev. 04-2025)",
+      "officialFormUrl": "https://oklahoma.gov/content/dam/ok/en/oesc/documents/forms/OES-622.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "date of work search",
+        "employer information (address, contact name, phone #)",
+        "job title applied for",
+        "application method (online, in-person, etc.)",
+        "results"
+      ],
+      "ownLogAllowed": false,
+      "notes": "PDF fetched and read directly \u2014 confirmed OES-622. Form footer cites Oklahoma Admin. Code 240:10-3-20: all individuals filing for unemployment must perform the minimum number of weekly work searches required by OESC unless exempt, and 'all work search efforts must be recorded and maintained for two years for audit purposes.' OESC guidance sets the minimum at two work search efforts per week with different employers (repeat applications to the same employer/role count once per four weeks); exemptions include temporary layoff with return date within 8 weeks, union hiring hall members, and approved training (e.g., TAA). OESC recommends recording searches in the claimant's EmployOklahoma.gov account; the paper OES-622 is the published alternative. The rule requires efforts to be recorded but I found no explicit statement authorizing an arbitrary self-made format, so ownLogAllowed is false (uncertain)."
+    },
+    {
+      "state": "Oregon",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "5 work-seeking activities, at least 2 of which must be direct employer contacts",
+      "officialFormName": "Employment Search Record / Record of Weekly Work Seeking Activities",
+      "officialFormNumber": "Form 2554 (0120)",
+      "officialFormUrl": "https://unemployment.oregon.gov/uploads/docs/FORM2554-EN.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Direct contacts section: date",
+        "company name",
+        "location",
+        "contact method",
+        "type of work sought",
+        "results",
+        "Additional work-seeking activities section: date and activity description",
+        "header: week beginning (Sunday) / ending (Saturday) dates"
+      ],
+      "ownLogAllowed": true,
+      "notes": "PDF fetched and read directly \u2014 confirmed 'Record of Weekly Work Seeking Activities,' FORM 2554 (0120); the official forms page (unemployment.oregon.gov/forms, also fetched) lists it as 'Employment Search Record (Form 2554)' and states: 'You are not required to use this form, but you are required to keep records of your weekly work search efforts and report those activities when making weekly claim reports' \u2014 explicit own-format allowance. Weekly requirement (5 activities incl. 2 direct employer contacts) confirmed via OED sources; direct contact means in person, phone, online application, or resume submission; other qualifying activities include workshops, networking, resume updates, reviewing job sites. Form available in multiple languages."
+    },
+    {
+      "state": "Pennsylvania",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 job applications + 1 work search activity (starting the third week of the benefit year; a 3rd application can substitute for the activity; interviews can substitute)",
+      "officialFormName": "Work Search Record (Department of Labor & Industry, Office of Unemployment Compensation Benefits)",
+      "officialFormNumber": "UC-304 (REV 09-22)",
+      "officialFormUrl": "https://www.pa.gov/content/dam/copapwp-pagov/en/dli/documents/uc/uc-forms/uc-304.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "week beginning Sunday / through Saturday dates",
+        "Job applications/interviews (3 slots): date of application or interview",
+        "employer",
+        "employer contact name",
+        "employer phone/email",
+        "how did you apply for the job",
+        "results",
+        "Work search activity: date of activity",
+        "type of activity",
+        "location of activity",
+        "contact name",
+        "contact phone/email",
+        "exemption section (recall date, union hiring hall, RESEA, Shared Work, TRA)",
+        "signed certification with name and last 4 SSN"
+      ],
+      "ownLogAllowed": true,
+      "notes": "PDF fetched and read directly \u2014 confirmed UC-304 fillable form. Official pa.gov Work Search/Job Registration FAQ (fetched) states records must be kept for two years from the claim's effective date and that L&I may request them at any time; failure to produce can mean ineligibility and repayment. The FAQ explicitly says: 'You may use the Work Search Record (UC-304) PDF for tracking your activities, but it is not required if you have another way of tracking the same information' \u2014 explicit own-format allowance. Claimants may also upload records to their benefits dashboard. A Spanish version (UC-304 SP) also exists."
+    },
+    {
+      "state": "Rhode Island",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 work search activities, including at least 1 job application to a suitable employer",
+      "officialFormName": "Work Search Activity Log (RI Department of Labor and Training)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-09/Work%20Search%20Log%20.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "header: name, SSN last 4, previous job, previous pay, minimum pay you will accept, jobs looking for now, week (Sunday-Saturday) dates",
+        "job application entries: date submitted",
+        "position",
+        "pay rate",
+        "employer/address",
+        "can be verified by (name & number)",
+        "result",
+        "activity-specific tables for: additional applications, resume registered/posted with a job service, job interview, job fair/networking event (date, event, address, verifier, result), contacting employers about openings (employer name, contact address/phone, position, pay rate, result), part-time hours worked (employer, contact, position, pay rate, hours)"
+      ],
+      "ownLogAllowed": false,
+      "notes": "PDF fetched and read directly \u2014 confirmed DLT 'Work Search Activity Log' (Rev. 9/2025, no form number printed). The DLT work-search-requirement page (fetched) confirms: 3 weekly activities (1+ application to an employer with a suitable vacancy plus 2 additional qualifying activities such as interviews, resume posting, reemployment workshops, job fairs, contacting employers, working available part-time hours); 'You must keep a record of your work search'; the log is NOT submitted with weekly certification but claims are randomly audited and claimants must produce documentation. DLT also publishes an Excel version (dlt.ri.gov/sites/g/files/xkgbur571/files/ui/worksearch/Work-Search-Log.xlsx). The page frames the logs as ones 'you can use' but does not explicitly authorize a self-made format, so ownLogAllowed is false (uncertain rather than prohibited)."
+    },
+    {
+      "state": "South Carolina",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 job searches, completed within the SCWOS portal (Sunday-Saturday)",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "recorded automatically in the claimant's SC Works Online Services (SCWOS) account: job posting/employer viewed or applied to",
+        "date of the search",
+        "position/type of work",
+        "activity type (application, interview, job fair, workshop)",
+        "outcome; claimants should additionally keep their own documentation of employers contacted, dates, and outcomes for audit"
+      ],
+      "ownLogAllowed": false,
+      "notes": "No official downloadable paper work-search log form found on dew.sc.gov \u2014 record-keeping is electronic: since April 18, 2021, claimants must complete two weekly job searches inside their SCWOS account (dew.sc.gov 'Filing Hints and Tips' page, fetched, states: 'Claimants are required to complete two weekly job searches in SCWOS in order to remain eligible for Unemployment Insurance benefits'). The SCWOS system itself is the record; searches are subject to random audit/verification by DEW, and failing to complete them stops benefit payments. SC Reg. 47-104 allows DEW to waive the SCWOS-portal requirement case-by-case for good cause (e.g., verifiable electronic-access or language barriers); how waived claimants document searches is handled directly with DEW \u2014 no published paper form found. DEW publishes a SCWOS job-search tutorial/applicant reference guide (dew.sc.gov/sites/dew/files/Documents/work-search-all-rev-10-9-17.pdf) rather than a log form. ownLogAllowed false: a self-made log does not satisfy the requirement for non-waived claimants."
+    },
+    {
+      "state": "South Dakota",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2",
+      "officialFormName": "Employer Contacts \u2013 Job Search Tracking Sheet",
+      "officialFormNumber": "DLR WIOA Section 10 \u2013 Form 66 (REV 07/2019)",
+      "officialFormUrl": "https://dlr.sd.gov/workforce_services/wioa/wioa_manual/workforce_form66_jobsearch.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Contact date",
+        "Name of business",
+        "Business address, telephone, and/or email or website",
+        "Contact method",
+        "Name of person contacted",
+        "Job applied for"
+      ],
+      "ownLogAllowed": true,
+      "notes": "SD DLR requires at least 2 work search activities per week; details (business name/contact info, contact date, position title, hiring authority name, contact method) are reported when filing the weekly payment request and are subject to verification/audit. The state's downloadable tracking sheet is Form 66 (listed on dlr.sd.gov/ra/forms as 'Job Search Tracking Sheet'); the form itself directs claimants to dlr.sd.gov/ra/forms for more pages. It is an optional tracking aid rather than a mandated submission form, so an equivalent personal record works. PDF fetched and contents confirmed."
+    },
+    {
+      "state": "Tennessee",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": "TUC Work Search Log (Tennessee Dept. of Labor and Workforce Development, Division of Employment Security)",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://www.southwest.tn.edu/career-services/docs/unemployment-work-search-log.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Date of contact (MM/DD/YY)",
+        "Business name, address and person's email or web address",
+        "Person's name, title and phone number",
+        "Method of contact",
+        "Job applied for",
+        "Results or follow-up action"
+      ],
+      "ownLogAllowed": false,
+      "notes": "TN requires 3 different work searches each week, documented on the TUC Work Search Log; logs must be kept for at least 3 years after the benefit year ends and provided to TDLWD on request. The verified PDF above is the official TDLWD form but is hosted by Southwest Tennessee Community College (state .edu), not tn.gov \u2014 the agency's own page (lwdsupport.tn.gov article 200889014 'Work Search Logs - All claimants must keep these records') returned HTTP 403 to automated fetching, so no live tn.gov PDF URL could be confirmed. Third-party sites associate the log with form number LB-1072, but no number appears on the form itself, so that is unconfirmed. The state's wording ('must document... by completing a TUC Work Search Log') does not explicitly authorize a self-made format."
+    },
+    {
+      "state": "Texas",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "varies by county; TWC mails each claimant their required minimum (commonly 3)",
+      "officialFormName": "The Texas Workforce Commission Work Search Activity Log",
+      "officialFormNumber": "BN900E (10-12-23)",
+      "officialFormUrl": "https://www.twc.texas.gov/sites/default/files/ui/docs/work-search-log-twc.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Date of activity",
+        "Work search activity description (e.g. applied for job, submitted resume, job fair, interview, Workforce Center, online search)",
+        "Type of job",
+        "Employer/service/agency name",
+        "Address / internet address, city, state, zip",
+        "Area code + phone number",
+        "Person contacted",
+        "Contact method (mail / email / fax)",
+        "Results (hired + start date, not hiring, application filed, other)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "PDF fetched and read: form BN900E, header includes name, SSN, week of, and 'Number of Required Searches'. TWC's work-search page (twc.texas.gov/work-search, fetched) states the weekly minimum is set per county and mailed to each claimant, logs must be kept for the entire benefit year or as long as benefits are drawn (whichever is longer), submitted only if requested (via twc.texas.gov/uidocs, mail, or fax), and explicitly: 'You can download TWC's work search log or create your own log. If you create your own log, it must include the same information that is on our version.' Spanish version: /sites/default/files/ui/docs/work-search-log-es-twc.pdf."
+    },
+    {
+      "state": "Utah",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "4",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Date of contact",
+        "Company name",
+        "Contact information (address, phone, email, web link, or person contacted)",
+        "Position title",
+        "Method of contact (application, phone call, in-person, etc.)",
+        "Result of contact (hired, waiting, not hiring, etc.)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Utah DWS requires at least 4 new full-time job contacts per week; contacts are reported online during the weekly filing at jobs.utah.gov, and claimants must keep detailed records because audits/eligibility reviews can request them at any time. No standalone official work-search log PDF exists: the UI Claimant Guide (https://jobs.utah.gov/ui/jobseeker/claimantguide.pdf, fetched) includes a sample 'Job Search Record' table with the columns listed, but its use is not mandated \u2014 any equivalent record is acceptable. Note: DWS-UI Form 653D (jobs.utah.gov/ui/forms/653d.pdf, fetched) is a Work Search *Deferral* Request, not a log."
+    },
+    {
+      "state": "Vermont",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3",
+      "officialFormName": "Claimant Work Search Report",
+      "officialFormNumber": "B-82",
+      "officialFormUrl": "https://labor.vermont.gov/sites/labor/files/doc_library/B-82-Claimant-Work-Search-Report.pdf",
+      "urlVerified": false,
+      "logColumns": [
+        "Name / last 4 SSN (header)",
+        "Date of contact/activity",
+        "Employer name and address (mail, email, or web)",
+        "Contact method",
+        "Position sought",
+        "Result of contact"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Vermont requires 3 job contacts (or approved work-search activities) per week, reported online when filing each weekly claim; claimants should keep a record of every application/contact. The B-82 'Claimant Work Search Report' is listed on the VDOL UI forms page (labor.vermont.gov/unemployment-insurance/forms) and at labor.vermont.gov/document/b-82-claimant-work-search, and a fillable 'Work Search Tracking Sheet' also exists in the same doc_library; however labor.vermont.gov returned HTTP 403 to every automated fetch attempt, so the PDF URL (indexed by search engines with the form's 'WORK SEARCH REPORT' title) could not be directly verified and the column list is from state guidance/search snippets, not from reading the form. The tracking forms are provided 'to assist' claimants (handbook language), so an equivalent personal record is acceptable."
+    },
+    {
+      "state": "Virginia",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2 (unless VEC advises otherwise)",
+      "officialFormName": "Work Search Record (provided by VEC to telephone filers; no public download found)",
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Date of contact",
+        "Complete name, address and telephone number of the employer/company contacted",
+        "Name of the individual with whom you spoke (hiring authority)",
+        "Type of work sought / position applied for",
+        "Type/method of contact",
+        "Result of contact"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Verified via vec.virginia.gov 'Your Unemployment Benefit Rights and Responsibilities' page: claimants must make at least two job contacts per week, keep a log/record of work search activities, and retain records for at least one year after the benefit year begins; contacts are subject to verification and audit. Online weekly filers submit contact details with each weekly claim; telephone filers submit a paper 'Work Search Record' form every four weeks, but that form is mailed by VEC \u2014 no publicly downloadable PDF was found on vec.virginia.gov. The VEC Claimant Handbook (PDF on vec.virginia.gov) contains a sample work search log in Appendix C. Since VEC requires 'a log or record' with the required data rather than a specific form, a self-made log with equivalent info is acceptable."
+    },
+    {
+      "state": "Washington",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "3 (combined employer contacts and/or approved WorkSource or other approved activities)",
+      "officialFormName": "Job-search log (Employment Security Department)",
+      "officialFormNumber": "EMS 10313 (Rev 111622)",
+      "officialFormUrl": "https://esd.wa.gov/sites/default/files/2024-11/ESD-job-search-log.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Week ending date; name; ID or SSN (header)",
+        "Contact date",
+        "Kind of activity (employer contact / WorkSource activity / other approved activity)",
+        "Job title or job reference number",
+        "Employer or business name",
+        "How contact was made (in-person, online, phone, email, mail, other)",
+        "Type of contact (application/resume, interview, inquiry)",
+        "Employer address, city, state",
+        "Website or email address",
+        "Phone number",
+        "For WorkSource/other activities: activity completed, documentation held, office name and location"
+      ],
+      "ownLogAllowed": false,
+      "notes": "PDF fetched and fully read (form EMS 10313). Claimants must complete a log for each week claimed, with a combined total of 3 approved activities; logs are kept (not sent unless requested) for at least 30 days after the end of the benefit year or last extension payment, whichever is later; ESD may verify entries. More logs available at WorkSource offices or esd.wa.gov/job-search-log; job-search activities can also be tracked in eServices when filing weekly claims. The verified materials mandate 'a log' matching the handbook instructions and do not explicitly state that an arbitrary self-made format is acceptable, so ownLogAllowed is marked false (not explicit)."
+    },
+    {
+      "state": "West Virginia",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "4",
+      "officialFormName": "WorkForce West Virginia Work Search Activity Log",
+      "officialFormNumber": null,
+      "officialFormUrl": "https://workforcewv.org/wp-content/uploads/2026/04/Work-Search-Activity-Log-Rev.-02.26.pdf",
+      "urlVerified": true,
+      "logColumns": [
+        "Date; claimant name; CID (header)",
+        "Activity category (job application/referral, online job search, job interview, networking/job fair, civil service exam, registering for work, reemployment services, training services, employer contact/visit)",
+        "Method of contact (online/website, phone, email, mail, in-person, virtual meeting, other)",
+        "Employer, agency, or event name and contact information (name, contact person, address, phone, email; full URL if online job search)",
+        "Proof obtained (dated screenshot/printout, confirmation email/receipt, certificate/badge, business card/letter, appointment letter/notice, test results/exam badge, other)"
+      ],
+      "ownLogAllowed": true,
+      "notes": "PDF fetched and fully read (Rev. 02.26, no form number printed). Claimants must complete at least 4 work search activities per week, document them, and keep proof, which WorkForce WV may request at any time; the log can be uploaded with proof during weekly certification. The form is framed as an optional convenience ('To make this process easier, use this log...'), so an equivalent self-kept record plus proof is acceptable. Companion documents on the agency's downloads-and-forms page: Work Search Activities Chart (acceptable activities/proof) and 'Completing My Work Search Activities' guide. workforcewv.org is the official agency domain (not .gov)."
+    },
+    {
+      "state": "Wisconsin",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "4",
+      "officialFormName": "Work Search Action Log",
+      "officialFormNumber": "UCB-12 (English page: UCB-12-E)",
+      "officialFormUrl": "https://dwd.wisconsin.gov/dwd/forms/ui/pdf/ucb-12.pdf",
+      "urlVerified": false,
+      "logColumns": [
+        "Name; SSN; week ending (Saturday) (header)",
+        "Date of action",
+        "Work search action performed (description)",
+        "Business/employer name",
+        "Name and title of person contacted",
+        "Contact information (phone/email)",
+        "Method of contact",
+        "Result of contact"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Wisconsin requires 4 work search actions per week, reported with details on the online weekly claim; DWD states all columns must contain enough detail to allow verification. Form UCB-12 exists at dwd.wisconsin.gov/dwd/forms/ui/ucb-12-e.htm with PDF at /dwd/forms/ui/pdf/ucb-12.pdf, but every dwd.wisconsin.gov URL returned HTTP 403 to automated fetching, so the live URL could not be verified directly \u2014 it is corroborated by the DWD forms index in search results and by third-party previews (DocHub/Templateroller) of the actual form, from which the column list was taken. The form's own description says it 'may be used' to document actions (i.e., optional \u2014 the weekly online claim is the required reporting channel), so a self-made record is acceptable."
+    },
+    {
+      "state": "Wyoming",
+      "requiresWorkSearchLog": true,
+      "minActivitiesPerWeek": "2",
+      "officialFormName": null,
+      "officialFormNumber": null,
+      "officialFormUrl": null,
+      "urlVerified": false,
+      "logColumns": [
+        "Contact date",
+        "Business/employer name",
+        "Address (physical, mailing, or online) and phone number",
+        "Position applied for",
+        "Contact outcome/result"
+      ],
+      "ownLogAllowed": true,
+      "notes": "Wyoming rule 053-24 Wyo. Code R. \u00a7 24-6 requires contacting 2 or more employers per week; if a claimant does not provide work search information to the division on request, the division may presume they did not actively seek work. The DWS UI FAQ (dws.wyo.gov, fetched) confirms claimants must keep a written record with the listed details, which can be requested at any time, and work search contacts are also provided when filing the continued claim in WYUI. No official downloadable work-search log form was found on dws.wyo.gov \u2014 the UI Claimant Guidebook (linked from the Claimants page, hosted on Google Drive) is the reference for record keeping, and claimants use their own log format."
+    }
+  ]
+}

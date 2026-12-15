@@ -1,0 +1,320 @@
+import { useCallback, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
+import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import {
+  autopickAIApply,
+  cancelAIApplyRun,
+  completeAIApplyRun,
+  queueAIApply,
+  resolveEmailApplyReview,
+  retryAIApplyRun,
+  saveAIApplySettings,
+  type AIApplyOverview,
+  type AIApplyRun,
+  type AIApplySettingsPatch,
+  type AIApplySkip,
+} from './aiApplyApi';
+import { canRetryRun, errorText, needsReviewBeforeRetry } from './aiApplyHelpers';
+import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
+import { safeExternalUrl } from '@jobs/lib/utils/url';
+
+export interface AIApplyFlash {
+  kind: 'ok' | 'warn' | 'err';
+  text: string;
+  skipped?: AIApplySkip[];
+  /** Puts a run canceled a moment ago back in the queue. */
+  undo?: AIApplyRun;
+}
+
+interface UseAIApplyActionsArgs {
+  bridge: ReturnType<typeof useCompanionBridge>;
+  load: (signal?: AbortSignal) => Promise<void>;
+  setOverview: Dispatch<SetStateAction<AIApplyOverview | null>>;
+  activeLimit: number;
+  refreshExpandedActive: (limit: number, incremental?: boolean) => Promise<void>;
+  removeEmailReview: (id: string) => void;
+  loadEmailReviews: (force?: boolean) => Promise<void>;
+}
+
+/** Run lifecycle, queue, email review, settings, and extension runner mutations for AI Apply. */
+export function useAIApplyActions({
+  bridge,
+  load,
+  setOverview,
+  activeLimit,
+  refreshExpandedActive,
+  removeEmailReview,
+  loadEmailReviews,
+}: UseAIApplyActionsArgs) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [flash, setFlash] = useState<AIApplyFlash | null>(null);
+  const actionPending = useRef(false);
+
+  const act = useCallback(
+    async (
+      key: string,
+      fn: () => Promise<
+        | string
+        | { text: string; kind?: 'ok' | 'warn'; skipped?: AIApplySkip[]; undo?: AIApplyRun }
+        | void
+      >,
+    ) => {
+      if (actionPending.current) return false;
+      actionPending.current = true;
+      setBusy(key);
+      setFlash(null);
+      try {
+        const message = await fn();
+        if (typeof message === 'string') setFlash({ kind: 'ok', text: message });
+        else if (message) {
+          setFlash({
+            kind: message.kind ?? 'ok',
+            text: message.text,
+            ...(message.skipped ? { skipped: message.skipped } : {}),
+            ...(message.undo ? { undo: message.undo } : {}),
+          });
+        }
+        await load();
+        return true;
+      } catch (err) {
+        setFlash({ kind: 'err', text: errorText(err, 'That did not work') });
+        return false;
+      } finally {
+        actionPending.current = false;
+        setBusy(null);
+      }
+    },
+    [load],
+  );
+
+  const updateSettings = useCallback(
+    (patch: AIApplySettingsPatch) => {
+      void act('settings', async () => {
+        const settings = await saveAIApplySettings(patch);
+        setOverview((prev) => (prev ? { ...prev, settings } : prev));
+      });
+    },
+    [act, setOverview],
+  );
+
+  const wakeExtensionRunner = useCallback(async () => {
+    const state = bridge.state;
+    if (!state.installed || !state.connected || state.aiApplyPermission === false) return;
+    if (state.aiApplyPauseReason === 'scope') return;
+    try {
+      if (state.aiApplyEnabled === false && bridge.setAiApplyRunner) {
+        await bridge.setAiApplyRunner(true);
+      }
+      if (bridge.runAiApplyNow) {
+        await bridge.runAiApplyNow();
+      }
+    } catch {
+      // Background auto-wake should never interrupt queuing feedback.
+    }
+  }, [bridge]);
+
+  const handleRunAction = useCallback(
+    (run: AIApplyRun, action: 'cancel' | 'retry' | 'complete', confirmNotSubmitted = false) => {
+      void act(`${action}:${run.id}`, async () => {
+        const title = run.jobTitle || 'the application';
+        if (action === 'cancel') {
+          const canceled = await cancelAIApplyRun(run.id);
+          // A browser run whose application still waits can go straight back in.
+          // Undo is a plain retry, so a run that may already have gone through gets no Undo.
+          const after = canceled ?? run;
+          const undoable =
+            run.channel === 'browser' && canRetryRun(after) && !needsReviewBeforeRetry(after);
+          return {
+            text: `Canceled ${title}.`,
+            ...(undoable ? { undo: after } : {}),
+          };
+        }
+        if (action === 'retry') {
+          await retryAIApplyRun(run.id, confirmNotSubmitted);
+          if (run.channel !== 'email') void wakeExtensionRunner();
+          return `${title} is back in the queue.`;
+        }
+        await completeAIApplyRun(run.id);
+        return `Marked ${title} as applied.`;
+      }).then((success) => {
+        if (success && activeLimit > 100) void refreshExpandedActive(activeLimit, true);
+      });
+    },
+    [act, activeLimit, refreshExpandedActive, wakeExtensionRunner],
+  );
+
+  const handleEmailReview = useCallback(
+    (id: string, resolution: 'confirmed_sent' | 'confirmed_not_sent', note: string) =>
+      act(`email-review:${id}`, async () => {
+        await resolveEmailApplyReview(id, resolution, note);
+        removeEmailReview(id);
+        notifyCreditsChanged();
+        await loadEmailReviews(true);
+        return 'Email outcome recorded.';
+      }),
+    [act, loadEmailReviews, removeEmailReview],
+  );
+
+  const handleAutopick = useCallback(() => {
+    void act('autopick', async () => {
+      const out = await autopickAIApply();
+      if (out.queued > 0) {
+        const sentByEmail = Math.min(out.queued, Math.max(0, out.sentByEmail ?? 0));
+        const queuedInBrowser = out.queued - sentByEmail;
+        if (queuedInBrowser > 0) void wakeExtensionRunner();
+        if (out.sentByEmail === undefined) {
+          return `AI Apply accepted ${out.queued} of your best matches. Check Apply and Activity for progress.`;
+        }
+        const summary = [
+          queuedInBrowser
+            ? `Queued ${queuedInBrowser} application${queuedInBrowser === 1 ? '' : 's'} for the browser runner`
+            : '',
+          sentByEmail
+            ? `Sent ${sentByEmail} application${sentByEmail === 1 ? '' : 's'} by email`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('. ');
+        return `${summary}. Check Apply and Activity for progress.`;
+      }
+      if (out.creditLimited) {
+        return 'No application credits available to queue another match. Check your plan and current runs.';
+      }
+      if (out.alreadyOpen) {
+        return `${out.alreadyOpen} best match${out.alreadyOpen === 1 ? '' : 'es'} already in AI Apply. See Activity for progress.`;
+      }
+      return out.matched > 0
+        ? 'No new applications were queued. Check Activity for existing runs and your saved jobs for skipped matches.'
+        : 'No new matches yet — widen your preferences or upload a résumé.';
+    });
+  }, [act, wakeExtensionRunner]);
+
+  const handleFocusRunTab = useCallback(
+    async (run: AIApplyRun) => {
+      const focused = (await bridge.focusRunTab?.(run.id)) ?? false;
+      if (focused) return;
+      const fallbackUrl = safeExternalUrl(run.applyUrl);
+      if (fallbackUrl) {
+        window.open(fallbackUrl, '_blank', 'noopener,noreferrer');
+      }
+    },
+    [bridge],
+  );
+
+  const handleToggleBrowserRunner = useCallback(
+    (enabled: boolean) =>
+      void act('browser-runner', async () => {
+        await bridge.setAiApplyRunner(enabled);
+        return enabled
+          ? 'Turned on AI Apply runner in this Chrome.'
+          : 'Paused AI Apply runner in this Chrome.';
+      }),
+    [act, bridge],
+  );
+
+  const handleAllowConsents = useCallback(
+    (run: AIApplyRun) =>
+      void act(`consent:${run.id}`, async () => {
+        const settings = await saveAIApplySettings({ acceptRequiredConsents: true });
+        setOverview((prev) => (prev ? { ...prev, settings } : prev));
+        await retryAIApplyRun(run.id, false);
+        void wakeExtensionRunner();
+        return `Standard privacy notices are allowed. ${run.jobTitle || 'The application'} is back in the queue.`;
+      }),
+    [act, setOverview, wakeExtensionRunner],
+  );
+
+  const answerSaved = useCallback(
+    () => setFlash({ kind: 'ok', text: 'Saved answer to your Answer Library.' }),
+    [],
+  );
+
+  const queueSavedJobs = useCallback(
+    async (applicationIds: string[]) => {
+      let queuedRuns: Pick<AIApplyRun, 'id' | 'applicationId'>[] = [];
+      let staleIds: string[] = [];
+      const success = await act('queue', async () => {
+        const out = await queueAIApply({ applicationIds, origin: 'manual' });
+        queuedRuns = out.queued.map((run) => ({
+          id: run.id,
+          applicationId: run.applicationId,
+        }));
+        staleIds = out.skipped
+          .filter((item) =>
+            ['already applied', 'application not found', 'invalid application id'].includes(
+              item.reason,
+            ),
+          )
+          .map((item) => item.id);
+        notifyCreditsChanged();
+        const newlyQueued = Math.min(
+          out.queued.length,
+          Math.max(0, out.newlyQueued ?? out.queued.length),
+        );
+        const alreadyOpen = out.queued.length - newlyQueued;
+        const sentByEmail = out.queued.filter(
+          (run) => run.channel === 'email' && run.status === 'submitted',
+        ).length;
+        const queuedInBrowser = Math.max(0, newlyQueued - sentByEmail);
+        if (queuedInBrowser > 0) void wakeExtensionRunner();
+        const summary = [
+          sentByEmail
+            ? `Sent ${sentByEmail} application${sentByEmail === 1 ? '' : 's'} by email`
+            : '',
+          queuedInBrowser
+            ? `Queued ${queuedInBrowser} application${queuedInBrowser === 1 ? '' : 's'}`
+            : '',
+          alreadyOpen
+            ? `${alreadyOpen} application${alreadyOpen === 1 ? '' : 's'} already in AI Apply`
+            : '',
+        ]
+          .filter(Boolean)
+          .join('. ');
+        return {
+          text: `${summary || 'No new applications queued'}.${out.skipped.length ? ` Skipped ${out.skipped.length}.` : ''}`,
+          kind: out.skipped.length ? ('warn' as const) : ('ok' as const),
+          skipped: out.skipped,
+        };
+      });
+      return success ? { queuedRuns, staleIds } : { queuedRuns: [], staleIds: [] };
+    },
+    [act, wakeExtensionRunner],
+  );
+
+  /** Queues a skipped job again once the candidate vouched for it (cooldown, or not sent before). */
+  const forceReapplySkipped = useCallback(
+    (item: AIApplySkip) =>
+      void act('force-reapply', async () => {
+        const unsent = item.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT;
+        const out = await queueAIApply({
+          applicationIds: [item.id],
+          origin: 'manual',
+          ...(unsent ? { confirmNotSubmitted: true } : { forceReapply: true }),
+        });
+        if (out.queued.length > 0) void wakeExtensionRunner();
+        const title = item.title || 'selected application';
+        return out.queued.length > 0
+          ? `${unsent ? 'Queued' : 'Re-apply queued for'} ${title}${unsent ? ' again' : ''}.`
+          : `${unsent ? 'Could not queue it' : 'Could not override cooldown'}: ${queueSkipReason(out.skipped[0]?.reason ?? 'skipped')}.`;
+      }),
+    [act, wakeExtensionRunner],
+  );
+
+  return {
+    busy,
+    flash,
+    setFlash,
+    act,
+    updateSettings,
+    wakeExtensionRunner,
+    handleRunAction,
+    handleEmailReview,
+    handleAutopick,
+    handleFocusRunTab,
+    handleToggleBrowserRunner,
+    handleAllowConsents,
+    answerSaved,
+    queueSavedJobs,
+    forceReapplySkipped,
+  };
+}

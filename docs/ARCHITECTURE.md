@@ -105,7 +105,8 @@ long titles wrap, and centred Pipeline dialogs keep their scroll inside the view
 
 Pipeline lifecycle rules (`jobs/pipeline_lifecycle.go`) default to closing Applied
 entries as **No response** after 60 days of silence, checked hourly in bounded, row-locked batches.
-The signed-in owner can disable this or choose 14–365 days in Pipeline rules. Applied needs a known
+The signed-in owner can disable this or choose 14–365 days in Settings → Pipeline rules or through
+the Tracker’s Rules control. Applied needs a known
 application date. Interviewing closes after half that window (at least 14 days, so 30 by default),
 counted from its last stage move, meaningful mail or interview slot; a recruiter reply reopens it
 to Interviewing, not Applied. Silence never reads `updated_at`: note edits, drafts, catalog matches

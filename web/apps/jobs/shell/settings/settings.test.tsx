@@ -16,7 +16,18 @@ const api = vi.hoisted(() => ({
   approveOAuth: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ impersonating: false }));
+const pipelinePolicy = vi.hoisted(() => vi.fn());
 vi.mock('./settingsApi', () => api);
+vi.mock('@jobs/platform/api/platformClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jobs/platform/api/platformClient')>();
+  return {
+    ...actual,
+    platformFetchResult: (...args: Parameters<typeof actual.platformFetchResult>) =>
+      args[0] === '/api/jobs/pipeline/policy'
+        ? pipelinePolicy(...args)
+        : actual.platformFetchResult(...args),
+  };
+});
 vi.mock('@/platform/session/authContext', () => ({
   useAuth: () => ({ loading: false, impersonating: auth.impersonating }),
   useAuthOptional: () => ({ profile: { email: 'me@example.com' } }),
@@ -61,6 +72,7 @@ vi.mock('@/hooks/usePersonalizationAccess', () => ({
 
 import { ConnectAppPage, denialUrl } from './ConnectAppPage';
 import { JobsSettingsPage } from './JobsSettingsPage';
+import { SettingsLayout } from './SettingsLayout';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
 function renderAt(path: string, ui: React.ReactElement) {
@@ -71,6 +83,7 @@ describe('Jobs settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     auth.impersonating = false;
+    pipelinePolicy.mockResolvedValue({ ok: true, data: { autoClose: true, noResponseDays: 60 } });
     api.listConnectedApps.mockResolvedValue({
       mcpUrl: 'https://linearbits.com/api/mcp',
       apps: [
@@ -474,6 +487,91 @@ describe('Jobs settings', () => {
     await waitFor(() => expect(prefs.getAttribute('aria-current')).toBe('location'));
     expect(notifications.hasAttribute('aria-current')).toBe(false);
     expect(document.activeElement?.id).toBe('workspace-prefs');
+  });
+
+  it('finds grouped settings by their terms while keeping settings forms mounted', async () => {
+    renderAt('/jobs/settings?from=setup', <JobsSettingsPage />);
+    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
+    const search = screen.getByRole('searchbox', { name: 'Find a settings section' });
+    const workspace = await screen.findByTestId('settings-workspace-prefs');
+    expect(nav.getByRole('group', { name: 'Connections' })).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'mcp chatgpt' } });
+    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['AI assistants']);
+    expect(screen.getByTestId('settings-workspace-prefs')).toBe(workspace);
+    fireEvent.click(nav.getByRole('link', { name: 'AI assistants' }));
+    expect(document.activeElement?.id).toBe('connected-apps');
+  });
+
+  it('finds and saves Pipeline rules from General settings', async () => {
+    renderAt('/jobs/settings?from=setup', <JobsSettingsPage />);
+    const input = screen.getByRole('searchbox', { name: 'Find a settings section' });
+    fireEvent.change(input, { target: { value: 'quiet days' } });
+    const link = screen.getByRole('link', { name: 'Pipeline rules' });
+    expect(link.getAttribute('href')).toBe('/jobs/settings?from=setup#pipeline-rules');
+    fireEvent.click(link);
+    expect(document.activeElement?.id).toBe('pipeline-rules');
+    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
+    const days = card.getByRole<HTMLInputElement>('spinbutton', {
+      name: 'Days without meaningful activity',
+    });
+    await waitFor(() => expect(days.disabled).toBe(false));
+    fireEvent.change(days, { target: { value: '45' } });
+    fireEvent.click(card.getByRole('button', { name: 'Save rules' }));
+    await waitFor(() => expect(pipelinePolicy).toHaveBeenCalledWith('/api/jobs/pipeline/policy', {
+      method: 'PUT',
+      body: JSON.stringify({ autoClose: true, noResponseDays: 45 }),
+    }));
+  });
+
+  it('keeps Pipeline rules out of impersonated Settings sessions', async () => {
+    auth.impersonating = true;
+    renderAt('/jobs/settings#pipeline-rules', <JobsSettingsPage />);
+    await screen.findByTestId('settings-workspace-prefs');
+    expect(screen.queryByRole('link', { name: 'Pipeline rules' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Pipeline rules' })).toBeNull();
+    expect(pipelinePolicy).not.toHaveBeenCalled();
+  });
+
+  it('updates the anchor offset when the sticky section rail changes height', () => {
+    let height = 105;
+    let resize = () => {};
+    const disconnect = vi.fn();
+    const observe = vi.fn();
+    const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get');
+    offsetHeight.mockImplementation(() => height);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+
+    try {
+      renderAt(
+        '/jobs/settings',
+        <SettingsLayout groups={[{ title: 'General', sections: [['general', 'General']] }]}>
+          <section id="general" tabIndex={-1}>
+            General settings
+          </section>
+        </SettingsLayout>,
+      );
+      const rail = screen.getByRole('navigation', { name: 'Settings sections' }).closest('aside');
+      const layout = rail?.closest<HTMLElement>('[style*="--jobs-settings-rail-height"]');
+      expect(observe).toHaveBeenCalledWith(rail, { box: 'border-box' });
+      expect(layout?.style.getPropertyValue('--jobs-settings-rail-height')).toBe('105px');
+      height = 116;
+      resize();
+      expect(layout?.style.getPropertyValue('--jobs-settings-rail-height')).toBe('116px');
+      cleanup();
+      expect(disconnect).toHaveBeenCalled();
+    } finally {
+      offsetHeight.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it('updates weekly application target and unhides hidden companies in workspace preferences', async () => {

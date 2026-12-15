@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2, Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { SettingsLayout, type SettingsNavigationGroup } from '@jobs/shell/settings/SettingsLayout';
+import { useScrollToHashCard } from '../ApplyCard';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_ICON_BTN, APPLY_INPUT } from '../applyUi';
 import {
   createSiteAccount,
@@ -49,35 +51,75 @@ export function AIApplySetupPanel({
   /** Board reliability, read from its own endpoint. */
   reliability?: ReactNode;
 }) {
+  useScrollToHashCard();
+  const groups: readonly SettingsNavigationGroup[] = [
+    {
+      title: 'Automation',
+      sections: [
+        ...(automation ? [['automation', 'Automation', 'pause enable mode'] as const] : []),
+        ...(extension
+          ? [[APPLY_CARDS.extension.id, 'Job Companion', 'browser extension pairing'] as const]
+          : []),
+        ['apply-identity', 'Applies as', 'identity email username password'],
+        ['site-accounts', 'Site accounts', 'credentials login'],
+      ],
+    },
+    {
+      title: 'Matching',
+      sections: [
+        ['ai-connections', 'AI connections', 'keys models'],
+        ...(preferences
+          ? [
+              [
+                APPLY_CARDS.preferences.id,
+                'Match preferences',
+                'roles locations daily cap',
+              ] as const,
+            ]
+          : []),
+        ['skip-rules', 'Skip rules', 'declines muted blocked jobs'],
+      ],
+    },
+  ];
+
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-3xl items-start gap-6 pb-6 xl:max-w-[96rem] xl:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-6">
-        {automation}
-        {extension}
-        <IdentityCard overview={overview} onChanged={onReload} />
-        <AccountsCard accounts={overview.accounts} onChanged={onReload} />
+    <SettingsLayout groups={groups} wide>
+      <div className="grid w-full min-w-0 items-start gap-6 pb-6 2xl:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-6">
+          {automation}
+          {extension}
+          <IdentityCard overview={overview} onChanged={onReload} />
+          <AccountsCard accounts={overview.accounts} onChanged={onReload} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-6">
+          <div
+            id="ai-connections"
+            tabIndex={-1}
+            className="min-w-0 scroll-mt-24 @4xl/settings:scroll-mt-3"
+          >
+            <Suspense
+              fallback={
+                <p role="status" className="px-0.5 text-[length:var(--fs-xs)] text-ink3">
+                  Loading AI connections…
+                </p>
+              }
+            >
+              <AIApplyProvidersCard aiAvailable={overview.aiAvailable} />
+            </Suspense>
+          </div>
+          {preferences}
+          <SettingsSection
+            id="skip-rules"
+            title="Skip rules"
+            help="AI Apply and Autopick skip or score down jobs that match these. Declines teach it; you can add your own."
+          >
+            <RejectionPatternsCard />
+            <BlockedMutesCard onChanged={onReload} />
+          </SettingsSection>
+          {reliability}
+        </div>
       </div>
-      <div className="flex min-w-0 flex-col gap-6">
-        <Suspense
-          fallback={
-            <p role="status" className="px-0.5 text-[length:var(--fs-xs)] text-ink3">
-              Loading AI connections…
-            </p>
-          }
-        >
-          <AIApplyProvidersCard aiAvailable={overview.aiAvailable} />
-        </Suspense>
-        {preferences}
-        <SettingsSection
-          title="Skip rules"
-          help="AI Apply and Autopick skip or score down jobs that match these. Declines teach it; you can add your own."
-        >
-          <RejectionPatternsCard />
-          <BlockedMutesCard onChanged={onReload} />
-        </SettingsSection>
-        {reliability}
-      </div>
-    </div>
+    </SettingsLayout>
   );
 }
 
@@ -159,6 +201,7 @@ function IdentityCard({
 
   return (
     <SettingsSection
+      id="apply-identity"
       title="Applies as"
       help="The sign-up identity and shared portal credentials AI Apply uses on employer sites."
     >
@@ -499,6 +542,7 @@ export function AccountsCard({
 
   return (
     <SettingsSection
+      id="site-accounts"
       title="Site accounts"
       help="Employer accounts AI Apply created or signs in to, plus any per-site logins you add."
       actions={

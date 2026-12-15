@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // Daily limits for metered Jobs actions (migration 408). Each use is a ledger
@@ -27,6 +27,8 @@ var (
 	usageMockInterviews = usageLimit{"mock_interview", maxMockInterviewsPerDay, "mock interviews"}
 	usageMockAnswers    = usageLimit{"mock_answer", 200, "scored mock answers"}
 	usageFollowUps      = usageLimit{"follow_up", 60, "follow-up drafts"}
+	usageAICoverLetters = usageLimit{"cover_letter_ai", maxKitsPerDay, "AI cover letters"}
+	usageAIAnswers      = usageLimit{"answer_ai", 200, "AI answers"}
 )
 
 // usageStore is optional so handler fakes need not implement it.

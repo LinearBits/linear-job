@@ -1,6 +1,6 @@
 # Linear Jobs (`linear-job-oss`)
 
-> First-party Linear Jobs software, including the résumé Canvas and Premium features, uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md), [contributor agreement](CLA.md) and [third-party notices](ATTRIBUTIONS.md).
+> First-party Linear Jobs software, excluding [designated résumé Canvas code](LICENSE-CANVAS.md), uses [AGPL-3.0-or-later](LICENSE) with the attribution terms in [NOTICE](NOTICE). See the [license map](LICENSE-MAP.md), [trademark policy](TRADEMARKS.md), [commercial licensing](COMMERCIAL-LICENSE.md), [contributor agreement](CLA.md) and [third-party notices](ATTRIBUTIONS.md).
 
 Standalone sibling suite repository for LinearBits Jobs, Résumés Studio, AI Apply, Writing Kit, Market & Salaries, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits-oss` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay.
 

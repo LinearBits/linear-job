@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/jobs/ingest"
 )
 
 type rolePlaybookRequest struct {
@@ -176,8 +176,14 @@ func (h *Handler) serveRoleFastTrackPlaybook(w http.ResponseWriter, r *http.Requ
 		}
 		if i >= 0 {
 			script := &playbook.Scripts[i]
+			slot, ok := h.takeUsage(w, r, profileID, usageFollowUps)
+			if !ok {
+				return
+			}
 			if subj, body, usedAI := h.polishOutreachDraft(ctx, profileID, req.Title, req.Company, script.Subject, script.Body); usedAI {
 				script.Subject, script.Body, script.Polished = subj, body, true
+			} else {
+				h.releaseUsage(ctx, profileID, slot)
 			}
 		}
 	}

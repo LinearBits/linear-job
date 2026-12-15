@@ -39,7 +39,8 @@ var exportQueries = []jobcontract.ExportQuery{
                      start_mode, start_date, date_of_birth, address_line2, city, region,
                      postal_code, country, authorized_countries, security_clearance,
                      drivers_license, comp_currency, current_salary, expected_bonus,
-                     wants_equity, gpa, gpa_scale, updated_at
+                     wants_equity, gpa, gpa_scale, extra, apply_inbox_enabled, apply_inbox_local_part,
+                     apply_inbox_address, created_at, updated_at
                 from linear_job.jobtrace_applicant_profile where profile_id = $1`,
 	},
 	{
@@ -82,9 +83,34 @@ var exportQueries = []jobcontract.ExportQuery{
                 from linear_job.jobtrace_applicant_photos where profile_id = $1`,
 	},
 	{
+		Key: "job_answers", Table: "linear_job.jobtrace_answers", Optional: true,
+		SQL: `select id, category, question, answer, is_default, created_at, updated_at
+                from linear_job.jobtrace_answers where profile_id = $1 order by created_at, id`,
+	},
+	{
+		Key: "job_extension_connections", Table: "linear_job.jobtrace_extension_tokens", Optional: true,
+		SQL: `select id, name, scopes, client_version, client_build, last_used_at, expires_at, revoked_at, rotated_at, created_at
+                from linear_job.jobtrace_extension_tokens where profile_id = $1 order by created_at, id`,
+	},
+	{
+		Key: "job_email_threads", Table: "linear_job.jobtrace_email_threads", Optional: true,
+		SQL: `select id, application_id, job_id, subject, counterpart, last_message_at, created_at,
+                       archived_at, deleted_at, user_label, starred_at, snoozed_until
+                from linear_job.jobtrace_email_threads where profile_id = $1 order by created_at, id`,
+	},
+	{
+		Key: "job_email_messages", Table: "linear_job.jobtrace_email_messages", Optional: true,
+		SQL: `select id, thread_id, direction, from_address, to_addresses, subject, body_text, body_html,
+                       received_at, label, read_at, sender_verified
+                from linear_job.jobtrace_email_messages where profile_id = $1 order by received_at, id`,
+	},
+	{
 		Key: "job_applications", Table: "linear_job.jobtrace_applications", Optional: true,
-		SQL: `select job_title, job_company, status, notes, apply_method,
-                     follow_up_draft, applied_at, created_at, updated_at
+		SQL: `select id, job_id, job_title, job_company, status, notes, apply_method, follow_up_draft,
+                     answers_snapshot, source_url, canonical_url, ats_provider, ats_tenant, external_job_id,
+                     employment_type, contract_type, work_mode, comp_min, comp_max, comp_currency, comp_unit,
+                     priority, lead_source, tags, next_follow_up_at, next_action, snoozed_until,
+                     pipeline_activity_at, accepted_at, stage_entered_at, applied_at, created_at, updated_at
                 from linear_job.jobtrace_applications where profile_id = $1
                 order by created_at desc`,
 	},
@@ -96,7 +122,8 @@ var exportQueries = []jobcontract.ExportQuery{
 	{
 		Key: "job_ai_apply_settings", Table: "linear_job.jobtrace_ai_apply_settings", Optional: true,
 		SQL: `select enabled, mode, accept_required_consents, site_username, site_password_set_at,
-                     auto_threshold, review_queue_cap, auto_tailor, daily_limit, created_at, updated_at
+                     auto_threshold, review_queue_cap, auto_tailor, daily_limit, reapply_cooldown_days,
+                     review_before_submit, consent_at, consent_version, consent_actor, created_at, updated_at
                 from linear_job.jobtrace_ai_apply_settings where profile_id = $1`,
 	},
 	{
@@ -241,15 +268,12 @@ var exportExempt = map[string]string{
 
 	// Derived or duplicated: exporting them would repeat what another key holds.
 	"linear_job.jobtrace_apply_credits":    "Spendable balance, shown on the account page and derived from the credit ledger.",
-	"linear_job.jobtrace_answers":          "Saved answers replayed into applications, which are exported.",
 	"linear_job.resume_upload_usage":       "Daily byte and attempt counters enforcing upload limits; no document content.",
 	"linear_job.jobtrace_usage_events":     "A count of metered actions kept to enforce daily limits; no content.",
 	"linear_job.jobtrace_ai_apply_starts":  "AI Apply start times kept to pace applications per day and per employer; no content.",
 	"linear_job.jobtrace_oauth_codes":      "Single-use sign-in codes that expire in ten minutes; the grants they become are exported.",
 	"linear_job.jobtrace_review_decisions": "Per-application review state, carried by job_applications.",
 	"linear_job.jobtrace_notifications":    "Delivered notifications, not authored content.",
-	"linear_job.jobtrace_email_threads":    "Correspondence with employers; exported through the jobs product, not this endpoint.",
-	"linear_job.jobtrace_email_messages":   "Correspondence with employers; exported through the jobs product, not this endpoint.",
 	"linear_job.jobtrace_imports":          "Import job rows; the imported applications are exported.",
 
 	// Jobs machinery rather than authored content.
@@ -260,7 +284,6 @@ var exportExempt = map[string]string{
 	"linear_job.resume_ai_cache":                      "Cached AI output for a résumé exported under resumes; regenerable and expires after 14 days.",
 	"linear_job.jobtrace_email_apply_operations":      "Delivery state of apply-by-email sends; the applications are exported.",
 	"linear_job.jobtrace_email_forward_outbox":        "Delivery queue for forwarded mail already received.",
-	"linear_job.jobtrace_extension_tokens":            "A browser-extension credential; exporting it would hand out a live secret.",
 	"linear_job.jobtrace_extension_pairing_codes":     "Hashes of short-lived codes that pair the browser extension; a credential, not content.",
 	"linear_job.jobtrace_ai_apply_screenshot_objects": "Storage keys of AI Apply screenshots, kept to purge them; the runs' applications are exported.",
 	"linear_job.jobtrace_fit_resume_activity":         "When a résumé was last used, to schedule fit scoring; the résumé is exported.",

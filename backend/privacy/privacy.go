@@ -42,6 +42,16 @@ var retention = []jobcontract.RetentionRule{
 		Where:  "created_at < $1",
 		Window: 14 * 24 * time.Hour,
 	},
+	{Name: "notification_email_outbox", Table: "linear_job.notification_email_outbox",
+		Where: "coalesce(delivered_at, dead_lettered_at, suppressed_at) < $1", Window: 90 * 24 * time.Hour},
+	{Name: "email_forward_outbox", Table: "linear_job.jobtrace_email_forward_outbox",
+		Where: "delivered_at < $1", Window: 90 * 24 * time.Hour},
+	{Name: "resend_webhook_events", Table: "linear_job.resend_webhook_events",
+		Where: "processed_at < $1", Window: 30 * 24 * time.Hour},
+	{Name: "extension_tokens", Table: "linear_job.jobtrace_extension_tokens",
+		Where: "least(expires_at, revoked_at) < $1", Window: 30 * 24 * time.Hour},
+	{Name: "read_notifications", Table: "linear_job.jobtrace_notifications",
+		Where: "read_at < $1", Window: 180 * 24 * time.Hour},
 }
 
 // revokeConnectedApps withdraws every connected-app, browser-extension, and

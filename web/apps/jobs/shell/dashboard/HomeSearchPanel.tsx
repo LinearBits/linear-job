@@ -24,6 +24,7 @@ import {
   type NearbyPlace,
 } from '@jobs/shell/hub/job-search/nearbyLocation';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import skyline from './jobs-skyline.svg?url';
 
 interface SearchDraft {
   query: string;
@@ -172,6 +173,7 @@ export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
       className={signedIn ? 'jobs-hero' : 'jobs-hero jobs-hero--visitor'}
       {...tourAnchor(TOUR_ANCHORS.jobsSearch)}
     >
+      {!signedIn && <img className="jobs-hero__skyline" src={skyline} alt="" />}
       <div className="jobs-hero__head">
         <h1 id={titleId} className="jobs-hero__title">
           Find your next <span className="jobs-hero__brand">tech role</span>

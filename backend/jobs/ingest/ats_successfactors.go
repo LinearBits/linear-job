@@ -165,41 +165,28 @@ func FetchSuccessFactors(ctx context.Context, host string) ([]RawJob, bool, erro
 	if !robotsAllowsPath(robots, successFactorsSearchPath(0)) {
 		return nil, false, fmt.Errorf("robots.txt on %s disallows the job listing", host)
 	}
-	var out []RawJob
 	seen := map[string]bool{}
-	total := -1
-	start := 0
-	for page := 0; page < successFactorsMaxPages; page++ {
+	return readListingPages(ctx, successFactorsMaxPages, 0, successFactorsPageGap, func(start, _ int) (listingPage, error) {
 		path := successFactorsSearchPath(start)
 		if !robotsAllowsPath(robots, path) {
-			return out, false, nil // the site lets us read only the newest pages
+			return listingPage{partial: true}, nil // the site lets us read only the newest pages
 		}
 		body, err := getHTML(ctx, client, "https://"+host+path)
 		if err != nil {
-			return out, false, err
+			return listingPage{}, err
 		}
-		if n := parseSuccessFactorsTotal(body); n > total {
-			total = n
-		}
+		var out []RawJob
 		rows := parseSuccessFactorsRows(host, body)
-		added := 0
 		for _, job := range rows {
 			if seen[job.ExternalID] {
 				continue
 			}
 			seen[job.ExternalID] = true
 			out = append(out, job)
-			added++
 		}
-		if added == 0 || (total >= 0 && len(out) >= total) {
-			break
-		}
-		start += len(rows)
-		if !sleepOrDone(ctx, successFactorsPageGap) {
-			return out, false, ctx.Err()
-		}
-	}
-	return out, listingComplete(total, len(out)), nil
+
+		return listingPage{jobs: out, raw: len(rows), total: parseSuccessFactorsTotal(body)}, nil
+	})
 }
 
 func getHTML(ctx context.Context, client *http.Client, rawURL string) (string, error) {

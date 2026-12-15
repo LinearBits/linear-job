@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -94,15 +94,65 @@ type reapplyTarget struct {
 	Title        string
 }
 
+type reapplyHistory struct {
+	priors []priorSubmittedRow
+	days   int
+	now    time.Time
+}
+
+func (history reapplyHistory) cutoff() time.Time {
+	return history.now.Add(-time.Duration(history.days) * 24 * time.Hour)
+}
+
+func (h *Handler) submittedHistory(ctx context.Context, profileID string, days int, now time.Time) (reapplyHistory, error) {
+	store, ok := h.repo.(reapplyHistoryStore)
+	if !ok || days <= 0 {
+		return reapplyHistory{}, nil
+	}
+	history := reapplyHistory{days: days, now: now}
+	priors, err := store.ListRecentSubmittedApplications(ctx, profileID, history.cutoff())
+	if err != nil {
+		return reapplyHistory{}, err
+	}
+	history.priors = priors
+	return history, nil
+}
+
+func (h *Handler) claimHistory(ctx context.Context, profileID, runID string, days int, now time.Time) (reapplyHistory, error) {
+	store, ok := h.repo.(aiApplyClaimPriorStore)
+	if !ok {
+		return reapplyHistory{}, nil
+	}
+	history := reapplyHistory{days: max(days, aiApplyInFlightCheckDays), now: now}
+	priors, err := store.ListAIApplyClaimPriors(ctx, profileID, runID, history.cutoff())
+	if err != nil {
+		return reapplyHistory{}, err
+	}
+	if days > 0 {
+		history.priors = priors
+	} else {
+		for _, prior := range priors {
+			if prior.Status == aiApplyClaimPriorInProgress {
+				history.priors = append(history.priors, prior)
+			}
+		}
+	}
+	return history, nil
+}
+
 func detectReapplyConflict(target reapplyTarget, priors []priorSubmittedRow, cooldownDays int, now time.Time) *ReapplyConflict {
-	if cooldownDays <= 0 || len(priors) == 0 {
+	return (reapplyHistory{priors: priors, days: cooldownDays, now: now}).match(target)
+}
+
+func (history reapplyHistory) match(target reapplyTarget) *ReapplyConflict {
+	if history.days <= 0 || len(history.priors) == 0 {
 		return nil
 	}
 	tEmp := normalizeEmployerKey(target.Company)
 	tURL := reapplyURLKey(target.CanonicalURL)
-	cutoff := now.Add(-time.Duration(cooldownDays) * 24 * time.Hour)
+	cutoff := history.cutoff()
 
-	for _, prior := range priors {
+	for _, prior := range history.priors {
 		if target.ExcludeAppID != "" && strings.EqualFold(prior.ID, target.ExcludeAppID) {
 			continue
 		}
@@ -121,8 +171,8 @@ func detectReapplyConflict(target reapplyTarget, priors []priorSubmittedRow, coo
 		if matchKind == "" {
 			continue
 		}
-		endsAt := prior.AppliedAt.Add(time.Duration(cooldownDays) * 24 * time.Hour)
-		daysLeft := int(math.Ceil(endsAt.Sub(now).Hours() / 24))
+		endsAt := prior.AppliedAt.Add(time.Duration(history.days) * 24 * time.Hour)
+		daysLeft := int(math.Ceil(endsAt.Sub(history.now).Hours() / 24))
 		if daysLeft < 1 {
 			daysLeft = 1
 		}
@@ -159,16 +209,11 @@ func (h *Handler) checkApplicationReapplyConflict(ctx context.Context, profileID
 	if app == nil || cooldownDays <= 0 {
 		return nil, nil
 	}
-	store, ok := h.repo.(reapplyHistoryStore)
-	if !ok {
-		return nil, nil
-	}
-	now := time.Now().UTC()
-	priors, err := store.ListRecentSubmittedApplications(ctx, profileID, now.Add(-time.Duration(cooldownDays)*24*time.Hour))
-	if err != nil || len(priors) == 0 {
+	history, err := h.submittedHistory(ctx, profileID, cooldownDays, time.Now().UTC())
+	if err != nil {
 		return nil, err
 	}
-	return detectReapplyConflict(applicationReapplyTarget(app), priors, cooldownDays, now), nil
+	return history.match(applicationReapplyTarget(app)), nil
 }
 
 // applicationReapplyTarget is what a tracked application is compared on: its
@@ -240,22 +285,17 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		})
 		return
 	}
-	histStore, ok := h.repo.(reapplyHistoryStore)
-	if !ok {
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{
-			"cooldownDays": cooldownDays,
-			"conflicts":    []ReapplyConflict{},
-		})
-		return
-	}
-	now := time.Now().UTC()
-	priors, err := histStore.ListRecentSubmittedApplications(ctx, p.ID, now.Add(-time.Duration(cooldownDays)*24*time.Hour))
+	history, err := h.submittedHistory(ctx, p.ID, cooldownDays, time.Now().UTC())
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
 		return
 	}
 
 	conflicts := make([]ReapplyConflict, 0)
+	if len(history.priors) == 0 {
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"cooldownDays": cooldownDays, "conflicts": conflicts})
+		return
+	}
 	for _, jobID := range body.JobIDs {
 		if _, err := database.ParseUUID(jobID); err != nil {
 			continue
@@ -267,13 +307,13 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		if visible, verr := h.jobVisibleTo(ctx, jobID, p.ID); verr != nil || !visible {
 			continue
 		}
-		if c := detectReapplyConflict(reapplyTarget{
+		if c := history.match(reapplyTarget{
 			TargetID:     job.ID,
 			JobID:        job.ID,
 			CanonicalURL: job.ApplyURL,
 			Company:      job.CompanyName,
 			Title:        job.Title,
-		}, priors, cooldownDays, now); c != nil {
+		}); c != nil {
 			conflicts = append(conflicts, *c)
 		}
 	}
@@ -285,17 +325,17 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		if err != nil || app == nil {
 			continue
 		}
-		if c := detectReapplyConflict(applicationReapplyTarget(app), priors, cooldownDays, now); c != nil {
+		if c := history.match(applicationReapplyTarget(app)); c != nil {
 			conflicts = append(conflicts, *c)
 		}
 	}
 	if strings.TrimSpace(body.Company) != "" || strings.TrimSpace(body.Title) != "" {
-		if c := detectReapplyConflict(reapplyTarget{
+		if c := history.match(reapplyTarget{
 			TargetID:     "ad-hoc",
 			CanonicalURL: body.URL,
 			Company:      body.Company,
 			Title:        body.Title,
-		}, priors, cooldownDays, now); c != nil {
+		}); c != nil {
 			conflicts = append(conflicts, *c)
 		}
 	}

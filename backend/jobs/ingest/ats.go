@@ -580,84 +580,9 @@ func FetchBoardListing(ctx context.Context, atsProvider, boardToken string) ([]R
 // validators where supported and returning updated ETag / Last-Modified values
 // plus notModified=true when upstream returned 304 Not Modified.
 func FetchBoardListingConditional(ctx context.Context, atsProvider, boardToken, prevETag, prevLastMod string) (jobs []RawJob, complete bool, notModified bool, etag string, lastModified string, err error) {
-	switch atsProvider {
-	case "greenhouse":
-		jobs, err = FetchGreenhouse(ctx, boardToken)
-	case "lever":
-		jobs, err = FetchLever(ctx, boardToken)
-	case "ashby":
-		jobs, err = FetchAshby(ctx, boardToken)
-	case "workable":
-		jobs, err = FetchWorkable(ctx, boardToken)
-	case "recruitee":
-		jobs, err = FetchRecruitee(ctx, boardToken)
-	case "smartrecruiters":
-		jobs, complete, err = FetchSmartRecruiters(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "workday":
-		jobs, complete, err = FetchWorkday(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "eightfold":
-		jobs, complete, err = FetchEightfold(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "oraclehcm":
-		jobs, complete, err = FetchOracleHCM(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "amazon":
-		jobs, complete, err = FetchAmazon(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "atlassian":
-		jobs, complete, err = FetchAtlassian(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "successfactors":
-		jobs, complete, err = FetchSuccessFactors(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "rippling":
-		jobs, err = FetchRippling(ctx, boardToken)
-	case "gem":
-		jobs, err = FetchGem(ctx, boardToken)
-	case "breezy":
-		jobs, err = FetchBreezy(ctx, boardToken)
-	case "personio":
-		jobs, err = FetchPersonio(ctx, boardToken)
-	case "bamboohr":
-		jobs, err = FetchBambooHR(ctx, boardToken)
-	case "pinpoint":
-		jobs, err = FetchPinpoint(ctx, boardToken)
-	case "teamtailor":
-		jobs, err = FetchTeamtailor(ctx, boardToken)
-	case "dover":
-		jobs, err = FetchDover(ctx, boardToken)
-	case "jazzhr":
-		jobs, complete, err = fetchJazzHRListing(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "jobvite":
-		jobs, err = FetchJobvite(ctx, boardToken)
-	case "comeet":
-		jobs, err = FetchComeet(ctx, boardToken)
-	// iCIMS, Phenom and Taleo read one search page, its embedded state, or at
-	// most maxSitemapDetails detail pages: a sample of the board. Reported as
-	// complete, every open role outside this poll's sample was marked gone.
-	case "icims":
-		jobs, err = FetchICIMS(ctx, boardToken)
-		return jobs, false, false, "", "", err
-	case "phenom":
-		jobs, err = FetchPhenom(ctx, boardToken)
-		return jobs, false, false, "", "", err
-	case "taleo":
-		jobs, err = FetchTaleo(ctx, boardToken)
-		return jobs, false, false, "", "", err
-	case "bullhorn":
-		jobs, complete, err = FetchBullhorn(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "oorwin":
-		jobs, complete, err = FetchOorwin(ctx, boardToken)
-		return jobs, complete, false, "", "", err
-	case "career_jsonld":
-		res, fetchErr := FetchCareerJSONLDWithCache(ctx, boardToken, prevETag, prevLastMod)
-		return res.Jobs, false, res.NotModified, res.ETag, res.LastModified, fetchErr
-	default:
+	p, ok := providersByName[atsProvider]
+	if !ok {
 		return nil, false, false, "", "", fmt.Errorf("unsupported ATS provider %q", atsProvider)
 	}
-	return jobs, err == nil, false, "", "", err
+	return p.fetch(ctx, boardToken, prevETag, prevLastMod)
 }

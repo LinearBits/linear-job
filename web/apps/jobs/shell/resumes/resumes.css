@@ -121,7 +121,7 @@
 
 .jobs-app .resume-intake__error {
   max-width: 26rem;
-  color: var(--bad);
+  color: var(--bad-text);
   font-size: var(--fs-xs, 12px);
 }
 
@@ -539,7 +539,7 @@
   align-items: center;
   gap: 0.375rem;
   margin: 0;
-  color: var(--bad);
+  color: var(--bad-text);
   font-size: var(--fs-xs, 0.75rem);
   font-weight: 500;
 }

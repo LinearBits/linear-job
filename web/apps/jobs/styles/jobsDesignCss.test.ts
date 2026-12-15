@@ -18,6 +18,26 @@ function blocksFor(css: string, selector: string): string[] {
 }
 
 describe('Jobs design tokens', () => {
+  it('inherits the platform palette and focus ring on every preset', () => {
+    expect(design).not.toMatch(/--(?:accent(?:-contrast|-bg)?|ring|mono)\s*:/);
+    const hues = blocksFor(design, '.jobs-app [data-hue]').join('');
+    expect(hues).toMatch(/--jh-solid:\s*var\(--accent\)/);
+    expect(hues).toMatch(/--jh-on:\s*var\(--accent-contrast\)/);
+    expect(hues).toMatch(/--jh-glow:\s*var\(--ring\)/);
+  });
+
+  it('pairs the filled danger action with its own contrasting ink', () => {
+    const danger = blocksFor(design, '.jobs-app .jobs-btn-danger:hover:not(:disabled)').join('');
+    expect(danger).toMatch(/background:\s*var\(--bad\)/);
+    expect(danger).toMatch(/color:\s*var\(--bad-contrast\)/);
+  });
+
+  it('uses stronger metadata text on the selected result tint', () => {
+    const search = read('../shell/hub/shared/jobSearch.css');
+    expect(search).toMatch(/\.jobs-card--active\s*\{[^}]*--text-3:\s*var\(--text-2\)/);
+    expect(blocksFor(search, '.jobs-app .jobs-filter-pill__count')).toHaveLength(1);
+  });
+
   it('adds a slim, solid theme accent only to cards that opt in', () => {
     expect(blocksFor(design, ':where(.jobs-app .jobs-card)::before')).toHaveLength(0);
     const accent = blocksFor(design, ':where(.jobs-app .jobs-card--accent)::before');

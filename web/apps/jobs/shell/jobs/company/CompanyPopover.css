@@ -9,7 +9,7 @@
 
 .company-hover-trigger:focus-visible,
 .company-hover-trigger[aria-expanded='true'] {
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--text) 18%, transparent);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 .company-popover {
@@ -81,7 +81,7 @@
 .company-popover__link:focus-visible,
 .company-popover__cta:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--jh-glow, color-mix(in oklab, var(--text) 30%, transparent));
+  box-shadow: 0 0 0 2px var(--ring);
 }
 
 /* The role count while the profile loads: a quiet bar, never a "—" placeholder. */

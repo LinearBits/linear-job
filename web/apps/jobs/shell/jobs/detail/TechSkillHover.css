@@ -55,7 +55,7 @@
 }
 
 .tech-skill-chip-mark--missing {
-  color: var(--bad, #ef4444);
+  color: var(--bad-text);
 }
 
 .tech-skill-chip-mark--missing:hover,

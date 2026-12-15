@@ -338,7 +338,7 @@
 }
 
 .jobs-app .resume-chip[data-tone='good'] svg {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .jobs-app .resume-chip[data-tone='warn']::before {
@@ -357,7 +357,6 @@
 .jobs-app .resume-chip__count {
   color: inherit;
   font-variant-numeric: tabular-nums;
-  opacity: 0.72;
 }
 
 /* Findings: a hairline-split list; a severity dot leads each kicker. */
@@ -851,7 +850,7 @@
 }
 
 .jobs-app .resume-compare__table td[data-better] {
-  color: var(--good);
+  color: var(--good-text);
 }
 
 .jobs-app .resume-compare__skills {

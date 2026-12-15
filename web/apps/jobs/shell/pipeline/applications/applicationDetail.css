@@ -71,7 +71,7 @@
   color: var(--text);
 }
 .jobs-app .ad-tab:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .jobs-app .ad-tab[aria-current='true'] {
@@ -253,7 +253,7 @@
 .jobs-app .ad-track__step[data-state='done'] .ad-track__dot {
   border-color: transparent;
   background: var(--accent);
-  color: var(--accent-ink, var(--surface));
+  color: var(--accent-contrast);
 }
 .jobs-app .ad-track__step[data-state='current'] {
   color: var(--text);
@@ -278,7 +278,7 @@
 .jobs-app .ad-track__step[data-state='closed'] .ad-track__dot {
   border-color: color-mix(in oklab, var(--bad, #d14343) 50%, var(--border));
   background: color-mix(in oklab, var(--bad, #d14343) 10%, var(--surface));
-  color: var(--bad, #d14343);
+  color: var(--bad-text);
 }
 
 @container overview (max-width: 20rem) {
@@ -354,7 +354,7 @@
 .jobs-app .ad-glance__found {
   width: 0.7rem;
   height: 0.7rem;
-  color: var(--jobs-aqua-ink, var(--jh-ink));
+  color: var(--accent-text);
 }
 
 /* ---- Links ------------------------------------------------------------- */
@@ -395,7 +395,7 @@
 }
 .jobs-app .ad-link__main:focus-visible,
 .jobs-app .ad-link__action:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .jobs-app .ad-link__icon {
@@ -555,7 +555,7 @@
   color: var(--text);
 }
 .jobs-app a.ad-chip:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 .jobs-app .ad-chip > svg {
@@ -585,7 +585,7 @@
 .jobs-app .ad-notes-foot__hint > svg {
   width: 0.75rem;
   height: 0.75rem;
-  color: var(--jobs-aqua-ink, var(--jh-ink));
+  color: var(--accent-text);
 }
 .jobs-app .ad-notes-empty {
   display: grid;

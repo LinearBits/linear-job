@@ -79,6 +79,17 @@ describe('studio phone overrides', () => {
     expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
   });
 
+  it('keeps the current page icon visible when it replaces the drawer icon', () => {
+    const icon = '.jobs-topbar-page-icon';
+    expect(sizeOf(`.jobs-app ${icon}`, 'display', /max-width: 479px/)).toBe('block');
+    expect(
+      all.filter(
+        (rule) =>
+          narrow(rule) && rule.selector.endsWith(icon) && rule.props.get('display') === 'none',
+      ),
+    ).toEqual([]);
+  });
+
   it('keeps the tab row scrollable and every page disclosure available on phones', () => {
     const row = '.jobs-app .jobs-topbar-pages';
     const phone = /max-width: 639px/;

@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-job/internal/jobai"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
 // handleExtensionListCoverLetters lists saved cover letters for quick copy/attach.
@@ -101,10 +101,16 @@ func (h *Handler) handleExtensionGenerateCoverLetter(w http.ResponseWriter, r *h
 		}
 		if p, err := h.profileByID(ctx, profileID); err == nil && len(mapping) > 0 {
 			if ai, err := h.resolveAllowedAI(ctx, p); err == nil && ai != nil {
+				slot, ok := h.takeUsage(w, r, profileID, usageAICoverLetters)
+				if !ok {
+					return
+				}
 				if generated, gerr := jobai.GenerateCoverLetter(ctx, ai, mapping, firstNonBlank(title, "this role"), firstNonBlank(company, "your team"), jd, tone); gerr == nil && strings.TrimSpace(generated) != "" && !hasUnresolvedTemplateFields(generated) {
 					text = strings.TrimSpace(generated)
 					source = "ai"
 					modelName = ai.Provider() + "/" + ai.Model()
+				} else {
+					h.releaseUsage(ctx, profileID, slot)
 				}
 			}
 		}
@@ -275,6 +281,10 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 
 	if p, err := h.profileByID(ctx, profileID); err == nil {
 		if ai, err := h.resolveAllowedAI(ctx, p); err == nil && ai != nil {
+			slot, ok := h.takeUsage(w, r, profileID, usageAIAnswers)
+			if !ok {
+				return
+			}
 			if draft, aerr := jobai.AnswerScreeningQuestion(ctx, ai, question, title, company, jd, resumeSummary); aerr == nil && strings.TrimSpace(draft) != "" && !hasUnresolvedTemplateFields(draft) {
 				httputil.WriteJSON(w, http.StatusOK, map[string]any{
 					"answer": strings.TrimSpace(draft),
@@ -282,6 +292,7 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 				})
 				return
 			}
+			h.releaseUsage(ctx, profileID, slot)
 		}
 	}
 

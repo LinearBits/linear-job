@@ -6,6 +6,12 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
+func TestJobReportsErasedByReporter(t *testing.T) {
+	if rule := erasureRule(t, "linear_job.jobtrace_job_reports", "profile_id"); rule.Action != jobcontract.ErasureDelete || rule.SQL != "" {
+		t.Errorf("job reports erasure = %+v, want a plain delete", rule)
+	}
+}
+
 // Pairing codes (20261215001000), the AI Apply screenshot ledger
 // (20261215002400) and fit-scoring activity (20261215004000) hold a member's
 // id: erasure deletes them, and the export leaves them out with a reason.

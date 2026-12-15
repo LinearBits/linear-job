@@ -10,10 +10,14 @@ import {
   within,
 } from '@testing-library/react';
 import { MemoryRouter, useNavigate, useSearchParams } from 'react-router-dom';
+import { JobsRightRail } from '@jobs/shell/studio/JobsRightRail';
+import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 
 vi.mock('@jobs/shell/pipeline', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/pipeline')>()),
+  useActiveApplicationsCount: () => 0,
+  useInboxUnread: () => 0,
   ScheduleInterviewDrawer: ({ onClose }: { onClose: () => void }) => (
     <div role="dialog" aria-modal="true" aria-label="Schedule an interview">
       <button type="button" onClick={onClose}>
@@ -597,11 +601,11 @@ describe('JobSearchPage', () => {
     );
   });
 
-  it('opens the All filters sheet on desktop too, with no side rail', async () => {
+  function mockDesktop(inlineDock = false) {
     vi.spyOn(window, 'matchMedia').mockImplementation(
       (media: string) =>
         ({
-          matches: media.includes('1280px'),
+          matches: media.includes('1280px') || (inlineDock && media.includes('1536px')),
           media,
           onchange: null,
           addEventListener: vi.fn(),
@@ -611,9 +615,36 @@ describe('JobSearchPage', () => {
           dispatchEvent: vi.fn(),
         }) as unknown as MediaQueryList,
     );
+  }
 
+  it('uses the open inline inspector for exactly one preview on a wide desktop', async () => {
+    mockDesktop(true);
+    window.history.replaceState(null, '', '/search');
+    testingRender(
+      <MemoryRouter initialEntries={['/search']}>
+        <JobsStudioProvider>
+          <JobSearchPage />
+          <JobsRightRail />
+        </JobsStudioProvider>
+      </MemoryRouter>,
+    );
+    const dock = screen.getByRole('complementary', { name: 'Right dock' });
+    const preview = await screen.findByRole('complementary', { name: 'Quick job preview' });
+    expect(dock.contains(preview)).toBe(true);
+    expect(within(preview).getByText('Backend Engineer')).toBeTruthy();
+    fireEvent.click(within(preview).getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('complementary', { name: 'Quick job preview' })).toBeNull();
+    expect(within(dock).getByText('Nothing selected')).toBeTruthy();
+  });
+
+  it('opens the All filters sheet on desktop too, with no side rail', async () => {
+    mockDesktop();
     renderSearch();
-    await screen.findByText('Backend Engineer');
+    await screen.findByRole('button', { name: 'Backend Engineer' });
+    const review = screen.getByRole('complementary', { name: 'Quick job preview' });
+    expect(within(review).getByText('Backend Engineer')).toBeTruthy();
+    fireEvent.click(within(review).getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('complementary', { name: 'Quick job preview' })).toBeNull();
     expect(screen.queryByRole('complementary', { name: 'Job filters' })).toBeNull();
     await openAllFilters();
     expect(screen.getByRole('dialog', { name: 'Job filters' })).toBeTruthy();

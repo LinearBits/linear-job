@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
+import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
+import { JobPreview } from './JobPreview';
 import {
   BellPlus,
   BookmarkPlus,
@@ -548,6 +550,10 @@ export function JobsBoard({
   });
   const [sheetOpen, setFiltersOpen] = useState(false);
   const desktop = useMediaQuery('(min-width: 1280px)');
+  const studio = useJobsStudioOptional();
+  const inlineDock = useStudioDockInline();
+  const dockPreview =
+    inlineDock && studio?.prefs.rightOpen === true && studio.prefs.rightTab === 'inspector';
   const debouncedQuery = useDebouncedValue(filter.query.trim(), 1500);
   const signedIn = !guestSave;
   const typeDensity = useJobsDensity();
@@ -610,7 +616,8 @@ export function JobsBoard({
   }, []);
 
   // "/" focuses search; Escape clears selection / closes the comparison.
-  const [splitPreview, setSplitPreview] = useState(false);
+  const [previewPreference, setSplitPreview] = useState<boolean | null>(null);
+  const splitPreview = previewPreference ?? desktop;
   const viewedOnPageCount = useMemo(
     () => (viewedJobIds ? jobs.filter((job) => viewedJobIds.has(job.id)).length : 0),
     [jobs, viewedJobIds],
@@ -634,12 +641,9 @@ export function JobsBoard({
   }, [selectedJobId]);
 
   const toggleSplitPreview = useCallback(() => {
-    setSplitPreview((prev) => {
-      const next = !prev;
-      if (next && !focusedJobId && displayJobs[0]) setFocusedJobId(displayJobs[0].id);
-      return next;
-    });
-  }, [displayJobs, focusedJobId]);
+    if (!splitPreview && !focusedJobId && displayJobs[0]) setFocusedJobId(displayJobs[0].id);
+    setSplitPreview(!splitPreview);
+  }, [displayJobs, focusedJobId, splitPreview]);
 
   const focusedIndex = useMemo(
     () => (focusedJobId ? displayJobs.findIndex((item) => item.id === focusedJobId) : -1),
@@ -1110,6 +1114,7 @@ export function JobsBoard({
                   className={cn(
                     'grid items-start gap-4',
                     previewJob &&
+                      !dockPreview &&
                       'xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_25rem]',
                   )}
                 >
@@ -1165,7 +1170,7 @@ export function JobsBoard({
                         applicationsByJob={applicationsByJob}
                         canSave={canSave}
                         guestSave={guestSave}
-                        activeJobId={focusedJobId}
+                        activeJobId={previewJob?.id ?? focusedJobId}
                         reveal={reveal}
                         stickyOffset={deckHeight}
                         selected={selected}
@@ -1186,10 +1191,7 @@ export function JobsBoard({
                   </SkillHoverProvider>
 
                   {previewJob ? (
-                    <aside
-                      aria-label="Quick job preview"
-                      className="jobs-card jobs-job-preview sticky top-[calc(var(--jobs-deck-h,0px)+0.75rem)] hidden flex-col gap-3 p-4 xl:flex"
-                    >
+                    <JobPreview docked={dockPreview}>
                       <div className="-mt-1 flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] pb-2">
                         <span className="text-[length:var(--fs-xs)] font-medium tabular-nums text-ink3">
                           Quick preview · {Math.max(1, displayJobs.indexOf(previewJob) + 1)} /{' '}
@@ -1414,7 +1416,7 @@ export function JobsBoard({
                           </div>
                         );
                       })()}
-                    </aside>
+                    </JobPreview>
                   ) : null}
                 </div>
               </div>

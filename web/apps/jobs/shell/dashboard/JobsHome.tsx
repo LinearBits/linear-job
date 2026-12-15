@@ -394,14 +394,13 @@ function JobsHomeContent() {
         <h2 id="jobs-home-your-search" className="jobs-home-section__title">
           Your search
         </h2>
-        {/* Phones give the pills their own line under the title, not a squeezed column beside it. */}
-        <div className="min-w-0 flex-1 max-sm:basis-full">
+        <div className="jobs-home-summary">
           {statItems.length > 0 ? (
             <FoldedStatPills label="Job search summary" items={statItems} max={3} />
           ) : settling ? (
             <div aria-hidden className="flex gap-1.5">
-              <Skeleton className="h-7 w-20 rounded-full" />
-              <Skeleton className="h-7 w-24 rounded-full" />
+              <Skeleton className="h-16 flex-1 rounded-lg" />
+              <Skeleton className="h-16 flex-1 rounded-lg" />
             </div>
           ) : null}
         </div>

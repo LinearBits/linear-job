@@ -282,11 +282,11 @@ interface MetaFrom {
 const META_FROM = {
   sm: 'hidden sm:contents',
   lg: 'hidden lg:contents',
-  xl: 'hidden xl:contents',
-  '2xl': 'hidden 2xl:contents',
-  belowMd: 'contents md:hidden',
-  belowXl: 'contents xl:hidden',
-  smBelowXl: 'hidden sm:contents xl:hidden',
+  wideRow: 'hidden @5xl/job-row:contents',
+  extraWideRow: 'hidden @6xl/job-row:contents',
+  inlineFreshness: 'contents @3xl/job-row:hidden',
+  inlinePay: 'contents @5xl/job-row:hidden',
+  inlineMode: 'hidden @md/job-row:contents @5xl/job-row:hidden',
 } as const;
 
 function isMetaFrom(item: ReactNode | MetaFrom): item is MetaFrom {
@@ -803,7 +803,7 @@ export const JobCard = memo(function JobCard({
         data-active={active ? 'true' : undefined}
         data-viewed={viewed ? 'true' : undefined}
         className={cn(
-          'jobs-card jobs-card--interactive jobs-job-row group relative flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5 sm:flex-nowrap sm:gap-3',
+          'jobs-card jobs-card--interactive jobs-job-row @container/job-row group relative flex flex-wrap items-center gap-x-2.5 gap-y-2 px-3 py-2.5 sm:flex-nowrap sm:gap-3',
           (selected || active) && 'jobs-card--active',
           jobIsClosed(job.status) && 'jobs-job-card--closed',
           saveError && 'sm:flex-wrap',
@@ -866,11 +866,11 @@ export const JobCard = memo(function JobCard({
                 ) : null,
                 // Wide rows carry pay and work mode in their own facts column.
                 {
-                  from: 'smBelowXl',
+                  from: 'inlineMode',
                   node: mode,
                 },
                 {
-                  from: 'belowXl',
+                  from: 'inlinePay',
                   node: pay ? (
                     <span
                       title={`Reported compensation: ${pay}`}
@@ -881,12 +881,12 @@ export const JobCard = memo(function JobCard({
                   ) : null,
                 },
                 {
-                  from: 'belowMd',
+                  from: 'inlineFreshness',
                   node: signalVisibility.freshness ? freshness.label : null,
                 },
-                { from: 'xl', node: job.sponsorship === true ? 'Visa sponsorship' : null },
+                { from: 'wideRow', node: job.sponsorship === true ? 'Visa sponsorship' : null },
                 {
-                  from: '2xl',
+                  from: 'extraWideRow',
                   node: job.source
                     ? `via ${sourceLabel(job.source)}${
                         job.topSources && job.topSources.length > 1
@@ -900,7 +900,7 @@ export const JobCard = memo(function JobCard({
               ]}
             />
           </div>
-          <span className="jobs-job-row__facts hidden shrink-0 items-center gap-1.5 xl:flex">
+          <span className="jobs-job-row__facts hidden shrink-0 items-center gap-1.5 @5xl/job-row:flex">
             {pay ? (
               <span
                 title={`Reported compensation: ${pay}`}
@@ -916,7 +916,7 @@ export const JobCard = memo(function JobCard({
             ))}
           </span>
           {(signalVisibility.freshness || staleRisk) && (
-            <span className="hidden w-[7rem] shrink-0 items-center justify-end gap-1.5 text-[length:var(--fs-xs)] tabular-nums text-ink3 md:flex">
+            <span className="hidden w-[7rem] shrink-0 items-center justify-end gap-1.5 text-[length:var(--fs-xs)] tabular-nums text-ink3 @3xl/job-row:flex">
               {staleRisk ? (
                 <StaleDot score={job.ghostScore} />
               ) : freshness.fresh ? (
@@ -941,18 +941,21 @@ export const JobCard = memo(function JobCard({
         <div className="flex shrink-0 items-center gap-2.5 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-2 max-sm:pl-12 sm:gap-3">
           {showMatch && matchScore >= FIT_FLOORS.promising ? (
             <span
-              className="flex shrink-0 items-center gap-1.5 max-sm:mr-auto lg:w-[6.5rem] lg:justify-end"
+              className="flex shrink-0 items-center gap-1.5 max-sm:mr-auto @4xl/job-row:w-[6.5rem] @4xl/job-row:justify-end"
               title={`${matchVerdict ?? 'Résumé fit'}: an estimate from your résumé${scorerLabel ? ` (${scorerLabel})` : ''}`}
             >
-              <span className="whitespace-nowrap text-[length:var(--fs-xs)] text-ink3 sm:sr-only 2xl:not-sr-only">
+              <span className="whitespace-nowrap text-[length:var(--fs-xs)] text-ink3 sm:sr-only @6xl/job-row:not-sr-only">
                 {matchVerdict}
               </span>
               <MatchRing score={matchScore} size={28} />
             </span>
           ) : reserveMatchSlot && signalVisibility.match ? (
-            <span aria-hidden className="hidden shrink-0 lg:block lg:w-[6.5rem]" />
+            <span
+              aria-hidden
+              className="hidden shrink-0 @4xl/job-row:block @4xl/job-row:w-[6.5rem]"
+            />
           ) : null}
-          <div className="flex shrink-0 items-center justify-end gap-1.5 max-sm:ml-auto lg:w-[10rem]">
+          <div className="flex shrink-0 items-center justify-end gap-1.5 max-sm:ml-auto @4xl/job-row:w-[10rem]">
             {aiStatus}
             {saveIcon}
             <ApplyControl job={job} onOpen={onOpen} />

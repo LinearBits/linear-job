@@ -324,12 +324,21 @@ export function PipelineBoard({
       if (!onTogglePeripheral && (next.id === 'saved' || next.id === 'closed'))
         setLocalPeripheral(true);
       onMoveToStage(app, next);
-      // The card remounts in its new column; keep the keyboard on it.
-      requestAnimationFrame(() =>
-        rootRef.current
-          ?.querySelector<HTMLElement>(`[data-application-id="${CSS.escape(app.id)}"]`)
-          ?.focus(),
-      );
+      requestAnimationFrame(() => {
+        const board = rootRef.current;
+        if (
+          !board ||
+          (document.activeElement !== document.body && !board.contains(document.activeElement))
+        )
+          return;
+        const moved = board.querySelector<HTMLElement>(
+          `[data-application-id="${CSS.escape(app.id)}"]`,
+        );
+        const fallback = board.querySelector<HTMLElement>(
+          '[role="tab"][aria-selected="true"], [data-stage-scroller]',
+        );
+        (moved ?? fallback)?.focus();
+      });
     },
     [onMoveToStage, onTogglePeripheral],
   );
@@ -415,6 +424,7 @@ export function PipelineBoard({
           ref={stageRow}
           role="group"
           aria-label="Scrollable tracker stages"
+          data-stage-scroller
           tabIndex={0}
           className="grid items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-accent"
           style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(min(14rem, 100%), 1fr))` }}

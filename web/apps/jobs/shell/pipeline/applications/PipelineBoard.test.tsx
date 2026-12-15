@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { Application, ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
 import type { ApplicationMailSummary } from '@jobs/shell/pipeline/inbox/mailActionsApi';
@@ -263,6 +263,28 @@ describe('PipelineBoard', () => {
       shiftKey: true,
     });
     expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it('keeps focus in the filtered phone view when a keyboard move takes a card out of the list', async () => {
+    wide.value = false;
+    const props = {
+      showPeripheral: true,
+      preferredStage: 'saved' as const,
+      counts: undefined,
+      selectedId: null,
+      canMove: true,
+      onOpen: vi.fn(),
+      onMoveToStage: vi.fn(),
+    };
+    const { rerender } = render(<PipelineBoard {...props} applications={[app('a', 'saved')]} />);
+    const card = screen.getByRole('button', { name: /^Role a at Acme, Saved/ });
+    card.focus();
+    fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true });
+    expect(props.onMoveToStage).toHaveBeenCalledTimes(1);
+    rerender(<PipelineBoard {...props} applications={[]} />);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('tab', { name: /Saved/ })),
+    );
   });
 
   it('shows one stage at a time on phones, switched by tabs', () => {

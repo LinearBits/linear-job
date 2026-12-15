@@ -59,7 +59,7 @@ export function SideSheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={subtitle && !leading ? subtitleId : undefined}
+        aria-describedby={subtitle ? subtitleId : undefined}
         data-hue={hue}
         className={cn(
           'jobs-dialog relative flex h-full w-full flex-col overflow-hidden max-sm:rounded-none max-sm:border-0',
@@ -67,7 +67,7 @@ export function SideSheet({
         )}
       >
         {leading ? (
-          <div className="jobs-dialog__head max-sm:flex-wrap">
+          <div className="jobs-dialog__head max-h-[40dvh] shrink-0 overflow-y-auto overscroll-contain max-sm:flex-wrap">
             {leading}
             <div className="min-w-0 flex-1 self-center">
               <h2
@@ -78,13 +78,16 @@ export function SideSheet({
                 {title}
               </h2>
               {subtitle ? (
-                <div className="text-[length:var(--fs-xs)] leading-4 text-ink3 [overflow-wrap:anywhere]">
+                <div
+                  id={subtitleId}
+                  className="text-[length:var(--fs-xs)] leading-4 text-ink3 [overflow-wrap:anywhere]"
+                >
                   {subtitle}
                 </div>
               ) : null}
             </div>
             {actions ? (
-              <div className="flex shrink-0 items-center gap-1 self-center max-sm:order-last max-sm:basis-full max-sm:justify-end sm:gap-1.5">
+              <div className="flex max-w-full shrink-0 flex-wrap items-center gap-1 self-center max-sm:order-last max-sm:basis-full max-sm:justify-end sm:gap-1.5">
                 {actions}
               </div>
             ) : null}
@@ -92,7 +95,7 @@ export function SideSheet({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="grid size-8 shrink-0 place-items-center rounded-lg text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              className="sticky top-0 grid size-8 shrink-0 place-items-center self-start rounded-lg bg-panel text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
@@ -111,7 +114,11 @@ export function SideSheet({
         <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {children}
         </div>
-        {footer ? <footer className="jobs-dialog__foot">{footer}</footer> : null}
+        {footer ? (
+          <footer className="jobs-dialog__foot max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain">
+            {footer}
+          </footer>
+        ) : null}
       </div>
     </div>
   );

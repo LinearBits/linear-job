@@ -8,7 +8,7 @@ import {
 } from './jobLabels';
 
 const ingestDir = new URL('../../../../../../backend/jobs/ingest/', import.meta.url);
-const atsFile = new URL('ats_more.go', ingestDir);
+const atsFile = new URL('board_provider.go', ingestDir);
 const feedsFile = new URL('aggregators_feeds.go', ingestDir);
 
 /** The quoted strings of a Go `var name = []string{ ... }` literal. */
@@ -20,9 +20,12 @@ function goStringList(source: string, name: string): string[] {
 
 describe('job source vocabulary', () => {
   it.skipIf(!existsSync(atsFile))('lists every board provider the backend polls', () => {
-    expect([...ATS_SOURCE_KEYS]).toEqual(
-      goStringList(readFileSync(atsFile, 'utf8'), 'ATSProviders'),
-    );
+    const registry = readFileSync(atsFile, 'utf8')
+      .split('range []boardProvider{')[1]
+      ?.split('} {')[0];
+    expect(registry).toBeTruthy();
+    const providers = [...registry!.matchAll(/^\s*\{"([^"]+)",/gm)].map((match) => match[1]!);
+    expect([...ATS_SOURCE_KEYS]).toEqual(providers);
   });
 
   it.skipIf(!existsSync(feedsFile))('lists every job feed the backend polls', () => {

@@ -392,6 +392,7 @@ describe('Jobs navigation', () => {
     expect(screen.getByRole('link', { name: 'Hiring' }).getAttribute('aria-current')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
+    fireEvent.click(within(pages).getByRole('button', { name: /^Pipeline/ }));
     fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));
     expect((await screen.findByTestId('page')).textContent).toBe('work-search /jobs/work-search');
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();

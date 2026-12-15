@@ -470,6 +470,10 @@ describe('JobsHome', () => {
     const view = renderHome();
     // One sign-in card; no counters, no Customize, no empty cards.
     const card = screen.getByRole('region', { name: 'Make this search yours' });
+    const shortcuts = screen.getByRole('navigation', { name: 'Explore by role' });
+    expect(within(shortcuts).getByRole('link', { name: 'Backend' }).getAttribute('href')).toBe(
+      '/jobs/search?role=backend',
+    );
     fireEvent.click(within(card).getByRole('button', { name: /Sign in/ }));
     expect(openAuthDialog).toHaveBeenCalledWith({ source: 'jobs-home-hero' });
     expect(screen.queryByRole('group', { name: 'Job search summary' })).toBeNull();
@@ -813,6 +817,24 @@ describe('JobsHome', () => {
         .getByRole('link', { name: /All companies/ })
         .getAttribute('href'),
     ).toBe('/jobs/companies');
+  });
+
+  it('offers one retry when both catalog requests fail', () => {
+    const retry = vi.fn();
+    discover.value = {
+      stats: null,
+      newest: { status: 'error' },
+      companies: { status: 'error' },
+      matches: {},
+      savedJobIds: new Set<string>(),
+      saveRole: null,
+      retry,
+    };
+    auth.isAnonymous = true;
+    renderHome();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.getByRole('search', { name: 'Search jobs' })).toBeTruthy();
   });
 
   it('offers a retry when a discovery row fails, without hiding the other', () => {

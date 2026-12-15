@@ -34,11 +34,12 @@
 .jobs-app .jobs-home {
   container: jobs-home / inline-size;
   gap: 1.25rem;
+  padding-bottom: max(4.5rem, env(safe-area-inset-bottom));
 }
 
 .jobs-app .jobs-home--visitor {
   gap: clamp(1.25rem, 2.5vw, 2rem);
-  padding-block: clamp(1rem, 2.5vw, 2rem);
+  padding-top: clamp(1rem, 2.5vw, 2rem);
   padding-inline: clamp(0.875rem, 3vw, 2.5rem);
 }
 
@@ -128,7 +129,7 @@
 
 @container jobs-home (min-width: 54rem) {
   .jobs-app .jobs-hero--visitor {
-    grid-template-columns: minmax(38rem, 65%);
+    grid-template-columns: minmax(40rem, 65%);
   }
 
   .jobs-app .jobs-hero--visitor::before {
@@ -160,6 +161,15 @@
 .jobs-app .jobs-hero--visitor .jobs-hero-search__go {
   height: 2.75rem;
   padding-inline: 1.125rem;
+}
+
+@container jobs-home (max-width: 65rem) {
+  .jobs-app .jobs-hero-search__field--what {
+    flex-grow: 1.15;
+  }
+  .jobs-app .jobs-hero-search .jobs-hero-search__input:placeholder-shown {
+    padding-inline-end: 0.5rem;
+  }
 }
 
 /* ── The search bar (hero, Companies) ───────────────────────────────────── */
@@ -411,6 +421,7 @@
   font-size: 0.875rem;
   font-weight: 550;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .jobs-app .jobs-role-shortcuts__grid a > span,
@@ -449,6 +460,15 @@
   }
   .jobs-app .jobs-role-shortcuts__grid a > svg {
     display: none;
+  }
+}
+
+@container jobs-home (min-width: 34rem) and (max-width: 59.99rem) {
+  .jobs-app .jobs-home-columns .jobs-visitor-card {
+    grid-template-columns: auto 1fr auto;
+  }
+  .jobs-app .jobs-home-columns .jobs-visitor-card__action {
+    grid-column: auto;
   }
 }
 

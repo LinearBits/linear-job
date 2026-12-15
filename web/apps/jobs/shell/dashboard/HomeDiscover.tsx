@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, BookmarkCheck, Loader2, RefreshCw, Star } from 'lucide-react';
+import { ArrowRight, Bookmark, BookmarkCheck, CloudOff, Loader2, RefreshCw, Star } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Skeleton } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -325,8 +325,20 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
   const starredVisibleCount =
     companies.status === 'ready' ? companies.data.items.filter(isCompanyStarred).length : 0;
   const companyTotal = companies.status === 'ready' ? companies.data.total : 0;
+  if (newest.status === 'error' && companies.status === 'error') {
+    return (
+      <div className="jobs-catalog-unavailable" role="status">
+        <CloudOff className="size-5 shrink-0" aria-hidden />
+        <span>Jobs and companies couldn’t load.</span>
+        <button type="button" onClick={retry}>
+          <RefreshCw className="size-3.5" aria-hidden />
+          Try again
+        </button>
+      </div>
+    );
+  }
   return (
-    <>
+    <div className="jobs-home-columns jobs-home-discover">
       <DiscoverSection
         id="jobs-home-newest"
         title="New on the board"
@@ -448,6 +460,6 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
           </ul>
         )}
       </DiscoverSection>
-    </>
+    </div>
   );
 }

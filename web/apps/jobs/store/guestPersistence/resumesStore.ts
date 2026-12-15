@@ -1,5 +1,6 @@
 import type { GuestResumeApi, GuestResumeMapping, GuestResumeSummary } from './types';
 import { createSyncStore } from '@/store/createSyncStore';
+import { removeStorageValue } from '@/store/persistence/storage';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { createGuestStoreLoadSave } from './guestStorePersistence';
 import { createLocalId, isLocalId } from '@jobs/lib/persistence/localId';
@@ -7,6 +8,7 @@ import type { LocalResume } from './types';
 import { isValidResume } from './validators';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import { nowIso } from '@jobs/lib/format';
+import { stampOwner, visibleToViewer } from './guestOwner';
 
 type ResumesData = LocalResume[];
 
@@ -26,8 +28,19 @@ const { load, save } = createGuestStoreLoadSave(STORAGE_KEYS.GUEST_RESUMES, isVa
 
 const store = createSyncStore<ResumesData>(STORAGE_KEYS.GUEST_RESUMES, load, save);
 
-export function listGuestResumes(): LocalResume[] {
-  return store.get();
+/** Signed out (no viewer): unstamped résumés only. An account also sees the ones stamped for it. */
+export function listGuestResumes(viewer?: string | null): LocalResume[] {
+  return visibleToViewer(store.get(), viewer);
+}
+
+/** Every guest résumé id on this device, whichever account's leftover it is. */
+export function listGuestResumeIdsOnDevice(): string[] {
+  return store.get().map((r) => r.id);
+}
+
+/** Marks the résumés in `ids` (all unstamped ones when omitted) as `userId`'s leftovers. */
+export function claimGuestResumes(userId: string, ids?: ReadonlySet<string>): void {
+  store.update((prev) => stampOwner(prev, userId, ids));
 }
 
 export function listGuestResumeSummaries(): GuestResumeSummary[] {
@@ -47,7 +60,7 @@ export function listGuestResumeSummaries(): GuestResumeSummary[] {
 export function localResumeToApi(resume: LocalResume): GuestResumeApi {
   return {
     id: resume.id,
-    ownerProfileId: '',
+    ownerProfileId: resume.ownerProfileId ?? '',
     title: resume.title,
     originalFilename: resume.originalFilename,
     contentType: resume.contentType,
@@ -62,8 +75,8 @@ export function localResumeToApi(resume: LocalResume): GuestResumeApi {
   };
 }
 
-export function getGuestResume(id: string): LocalResume | null {
-  return store.get().find((r) => r.id === id) ?? null;
+export function getGuestResume(id: string, viewer?: string | null): LocalResume | null {
+  return listGuestResumes(viewer).find((r) => r.id === id) ?? null;
 }
 
 export function getGuestResumeAsApi(id: string): GuestResumeApi | null {
@@ -82,7 +95,7 @@ export function createGuestResume(opts: {
   parseError?: string | undefined;
   parseDiagnostics?: LocalResume['parseDiagnostics'];
 }): LocalResume {
-  if (store.get().length >= MAX_SOURCE_RESUMES) {
+  if (listGuestResumes().length >= MAX_SOURCE_RESUMES) {
     throw new Error('resume_limit_reached');
   }
   const ts = nowIso();
@@ -146,8 +159,10 @@ export function deleteGuestResume(id: string): boolean {
   return store.get().length < before;
 }
 
+/** Also forgets which guest résumés were already uploaded (see migrateGuestData). */
 export function clearGuestResumes(): void {
   store.set([]);
+  removeStorageValue(STORAGE_KEYS.GUEST_RESUME_UPLOADS);
 }
 
 export function isGuestResumeId(id: string): boolean {

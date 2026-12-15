@@ -133,7 +133,7 @@ func (s *commercialTestStore) RequeueAIApplyRun(context.Context, string, string,
 func (s *commercialTestStore) RecentInboundApplyMail(context.Context, string, time.Time, int) ([]inboundApplyMail, error) {
 	return nil, nil
 }
-func (s *commercialTestStore) CreateExtensionDevice(context.Context, string, string, string, string, time.Time) (ExtensionDevice, error) {
+func (s *commercialTestStore) CreateExtensionDevice(context.Context, string, string, string, string, []string, time.Time) (ExtensionDevice, error) {
 	return ExtensionDevice{}, nil
 }
 func (s *commercialTestStore) ListExtensionDevices(context.Context, string) ([]ExtensionDevice, error) {
@@ -334,11 +334,11 @@ func (s *commercialTestStore) UpdateInterviewPrepExtras(_ context.Context, noteI
 	s.prepExtras[noteID] = cur
 	return cur, nil
 }
-func (s *commercialTestStore) AuthenticateExtensionToken(_ context.Context, hash string) (string, bool, error) {
+func (s *commercialTestStore) AuthenticateExtensionToken(_ context.Context, hash string) (string, []string, bool, error) {
 	if s.extTokenHash != "" && hash == s.extTokenHash {
-		return proProfile().ID, true, nil
+		return proProfile().ID, legacyExtensionScopes, true, nil
 	}
-	return "", false, nil
+	return "", nil, false, nil
 }
 func (s *commercialTestStore) MatchCatalogJob(context.Context, string, CatalogMatchInput) (CatalogMatch, error) {
 	return s.catalogMatch, nil

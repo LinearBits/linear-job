@@ -47,7 +47,7 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'storage',
     icon: <HardDrive className="h-4 w-4" />,
     title: 'Storage and sharing',
-    body: 'Connection settings, cached status, up to five recent sanitized job summaries, offline operations, quick-copy snippets you type, and a dated log of roles you saved or applied to (for the weekly goal, exportable as CSV) stay in extension-local browser storage and are never synced. On LinearBits pages the extension shares only counts with the web app (applications this week, your goal and streak, follow-ups due, snippet and queue counts), never role titles, companies, or snippet text, and company icons come from Chrome’s own favicon cache. Synced records stay in your account. LinearBits does not sell extension data, use it for advertising, or share it with unrelated third parties.',
+    body: 'Until you disconnect, the connection token and a profile summary (name, headline, skills, résumé list, pipeline counts, and the connection’s permissions) stay in extension-local storage. Your saved screening answers are kept only in the browser’s session storage until the browser closes, are never written to disk, and are cleared when you disconnect. Cached status, up to five recent sanitized job summaries, notes, reminders, offline updates, quick-copy snippets you type, and a dated log of roles you saved or applied to (for the weekly goal, exportable as CSV) stay in extension-local storage until you choose Disconnect and erase local data or uninstall, and are never synced. On LinearBits pages the extension shares only counts with the web app (applications this week, your goal and streak, follow-ups due, snippet and queue counts), never role titles, companies, or snippet text, and company icons come from Chrome’s own favicon cache. Synced records stay in your account. LinearBits does not sell extension data, use it for advertising, or share it with unrelated third parties.',
   },
   {
     id: 'security',
@@ -72,7 +72,7 @@ export function BrowserExtensionPrivacyPage() {
       title="Browser extension privacy policy"
       detail={
         <>
-          Last updated <time dateTime="2026-11-19">November 19, 2026</time>
+          Last updated <time dateTime="2026-12-14">December 14, 2026</time>
         </>
       }
       contents={CONTENTS}
@@ -116,9 +116,10 @@ export function BrowserExtensionPrivacyPage() {
           <a className={extensionTextLinkClass} href="mailto:support@linearbits.com">
             support@linearbits.com
           </a>{' '}
-          for privacy or account-deletion requests. Disconnecting removes the browser token,
-          uninstalling clears local extension storage, and pipeline records remain under your
-          account controls until you delete them.
+          for privacy or account-deletion requests. Disconnecting removes the browser token, the
+          profile summary, and saved answers. Disconnect and erase local data in the extension’s
+          Settings, or uninstalling, clears all local extension storage. Pipeline records remain
+          under your account controls until you delete them.
         </p>
         <p>
           To receive a copy of the data tied to your account, request a{' '}

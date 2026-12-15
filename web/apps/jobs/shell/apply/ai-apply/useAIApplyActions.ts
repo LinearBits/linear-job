@@ -15,6 +15,7 @@ import {
   type AIApplySkip,
 } from './aiApplyApi';
 import { canRetryRun, errorText, needsReviewBeforeRetry } from './aiApplyHelpers';
+import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 
 export interface AIApplyFlash {
@@ -99,6 +100,7 @@ export function useAIApplyActions({
   const wakeExtensionRunner = useCallback(async () => {
     const state = bridge.state;
     if (!state.installed || !state.connected || state.aiApplyPermission === false) return;
+    if (state.aiApplyPauseReason === 'scope') return;
     try {
       if (state.aiApplyEnabled === false && bridge.setAiApplyRunner) {
         await bridge.setAiApplyRunner(true);
@@ -279,18 +281,21 @@ export function useAIApplyActions({
     [act, wakeExtensionRunner],
   );
 
+  /** Queues a skipped job again once the candidate vouched for it (cooldown, or not sent before). */
   const forceReapplySkipped = useCallback(
     (item: AIApplySkip) =>
       void act('force-reapply', async () => {
+        const unsent = item.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT;
         const out = await queueAIApply({
           applicationIds: [item.id],
           origin: 'manual',
-          forceReapply: true,
+          ...(unsent ? { confirmNotSubmitted: true } : { forceReapply: true }),
         });
         if (out.queued.length > 0) void wakeExtensionRunner();
+        const title = item.title || 'selected application';
         return out.queued.length > 0
-          ? `Re-apply queued for ${item.title || 'selected application'}.`
-          : `Could not override cooldown: ${out.skipped[0]?.reason ?? 'skipped'}.`;
+          ? `${unsent ? 'Queued' : 'Re-apply queued for'} ${title}${unsent ? ' again' : ''}.`
+          : `${unsent ? 'Could not queue it' : 'Could not override cooldown'}: ${queueSkipReason(out.skipped[0]?.reason ?? 'skipped')}.`;
       }),
     [act, wakeExtensionRunner],
   );

@@ -143,15 +143,16 @@ func (h *Handler) defaultSitePassword(ctx context.Context, profileID string) (st
 
 // signupPasswordForRun returns the password + run-scoped ref AI Apply will
 // type on a new employer portal sign-up. When the candidate has configured a
-// shared default password, that password is used first and a strong random
-// fallback password + ref are also minted so the runner can recover if a
-// specific site rejects the shared password's character policy.
+// shared default password that meets sharedPasswordProblem, that password is
+// used first and a strong random fallback password + ref are also minted so
+// the runner can recover if a specific site rejects the shared password's
+// character policy. A weak saved one is skipped for a per-site password.
 func (h *Handler) signupPasswordForRun(ctx context.Context, profileID, runID string) (plain, refB64, fallbackPlain, fallbackRefB64 string, err error) {
 	if !sharedcrypto.SecretsEncryptionConfigured() {
 		return "", "", "", "", errSecretsUnavailable
 	}
 	customPlain, hasCustom, derr := h.defaultSitePassword(ctx, profileID)
-	if derr == nil && hasCustom && customPlain != "" {
+	if derr == nil && hasCustom && customPlain != "" && sharedPasswordProblem(customPlain) == "" {
 		ref, rerr := sharedcrypto.EncryptSecretScoped(customPlain, aiApplySignupScope(profileID, runID))
 		if rerr != nil {
 			return "", "", "", "", rerr
@@ -213,8 +214,8 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	var passwordEnc []byte
 	if body.Password != nil && !body.ClearPassword {
 		pw := *body.Password
-		if len(pw) < 6 || len(pw) > 200 {
-			httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
+		if problem := sharedPasswordProblem(pw); problem != "" {
+			httputil.WriteErr(w, http.StatusBadRequest, problem)
 			return
 		}
 		if !sharedcrypto.SecretsEncryptionConfigured() {
@@ -248,12 +249,13 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 	}
 	health := h.currentApplyInboxHealth(ctx, &vault, p.Email)
 	identity := aiApplyIdentity{
-		Email:             vault.ApplyInboxAddress,
-		Username:          username,
-		InboxStatus:       health.Status,
-		SecretsReady:      sharedcrypto.SecretsEncryptionConfigured(),
-		HasCustomPassword: len(rec.PasswordEnc) > 0,
-		PasswordSetAt:     rec.PasswordSetAt,
+		Email:              vault.ApplyInboxAddress,
+		Username:           username,
+		InboxStatus:        health.Status,
+		SecretsReady:       sharedcrypto.SecretsEncryptionConfigured(),
+		HasCustomPassword:  len(rec.PasswordEnc) > 0,
+		PasswordSetAt:      rec.PasswordSetAt,
+		SharedPasswordWeak: storedSharedPasswordWeak(p.ID, rec.PasswordEnc),
 	}
 	if p.Email != "" {
 		identity.ForwardsTo = p.Email
@@ -263,25 +265,28 @@ func (h *Handler) handlePutAIApplyCredentials(w http.ResponseWriter, r *http.Req
 }
 
 // handleRevealAIApplyDefaultPassword returns the candidate's saved shared
-// portal password on explicit request.
+// portal password on explicit request; reveals are audited and rate-limited.
 func (h *Handler) handleRevealAIApplyDefaultPassword(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
 		return
 	}
-	if h.refuseWhileImpersonating(w, r) {
+	if h.refuseWhileImpersonating(w, r) || !takePasswordReveal(w, r, p.ID) {
 		return
 	}
 	plain, found, err := h.defaultSitePassword(ctx, p.ID)
 	if err != nil {
+		auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, false, "unavailable")
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
 		return
 	}
 	if !found {
+		auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, false, "not-found")
 		httputil.WriteErr(w, http.StatusNotFound, "no shared portal password configured")
 		return
 	}
+	auditPasswordReveal(ctx, p.ID, aiApplySharedPasswordSiteKey, true, "")
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"password": plain})
 }

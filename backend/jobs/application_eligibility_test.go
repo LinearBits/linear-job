@@ -38,7 +38,7 @@ func TestQueueRejectsOldJobBeforeCreditsOrPreparation(t *testing.T) {
 			jobDetail: &JobDetail{JobSummary: JobSummary{ID: testJobID, Status: "active", PostedAt: &posted}},
 		}}
 		h := &Handler{repo: store}
-		_, created, skip, err := h.queueAIApplyForApplicationWithOptions(context.Background(), store, &profile.Profile{ID: testProfileID}, testAppID, "manual", nil, true, nil)
+		_, created, skip, err := h.queueAIApplyForApplicationWithOptions(context.Background(), store, &profile.Profile{ID: testProfileID}, testAppID, "manual", nil, aiApplyQueueOptions{ForceReapply: true})
 		if err != nil || created || skip == nil {
 			t.Fatalf("age %d: created=%v skip=%v err=%v", age, created, skip, err)
 		}

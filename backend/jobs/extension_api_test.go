@@ -36,7 +36,11 @@ func (s extensionRowStub) Scan(dest ...any) error { return s.scan(dest...) }
 type extensionTestStore struct {
 	Store
 	createdTokenHash string
+	createdScopes    []string
 	authTokenHash    string
+	// authScopes are the stored scopes of the authenticated token; nil is the
+	// legacy column default.
+	authScopes       []string
 	enableInboxCalls int
 	applicantProfile ApplicantProfile
 	lastLookup       ExtensionCaptureLookup
@@ -76,9 +80,10 @@ func (s *extensionTestStore) ApplicationStats(context.Context, string) (Applicat
 	return ApplicationCounts{}, nil
 }
 
-func (s *extensionTestStore) CreateExtensionDevice(_ context.Context, _ string, name, tokenHash, tokenPrefix string, expiresAt time.Time) (ExtensionDevice, error) {
+func (s *extensionTestStore) CreateExtensionDevice(_ context.Context, _ string, name, tokenHash, tokenPrefix string, scopes []string, expiresAt time.Time) (ExtensionDevice, error) {
 	s.createdTokenHash = tokenHash
-	return ExtensionDevice{ID: "22222222-2222-2222-2222-222222222222", Name: name, TokenPrefix: tokenPrefix, ExpiresAt: expiresAt, CreatedAt: time.Now().UTC()}, nil
+	s.createdScopes = scopes
+	return ExtensionDevice{ID: "22222222-2222-2222-2222-222222222222", Name: name, TokenPrefix: tokenPrefix, Scopes: scopes, ExpiresAt: expiresAt, CreatedAt: time.Now().UTC()}, nil
 }
 
 func (s *extensionTestStore) ListExtensionDevices(context.Context, string) ([]ExtensionDevice, error) {
@@ -89,11 +94,14 @@ func (s *extensionTestStore) RevokeExtensionDevice(context.Context, string, stri
 	return true, nil
 }
 
-func (s *extensionTestStore) AuthenticateExtensionToken(_ context.Context, tokenHash string) (string, bool, error) {
+func (s *extensionTestStore) AuthenticateExtensionToken(_ context.Context, tokenHash string) (string, []string, bool, error) {
 	if tokenHash != s.authTokenHash {
-		return "", false, nil
+		return "", nil, false, nil
 	}
-	return proProfile().ID, true, nil
+	if s.authScopes == nil {
+		return proProfile().ID, legacyExtensionScopes, true, nil
+	}
+	return proProfile().ID, s.authScopes, true, nil
 }
 
 func (s *extensionTestStore) FindExtensionCapture(_ context.Context, _ string, lookup ExtensionCaptureLookup) (*ExtensionCaptureRecord, error) {
@@ -453,11 +461,12 @@ func TestAuthenticateExtensionTokenIsOneThrottledStatement(t *testing.T) {
 	t.Parallel()
 	stub := &extensionQueryRowStub{scan: func(dest ...any) error {
 		*(dest[0].(*string)) = proProfile().ID
+		*(dest[1].(*[]string)) = []string{scopeApplicationsRead, scopeApplyRun}
 		return nil
 	}}
-	profileID, authenticated, err := authenticateExtensionToken(context.Background(), stub, "hash")
-	if err != nil || !authenticated || profileID != proProfile().ID {
-		t.Fatalf("authentication = %q, %v, %v", profileID, authenticated, err)
+	profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), stub, "hash")
+	if err != nil || !authenticated || profileID != proProfile().ID || len(scopes) != 2 || scopes[1] != scopeApplyRun {
+		t.Fatalf("authentication = %q, %v, %v, %v", profileID, scopes, authenticated, err)
 	}
 	lower := strings.Join(strings.Fields(strings.ToLower(stub.query)), " ")
 	for _, part := range []string{
@@ -465,15 +474,16 @@ func TestAuthenticateExtensionTokenIsOneThrottledStatement(t *testing.T) {
 		"and p.account_status <> 'suspended'",
 		"update linear_job.jobtrace_extension_tokens",
 		"t.last_used_at is null or t.last_used_at < now() - interval '5 minutes'",
-		"select profile_id::text from active",
+		"select t.id, t.profile_id, t.scopes",
+		"select profile_id::text, scopes from active",
 	} {
 		if !strings.Contains(lower, part) {
 			t.Fatalf("authentication is not one statement that checks the token and throttles its last-use write (missing %q): %s", part, stub.query)
 		}
 	}
 	missing := &extensionQueryRowStub{scan: func(...any) error { return pgx.ErrNoRows }}
-	if profileID, authenticated, err := authenticateExtensionToken(context.Background(), missing, "revoked-hash"); err != nil || authenticated || profileID != "" {
-		t.Fatalf("inactive token authenticated: %q, %v, %v", profileID, authenticated, err)
+	if profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), missing, "revoked-hash"); err != nil || authenticated || profileID != "" || scopes != nil {
+		t.Fatalf("inactive token authenticated: %q, %v, %v, %v", profileID, scopes, authenticated, err)
 	}
 }
 

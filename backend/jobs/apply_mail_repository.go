@@ -167,6 +167,20 @@ func existingApplyInboxIdentity(profile *ApplicantProfile, domain string) (strin
 	return local, address
 }
 
+// inboxOwnerByLocalSQL resolves an apply alias to an account that may still
+// receive mail. Host erasure leaves a profile suspended, anonymous, emailless
+// and named 'Deleted user' (the marker its legacy scrub tests), so an erased
+// account stays out even if it is later unsuspended.
+const inboxOwnerByLocalSQL = `
+select pr.id
+  from public.profiles pr
+ where pr.id = coalesce(
+         (select p.profile_id from linear_job.jobtrace_applicant_profile p
+           where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
+         (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1))
+   and pr.account_status <> 'suspended'
+   and not (pr.is_anonymous and pr.email is null and pr.display_name = 'Deleted user')`
+
 func (r *Repository) GetApplicantProfileByInboxLocal(ctx context.Context, localPart string) (*ApplicantProfile, error) {
 	localPart = strings.TrimSpace(strings.ToLower(localPart))
 	if localPart == "" {
@@ -176,16 +190,12 @@ func (r *Repository) GetApplicantProfileByInboxLocal(ctx context.Context, localP
 	// generated query's OR EXISTS scans every profile). The explicit <> ''
 	// lets a generic plan use the partial unique index.
 	var pid pgtype.UUID
-	if err := r.db.Pool().QueryRow(ctx, `
-select coalesce(
-  (select p.profile_id from linear_job.jobtrace_applicant_profile p
-    where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
-  (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1))`,
-		localPart).Scan(&pid); err != nil {
-		return nil, err
-	}
-	if !pid.Valid {
+	err := r.db.Pool().QueryRow(ctx, inboxOwnerByLocalSQL, localPart).Scan(&pid)
+	if database.IsNoRows(err) {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	row, err := r.db.Q.GetJobtraceApplicantProfile(ctx, pid)
 	if database.IsNoRows(err) {
@@ -207,6 +217,59 @@ func (r *Repository) LookupInboxProfile(ctx context.Context, localPart string) (
 		ProfileID:         p.ProfileID,
 		ApplyInboxEnabled: p.ApplyInboxEnabled,
 	}, nil
+}
+
+// QuotesOutboundMessage reports whether messageIDs (an inbound mail's
+// In-Reply-To and References, whole and as local parts) name a message the
+// candidate sent on the thread. Ours come back as the provider id; a
+// forwarded copy is a record, not mail to the employer, so it does not count.
+func (r *Repository) QuotesOutboundMessage(ctx context.Context, profileID, threadID string, messageIDs []string) (bool, error) {
+	if len(messageIDs) == 0 {
+		return false, nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return false, err
+	}
+	tid, err := database.ParseUUID(threadID)
+	if err != nil {
+		return false, err
+	}
+	var quoted bool
+	err = r.db.Pool().QueryRow(ctx, `
+select exists (
+  select 1 from linear_job.jobtrace_email_messages m
+   where m.provider_id = any($3::text[]) and m.provider_id <> ''
+     and m.profile_id = $1 and m.thread_id = $2 and m.direction = 'outbound'
+     and not `+forwardedCopy("m")+`)`, pid, tid, messageIDs).Scan(&quoted)
+	return quoted, err
+}
+
+// IsCandidateAddress reports whether address is the candidate's own account
+// or applicant-vault email, and not one of their apply aliases (which the
+// vault email may hold, and which employers know).
+func (r *Repository) IsCandidateAddress(ctx context.Context, profileID, address string) (bool, error) {
+	address = strings.ToLower(strings.TrimSpace(address))
+	if address == "" {
+		return false, nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return false, err
+	}
+	var own bool
+	err = r.db.Pool().QueryRow(ctx, `
+select exists (
+  select 1 from public.profiles p where p.id = $1 and lower(btrim(p.email)) = $2
+  union all
+  select 1 from linear_job.jobtrace_applicant_profile a where a.profile_id = $1 and lower(btrim(a.email)) = $2
+) and not exists (
+  select 1 from linear_job.jobtrace_applicant_profile a
+   where a.profile_id = $1 and lower(btrim(a.apply_inbox_address)) = $2
+  union all
+  select 1 from linear_job.jobtrace_apply_inbox_aliases x where x.profile_id = $1 and lower(btrim(x.address)) = $2
+)`, pid, address).Scan(&own)
+	return own, err
 }
 
 func (r *Repository) SetJobApplyEmail(ctx context.Context, jobID, applyEmail string) error {

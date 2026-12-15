@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { APPLY_ICON_BTN } from '../applyUi';
 import { copyToClipboard } from './aiApplyHelpers';
 
@@ -17,6 +18,7 @@ export function AIApplySecretValue({
   const [value, setValue] = useState<string | null>(null);
   const [shown, setShown] = useState(false);
   const [state, setState] = useState<'idle' | 'loading' | 'copied' | 'error'>('idle');
+  const [failure, setFailure] = useState('Unavailable');
   const pending = useRef<Promise<string | null> | null>(null);
   const copyTimer = useRef<number | null>(null);
 
@@ -39,8 +41,13 @@ export function AIApplySecretValue({
         setState('idle');
         return next;
       })
-      .catch(() => {
+      .catch((err: unknown) => {
         clearCopyTimer();
+        setFailure(
+          err instanceof ApiRequestError && err.status === 429
+            ? 'Too many reveals. Try again later.'
+            : 'Unavailable',
+        );
         setState('error');
         return null;
       })
@@ -109,7 +116,7 @@ export function AIApplySecretValue({
       </button>
       {state === 'error' ? (
         <span role="alert" className="text-[length:var(--fs-2xs)] text-bad">
-          Unavailable
+          {failure}
         </span>
       ) : null}
     </div>

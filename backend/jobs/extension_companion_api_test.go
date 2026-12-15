@@ -300,10 +300,12 @@ func TestExtensionCompanionEndpoints(t *testing.T) {
 		},
 		apps: []Application{
 			{
-				ID:         "33333333-3333-3333-3333-333333333333",
-				Status:     "applied",
-				JobTitle:   "Staff Platform Engineer",
-				JobCompany: "Acme",
+				ID:           "33333333-3333-3333-3333-333333333333",
+				Status:       "applied",
+				JobTitle:     "Staff Platform Engineer",
+				JobCompany:   "Acme",
+				CanonicalURL: "https://boards.greenhouse.io/acme/jobs/99",
+				ATSProvider:  "greenhouse",
 			},
 		},
 		savedAnswers: []Answer{
@@ -478,7 +480,7 @@ func TestExtensionCompanionEndpoints(t *testing.T) {
 
 	// 9. Apply-Inbox OTP & Magic-Link extraction HUD
 	inboxRes := authed(http.MethodGet, "/api/extension/v1/inbox/summary", "")
-	if inboxRes.Code != http.StatusOK || !strings.Contains(inboxRes.Body.String(), `"842917"`) || !strings.Contains(inboxRes.Body.String(), `"https://boards.greenhouse.io/verify/abc123"`) {
+	if inboxRes.Code != http.StatusOK || !strings.Contains(inboxRes.Body.String(), `"842917"`) || !strings.Contains(inboxRes.Body.String(), `"https://boards.greenhouse.io/verify/abc123"`) || !strings.Contains(inboxRes.Body.String(), `"senderVerified":true`) {
 		t.Fatalf("GET /inbox/summary status=%d body=%s", inboxRes.Code, inboxRes.Body.String())
 	}
 

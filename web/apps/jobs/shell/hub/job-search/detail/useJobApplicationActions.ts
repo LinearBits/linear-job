@@ -26,13 +26,14 @@ import {
   type KitReadiness,
 } from '../../auto-apply/autoApplyApi';
 import {
+  companionWakeAction,
   dispatchAIApply,
   formatDispatchToast,
   isAIApplyUpgradeError,
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
 import type { ResumeRecommendation } from '@jobs/shell/apply/ai-apply/aiApplyApi';
+import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { outOfCreditsTitle } from '@jobs/shell/hub/shared/creditsRefill';
-import { quickPairCompanion } from '@jobs/shell/hub/shared/quickPairCompanion';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { notifyCreditsChanged, useCreditsVersion } from '@jobs/shell/hub/shared/creditsSignal';
 import {
@@ -419,7 +420,7 @@ export function useJobApplicationActions({
         setNotice({
           kind: 'err',
           text: skip
-            ? `AI Apply skipped this job: ${skip.reason}.`
+            ? `AI Apply skipped this job: ${queueSkipReason(skip.reason)}.`
             : 'AI Apply could not queue this job.',
         });
         return;
@@ -438,36 +439,15 @@ export function useJobApplicationActions({
       notifyCreditsChanged();
       if (leftRole(forJob)) return;
       const toast = formatDispatchToast(res);
+      const openAIApply = { actionLabel: 'Open AI Apply', actionTo: JOBS_PATHS.applyAI };
+      const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok) =>
+        setNotice(ok ? { kind: 'ok', text, ...openAIApply } : { kind: 'err', text }),
+      );
       setNotice({
         kind: 'ok',
         text: toast.text,
-        actionLabel: 'Open AI Apply',
-        actionTo: JOBS_PATHS.applyAI,
-        ...(res.wakeOutcome === 'needs_permission'
-          ? {
-              actionButtonLabel: 'Open Side Panel',
-              onAction: () => void companion.openSidePanel().catch(() => undefined),
-            }
-          : res.wakeOutcome === 'needs_pair'
-            ? {
-                actionButtonLabel: 'Pair Chrome',
-                onAction: () => {
-                  void quickPairCompanion({ pairBrowser: companion.pairBrowser }).then((paired) => {
-                    if (paired.ok) {
-                      void companion.runAiApplyNow().catch(() => undefined);
-                      setNotice({
-                        kind: 'ok',
-                        text: 'Paired Chrome and started AI Apply runner.',
-                        actionLabel: 'Open AI Apply',
-                        actionTo: JOBS_PATHS.applyAI,
-                      });
-                    } else {
-                      setNotice({ kind: 'err', text: paired.error });
-                    }
-                  });
-                },
-              }
-            : {}),
+        ...openAIApply,
+        ...(wake ? { actionButtonLabel: wake.label, onAction: wake.run } : {}),
       });
     } catch (err) {
       if (isAIApplyUpgradeError(err) && aiApplyUpgradeAvailable) {

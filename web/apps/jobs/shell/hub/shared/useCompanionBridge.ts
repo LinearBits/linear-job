@@ -96,6 +96,8 @@ export interface CompanionBridgeState {
   aiApplyNeedsUser: number;
   aiApplyActiveStep: string | null;
   aiApplyPausedUntil: number;
+  /** Why the runner is paused ('scope': this Chrome's key lacks AI Apply permission). */
+  aiApplyPauseReason: string | null;
   aiApplyError: string | null;
   activeRunTitle: string | null;
   applyInboxAddress: string | null;
@@ -127,6 +129,7 @@ const INITIAL_STATE: CompanionBridgeState = {
   aiApplyNeedsUser: 0,
   aiApplyActiveStep: null,
   aiApplyPausedUntil: 0,
+  aiApplyPauseReason: null,
   aiApplyError: null,
   activeRunTitle: null,
   applyInboxAddress: null,
@@ -256,6 +259,8 @@ function parseStatePatch(
     typeof nestedAi?.pausedUntil === 'number'
       ? Math.max(0, nestedAi.pausedUntil)
       : prev.aiApplyPausedUntil;
+  const rawPause = nestedAi?.pauseReason;
+  const nextPauseReason = typeof rawPause === 'string' ? rawPause || null : prev.aiApplyPauseReason;
   const nextAiError =
     typeof nestedAi?.error === 'string'
       ? nestedAi.error || null
@@ -277,6 +282,7 @@ function parseStatePatch(
     aiApplyNeedsUser: nextNeedsUser,
     aiApplyActiveStep: nextActiveStep,
     aiApplyPausedUntil: nextPausedUntil,
+    aiApplyPauseReason: nextPauseReason,
     aiApplyError: nextAiError,
     activeRunTitle: nextActiveRunTitle,
     applyInboxAddress:

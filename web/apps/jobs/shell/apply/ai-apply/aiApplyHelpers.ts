@@ -230,6 +230,12 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
         actionHint:
           'Contact was lost right around Submit. Check your Jobs inbox or the employer portal before retrying so you do not double-apply.',
       };
+    case 'job-board':
+      return {
+        title: 'This is a job-board page (LinkedIn, Indeed, …)',
+        actionHint:
+          'AI Apply does not apply through job boards. Finish it there, or open the employer’s own site.',
+      };
     case 'changed-page':
     case 'no-submit-button':
     case 'stuck':

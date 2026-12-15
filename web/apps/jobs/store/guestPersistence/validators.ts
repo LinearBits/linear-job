@@ -59,6 +59,10 @@ function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((entry) => typeof entry === 'string');
 }
 
+function isOptionalOwner(value: unknown): boolean {
+  return value === undefined || isString(value);
+}
+
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
@@ -140,7 +144,8 @@ export function isValidApplication(value: unknown): value is LocalApplication {
     (value.capturedLocation === undefined || isString(value.capturedLocation)) &&
     isStringOrNull(value.appliedAt) &&
     isString(value.createdAt) &&
-    isString(value.updatedAt)
+    isString(value.updatedAt) &&
+    isOptionalOwner(value.ownerProfileId)
   );
 }
 
@@ -161,7 +166,8 @@ export function isValidResume(value: unknown): value is LocalResume {
     (value.parseDiagnostics === undefined ||
       isValidResumeParseDiagnostics(value.parseDiagnostics)) &&
     isString(value.createdAt) &&
-    isString(value.updatedAt)
+    isString(value.updatedAt) &&
+    isOptionalOwner(value.ownerProfileId)
   );
 }
 
@@ -175,7 +181,8 @@ export function isValidAnswer(value: unknown): value is LocalAnswer {
     isString(value.answer) &&
     isBoolean(value.isDefault) &&
     isString(value.createdAt) &&
-    isString(value.updatedAt)
+    isString(value.updatedAt) &&
+    isOptionalOwner(value.ownerProfileId)
   );
 }
 
@@ -190,7 +197,8 @@ export function isValidCoverLetter(value: unknown): value is LocalCoverLetter {
     isString(value.body) &&
     isString(value.tone) &&
     isString(value.createdAt) &&
-    isString(value.updatedAt)
+    isString(value.updatedAt) &&
+    isOptionalOwner(value.ownerProfileId)
   );
 }
 

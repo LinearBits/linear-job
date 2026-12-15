@@ -110,6 +110,8 @@ export interface AIApplyIdentity {
   /** True when the candidate has configured a shared employer-portal password. */
   hasCustomPassword?: boolean;
   passwordSetAt?: string;
+  /** The shared portal password is under 12 characters or a common one. */
+  sharedPasswordWeak?: boolean;
 }
 
 interface AIApplyStep {
@@ -456,6 +458,8 @@ export async function queueAIApply(input: {
   resumeId?: string;
   resumeVariantId?: string;
   forceReapply?: boolean;
+  /** The candidate checked that an earlier run did not submit these. */
+  confirmNotSubmitted?: boolean;
 }): Promise<{ queued: AIApplyRun[]; newlyQueued?: number; skipped: AIApplySkip[] }> {
   return apiRequestOrThrow<{ queued: AIApplyRun[]; newlyQueued?: number; skipped: AIApplySkip[] }>(
     `${BASE}/runs`,
@@ -468,6 +472,7 @@ export async function queueAIApply(input: {
         ...(input.resumeId ? { resumeId: input.resumeId } : {}),
         ...(input.resumeVariantId ? { resumeVariantId: input.resumeVariantId } : {}),
         ...(input.forceReapply ? { forceReapply: true } : {}),
+        ...(input.confirmNotSubmitted ? { confirmNotSubmitted: true } : {}),
       }),
     },
   );
@@ -609,55 +614,7 @@ export async function autopickAIApply(): Promise<AIApplyAutopickResult> {
   });
 }
 
-const REASON_COPY: Record<string, string> = {
-  'email-pending': 'The email is being delivered and retries on its own.',
-  'email-review': 'The email needs a check in Email reviews before it is resent.',
-  'rate-limited': 'The employer site kept limiting requests; apply yourself or retry later.',
-  blocked: 'The employer site blocked automated applications; apply yourself.',
-  captcha: 'The site asked for a CAPTCHA.',
-  consent: 'A privacy or terms box needs your OK.',
-  signature: 'The employer form needs your signature.',
-  attestation: 'The employer form needs your personal confirmation.',
-  verification: 'The verification email did not arrive in time.',
-  account: 'The site’s sign-in needs you.',
-  'account-site': 'The site sent AI Apply to a sign-in page it does not recognise.',
-  'changed-page': 'The application page changed. Check the open tab before continuing.',
-  stuck: 'The page stopped moving forward.',
-  'no-submit-button': 'AI Apply could not find the Submit button.',
-  stopped: 'The runner was turned off mid-application.',
-  'uncertain-submit':
-    'AI Apply lost contact near Submit. Check the employer site or confirmation email before retrying.',
-  timeout: 'The application took too long.',
-  closed: 'The tab was closed before it finished.',
-  'max-pages': 'The application had more pages than AI Apply follows.',
-  'no-form': 'No application form was found (it may already be submitted).',
-  'invalid-url': 'The apply link is not a web page.',
-  'invalid-packet': 'The application details were incomplete.',
-  interrupted: 'Chrome restarted the extension mid-application.',
-  error: 'The page hit an error.',
-};
-
-/** A server-written reason ("canceled by you") as a sentence. */
-function sentence(text: string): string {
-  const trimmed = text.trim();
-  if (!trimmed) return '';
-  const capped = trimmed.charAt(0).toLocaleUpperCase() + trimmed.slice(1);
-  return /[.!?…]$/.test(capped) ? capped : `${capped}.`;
-}
-
-/** Why a run is waiting on the candidate (or failed), in plain words. */
-export function needsUserReason(reason = ''): string {
-  if (reason.startsWith('unknown-field:')) {
-    return `It needs your answer to “${reason.slice('unknown-field:'.length).trim()}”.`;
-  }
-  if (reason === 'failed') return 'The application did not finish.';
-  return REASON_COPY[reason] ?? (reason ? sentence(reason) : 'The page needs you.');
-}
-
-/** Why a canceled run stopped: the server's words when it gave some. */
-export function canceledReason(reason = ''): string {
-  return reason ? sentence(reason) : 'Canceled before it was sent.';
-}
+export { canceledReason, needsUserReason } from './aiApplyReasonCopy';
 
 // ------------------------------------------------------------- 20-Feature Pipeline Enhancements
 

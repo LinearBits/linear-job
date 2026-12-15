@@ -17,10 +17,9 @@ import {
 } from './aiApplyApi';
 import { copyToClipboard, errorText, siteAccountStatusLabel, timeAgo } from './aiApplyHelpers';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
-import { AccountMutesSection } from '@jobs/shell/hub/job-search/AccountMutesSection';
-import { upsertJobMute } from '@jobs/shell/jobs/data/featuresApi';
 import { AIApplySecretValue } from './AIApplySecretValue';
 import { RejectionPatternsCard } from './RejectionPatternsCard';
+import { BlockedMutesCard } from './AIApplyBlockedMutesCard';
 import { SettingsBlock, SettingsRow, SettingsSection } from './AIApplySettingsUI';
 
 const AIApplyProvidersCard = lazy(() =>
@@ -82,6 +81,9 @@ export function AIApplySetupPanel({
   );
 }
 
+/** The server refuses shorter (or common) shared portal passwords. */
+const SHARED_PASSWORD_MIN = 12;
+
 function IdentityCard({
   overview,
   onChanged,
@@ -98,6 +100,24 @@ function IdentityCard({
   const [credSuccess, setCredSuccess] = useState('');
   const [credRevision, setCredRevision] = useState(0);
   const sites = `${accountSites.slice(0, 4).join(', ')}${accountSites.length > 4 ? ', …' : ''}`;
+  const weakPassword = Boolean(identity.hasCustomPassword && identity.sharedPasswordWeak);
+
+  const clearSharedPassword = async () => {
+    if (savingCreds) return;
+    setSavingCreds(true);
+    setCredError('');
+    setCredSuccess('');
+    try {
+      await updateAIApplyCredentials({ clearPassword: true });
+      setCredRevision((v) => v + 1);
+      setCredSuccess('Cleared. AI Apply makes a new random password for each site.');
+      onChanged();
+    } catch (err) {
+      setCredError(errorText(err, 'Could not clear the shared password.'));
+    } finally {
+      setSavingCreds(false);
+    }
+  };
 
   const saveSharedCredentials = async () => {
     if (savingCreds) return;
@@ -111,8 +131,8 @@ function IdentityCard({
       setCredError('Username must be 3–80 non-space characters.');
       return;
     }
-    if (hasPw && (passwordInput.length < 6 || passwordInput.length > 200)) {
-      setCredError('Password must be 6–200 characters.');
+    if (hasPw && (passwordInput.length < SHARED_PASSWORD_MIN || passwordInput.length > 200)) {
+      setCredError(`Password must be ${SHARED_PASSWORD_MIN}–200 characters.`);
       return;
     }
     setSavingCreds(true);
@@ -194,6 +214,11 @@ function IdentityCard({
               AI Apply can&apos;t create employer site accounts right now. When a site asks for one,
               the application pauses so you can sign in yourself.
             </span>
+          ) : weakPassword ? (
+            <span className="text-warn">
+              This password is too short or too common. Set one of at least {SHARED_PASSWORD_MIN}{' '}
+              characters, or clear it so each site gets its own random password.
+            </span>
           ) : identity.hasCustomPassword ? (
             `Used to sign up and sign in on employer portals (${sites}).`
           ) : (
@@ -213,7 +238,21 @@ function IdentityCard({
               setEditingCreds(true);
             }}
           >
-            {identity.hasCustomPassword ? 'Edit username & password' : 'Set my username & password'}
+            {weakPassword
+              ? 'Set a stronger password'
+              : identity.hasCustomPassword
+                ? 'Edit username & password'
+                : 'Set my username & password'}
+          </button>
+        ) : null}
+        {weakPassword && !editingCreds ? (
+          <button
+            type="button"
+            className={APPLY_BTN_SOFT}
+            disabled={savingCreds}
+            onClick={() => void clearSharedPassword()}
+          >
+            Clear it
           </button>
         ) : null}
       </SettingsRow>
@@ -267,13 +306,13 @@ function IdentityCard({
                   type="password"
                   className={APPLY_INPUT}
                   value={passwordInput}
-                  minLength={6}
+                  minLength={SHARED_PASSWORD_MIN}
                   maxLength={200}
                   autoComplete="new-password"
                   placeholder={
-                    identity.hasCustomPassword
+                    identity.hasCustomPassword && !weakPassword
                       ? 'Leave blank to keep current'
-                      : 'At least 6 characters'
+                      : `At least ${SHARED_PASSWORD_MIN} characters`
                   }
                   disabled={savingCreds}
                   onChange={(e) => setPasswordInput(e.target.value)}
@@ -366,88 +405,6 @@ function CopyField({
         )}
       </button>
     </div>
-  );
-}
-
-/** Muted roles and companies, plus a title keyword to mute. */
-function BlockedMutesCard({ onChanged }: { onChanged: () => void }) {
-  const [keyword, setKeyword] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [muteError, setMuteError] = useState('');
-  const [refreshKey, setRefreshKey] = useState(0);
-
-  const handleAddKeyword = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const targetValue = keyword.trim();
-    if (targetValue.length < 2 || saving) {
-      setMuteError('Enter 2–80 characters for a title keyword mute.');
-      return;
-    }
-    setSaving(true);
-    setMuteError('');
-    try {
-      const res = await upsertJobMute({
-        kind: 'keyword',
-        targetValue,
-        reason: 'Blocked from AI Apply setup',
-      });
-      if (!res.ok) {
-        setMuteError(res.error || 'Could not add keyword mute.');
-        return;
-      }
-      setKeyword('');
-      setRefreshKey((k) => k + 1);
-      onChanged();
-    } catch (err) {
-      setMuteError(errorText(err, 'Could not add keyword mute.'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <SettingsBlock className="px-0 pb-2.5">
-      <p className="px-3.5 text-[12px] font-medium text-ink2">Muted roles and companies</p>
-      <AccountMutesSection
-        key={refreshKey}
-        onChanged={() => {
-          setRefreshKey((k) => k + 1);
-          onChanged();
-        }}
-      />
-      <form
-        onSubmit={(e) => void handleAddKeyword(e)}
-        className="flex flex-wrap items-center gap-1.5 px-3.5"
-      >
-        <input
-          type="text"
-          aria-label="Mute title keyword"
-          placeholder="Mute a title keyword, e.g. Intern"
-          value={keyword}
-          maxLength={80}
-          disabled={saving}
-          onChange={(e) => setKeyword(e.target.value)}
-          className={cn(APPLY_INPUT, 'h-8 min-w-0 flex-1')}
-        />
-        <button
-          type="submit"
-          disabled={saving || keyword.trim().length < 2}
-          className={APPLY_BTN_SOFT}
-        >
-          {saving ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
-          ) : (
-            <Plus className="size-3.5" aria-hidden />
-          )}
-          Mute keyword
-        </button>
-      </form>
-      {muteError ? (
-        <p role="alert" className="px-3.5 text-[length:var(--fs-2xs)] text-bad">
-          {muteError}
-        </p>
-      ) : null}
-    </SettingsBlock>
   );
 }
 

@@ -219,10 +219,10 @@ func (h *Handler) deliverInterviewReminder(ctx context.Context, event InterviewE
 	if !ok {
 		return result
 	}
+	// The scheduling link came from inbound mail and events do not record
+	// whether it was trusted, so a branded email never carries it: Interviews
+	// shows it in-app.
 	plain := strings.TrimPrefix(body, "interview-event:"+event.ID+"\n")
-	if event.ActionURL != "" {
-		plain += "\n\nScheduling link: " + event.ActionURL
-	}
 	// The notification worker appends the link to /jobs/pipeline/interviews
 	// and the email-preferences link (notify.WithLinks, event "interview").
 	queued, err := enqueuer.EnqueueNotificationEmail(ctx, notify.Params{

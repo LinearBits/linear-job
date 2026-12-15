@@ -1,0 +1,252 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { STORAGE_KEYS } from '@jobs/store/storageKeys';
+
+const api = {
+  listApplications: vi.fn(),
+  createApplication: vi.fn(),
+  updateApplication: vi.fn(),
+  uploadResume: vi.fn(),
+  updateResume: vi.fn(),
+  listResumesResult: vi.fn(),
+  createAnswer: vi.fn(),
+  createCoverLetter: vi.fn(),
+};
+
+vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
+  listApplications: (...args: unknown[]) => api.listApplications(...args),
+  createApplication: (...args: unknown[]) => api.createApplication(...args),
+  updateApplication: (...args: unknown[]) => api.updateApplication(...args),
+}));
+vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
+  uploadResume: (...args: unknown[]) => api.uploadResume(...args),
+  updateResume: (...args: unknown[]) => api.updateResume(...args),
+  listResumesResult: (...args: unknown[]) => api.listResumesResult(...args),
+}));
+vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
+  createAnswer: (...args: unknown[]) => api.createAnswer(...args),
+  createCoverLetter: (...args: unknown[]) => api.createCoverLetter(...args),
+}));
+vi.mock('@jobs/shell/pipeline/applications/applicationsByUrlApi', () => ({
+  upsertApplicationByUrl: vi.fn(),
+}));
+vi.mock('@jobs/shell/hub/shared/savedSearchesSync', () => ({
+  loadLocalSavedSearches: () => [],
+  syncSavedSearchesWithServer: vi.fn().mockResolvedValue([]),
+}));
+
+const blob = (items: unknown[]) => JSON.stringify({ schemaVersion: 1, items });
+const at = '2026-12-01T00:00:00Z';
+
+/** A guest's tracked job, résumé, letter and answer, saved before any sign-in. */
+function seedGuestDevice(): void {
+  localStorage.setItem(
+    STORAGE_KEYS.GUEST_APPLICATIONS,
+    blob([
+      {
+        id: 'local-app-1',
+        jobId: 'job-1',
+        status: 'saved',
+        notes: '',
+        resumeId: null,
+        resumeVariantId: null,
+        jobTitle: 'Backend Engineer',
+        jobCompany: 'Acme',
+        appliedAt: null,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ]),
+  );
+  localStorage.setItem(
+    STORAGE_KEYS.GUEST_RESUMES,
+    blob([
+      {
+        id: 'local-resume-1',
+        title: 'My résumé',
+        originalFilename: 'cv.txt',
+        contentType: 'text/plain',
+        mapping: {
+          contact: { name: 'Ada', email: '', phone: '', location: '', links: [] },
+          summary: 'Go engineer',
+          skills: [],
+          experience: [],
+          projects: [],
+          education: [],
+          certifications: [],
+        },
+        isPublic: false,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ]),
+  );
+  localStorage.setItem(
+    STORAGE_KEYS.GUEST_COVER_LETTERS,
+    blob([
+      {
+        id: 'local-letter-1',
+        jobId: null,
+        title: 'Letter',
+        jobTitle: '',
+        jobCompany: '',
+        body: 'Dear team',
+        tone: 'warm',
+        createdAt: at,
+        updatedAt: at,
+      },
+    ]),
+  );
+  localStorage.setItem(
+    STORAGE_KEYS.GUEST_ANSWERS,
+    blob([
+      {
+        id: 'local-answer-1',
+        category: 'general',
+        question: 'Why us?',
+        answer: 'Because.',
+        isDefault: false,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ]),
+  );
+}
+
+async function loadModules() {
+  vi.resetModules();
+  const [migrator, applications, resumes, letters, answers, pending] = await Promise.all([
+    import('./migrateGuestData'),
+    import('@jobs/store/guestPersistence/applicationsStore'),
+    import('@jobs/store/guestPersistence/resumesStore'),
+    import('@jobs/store/guestPersistence/coverLettersStore'),
+    import('@jobs/store/guestPersistence/answersStore'),
+    import('@jobs/store/guestPersistence/pendingSummary'),
+  ]);
+  return { ...migrator, ...applications, ...resumes, ...letters, ...answers, ...pending };
+}
+
+function everythingFails(): void {
+  api.listApplications.mockResolvedValue({ applications: [] });
+  api.createApplication.mockResolvedValue({ ok: false, error: 'offline' });
+  api.createCoverLetter.mockRejectedValue(new Error('offline'));
+  api.createAnswer.mockRejectedValue(new Error('offline'));
+}
+
+function everythingSaves(): void {
+  api.listApplications.mockResolvedValue({ applications: [] });
+  api.createApplication.mockImplementation(async (jobId: string, status: string) => ({
+    ok: true,
+    created: true,
+    data: {
+      id: `srv-${jobId}`,
+      jobId,
+      status,
+      notes: '',
+      resumeId: null,
+      resumeVariantId: null,
+      updatedAt: at,
+    },
+  }));
+  api.listResumesResult.mockResolvedValue({ ok: true, data: [] });
+  api.uploadResume.mockResolvedValue({ ok: true, resume: { id: 'cloud-resume-1' } });
+  api.updateResume.mockResolvedValue({ id: 'cloud-resume-1' });
+  api.createCoverLetter.mockResolvedValue({});
+  api.createAnswer.mockResolvedValue({});
+}
+
+describe('Jobs guest data left behind by a sign-in pass', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    for (const fn of Object.values(api)) fn.mockReset();
+  });
+
+  it('is hidden from the next guest, never migrated into another account, and still migrated by its owner', async () => {
+    seedGuestDevice();
+    const m = await loadModules();
+
+    everythingFails();
+    await m.migrateGuestData({ canResumes: false, userId: 'profile-a' });
+
+    // Signed out again: the next visitor sees none of it, and nothing is "waiting to sync".
+    expect(m.listGuestApplicationsAsApi()).toEqual([]);
+    expect(m.listGuestResumeSummaries()).toEqual([]);
+    expect(m.getGuestResumeAsApi('local-resume-1')).toBeNull();
+    expect(m.listGuestCoverLetters()).toEqual([]);
+    expect(m.listGuestAnswers()).toEqual([]);
+    expect(m.getPendingGuestCounts()).toMatchObject({
+      applications: 0,
+      resumes: 0,
+      coverLetters: 0,
+      answers: 0,
+    });
+
+    // Account B signs in on the same browser: none of A's work moves into it.
+    for (const fn of Object.values(api)) fn.mockReset();
+    everythingSaves();
+    const forB = await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
+    expect(api.createApplication).not.toHaveBeenCalled();
+    expect(api.uploadResume).not.toHaveBeenCalled();
+    expect(api.createCoverLetter).not.toHaveBeenCalled();
+    expect(api.createAnswer).not.toHaveBeenCalled();
+    expect(m.buildMigrationMessage(forB)).toBeNull();
+    expect(m.listGuestApplications('profile-b')).toEqual([]);
+
+    // A still sees its own leftovers.
+    expect(m.listGuestApplications('profile-a').map((app) => app.id)).toEqual(['local-app-1']);
+    expect(m.listGuestResumes('profile-a').map((resume) => resume.id)).toEqual(['local-resume-1']);
+    expect(m.localResumeToApi(m.listGuestResumes('profile-a')[0]!).ownerProfileId).toBe(
+      'profile-a',
+    );
+    expect(m.listGuestCoverLetters('profile-a')).toHaveLength(1);
+    expect(m.listGuestAnswers('profile-a')).toHaveLength(1);
+
+    // A's next pass moves them up.
+    const forA = await m.migrateGuestData({ canResumes: true, userId: 'profile-a' });
+    expect(api.createApplication).toHaveBeenCalledWith('job-1', 'saved');
+    expect(api.uploadResume).toHaveBeenCalledOnce();
+    expect(api.createCoverLetter).toHaveBeenCalledOnce();
+    expect(api.createAnswer).toHaveBeenCalledOnce();
+    expect(forA).toMatchObject({ applications: 1, resumes: 1, coverLetters: 1, answers: 1 });
+    expect(m.listGuestApplications('profile-a')).toEqual([]);
+    expect(m.listGuestResumes('profile-a')).toEqual([]);
+    expect(m.listGuestCoverLetters('profile-a')).toEqual([]);
+    expect(m.listGuestAnswers('profile-a')).toEqual([]);
+  });
+
+  it('stamps the leftovers even when the pass fails part-way', async () => {
+    seedGuestDevice();
+    const m = await loadModules();
+    api.listApplications.mockRejectedValue(new Error('offline'));
+
+    await expect(m.migrateGuestData({ canResumes: false, userId: 'profile-a' })).rejects.toThrow(
+      'offline',
+    );
+
+    expect(m.listGuestApplicationsAsApi()).toEqual([]);
+    expect(m.listGuestResumeSummaries()).toEqual([]);
+    expect(m.listGuestApplications('profile-a')).toHaveLength(1);
+  });
+
+  it('gives the next guest a row of their own and migrates only that one into their account', async () => {
+    seedGuestDevice();
+    const m = await loadModules();
+    everythingFails();
+    await m.migrateGuestData({ canResumes: false, userId: 'profile-a' });
+
+    // The next visitor saves the same job A left behind.
+    const mine = m.createGuestApplicationByJobId('job-1', 'Backend Engineer', 'Acme');
+    expect(mine.id).not.toBe('local-app-1');
+    expect(m.listGuestApplicationsAsApi().map((app) => app.id)).toEqual([mine.id]);
+
+    for (const fn of Object.values(api)) fn.mockReset();
+    everythingSaves();
+    await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
+
+    expect(api.createApplication).toHaveBeenCalledOnce();
+    expect(m.listGuestApplications('profile-b')).toEqual([]);
+    expect(m.listGuestApplications('profile-a').map((app) => app.id)).toEqual(['local-app-1']);
+  });
+});

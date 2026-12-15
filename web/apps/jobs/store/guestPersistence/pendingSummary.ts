@@ -4,7 +4,7 @@ import { listGuestCoverLetters } from './coverLettersStore';
 import { listGuestAnswers } from './answersStore';
 import { loadLocalSavedSearches } from './savedSearchesLocal';
 import type { GuestPendingCounts } from './types';
-import { readStorageJson, writeStorageJson } from '@/store/persistence/storage';
+import { readStorageJson, removeStorageValue, writeStorageJson } from '@/store/persistence/storage';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 
 export function getPendingGuestCounts(): GuestPendingCounts {
@@ -65,4 +65,8 @@ export function dismissGuestSaveNotice(): void {
     STORAGE_KEYS.GUEST_SYNC_REMINDER_DISMISSED,
     pendingNoticeKey(getPendingGuestCounts()),
   );
+}
+
+export function clearGuestSaveNotice(): void {
+  removeStorageValue(STORAGE_KEYS.GUEST_SYNC_REMINDER_DISMISSED);
 }

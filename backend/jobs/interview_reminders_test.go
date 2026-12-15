@@ -247,3 +247,31 @@ func TestInterviewReminderNamesTheStartOnTheInterviewsOwnClock(t *testing.T) {
 		t.Fatalf("reminder email body = %+v", store.emailParams)
 	}
 }
+
+// Events do not record whether their mail was trusted, so a branded reminder
+// email never carries the scheduling link; Interviews shows it in-app.
+func TestInterviewReminderEmailNeverCarriesTheSchedulingLink(t *testing.T) {
+	link := "https://calendly.com/someone/30min"
+	start := time.Date(2026, 11, 19, 15, 0, 0, 0, time.UTC)
+	for _, needsAction := range []bool{true, false} {
+		store := &reminderWorkerStore{emailQueued: true}
+		h := &Handler{repo: store}
+		event := InterviewEvent{
+			ID: "11111111-1111-4111-8111-111111111111", ProfileID: "p", Title: "Final round",
+			Status: "action_required", ActionURL: link,
+		}
+		if !needsAction {
+			event.Status, event.StartsAt = "scheduled", &start
+		}
+		h.deliverInterviewReminder(context.Background(), event, "action_24h", needsAction)
+		if len(store.emailParams) != 1 {
+			t.Fatalf("needsAction=%v: queued emails = %d, want 1", needsAction, len(store.emailParams))
+		}
+		if body := store.emailParams[0].Body; strings.Contains(body, link) || strings.Contains(body, "Scheduling link:") {
+			t.Fatalf("needsAction=%v: reminder email carries the link: %q", needsAction, body)
+		}
+		if needsAction && !strings.Contains(store.emailParams[0].Body, "Open the scheduling link in Interviews.") {
+			t.Fatalf("reminder email does not point to Interviews: %q", store.emailParams[0].Body)
+		}
+	}
+}

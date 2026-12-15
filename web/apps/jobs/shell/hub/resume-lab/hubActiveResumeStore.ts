@@ -22,6 +22,10 @@ export function useHubActiveResume(): string | null {
   return store.use() ?? null;
 }
 
+export function getHubActiveResume(): string | null {
+  return store.get() ?? null;
+}
+
 export function setHubActiveResume(id: string | null): void {
   store.set(id);
 }

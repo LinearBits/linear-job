@@ -54,11 +54,14 @@ vi.mock('@jobs/shell/hub/shared/savedSearchesSync', () => ({
 vi.mock('@jobs/store/guestPersistence/applicationsStore', () => ({
   listGuestApplications: (...args: unknown[]) => mockListGuestApplications(...args),
   deleteGuestApplication: (...args: unknown[]) => mockDeleteGuestApplication(...args),
+  claimGuestApplications: vi.fn(),
   clearGuestApplications: vi.fn(),
 }));
 
 vi.mock('@jobs/store/guestPersistence/resumesStore', () => ({
   clearGuestResumes: vi.fn(),
+  claimGuestResumes: vi.fn(),
+  listGuestResumeIdsOnDevice: () => [],
   deleteGuestResume: (...args: unknown[]) => mockDeleteGuestResume(...args),
   getGuestResume: (...args: unknown[]) => mockGetGuestResume(...args),
   listGuestResumes: (...args: unknown[]) => mockListGuestResumes(...args),
@@ -71,12 +74,14 @@ vi.mock('@jobs/store/guestPersistence/resumeFiles', () => ({
 
 vi.mock('@jobs/store/guestPersistence/coverLettersStore', () => ({
   clearGuestCoverLetters: vi.fn(),
+  claimGuestCoverLetters: vi.fn(),
   deleteGuestCoverLetter: vi.fn(),
   listGuestCoverLetters: () => mockListGuestCoverLetters(),
 }));
 
 vi.mock('@jobs/store/guestPersistence/answersStore', () => ({
   clearGuestAnswers: vi.fn(),
+  claimGuestAnswers: vi.fn(),
   deleteGuestAnswer: vi.fn(),
   listGuestAnswers: () => mockListGuestAnswers(),
 }));
@@ -174,7 +179,7 @@ describe('migrateGuestData — application dedupe', () => {
       offset: 0,
     });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     // Only the genuinely-new job is created — no duplicate for j1.
     expect(mockCreateApplication).toHaveBeenCalledTimes(1);
@@ -202,7 +207,7 @@ describe('migrateGuestData — application dedupe', () => {
     mockCreateApplication.mockResolvedValueOnce({ ok: true, data: created, created: true });
     mockUpdateApplication.mockResolvedValueOnce({ ok: false, status: 409, error: 'changed' });
 
-    expect(await migrateGuestData({ canResumes: false })).toMatchObject({
+    expect(await migrateGuestData({ canResumes: false, userId: 'profile-a' })).toMatchObject({
       applications: 0,
       failedApplications: 1,
     });
@@ -212,7 +217,7 @@ describe('migrateGuestData — application dedupe', () => {
       expectedUpdatedAt: created.updatedAt,
     });
 
-    expect(await migrateGuestData({ canResumes: false })).toMatchObject({
+    expect(await migrateGuestData({ canResumes: false, userId: 'profile-a' })).toMatchObject({
       applications: 1,
       failedApplications: 0,
     });
@@ -233,7 +238,7 @@ describe('migrateGuestData — application dedupe', () => {
       offset: 0,
     });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockCreateApplication).toHaveBeenCalledTimes(2);
     expect(result.applications).toBe(2);
@@ -254,7 +259,7 @@ describe('migrateGuestData — application dedupe', () => {
       return { applications, total: 150, limit: 100, offset };
     });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockListApplications).toHaveBeenCalledWith({ limit: 100, offset: 0 });
     expect(mockListApplications).toHaveBeenCalledWith({ limit: 100, offset: 100 });
@@ -289,7 +294,7 @@ describe('migrateGuestData — retained resumes', () => {
       .mockResolvedValueOnce({ ok: false, error: 'resume_limit_reached' })
       .mockResolvedValueOnce({ ok: false, error: 'resume_limit_reached' });
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(result.resumes).toBe(2);
     expect(result.failedResumes).toBe(2);
@@ -308,7 +313,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockUploadResume.mockResolvedValue({ ok: true, resume: {} });
     mockDeleteGuestResumeFile.mockResolvedValue(false);
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(result.resumes).toBe(1);
     expect(result.failedResumes).toBe(1);
@@ -325,7 +330,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockGetGuestResumeFile.mockResolvedValue(null);
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     const uploadedFile = mockUploadResume.mock.calls[0]?.[0] as File;
     expect(uploadedFile.name).toBe('resume.txt');
@@ -349,7 +354,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
     mockUpdateResume.mockResolvedValue(null);
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(mockDeleteGuestResumeFile).not.toHaveBeenCalled();
     expect(mockDeleteGuestResume).not.toHaveBeenCalled();
@@ -370,7 +375,7 @@ describe('migrateGuestData — retained resumes', () => {
     );
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(mockDeleteGuestResumeFile).not.toHaveBeenCalled();
     expect(mockDeleteGuestResume).not.toHaveBeenCalled();
@@ -392,7 +397,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
     mockDeleteGuestResumeFile.mockResolvedValue(true);
 
-    const result = await migrateGuestData({ canResumes: true });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(mockDeleteGuestResumeFile).toHaveBeenCalledWith('g1');
     expect(mockDeleteGuestResume).not.toHaveBeenCalled();
@@ -407,8 +412,10 @@ describe('migrateGuestData — retained resumes', () => {
     mockUpdateResume.mockResolvedValueOnce(null).mockResolvedValue({ id: 'server-1' });
     mockListResumesResult.mockResolvedValue({ ok: true, data: [{ id: 'server-1' }] });
 
-    expect(await migrateGuestData({ canResumes: true })).toMatchObject({ failedResumes: 1 });
-    expect(await migrateGuestData({ canResumes: true })).toMatchObject({
+    expect(await migrateGuestData({ canResumes: true, userId: 'profile-a' })).toMatchObject({
+      failedResumes: 1,
+    });
+    expect(await migrateGuestData({ canResumes: true, userId: 'profile-a' })).toMatchObject({
       resumes: 1,
       failedResumes: 0,
       retainedResumes: 0,
@@ -429,8 +436,8 @@ describe('migrateGuestData — retained resumes', () => {
     mockUpdateResume.mockResolvedValueOnce(null).mockResolvedValue({ id: 'server-2' });
     mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
 
-    await migrateGuestData({ canResumes: true });
-    const result = await migrateGuestData({ canResumes: true });
+    await migrateGuestData({ canResumes: true, userId: 'profile-a' });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(mockUploadResume).toHaveBeenCalledTimes(2);
     expect(mockUpdateResume).toHaveBeenLastCalledWith('server-2', expect.anything());
@@ -440,7 +447,7 @@ describe('migrateGuestData — retained resumes', () => {
   it('reports resumes retained because the account cannot cloud-save them', async () => {
     mockListGuestResumes.mockReturnValue([guestResume('g1'), guestResume('g2')]);
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(result.failedResumes).toBe(0);
     expect(result.retainedResumes).toBe(2);
@@ -458,7 +465,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-resume-1' } });
     localStorage.setItem(STORAGE_KEYS.HUB_ACTIVE_RESUME, JSON.stringify(localId));
 
-    await migrateGuestData({ canResumes: true });
+    await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.HUB_ACTIVE_RESUME) ?? 'null')).toBe(
       'server-resume-1',
@@ -488,7 +495,7 @@ describe('migrateGuestData — retained resumes', () => {
       data: serverApp('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'),
     });
 
-    await migrateGuestData({ canResumes: true });
+    await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
     expect(mockUpdateApplication).toHaveBeenCalledWith('srv-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', {
       notes: 'keep me',
@@ -515,7 +522,7 @@ describe('migrateGuestData — local job ids', () => {
       offset: 0,
     });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockCreateApplication).not.toHaveBeenCalled();
     expect(mockDeleteGuestApplication).not.toHaveBeenCalled();
@@ -536,7 +543,7 @@ describe('migrateGuestData — local job ids', () => {
       data: { ...serverApp('ext'), status: 'applied' },
     });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockUpsertByUrl).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -580,7 +587,7 @@ describe('migrateGuestData — local job ids', () => {
         data: { ...serverApp('ext2'), status: 'applied', notes: 'Same note' },
       });
 
-    await migrateGuestData({ canResumes: false });
+    await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockUpdateApplication).toHaveBeenCalledWith('srv-ext1', {
       notes: 'Recruiter: Sam\n\nGuest note',
@@ -600,7 +607,7 @@ describe('migrateGuestData — local job ids', () => {
     mockListApplications.mockResolvedValue({ applications: [], total: 0, limit: 100, offset: 0 });
     mockUpsertByUrl.mockResolvedValue({ ok: false, error: 'offline' });
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(mockDeleteGuestApplication).not.toHaveBeenCalled();
     expect(result.failedApplications).toBe(1);
@@ -620,11 +627,15 @@ describe('migrateGuestData — local job ids', () => {
       .mockResolvedValueOnce({ ok: true, created: false, data: app });
     mockUpdateApplication.mockResolvedValueOnce({ ok: false, status: 0, error: 'offline' });
 
-    expect(await migrateGuestData({ canResumes: false })).toMatchObject({ failedApplications: 1 });
+    expect(await migrateGuestData({ canResumes: false, userId: 'profile-a' })).toMatchObject({
+      failedApplications: 1,
+    });
     expect(mockDeleteGuestApplication).not.toHaveBeenCalled();
     expect(mockUpdateApplication).toHaveBeenCalledTimes(1);
 
-    expect(await migrateGuestData({ canResumes: false })).toMatchObject({ failedApplications: 0 });
+    expect(await migrateGuestData({ canResumes: false, userId: 'profile-a' })).toMatchObject({
+      failedApplications: 0,
+    });
     expect(mockUpdateApplication).toHaveBeenCalledTimes(1);
     expect(mockDeleteGuestApplication).toHaveBeenCalledExactlyOnceWith('g1');
   });
@@ -654,7 +665,7 @@ describe('migrateGuestData — library text limits', () => {
     mockCreateAnswer.mockResolvedValue({ id: 'a1' });
     mockCreateCoverLetter.mockResolvedValue({ id: 'c1' });
 
-    await migrateGuestData({ canResumes: false });
+    await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     const sentAnswer = mockCreateAnswer.mock.calls[0]![0] as { answer: string; question: string };
     expect(Array.from(sentAnswer.answer)).toHaveLength(2000);
@@ -676,7 +687,7 @@ describe('migrateGuestData — library text limits', () => {
       .mockResolvedValueOnce({ id: 'c1' })
       .mockRejectedValueOnce(new Error('Create failed'));
 
-    const result = await migrateGuestData({ canResumes: false });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
 
     expect(result).toMatchObject({
       coverLetters: 1,

@@ -70,19 +70,24 @@ type ExtensionCaptureRecord struct {
 	MatchedBy     string          `json:"matchedBy"`
 }
 
-func (r *Repository) CreateExtensionDevice(ctx context.Context, profileID, name, tokenHash, tokenPrefix string, expiresAt time.Time) (ExtensionDevice, error) {
+// CreateExtensionDevice stores a token with explicit scopes: the column
+// default is the legacy full-access set (legacyExtensionScopes).
+func (r *Repository) CreateExtensionDevice(ctx context.Context, profileID, name, tokenHash, tokenPrefix string, scopes []string, expiresAt time.Time) (ExtensionDevice, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return ExtensionDevice{}, err
+	}
+	if len(scopes) == 0 {
+		return ExtensionDevice{}, errors.New("extension token scopes are required")
 	}
 	var out ExtensionDevice
 	var lastUsedAt *time.Time
 	err = r.db.Pool().QueryRow(ctx, `
 		insert into linear_job.jobtrace_extension_tokens
-			(profile_id, name, token_hash, token_prefix, expires_at)
-		values ($1, $2, $3, $4, $5)
+			(profile_id, name, token_hash, token_prefix, scopes, expires_at)
+		values ($1, $2, $3, $4, $5, $6)
 		returning id::text, name, token_prefix, scopes, last_used_at, expires_at, created_at
-	`, pid, name, tokenHash, tokenPrefix, expiresAt).Scan(
+	`, pid, name, tokenHash, tokenPrefix, scopes, expiresAt).Scan(
 		&out.ID, &out.Name, &out.TokenPrefix, &out.Scopes, &lastUsedAt, &out.ExpiresAt, &out.CreatedAt,
 	)
 	out.LastUsedAt = lastUsedAt
@@ -137,7 +142,7 @@ func (r *Repository) RevokeExtensionDevice(ctx context.Context, profileID, id st
 	return result.RowsAffected() > 0, nil
 }
 
-func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash string) (string, bool, error) {
+func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash string) (string, []string, bool, error) {
 	return authenticateExtensionToken(ctx, r.db.Pool(), tokenHash)
 }
 
@@ -146,11 +151,12 @@ func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash s
 // tokens: writing it on every call made parallel calls from one token queue on
 // that row's lock. A suspended account's token stops working with its
 // sessions: suspension does not revoke extension tokens.
-func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, tokenHash string) (string, bool, error) {
+func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, tokenHash string) (string, []string, bool, error) {
 	var profileID string
+	var scopes []string
 	err := queryer.QueryRow(ctx, `
 		with active as (
-			select t.id, t.profile_id
+			select t.id, t.profile_id, t.scopes
 			from linear_job.jobtrace_extension_tokens t
 			join public.profiles p on p.id = t.profile_id
 			where t.token_hash = $1 and t.revoked_at is null and t.expires_at > now()
@@ -162,15 +168,15 @@ func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer
 			where t.id = active.id
 			  and (t.last_used_at is null or t.last_used_at < now() - interval '5 minutes')
 		)
-		select profile_id::text from active
-	`, tokenHash).Scan(&profileID)
+		select profile_id::text, scopes from active
+	`, tokenHash).Scan(&profileID, &scopes)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", false, nil
+		return "", nil, false, nil
 	}
 	if err != nil {
-		return "", false, err
+		return "", nil, false, err
 	}
-	return profileID, true, nil
+	return profileID, scopes, true, nil
 }
 
 func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string, lookup ExtensionCaptureLookup) (*ExtensionCaptureRecord, error) {

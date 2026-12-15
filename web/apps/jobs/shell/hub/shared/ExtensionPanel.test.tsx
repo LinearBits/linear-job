@@ -82,6 +82,19 @@ describe('ExtensionPanel', () => {
     expect(screen.getByText('Work Firefox')).toBeTruthy();
   });
 
+  it('asks for the AI Apply scope when the panel sits in AI Apply setup', async () => {
+    mockCreate.mockResolvedValue({ token: 'ljx_once-only', device });
+    render(<ExtensionPanel aiApply />);
+
+    expect(await screen.findByText('No browsers connected yet.')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Browser name'), {
+      target: { value: 'Worker' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Create connection key' }));
+
+    await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('Worker', { aiApply: true }));
+  });
+
   it('never mints a connection key from an impersonated session', async () => {
     testingRender(
       <AuthContext.Provider value={{ impersonating: true } as AuthApi}>

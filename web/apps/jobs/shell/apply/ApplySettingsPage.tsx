@@ -26,7 +26,7 @@ export function ApplySettingsPage({ section }: { section?: 'preferences' | 'exte
       ) : null}
       {section !== 'preferences' ? (
         <div id={APPLY_CARDS.extension.id} className="min-w-0 scroll-mt-3">
-          <ExtensionPanel />
+          <ExtensionPanel aiApply />
         </div>
       ) : null}
     </div>

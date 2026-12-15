@@ -5,6 +5,7 @@ import (
 	netmail "net/mail"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/netguard"
@@ -114,19 +115,34 @@ func emailSenderDomain(from string) string {
 		addr = parsed.Address
 	}
 	_, domain, ok := strings.Cut(strings.TrimSpace(addr), "@")
-	if !ok {
+	if !ok || strings.ContainsAny(domain, " \t<>\"'(),;:[]\\@") {
 		return ""
 	}
 	return registrableDomain(domain)
 }
 
-func allowedVerificationDomains(run *AIApplyRun) map[string]bool {
+// consumerMailDomains are mailbox providers anyone can send from. A job
+// clipped from webmail must not put them on a verification allowlist.
+var consumerMailDomains = map[string]bool{
+	"gmail.com": true, "googlemail.com": true, "yahoo.com": true, "outlook.com": true,
+	"hotmail.com": true, "live.com": true, "msn.com": true, "icloud.com": true,
+	"me.com": true, "aol.com": true, "proton.me": true, "protonmail.com": true,
+	"gmx.com": true, "gmx.de": true, "mail.com": true, "yandex.com": true, "yandex.ru": true,
+}
+
+// verificationSite is one site the candidate applies through: an AI Apply
+// run, or an application's page and apply link.
+type verificationSite struct {
+	applyURL, siteKey, atsProvider string
+}
+
+// verificationDomains is the registrable domains mail about sites may come
+// from: each site's host, its SiteKey target and its ATS provider's mail
+// domains.
+func verificationDomains(sites ...verificationSite) map[string]bool {
 	allowed := map[string]bool{}
-	if run == nil {
-		return allowed
-	}
 	addHost := func(host string) {
-		if d := registrableDomain(host); d != "" {
+		if d := registrableDomain(host); d != "" && !consumerMailDomains[d] {
 			allowed[d] = true
 		}
 	}
@@ -135,44 +151,83 @@ func allowedVerificationDomains(run *AIApplyRun) map[string]bool {
 			allowed[d] = true
 		}
 	}
-	if u, err := url.Parse(strings.TrimSpace(run.ApplyURL)); err == nil && u.Hostname() != "" {
-		addHost(u.Hostname())
-	}
-	if run.SiteKey != "" {
-		provider, target, hasColon := strings.Cut(strings.TrimSpace(run.SiteKey), ":")
-		if hasColon {
-			addProvider(provider)
-			if strings.Contains(target, ".") {
-				addHost(target)
+	for _, site := range sites {
+		if u, err := url.Parse(strings.TrimSpace(site.applyURL)); err == nil && u.Hostname() != "" {
+			addHost(u.Hostname())
+		}
+		if site.siteKey != "" {
+			provider, target, hasColon := strings.Cut(strings.TrimSpace(site.siteKey), ":")
+			if hasColon {
+				addProvider(provider)
+				if strings.Contains(target, ".") {
+					addHost(target)
+				}
+			} else if strings.Contains(provider, ".") {
+				addHost(provider)
 			}
-		} else if strings.Contains(provider, ".") {
-			addHost(provider)
+		}
+		addProvider(site.atsProvider)
+	}
+	return allowed
+}
+
+// verifiedVerificationSender is the sender's registrable domain, and whether
+// it is on allowed.
+func verifiedVerificationSender(from string, allowed map[string]bool) (string, bool) {
+	domain := emailSenderDomain(from)
+	return domain, domain != "" && allowed[domain]
+}
+
+// verificationLinkDomain is an https link's registrable domain, or "".
+func verificationLinkDomain(candidate string) string {
+	u, err := url.Parse(candidate)
+	if err != nil || !strings.EqualFold(u.Scheme, "https") {
+		return ""
+	}
+	return registrableDomain(u.Hostname())
+}
+
+func sameATSMailDomains(a, b string) bool {
+	for _, domains := range atsVerificationDomains {
+		if slices.Contains(domains, a) && slices.Contains(domains, b) {
+			return true
 		}
 	}
-	addProvider(run.ATSProvider)
-	return allowed
+	return false
 }
 
 // extractVerificationForRun correlates a verification email against run's
 // ApplyURL / SiteKey / ATSProvider so unrelated or attacker-sent emails cannot
 // hijack verification codes or links for an active AI Apply run.
 func extractVerificationForRun(m inboundApplyMail, run *AIApplyRun) (code, link string) {
-	allowed := allowedVerificationDomains(run)
-	if len(allowed) == 0 {
+	if run == nil {
 		return "", ""
 	}
-	senderDomain := emailSenderDomain(m.From)
-	if senderDomain == "" || !allowed[senderDomain] {
+	allowed := verificationDomains(verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})
+	if _, ok := verifiedVerificationSender(m.From, allowed); !ok {
 		return "", ""
 	}
 	return extractVerificationFiltered(m, func(candidate string) bool {
-		u, err := url.Parse(candidate)
-		if err != nil {
-			return false
-		}
-		d := registrableDomain(u.Hostname())
+		d := verificationLinkDomain(candidate)
 		return d != "" && allowed[d]
 	})
+}
+
+// extractInboxVerification reads a verification mail for the companion's
+// inbox summary. A sender on allowed is verified, and its link must be https
+// on the sender's registrable domain or on an allowed domain of the sender's
+// own ATS. Any other sender yields its code only.
+func extractInboxVerification(m inboundApplyMail, allowed map[string]bool) (code, link string, senderVerified bool) {
+	sender, verified := verifiedVerificationSender(m.From, allowed)
+	if !verified {
+		code, _ = extractVerificationFiltered(m, func(string) bool { return false })
+		return code, "", false
+	}
+	code, link = extractVerificationFiltered(m, func(candidate string) bool {
+		d := verificationLinkDomain(candidate)
+		return d != "" && (d == sender || (allowed[d] && sameATSMailDomains(sender, d)))
+	})
+	return code, link, true
 }
 
 // pickOptionMatch enforces whole-word prefix boundaries and rejects ambiguous

@@ -39,7 +39,11 @@ const STORE_ICONS: Record<ExtensionStoreLabel, React.ReactNode> = {
   Safari: <Globe2 className="h-4 w-4" aria-hidden />,
 };
 
-export function ExtensionPanel() {
+/**
+ * `aiApply` (AI Apply › Setup) gives the keys it makes AI Apply's runner scope,
+ * for this Chrome and for a self-hosted AI Apply worker alike.
+ */
+export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   const signedIn = useSignedIn();
   // A connection key is the member's credential (the runner signs in to employer
   // sites with it): an impersonating admin never mints one.
@@ -81,6 +85,9 @@ export function ExtensionPanel() {
     }
   }, []);
 
+  const mint = (name: string) =>
+    aiApply ? createExtensionDevice(name, { aiApply: true }) : createExtensionDevice(name);
+
   const load = async () => {
     if (!signedIn) {
       setDevices([]);
@@ -112,7 +119,7 @@ export function ExtensionPanel() {
     setCreating(true);
     setError(null);
     try {
-      const result = await createExtensionDevice(name);
+      const result = await mint(name);
       setDevices((current) => [
         result.device,
         ...current.filter((item) => item.id !== result.device.id),
@@ -156,7 +163,7 @@ export function ExtensionPanel() {
       deviceName.trim() && deviceName.trim() !== 'My browser' ? deviceName.trim() : 'This Chrome';
     let created: { id: string; token: string } | null = null;
     try {
-      const result = await createExtensionDevice(label);
+      const result = await mint(label);
       created = { id: result.device.id, token: result.token };
       setDevices((current) => [
         result.device,

@@ -13,6 +13,7 @@ import { nowIso } from '@jobs/lib/format';
 import { isValidApplication } from './validators';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
+import { stampOwner, visibleToViewer } from './guestOwner';
 
 type ApplicationsData = LocalApplication[];
 
@@ -28,8 +29,14 @@ function save(items: ApplicationsData): void {
 
 const store = createSyncStore<ApplicationsData>(STORAGE_KEYS.GUEST_APPLICATIONS, load, save);
 
-export function listGuestApplications(): LocalApplication[] {
-  return store.get();
+/** Signed out (no viewer): unstamped rows only. An account also sees the rows stamped for it. */
+export function listGuestApplications(viewer?: string | null): LocalApplication[] {
+  return visibleToViewer(store.get(), viewer);
+}
+
+/** Marks the rows in `ids` (all unstamped rows when omitted) as `userId`'s leftovers. */
+export function claimGuestApplications(userId: string, ids?: ReadonlySet<string>): void {
+  store.update((prev) => stampOwner(prev, userId, ids));
 }
 
 export function guestApplicationToApi(app: LocalApplication): Application {
@@ -60,7 +67,7 @@ export function createGuestApplication(
   job: JobSummary,
   status: ApplicationStatus = 'saved',
 ): LocalApplication {
-  const existing = store.get().find((a) => a.jobId === job.id);
+  const existing = listGuestApplications().find((a) => a.jobId === job.id);
   if (existing) {
     return isStagePromotion(existing.status, status)
       ? (updateGuestApplication(existing.id, { status }) ?? existing)
@@ -125,7 +132,7 @@ export function createGuestApplicationByJobId(
   status: ApplicationStatus = 'saved',
   appliedAt?: string,
 ): LocalApplication {
-  const existing = store.get().find((a) => a.jobId === jobId);
+  const existing = listGuestApplications().find((a) => a.jobId === jobId);
   if (existing) {
     return isStagePromotion(existing.status, status)
       ? promoteGuestApplication(existing, status, appliedAt)
@@ -165,7 +172,7 @@ export function createGuestApplicationFromUrl(input: {
   appliedAt?: string;
 }): LocalApplication {
   const status = input.status ?? 'saved';
-  const existing = store.get().find((a) => a.sourceUrl === input.url);
+  const existing = listGuestApplications().find((a) => a.sourceUrl === input.url);
   if (existing) {
     return existing.status === 'saved' && status === 'applied'
       ? promoteGuestApplication(existing, status, input.appliedAt)

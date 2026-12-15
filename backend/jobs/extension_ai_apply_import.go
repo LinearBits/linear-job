@@ -114,6 +114,8 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		Post            json.RawMessage `json:"post"`
 		ResumeID        string          `json:"resumeId"`
 		ResumeVariantID string          `json:"resumeVariantId"`
+		// ConfirmNotSubmitted overrides the possible-previous-submit refusal.
+		ConfirmNotSubmitted bool `json:"confirmNotSubmitted"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
@@ -239,7 +241,8 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	_ = aiStore.ReleaseExpiredAIApplyRuns(ctx, p.ID)
 	grant := aiApplyGrantCache{}
-	run, runCreated, skip, err := h.queueAIApplyForApplication(ctx, aiStore, p, app.ID, "manual", &grant)
+	run, runCreated, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, aiStore, p, app.ID, "manual", &grant,
+		aiApplyQueueOptions{ConfirmNotSubmitted: body.ConfirmNotSubmitted})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not queue AI Apply")
 		return

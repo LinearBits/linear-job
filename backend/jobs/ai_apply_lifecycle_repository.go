@@ -87,6 +87,12 @@ where profile_id = $1 and id = $2 and status = 'running' and runner_id = $6
 	return r.GetAIApplyRun(ctx, profileID, id)
 }
 
+// aiApplyEndsAfterSubmitSQL: a failure or cancel ($3) of a run that may have
+// submitted waits for the candidate as needs_user/uncertain-submit. A run the
+// candidate already holds as needs_user can still be canceled; its steps keep
+// refusing a fresh queue (aiApplyApplicationPossibleSubmitSQL).
+const aiApplyEndsAfterSubmitSQL = `$3 in ('failed', 'canceled') and r.status <> 'needs_user' and ` + aiApplyPossibleSubmitSQL
+
 // FinishAIApplyRun moves a run whose status is one of from to a final (or
 // needs_user) status; a non-empty runnerID also requires a live running lease.
 // A nil result means the run was not in an allowed state.
@@ -101,15 +107,13 @@ func (r *Repository) FinishAIApplyRun(ctx context.Context, profileID, id, status
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
 update linear_job.jobtrace_ai_apply_runs r
-set status = case when $3 = 'failed' and $4 = 'interrupted' and `+aiApplyPossibleSubmitSQL+`
-      then 'needs_user' else $3 end,
-    reason = case when $3 = 'failed' and $4 = 'interrupted' and `+aiApplyPossibleSubmitSQL+`
-      then 'uncertain-submit' else $4 end,
+set status = case when `+aiApplyEndsAfterSubmitSQL+` then 'needs_user' else $3 end,
+    reason = case when `+aiApplyEndsAfterSubmitSQL+` then 'uncertain-submit' else $4 end,
     confirmation = case when $5 <> '' then $5 else r.confirmation end,
     credit_charged = r.credit_charged or $6,
     lease_expires_at = null,
     finished_at = case
-      when $3 = 'failed' and $4 = 'interrupted' and `+aiApplyPossibleSubmitSQL+` then r.finished_at
+      when `+aiApplyEndsAfterSubmitSQL+` then r.finished_at
       when $3 in ('submitted', 'failed', 'canceled') then now()
       else r.finished_at end,
     updated_at = now()
@@ -249,6 +253,8 @@ var aiApplySentApplicationStatuses = map[string]bool{
 // transaction, so cancellation cannot win between the run and application.
 // A saved application becomes applied by AI; one already recorded as sent
 // keeps its stage and method, and the run simply finishes as submitted.
+// When the run may have pressed Submit and this claims the saved
+// application, it spends the run's credit as SubmitRunnerAIApplyRun does.
 func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id string) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
@@ -264,12 +270,13 @@ func (r *Repository) CompleteAIApplyRun(ctx context.Context, profileID, id strin
 	}
 	defer tx.Rollback(ctx)
 	var applicationID string
+	var possibleSubmit bool
 	err = tx.QueryRow(ctx, `
-select r.application_id::text from linear_job.jobtrace_ai_apply_runs r
+select r.application_id::text, `+aiApplyPossibleSubmitSQL+` from linear_job.jobtrace_ai_apply_runs r
 where r.id = $1 and r.profile_id = $2
   and (r.status = 'needs_user' or (r.status in ('failed', 'canceled')
     and (r.reason = 'uncertain-submit' or `+aiApplyPossibleSubmitSQL+`)))
-for update`, rid, pid).Scan(&applicationID)
+for update`, rid, pid).Scan(&applicationID, &possibleSubmit)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -287,6 +294,7 @@ for update`, applicationID, pid).Scan(&applicationStatus)
 	if err != nil {
 		return nil, err
 	}
+	charged := false
 	switch {
 	case applicationStatus == "saved":
 		if _, err := tx.Exec(ctx, `
@@ -295,6 +303,11 @@ set status = 'applied', apply_method = 'ai',
     applied_at = coalesce(applied_at, now()), updated_at = now()
 where id = $1::uuid and profile_id = $2`, applicationID, pid); err != nil {
 			return nil, err
+		}
+		if possibleSubmit {
+			if charged, err = chargeAIApplyCreditTx(ctx, tx, pid, rid); err != nil {
+				return nil, err
+			}
 		}
 	case aiApplySentApplicationStatuses[applicationStatus]:
 		// Already recorded as sent: finishing the run must not rewrite its stage.
@@ -312,9 +325,9 @@ where profile_id = $1 and application_id = $2::uuid and id <> $3
 	}
 	tag, err := tx.Exec(ctx, `
 update linear_job.jobtrace_ai_apply_runs
-set status = 'submitted', reason = 'finished by you',
+set status = 'submitted', reason = 'finished by you', credit_charged = credit_charged or $3,
     lease_expires_at = null, finished_at = now(), updated_at = now()
-where id = $1 and profile_id = $2`, rid, pid)
+where id = $1 and profile_id = $2`, rid, pid, charged)
 	if err != nil {
 		return nil, err
 	}
@@ -402,6 +415,19 @@ where id=$1::uuid and profile_id=$2 for no key update`, applicationID, pid).Scan
 	if applicationStatus != "saved" {
 		return nil, nil
 	}
+	appID, err := database.ParseUUID(applicationID)
+	if err != nil {
+		return nil, err
+	}
+	var otherPossibleSubmit bool
+	if err := tx.QueryRow(ctx, `select exists(select 1 from linear_job.jobtrace_ai_apply_runs r
+where r.profile_id = $1 and r.application_id = $2 and r.id <> $3 and `+aiApplyPossibleSubmitSQL+`)`,
+		pid, appID, rid).Scan(&otherPossibleSubmit); err != nil {
+		return nil, err
+	}
+	if otherPossibleSubmit && !confirmedNotSubmitted {
+		return nil, errAIApplyPossibleSubmit
+	}
 	if status != aiRunNeedsUser {
 		if _, err := tx.Exec(ctx, `insert into linear_job.jobtrace_apply_credits (profile_id, balance)
 values ($1, 0) on conflict (profile_id) do nothing`, pid); err != nil {
@@ -441,6 +467,11 @@ where r.profile_id = $1 and r.id = $2 and r.channel = 'browser'
 	}
 	if tag.RowsAffected() == 0 {
 		return nil, nil
+	}
+	if otherPossibleSubmit {
+		if _, err := tx.Exec(ctx, confirmNotSubmittedSQL, pid, appID, aiApplyMaxSteps); err != nil {
+			return nil, err
+		}
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err

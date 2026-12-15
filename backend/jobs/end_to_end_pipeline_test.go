@@ -192,11 +192,11 @@ func (s *e2ePipelineStore) SetApplicationRole(_ context.Context, _, _, _ string)
 	return nil
 }
 
-func (s *e2ePipelineStore) AuthenticateExtensionToken(_ context.Context, tokenHash string) (string, bool, error) {
+func (s *e2ePipelineStore) AuthenticateExtensionToken(_ context.Context, tokenHash string) (string, []string, bool, error) {
 	if tokenHash == s.authTokenHash {
-		return s.profileID, true, nil
+		return s.profileID, legacyExtensionScopes, true, nil
 	}
-	return "", false, nil
+	return "", nil, false, nil
 }
 func (s *e2ePipelineStore) FindExtensionCapture(_ context.Context, _ string, lookup ExtensionCaptureLookup) (*ExtensionCaptureRecord, error) {
 	if rec, ok := s.captures[lookup.CanonicalURL]; ok {

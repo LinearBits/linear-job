@@ -64,6 +64,8 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		ResumeID        string   `json:"resumeId"`
 		ResumeVariantID string   `json:"resumeVariantId"`
 		ForceReapply    bool     `json:"forceReapply"`
+		// ConfirmNotSubmitted overrides the possible-previous-submit refusal.
+		ConfirmNotSubmitted bool `json:"confirmNotSubmitted"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -134,15 +136,15 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	for _, appID := range targets {
-		var selectResume func(*Application)
+		opts := aiApplyQueueOptions{ForceReapply: body.ForceReapply, ConfirmNotSubmitted: body.ConfirmNotSubmitted}
 		if body.ResumeID != "" || body.ResumeVariantID != "" {
-			selectResume = func(app *Application) {
+			opts.SelectResume = func(app *Application) {
 				h.applyResumeSelection(ctx, p.ID, appID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
 					ID: app.JobID, Title: app.JobTitle, CompanyName: app.JobCompany,
 				})
 			}
 		}
-		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, body.ForceReapply, selectResume)
+		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, opts)
 		if err != nil {
 			slog.Warn("jobs: AI Apply queue failed", "profile", p.ID, "application", appID, "error", err)
 			skipped = append(skipped, aiApplySkip{ID: appID, Reason: "could not queue"})
@@ -188,13 +190,20 @@ func ensureAIApplyEnabledOrErr(w http.ResponseWriter, ctx context.Context, store
 // are sent now from the apply inbox; everything else is queued for the
 // browser runner. A non-nil skip explains why nothing was queued.
 func (h *Handler) queueAIApplyForApplication(ctx context.Context, store aiApplyStore, p *jobcontract.Profile, appID, origin string, grant *aiApplyGrantCache) (AIApplyRun, bool, *aiApplySkip, error) {
-	return h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, grant, false, nil)
+	return h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, grant, aiApplyQueueOptions{})
 }
 
-// queueAIApplyForApplicationWithOptions routes one application. selectResume,
-// when set, applies the requested résumé once every check has passed, so a
-// refused or skipped application keeps the résumé it had.
-func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, store aiApplyStore, p *jobcontract.Profile, appID, origin string, grant *aiApplyGrantCache, forceReapply bool, selectResume func(*Application)) (AIApplyRun, bool, *aiApplySkip, error) {
+type aiApplyQueueOptions struct {
+	ForceReapply bool
+	// ConfirmNotSubmitted queues even when an earlier run may have submitted.
+	ConfirmNotSubmitted bool
+	// SelectResume, when set, applies the requested résumé once every check
+	// has passed, so a refused or skipped application keeps the résumé it had.
+	SelectResume func(*Application)
+}
+
+// queueAIApplyForApplicationWithOptions routes one application.
+func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, store aiApplyStore, p *jobcontract.Profile, appID, origin string, grant *aiApplyGrantCache, opts aiApplyQueueOptions) (AIApplyRun, bool, *aiApplySkip, error) {
 	app, err := h.repo.GetApplication(ctx, appID, p.ID)
 	if err != nil {
 		return AIApplyRun{}, false, nil, err
@@ -220,11 +229,18 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	if existing != nil {
 		return *existing, false, nil, nil
 	}
+	if !opts.ConfirmNotSubmitted {
+		if possible, err := aiApplyPossiblySubmitted(ctx, store, p.ID, appID); err != nil {
+			return AIApplyRun{}, false, nil, err
+		} else if possible {
+			return skip(aiApplySkipPossibleSubmit)
+		}
+	}
 	settings, err := store.GetAIApplySettings(ctx, p.ID)
 	if err != nil {
 		return AIApplyRun{}, false, nil, err
 	}
-	if !forceReapply {
+	if !opts.ForceReapply {
 		conflict, err := h.checkApplicationReapplyConflict(ctx, p.ID, app, settings.ReapplyCooldownDays)
 		if err != nil {
 			return AIApplyRun{}, false, nil, err
@@ -273,8 +289,8 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		}
 		return skip(noApplicationCreditsMessage)
 	}
-	if selectResume != nil {
-		selectResume(app)
+	if opts.SelectResume != nil {
+		opts.SelectResume(app)
 		if refreshed, rerr := h.repo.GetApplication(ctx, appID, p.ID); rerr == nil && refreshed != nil {
 			app = refreshed
 		}
@@ -302,6 +318,9 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	if applyURL == "" {
 		applyURL = firstNonBlank(app.SourceURL, app.CanonicalURL)
 	}
+	if applyURL, err = employerApplyURL(ctx, store, p.ID, app, applyURL); err != nil {
+		return AIApplyRun{}, false, nil, err
+	}
 
 	// Email-apply jobs never need a browser.
 	if employer := h.employerApplyEmail(ctx, app, applyURL); employer != "" {
@@ -314,7 +333,7 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 			return AIApplyRun{}, false, nil, err
 		}
 		if hold != nil {
-			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, *hold, initialGrant, queueMax)
+			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, *hold, initialGrant, queueMax, opts.ConfirmNotSubmitted)
 		}
 		sent, _, sendErr := h.applyApplicationByEmail(ctx, p, appID)
 		if !emailSendMayHaveLeft(sendErr) {
@@ -366,12 +385,18 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	if safe == "" {
 		return skip("no apply link for this job")
 	}
+	if aiApplyJobBoardURL(safe) {
+		return skip(aiApplySkipJobBoard)
+	}
 	provider := detectApplyATS(safe, source)
 	run, created, err := store.ReserveAIApplyRun(ctx, AIApplyRunInput{
 		ProfileID: p.ID, ApplicationID: appID, JobID: app.JobID, Origin: origin, Channel: "browser",
 		Status: aiRunQueued, ApplyURL: safe, ATSProvider: provider, SiteKey: aiApplySiteKey(safe, provider),
+		ConfirmNotSubmitted: opts.ConfirmNotSubmitted,
 	}, initialGrant, queueMax)
 	switch {
+	case errors.Is(err, errAIApplyPossibleSubmit):
+		return skip(aiApplySkipPossibleSubmit)
 	case errors.Is(err, errAIApplyQueueFull):
 		return skip(aiApplyQueueFullMessage)
 	case errors.Is(err, errAIApplyQueueCapacity):
@@ -493,6 +518,10 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	updated, err := store.RequeueAIApplyRun(r.Context(), p.ID, run.ID, body.ConfirmNotSubmitted)
+	if errors.Is(err, errAIApplyPossibleSubmit) {
+		httputil.WriteErr(w, http.StatusConflict, "check the employer site and confirmation email before retrying")
+		return
+	}
 	if errors.Is(err, errAIApplyQueueCapacity) {
 		httputil.WriteErr(w, http.StatusConflict, noApplicationCreditsMessage)
 		return
@@ -513,7 +542,8 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleCompleteAIApplyRun records that the candidate confirmed submission
-// after a handoff or a lost post-submit result. No credit is spent.
+// after a handoff or a lost post-submit result. A run that reached Submit
+// spends its credit (CompleteAIApplyRun); a pure handoff spends none.
 func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Request) {
 	p, store, run, ok := h.aiApplyRunFromPath(w, r)
 	if !ok {
@@ -522,6 +552,11 @@ func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Reques
 	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return
+	}
+	if aiApplyStepsHavePossibleSubmit(run.Steps) {
+		if err := h.ensureMonthlyCredits(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {
+			slog.Warn("jobs: AI Apply monthly grant failed before completion", "profile", p.ID, "run", run.ID, "error", err)
+		}
 	}
 	updated, err := store.CompleteAIApplyRun(r.Context(), p.ID, run.ID)
 	if err != nil {

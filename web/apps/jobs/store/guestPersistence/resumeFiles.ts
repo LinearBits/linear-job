@@ -1,4 +1,5 @@
-const DB_NAME = 'linear-pad-guest-resumes';
+export const GUEST_RESUME_FILES_DB = 'linear-pad-guest-resumes';
+const DB_NAME = GUEST_RESUME_FILES_DB;
 const STORE_NAME = 'files';
 const DB_VERSION = 1;
 
@@ -71,4 +72,25 @@ export async function deleteGuestResumeFile(resumeId: string): Promise<boolean> 
   } catch {
     return false;
   }
+}
+
+/**
+ * Deletes the whole guest résumé file database. False when it failed, or when
+ * another open tab holds it (the browser finishes once that tab lets go).
+ */
+export function deleteGuestResumeDatabase(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve(true);
+      return;
+    }
+    try {
+      const req = indexedDB.deleteDatabase(DB_NAME);
+      req.onsuccess = () => resolve(true);
+      req.onerror = () => resolve(false);
+      req.onblocked = () => resolve(false);
+    } catch {
+      resolve(false);
+    }
+  });
 }

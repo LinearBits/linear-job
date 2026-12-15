@@ -61,6 +61,30 @@ describe('extensionApi', () => {
     expect(init.body).toBe(JSON.stringify({ name: 'Work browser' }));
   });
 
+  it('asks for the AI Apply scope only when the key is for AI Apply', async () => {
+    mockFetch.mockResolvedValue(
+      jsonResponse({
+        token: 'ljx_once-only',
+        device: {
+          id: 'device-1',
+          name: 'Work browser',
+          lastUsedAt: null,
+          expiresAt: '2027-01-21T00:00:00Z',
+          createdAt: '2026-07-21T00:00:00Z',
+        },
+      }),
+    );
+
+    await createExtensionDevice('Work browser', { aiApply: true });
+    await createExtensionDevice('Work browser', { aiApply: false });
+
+    const bodies = mockFetch.mock.calls.map(([, init]) => (init as RequestInit).body);
+    expect(bodies).toEqual([
+      JSON.stringify({ name: 'Work browser', aiApply: true }),
+      JSON.stringify({ name: 'Work browser' }),
+    ]);
+  });
+
   it('rejects a malformed device-list response instead of presenting it as empty', async () => {
     mockFetch.mockResolvedValue(jsonResponse({ devices: null }));
 

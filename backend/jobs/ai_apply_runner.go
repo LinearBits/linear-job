@@ -14,6 +14,7 @@ import (
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/telemetry"
 )
 
 // The browser runner's half of AI Apply, under /api/extension/v1/ai-apply and
@@ -314,6 +315,10 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			h.releaseRunStart(ctx, profileID, run)
 			continue
 		}
+		if aiApplyJobBoardURL(run.ApplyURL) {
+			h.closeJobBoardRun(ctx, store, profileID, run, body.RunnerID)
+			continue
+		}
 		reason, availabilityErr := h.applicationEligibilityReason(ctx, app.JobID, profileID)
 		if availabilityErr != nil || reason != "" {
 			if availabilityErr != nil {
@@ -393,6 +398,16 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 		return runnerPacket{}, err
 	}
 	packet.Account = account
+	if account.Password != "" {
+		source := "site-account"
+		switch {
+		case account.FallbackPassword != "":
+			source = "shared"
+		case account.PasswordRef != "":
+			source = "generated"
+		}
+		telemetry.Event(ctx, "ai_apply.password.handout", "profileId", p.ID, "runId", run.ID, "siteKey", run.SiteKey, "source", source)
+	}
 	return packet, nil
 }
 

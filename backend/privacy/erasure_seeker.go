@@ -7,7 +7,32 @@ import "github.com/LinearBits/linear-bits/shared/jobcontract"
 var seekerErasureRules = []jobcontract.ErasureRule{
 	// The applicant vault. jobtrace_applicant_profile carries special-category
 	// data (gender, veteran_status, disability_status) and resumes carries the
-	// CV itself as bytes plus its extracted text.
+	// CV itself as bytes plus its extracted text. The scrub also switches the
+	// apply inbox off and releases its address; with the alias registry
+	// deleted below, none of the account's addresses receives mail.
+	{
+		Table: "linear_job.jobtrace_applicant_profile", Column: "profile_id", Action: jobcontract.ErasureScrub, Optional: true,
+		SQL: `update linear_job.jobtrace_applicant_profile
+   set full_name = '', email = '', phone = '', location = '', address = '',
+       linkedin_url = '', github_url = '', portfolio_url = '',
+       gender = '', veteran_status = '', disability_status = '',
+       employment_status = '', start_mode = '', start_date = null, date_of_birth = null,
+       address_line2 = '', city = '', region = '', postal_code = '', country = '',
+       nationality = '', race_ethnicity = '', sexual_orientation = '', transgender = '',
+       authorized_countries = '{}', security_clearance = '', drivers_license = null,
+       work_authorized = null, needs_sponsorship = null, willing_to_relocate = null,
+       salary_expectation = '', comp_currency = 'USD',
+       current_salary = null, expected_bonus = null, wants_equity = null,
+       gpa = null, gpa_scale = null, extra = '{}'::jsonb,
+       apply_inbox_enabled = false, apply_inbox_local_part = null, apply_inbox_address = null,
+       updated_at = now()
+ where profile_id = $1`,
+		Reason: "The applicant vault, carrying special-category data (gender, veteran " +
+			"and disability status, race or ethnicity, sexual orientation, transgender " +
+			"identity, nationality), date of birth, pay and work authorization, the résumé " +
+			"enrichment in extra (names, employers, schools) and the apply-inbox address. " +
+			"Every identifying column is cleared in place and the inbox is disabled.",
+	},
 	{Table: "linear_job.jobtrace_applicant_photos", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "linear_job.jobtrace_search_roles", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "linear_job.jobtrace_usage_events", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},

@@ -41,6 +41,7 @@ import {
   formatDispatchToast,
   isAIApplyUpgradeError,
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
+import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   companionCanOpenJob,
@@ -325,7 +326,7 @@ export function ApplicationDetail({
       if (!run) {
         push(
           skip
-            ? `AI Apply skipped this role: ${skip.reason}.`
+            ? `AI Apply skipped this role: ${queueSkipReason(skip.reason)}.`
             : 'AI Apply could not queue this role.',
           'bad',
         );

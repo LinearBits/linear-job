@@ -30,7 +30,6 @@ var oversizeFileRatchet = map[string]int{
 	"jobs/ai_apply_features.go":                  623,
 	"jobs/ai_apply_logic.go":                     704,
 	"jobs/ai_apply_pacing_repository.go":         639,
-	"jobs/ai_apply_runs_repository.go":           610,
 	"jobs/applicant_profile.go":                  625,
 	"jobs/autopilot.go":                          736,
 	"jobs/email_apply_delivery_repository.go":    684,

@@ -183,6 +183,20 @@ describe('useCompanionBridge', () => {
     unmount();
   });
 
+  it("reads AI Apply's pause reason, keeps it when absent and clears it when emptied", () => {
+    vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+
+    expect(result.current.state.aiApplyPauseReason).toBeNull();
+    fromExtension({ data: { connected: true, aiApply: { enabled: false, pauseReason: 'scope' } } });
+    expect(result.current.state.aiApplyPauseReason).toBe('scope');
+    fromExtension({ data: { connected: true, aiApply: { enabled: false } } });
+    expect(result.current.state.aiApplyPauseReason).toBe('scope');
+    fromExtension({ data: { connected: true, aiApply: { enabled: true, pauseReason: '' } } });
+    expect(result.current.state.aiApplyPauseReason).toBeNull();
+    unmount();
+  });
+
   it('reports no capabilities for an older extension', () => {
     vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const { result, unmount } = renderHook(() => useCompanionBridge());

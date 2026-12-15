@@ -11,13 +11,13 @@ import {
  */
 const jobsGuestMigrator: GuestProductMigrator = {
   id: 'jobs',
-  async migrate({ can }) {
+  async migrate({ can, userId }) {
     const [{ buildMigrationMessage, migrateGuestData }, { dispatchGuestDataMigrated }] =
       await Promise.all([
         import('./migrateGuestData'),
         import('@jobs/store/guestPersistence/events'),
       ]);
-    const result = await migrateGuestData({ canResumes: can('resumes') });
+    const result = await migrateGuestData({ canResumes: can('resumes'), userId });
     dispatchGuestDataMigrated(result);
     return {
       message: buildMigrationMessage(result),

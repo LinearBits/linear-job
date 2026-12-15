@@ -45,6 +45,7 @@ func TestApplicationResumeSelectionErrorAcrossClients(t *testing.T) {
 		req := httptest.NewRequest("PATCH", "/applications/"+testAppID, strings.NewReader(`{"resumeId":null}`))
 		req.SetPathValue("id", testAppID)
 		req.Header.Set("Authorization", "Bearer ljx_mutation-test")
+		req.Pattern = "PATCH /api/extension/v1/applications/{id}"
 		rec := httptest.NewRecorder()
 		if extension {
 			h.handleExtensionPatchApplication(rec, req)
@@ -89,6 +90,7 @@ func TestApplicationMutationGuardsMatchAcrossWebAndCompanion(t *testing.T) {
 				req := httptest.NewRequest("PATCH", "/applications/"+testAppID, strings.NewReader(tc.body))
 				req.SetPathValue("id", testAppID)
 				req.Header.Set("Authorization", "Bearer ljx_mutation-test")
+				req.Pattern = "PATCH /api/extension/v1/applications/{id}"
 				rec := httptest.NewRecorder()
 				if extension {
 					h.handleExtensionPatchApplication(rec, req)

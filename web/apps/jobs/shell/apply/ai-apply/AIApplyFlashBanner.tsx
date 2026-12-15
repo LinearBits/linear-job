@@ -3,12 +3,14 @@ import { cn } from '@/lib/utils/cn';
 import { APPLY_ICON_BTN } from '../applyUi';
 import type { AIApplyRun, AIApplySkip } from './aiApplyApi';
 import type { AIApplyFlash } from './useAIApplyActions';
+import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 
 interface AIApplyFlashBannerProps {
   flash: AIApplyFlash;
   busy: string | null;
   onDismiss: () => void;
   onUndoRun: (run: AIApplyRun) => void;
+  /** Overrides a skip the candidate can vouch for: a cooldown, or a run that may have submitted. */
   onForceReapply: (item: AIApplySkip) => void;
 }
 
@@ -43,7 +45,9 @@ export function AIApplyFlashBanner({
         <p>{flash.text}</p>
         {flash.skipped?.length ? (
           <details
-            open={flash.skipped.some((item) => Boolean(item.conflict))}
+            open={flash.skipped.some(
+              (item) => Boolean(item.conflict) || item.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT,
+            )}
             className="group mt-1.5 border-t border-[var(--jobs-hairline)] pt-1.5"
           >
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden">
@@ -63,7 +67,7 @@ export function AIApplyFlashBanner({
                   <span className="min-w-0 flex-1">
                     <span className="font-medium text-ink">{item.title || 'a job'}</span>
                     {' · '}
-                    {item.reason}
+                    {queueSkipReason(item.reason)}
                     {item.conflict ? (
                       <span className="block text-[11px] text-warn">
                         Cooldown: applied earlier ({item.conflict.priorStatus}) ·{' '}
@@ -79,6 +83,15 @@ export function AIApplyFlashBanner({
                       className="jobs-btn-soft h-6 px-2 text-[11px]"
                     >
                       Force re-apply anyway
+                    </button>
+                  ) : item.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT ? (
+                    <button
+                      type="button"
+                      disabled={busy !== null}
+                      onClick={() => onForceReapply(item)}
+                      className="jobs-btn-soft h-6 px-2 text-[11px]"
+                    >
+                      It was not sent · queue again
                     </button>
                   ) : null}
                 </li>

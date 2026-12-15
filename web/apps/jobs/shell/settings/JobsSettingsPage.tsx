@@ -32,6 +32,7 @@ import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { ApplyInboxSection } from './ApplyInboxSection';
 import { JobsAIKeysSection } from './JobsAIKeysSection';
 import { CompanionSettingsCard } from './CompanionSettingsCard';
+import { DeviceDataSection } from './DeviceDataSection';
 import { WorkspacePreferencesSection } from './WorkspacePreferencesSection';
 import { useScrollToHashCard } from '../apply/ApplyCard';
 import { CopyField, LoadingLine, SettingsCard } from './SettingsCard';
@@ -530,14 +531,19 @@ export function JobsSettingsPage() {
   if (loading) return <JobsPageFallback label="Loading settings…" />;
   if (!signedIn) {
     return (
-      <ProductAuthGate
-        headingLevel="h1"
-        variant="pipeline"
-        icon={<Settings className="h-6 w-6" strokeWidth={1.5} />}
-        eyebrow="Settings"
-        title="Your job search, your way"
-        lede="Sign in to choose notifications, link Telegram, connect an AI assistant and download your data."
-      />
+      <>
+        <ProductAuthGate
+          headingLevel="h1"
+          variant="pipeline"
+          icon={<Settings className="h-6 w-6" strokeWidth={1.5} />}
+          eyebrow="Settings"
+          title="Your job search, your way"
+          lede="Sign in to choose notifications, link Telegram, connect an AI assistant and download your data."
+        />
+        <div className="mx-auto w-full max-w-xl px-4 pb-6">
+          <DeviceDataSection />
+        </div>
+      </>
     );
   }
 
@@ -582,6 +588,7 @@ export function JobsSettingsPage() {
             <JobsNotificationPreferencesSection readOnly={readOnly} compact />
           </section>
           <WorkspacePreferencesSection readOnly={readOnly} />
+          <DeviceDataSection />
         </div>
       </div>
     </JobsScrollFrame>

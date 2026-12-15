@@ -20,6 +20,7 @@ import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBrid
 import { companionCan } from '@jobs/shell/hub/shared/companionCapabilities';
 import { CompanionWeekStrip } from '@jobs/shell/hub/shared/CompanionWeekStrip';
 import { quickPairCompanion } from '@jobs/shell/hub/shared/quickPairCompanion';
+import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { useExtensionStoreLinks } from '@jobs/shell/hub/shared/extensionStoreLinks';
 
 export type CompanionTone = 'live' | 'ready' | 'warn' | 'idle';
@@ -54,6 +55,14 @@ export function companionStatus(state: CompanionBridge['state']): {
       label: 'Connected',
       detail: 'Extension paired for job capture, autofill, and tracking. AI Apply requires Pro.',
       hue: 'emerald',
+    };
+  }
+  if (aiApplyNeedsScope(state)) {
+    return {
+      tone: 'warn',
+      label: 'Allow AI Apply',
+      detail: 'Connected. AI Apply needs your OK once before it can run in this Chrome.',
+      hue: 'amber',
     };
   }
   if (state.aiApplyBusy) {
@@ -342,6 +351,23 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 AI Apply · Pro
               </Link>
             )}
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void handleOpenPanel()}
+              className={SOFT_BTN}
+            >
+              <PanelRightOpen className="h-3 w-3" aria-hidden />
+              Side panel
+            </button>
+          </>
+        ) : aiApplyNeedsScope(bridge.state) ? (
+          <>
+            <AllowAiApplyButton
+              bridge={bridge}
+              onResult={(text) => setFeedback(text)}
+              className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
+            />
             <button
               type="button"
               disabled={busy !== null}

@@ -56,12 +56,13 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	siteUsername := ""
-	hasCustomPassword := false
+	hasCustomPassword, sharedPasswordWeak := false, false
 	var passwordSetAt *time.Time
 	if credStore, ok := h.aiApplyCredentialsStore(); ok {
 		if rec, cerr := credStore.GetAIApplyCredentials(ctx, p.ID); cerr == nil {
 			siteUsername = rec.Username
 			hasCustomPassword = len(rec.PasswordEnc) > 0
+			sharedPasswordWeak = storedSharedPasswordWeak(p.ID, rec.PasswordEnc)
 			passwordSetAt = rec.PasswordSetAt
 		}
 	}
@@ -75,12 +76,13 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	}
 	health := h.currentApplyInboxHealth(ctx, &vault, p.Email)
 	identity := aiApplyIdentity{
-		Email:             vault.ApplyInboxAddress,
-		Username:          siteUsername,
-		InboxStatus:       health.Status,
-		SecretsReady:      sharedcrypto.SecretsEncryptionConfigured(),
-		HasCustomPassword: hasCustomPassword,
-		PasswordSetAt:     passwordSetAt,
+		Email:              vault.ApplyInboxAddress,
+		Username:           siteUsername,
+		InboxStatus:        health.Status,
+		SecretsReady:       sharedcrypto.SecretsEncryptionConfigured(),
+		HasCustomPassword:  hasCustomPassword,
+		PasswordSetAt:      passwordSetAt,
+		SharedPasswordWeak: sharedPasswordWeak,
 	}
 	if p.Email != "" {
 		identity.ForwardsTo = p.Email
@@ -234,6 +236,8 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"settings": saved})
 }
 
+// handleRevealSiteAccountPassword returns one saved employer-site password;
+// reveals are audited and rate-limited.
 func (h *Handler) handleRevealSiteAccountPassword(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	p, ok := h.requireSignedIn(w, r)
@@ -252,20 +256,26 @@ func (h *Handler) handleRevealSiteAccountPassword(w http.ResponseWriter, r *http
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid account id")
 		return
 	}
+	if !takePasswordReveal(w, r, p.ID) {
+		return
+	}
 	account, err := store.GetSiteAccount(ctx, p.ID, id)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account query failed")
 		return
 	}
 	if account == nil {
+		auditPasswordReveal(ctx, p.ID, "", false, "not-found")
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
 	plain, err := h.siteAccountPassword(p.ID, account)
 	if err != nil {
+		auditPasswordReveal(ctx, p.ID, account.SiteKey, false, "unavailable")
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "password unavailable")
 		return
 	}
+	auditPasswordReveal(ctx, p.ID, account.SiteKey, true, "")
 	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"password": plain})
 }

@@ -597,7 +597,7 @@ func (h *Handler) decideMatch(ctx context.Context, p *jobcontract.Profile, app *
 			return nil, err
 		}
 		if skip != nil {
-			return nil, mcpUserError{fmt.Sprintf("AI Apply could not take it: %s", skip.Reason)}
+			return nil, mcpUserError{fmt.Sprintf("AI Apply could not take it: %s", aiApplySkipCopy(skip.Reason))}
 		}
 		return map[string]any{"decision": "approve", "runId": run.ID, "via": via}, nil
 	case "decline":

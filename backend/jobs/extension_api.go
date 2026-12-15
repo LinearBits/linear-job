@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,10 +28,12 @@ const (
 )
 
 type extensionDataStore interface {
-	CreateExtensionDevice(ctx context.Context, profileID, name, tokenHash, tokenPrefix string, expiresAt time.Time) (ExtensionDevice, error)
+	CreateExtensionDevice(ctx context.Context, profileID, name, tokenHash, tokenPrefix string, scopes []string, expiresAt time.Time) (ExtensionDevice, error)
 	ListExtensionDevices(ctx context.Context, profileID string) ([]ExtensionDevice, error)
 	RevokeExtensionDevice(ctx context.Context, profileID, id string) (bool, error)
-	AuthenticateExtensionToken(ctx context.Context, tokenHash string) (string, bool, error)
+	// AuthenticateExtensionToken resolves an active token to its profile and
+	// stored scopes.
+	AuthenticateExtensionToken(ctx context.Context, tokenHash string) (profileID string, scopes []string, ok bool, err error)
 	FindExtensionCapture(ctx context.Context, profileID string, lookup ExtensionCaptureLookup) (*ExtensionCaptureRecord, error)
 	UpsertExtensionCapture(ctx context.Context, profileID string, input ExtensionCaptureInput) (ExtensionCaptureRecord, bool, error)
 }
@@ -78,7 +81,8 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	var body struct {
-		Name string `json:"name"`
+		Name    string `json:"name"`
+		AIApply bool   `json:"aiApply"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
@@ -93,7 +97,8 @@ func (h *Handler) handleCreateExtensionToken(w http.ResponseWriter, r *http.Requ
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
 		return
 	}
-	device, err := store.CreateExtensionDevice(r.Context(), p.ID, body.Name, extensionTokenHash(token), prefix, time.Now().UTC().Add(extensionTokenLifetime))
+	scopes := h.extensionTokenScopes(r.Context(), p, body.AIApply)
+	device, err := store.CreateExtensionDevice(r.Context(), p.ID, body.Name, extensionTokenHash(token), prefix, scopes, time.Now().UTC().Add(extensionTokenLifetime))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "token creation failed")
 		return
@@ -172,35 +177,48 @@ func (h *Handler) ExtensionTokenProfile(ctx context.Context, r *http.Request) (p
 	if !supported {
 		return "", true, false, nil
 	}
-	profileID, ok, err = store.AuthenticateExtensionToken(ctx, extensionTokenHash(token))
+	profileID, _, ok, err = store.AuthenticateExtensionToken(ctx, extensionTokenHash(token))
 	return profileID, true, ok, err
 }
 
+// requireExtensionProfile authenticates the extension token and checks it
+// holds the scope the matched route requires (extensionRouteScope).
 func (h *Handler) requireExtensionProfile(w http.ResponseWriter, r *http.Request) (string, bool) {
+	profileID, _, ok := h.requireExtensionScopes(w, r)
+	return profileID, ok
+}
+
+func (h *Handler) requireExtensionScopes(w http.ResponseWriter, r *http.Request) (string, []string, bool) {
 	store, ok := h.extensionStore(w)
 	if !ok {
-		return "", false
+		return "", nil, false
 	}
 	token, present := extensionBearerToken(r)
 	if !present {
 		httputil.WriteErr(w, http.StatusUnauthorized, "extension connection required")
-		return "", false
+		return "", nil, false
 	}
-	profileID, authenticated, err := store.AuthenticateExtensionToken(r.Context(), extensionTokenHash(token))
+	profileID, stored, authenticated, err := store.AuthenticateExtensionToken(r.Context(), extensionTokenHash(token))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "authentication failed")
-		return "", false
+		return "", nil, false
 	}
 	if !authenticated {
 		httputil.WriteErr(w, http.StatusUnauthorized, "extension connection expired or revoked")
-		return "", false
+		return "", nil, false
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	return profileID, true
+	scopes := effectiveExtensionScopes(stored)
+	required, known := extensionRouteScope(r.Pattern)
+	if !known || !slices.Contains(scopes, required) {
+		writeInsufficientScope(w, required)
+		return "", nil, false
+	}
+	return profileID, scopes, true
 }
 
 func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
+	profileID, scopes, ok := h.requireExtensionScopes(w, r)
 	if !ok {
 		return
 	}
@@ -226,6 +244,7 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 		"profile":           applicantProfileForApplication(provisioned),
 		"answers":           answers,
 		"applyInboxAddress": provisioned.ApplyInboxAddress,
+		"scopes":            scopes,
 	}
 	if h.repo != nil {
 		if prefs, prefErr := h.repo.GetApplyPreferences(r.Context(), profileID); prefErr == nil {

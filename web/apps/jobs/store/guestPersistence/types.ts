@@ -159,6 +159,8 @@ export interface GuestResumeSummary {
 export interface LocalApplication {
   pipelineActivityAt?: string;
   id: string;
+  /** The account a sign-in pass left this record on the device for; absent while it is a guest's. */
+  ownerProfileId?: string;
   jobId: string;
   status: ApplicationStatus;
   notes: string;
@@ -175,6 +177,8 @@ export interface LocalApplication {
 
 export interface LocalResume {
   id: string;
+  /** The account a sign-in pass left this record on the device for; absent while it is a guest's. */
+  ownerProfileId?: string;
   title: string;
   originalFilename: string;
   contentType: string;
@@ -215,6 +219,8 @@ export interface MigrationResult {
 
 export interface LocalCoverLetter {
   id: string;
+  /** The account a sign-in pass left this record on the device for; absent while it is a guest's. */
+  ownerProfileId?: string;
   jobId: string | null;
   title: string;
   jobTitle: string;
@@ -227,6 +233,8 @@ export interface LocalCoverLetter {
 
 export interface LocalAnswer {
   id: string;
+  /** The account a sign-in pass left this record on the device for; absent while it is a guest's. */
+  ownerProfileId?: string;
   category: AnswerCategory;
   question: string;
   answer: string;

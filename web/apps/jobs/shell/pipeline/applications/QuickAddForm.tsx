@@ -25,6 +25,7 @@ import type { AddJobOptions, PipelineMutationResult } from './usePipelineApplica
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { recommendResumes } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { dispatchAIApply, formatDispatchToast } from '@jobs/shell/apply/ai-apply/aiApplyActions';
+import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 
 const STAGES = [
@@ -215,7 +216,9 @@ export function QuickAddDialog({
         }
         const skipReason = dispatch.skipped[0]?.reason;
         onDone(
-          skipReason ? `Saved to pipeline. AI Apply skipped: ${skipReason}.` : 'Saved to pipeline.',
+          skipReason
+            ? `Saved to pipeline. AI Apply skipped: ${queueSkipReason(skipReason)}.`
+            : 'Saved to pipeline.',
           'info',
         );
         return;

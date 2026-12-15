@@ -935,7 +935,7 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := repo.CreateExtensionDevice(ctx, profileID, "test", extensionTokenHash(token), prefix, time.Now().Add(time.Hour)); err != nil {
+	if _, err := repo.CreateExtensionDevice(ctx, profileID, "test", extensionTokenHash(token), prefix, allExtensionScopes, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if code, out, _ := call("GET", "/api/extension/v1/ai-apply/status", token, nil); code != 200 || out["queued"] != float64(1) {

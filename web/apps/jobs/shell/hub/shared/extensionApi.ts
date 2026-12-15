@@ -23,12 +23,14 @@ export async function listExtensionDevices(): Promise<ExtensionDevice[]> {
   return result.devices;
 }
 
+/** `aiApply` also grants the key AI Apply's runner scope (`apply:run`). */
 export async function createExtensionDevice(
   name: string,
+  opts: { aiApply?: boolean } = {},
 ): Promise<{ token: string; device: ExtensionDevice }> {
   return extensionRequest('/api/extension/v1/tokens', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name, ...(opts.aiApply ? { aiApply: true } : {}) }),
   });
 }
 

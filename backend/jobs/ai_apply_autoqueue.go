@@ -102,7 +102,7 @@ func (h *Handler) queueAutoMatchPicks(ctx context.Context, profileID string, pic
 		origin = "hybrid"
 	}
 	for _, appID := range appIDs {
-		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, false, nil)
+		run, created, skip, err := h.queueAIApplyForApplicationWithOptions(ctx, store, p, appID, origin, &grant, aiApplyQueueOptions{})
 		if err != nil {
 			slog.Warn("jobs: AI Apply auto-queue failed", "profile", profileID, "application", appID, "error", err)
 			continue

@@ -1,6 +1,8 @@
 package privacy
 
 import (
+	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
@@ -210,5 +212,115 @@ func TestErasureClosesPostingsOfAnOrganisationLeftWithoutMembers(t *testing.T) {
 	}
 	if strings.Index(sql, "closed as (") > strings.Index(sql, "delete from linear_job.employer_memberships") {
 		t.Error("postings must be closed before the memberships are deleted")
+	}
+}
+
+// applicantProfileKept are the vault's columns erasure leaves as they are:
+// the row's key and timestamps.
+var applicantProfileKept = map[string]bool{"profile_id": true, "created_at": true, "updated_at": true}
+
+func setsColumn(sql, column string) bool {
+	return regexp.MustCompile(`\b` + regexp.QuoteMeta(column) + `\s*=`).MatchString(sql)
+}
+
+func TestApplicantProfileScrubClearsTheInboxAndEveryPersonalColumn(t *testing.T) {
+	r := erasureRule(t, "linear_job.jobtrace_applicant_profile", "profile_id")
+	if r.Action != jobcontract.ErasureScrub || !strings.Contains(r.SQL, "where profile_id = $1") {
+		t.Fatalf("applicant profile rule = %s, %q", r.Action, r.SQL)
+	}
+	for _, field := range []string{
+		"apply_inbox_enabled = false", "apply_inbox_local_part = null", "apply_inbox_address = null",
+		"extra = '{}'::jsonb", "salary_expectation = ''", "work_authorized = null",
+		"needs_sponsorship = null", "willing_to_relocate = null", "current_salary = null",
+		"full_name = ''", "email = ''", "date_of_birth = null", "race_ethnicity = ''",
+	} {
+		if !strings.Contains(r.SQL, field) {
+			t.Errorf("applicant profile scrub does not set %s", field)
+		}
+	}
+}
+
+// Every column the schema gives the vault is cleared or knowingly kept, so a
+// new column cannot slip past erasure. Reads the host's migrations beside
+// this checkout, as the architecture tests do.
+func TestApplicantProfileScrubCoversTheSchema(t *testing.T) {
+	migrations, _ := filepath.Glob(filepath.Join("..", "..", "..", "linear-bits-oss", "backend", "db", "migrations", "*.sql"))
+	if len(migrations) == 0 {
+		t.Skip("linear-bits-oss checkout not beside this repository")
+	}
+	create := regexp.MustCompile(`(?is)create table linear_job\.jobtrace_applicant_profile \((.*?)\n\);`)
+	addColumn := regexp.MustCompile(`(?i)alter table (?:only )?linear_job\.jobtrace_applicant_profile\s+add column (?:if not exists )?([a-z_][a-z0-9_]*)`)
+	columns := map[string]bool{}
+	for _, file := range migrations {
+		body, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if m := create.FindSubmatch(body); m != nil {
+			for _, line := range strings.Split(string(m[1]), "\n") {
+				if fields := strings.Fields(line); len(fields) > 0 && !strings.EqualFold(fields[0], "constraint") {
+					columns[fields[0]] = true
+				}
+			}
+		}
+		for _, m := range addColumn.FindAllSubmatch(body, -1) {
+			columns[string(m[1])] = true
+		}
+	}
+	if !columns["apply_inbox_local_part"] || !columns["extra"] {
+		t.Fatalf("read columns %v, want the applicant profile table", columns)
+	}
+	scrub := erasureRule(t, "linear_job.jobtrace_applicant_profile", "profile_id").SQL
+	for column := range columns {
+		if !applicantProfileKept[column] && !setsColumn(scrub, column) {
+			t.Errorf("erasure leaves jobtrace_applicant_profile.%s in place", column)
+		}
+	}
+}
+
+// Plan() concatenates the seeker and employer lists for every erased account;
+// the vault scrub and the alias registry belong to the candidate's own list.
+func TestSeekerRulesScrubTheVaultAndDeleteTheAliases(t *testing.T) {
+	want := map[string]jobcontract.ErasureAction{
+		"linear_job.jobtrace_applicant_profile":   jobcontract.ErasureScrub,
+		"linear_job.jobtrace_apply_inbox_aliases": jobcontract.ErasureDelete,
+	}
+	for _, r := range seekerErasureRules {
+		if action, ok := want[r.Table]; ok && action == r.Action {
+			delete(want, r.Table)
+		}
+	}
+	if len(want) > 0 {
+		t.Fatalf("seeker erasure is missing %v", want)
+	}
+	if got := len(Plan().ErasureRules); got != len(seekerErasureRules)+len(employerErasureRules) {
+		t.Fatalf("plan has %d rules, want both lists", got)
+	}
+}
+
+// The archive's schema is frozen, so its scrub may name only columns the
+// archive has; its own export proves which those are.
+func TestLegacyScrubClearsEveryApplicantColumnItExports(t *testing.T) {
+	var exported string
+	for _, q := range legacyArchive.ExportQueries {
+		if q.Key == "applicant_profile" {
+			exported = q.SQL
+		}
+	}
+	list, _, ok := strings.Cut(strings.TrimPrefix(strings.TrimSpace(exported), "select"), "from")
+	if !ok {
+		t.Fatalf("legacy applicant export = %q", exported)
+	}
+	var scrub string
+	for _, stmt := range legacyArchive.ErasureStatements {
+		if strings.Contains(stmt, "update linear_job.jobtrace_applicant_profile") {
+			scrub = stmt
+		}
+	}
+	for _, column := range strings.Split(list, ",") {
+		column = strings.TrimSpace(column)
+		if !applicantProfileKept[column] && !setsColumn(scrub, column) {
+			t.Errorf("legacy erasure leaves the exported %s in place", column)
+		}
 	}
 }

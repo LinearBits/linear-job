@@ -16,12 +16,12 @@ import { LocalSaveNotice } from '@jobs/shell/components/LocalSaveNotice';
 import { SectionTabs } from '@jobs/shell/pipeline/SectionTabs';
 import {
   AI_APPLY_CHANGED_EVENT,
+  companionWakeAction,
   dispatchAIApply,
   formatDispatchToast,
   isAIApplyUpgradeError,
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
 import { getAIApplyOpenApplications } from '@jobs/shell/apply/ai-apply/aiApplyApi';
-import { quickPairCompanion } from '../shared/quickPairCompanion';
 import { useCompanionBridge } from '../shared/useCompanionBridge';
 import {
   createApplication,
@@ -515,36 +515,17 @@ export function JobSearchPage({
           }
         }
         const summary = formatDispatchToast(res);
+        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok) =>
+          toast(text, ok ? 'good' : 'bad'),
+        );
         toast(
           summary.text,
           summary.tone === 'bad' ? 'bad' : 'good',
-          res.wakeOutcome === 'needs_permission'
-            ? {
-                label: 'Open Side Panel',
-                onClick: () => void companion.openSidePanel().catch(() => undefined),
-              }
-            : res.wakeOutcome === 'needs_pair'
-              ? {
-                  label: 'Pair Chrome',
-                  onClick: () => {
-                    void quickPairCompanion({ pairBrowser: companion.pairBrowser }).then(
-                      (paired) => {
-                        if (paired.ok) {
-                          void companion.runAiApplyNow().catch(() => undefined);
-                          toast('Paired Chrome and started AI Apply runner.', 'good');
-                        } else {
-                          toast(paired.error, 'bad');
-                        }
-                      },
-                    );
-                  },
-                }
-              : res.queued.length > 0
-                ? {
-                    label: 'AI Apply',
-                    onClick: () => void navigate(JOBS_PATHS.applyAI),
-                  }
-                : undefined,
+          wake
+            ? { label: wake.label, onClick: wake.run }
+            : res.queued.length > 0
+              ? { label: 'AI Apply', onClick: () => void navigate(JOBS_PATHS.applyAI) }
+              : undefined,
         );
       } catch (err) {
         if (isAIApplyUpgradeError(err) && aiApplyUpgradeAvailable) {

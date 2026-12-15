@@ -165,6 +165,9 @@ type AIApplyRunInput struct {
 	Reason        string
 	Confirmation  string
 	CreditCharged bool
+	// ConfirmNotSubmitted: the candidate says no earlier run for the
+	// application submitted it (ReserveAIApplyRun).
+	ConfirmNotSubmitted bool
 }
 
 type AIApplyOpenApplication struct {
@@ -231,6 +234,7 @@ var errAIApplyRunOpen = errors.New("this application already has an AI Apply run
 var errAIApplyQueueCapacity = errors.New("no application credits available to queue another run")
 var errAIApplyQueueFull = errors.New("ai apply queue limit reached")
 var errAIApplyApplicationChanged = errors.New("application is no longer saved")
+var errAIApplyPossibleSubmit = errors.New("an earlier AI Apply run may already have submitted this application")
 
 const (
 	aiApplySiteRunningCountSQL     = `select count(*) from linear_job.jobtrace_ai_apply_runs where site_key = $1 and status = 'running' and (lease_expires_at is null or lease_expires_at > now())`

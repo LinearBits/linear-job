@@ -168,18 +168,19 @@ const aiApplyBlockedRetries = 3
 
 // RequeueBlockedAIApplyRun returns a leased run that met a rate-limit or block
 // page to the queue until the site's rest ends. The visit still counts as an
-// attempt; nil when the lease moved on or the run used its retries.
+// attempt; nil when the lease moved on, the run used its retries, or it may
+// already have submitted (aiApplyPossibleSubmitSQL).
 func (r *Repository) RequeueBlockedAIApplyRun(ctx context.Context, profileID, runID, runnerID string, hold AIApplyHold) (*AIApplyRun, error) {
 	pid, err := database.ParseUUID(profileID)
 	if err != nil {
 		return nil, err
 	}
 	tag, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_runs
+update linear_job.jobtrace_ai_apply_runs r
 set status = 'queued', runner_id = '', lease_expires_at = null, reason = '',
     hold_reason = $3, hold_until = $4, queued_at = now(), updated_at = now()
-where profile_id = $1 and id = $2::uuid and status = 'running'
-  and runner_id = $5 and lease_expires_at > now() and attempts < $6`,
+where r.profile_id = $1 and r.id = $2::uuid and r.status = 'running'
+  and r.runner_id = $5 and r.lease_expires_at > now() and r.attempts < $6 and not `+aiApplyPossibleSubmitSQL,
 		pid, runID, hold.Reason, hold.Until, clampLen(runnerID, 100), aiApplyBlockedRetries)
 	if err != nil || tag.RowsAffected() == 0 {
 		return nil, err

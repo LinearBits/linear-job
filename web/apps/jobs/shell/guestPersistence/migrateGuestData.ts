@@ -17,12 +17,15 @@ import {
 } from '@jobs/shell/hub/shared/savedSearchesSync';
 import { setHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
 import {
+  claimGuestApplications,
   deleteGuestApplication,
   listGuestApplications,
 } from '@jobs/store/guestPersistence/applicationsStore';
 import {
+  claimGuestResumes,
   deleteGuestResume,
   getGuestResume,
+  listGuestResumeIdsOnDevice,
   listGuestResumes,
 } from '@jobs/store/guestPersistence/resumesStore';
 import {
@@ -30,10 +33,15 @@ import {
   getGuestResumeFile,
 } from '@jobs/store/guestPersistence/resumeFiles';
 import {
+  claimGuestCoverLetters,
   deleteGuestCoverLetter,
   listGuestCoverLetters,
 } from '@jobs/store/guestPersistence/coverLettersStore';
-import { deleteGuestAnswer, listGuestAnswers } from '@jobs/store/guestPersistence/answersStore';
+import {
+  claimGuestAnswers,
+  deleteGuestAnswer,
+  listGuestAnswers,
+} from '@jobs/store/guestPersistence/answersStore';
 import { isLocalId } from '@/store/guestPersistence/localId';
 import type {
   LocalApplication,
@@ -51,10 +59,16 @@ import { countLabel } from '@/lib/utils/plural';
  * - résumés (+ their files) when the plan includes résumé storage,
  * - cover letters and answers,
  * - saved searches → the `jobs.savedSearches` settings namespace.
+ *
+ * Whatever a pass leaves on the device is stamped with the account it ran for:
+ * hidden from signed-out lists, skipped by any other account's pass, and still
+ * migrated by that account's next pass.
  */
 
 export interface MigrateGuestOptions {
   canResumes: boolean;
+  /** The account being migrated into. */
+  userId: string;
 }
 
 /** Cloud UUID for a guest resume id, or undefined when it must not be sent. */
@@ -71,7 +85,7 @@ function cloudResumeId(
 }
 
 /** Remap (or clear) the hub active-resume pointer after uploads assign cloud ids. */
-function remapHubActiveResume(localToCloud: Map<string, string>): void {
+function remapHubActiveResume(localToCloud: Map<string, string>, owner: string): void {
   const stored = readStorageJson<string | null | undefined>(
     STORAGE_KEYS.HUB_ACTIVE_RESUME,
     undefined,
@@ -86,7 +100,7 @@ function remapHubActiveResume(localToCloud: Map<string, string>): void {
   }
   // Stale guest pointer with no remaining local resume — drop it so match-count
   // / studio URL sync never GETs /api/resumes/local-….
-  if (!listGuestResumes().some((r) => r.id === stored)) {
+  if (!listGuestResumes(owner).some((r) => r.id === stored)) {
     setHubActiveResume(null);
   }
 }
@@ -125,8 +139,9 @@ function guestApplicationPatch(
 
 async function migrateApplications(
   resumeIdMap: Map<string, string>,
+  owner: string,
 ): Promise<{ migrated: number; failed: number }> {
-  const local = listGuestApplications();
+  const local = listGuestApplications(owner);
   if (local.length === 0) return { migrated: 0, failed: 0 };
 
   const existing = new Map<string, Application>();
@@ -184,7 +199,7 @@ async function migrateApplications(
       server = updated.data;
     }
     existing.set(app.jobId, server);
-    const current = listGuestApplications().find((item) => item.id === app.id);
+    const current = listGuestApplications(owner).find((item) => item.id === app.id);
     if (current && JSON.stringify(current) !== JSON.stringify(app)) {
       failed++;
       continue;
@@ -195,13 +210,13 @@ async function migrateApplications(
   return { migrated, failed };
 }
 
-async function migrateResumes(): Promise<{
+async function migrateResumes(owner: string): Promise<{
   migrated: number;
   failed: number;
   retained: number;
   localToCloud: Map<string, string>;
 }> {
-  const local = listGuestResumes();
+  const local = listGuestResumes(owner);
   const localToCloud = new Map<string, string>();
   if (local.length === 0) return { migrated: 0, failed: 0, retained: 0, localToCloud };
 
@@ -244,7 +259,7 @@ async function migrateResumes(): Promise<{
     }
 
     migrated++;
-    if (!guestResumeUnchanged(resume)) {
+    if (!guestResumeUnchanged(resume, owner)) {
       failed++;
       continue;
     }
@@ -254,7 +269,7 @@ async function migrateResumes(): Promise<{
         failed++;
         continue;
       }
-      if (!guestResumeUnchanged(resume)) {
+      if (!guestResumeUnchanged(resume, owner)) {
         failed++;
         continue;
       }
@@ -267,14 +282,24 @@ async function migrateResumes(): Promise<{
     if (deleteGuestResume(id)) deleted++;
     else failed++;
   }
-  const kept = new Set(listGuestResumes().map((resume) => resume.id));
-  saveResumeUploads(Object.fromEntries(Object.entries(uploaded).filter(([id]) => kept.has(id))));
-  remapHubActiveResume(localToCloud);
+  const kept = new Set(listGuestResumes(owner).map((resume) => resume.id));
+  const onDevice = new Set(listGuestResumeIdsOnDevice());
+  // Another account's leftovers keep their entries for that account's own retry.
+  const othersUploads = Object.entries(readResumeUploads()).filter(
+    ([id]) => onDevice.has(id) && !kept.has(id),
+  );
+  saveResumeUploads(
+    Object.fromEntries([
+      ...othersUploads,
+      ...Object.entries(uploaded).filter(([id]) => kept.has(id)),
+    ]),
+  );
+  remapHubActiveResume(localToCloud, owner);
   return { migrated, failed, retained: local.length - deleted, localToCloud };
 }
 
-function guestResumeUnchanged(snapshot: LocalResume): boolean {
-  const current = getGuestResume(snapshot.id);
+function guestResumeUnchanged(snapshot: LocalResume, owner: string): boolean {
+  const current = getGuestResume(snapshot.id, owner);
   return !current || JSON.stringify(current) === JSON.stringify(snapshot);
 }
 
@@ -290,12 +315,16 @@ const isUploadLedger = (value: unknown): value is Record<string, string> =>
  * then updates that copy instead of uploading another. A copy this account no
  * longer lists (deleted there, or another account's) is uploaded again.
  */
-async function accountResumeUploads(): Promise<Record<string, string>> {
-  const stored = readStorageJson<Record<string, string>>(
+function readResumeUploads(): Record<string, string> {
+  return readStorageJson<Record<string, string>>(
     STORAGE_KEYS.GUEST_RESUME_UPLOADS,
     {},
     isUploadLedger,
   );
+}
+
+async function accountResumeUploads(): Promise<Record<string, string>> {
+  const stored = readResumeUploads();
   if (Object.keys(stored).length === 0) return {};
   const account = await listResumesResult();
   if (!account.ok) return stored;
@@ -323,8 +352,8 @@ function fitServerLimit(text: string, max: number): string {
   return chars.length > max ? chars.slice(0, max).join('').trimEnd() : text;
 }
 
-async function migrateCoverLetters(): Promise<{ migrated: number; failed: number }> {
-  const local = listGuestCoverLetters();
+async function migrateCoverLetters(owner: string): Promise<{ migrated: number; failed: number }> {
+  const local = listGuestCoverLetters(owner);
   if (local.length === 0) return { migrated: 0, failed: 0 };
   const migratedIds: string[] = [];
   let migrated = 0;
@@ -350,8 +379,8 @@ async function migrateCoverLetters(): Promise<{ migrated: number; failed: number
   return { migrated, failed };
 }
 
-async function migrateAnswers(): Promise<{ migrated: number; failed: number }> {
-  const local = listGuestAnswers();
+async function migrateAnswers(owner: string): Promise<{ migrated: number; failed: number }> {
+  const local = listGuestAnswers(owner);
   if (local.length === 0) return { migrated: 0, failed: 0 };
   const migratedIds: string[] = [];
   let migrated = 0;
@@ -395,42 +424,63 @@ async function migrateSavedSearches(): Promise<number> {
   return merged.filter((s) => beforeIds.has(s.id)).length;
 }
 
-export async function migrateGuestData(opts: MigrateGuestOptions): Promise<MigrationResult> {
-  // Resumes first so application patches can remap local resume ids to cloud ids.
-  const localResumeCount = listGuestResumes().length;
-  const skippedResumes = !opts.canResumes && localResumeCount > 0;
-  const resumeMigration = opts.canResumes
-    ? await migrateResumes()
-    : {
-        migrated: 0,
-        failed: 0,
-        retained: localResumeCount,
-        localToCloud: new Map<string, string>(),
-      };
-  if (!opts.canResumes) {
-    // Still clear a dangling local pointer when entitlements block upload — the
-    // cloud repo cannot open it, and leaving it triggers match-count / studio GETs.
-    remapHubActiveResume(new Map());
-  }
-
-  const applications = await migrateApplications(resumeMigration.localToCloud);
-  const coverLetters = await migrateCoverLetters();
-  const answers = await migrateAnswers();
-  const savedSearches = await migrateSavedSearches();
-
+/** The ids of every record this pass may move, so only those are stamped afterwards. */
+function passRecordIds(owner: string) {
+  const ids = (items: { id: string }[]) => new Set(items.map((item) => item.id));
   return {
-    applications: applications.migrated,
-    failedApplications: applications.failed,
-    resumes: resumeMigration.migrated,
-    failedResumes: resumeMigration.failed,
-    retainedResumes: resumeMigration.retained,
-    coverLetters: coverLetters.migrated,
-    failedCoverLetters: coverLetters.failed,
-    answers: answers.migrated,
-    failedAnswers: answers.failed,
-    savedSearches,
-    skippedResumes,
+    applications: ids(listGuestApplications(owner)),
+    resumes: ids(listGuestResumes(owner)),
+    coverLetters: ids(listGuestCoverLetters(owner)),
+    answers: ids(listGuestAnswers(owner)),
   };
+}
+
+export async function migrateGuestData(opts: MigrateGuestOptions): Promise<MigrationResult> {
+  const owner = opts.userId;
+  const pass = passRecordIds(owner);
+  try {
+    // Resumes first so application patches can remap local resume ids to cloud ids.
+    const localResumeCount = pass.resumes.size;
+    const skippedResumes = !opts.canResumes && localResumeCount > 0;
+    const resumeMigration = opts.canResumes
+      ? await migrateResumes(owner)
+      : {
+          migrated: 0,
+          failed: 0,
+          retained: localResumeCount,
+          localToCloud: new Map<string, string>(),
+        };
+    if (!opts.canResumes) {
+      // Still clear a dangling local pointer when entitlements block upload — the
+      // cloud repo cannot open it, and leaving it triggers match-count / studio GETs.
+      remapHubActiveResume(new Map(), owner);
+    }
+
+    const applications = await migrateApplications(resumeMigration.localToCloud, owner);
+    const coverLetters = await migrateCoverLetters(owner);
+    const answers = await migrateAnswers(owner);
+    const savedSearches = await migrateSavedSearches();
+
+    return {
+      applications: applications.migrated,
+      failedApplications: applications.failed,
+      resumes: resumeMigration.migrated,
+      failedResumes: resumeMigration.failed,
+      retainedResumes: resumeMigration.retained,
+      coverLetters: coverLetters.migrated,
+      failedCoverLetters: coverLetters.failed,
+      answers: answers.migrated,
+      failedAnswers: answers.failed,
+      savedSearches,
+      skippedResumes,
+    };
+  } finally {
+    // Even a pass that threw leaves its leftovers stamped, never back with the next guest.
+    claimGuestResumes(owner, pass.resumes);
+    claimGuestApplications(owner, pass.applications);
+    claimGuestCoverLetters(owner, pass.coverLetters);
+    claimGuestAnswers(owner, pass.answers);
+  }
 }
 
 export function buildMigrationMessage(result: MigrationResult): string | null {

@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { companionWeekSummary } from '@jobs/shell/hub/shared/CompanionWeekStrip';
@@ -10,6 +10,11 @@ import { AuthContext, type AuthApi } from '@/platform/session/authContext';
 import { CompanionPanel } from './CompanionHeaderPill';
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
+const createExtensionDevice = vi.fn();
+vi.mock('@jobs/shell/hub/shared/extensionApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/shell/hub/shared/extensionApi')>()),
+  createExtensionDevice: (...args: unknown[]) => createExtensionDevice(...args),
+}));
 vi.mock('@/platform/config/siteConfigContext', () => ({
   useSiteConfig: () => ({ config: { jobs: undefined } }),
 }));
@@ -39,6 +44,7 @@ function bridgeWith(state: Partial<CompanionBridgeState>) {
       aiApplyNeedsUser: 0,
       aiApplyActiveStep: null,
       aiApplyPausedUntil: 0,
+      aiApplyPauseReason: null,
       aiApplyError: null,
       activeRunTitle: null,
       applyInboxAddress: null,
@@ -125,5 +131,72 @@ describe('CompanionPanel pairing', () => {
     expect(screen.getByText('Connected')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
     expect(screen.getByRole('link', { name: /Open AI Apply/ })).toBeTruthy();
+  });
+});
+
+describe('CompanionPanel AI Apply scope', () => {
+  it('asks once to allow AI Apply on a Chrome paired with an older key, then turns the runner on', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_new',
+      device: { id: 'device-2', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ aiApplyPauseReason: 'scope', aiApplyEnabled: false });
+    bridge.pairBrowser.mockResolvedValue({});
+    bridge.setAiApplyRunner.mockResolvedValue({});
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Allow AI Apply')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow AI Apply on this Chrome' }));
+
+    expect(await screen.findByText('AI Apply is allowed and on in this Chrome.')).toBeTruthy();
+    expect(createExtensionDevice).toHaveBeenCalledWith('This Chrome', { aiApply: true });
+    expect(bridge.pairBrowser).toHaveBeenCalledWith({
+      token: 'ljx_new',
+      deviceName: 'This Chrome',
+    });
+    expect(bridge.setAiApplyRunner).toHaveBeenCalledWith(true);
+  });
+
+  it('shows the extension’s refusal of a click it did not see', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_new',
+      device: { id: 'device-2', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ aiApplyPauseReason: 'scope' });
+    bridge.pairBrowser.mockResolvedValue({});
+    bridge.setAiApplyRunner.mockRejectedValue(new Error('Click the button again to confirm'));
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow AI Apply on this Chrome' }));
+
+    expect(await screen.findByText('Click the button again to confirm')).toBeTruthy();
+  });
+
+  it('pairs from the header pill without asking for the AI Apply scope', async () => {
+    createExtensionDevice.mockReset().mockResolvedValue({
+      token: 'ljx_plain',
+      device: { id: 'device-3', name: 'This Chrome' },
+    });
+    const bridge = bridgeWith({ connected: false });
+    bridge.pairBrowser.mockResolvedValue({});
+    render(
+      <MemoryRouter>
+        <CompanionPanel bridge={bridge} />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Pair this Chrome/ }));
+
+    await vi.waitFor(() => expect(bridge.pairBrowser).toHaveBeenCalled());
+    expect(createExtensionDevice.mock.calls[0]).toHaveLength(1);
   });
 });

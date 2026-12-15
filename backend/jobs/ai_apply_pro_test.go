@@ -64,11 +64,11 @@ func (s *proGateStore) FinishAIApplyRun(_ context.Context, _, id, status, reason
 	return &AIApplyRun{ID: id, Status: status, Reason: reason}, nil
 }
 
-func (s *proGateStore) AuthenticateExtensionToken(_ context.Context, _ string) (string, bool, error) {
+func (s *proGateStore) AuthenticateExtensionToken(_ context.Context, _ string) (string, []string, bool, error) {
 	if s.extensionUserID == "" {
-		return "", false, nil
+		return "", nil, false, nil
 	}
-	return s.extensionUserID, true, nil
+	return s.extensionUserID, legacyExtensionScopes, true, nil
 }
 
 func (s *proGateStore) ListExtensionDevices(context.Context, string) ([]ExtensionDevice, error) {

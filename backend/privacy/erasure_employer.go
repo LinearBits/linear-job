@@ -8,24 +8,6 @@ import "github.com/LinearBits/linear-bits/shared/jobcontract"
 var employerErasureRules = []jobcontract.ErasureRule{
 	// Jobs data served by linear-job's jobhub module. Every statement is
 	// Optional (see ErasureRule.Optional).
-	{
-		Table: "linear_job.jobtrace_applicant_profile", Column: "profile_id", Action: jobcontract.ErasureScrub, Optional: true,
-		SQL: `update linear_job.jobtrace_applicant_profile
-   set full_name = '', email = '', phone = '', location = '', address = '',
-       linkedin_url = '', github_url = '', portfolio_url = '',
-       gender = '', veteran_status = '', disability_status = '',
-       employment_status = '', start_mode = '', start_date = null, date_of_birth = null,
-       address_line2 = '', city = '', region = '', postal_code = '', country = '',
-       nationality = '', race_ethnicity = '', sexual_orientation = '', transgender = '',
-       authorized_countries = '{}', security_clearance = '', drivers_license = null,
-       current_salary = null, expected_bonus = null, wants_equity = null,
-       gpa = null, gpa_scale = null,
-       updated_at = now()
- where profile_id = $1`,
-		Reason: "The applicant vault, carrying special-category data (gender, veteran " +
-			"and disability status, race or ethnicity, sexual orientation, transgender " +
-			"identity, nationality) and date of birth. Every identifying column is cleared in place.",
-	},
 	{Table: "linear_job.jobtrace_saved_searches", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "linear_job.jobtrace_contacts", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	{Table: "linear_job.jobtrace_contact_touches", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},

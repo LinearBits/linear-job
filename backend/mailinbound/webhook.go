@@ -41,7 +41,10 @@ type InboundStore interface {
 	emailForwardStore
 	ResendWebhookEventProcessed(ctx context.Context, eventID string) (bool, error)
 	TryRecordResendWebhookEvent(ctx context.Context, eventID, eventType string) (bool, error)
+	// LookupInboxProfile returns nil for a suspended or erased account.
 	LookupInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
+	QuotesOutboundMessage(ctx context.Context, profileID, threadID string, messageIDs []string) (bool, error)
+	IsCandidateAddress(ctx context.Context, profileID, address string) (bool, error)
 	GetEmailMessageByProviderID(ctx context.Context, profileID, providerID string) (*applymail.EmailMessage, error)
 	GetEmailThread(ctx context.Context, threadID, profileID string) (*applymail.EmailThread, error)
 	FindEmailThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*applymail.EmailThread, error)
@@ -331,16 +334,14 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			return http.StatusInternalServerError, "thread lookup failed", errors.New("thread lookup failed")
 		}
 		thread = *knownThread
-		if referenced, referenceErr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, referencedMessageIDs(received.RawJSON)); referenceErr == nil && referenced != nil && referenced.ID == thread.ID {
-			trustedThread = true
-		}
+		trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, referencedMessageIDs(received.RawJSON))
 	} else {
 		quoted := referencedMessageIDs(received.RawJSON)
 		if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
 			slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
 		} else if known != nil {
 			thread = *known
-			trustedThread = true
+			trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, quoted)
 		}
 		// No quoted id we know: the same sender on the same subject (reply
 		// prefixes aside) is the same conversation.
@@ -401,7 +402,7 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	flood := h.repo.InboundMailFlood(ctx, profile.ProfileID)
 	forwarded, parsedForward := applymail.ParseForwardedApplication(subject, bodyText)
 	isForward := parsedForward || strings.HasPrefix(strings.ToLower(subject), "fw:") || strings.HasPrefix(strings.ToLower(subject), "fwd:") || strings.Contains(strings.ToLower(bodyText), "forwarded message")
-	if !flood && parsedForward && thread.ApplicationID == "" {
+	if !flood && parsedForward && thread.ApplicationID == "" && h.fromCandidate(ctx, profile.ProfileID, fromAddr) {
 		if id, importErr := h.repo.ImportForwardedApplication(ctx, profile.ProfileID, thread.ID, msg.ID, forwarded); importErr != nil {
 			slog.Warn("mailinbound: forward import failed", "message", msg.ID, "error", importErr)
 		} else {
@@ -423,8 +424,8 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	label := classification.Label
 	// A forward quotes someone else's mail; the import above owns it, so it
 	// must not also move the application the thread belongs to. Only a reply
-	// that quotes a message we know (trustedThread) moves a stage: a thread
-	// matched by sender and subject may belong to another application.
+	// that quotes mail the candidate sent (trustedThread) moves a stage: a
+	// thread matched by sender and subject may belong to another application.
 	if !isForward && trustedThread && classification.Confidence >= 60 {
 		if status := applicationStatusForMailLabel(label); status != "" && thread.ApplicationID != "" {
 			if err := h.repo.AdvanceApplicationStatusFromMail(ctx, thread.ApplicationID, profile.ProfileID, status); err != nil {
@@ -449,8 +450,20 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		h.forwardIfWanted(ctx, profile, msg.ID, label, subject)
 	}
 
+	// Anyone can send "choose a time" and a link under any From. A first
+	// invite to the alias is rarely a reply, so it still lands in Interviews,
+	// but only a reply to the candidate's own mail keeps its link and its
+	// application.
 	var interviewEvent *applymail.InterviewEvent
 	if !isForward && label == "interview" && classification.Confidence >= 60 {
+		applicationID, jobID := thread.ApplicationID, thread.JobID
+		actionURL, location := classification.ActionURL, classification.Location
+		if !trustedThread {
+			applicationID, jobID, actionURL = "", "", ""
+			if containsLink(location) {
+				location = ""
+			}
+		}
 		startsAt, endsAt := classificationTimes(classification, time.Now().UTC())
 		eventTitle := firstNonEmpty(subject, "Interview request")
 		if classification.JobTitle != "" && classification.CompanyName != "" && !strings.Contains(strings.ToLower(eventTitle), strings.ToLower(classification.CompanyName)) {
@@ -459,13 +472,6 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		counterpartLabel := fromAddr
 		if classification.RecruiterName != "" && fromAddr != "" && !strings.Contains(strings.ToLower(fromAddr), strings.ToLower(classification.RecruiterName)) {
 			counterpartLabel = classification.RecruiterName + " <" + fromAddr + ">"
-		}
-		// An interview from a thread matched only by sender and subject is
-		// still on the calendar, but not tied to an application it may not be
-		// about.
-		applicationID, jobID := thread.ApplicationID, thread.JobID
-		if !trustedThread {
-			applicationID, jobID = "", ""
 		}
 		event, eventErr := h.repo.UpsertInterviewEvent(ctx, applymail.InterviewEventInput{
 			ProfileID:       profile.ProfileID,
@@ -480,8 +486,8 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 			StartsAt:        startsAt,
 			EndsAt:          endsAt,
 			Timezone:        classification.Timezone,
-			Location:        classification.Location,
-			ActionURL:       classification.ActionURL,
+			Location:        location,
+			ActionURL:       actionURL,
 		})
 		if eventErr != nil {
 			slog.Warn("mailinbound: interview event creation failed", "message", msg.ID, "error", eventErr)

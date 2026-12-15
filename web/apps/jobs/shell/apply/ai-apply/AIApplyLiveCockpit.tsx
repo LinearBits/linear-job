@@ -8,6 +8,7 @@ import {
   useCompanionBridge,
   type CompanionTelemetry,
 } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT } from '../applyUi';
 import type { AIApplyRun, AIApplySettings } from './aiApplyApi';
 import { APPLY_STAGES, STEP_COPY, runProgress } from './aiApplyHelpers';
@@ -62,6 +63,7 @@ export function AIApplyLiveCockpit({
   const [expandedTrace, setExpandedTrace] = useState(false);
   const [telemetry, setTelemetry] = useState<CompanionTelemetry | null>(null);
   const [runningNow, setRunningNow] = useState(false);
+  const [allowNote, setAllowNote] = useState<string | null>(null);
 
   const { getTelemetry, focusRunTab, runAiApplyNow, state: bridgeState } = bridge;
 
@@ -204,7 +206,9 @@ export function AIApplyLiveCockpit({
     }
   };
 
-  const runnerEnabled = bridgeConnected && (telemetry?.enabled ?? bridgeState.aiApplyEnabled);
+  const needsScope = aiApplyNeedsScope(bridgeState);
+  const runnerEnabled =
+    bridgeConnected && !needsScope && (telemetry?.enabled ?? bridgeState.aiApplyEnabled);
   const statusLabel = isRunning
     ? 'Applying now'
     : !isEngineActive
@@ -213,9 +217,11 @@ export function AIApplyLiveCockpit({
         ? bridgeState.installed
           ? 'Extension not responding'
           : 'Waiting for extension'
-        : !runnerEnabled
-          ? 'Browser runner off'
-          : 'Watching the queue';
+        : needsScope
+          ? 'Not allowed in this Chrome yet'
+          : !runnerEnabled
+            ? 'Browser runner off'
+            : 'Watching the queue';
   const state = isRunning
     ? 'running'
     : !isEngineActive
@@ -258,6 +264,11 @@ export function AIApplyLiveCockpit({
               `${queued} · nothing in progress is lost`
             )}
           </p>
+          {allowNote ? (
+            <p role="status" className="mt-1 text-[length:var(--fs-xs)] text-ink2">
+              {allowNote}
+            </p>
+          ) : null}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {activeRun && isRunning ? (
@@ -276,7 +287,19 @@ export function AIApplyLiveCockpit({
               {bridgeState.installed ? 'Check extension' : 'Set up extension'}
             </Link>
           ) : null}
-          {!isRunning && isEngineActive && bridgeConnected && !runnerEnabled && onEnableRunner ? (
+          {!isRunning && isEngineActive && needsScope ? (
+            <AllowAiApplyButton
+              bridge={bridge}
+              onResult={(text) => setAllowNote(text)}
+              className={APPLY_BTN_SOFT}
+            />
+          ) : null}
+          {!isRunning &&
+          isEngineActive &&
+          bridgeConnected &&
+          !runnerEnabled &&
+          !needsScope &&
+          onEnableRunner ? (
             <button
               type="button"
               disabled={busy}

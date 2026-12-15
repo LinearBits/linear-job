@@ -415,6 +415,9 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 
 // handleExtensionInboxSummary surfaces the candidate's @apply inbox address,
 // unread thread badge, and newest employer verification code / magic link.
+// Only a sender on the allowlist of the profile's recent applications and
+// AI Apply runs is verified and may hand over a link; the newest verified
+// message wins over a newer unverified one.
 func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	profileID, ok := h.requireExtensionProfile(w, r)
@@ -428,28 +431,46 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 	}
 
 	unread, _ := h.repo.CountEmailUnread(ctx, profileID)
-	verification := map[string]any{"found": false}
 	cutoff := time.Now().Add(-30 * time.Minute)
+	var allowed map[string]bool
+	var verified, unverified map[string]any
+	consider := func(m inboundApplyMail) {
+		if code, link := extractVerification(m); code == "" && link == "" {
+			return
+		}
+		if allowed == nil {
+			allowed = h.inboxVerificationDomains(ctx, profileID)
+		}
+		code, link, senderVerified := extractInboxVerification(m, allowed)
+		if code == "" && link == "" {
+			return
+		}
+		entry := map[string]any{
+			"found":          true,
+			"code":           code,
+			"from":           m.From,
+			"subject":        clampLen(m.Subject, 200),
+			"receivedAt":     m.ReceivedAt,
+			"senderVerified": senderVerified,
+		}
+		if senderVerified {
+			entry["link"] = link
+			verified = entry
+		} else if unverified == nil {
+			unverified = entry
+		}
+	}
 	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
 		if mails, merr := store.RecentInboundApplyMail(ctx, profileID, cutoff, 10); merr == nil {
 			for _, m := range mails {
-				code, link := extractVerification(m)
-				if code == "" && link == "" {
-					continue
+				consider(m)
+				if verified != nil {
+					break
 				}
-				verification = map[string]any{
-					"found":      true,
-					"code":       code,
-					"link":       link,
-					"from":       m.From,
-					"subject":    clampLen(m.Subject, 200),
-					"receivedAt": m.ReceivedAt,
-				}
-				break
 			}
 		}
 	}
-	if found, _ := verification["found"].(bool); !found && h.repo != nil {
+	if verified == nil && h.repo != nil {
 		if msgs, merr := h.repo.SearchEmailMessages(ctx, profileID, "", "", 10, 0); merr == nil {
 			for _, msg := range msgs {
 				if msg.Direction != "" && msg.Direction != "inbound" {
@@ -458,31 +479,54 @@ func (h *Handler) handleExtensionInboxSummary(w http.ResponseWriter, r *http.Req
 				if !msg.ReceivedAt.IsZero() && msg.ReceivedAt.Before(cutoff) {
 					continue
 				}
-				code, link := extractVerification(inboundApplyMail{
+				consider(inboundApplyMail{
 					From:       msg.FromAddress,
 					Subject:    msg.Subject,
 					BodyText:   msg.BodyText,
 					BodyHTML:   msg.BodyHTML,
 					ReceivedAt: msg.ReceivedAt,
 				})
-				if code == "" && link == "" {
-					continue
+				if verified != nil {
+					break
 				}
-				verification = map[string]any{
-					"found":      true,
-					"code":       code,
-					"link":       link,
-					"from":       msg.FromAddress,
-					"subject":    clampLen(msg.Subject, 200),
-					"receivedAt": msg.ReceivedAt,
-				}
-				break
 			}
 		}
+	}
+	verification := map[string]any{"found": false}
+	if verified != nil {
+		verification = verified
+	} else if unverified != nil {
+		verification = unverified
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"address":      provisioned.ApplyInboxAddress,
 		"unreadCount":  unread,
 		"verification": verification,
 	})
+}
+
+const inboxVerificationSourceLimit = 50
+
+// inboxVerificationDomains is the verification allowlist built from the
+// profile's recent AI Apply runs and applications.
+func (h *Handler) inboxVerificationDomains(ctx context.Context, profileID string) map[string]bool {
+	var sites []verificationSite
+	if store, ok := h.repo.(aiApplyStore); ok && store != nil {
+		if runs, err := store.ListAIApplyRuns(ctx, profileID, inboxVerificationSourceLimit); err == nil {
+			for _, run := range runs {
+				sites = append(sites, verificationSite{applyURL: run.ApplyURL, siteKey: run.SiteKey, atsProvider: run.ATSProvider})
+			}
+		}
+	}
+	if page, err := h.repo.ListApplications(ctx, profileID, inboxVerificationSourceLimit, 0, "", ""); err == nil {
+		for _, app := range page.Applications {
+			sites = append(sites,
+				verificationSite{applyURL: app.CanonicalURL, atsProvider: app.ATSProvider},
+				verificationSite{applyURL: app.SourceURL})
+			if app.Job != nil {
+				sites = append(sites, verificationSite{applyURL: app.Job.ApplyURL})
+			}
+		}
+	}
+	return verificationDomains(sites...)
 }

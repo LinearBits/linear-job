@@ -312,7 +312,9 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 				"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy(reason)+").")
 		}
 	case aiRunFailed:
-		if reason == "interrupted" && aiApplyStepsHavePossibleSubmit(run.Steps) {
+		// Anything that ends after Submit (a timeout, an error, a closed tab, an
+		// older runner's failure) may have reached the employer.
+		if aiApplyStepsHavePossibleSubmit(run.Steps) {
 			updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, "uncertain-submit", "", false,
 				[]string{aiRunRunning, aiRunNeedsUser}, body.RunnerID)
 			if err == nil && updated != nil {
@@ -335,7 +337,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 					"Finish the application at "+firstNonBlank(run.JobCompany, "the employer")+" in the tab AI Apply left open ("+needsUserCopy("uncertain-submit")+").")
 			} else {
 				h.notifyRun(ctx, profileID, run, "AI Apply could not apply: "+run.JobTitle,
-					"Retry it from AI Apply or apply yourself ("+failedRunCopy(reason)+").")
+					failedRunBody(aiApplyStepsHavePossibleSubmit(updated.Steps), reason))
 			}
 		}
 	default:
@@ -439,6 +441,8 @@ func needsUserCopy(reason string) string {
 		return "the runner was turned off mid-application"
 	case reason == "uncertain-submit":
 		return "the runner lost contact near Submit; check the employer site or confirmation email before retrying"
+	case reason == aiApplySkipJobBoard:
+		return "the apply page is on a job board, where AI Apply does not apply for you"
 	case strings.HasPrefix(reason, "unknown-field:"):
 		return "it needs your answer to “" + strings.TrimSpace(strings.TrimPrefix(reason, "unknown-field:")) + "”"
 	case reason == "":
@@ -471,6 +475,15 @@ func failedRunCopy(reason string) string {
 		return "no application form was found; it may already be submitted"
 	}
 	return needsUserCopy(reason)
+}
+
+// failedRunBody words the "could not apply" notice. A run that may have
+// reached Submit never tells the candidate to apply again on their own.
+func failedRunBody(possibleSubmit bool, reason string) string {
+	if possibleSubmit {
+		return "It may already have been submitted: check the employer site and your apply inbox for a confirmation before you retry (" + failedRunCopy(reason) + ")."
+	}
+	return "Retry it from AI Apply or apply yourself (" + failedRunCopy(reason) + ")."
 }
 
 func (h *Handler) notifyRun(ctx context.Context, profileID string, run *AIApplyRun, title, body string) {

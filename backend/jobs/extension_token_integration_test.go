@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 )
@@ -54,7 +55,7 @@ func TestAuthenticateExtensionTokenThrottlesLastUsedPostgres(t *testing.T) {
 	}
 
 	for _, name := range []string{"recent", "stale", "never"} {
-		got, ok, err := repo.AuthenticateExtensionToken(ctx, tokens[name])
+		got, _, ok, err := repo.AuthenticateExtensionToken(ctx, tokens[name])
 		if err != nil || !ok || got != profileID {
 			t.Fatalf("%s token: profile=%q ok=%v err=%v", name, got, ok, err)
 		}
@@ -69,7 +70,7 @@ func TestAuthenticateExtensionTokenThrottlesLastUsedPostgres(t *testing.T) {
 		t.Fatal("a first use was not recorded")
 	}
 	for _, name := range []string{"revoked", "expired"} {
-		if got, ok, err := repo.AuthenticateExtensionToken(ctx, tokens[name]); err != nil || ok || got != "" {
+		if got, _, ok, err := repo.AuthenticateExtensionToken(ctx, tokens[name]); err != nil || ok || got != "" {
 			t.Fatalf("%s token authenticated: profile=%q ok=%v err=%v", name, got, ok, err)
 		}
 		if at := lastUsed(name); at != nil {
@@ -102,13 +103,55 @@ func TestAuthenticateExtensionTokenRefusesSuspendedAccountPostgres(t *testing.T)
 		values ($1::uuid, 'browser', $2, 'ljx_', now() + interval '1 day')`, profileID, token); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || !ok || got != profileID {
+	if got, _, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || !ok || got != profileID {
 		t.Fatalf("active account: profile=%q ok=%v err=%v", got, ok, err)
 	}
 	if _, err := db.Pool().Exec(ctx, `update public.profiles set account_status = 'suspended' where id = $1::uuid`, profileID); err != nil {
 		t.Fatal(err)
 	}
-	if got, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || ok || got != "" {
+	if got, _, ok, err := repo.AuthenticateExtensionToken(ctx, token); err != nil || ok || got != "" {
 		t.Fatalf("suspended account's token authenticated: profile=%q ok=%v err=%v", got, ok, err)
+	}
+}
+
+// New tokens carry explicit scopes; a token minted on the column default reads
+// back as the legacy set, which still opens every route.
+func TestExtensionTokenScopesRoundTripPostgres(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	defer db.Close()
+	ctx := context.Background()
+	repo := NewRepository(db)
+
+	const profileID = "a1111111-1111-1111-1111-11111111e7e2"
+	const scoped = "e7e2000000000000000000000000000000000000000000000000000000000001"
+	const legacy = "e7e2000000000000000000000000000000000000000000000000000000000002"
+	const unscoped = "e7e2000000000000000000000000000000000000000000000000000000000003"
+	cleanup := func() {
+		_, _ = db.Pool().Exec(ctx, `delete from linear_job.jobtrace_extension_tokens where profile_id = $1::uuid`, profileID)
+		_, _ = db.Pool().Exec(ctx, `delete from public.profiles where id = $1::uuid`, profileID)
+	}
+	cleanup()
+	defer cleanup()
+	if _, err := db.Pool().Exec(ctx, `insert into public.profiles (id) values ($1::uuid)`, profileID); err != nil {
+		t.Fatal(err)
+	}
+	device, err := repo.CreateExtensionDevice(ctx, profileID, "base", scoped, "ljx_", baseExtensionScopes, time.Now().Add(time.Hour))
+	if err != nil || !slices.Equal(device.Scopes, baseExtensionScopes) {
+		t.Fatalf("created device scopes %v, err %v", device.Scopes, err)
+	}
+	if got, scopes, ok, err := repo.AuthenticateExtensionToken(ctx, scoped); err != nil || !ok || got != profileID || !slices.Equal(scopes, baseExtensionScopes) {
+		t.Fatalf("scoped token: profile=%q scopes=%v ok=%v err=%v", got, scopes, ok, err)
+	}
+	if _, err := db.Pool().Exec(ctx, `
+		insert into linear_job.jobtrace_extension_tokens (profile_id, name, token_hash, token_prefix, expires_at)
+		values ($1::uuid, 'legacy', $2, 'ljx_', now() + interval '1 day')`, profileID, legacy); err != nil {
+		t.Fatal(err)
+	}
+	_, scopes, ok, err := repo.AuthenticateExtensionToken(ctx, legacy)
+	if err != nil || !ok || !slices.Equal(effectiveExtensionScopes(scopes), allExtensionScopes) {
+		t.Fatalf("legacy token: scopes=%v ok=%v err=%v", scopes, ok, err)
+	}
+	if _, err := repo.CreateExtensionDevice(ctx, profileID, "none", unscoped, "ljx_", nil, time.Now().Add(time.Hour)); err == nil {
+		t.Fatal("a token without explicit scopes was stored")
 	}
 }

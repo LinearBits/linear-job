@@ -58,6 +58,8 @@ var legacyArchive = jobcontract.LegacyArchivePlan{
 	   set full_name = null, email = null, phone = null, location = null, address = null,
 	       linkedin_url = null, github_url = null, portfolio_url = null,
 	       gender = null, veteran_status = null, disability_status = null,
+	       work_authorized = null, needs_sponsorship = null, willing_to_relocate = null,
+	       salary_expectation = '',
 	       updated_at = now()
 	 where profile_id = $1`,
 	},

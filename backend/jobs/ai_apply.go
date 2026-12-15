@@ -183,6 +183,9 @@ type aiApplyIdentity struct {
 	SecretsReady      bool       `json:"secretsReady"`
 	HasCustomPassword bool       `json:"hasCustomPassword"`
 	PasswordSetAt     *time.Time `json:"passwordSetAt,omitempty"`
+	// SharedPasswordWeak: the saved shared password predates the 12-character
+	// and common-password rule, so new sign-ups use per-site passwords.
+	SharedPasswordWeak bool `json:"sharedPasswordWeak"`
 }
 
 type aiApplyRunner struct {

@@ -23,6 +23,7 @@ const bridge = vi.hoisted(() => ({
     aiApplyNeedsUser: 0,
     aiApplyActiveStep: null,
     aiApplyPausedUntil: 0,
+    aiApplyPauseReason: null,
     aiApplyError: null,
     activeRunTitle: null,
     applyInboxAddress: null,

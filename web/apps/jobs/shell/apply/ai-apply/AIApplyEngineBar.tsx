@@ -18,6 +18,10 @@ import {
 } from '@jobs/design/components/AIApplyModeIcons';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
+import {
+  AllowAiApplyButtonOwnBridge,
+  aiApplyNeedsScope,
+} from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT, APPLY_ICON_BTN } from '../applyUi';
 import type { AIApplyOverview, AIApplySettingsPatch } from './aiApplyApi';
 import { AUTO_THRESHOLD_DEFAULT } from './aiApplyApi';
@@ -253,31 +257,47 @@ function CompanionRow({
   onToggleBrowserRunner: (enabled: boolean) => void;
 }) {
   const { runner } = overview;
+  const [allowNote, setAllowNote] = useState<string | null>(null);
   const ready = bridgeState.installed && bridgeState.connected;
-  const ok = ready || runner.connected;
-  const text = ready
-    ? `Companion active in this Chrome${bridgeState.version ? ` (v${bridgeState.version})` : ''} · runner ${
-        bridgeState.aiApplyEnabled
-          ? bridgeState.activeRunTitle
-            ? `working on ${bridgeState.activeRunTitle}`
-            : 'on'
-          : 'off'
-      }`
-    : bridgeState.aiApplyError
-      ? bridgeState.aiApplyError
-      : runner.connected
-        ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
-        : bridgeState.installed
-          ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
-          : 'Browser applications run in the Linear Job Companion extension.';
+  const needsScope = ready && aiApplyNeedsScope(bridgeState);
+  const ok = (ready && !needsScope) || runner.connected;
+  const text = needsScope
+    ? 'Companion connected in this Chrome. AI Apply needs your OK once before it can run here.'
+    : ready
+      ? `Companion active in this Chrome${bridgeState.version ? ` (v${bridgeState.version})` : ''} · runner ${
+          bridgeState.aiApplyEnabled
+            ? bridgeState.activeRunTitle
+              ? `working on ${bridgeState.activeRunTitle}`
+              : 'on'
+            : 'off'
+        }`
+      : bridgeState.aiApplyError
+        ? bridgeState.aiApplyError
+        : runner.connected
+          ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
+          : bridgeState.installed
+            ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
+            : 'Browser applications run in the Linear Job Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
       <Puzzle
         className={cn('mt-0.5 size-3.5 shrink-0', ok ? 'text-ink3' : 'text-warn')}
         aria-hidden
       />
-      <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink2">{text}</span>
-      {ready ? (
+      <span className="min-w-0 flex-1 text-[12px] leading-4 text-ink2">
+        {text}
+        {allowNote ? (
+          <span role="status" className="mt-0.5 block text-ink3">
+            {allowNote}
+          </span>
+        ) : null}
+      </span>
+      {needsScope ? (
+        <AllowAiApplyButtonOwnBridge
+          onResult={(note) => setAllowNote(note)}
+          className={APPLY_BTN_SOFT}
+        />
+      ) : ready ? (
         <button
           type="button"
           onClick={() => onToggleBrowserRunner(!bridgeState.aiApplyEnabled)}

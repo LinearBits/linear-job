@@ -241,7 +241,7 @@ export function PipelineTable({
           <caption className="sr-only">
             Tracked applications. Open a role for its full record.
           </caption>
-          <thead className="sticky top-0 z-10 bg-panel">
+          <thead className="sticky top-0 z-10 bg-[var(--jobs-muted-fill)] shadow-[0_1px_0_var(--jobs-hairline)]">
             <tr className="border-b border-[var(--jobs-hairline)] text-[length:var(--fs-xs)] font-medium text-ink3">
               {canMove ? (
                 <th className="w-9 px-3 py-2">
@@ -337,7 +337,7 @@ export function PipelineTable({
                       onClick={() => onOpen(app.id)}
                       onKeyDown={(e) => handleRowKey(app, e)}
                       title={place ? `${title} · ${place}` : title}
-                      className="flex min-h-6 w-full min-w-0 items-center gap-2 text-left outline-none focus-visible:underline max-sm:min-h-10 max-sm:flex-col max-sm:items-start max-sm:justify-center max-sm:gap-0"
+                      className="flex min-h-6 w-full min-w-0 flex-col items-start justify-center gap-0.5 text-left outline-none focus-visible:underline max-sm:min-h-10"
                     >
                       <span className="sr-only">
                         {closed
@@ -346,13 +346,15 @@ export function PipelineTable({
                       </span>
                       <span
                         aria-hidden
-                        className="min-w-0 max-w-full shrink-0 truncate text-[13px] font-medium tracking-[-0.01em] text-ink max-sm:line-clamp-2 max-sm:whitespace-normal max-sm:break-words xl:max-w-[75%]"
+                        className="min-w-0 max-w-full text-[13px] font-medium leading-snug tracking-[-0.01em] text-ink [overflow-wrap:anywhere]"
                       >
                         {title}
                       </span>
                       {place ? (
-                        // The place gives way first: a long address never truncates the role.
-                        <span aria-hidden className="hidden min-w-0 truncate text-ink3 xl:inline">
+                        <span
+                          aria-hidden
+                          className="hidden max-w-full truncate text-ink3 xl:inline"
+                        >
                           {place}
                         </span>
                       ) : null}
@@ -366,7 +368,7 @@ export function PipelineTable({
                       </span>
                     ) : null}
                   </td>
-                  <td className={cn(CELL, 'max-sm:hidden')}>
+                  <td className={cn(CELL, 'max-w-[13rem] max-sm:hidden')}>
                     <div className="flex min-w-0 items-center gap-2">
                       <CompanyAvatar
                         name={company}
@@ -375,7 +377,7 @@ export function PipelineTable({
                         className="h-5 w-5 rounded-md border-0"
                         initialsClassName="text-[9px]"
                       />
-                      <span className="truncate text-ink2" title={company}>
+                      <span className="min-w-0 text-ink2 [overflow-wrap:anywhere]" title={company}>
                         {company}
                       </span>
                     </div>

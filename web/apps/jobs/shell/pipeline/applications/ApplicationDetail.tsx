@@ -804,7 +804,7 @@ export function ApplicationDetail({
   );
 
   const detailContent = (
-    <div ref={contentRef} className="grid gap-5">
+    <div ref={contentRef} className="grid min-w-0 grid-cols-1 gap-4">
       {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] pb-2.5">
           <div className="flex min-w-0 items-center gap-2">
@@ -815,15 +815,15 @@ export function ApplicationDetail({
               className="h-8 w-8 rounded-lg"
             />
             <div className="min-w-0">
-              <div className="truncate text-sm font-semibold tracking-[-0.01em] text-ink">
+              <div className="text-sm font-semibold tracking-[-0.01em] text-ink [overflow-wrap:anywhere]">
                 {title}
               </div>
-              <div className="truncate text-[length:var(--fs-xs)] text-ink3">
+              <div className="text-[length:var(--fs-xs)] text-ink3 [overflow-wrap:anywhere]">
                 {[company, place].filter(Boolean).join(' · ')}
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-1">{detailActions}</div>
+          <div className="flex flex-wrap items-center gap-1">{detailActions}</div>
         </div>
       ) : null}
 

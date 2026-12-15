@@ -198,14 +198,17 @@ export const ApplicationCard = memo(function ApplicationCard({
             className="h-6 w-6 rounded-md border border-edge"
             initialsClassName="text-[10px] font-semibold"
           />
-          <span className="truncate text-xs font-medium text-ink2" title={company}>
+          <span
+            className="min-w-0 text-xs font-medium text-ink2 [overflow-wrap:anywhere]"
+            title={company}
+          >
             {company}
           </span>
         </span>
         <span
           aria-hidden
           title={title}
-          className="w-full line-clamp-2 break-words text-sm font-semibold leading-snug tracking-[-0.01em] text-ink"
+          className="w-full text-sm font-semibold [overflow-wrap:anywhere] leading-snug tracking-[-0.01em] text-ink"
         >
           {title}
         </span>

@@ -54,6 +54,11 @@ describe('PipelineBoard', () => {
           onMoveToStage={() => {}}
         />,
       );
+      if (isWide) {
+        const board = screen.getByRole('group', { name: 'Scrollable tracker stages' });
+        expect(board.tabIndex).toBe(0);
+        expect(board.style.gridTemplateColumns).toContain('14rem');
+      }
       const role = isWide ? 'region' : 'tab';
       expect(screen.queryByRole(role, { name: /^Saved/ })).toBeNull();
       expect(screen.queryByRole(role, { name: /^Closed/ })).toBeNull();

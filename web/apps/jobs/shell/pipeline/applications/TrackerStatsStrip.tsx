@@ -38,14 +38,16 @@ function Stat({
   return (
     <div
       title={title}
-      className={`relative grid min-w-0 content-start gap-0.5${hasRing ? ' pr-8' : ''}`}
+      className={`relative grid min-w-0 content-start gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel p-2${hasRing ? ' pr-9' : ''}`}
     >
-      <dt className="truncate text-[length:var(--fs-xs)] font-medium text-ink3">{label}</dt>
-      <dd className="text-base font-semibold leading-tight tracking-[-0.02em] tabular-nums text-ink">
+      <dt className="text-[length:var(--fs-xs)] font-medium text-ink3 [overflow-wrap:anywhere]">
+        {label}
+      </dt>
+      <dd className="text-lg font-semibold leading-tight tracking-[-0.02em] tabular-nums text-ink">
         {value}
         {hasRing ? (
           <ProgressRingSvg
-            className="absolute right-0 top-1/2 -translate-y-1/2"
+            className="absolute right-2 top-1/2 -translate-y-1/2"
             value={Math.round(ringPct * 100)}
             size={24}
             strokeWidth={2.4}
@@ -53,7 +55,9 @@ function Stat({
           />
         ) : null}
       </dd>
-      {detail ? <dd className="truncate text-[11px] tabular-nums text-ink3">{detail}</dd> : null}
+      {detail ? (
+        <dd className="text-[11px] tabular-nums text-ink3 [overflow-wrap:anywhere]">{detail}</dd>
+      ) : null}
     </div>
   );
 }
@@ -155,7 +159,7 @@ export function TrackerInsights({
             </div>
           ) : null}
           {stats.submitted > 0 ? (
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5 border-t border-[var(--jobs-hairline)] pt-2.5">
+            <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(8rem,100%),1fr))] gap-2">
               <Stat
                 label="Response rate"
                 value={formatRate(stats.responseRate)}

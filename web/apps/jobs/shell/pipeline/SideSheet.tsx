@@ -67,24 +67,24 @@ export function SideSheet({
         )}
       >
         {leading ? (
-          <div className="jobs-dialog__head">
+          <div className="jobs-dialog__head max-sm:flex-wrap">
             {leading}
             <div className="min-w-0 flex-1 self-center">
               <h2
                 id={titleId}
                 title={title}
-                className="line-clamp-2 break-words text-sm font-semibold leading-5 text-ink"
+                className="text-sm font-semibold leading-5 text-ink [overflow-wrap:anywhere]"
               >
                 {title}
               </h2>
               {subtitle ? (
-                <div className="truncate text-[length:var(--fs-xs)] leading-4 text-ink3">
+                <div className="text-[length:var(--fs-xs)] leading-4 text-ink3 [overflow-wrap:anywhere]">
                   {subtitle}
                 </div>
               ) : null}
             </div>
             {actions ? (
-              <div className="flex shrink-0 items-center gap-1 self-center sm:gap-1.5">
+              <div className="flex shrink-0 items-center gap-1 self-center max-sm:order-last max-sm:basis-full max-sm:justify-end sm:gap-1.5">
                 {actions}
               </div>
             ) : null}

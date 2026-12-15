@@ -11,6 +11,7 @@ import {
   type PipelineStage,
   type PipelineStageId,
 } from '@jobs/shell/hub/applications/pipelineMeta';
+import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { ApplicationCard, MOVE_HINT_ID } from './ApplicationCard';
 import type { ApplicationMailIndex } from './useApplicationMail';
 
@@ -92,6 +93,7 @@ function StageColumn({
   return (
     <section
       aria-labelledby={headingId}
+      data-stage={stage.id}
       data-hue={stage.hue}
       onDragOver={(event) => {
         if (!draggingId) return;
@@ -177,7 +179,7 @@ function StageHeader({
       </h3>
       {count ? (
         <span
-          className="text-[length:var(--fs-xs)] tabular-nums text-ink3"
+          className="ml-auto shrink-0 rounded border border-[var(--jobs-hairline)] bg-panel px-1.5 text-[length:var(--fs-xs)] tabular-nums text-ink2"
           title={
             count.total > count.shown
               ? `${count.shown} loaded of ${count.total} in this stage`
@@ -390,14 +392,32 @@ export function PipelineBoard({
     </div>
   );
 
+  // Until the reader picks a stage, show the first one that holds cards.
+  const active =
+    stages.find((stage) => stage.id === mobileStage) ??
+    stages.find((stage) => stage.id === preferredStage) ??
+    stages.find((stage) => (byStage.get(stage.id)?.length ?? 0) > 0) ??
+    stages[0]!;
+  const stageRow = useRef<HTMLDivElement>(null);
+  useScrollRow(
+    stageRow,
+    wide
+      ? preferredStage && { selector: '[data-stage="' + preferredStage + '"]', key: preferredStage }
+      : { selector: '[aria-selected="true"]', key: active.id },
+  );
+
   if (wide) {
     return (
       <div ref={rootRef} className="min-w-0 pb-1">
         {hint}
         {visibilityControl}
         <div
-          className="grid items-stretch gap-3"
-          style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
+          ref={stageRow}
+          role="group"
+          aria-label="Scrollable tracker stages"
+          tabIndex={0}
+          className="grid items-stretch gap-3 overflow-x-auto overscroll-x-contain pb-2 focus-visible:outline-accent"
+          style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(min(14rem, 100%), 1fr))` }}
         >
           {stages.map((stage) => (
             <StageColumn key={stage.id} {...columnProps(stage, PIPELINE_STAGES.indexOf(stage))} />
@@ -407,26 +427,21 @@ export function PipelineBoard({
     );
   }
 
-  // Until the reader picks a stage, show the first one that holds cards.
-  const active =
-    stages.find((stage) => stage.id === mobileStage) ??
-    stages.find((stage) => stage.id === preferredStage) ??
-    stages.find((stage) => (byStage.get(stage.id)?.length ?? 0) > 0) ??
-    stages[0]!;
   const activeIndex = Math.max(
     0,
     PIPELINE_STAGES.findIndex((stage) => stage.id === active.id),
   );
   return (
-    <div ref={rootRef} className="flex flex-col gap-3">
+    <div ref={rootRef} className="flex min-w-0 flex-col gap-3">
       {hint}
       {visibilityControl}
       <div
+        ref={stageRow}
         role="tablist"
         aria-label="Tracker stage"
         onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
-        style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(0, 1fr))` }}
-        className="grid gap-0.5 rounded-lg bg-[var(--jobs-muted-fill)] p-0.5"
+        style={{ gridTemplateColumns: `repeat(${stages.length}, minmax(max-content, 1fr))` }}
+        className="grid min-w-0 gap-0.5 overflow-x-auto border-b border-[var(--jobs-hairline)]"
       >
         {stages.map((stage) => {
           const selected = stage.id === active.id;
@@ -442,15 +457,13 @@ export function PipelineBoard({
               data-hue={stage.hue}
               onClick={() => setMobilePick({ id: stage.id, under: preferredStage })}
               className={cn(
-                'flex min-w-0 flex-col items-center gap-0.5 rounded-md px-1 py-1.5 text-[length:var(--fs-2xs)] font-medium transition-colors',
-                selected
-                  ? 'bg-panel text-ink shadow-[0_0_0_1px_var(--jobs-hairline)]'
-                  : 'text-ink3 hover:text-ink',
+                'flex flex-col items-center gap-0.5 border-b-2 border-transparent px-2 py-1.5 text-[length:var(--fs-2xs)] font-medium transition-colors',
+                selected ? 'border-accent text-ink' : 'text-ink3 hover:text-ink',
               )}
             >
               <span className="flex max-w-full items-center gap-1">
                 <span aria-hidden className="jobs-dot" />
-                <span className="truncate">{stage.label}</span>
+                <span className="whitespace-nowrap">{stage.label}</span>
               </span>
               <span className="tabular-nums">{totals[stage.id].total}</span>
             </button>

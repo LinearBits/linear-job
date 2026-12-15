@@ -25,13 +25,14 @@ export function SettingsCard({
     <section
       id={id}
       aria-labelledby={`${id}-title`}
-      className="jobs-card flex min-w-0 scroll-mt-20 flex-col gap-2 p-3"
+      tabIndex={-1}
+      className="jobs-card flex min-w-0 scroll-mt-20 flex-col gap-3 p-4"
     >
-      <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1.5">
+      <div className="-mx-4 -mt-4 flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2 rounded-t-[inherit] border-b border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-3">
         <span aria-hidden className="mt-0.5 text-ink3 [&_svg]:size-3.5">
           {icon}
         </span>
-        <div className="min-w-[12rem] flex-1">
+        <div className="min-w-[min(12rem,100%)] flex-1">
           <h2
             id={`${id}-title`}
             className="text-[length:var(--fs-sm)] font-semibold leading-5 text-ink"
@@ -43,7 +44,7 @@ export function SettingsCard({
           ) : null}
         </div>
         {action ? (
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 max-sm:basis-full max-sm:pl-[1.375rem] sm:ml-auto">
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 max-sm:basis-full sm:ml-auto">
             {action}
           </div>
         ) : null}

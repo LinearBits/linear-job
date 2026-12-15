@@ -29,6 +29,7 @@ import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { SettingsLayout } from './SettingsLayout';
 import { ApplyInboxSection } from './ApplyInboxSection';
 import { JobsAIKeysSection } from './JobsAIKeysSection';
 import { CompanionSettingsCard } from './CompanionSettingsCard';
@@ -215,7 +216,7 @@ function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
       ) : (
         <ul
           aria-label="Connected assistants"
-          className="flex flex-col divide-y divide-edge rounded-xl border border-edge"
+          className="flex flex-col divide-y divide-edge rounded-md border border-edge"
         >
           {state.apps.map((app) => (
             <li
@@ -223,7 +224,10 @@ function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
               className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]"
             >
               <span className="min-w-0 flex-1">
-                <span title={app.clientName} className="block truncate font-medium text-ink">
+                <span
+                  title={app.clientName}
+                  className="block font-medium text-ink [overflow-wrap:anywhere]"
+                >
                   {app.clientName}
                 </span>
                 <span className="block truncate text-ink3">
@@ -568,29 +572,26 @@ export function JobsSettingsPage() {
           </>
         }
       />
-      <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3">
-          <JobsAIKeysSection readOnly={readOnly} />
-          <CompanionSettingsCard />
-          <ConnectedAppsSection readOnly={readOnly} />
-          <TelegramSection readOnly={readOnly} />
-          <ApplyInboxSection readOnly={readOnly} />
-          <AccountSection readOnly={readOnly} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-3">
-          {/* Profile styles are scoped to .profile-app; this section is shared with the profile page. */}
-          <section
-            id="notifications"
-            aria-label="Notifications"
-            className="profile-app min-w-0 scroll-mt-20"
-            data-hue="sky"
-          >
-            <JobsNotificationPreferencesSection readOnly={readOnly} compact />
-          </section>
-          <WorkspacePreferencesSection readOnly={readOnly} />
-          <DeviceDataSection />
-        </div>
-      </div>
+      <SettingsLayout>
+        <JobsAIKeysSection readOnly={readOnly} />
+        <CompanionSettingsCard />
+        <ConnectedAppsSection readOnly={readOnly} />
+        <TelegramSection readOnly={readOnly} />
+        <ApplyInboxSection readOnly={readOnly} />
+        {/* Profile styles are scoped to .profile-app; this section is shared with the profile page. */}
+        <section
+          id="notifications"
+          tabIndex={-1}
+          aria-label="Notifications"
+          className="profile-app min-w-0 scroll-mt-20"
+          data-hue="sky"
+        >
+          <JobsNotificationPreferencesSection readOnly={readOnly} compact />
+        </section>
+        <WorkspacePreferencesSection readOnly={readOnly} />
+        <DeviceDataSection />
+        <AccountSection readOnly={readOnly} />
+      </SettingsLayout>
     </JobsScrollFrame>
   );
 }

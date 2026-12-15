@@ -606,8 +606,9 @@ picks in UTC. `GET|PATCH|DELETE /api/jobs/telegram` read, change and unlink.
 **Settings and guided setup** (`web/apps/jobs/shell/settings/`, `web/apps/jobs/shell/onboarding/`).
 `/jobs/settings` gathers Jobs notifications (the profile page's section, in its `.profile-app`
 scope), the apply address and forwarding, CSV and JSON exports, connected assistants with the MCP
-address, Telegram, plan and credits, and a short FAQ; the top bar's settings button and the
-notification bell lead there. `/jobs/get-started` walks four steps from
+address, Telegram, plan and credits, and a short FAQ. Section links preserve the workspace
+query and focus the destination card. The top bar's settings button and notification bell lead
+there. `/jobs/get-started` walks four steps from
 `GET /api/jobs/setup-status` (shared with the MCP `get_setup_status` tool): a résumé, target titles
 and places, matching switched on with an AI Apply mode (AI Apply itself is on in manual mode by
 default), and a first kit. Home shows a dismissible "Finish setting up" row until all four are

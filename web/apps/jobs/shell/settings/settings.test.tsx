@@ -460,6 +460,22 @@ describe('Jobs settings', () => {
     );
   });
 
+  it('navigates to visible settings sections without losing the workspace URL', async () => {
+    renderAt('/jobs/settings?from=setup#notifications', <JobsSettingsPage />);
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(document.getElementById((link as HTMLAnchorElement).hash.slice(1))).toBeTruthy();
+    }
+    const notifications = within(nav).getByRole('link', { name: 'Notifications' });
+    expect(notifications.getAttribute('aria-current')).toBe('location');
+    const prefs = within(nav).getByRole('link', { name: 'Search preferences' });
+    expect(prefs.getAttribute('href')).toBe('/jobs/settings?from=setup#workspace-prefs');
+    fireEvent.click(prefs);
+    await waitFor(() => expect(prefs.getAttribute('aria-current')).toBe('location'));
+    expect(notifications.hasAttribute('aria-current')).toBe(false);
+    expect(document.activeElement?.id).toBe('workspace-prefs');
+  });
+
   it('updates weekly application target and unhides hidden companies in workspace preferences', async () => {
     window.localStorage.setItem(
       'linearbits:jobs:ui-prefs:v1',

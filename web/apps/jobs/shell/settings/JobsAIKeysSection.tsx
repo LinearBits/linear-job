@@ -31,6 +31,7 @@ import {
   validateKeyFormatHint,
 } from '@/components/shared/aiKeyProviders';
 import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
+import { SettingsCard } from './SettingsCard';
 import { preferredAIProvider, useAIProviderStatus } from './useAIProviderStatus';
 
 const FEATURE_ROUTES: ReadonlyArray<{ key: string; label: string; hint: string }> = [
@@ -267,32 +268,20 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   };
 
   return (
-    <section
+    <SettingsCard
       id="ai-keys"
-      aria-labelledby="ai-keys-title"
-      className="jobs-card flex min-w-0 scroll-mt-20 flex-col gap-2 p-3"
-    >
-      <div className="flex min-w-0 items-start gap-2">
-        <KeyRound aria-hidden className="mt-0.5 size-3.5 shrink-0 text-ink3" />
-        <div className="min-w-0 flex-1">
-          <h2
-            id="ai-keys-title"
-            className="text-[length:var(--fs-sm)] font-semibold leading-5 text-ink"
-          >
-            AI providers
-          </h2>
-          <p className="text-[length:var(--fs-xs)] leading-snug text-ink3">
-            Your own key powers résumé, writing and AI Apply tools.
-          </p>
-        </div>
-        {configuredProviders.length > 0 ? (
+      title="AI providers"
+      icon={<KeyRound />}
+      lede="Your own key powers résumé, writing and AI Apply tools."
+      action={
+        configuredProviders.length > 0 ? (
           <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-[length:var(--fs-2xs)] font-semibold text-good">
             <CheckCircle2 className="size-3" aria-hidden />
             {configuredProviders.length} connected
           </span>
-        ) : null}
-      </div>
-
+        ) : null
+      }
+    >
       {!loading && loadFailed ? (
         <p
           role="alert"
@@ -318,7 +307,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
           <div
             role="group"
             aria-label="AI providers"
-            className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-3 xl:grid-cols-4"
+            className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-1.5"
           >
             {providers.map((entry) => {
               const saved = savedFor(entry.id);
@@ -343,7 +332,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                   className={cn(
                     'flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-left text-[length:var(--fs-xs)] transition',
                     current
-                      ? 'border-ink bg-panel2/80 shadow-xs'
+                      ? 'border-accent bg-[var(--jobs-muted-fill)]'
                       : 'border-edge bg-panel hover:border-edge2',
                     off && 'opacity-50',
                   )}
@@ -374,7 +363,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
               Pick one: its key page opens, and a key you copy there connects on its own.
             </p>
           ) : (
-            <div className="flex flex-col gap-2 rounded-xl border border-edge bg-panel2/30 p-2.5">
+            <div className="flex flex-col gap-2 rounded-md border border-edge bg-panel2/30 p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 flex-1 text-[length:var(--fs-2xs)] text-ink3">
                   <span className="font-semibold text-ink">{selected.label}</span> ·{' '}
@@ -552,12 +541,12 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
           )}
 
           {configuredProviders.length > 0 ? (
-            <div className="rounded-xl border border-edge bg-panel2/40 p-2.5">
+            <div className="rounded-md border border-edge bg-panel2/40 p-2.5">
               <p className="mb-1.5 flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
                 <Sparkles className="size-3.5 text-ink2" aria-hidden />
                 Which key each tool uses
               </p>
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-2">
                 {FEATURE_ROUTES.map((feat) => {
                   // A route to a provider whose key was removed falls back to the active key.
                   const routed = status?.ai?.routes?.[feat.key]?.provider ?? '';
@@ -594,6 +583,6 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
           ) : null}
         </>
       )}
-    </section>
+    </SettingsCard>
   );
 }

@@ -48,9 +48,9 @@ function JobsAccessDenied() {
  * menu), then page · dock. No footer: the page runs to the bottom edge. The
  * page's own command row comes straight under the header: no strip of chrome
  * between them.
- * The nav rides in Learn's header between the logo and the profile; where the
- * header has no room (phones) or there is none (tests, embeds) it stands as
- * the row above the page, and its ≡ opens the nav drawer. Beside the unified
+ * The nav rides between the logo and the profile, collapsing into the Jobs
+ * drawer on phones. Without a host (tests, embeds) it stands above the page.
+ * Beside the unified
  * rail the rail lists the workspaces, so the header keeps its tools mode and
  * no drawer is mounted.
  */
@@ -111,7 +111,7 @@ export function JobsLayout() {
               data-density={density}
               data-jobs-ui-density={prefs.density}
               data-hue={hue}
-              className="jobs-app jobs-subbar-host flex min-w-0 flex-1 items-center"
+              className="jobs-app flex min-w-0 flex-1 items-center"
             >
               <JobsTopBar placement="header" />
             </div>

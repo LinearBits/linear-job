@@ -7,12 +7,17 @@ import { ExtensionPanel } from '@jobs/shell/hub/shared/ExtensionPanel';
  * is switched off; AI Apply › Setup holds them otherwise. A pairing link to
  * Setup lands here then (see `JobsModuleGate`).
  */
-export function CompanionSettingsCard() {
+export function useCompanionSettingsVisible() {
   const extensionOn = useFeatureFlag('jobs_extension');
   const aiApplyOn = useFeatureFlag('jobs_ai_apply');
-  if (!extensionOn || aiApplyOn) return null;
+  return extensionOn && !aiApplyOn;
+}
+
+export function CompanionSettingsCard() {
+  const visible = useCompanionSettingsVisible();
+  if (!visible) return null;
   return (
-    <div id={APPLY_CARDS.extension.id} className="min-w-0 scroll-mt-3">
+    <div id={APPLY_CARDS.extension.id} tabIndex={-1} className="min-w-0 scroll-mt-20">
       <ExtensionPanel />
     </div>
   );

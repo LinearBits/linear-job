@@ -1,6 +1,6 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Clock, Compass, Globe, Search, Sparkles, X } from 'lucide-react';
+import { ChevronRight, Clock, Compass, Globe, Search, Sparkles, X } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { ROLE_VISUALS } from '@jobs/design/roleVisuals';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -85,7 +85,7 @@ function heroSubline(stats: JobStats | null): string {
   const active = Number(stats?.activeTotal);
   if (active === 0) return 'No open tech roles are listed yet.';
   if (!Number.isFinite(active) || active < 0) {
-    return 'Search the catalog for engineering roles.';
+    return 'Search by skill, company, or location.';
   }
   const count = Math.round(active).toLocaleString('en-US');
   const roleLabel = active === 1 ? 'role' : 'roles';
@@ -97,20 +97,39 @@ function heroSubline(stats: JobStats | null): string {
     : total;
 }
 
-/**
- * Home's hero: a title, the live size of the board, and one wide search bar
- * (what · where · Search), then a quiet row with Remote, a Browse dropdown
- * (quick searches, every role, recent searches) and the latest searches as
- * chips. Picking a company goes straight to that company's roles.
- */
+function useBrowseRoles() {
+  const { featuredRoles } = useJobsSiteConfig();
+  const featured = featuredRoles.filter(isRoleCategory);
+  return featured.length > 0 ? featured : ROLE_CATEGORIES;
+}
+
+export function RoleShortcuts() {
+  const roles = useBrowseRoles();
+  return (
+    <nav aria-label="Explore by role" className="jobs-role-shortcuts">
+      <h2 className="jobs-home-section__title">Explore by role</h2>
+      <div className="jobs-role-shortcuts__grid">
+        {roles.slice(0, 8).map((role) => {
+          const { icon: Icon, hue } = ROLE_VISUALS[role];
+          return (
+            <Link key={role} to={searchPath(`?role=${role}`)} data-hue={hue}>
+              <span><Icon className="size-4" aria-hidden /></span>
+              {roleLabel(role)}
+              <ChevronRight className="size-3.5" aria-hidden />
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
 export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
   const navigate = useNavigate();
   const signedIn = useSignedIn();
   const titleId = useId();
   const { prefs, update: updatePrefs } = useJobsUiPrefs();
-  const { featuredRoles } = useJobsSiteConfig();
-  const featured = featuredRoles.filter(isRoleCategory);
-  const browseRoles = featured.length > 0 ? featured : ROLE_CATEGORIES;
+  const browseRoles = useBrowseRoles();
   const [draft, setDraft] = useState<SearchDraft>({
     query: '',
     company: '',
@@ -150,7 +169,7 @@ export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
   return (
     <section
       aria-labelledby={titleId}
-      className="jobs-hero"
+      className={signedIn ? 'jobs-hero' : 'jobs-hero jobs-hero--visitor'}
       {...tourAnchor(TOUR_ANCHORS.jobsSearch)}
     >
       <div className="jobs-hero__head">
@@ -186,8 +205,8 @@ export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
           />
         </div>
         <button type="submit" aria-label="Search jobs" className="jobs-hero-search__go">
-          <Search className="size-4 sm:hidden" aria-hidden />
-          <span>Search</span>
+          <Search className="size-4" aria-hidden />
+          <span>Search jobs</span>
         </button>
       </form>
 

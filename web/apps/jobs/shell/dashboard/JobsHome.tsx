@@ -36,7 +36,7 @@ import { scopedJobsKey } from '@jobs/store/jobsAccountScope';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeBattlePlanCard } from './HomeBattlePlanCard';
-import { HomeSearchPanel } from './HomeSearchPanel';
+import { HomeSearchPanel, RoleShortcuts } from './HomeSearchPanel';
 import { useHomeDiscover } from './useHomeDiscover';
 import {
   InterviewsCard,
@@ -157,14 +157,13 @@ function VisitorCard() {
           Make this search yours
         </h2>
         <p className="jobs-visitor-card__text">
-          Sign in to keep saved roles on every device, get alerts for new matches, and see how your
-          résumé fits each job.
+          Save jobs across devices, get alerts, and see how your résumé matches each role.
         </p>
       </div>
       <button
         type="button"
         onClick={() => openAuthDialog({ source: 'jobs-home-hero' })}
-        className="jobs-btn-hue !h-9 shrink-0 !px-4"
+        className="jobs-visitor-card__action"
       >
         Sign in
         <ArrowRight className="size-3.5" aria-hidden />
@@ -492,16 +491,17 @@ function JobsHomeContent() {
   }
 
   if (!signedIn) {
-    // Visitors: one sign-in card, their device tracker once it holds a role,
-    // then what is hiring. No zero counters, no empty cards.
     const deviceRoles =
       pipeline.status === 'ready' &&
       pipeline.data.local &&
       pipeline.data.stages.active + pipeline.data.stages.closed > 0;
     return (
-      <JobsScrollFrame width="wide" innerClassName="jobs-home">
+      <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
         <HomeSearchPanel stats={discover.stats} />
-        <VisitorCard />
+        <div className="jobs-home-columns">
+          <RoleShortcuts />
+          <VisitorCard />
+        </div>
         {deviceRoles ? (
           <PipelineCard tile={pipeline} activity={activity} now={now} onRetry={retry} />
         ) : null}

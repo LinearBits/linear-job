@@ -11,9 +11,11 @@ import {
   MessageCircle,
   Rocket,
   Settings,
+  Workflow,
 } from 'lucide-react';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useAuth } from '@/platform/session/authContext';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { pagePath } from '@/lib/navigation/appRoute';
@@ -21,18 +23,19 @@ import { JobsNotificationPreferencesSection } from '@/surfaces/account/profile/J
 import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { formatShortDate } from '@jobs/lib/format';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
+import { PipelineLifecycleForm } from '@jobs/shell/pipeline/applications/PipelineLifecycleSettings';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
-import { SettingsLayout } from './SettingsLayout';
+import { SettingsLayout, type SettingsNavigationGroup } from './SettingsLayout';
 import { ApplyInboxSection } from './ApplyInboxSection';
 import { JobsAIKeysSection } from './JobsAIKeysSection';
-import { CompanionSettingsCard } from './CompanionSettingsCard';
+import { CompanionSettingsCard, useCompanionSettingsVisible } from './CompanionSettingsCard';
 import { DeviceDataSection } from './DeviceDataSection';
 import { WorkspacePreferencesSection } from './WorkspacePreferencesSection';
 import { useScrollToHashCard } from '../apply/ApplyCard';
@@ -529,6 +532,8 @@ function SettingsQuestions() {
 export function JobsSettingsPage() {
   const signedIn = useSignedIn();
   const { loading, impersonating } = useAuth();
+  const companion = useCompanionSettingsVisible();
+  const aiApply = useFeatureFlag('jobs_ai_apply');
   const readOnly = Boolean(impersonating);
   useScrollToHashCard(!loading && signedIn);
 
@@ -551,19 +556,61 @@ export function JobsSettingsPage() {
     );
   }
 
+  const groups: readonly SettingsNavigationGroup[] = [
+    {
+      title: 'General',
+      sections: [
+        [
+          'workspace-prefs',
+          'Search preferences',
+          'weekly application target starred hidden companies watched skills',
+        ],
+        ['notifications', 'Notifications', 'email alerts reminders'],
+        ['mailbox', 'Apply inbox', 'mail address forwarding'],
+        ...(!readOnly
+          ? [['pipeline-rules', 'Pipeline rules', 'automatically close no response quiet days'] as const]
+          : []),
+      ],
+    },
+    {
+      title: 'Connections',
+      sections: [
+        ['ai-keys', 'AI providers', 'key model'],
+        ...(companion
+          ? [[APPLY_CARDS.extension.id, 'Job Companion', 'browser extension'] as const]
+          : []),
+        ['connected-apps', 'AI assistants', 'claude chatgpt mcp'],
+        ['telegram', 'Telegram', 'daily summary bot'],
+      ],
+    },
+    {
+      title: 'Account and data',
+      sections: [
+        ['device-data', 'This device', 'local storage privacy'],
+        ['export', 'Plan and data', 'credits invoices download export'],
+      ],
+    },
+  ];
+
   return (
     <JobsScrollFrame width="wide">
       <JobsCommandRow
         title="Settings"
         hue="cyan"
         headingLevel={1}
-        subtitle="Notifications, inbox, assistants and your data"
+        subtitle="Search preferences, connections and account data"
         actions={
           <>
             <Link to={JOBS_PATHS.getStarted} className="jobs-btn-soft">
               <Rocket className="size-3.5" aria-hidden />
               <span className="max-sm:sr-only">Guided setup</span>
             </Link>
+            {aiApply && (
+              <Link to={`${JOBS_PATHS.applyAI}?view=setup`} className="jobs-btn-soft">
+                <Bot className="size-3.5" aria-hidden />
+                <span className="max-sm:sr-only">AI Apply setup</span>
+              </Link>
+            )}
             <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
               <Layers className="size-3.5" aria-hidden />
               <span className="max-sm:sr-only">Role searches</span>
@@ -572,12 +619,8 @@ export function JobsSettingsPage() {
           </>
         }
       />
-      <SettingsLayout>
-        <JobsAIKeysSection readOnly={readOnly} />
-        <CompanionSettingsCard />
-        <ConnectedAppsSection readOnly={readOnly} />
-        <TelegramSection readOnly={readOnly} />
-        <ApplyInboxSection readOnly={readOnly} />
+      <SettingsLayout groups={groups}>
+        <WorkspacePreferencesSection readOnly={readOnly} />
         {/* Profile styles are scoped to .profile-app; this section is shared with the profile page. */}
         <section
           id="notifications"
@@ -588,7 +631,21 @@ export function JobsSettingsPage() {
         >
           <JobsNotificationPreferencesSection readOnly={readOnly} compact />
         </section>
-        <WorkspacePreferencesSection readOnly={readOnly} />
+        <ApplyInboxSection readOnly={readOnly} />
+        {!readOnly && (
+          <SettingsCard
+            id="pipeline-rules"
+            icon={<Workflow />}
+            title="Pipeline rules"
+            lede="Choose when quiet applications close automatically."
+          >
+            <PipelineLifecycleForm />
+          </SettingsCard>
+        )}
+        <JobsAIKeysSection readOnly={readOnly} />
+        <CompanionSettingsCard />
+        <ConnectedAppsSection readOnly={readOnly} />
+        <TelegramSection readOnly={readOnly} />
         <DeviceDataSection />
         <AccountSection readOnly={readOnly} />
       </SettingsLayout>

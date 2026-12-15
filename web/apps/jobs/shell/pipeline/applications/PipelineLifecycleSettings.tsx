@@ -9,7 +9,7 @@ import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
 type Policy = { autoClose: boolean; noResponseDays: number };
 
-function PolicyForm() {
+export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }) {
   const { push } = useToast();
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [days, setDays] = useState('60');
@@ -49,13 +49,13 @@ function PolicyForm() {
 
   return (
     <form
-      className="grid gap-2.5 p-3 text-sm"
+      className={popover ? 'grid gap-2.5 p-3 text-sm' : 'grid gap-2.5 text-sm'}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      <p className="font-medium text-ink">Keep the pipeline current</p>
+      {popover ? <p className="font-medium text-ink">Keep the pipeline current</p> : null}
       {error ? (
         <p role="alert" className="text-bad">
           {error}
@@ -110,7 +110,7 @@ function PolicyForm() {
 export function PipelineLifecycleSettings() {
   return (
     <FilterDropdown label="Rules" icon={Settings2} value={null} active={false} width={340}>
-      {() => <PolicyForm />}
+      {() => <PipelineLifecycleForm popover />}
     </FilterDropdown>
   );
 }

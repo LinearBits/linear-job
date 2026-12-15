@@ -1103,6 +1103,11 @@ export function ResumesPage() {
           onModeChange={setAddMode}
           onClose={() => setAddMode(null)}
           onAdded={handleFileUploaded}
+          onStartBlank={(bp) => {
+            setAddMode(null);
+            void startBlankResume(bp);
+          }}
+          creatingBlank={creatingBlank}
           onOpenSettings={() => openSettings()}
           ensureSignedIn={ensureSignedIn}
           useLocal={useLocalResumes}

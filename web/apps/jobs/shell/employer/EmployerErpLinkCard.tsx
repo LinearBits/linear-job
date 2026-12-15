@@ -91,7 +91,14 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
     setHidden(false);
     setState(res.data);
     const link = res.data.link;
-    setChoice(link ? choiceKey(link.tenantId, link.companyId) : '');
+    const firstEnabled = res.data.companies.find((c) => c.recruitmentEnabled);
+    setChoice(
+      link
+        ? choiceKey(link.tenantId, link.companyId)
+        : firstEnabled
+          ? choiceKey(firstEnabled.tenantId, firstEnabled.companyId)
+          : '',
+    );
   }, [organization.id]);
 
   useEffect(() => {
@@ -152,7 +159,8 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
           return;
         }
         setState((current) => (current ? { ...current, link: null } : current));
-        setChoice('');
+        const firstEnabled = companies.find((c) => c.recruitmentEnabled);
+        setChoice(firstEnabled ? choiceKey(firstEnabled.tenantId, firstEnabled.companyId) : '');
         setReport(null);
         setNotice('Unlinked. Records already in the ERP stay there.');
       } else {
@@ -262,7 +270,7 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
                         setConfirming(null);
                       }}
                     >
-                      <option value="">Choose a company…</option>
+                      {!choice ? <option value="">Choose a company…</option> : null}
                       {companies.map((c) => (
                         <option
                           key={choiceKey(c.tenantId, c.companyId)}

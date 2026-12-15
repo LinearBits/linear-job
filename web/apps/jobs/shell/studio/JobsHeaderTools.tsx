@@ -58,7 +58,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         aria-haspopup="dialog"
         className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
       >
-        <Search className="size-5" aria-hidden />
+        <Search className="jobs-nav-icon" aria-hidden />
         <kbd className="jobs-kbd" aria-hidden>
           {JOBS_PALETTE_KEY_LABEL}
         </kbd>

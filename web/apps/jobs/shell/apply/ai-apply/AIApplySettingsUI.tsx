@@ -36,7 +36,16 @@ export function SettingsSection({
 }) {
   const headingId = useId();
   return (
-    <section id={id} aria-labelledby={headingId} className={cn('min-w-0 scroll-mt-3', className)}>
+    <section
+      id={id}
+      tabIndex={id ? -1 : undefined}
+      aria-labelledby={headingId}
+      className={cn(
+        'min-w-0',
+        id ? 'scroll-mt-24 @4xl/settings:scroll-mt-3' : 'scroll-mt-3',
+        className,
+      )}
+    >
       <div className="flex min-h-8 min-w-0 items-center justify-between gap-2 px-0.5 pb-1.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <h2

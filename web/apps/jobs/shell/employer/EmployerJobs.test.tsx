@@ -499,6 +499,8 @@ describe('EmployerJobs', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Post your first role' }));
 
     const category = screen.getByLabelText(/Role category/) as HTMLSelectElement;
+    expect(category.value).toBe('Software engineering');
+    expect(Array.from(category.options).some((option) => option.value === '')).toBe(false);
     const labels = Array.from(category.options)
       .map((option) => option.value)
       .filter(Boolean);
@@ -510,6 +512,13 @@ describe('EmployerJobs', () => {
     expect((screen.getByLabelText(/Job title/) as HTMLInputElement).placeholder).toBe(
       'Senior iOS Engineer',
     );
+
+    const templateBar = screen.getByTestId('employer-job-template-bar');
+    fireEvent.click(within(templateBar).getByRole('button', { name: 'Backend engineer' }));
+    expect((screen.getByLabelText(/Job title/) as HTMLInputElement).value).toBe(
+      'Senior Backend Engineer',
+    );
+    expect((screen.getByLabelText(/Role category/) as HTMLSelectElement).value).toBe('Backend');
   });
 
   it('explains a 422 at publish for a non-tech title and keeps publishing off until it changes', async () => {

@@ -1,10 +1,4 @@
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { Check } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
@@ -364,6 +358,14 @@ export function EmployerSettings({
   return (
     <div className="grid gap-3">
       <EmployerPageHeader title="Settings" />
+      <nav className="flex flex-wrap gap-2" aria-label="Hiring settings sections">
+        <a href="#company-settings" className="jobs-btn-soft">
+          Company settings
+        </a>
+        <a href="#personal-settings" className="jobs-btn-soft">
+          Personal settings
+        </a>
+      </nav>
       {error ? (
         <p
           role="alert"
@@ -384,9 +386,16 @@ export function EmployerSettings({
         </p>
       ) : null}
 
-      {/* Company (organization, team) on the left; your own notifications on the right. */}
       <div className="grid items-start gap-3 lg:grid-cols-2">
-        <div className="grid min-w-0 gap-3">
+        <section
+          id="company-settings"
+          tabIndex={-1}
+          aria-labelledby="company-settings-title"
+          className="grid min-w-0 gap-3"
+        >
+          <h2 id="company-settings-title" className="text-xs font-semibold text-ink2">
+            Company settings
+          </h2>
           <EmployerOrganizationPanel
             organization={organization}
             name={name}
@@ -453,21 +462,31 @@ export function EmployerSettings({
             onRemoveMember={(member) => void removeMember(member)}
           />
           <EmployerErpLinkCard organization={organization} />
-        </div>
+        </section>
 
-        <EmployerNotificationsPanel
-          preferencesLoading={preferencesLoading}
-          preferencesRefreshing={preferencesRefreshing}
-          preferencesLoadError={preferencesLoadError}
-          notificationsBusy={notificationsBusy}
-          preferencesChanged={preferencesChanged}
-          savingNotifications={saving === 'notifications'}
-          preferenceFor={preferenceFor}
-          onRetryPreferences={() => void loadPreferences()}
-          onTogglePreference={togglePreference}
-          onSetCadence={setCadence}
-          onSavePreferences={() => void savePreferences()}
-        />
+        <section
+          id="personal-settings"
+          tabIndex={-1}
+          aria-labelledby="personal-settings-title"
+          className="grid min-w-0 gap-3"
+        >
+          <h2 id="personal-settings-title" className="text-xs font-semibold text-ink2">
+            Personal settings
+          </h2>
+          <EmployerNotificationsPanel
+            preferencesLoading={preferencesLoading}
+            preferencesRefreshing={preferencesRefreshing}
+            preferencesLoadError={preferencesLoadError}
+            notificationsBusy={notificationsBusy}
+            preferencesChanged={preferencesChanged}
+            savingNotifications={saving === 'notifications'}
+            preferenceFor={preferenceFor}
+            onRetryPreferences={() => void loadPreferences()}
+            onTogglePreference={togglePreference}
+            onSetCadence={setCadence}
+            onSavePreferences={() => void savePreferences()}
+          />
+        </section>
       </div>
     </div>
   );

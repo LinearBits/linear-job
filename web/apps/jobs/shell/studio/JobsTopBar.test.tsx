@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
@@ -129,6 +129,28 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     ]);
   });
 
+  it('opens Interview destinations from the keyboard and focuses the active destination', async () => {
+    renderBar('/jobs/pipeline/scheduler');
+    const trigger = screen.getByRole('button', { name: 'Interviews pages' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'ArrowDown' });
+    const menu = screen.getByRole('dialog', { name: 'Interviews pages' });
+    expect(
+      within(screen.getByRole('navigation', { name: 'Pipeline' }))
+        .getByRole('link', { name: 'Interviews' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    const scheduler = within(menu).getByRole('link', { name: 'Scheduler' });
+    expect(scheduler.getAttribute('aria-current')).toBe('page');
+    expect(within(menu).getByRole('link', { name: 'Mock interviews' })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(scheduler));
+
+    fireEvent.keyDown(scheduler, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Interviews pages' })).toBeNull();
+    expect(menu.hasAttribute('inert')).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
   it('lists Home’s views on Home, and keeps the tour anchor on the bar', () => {
     const { container } = renderBar('/jobs');
     expect(tabLinks('Home')).toEqual([
@@ -169,6 +191,19 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     expect(screen.queryByRole('button', { name: 'Open Jobs navigation' })).toBeNull();
   });
 
+  it('returns focus to the drawer opener after a pointer opens it from another control', async () => {
+    setUnifiedRailVisible(false);
+    renderBar('/jobs/search', 'header', true);
+    screen.getByRole('button', { name: 'Workspace menu' }).focus();
+    const trigger = screen.getByRole('button', { name: 'Open Jobs navigation' });
+    fireEvent.click(trigger);
+    const close = screen.getByRole('button', { name: 'Close Jobs navigation' });
+    close.focus();
+    fireEvent.click(close);
+
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+  });
+
   it('hands the Jobs drawer opener to global search when its shortcut is pressed', () => {
     setUnifiedRailVisible(false);
     renderBar('/jobs/pipeline', 'header', true);
@@ -195,7 +230,9 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
     expect(container.querySelector('.jobs-topbar')!.getAttribute('data-mode')).toBe('full');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
     // The tour points at the row, which stays visible on phones where the switcher folds away.
-    expect(container.querySelector('[data-tour="jobs.nav"]')?.className).toContain('jobs-topbar-row');
+    expect(container.querySelector('[data-tour="jobs.nav"]')?.className).toContain(
+      'jobs-topbar-row',
+    );
     expect(
       within(nav)
         .getAllByRole('link')
@@ -221,6 +258,22 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
   it('shows the workspace switcher on a phone, where the rail is an overlay', () => {
     env.phone = true;
     expectFull(renderBar('/jobs/pipeline/inbox').container);
+  });
+
+  it('expands only the current workspace in the phone drawer and exposes the Interview subroutes', () => {
+    env.phone = true;
+    renderBar('/jobs/pipeline/scheduler', 'header', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
+    const nav = within(screen.getByRole('navigation', { name: 'All Jobs pages' }));
+    const pipeline = nav.getByRole('button', { name: /^Pipeline/ });
+    expect(pipeline.getAttribute('aria-expanded')).toBe('true');
+    expect(nav.getByRole('link', { name: 'Scheduler' }).getAttribute('aria-current')).toBe('page');
+    expect(nav.getByRole('link', { name: 'Interviews' }).hasAttribute('aria-current')).toBe(false);
+    expect(nav.queryByRole('link', { name: 'Templates' })).toBeNull();
+    fireEvent.click(nav.getByRole('button', { name: 'Apply Kit' }));
+    expect(nav.getByRole('link', { name: 'Templates' })).toBeTruthy();
+    fireEvent.click(pipeline);
+    expect(nav.queryByRole('link', { name: 'Scheduler' })).toBeNull();
   });
 
   it('shows the workspace switcher when the bar stands in the page (tests, embeds)', () => {

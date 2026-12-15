@@ -43,7 +43,7 @@ export function JobsNavLink({
   subtitle?: string;
   active: boolean;
   /** What `aria-current` says while active: the page itself, or the group it belongs to. */
-  current?: 'page' | 'true';
+  current?: 'page' | 'location' | 'true';
   badge?: NavBadge | null;
   requiresAuth?: boolean | undefined;
   signedIn?: boolean;

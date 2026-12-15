@@ -506,6 +506,7 @@ export function EmployerJobs({
         onRunAction={(action) => void runAction(action)}
         onCopyPublicLink={(job) => void copyPublicLink(job)}
         onDuplicate={(job) => void duplicate(job)}
+        onApplyTemplate={startFromTemplate}
       />
     );
   }

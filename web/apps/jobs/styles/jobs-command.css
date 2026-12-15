@@ -275,7 +275,7 @@
 }
 .jobs-app .jobs-stat--action:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--jh-glow);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 .jobs-app .jobs-stat[aria-pressed='true'] {
   border-color: var(--accent);
@@ -344,7 +344,7 @@
 }
 .jobs-app .jobs-seg__btn:focus-visible {
   outline: none;
-  box-shadow: 0 0 0 2px var(--jh-glow);
+  box-shadow: 0 0 0 2px var(--ring);
 }
 .jobs-app .jobs-seg__btn[aria-selected='true'],
 .jobs-app .jobs-seg__btn[aria-checked='true'] {

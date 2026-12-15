@@ -27,6 +27,7 @@ import {
 } from './employerJobsHelpers';
 import { EmployerJobEditorHeader } from './EmployerJobEditorHeader';
 import { EmployerJobEditorSidebar } from './EmployerJobEditorSidebar';
+import { EmployerJobTemplateBar } from './EmployerJobTemplateBar';
 
 interface EmployerJobEditorViewProps {
   organization: EmployerOrganization;
@@ -70,6 +71,7 @@ interface EmployerJobEditorViewProps {
   onRunAction: (action: 'publish' | 'pause' | 'close') => void;
   onCopyPublicLink: (job: EmployerJob) => void;
   onDuplicate: (job: EmployerJob) => void;
+  onApplyTemplate?: ((templateId: string) => void) | undefined;
 }
 
 /** Full-page job editor form with validation banners and candidate preview rail. */
@@ -115,6 +117,7 @@ export function EmployerJobEditorView({
   onRunAction,
   onCopyPublicLink,
   onDuplicate,
+  onApplyTemplate,
 }: EmployerJobEditorViewProps) {
   const category = categoryForDepartment(editor.department);
   const salaryMin = editor.salaryMin;
@@ -227,6 +230,9 @@ export function EmployerJobEditorView({
       ) : null}
 
       <fieldset disabled={Boolean(actioning)} className="contents">
+        {!editingId && onApplyTemplate ? (
+          <EmployerJobTemplateBar onSelect={onApplyTemplate} />
+        ) : null}
         <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(20rem,0.72fr)]">
           <div className="grid gap-3">
             <EmployerPanel title="Role">
@@ -241,7 +247,7 @@ export function EmployerJobEditorView({
                     value={editor.department ?? ''}
                     onChange={(event) => onUpdateField('department', event.target.value)}
                   >
-                    <option value="">Choose a category</option>
+                    {!editor.department ? <option value="">Choose a category</option> : null}
                     {editor.department && !category ? (
                       <option value={editor.department}>{editor.department} (current)</option>
                     ) : null}

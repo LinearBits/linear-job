@@ -44,7 +44,9 @@ describe('ApplicantVaultDetails', () => {
 
   it('adds, edits and removes languages', () => {
     const onChange = renderDetails();
-    fireEvent.change(screen.getByLabelText('Proficiency for language 1'), {
+    const select = screen.getByLabelText('Proficiency for language 1') as HTMLSelectElement;
+    expect(Array.from(select.options).some((opt) => opt.value === '')).toBe(false);
+    fireEvent.change(select, {
       target: { value: 'Native' },
     });
     expect(onChange).toHaveBeenLastCalledWith('languages', [
@@ -53,7 +55,7 @@ describe('ApplicantVaultDetails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add language' }));
     expect(onChange).toHaveBeenLastCalledWith('languages', [
       { language: 'Spanish', proficiency: 'Fluent' },
-      { language: '', proficiency: '' },
+      { language: '', proficiency: 'Professional' },
     ]);
     fireEvent.click(screen.getByRole('button', { name: 'Remove language 1' }));
     expect(onChange).toHaveBeenLastCalledWith('languages', []);

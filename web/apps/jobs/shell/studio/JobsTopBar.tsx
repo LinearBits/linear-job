@@ -1,6 +1,6 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ChevronDown, Menu } from 'lucide-react';
+import { PanelsTopLeft } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
@@ -34,7 +34,7 @@ const NAVIGATION = `${DRAWER_TRIGGER}, #jobs-navigation, .jobs-topbar-nav`;
 // Where focus goes when the control holding it vanishes as the mode flips:
 // beside the rail to the open page's tab, otherwise to ≡ or the switcher.
 const TOOLS_FOCUS = [
-  '.jobs-topbar-pages a[aria-current="page"]',
+  '.jobs-topbar-pages a[aria-current]',
   '.jobs-topbar-pages a',
   '.jobs-topbar-row button',
 ];
@@ -97,7 +97,7 @@ function WorkspaceSwitcher({
   );
 }
 
-/** A page with children: its link, then a ▾ listing them. Lit while any child is open. */
+/** A page with siblings or deeper destinations: its link, then their disclosure. */
 function SplitPage({
   page,
   signedIn,
@@ -108,16 +108,19 @@ function SplitPage({
   badge: NavBadge | null;
 }) {
   const { pathname } = useLocation();
-  const children = page.children ?? [];
-  const open = isNavActive(page, pathname);
+  const active = isNavActive(page, pathname);
+  const { leaf } = resolveJobsRoute(pathname);
+  const currentHref = leaf && ('to' in leaf ? leaf.to : leaf.path);
+  const destinations = [...(page.children ?? []), ...(page.subroutes ?? [])];
   return (
-    <span className={cn('jobs-topbar-split', open && 'is-current')}>
+    <span className={cn('jobs-topbar-split', active && 'is-current')}>
       <JobsNavLink
         to={page.to}
         icon={page.icon}
         label={shortLabel(page)}
         subtitle={page.subtitle}
-        active={open}
+        active={active}
+        current={currentHref && currentHref !== page.to ? 'location' : 'page'}
         badge={badge}
         requiresAuth={page.requiresAuth}
         signedIn={signedIn}
@@ -125,25 +128,28 @@ function SplitPage({
       />
       <FilterDropdown
         label={`${page.label} pages`}
-        icon={ChevronDown}
         align="start"
-        width={280}
-        className="jobs-more--icon jobs-topbar-split__more"
+        width={260}
+        keepMounted
+        className="jobs-topbar-split__more"
       >
         {(close) => (
           <div className="flex flex-col gap-px p-1.5">
             <MenuLabel>{page.label}</MenuLabel>
-            {children.map((child) => (
-              <MenuItem
-                key={child.id}
-                icon={child.icon}
-                label={child.label}
-                hint={child.subtitle}
-                to={child.to}
-                current={isNavActive(child, pathname)}
-                close={close}
-              />
-            ))}
+            {destinations.map((destination) => {
+              const href = 'to' in destination ? destination.to : destination.path;
+              return (
+                <MenuItem
+                  key={href}
+                  icon={destination.icon}
+                  label={destination.label}
+                  hint={'subtitle' in destination ? destination.subtitle : undefined}
+                  to={href}
+                  current={active && href === currentHref}
+                  close={close}
+                />
+              );
+            })}
           </div>
         )}
       </FilterDropdown>
@@ -166,8 +172,10 @@ function WorkspacePages({
 }) {
   const { pathname } = useLocation();
   const navRef = useRef<HTMLElement>(null);
-  // A phone's tab row scrolls: keep the open tab in view.
-  useScrollRow(navRef, { selector: '[aria-current="page"]', key: pathname });
+  useScrollRow(navRef, {
+    selector: '.jobs-topbar-split.is-current, [aria-current]',
+    key: pathname,
+  });
   if (!workspace || workspace.pages.length < 2) {
     const { page, icon: Icon } = resolveJobsRoute(pathname);
     if (!page) return null;
@@ -186,7 +194,7 @@ function WorkspacePages({
       onKeyDown={walkNavLinks}
     >
       {workspace.pages.map((page) =>
-        page.children ? (
+        page.children?.length || page.subroutes?.length ? (
           <SplitPage key={page.id} page={page} signedIn={signedIn} badge={badgeFor(page)} />
         ) : (
           <JobsNavLink
@@ -245,7 +253,10 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
           <>
             <button
               type="button"
-              onClick={() => setMobileNavOpen(true)}
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                setMobileNavOpen(true);
+              }}
               aria-label="Open Jobs navigation"
               aria-expanded={mobileNavOpen}
               aria-haspopup="dialog"
@@ -253,7 +264,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               title="All Jobs pages"
               className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-btn--drawer"
             >
-              <Menu className="jobs-nav-icon" aria-hidden />
+              <PanelsTopLeft className="jobs-nav-icon" aria-hidden />
             </button>
             <WorkspaceSwitcher
               workspaces={workspaces}

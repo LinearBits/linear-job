@@ -32,18 +32,58 @@ export interface ManualLeadDraft {
 }
 
 export const EMPTY_MANUAL_LEAD: ManualLeadDraft = {
-  employmentType: '',
+  employmentType: 'full_time',
   contractType: '',
-  workMode: '',
+  workMode: 'remote',
   priority: 'medium',
   leadSource: 'recruiter_inbound',
   compMin: '',
   compMax: '',
-  compUnit: 'hour',
+  compUnit: 'year',
   nextFollowUp: '',
   nextAction: '',
   notes: '',
 };
+
+export const MANUAL_LEAD_PRESETS: ReadonlyArray<{
+  id: string;
+  label: string;
+  patch: Partial<ManualLeadDraft>;
+}> = [
+  {
+    id: 'full_time',
+    label: 'Full-time role',
+    patch: {
+      employmentType: 'full_time',
+      contractType: '',
+      workMode: 'remote',
+      leadSource: 'company_site',
+      compUnit: 'year',
+    },
+  },
+  {
+    id: 'hourly_contract',
+    label: 'Hourly contract',
+    patch: {
+      employmentType: 'contract',
+      contractType: 'w2',
+      workMode: 'remote',
+      leadSource: 'staffing_agency',
+      compUnit: 'hour',
+    },
+  },
+  {
+    id: 'recruiter_inbound',
+    label: 'Recruiter inbound',
+    patch: {
+      employmentType: 'full_time',
+      contractType: '',
+      workMode: 'remote',
+      leadSource: 'recruiter_inbound',
+      compUnit: 'year',
+    },
+  },
+];
 
 function wholeAmount(value: string): number | null {
   const trimmed = value.trim();
@@ -160,7 +200,7 @@ function LabeledInput({
 }
 
 const EMPLOYMENT_OPTIONS = [
-  ['', 'Any'],
+  ['', 'Not specified'],
   ['full_time', 'Full-time'],
   ['contract', 'Contract'],
   ['part_time', 'Part-time'],
@@ -169,7 +209,7 @@ const EMPLOYMENT_OPTIONS = [
 ] as const;
 
 const WORK_MODE_OPTIONS = [
-  ['', 'Unspecified'],
+  ['', 'Not specified'],
   ['remote', 'Remote'],
   ['hybrid', 'Hybrid'],
   ['on_site', 'On-site'],
@@ -212,6 +252,23 @@ export function ManualLeadFields({
       onDraft({ ...draft, [key]: value });
   return (
     <>
+      <div
+        role="group"
+        aria-label="Quick-fill lead presets"
+        className="flex flex-wrap items-center gap-1.5"
+      >
+        <span className="text-[length:var(--fs-xs)] font-medium text-ink3">Preset:</span>
+        {MANUAL_LEAD_PRESETS.map((preset) => (
+          <button
+            key={preset.id}
+            type="button"
+            onClick={() => onDraft({ ...draft, ...preset.patch })}
+            className="rounded-md border border-edge bg-panel2 px-2 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:bg-panel hover:text-ink"
+          >
+            {preset.label}
+          </button>
+        ))}
+      </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <LabeledInput
           label="Role"

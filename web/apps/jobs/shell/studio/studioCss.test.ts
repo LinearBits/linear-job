@@ -75,18 +75,24 @@ describe('studio phone overrides', () => {
     );
     expect(css).not.toMatch(/\.jobs-footer|\.jobs-dock|\.jobs-tree-trail|\.jobs-topbar-cluster/);
     const iconButton = '.jobs-app .jobs-topbar-btn--icon';
-    expect(sizeOf(iconButton, 'width', /^$/)).toBe('2.25rem');
-    expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('2.75rem');
+    expect(sizeOf(iconButton, 'width', /^$/)).toBe('var(--studio-control-h, 2rem)');
+    expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
   });
 
-  it('lets a phone’s tab row scroll and keeps the open Writing Kit ▾', () => {
+  it('keeps the tab row scrollable and every page disclosure available on phones', () => {
+    const row = '.jobs-app .jobs-topbar-pages';
     const phone = /max-width: 639px/;
-    expect(sizeOf('.jobs-app .jobs-topbar-pages', 'overflow-x', phone)).toBe('auto');
-    expect(sizeOf('.jobs-app .jobs-topbar-pages', 'min-width', phone)).toBe('0');
+    expect(sizeOf(row, 'overflow-x', /^$/)).toBe('auto');
+    expect(sizeOf(row, 'min-width', /^$/)).toBe('0');
+    expect(sizeOf(row, 'overflow-x', phone)).toBeUndefined();
+    expect(sizeOf(row, 'min-width', phone)).toBeUndefined();
     const hidden = all
       .filter((rule) => phone.test(rule.at) && rule.props.get('display') === 'none')
       .map((rule) => rule.selector);
-    expect(hidden).toContain('.jobs-app .jobs-topbar-split:not(.is-current) .jobs-topbar-split__more');
-    expect(hidden).not.toContain('.jobs-app .jobs-topbar-split__more');
+    expect(hidden.join('\n')).not.toContain('.jobs-topbar-split__more');
+
+    const disclosure = '.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill';
+    expect(sizeOf(disclosure, 'width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
+    expect(sizeOf(disclosure, 'height', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
   });
 });

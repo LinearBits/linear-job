@@ -473,14 +473,14 @@ where application_id=$1::uuid and profile_id=$2::uuid
 		}
 		var current string
 		if upd.Status != nil || upd.ExpectedUpdatedAt != nil {
-			var updatedAt time.Time
-			if err := tx.QueryRow(ctx, `select status, updated_at from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`, uid, pid).Scan(&current, &updatedAt); err != nil {
+			var sameVersion bool
+			if err := tx.QueryRow(ctx, `select status, $3::timestamptz is null or date_trunc('milliseconds', updated_at) = date_trunc('milliseconds', $3::timestamptz) from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid for update`, uid, pid, upd.ExpectedUpdatedAt).Scan(&current, &sameVersion); err != nil {
 				if database.IsNoRows(err) {
 					return nil, nil
 				}
 				return nil, err
 			}
-			if upd.ExpectedUpdatedAt != nil && !updatedAt.Equal(*upd.ExpectedUpdatedAt) {
+			if !sameVersion {
 				return nil, errApplicationVersionConflict
 			}
 			if advanceAllowed != nil && !advanceAllowed(current) {

@@ -120,7 +120,7 @@ func (h *Handler) handlePutApplicantProfile(w http.ResponseWriter, r *http.Reque
 	body.Gender = clampLen(strings.TrimSpace(body.Gender), maxShortFieldLen)
 	body.VeteranStatus = clampLen(strings.TrimSpace(body.VeteranStatus), maxShortFieldLen)
 	body.DisabilityStatus = clampLen(strings.TrimSpace(body.DisabilityStatus), maxShortFieldLen)
-	saved, err := h.repo.UpsertApplicantProfile(ctx, p.ID, body)
+	saved, err := h.patchApplicantProfile(ctx, p.ID, body, profileWriteFields(sent))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return

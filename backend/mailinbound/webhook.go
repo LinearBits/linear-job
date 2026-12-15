@@ -44,6 +44,7 @@ type InboundStore interface {
 	// LookupInboxProfile returns nil for a suspended or erased account.
 	LookupInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error)
 	QuotesOutboundMessage(ctx context.Context, profileID, threadID string, messageIDs []string) (bool, error)
+	OutboundThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*applymail.EmailThread, error)
 	IsCandidateAddress(ctx context.Context, profileID, address string) (bool, error)
 	GetEmailMessageByProviderID(ctx context.Context, profileID, providerID string) (*applymail.EmailMessage, error)
 	GetEmailThread(ctx context.Context, threadID, profileID string) (*applymail.EmailThread, error)
@@ -337,11 +338,17 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, referencedMessageIDs(received.RawJSON))
 	} else {
 		quoted := referencedMessageIDs(received.RawJSON)
-		if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
-			slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
-		} else if known != nil {
-			thread = *known
-			trustedThread = h.quotesCandidateMail(ctx, profile.ProfileID, thread.ID, quoted)
+		if own, oerr := h.repo.OutboundThreadByMessageIDs(ctx, profile.ProfileID, quoted); oerr != nil {
+			slog.Warn("mailinbound: outbound reference lookup failed", "error", oerr)
+		} else if own != nil {
+			thread, trustedThread = *own, true
+		}
+		if thread.ID == "" {
+			if known, ferr := h.repo.FindEmailThreadByMessageIDs(ctx, profile.ProfileID, quoted); ferr != nil {
+				slog.Warn("mailinbound: message-id correlation failed", "error", ferr)
+			} else if known != nil {
+				thread = *known
+			}
 		}
 		// No quoted id we know: the same sender on the same subject (reply
 		// prefixes aside) is the same conversation.
@@ -530,24 +537,6 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 	return 0, "", nil
 }
 
-func applicationStatusForMailLabel(label string) string {
-	switch label {
-	case "application_confirmation":
-		return "applied"
-	case "interview":
-		return "interviewing"
-	case "offer":
-		return "offer"
-	case "rejection":
-		return "rejected"
-	default:
-		return ""
-	}
-}
-
-// commitAndOK records the idempotency key once the event is fully handled.
-// Recording it up front would make a Svix retry after a failed store look like a
-// duplicate, silently dropping the mail.
 func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventID, eventType string) {
 	if _, err := h.recordWebhookEvent(ctx, eventID, eventType); err != nil {
 		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "idempotency_commit", "eventType", eventType)
@@ -574,19 +563,5 @@ func (h *Handler) forwardIfWanted(ctx context.Context, profile *applymail.InboxP
 	forward := !ownPersonalCopy(subject) && h.repo.ShouldForwardLabel(ctx, profile.ProfileID, label)
 	if err := h.repo.SettleEmailForward(ctx, messageID, profile.ProfileID, forward); err != nil {
 		slog.Warn("mailinbound: forward settle failed", "message", messageID, "profile", profile.ProfileID, "error", err)
-	}
-}
-
-// interviewNoticeText is the bell line for a detected interview. People read
-// it, so the start is a written date on the interview's own clock (a 23:30
-// Chicago interview must not read as the next day in UTC).
-func interviewNoticeText(event *applymail.InterviewEvent) string {
-	switch {
-	case event.StartsAt != nil:
-		return "Added to Interviews for " + applymail.InterviewStartText(*event.StartsAt, event.Timezone) + "."
-	case event.ActionURL != "":
-		return "Choose a time from the scheduling link in Interviews."
-	default:
-		return "Open the interview request and confirm the next step."
 	}
 }

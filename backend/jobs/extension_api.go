@@ -222,29 +222,13 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 	if !ok {
 		return
 	}
-	provisioned, err := h.ensureApplyInbox(r.Context(), profileID)
-	if err != nil {
-		profile, getErr := h.repo.GetApplicantProfile(r.Context(), profileID)
-		if getErr != nil {
-			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "vault query failed")
-			return
-		}
-		if profile != nil {
-			provisioned = *profile
-		}
-	}
-	answers, err := h.repo.ListAnswers(r.Context(), profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
-		return
-	}
 	resp := map[string]any{
-		"apiVersion":        "2026-11-11",
-		"connected":         true,
-		"profile":           applicantProfileForApplication(provisioned),
-		"answers":           answers,
-		"applyInboxAddress": provisioned.ApplyInboxAddress,
-		"scopes":            scopes,
+		"apiVersion": "2026-11-11",
+		"connected":  true,
+		"scopes":     scopes,
+	}
+	if !h.addExtensionBootstrapVault(w, r.Context(), profileID, scopes, resp) {
+		return
 	}
 	if h.repo != nil {
 		if prefs, prefErr := h.repo.GetApplyPreferences(r.Context(), profileID); prefErr == nil {
@@ -330,7 +314,7 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"tracked": false, "status": "untracked"})
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"tracked": application != nil, "status": application.Status, "application": application, "capture": record})
+	httputil.WriteJSON(w, http.StatusOK, extensionStatusResponse(application, record))
 }
 
 func (h *Handler) handleUpsertExtensionApplication(w http.ResponseWriter, r *http.Request) {
@@ -358,9 +342,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		return
 	}
 	var body extensionUpsertRequest
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
-	if err := decoder.Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	if !decodeExtensionUpsert(w, r, &body) {
 		return
 	}
 	// Page text can carry a NUL, which the text and jsonb columns refuse.
@@ -452,19 +434,14 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	capturePayload, _ := json.Marshal(captureFields)
 	// The stage before this capture, so a saved→applied change lands on the
 	// application's timeline like every other stage move.
-	prevStatus := ""
-	if existing, findErr := store.FindExtensionCapture(r.Context(), profileID, ExtensionCaptureLookup{
+	prevStatus, edits := h.prepareExtensionCapture(r.Context(), store, profileID, ExtensionCaptureLookup{
 		SourceURL:     body.URL,
 		CanonicalURL:  canonicalURL,
 		ATSProvider:   body.ATS,
 		ATSTenant:     extensionIdentityTenant(canonicalURL, applyURL, body.ATS),
 		ExternalJobID: body.ExternalJobID,
 		ClientEventID: body.ClientEventID,
-	}); findErr == nil && existing != nil {
-		if prior, getErr := h.repo.GetApplication(r.Context(), existing.ApplicationID, profileID); getErr == nil && prior != nil {
-			prevStatus = prior.Status
-		}
-	}
+	}, body)
 	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, ExtensionCaptureInput{
 		RefreshOnly:      body.RefreshOnly,
 		SourceURL:        body.URL,
@@ -491,7 +468,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}
-	h.applyExtensionUpsertLeadFields(r.Context(), profileID, record.ApplicationID, body)
+	h.applyExtensionUpsertLeadFields(r.Context(), profileID, record.ApplicationID, body, edits)
 	application, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
@@ -529,6 +506,9 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	}
 	if chosenResumeID != "" {
 		resp["chosenResumeId"] = chosenResumeID
+	}
+	if kept := edits.conflicts(application); len(kept) > 0 {
+		resp["conflicts"] = kept
 	}
 	// Match-on-capture: score the clipped job against the profile's active résumé
 	// so the popup can show fit at capture time. Absent when there is no résumé or

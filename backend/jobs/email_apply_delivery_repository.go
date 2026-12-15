@@ -213,7 +213,7 @@ where application_id=$1 and profile_id=$2 and status in ('queued', 'running', 'n
 	var reserved int
 	if err := tx.QueryRow(ctx, `
     select count(*)::int from linear_job.jobtrace_ai_apply_runs
-    where profile_id=$1 and status in ('queued', 'running', 'needs_user')
+    where profile_id=$1 and `+aiApplyHoldsCreditSQL+`
       and not (application_id=$2::uuid and channel='email')`, profileID, applicationID).Scan(&reserved); err != nil {
 		return EmailApplyPrepareResult{}, err
 	}

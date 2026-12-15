@@ -173,15 +173,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
     setBusy('pair');
     setFeedback(null);
     const out = await quickPairCompanion({ pairBrowser: bridge.pairBrowser });
-    if (out.ok) {
-      setFeedback('Chrome is connected.');
-    } else if (out.preservedToken) {
-      setFeedback(
-        'Chrome did not answer in time. Open the Companion settings to connect it with a key.',
-      );
-    } else {
-      setFeedback(out.error);
-    }
+    setFeedback(out.ok ? 'Chrome is connected.' : out.error);
     setBusy(null);
   };
 

@@ -117,8 +117,9 @@ Interviewing rows quiet for 7 days (follow up) and 14 days (stale), and times la
 date. Automatic transitions and closure reasons enter the application timeline. No response counts
 as a submitted application, never an employer reply.
 
-Forwarding an original recruiter email to the owner's Apply Inbox creates an unsubmitted
-**Tentative** entry in Saved. `jobs/pipeline_forward.go` reads original From/Subject/Date headers
+Forwarding an original recruiter email to the owner's Apply Inbox from their own account or
+applicant-vault email (never an apply alias) creates an unsubmitted **Tentative** entry in Saved;
+a forward from any other sender is stored as ordinary mail. `jobs/pipeline_forward.go` reads original From/Subject/Date headers
 from text or HTML-only forwards and retains them as unverified provenance separate from editable
 notes. Exact posting URLs or LinearBits job IDs can fill role, company, location and description
 from the visible catalog; arbitrary email URLs are never fetched. Missing details stay blank.
@@ -130,8 +131,12 @@ cannot bypass review via web or Companion stage changes and are excluded from su
 and work-search records. Both clients stop a stage update if the current application cannot be read,
 and Companion stage changes add the same timeline event as web changes. Linking a résumé or variant
 requires an available ownership-checking service; unlinking remains available. Forwarded content cannot automatically change stages or create interviews;
-automatic direct-mail stage transitions require a known quoted message reference and a meaningful
-classification. Closed rejections and withdrawals are preserved.
+automatic direct-mail stage transitions and interview events (with their scheduling link) require
+the mail's `In-Reply-To`/`References` to quote a message the candidate sent on that thread (not an
+earlier inbound Message-ID, which its sender chooses) and a meaningful classification. Other
+interview invites still land in Interviews, but without the scheduling link, the application or a
+stage move. Reminder emails never carry a
+scheduling link; Interviews shows it in-app. Closed rejections and withdrawals are preserved.
 
 Deleting a tracked application returns a conflict while an AI Apply run is queued, running, or
 waiting for user input, or while email delivery remains unresolved. Stop the run or resolve the
@@ -954,7 +959,9 @@ normalized to at most 24 characters, followed by eight random hexadecimal charac
 while legacy random addresses acquire a named preferred address on access or
 the identity worker’s next pass. Existing employer accounts retain their original sign-in email
 separately from the preferred inbox address; both old and new addresses route to the same owner.
-Aliases are included in account export and removed during account erasure.
+Aliases are included in account export. Account erasure deletes the alias registry, disables the
+inbox and clears the preferred address, and inbound routing ignores suspended or erased accounts,
+so none of an erased account's addresses receives mail.
 Settings reports inbox readiness separately from whether an address has been allocated.
 
 The match deck and automatic matching combine up to 120 stored résumé matches with up to 720

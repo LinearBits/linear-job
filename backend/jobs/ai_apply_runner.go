@@ -328,6 +328,16 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			h.releaseRunStart(ctx, profileID, run)
 			continue
 		}
+		if reason, err := h.claimDuplicateReason(ctx, profileID, settings.ReapplyCooldownDays, run, app); reason != "" {
+			status := aiRunCanceled
+			if err != nil {
+				slog.Warn("jobs: AI Apply claim duplicate check failed", "run", run.ID, "error", err)
+				status = aiRunFailed
+			}
+			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, status, reason, "", false, []string{aiRunRunning}, body.RunnerID)
+			h.releaseRunStart(ctx, profileID, run)
+			continue
+		}
 		packet, err := h.buildRunnerPacket(ctx, store, p, settings, run, app)
 		if err != nil {
 			// The run's reason is shown to the candidate; err is logged below.

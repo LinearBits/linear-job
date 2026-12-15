@@ -19,6 +19,20 @@ import { APPLY_CHIP, APPLY_EYEBROW } from '../applyUi';
 import type { useSwipeCard } from './useSwipeCard';
 import { fitPercent, type Fly } from './reviewDeckHelpers';
 
+/** Why AI Apply holds a card back: the deck's machine-readable skipReason. */
+function skipReasonText(reason: string, country?: string): string {
+  switch (reason) {
+    case 'not-authorized-country':
+      return `This remote role is based in ${country || 'a country'} you have not listed as one you can work in.`;
+    case 'no-sponsorship':
+      return 'The employer does not sponsor visas, and you said you need sponsorship.';
+    case 'clearance-required':
+      return 'It needs a security clearance you said you do not hold.';
+    default:
+      return 'Your work eligibility rules it out.';
+  }
+}
+
 function postedText(iso?: string): string | null {
   if (!iso) return null;
   const days = daysSince(iso);
@@ -130,7 +144,7 @@ export function ReviewDeckGameCard({
   approveStamp,
   onOpen,
 }: {
-  card: ReviewCard;
+  card: ReviewCard & { skipReason?: string };
   cardRef: MutableRefObject<HTMLElement | null>;
   handlers: ReturnType<typeof useSwipeCard>['handlers'];
   fly: Fly | null;
@@ -307,6 +321,20 @@ export function ReviewDeckGameCard({
           <p className="text-[length:var(--fs-sm)] leading-relaxed text-ink">
             {match.whyItFits || why.lines[0] || why.title}
           </p>
+
+          {card.skipReason ? (
+            <p
+              className="flex items-start gap-2 text-[length:var(--fs-xs)] leading-relaxed text-ink2"
+              data-testid="deck-skip-reason"
+              data-reason={card.skipReason}
+            >
+              <XCircle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+              <span>
+                AI Apply will skip this one. {skipReasonText(card.skipReason, job.country)}{' '}
+                Approving saves it to your tracker.
+              </span>
+            </p>
+          ) : null}
 
           {match.rejectionPenalty ? (
             <p

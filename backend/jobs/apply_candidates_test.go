@@ -9,6 +9,11 @@ import (
 type applyCandidateStore struct {
 	Store
 	filters []JobFilter
+	vault   *ApplicantProfile
+}
+
+func (s *applyCandidateStore) GetApplicantProfile(context.Context, string) (*ApplicantProfile, error) {
+	return s.vault, nil
 }
 
 func (s *applyCandidateStore) ListJobs(_ context.Context, filter JobFilter) (JobsPage, error) {
@@ -37,8 +42,8 @@ func TestApplyCandidatesCombineResumeMatchesAndUnreviewedRecentJobs(t *testing.T
 		reviewed[fmt.Sprint(i)] = true
 	}
 	h := newTestHandler(store, nil, nil, nil, nil, nil)
-	got, err := h.listApplyCandidates(context.Background(), "resume", "owner", "true", ApplyPreferences{Titles: []string{"Software Engineer"}}, reviewed)
-	if err != nil || len(got) != 2 || got[0].ID != "older-fit" || got[1].ID != "new-fit" {
+	got, skipped, err := h.listApplyCandidates(context.Background(), "resume", "owner", "true", ApplyPreferences{Titles: []string{"Software Engineer"}}, reviewed)
+	if err != nil || len(got) != 2 || got[0].ID != "older-fit" || got[1].ID != "new-fit" || len(skipped) != 0 {
 		t.Fatalf("candidates = %+v, error = %v", got, err)
 	}
 	if len(store.filters) != 3 {

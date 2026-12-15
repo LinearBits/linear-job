@@ -12,6 +12,12 @@ const mockUpdateFeed = vi.fn();
 const mockPreview = vi.fn();
 const mockRemovePresets = vi.fn();
 let priorityAlertsAvailable = false;
+const auth = vi.hoisted(() => ({ userId: null as string | null }));
+
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => auth,
+  useAuthOptional: () => auth,
+}));
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>();
@@ -47,6 +53,7 @@ import {
   SavedSearchesPanel,
 } from './SavedSearchesPanel';
 import {
+  claimLocalSavedSearches,
   loadLocalSavedSearches,
   persistLocalSavedSearches,
 } from '@jobs/store/guestPersistence/savedSearchesLocal';
@@ -91,6 +98,7 @@ describe('SavedSearchesPanel', () => {
     vi.clearAllMocks();
     localStorage.clear();
     priorityAlertsAvailable = false;
+    auth.userId = null;
     mockList.mockResolvedValue([savedRow]);
     mockCreate.mockResolvedValue({ ok: true, data: { ...savedRow, id: 's2', name: 'new' } });
   });
@@ -274,6 +282,36 @@ describe('SavedSearchesPanel', () => {
     fireEvent.click(screen.getByText('Save search'));
     await waitFor(() => expect(screen.getByText('Give this search a name')).toBeTruthy());
     expect(mockCreate).not.toHaveBeenCalled();
+  });
+
+  it("moves a guest's device searches into this account, never one another account left here", async () => {
+    auth.userId = 'profile-b';
+    mockList.mockResolvedValue([]);
+    persistLocalSavedSearches([{ id: 'a-1', name: 'A search', filter: { q: 'a' } }]);
+    claimLocalSavedSearches('profile-a');
+    persistLocalSavedSearches([{ id: 'guest-1', name: 'Guest search', filter: { q: 'go' } }]);
+
+    render(<SavedSearchesPanel currentFilter={{}} activeResumeId={null} signedIn />);
+
+    await waitFor(() =>
+      expect(mockCreate).toHaveBeenCalledWith(expect.objectContaining({ name: 'Guest search' })),
+    );
+    await waitFor(() => expect(loadLocalSavedSearches('profile-b')).toEqual([]));
+    expect(mockCreate).toHaveBeenCalledOnce();
+    expect(loadLocalSavedSearches('profile-a').map((search) => search.id)).toEqual(['a-1']);
+    expect(loadLocalSavedSearches()).toEqual([]);
+  });
+
+  it('stamps the device searches for this account before it waits on the server', async () => {
+    auth.userId = 'profile-b';
+    mockList.mockReturnValue(new Promise(() => {}));
+    persistLocalSavedSearches([{ id: 'guest-1', name: 'Guest search', filter: { q: 'go' } }]);
+
+    render(<SavedSearchesPanel currentFilter={{}} activeResumeId={null} signedIn />);
+
+    // Another account signing in on this device meanwhile does not see it.
+    expect(loadLocalSavedSearches('profile-c')).toEqual([]);
+    expect(loadLocalSavedSearches('profile-b').map((search) => search.id)).toEqual(['guest-1']);
   });
 
   it('dedupes guest searches against the server by name, ignoring filter shape', async () => {

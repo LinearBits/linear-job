@@ -279,7 +279,13 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	if err != nil {
 		return AIApplyRun{}, false, nil, err
 	}
-	if balance-(counts[aiRunQueued]+counts[aiRunRunning]+counts[aiRunNeedsUser]) <= 0 {
+	holds := counts[aiRunQueued] + counts[aiRunRunning] + counts[aiRunNeedsUser]
+	if counter, ok := store.(aiApplyCreditHoldCounter); ok {
+		if holds, err = counter.CountAIApplyCreditHolds(ctx, p.ID); err != nil {
+			return AIApplyRun{}, false, nil, err
+		}
+	}
+	if balance-holds <= 0 {
 		existing, err := store.GetOpenAIApplyRunForApplication(ctx, p.ID, appID)
 		if err != nil {
 			return AIApplyRun{}, false, nil, err

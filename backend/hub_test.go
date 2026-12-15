@@ -133,7 +133,7 @@ func TestTransactionalWorkersAlwaysRunAndIngestOnlyWhenEnabled(t *testing.T) {
 		return out
 	}
 	transactional := []string{
-		"jobs-it-sweep", "jobs-normalize", "jobs-admin-tasks", "jobs-pipeline-lifecycle", "jobs-salary-snapshots", "jobs-alerts", "jobs-email-apply", "jobs-apply-identity", "jobs-interview-reminders",
+		"jobs-it-sweep", "jobs-normalize", "jobs-admin-tasks", "jobs-pipeline-lifecycle", "jobs-salary-snapshots", "jobs-alerts", "jobs-email-apply", "jobs-ai-apply-sweep", "jobs-apply-identity", "jobs-interview-reminders",
 		"jobs-mail-forward", "jobs-telegram", "jobs-resume-recovery", "jobs-erp-sync",
 	}
 	if got := names(Config{}); !slices.Equal(got, transactional) {

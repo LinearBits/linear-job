@@ -3,13 +3,19 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
+
+// maxExtensionUpsertBytes bounds a capture: a long CJK description and its
+// snapshot fit, and anything larger gets a 413 the extension can trim and retry.
+const maxExtensionUpsertBytes = 256 << 10
 
 type extensionUpsertRequest struct {
 	RefreshOnly     bool            `json:"refreshOnly"`
@@ -32,15 +38,161 @@ type extensionUpsertRequest struct {
 	Post            json.RawMessage `json:"post"`
 	ResumeID        string          `json:"resumeId"`
 	ResumeVariantID string          `json:"resumeVariantId"`
+	// ObservedUpdatedAt is the application's updatedAt when the extension last
+	// read it; a newer row keeps its notes and lead fields.
+	ObservedUpdatedAt applicationVersion `json:"observedUpdatedAt"`
 	applicationLeadPatchPayload
 }
 
 type extensionPatchApplicationBody struct {
-	Status          *string         `json:"status"`
-	Notes           *string         `json:"notes"`
-	ResumeID        json.RawMessage `json:"resumeId"`
-	ResumeVariantID json.RawMessage `json:"resumeVariantId"`
+	Status            *string            `json:"status"`
+	Notes             *string            `json:"notes"`
+	ResumeID          json.RawMessage    `json:"resumeId"`
+	ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
+	ExpectedUpdatedAt applicationVersion `json:"expectedUpdatedAt"`
 	applicationLeadPatchPayload
+}
+
+// decodeExtensionUpsert reads a capture body and answers it when it cannot be
+// used: 413 past maxExtensionUpsertBytes, 400 for bad JSON or an appliedAt no
+// one could have applied on.
+func decodeExtensionUpsert(w http.ResponseWriter, r *http.Request, body *extensionUpsertRequest) bool {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxExtensionUpsertBytes)).Decode(body)
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge):
+		httputil.WriteJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "payload too large", "code": "payload_too_large"})
+	case err != nil:
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
+	case body.AppliedAt != nil && !plausiblePastDate(*body.AppliedAt):
+		httputil.WriteErr(w, http.StatusBadRequest, "appliedAt must be a past date")
+	default:
+		return true
+	}
+	return false
+}
+
+// addExtensionBootstrapVault adds the autofill vault to bootstrap: profile,
+// saved answers and apply inbox address. A token without vault:read gets
+// profile null, answers [] and applyInboxAddress "", and provisions nothing.
+func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.Context, profileID string, scopes []string, resp map[string]any) bool {
+	resp["profile"], resp["answers"], resp["applyInboxAddress"] = nil, []Answer{}, ""
+	if !slices.Contains(scopes, scopeVaultRead) {
+		return true
+	}
+	provisioned, err := h.ensureApplyInbox(ctx, profileID)
+	if err != nil {
+		profile, getErr := h.repo.GetApplicantProfile(ctx, profileID)
+		if getErr != nil {
+			httputil.LogAndWriteErr(w, getErr, http.StatusInternalServerError, "vault query failed")
+			return false
+		}
+		if profile != nil {
+			provisioned = *profile
+		}
+	}
+	answers, err := h.repo.ListAnswers(ctx, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
+		return false
+	}
+	resp["profile"], resp["answers"], resp["applyInboxAddress"] = applicantProfileForApplication(provisioned), answers, provisioned.ApplyInboxAddress
+	return true
+}
+
+// extensionStatusResponse answers /applications/status for a tracked job.
+// Notes, tags and updatedAt also sit at the top level, so the extension can
+// show the server's copy and send its version back.
+func extensionStatusResponse(app *Application, capture *ExtensionCaptureRecord) map[string]any {
+	return map[string]any{
+		"tracked": true, "status": app.Status, "application": app, "capture": capture,
+		"notes": app.Notes, "tags": nonNilSlice(app.Tags), "updatedAt": app.UpdatedAt,
+	}
+}
+
+func (m extensionBatchStatusMatch) payload() map[string]any {
+	return map[string]any{
+		"tracked": true, "status": m.Status, "applicationId": m.ApplicationID,
+		"updatedAt": m.UpdatedAt, "notes": m.Notes, "tags": nonNilSlice(m.Tags),
+	}
+}
+
+func extensionBatchMatchOf(app *Application) extensionBatchStatusMatch {
+	return extensionBatchStatusMatch{ApplicationID: app.ID, Status: app.Status, UpdatedAt: app.UpdatedAt, Notes: app.Notes, Tags: app.Tags}
+}
+
+type extensionEditResult int
+
+const (
+	extensionEditsApplied extensionEditResult = iota
+	extensionEditsKept
+	extensionEditsMissing
+)
+
+// extensionCaptureEditStore writes a capture's notes and lead fields unless
+// the row changed after the extension's observedUpdatedAt or the capture's
+// clientEventId was already applied. Handler fakes may leave it out.
+type extensionCaptureEditStore interface {
+	ApplyExtensionCaptureEdits(ctx context.Context, profileID, applicationID string, upd ApplicationUpdate, clientEventID string, observedUpdatedAt *time.Time) (extensionEditResult, error)
+}
+
+// extensionCaptureEdits are the notes and lead fields a capture carries.
+// pending means they still have to be written after the capture (a new row);
+// kept means the server kept its own values.
+type extensionCaptureEdits struct {
+	update  ApplicationUpdate
+	pending bool
+	kept    bool
+}
+
+func newExtensionCaptureEdits(body extensionUpsertRequest) extensionCaptureEdits {
+	if body.RefreshOnly {
+		return extensionCaptureEdits{}
+	}
+	var upd ApplicationUpdate
+	if body.Notes != nil {
+		trimmed := clampLen(strings.TrimSpace(*body.Notes), maxCoverLetterLen)
+		upd.Notes = &trimmed
+	}
+	// A bad lead field is dropped, not the rest.
+	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
+		slog.Info("jobs: extension upsert dropped lead field", "reason", msg)
+	}
+	return extensionCaptureEdits{update: upd, pending: upd.Notes != nil || upd.hasLeadFieldUpdates()}
+}
+
+// conflicts names the sent fields the server kept, or nil.
+func (e extensionCaptureEdits) conflicts(app *Application) []string {
+	if !e.kept {
+		return nil
+	}
+	return keptApplicationFields(e.update, app)
+}
+
+// prepareExtensionCapture returns the stage of the row a capture will update
+// and writes the capture's edits to that row first, while its version and
+// last clientEventId are still the ones the extension saw.
+func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, body extensionUpsertRequest) (string, extensionCaptureEdits) {
+	edits := newExtensionCaptureEdits(body)
+	existing, err := store.FindExtensionCapture(ctx, profileID, lookup)
+	if err != nil || existing == nil {
+		return "", edits
+	}
+	prevStatus := ""
+	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
+		prevStatus = prior.Status
+	}
+	guarded, ok := store.(extensionCaptureEditStore)
+	if !edits.pending || !ok {
+		return prevStatus, edits
+	}
+	result, err := guarded.ApplyExtensionCaptureEdits(ctx, profileID, existing.ApplicationID, edits.update, body.ClientEventID, body.ObservedUpdatedAt.at)
+	if err != nil {
+		slog.Warn("jobs: extension upsert lead fields failed", "error", err)
+	}
+	edits.pending = err == nil && result == extensionEditsMissing
+	edits.kept = err == nil && result == extensionEditsKept
+	return prevStatus, edits
 }
 
 func (h *Handler) enrichExtensionBootstrap(ctx context.Context, profileID, tz string, resp map[string]any) {
@@ -83,21 +235,12 @@ func firstSprintTask(tasks []SprintTask) *SprintTask {
 	return &t
 }
 
-func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID, appID string, body extensionUpsertRequest) {
+func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID, appID string, body extensionUpsertRequest, edits extensionCaptureEdits) {
 	if body.RefreshOnly {
 		return
 	}
-	// Fields the user set in the popup win; a bad one is dropped, not the rest.
-	var upd ApplicationUpdate
-	if body.Notes != nil {
-		trimmed := clampLen(strings.TrimSpace(*body.Notes), maxCoverLetterLen)
-		upd.Notes = &trimmed
-	}
-	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
-		slog.Info("jobs: extension upsert dropped lead field", "reason", msg)
-	}
-	if upd.Notes != nil || upd.hasLeadFieldUpdates() {
-		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, upd); err != nil {
+	if edits.pending {
+		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, edits.update); err != nil {
 			slog.Warn("jobs: extension upsert lead fields failed", "error", err)
 		}
 	}
@@ -148,13 +291,7 @@ func (h *Handler) executePutWeeklyGoal(w http.ResponseWriter, r *http.Request, p
 		httputil.WriteErr(w, http.StatusBadRequest, "weeklyGoal must be between 1 and 200")
 		return
 	}
-	prefs, err := h.repo.GetApplyPreferences(r.Context(), profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to load preferences")
-		return
-	}
-	prefs.WeeklyGoal = body.WeeklyGoal
-	saved, err := h.repo.UpsertApplyPreferences(r.Context(), profileID, prefs)
+	saved, err := h.patchApplyPreferences(r.Context(), profileID, ApplyPreferences{WeeklyGoal: body.WeeklyGoal}, []string{"weeklyGoal"})
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "failed to save weekly goal")
 		return

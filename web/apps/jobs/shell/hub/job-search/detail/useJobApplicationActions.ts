@@ -14,7 +14,6 @@ import {
   type JobDetail,
 } from '@jobs/shell/jobs/data/jobsApi';
 import {
-  applyByEmail,
   buildApplicationKit,
   getCredits,
   listAnswers,
@@ -38,12 +37,12 @@ import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { notifyCreditsChanged, useCreditsVersion } from '@jobs/shell/hub/shared/creditsSignal';
 import {
   hasScreeningAnswer,
-  isMailNotConfigured,
   screeningQuestionKey,
   screeningQuestionText,
   type ScreeningAnswerValue,
 } from '../jobApplyScreening';
 import type { JobDrawerNotice } from './jobDetailHelpers';
+import { useEmailApply } from './useEmailApply';
 
 export interface UseJobApplicationActionsParams {
   jobId: string;
@@ -440,8 +439,16 @@ export function useJobApplicationActions({
       if (leftRole(forJob)) return;
       const toast = formatDispatchToast(res);
       const openAIApply = { actionLabel: 'Open AI Apply', actionTo: JOBS_PATHS.applyAI };
-      const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok) =>
-        setNotice(ok ? { kind: 'ok', text, ...openAIApply } : { kind: 'err', text }),
+      const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok, again) =>
+        setNotice(
+          ok
+            ? { kind: 'ok', text, ...openAIApply }
+            : {
+                kind: 'err',
+                text,
+                ...(again ? { actionButtonLabel: again.label, onAction: again.run } : {}),
+              },
+        ),
       );
       setNotice({
         kind: 'ok',
@@ -461,39 +468,20 @@ export function useJobApplicationActions({
     }
   };
 
-  const handleEmailApply = async () => {
-    if (!job || !jobEligibility(job).canApply || application?.status !== 'saved') return;
-    if (!canWrite || guestSave || !application || applying || applyInFlight.current) return;
-    const forJob = jobId;
-    applyInFlight.current = true;
-    setApplying(true);
-    setNotice(null);
-    try {
-      const res = await applyByEmail(application.id);
-      onApplicationUpdated?.(res.application);
-      notifyCreditsChanged();
-      track('jobs_apply', { signed_in: 'yes' });
-      if (leftRole(forJob)) return;
-      setNotice({
-        kind: 'ok',
-        text: `Application emailed${creditsLeft(res.creditsBalance)}. Replies show up in Pipeline → Inbox.`,
-      });
-    } catch (err) {
-      if (leftRole(forJob)) return;
-      const raw = err instanceof Error ? err.message : 'Email apply failed';
-      if (isMailNotConfigured(raw)) {
-        setNotice({
-          kind: 'mail-setup',
-          text: 'Outbound mail is not configured. Ask an admin to set SMTP or Resend (SMTP_HOST / RESEND_API_KEY + SMTP_FROM). You can still use assisted apply to open the employer URL.',
-        });
-      } else {
-        setNotice({ kind: 'err', text: raw });
-      }
-    } finally {
-      setApplying(false);
-      applyInFlight.current = false;
-    }
-  };
+  const emailApply = useEmailApply({
+    jobId,
+    job,
+    application,
+    canWrite,
+    guestSave,
+    applying,
+    applyInFlight,
+    setApplying,
+    setNotice,
+    leftRole,
+    creditsLeft,
+    onApplicationUpdated,
+  });
 
   const handleFirstPartyApply = async () => {
     if (!job || !jobEligibility(job).canApply || application?.status !== 'saved') return;
@@ -637,7 +625,7 @@ export function useJobApplicationActions({
     handleBuildKit,
     handleAssistedApply,
     handleAIApply,
-    handleEmailApply,
+    emailApply,
     handleFirstPartyApply,
   };
 }

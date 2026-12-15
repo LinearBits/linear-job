@@ -5,6 +5,7 @@ import { Chip } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { track } from '@/lib/analytics/track';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { useAuthOptional } from '@/platform/session/authContext';
 import {
   createSavedSearch,
   buildJobSearchQuery,
@@ -32,6 +33,7 @@ import { jobsHref, searchPath } from '@jobs/jobsPaths';
  */
 export const JOBS_SAVE_SEARCH_EVENT = 'jobs-board:open-save-search';
 import {
+  claimLocalSavedSearches,
   loadLocalSavedSearches,
   persistLocalSavedSearches,
 } from '@jobs/store/guestPersistence/savedSearchesLocal';
@@ -77,6 +79,8 @@ export function SavedSearchesPanel({
   signedIn,
   onViewResults,
 }: Props) {
+  // Only this account's device searches, and a guest's, move into it.
+  const userId = useAuthOptional()?.userId ?? null;
   const { push: toast } = useToast();
   const [searches, setSearches] = useState<SavedSearchWithFeed[]>([]);
   const [loading, setLoading] = useState(signedIn);
@@ -130,7 +134,11 @@ export function SavedSearchesPanel({
 
   useEffect(() => {
     let cancelled = false;
-    const local = loadLocalSavedSearches().map(localToSavedSearch);
+    const owner = signedIn ? userId : null;
+    const device = loadLocalSavedSearches(owner);
+    // Stamped before the first await, so another account's pass leaves them alone.
+    if (owner) claimLocalSavedSearches(owner, new Set(device.map((search) => search.id)));
+    const local = device.map(localToSavedSearch);
     setPriorityAlerts(false);
     setPriorityAlertsAvailable(false);
     if (!signedIn) {
@@ -144,7 +152,6 @@ export function SavedSearchesPanel({
     void (async () => {
       const outcome = await loadAndMigrateSavedSearches(local, () => cancelled);
       if (!outcome || cancelled) return;
-      persistGuestSearches(outcome.remaining);
       setSearches(outcome.searches);
       setPriorityAlertsAvailable(outcome.priorityAlertsAvailable);
       setError(
@@ -165,7 +172,7 @@ export function SavedSearchesPanel({
     return () => {
       cancelled = true;
     };
-  }, [signedIn]);
+  }, [signedIn, userId]);
 
   const cleanedFilter: JobSearchQuery = { ...currentFilter };
   delete (cleanedFilter as Record<string, unknown>).limit;

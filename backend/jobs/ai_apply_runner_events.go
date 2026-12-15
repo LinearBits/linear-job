@@ -277,7 +277,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	run, ok := h.runnerRun(w, r, store, profileID)
+	run, ok := h.runnerFinishRun(w, r, store, profileID)
 	if !ok {
 		return
 	}
@@ -292,7 +292,8 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
-	if !runnerHoldsActiveLease(w, run, body.RunnerID) {
+	late := body.Outcome == aiRunSubmitted && lateRunnerSubmit(store, run, body.RunnerID, time.Now())
+	if !late && !runnerMayFinish(w, run, body.RunnerID) {
 		return
 	}
 	reason := clampLen(strings.TrimSpace(body.Reason), 300)
@@ -304,7 +305,7 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	var err error
 	switch body.Outcome {
 	case aiRunSubmitted:
-		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet)
+		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet, late)
 	case aiRunNeedsUser:
 		updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, reason, "", false, []string{aiRunRunning}, body.RunnerID)
 		if err == nil && updated != nil {
@@ -378,7 +379,7 @@ func aiApplyStepsHavePossibleSubmit(steps []AIApplyStep) bool {
 	return lastSubmit > lastRetry
 }
 
-func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, confirmation, confirmationURL, confirmationSnippet string) (*AIApplyRun, error) {
+func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, profileID string, run *AIApplyRun, runnerID, confirmation, confirmationURL, confirmationSnippet string, late bool) (*AIApplyRun, error) {
 	// A run that crosses into a new calendar month spends that month's grant.
 	if p, err := h.profileByID(ctx, profileID); err != nil {
 		slog.Warn("jobs: AI Apply profile lookup failed before submit", "profile", profileID, "run", run.ID, "error", err)
@@ -388,7 +389,11 @@ func (h *Handler) finishSubmittedRun(ctx context.Context, store aiApplyStore, pr
 	// The submit and its credit charge commit together (see
 	// SubmitRunnerAIApplyRun), so an apply can never go out unpaid because a
 	// separate charge call failed afterwards.
-	updated, claimed, err := store.SubmitRunnerAIApplyRun(ctx, profileID, run.ID, runnerID, confirmation)
+	submit := store.SubmitRunnerAIApplyRun
+	if late {
+		submit = store.(aiApplyLateSubmitStore).SubmitLateRunnerAIApplyRun
+	}
+	updated, claimed, err := submit(ctx, profileID, run.ID, runnerID, confirmation)
 	if err != nil {
 		return nil, err
 	}
@@ -544,9 +549,12 @@ func (h *Handler) paceSiteAfterRun(ctx context.Context, siteKey, outcome, reason
 // requeueBlockedRun handles a run that met a rate-limit or block page: the
 // site rests for every candidate and the run waits in the queue until then,
 // up to aiApplyBlockedRetries visits. A CAPTCHA is not retried: it waits for
-// the candidate.
+// the candidate. A browser restart (interrupted) is queued again as it is.
 // struck reports whether the site was already rested here.
 func (h *Handler) requeueBlockedRun(ctx context.Context, profileID string, run *AIApplyRun, runnerID, reason string) (requeued *AIApplyRun, struck bool) {
+	if reason == aiApplyInterruptedReason {
+		return h.requeueInterruptedRun(ctx, profileID, run, runnerID), false
+	}
 	if run.SiteKey == "" || (reason != "rate-limited" && reason != "blocked") {
 		return nil, false
 	}

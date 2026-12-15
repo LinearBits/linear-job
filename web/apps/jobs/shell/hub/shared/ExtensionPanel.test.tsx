@@ -27,6 +27,7 @@ vi.mock('./extensionApi', () => ({
 }));
 
 import { AuthContext, type AuthApi } from '@/platform/session/authContext';
+import { announceAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { ExtensionPanel, trustedStoreHref } from './ExtensionPanel';
 import {
   DEFAULT_CHROME_EXTENSION_STORE_URL,
@@ -49,6 +50,8 @@ function render(ui: ReactElement) {
 describe('ExtensionPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    // A key an earlier test kept for its next click must not reach this one.
+    announceAccountStateCleared();
     siteConfig.jobs = undefined;
     mockList.mockResolvedValue([]);
     mockWriteText.mockResolvedValue(undefined);
@@ -345,7 +348,7 @@ describe('ExtensionPanel', () => {
     }
   });
 
-  it('keeps and shows the new key when the extension does not answer the pairing in time', async () => {
+  it('keeps the new key for the next click when the extension does not answer the pairing in time', async () => {
     document.documentElement.dataset.linearJobCompanion = '0.5.0';
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const onMessage = (event: MessageEvent) => {
@@ -372,17 +375,94 @@ describe('ExtensionPanel', () => {
     });
 
     try {
+      const posted = vi.spyOn(window, 'postMessage');
       render(<ExtensionPanel />);
       fireEvent.click(await screen.findByRole('button', { name: /Connect this Chrome/i }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalled());
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(4_000);
+        await vi.advanceTimersByTimeAsync(20_000);
       });
 
-      expect(await screen.findByText('Companion extension did not respond')).toBeTruthy();
-      expect(screen.getByDisplayValue('ljx_slow-pair')).toBeTruthy();
+      expect(
+        await screen.findByText(
+          'Chrome did not answer in time. Click again to finish connecting it.',
+        ),
+      ).toBeTruthy();
       expect(screen.getByText('Slow Chrome')).toBeTruthy();
       expect(mockRevoke).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole('button', { name: /Connect this Chrome/i }));
+      await waitFor(() =>
+        expect(
+          posted.mock.calls.filter(([msg]) => (msg as { type?: string }).type === 'pair'),
+        ).toHaveLength(2),
+      );
+      const tokens = posted.mock.calls
+        .map(([msg]) => msg as { type?: string; payload?: { token?: string } })
+        .filter((msg) => msg.type === 'pair')
+        .map((msg) => msg.payload?.token);
+      expect(tokens).toEqual(['ljx_slow-pair', 'ljx_slow-pair']);
+      expect(mockCreate).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+      window.removeEventListener('message', onMessage);
+      delete document.documentElement.dataset.linearJobCompanion;
+    }
+  });
+
+  it('drops the kept key when its browser is revoked, so the next connect makes a fresh one', async () => {
+    document.documentElement.dataset.linearJobCompanion = '0.5.0';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onMessage = (event: MessageEvent) => {
+      const msg = event.data as Record<string, unknown>;
+      if (!msg || msg.source !== 'linearbits-web' || msg.channel !== 'linear-job-companion') return;
+      if (msg.type !== 'ping') return;
+      window.postMessage(
+        {
+          source: 'linearbits-extension',
+          channel: 'linear-job-companion',
+          requestId: msg.requestId,
+          type: 'pong',
+          ok: true,
+          data: { installed: true, version: '0.5.0' },
+        },
+        window.location.origin,
+      );
+    };
+    window.addEventListener('message', onMessage);
+    mockCreate
+      .mockResolvedValueOnce({
+        token: 'ljx_revoked',
+        device: { ...device, id: 'device-held', name: 'Held Chrome' },
+      })
+      .mockResolvedValueOnce({
+        token: 'ljx_fresh',
+        device: { ...device, id: 'device-fresh', name: 'Fresh Chrome' },
+      });
+    mockRevoke.mockResolvedValue(undefined);
+
+    try {
+      const posted = vi.spyOn(window, 'postMessage');
+      render(<ExtensionPanel />);
+      fireEvent.click(await screen.findByRole('button', { name: /Connect this Chrome/i }));
+      await waitFor(() => expect(mockCreate).toHaveBeenCalled());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      fireEvent.click(await screen.findByRole('button', { name: 'Revoke Held Chrome' }));
+      await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith('device-held'));
+      await waitFor(() => expect(screen.queryByText('Held Chrome')).toBeNull());
+
+      fireEvent.click(screen.getByRole('button', { name: /Connect this Chrome/i }));
+      await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(
+          posted.mock.calls
+            .map(([msg]) => msg as { type?: string; payload?: { token?: string } })
+            .filter((msg) => msg.type === 'pair')
+            .map((msg) => msg.payload?.token),
+        ).toEqual(['ljx_revoked', 'ljx_fresh']),
+      );
     } finally {
       vi.useRealTimers();
       window.removeEventListener('message', onMessage);

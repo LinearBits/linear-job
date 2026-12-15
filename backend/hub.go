@@ -252,6 +252,7 @@ func (h *Hub) Workers() []Worker {
 		}},
 		{Name: "jobs-alerts", Run: func(ctx context.Context) { jobs.StartAlertsWorker(ctx, h.jobs, h.active) }},
 		{Name: "jobs-email-apply", Run: func(ctx context.Context) { h.jobs.RunEmailApplyWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
+		{Name: "jobs-ai-apply-sweep", Run: func(ctx context.Context) { h.jobs.RunAIApplySweepWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
 		{Name: "jobs-apply-identity", Run: func(ctx context.Context) {
 			h.jobs.RunApplyIdentityWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply))
 		}},

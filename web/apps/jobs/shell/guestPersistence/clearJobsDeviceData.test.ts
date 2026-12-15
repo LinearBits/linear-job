@@ -163,6 +163,33 @@ describe('Clear Jobs data on this device', () => {
     expect(GUEST_RESUME_FILES_DB).toBe('linear-pad-guest-resumes');
   });
 
+  it("sweeps the signed-out visitor's other records and keeps every account's own", async () => {
+    stubIndexedDb('success');
+    const guestKeys = [
+      'jobs.resume.history.v1.local-gone',
+      'jobs.resume.draft.v1.local-gone',
+      'jobs.resume.target.v1.local-gone',
+      'linearbits:jobs:offer-compare:v1',
+      'jobs.interviewPrepPad.v1',
+      'jobs.roleNote.v2.guest.job-1',
+      'linearbits:jobs:ui-prefs:v1',
+    ];
+    const accountKeys = [
+      'jobs.resume.history.v1.cloud-resume-1',
+      'linearbits:jobs:offer-compare:v1:account:profile-a',
+      'jobs.interviewPrepPad.v1:account:profile-a',
+      'jobs.roleNote.v2.profile-a.job-1',
+      'linearbits:jobs:ui-prefs:v1:account:profile-a',
+    ];
+    for (const key of [...guestKeys, ...accountKeys]) localStorage.setItem(key, '{}');
+    const m = await loadModules();
+
+    await m.clearJobsDeviceData();
+
+    expect(guestKeys.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
+    expect(accountKeys.filter((key) => localStorage.getItem(key) === null)).toEqual([]);
+  });
+
   it('keeps an account résumé picked in the hub', async () => {
     stubIndexedDb('success');
     const m = await loadModules();

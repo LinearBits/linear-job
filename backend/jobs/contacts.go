@@ -1,14 +1,17 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 var contactRelationships = map[string]bool{
@@ -86,7 +89,24 @@ func (h *Handler) handleListContacts(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	list, err := store.ListContacts(r.Context(), p.ID, companyID, applicationID)
+	limit, offset, err := parseContactPage(r)
+	if err != nil {
+		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var (
+		list  []Contact
+		total int
+	)
+	if pager, paged := store.(contactPageStore); paged {
+		list, err = pager.ListContactsPage(r.Context(), p.ID, companyID, applicationID, limit, offset)
+		if err == nil {
+			total, err = pager.CountContacts(r.Context(), p.ID, companyID, applicationID)
+		}
+	} else if list, err = store.ListContacts(r.Context(), p.ID, companyID, applicationID); err == nil {
+		total = len(list)
+		list = pageSlice(list, limit, offset)
+	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
@@ -94,7 +114,50 @@ func (h *Handler) handleListContacts(w http.ResponseWriter, r *http.Request) {
 	if list == nil {
 		list = []Contact{}
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"contacts": list})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"contacts": list, "total": total, "limit": limit, "offset": offset,
+	})
+}
+
+const (
+	defaultContactPageLimit = 50
+	maxContactPageLimit     = 200
+	maxContactPageOffset    = 1_000_000
+)
+
+// contactPageStore reads contacts a page at a time, so no list stops at a
+// fixed cap without saying so.
+type contactPageStore interface {
+	ListContactsPage(ctx context.Context, profileID, companyID, applicationID string, limit, offset int) ([]Contact, error)
+	CountContacts(ctx context.Context, profileID, companyID, applicationID string) (int, error)
+}
+
+// parseContactPage reads limit (default 50, at most 200) and offset.
+func parseContactPage(r *http.Request) (limit, offset int, err error) {
+	q := r.URL.Query()
+	limit = defaultContactPageLimit
+	if raw := strings.TrimSpace(q.Get("limit")); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 1 {
+			return 0, 0, errors.New("invalid limit")
+		}
+		limit = min(n, maxContactPageLimit)
+	}
+	if raw := strings.TrimSpace(q.Get("offset")); raw != "" {
+		n, convErr := strconv.Atoi(raw)
+		if convErr != nil || n < 0 || n > maxContactPageOffset {
+			return 0, 0, errors.New("invalid offset")
+		}
+		offset = n
+	}
+	return limit, offset, nil
+}
+
+func pageSlice[T any](items []T, limit, offset int) []T {
+	if offset >= len(items) {
+		return []T{}
+	}
+	return items[offset:min(len(items), offset+limit)]
 }
 
 type contactBody struct {

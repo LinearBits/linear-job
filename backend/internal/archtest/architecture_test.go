@@ -36,7 +36,6 @@ var oversizeFileRatchet = map[string]int{
 	"jobs/entity_intel_repository.go":            709,
 	"jobs/extension_api.go":                      676,
 	"jobs/extension_catalog_match_repository.go": 736,
-	"jobs/extension_companion_api.go":            620,
 	"jobs/ingest/ats.go":                         669,
 	"jobs/ingest/ats_more.go":                    604,
 	"jobs/interview_loops.go":                    678,

@@ -23,7 +23,8 @@ import {
   revokeExtensionDevice,
   type ExtensionDevice,
 } from './extensionApi';
-import { COMPANION_NO_REPLY, useCompanionBridge } from './useCompanionBridge';
+import { useCompanionBridge } from './useCompanionBridge';
+import { forgetHeldKey, quickPairCompanion } from './quickPairCompanion';
 import { companionCan } from './companionCapabilities';
 import { CompanionWeekStrip } from './CompanionWeekStrip';
 import { useExtensionStoreLinks, type ExtensionStoreLabel } from './extensionStoreLinks';
@@ -159,48 +160,25 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setPairing(true);
     setError(null);
     setPairedNotice(null);
-    const label =
-      deviceName.trim() && deviceName.trim() !== 'My browser' ? deviceName.trim() : 'This Chrome';
-    let created: { id: string; token: string } | null = null;
-    try {
-      const result = await mint(label);
-      created = { id: result.device.id, token: result.token };
-      setDevices((current) => [
-        result.device,
-        ...current.filter((item) => item.id !== result.device.id),
-      ]);
-      await bridge.pairBrowser({ token: result.token, deviceName: label });
+    // A key made for a click that ran out, or that Chrome did not answer, waits
+    // for the next click instead of becoming one more live key per attempt.
+    const out = await quickPairCompanion({
+      pairBrowser: bridge.pairBrowser,
+      deviceName,
+      aiApply,
+    });
+    const listed = out.device;
+    if (listed) setDevices((current) => [listed, ...current.filter((d) => d.id !== listed.id)]);
+    if (out.ok) {
       setNewToken(null);
       setNewTokenDeviceId(null);
       setPairedNotice(
         'This Chrome is now connected to Linear Job. The side panel, ATS keyword check and autofill are ready.',
       );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not connect this Chrome automatically. Create a key below instead.',
-      );
-      if (created && err instanceof Error && err.message === COMPANION_NO_REPLY) {
-        // No answer is not a refusal: the extension may still save this key once
-        // it has checked it with the API, and revoking it would break that pairing.
-        // Show the key instead, so nobody is left with one they cannot see.
-        setNewToken(created.token);
-        setNewTokenDeviceId(created.id);
-        setCopied(false);
-        setCopyError(null);
-      } else if (created) {
-        // The extension refused the key and was never shown it, so nobody holds
-        // it: revoke it rather than leave a live, unused connection per attempt.
-        const orphanId = created.id;
-        setDevices((current) => current.filter((item) => item.id !== orphanId));
-        void revokeExtensionDevice(orphanId).catch(() => {
-          // Still listed server-side; the next load shows it so it can be revoked by hand.
-        });
-      }
-    } finally {
-      setPairing(false);
+    } else {
+      setError(out.error);
     }
+    setPairing(false);
   };
 
   const handleOpenSidePanel = async () => {
@@ -227,6 +205,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setError(null);
     try {
       await revokeExtensionDevice(device.id);
+      forgetHeldKey(device.id);
       setDevices((current) => current.filter((item) => item.id !== device.id));
       if (device.id === newTokenDeviceId) {
         setNewToken(null);

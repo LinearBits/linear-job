@@ -1,4 +1,5 @@
-import { readStorageJson, writeStorageJson, type StorageKey } from '@/store/persistence/storage';
+import { readStorageJson, type StorageKey } from '@/store/persistence/storage';
+import { tryWriteGuestJson } from './guestSaveFailure';
 
 /** Bump when persisted guest-store item shapes change. */
 export const GUEST_STORE_SCHEMA_VERSION = 1;
@@ -61,16 +62,15 @@ export function loadGuestStoreItems<T>(
   return parseGuestStoreItems(raw, validateItem);
 }
 
-function saveGuestStoreItems<T>(key: StorageKey, items: T[]): void {
-  writeStorageJson(key, toGuestStoreBlob(items));
-}
-
 export function createGuestStoreLoadSave<T>(
   key: StorageKey,
   validateItem: GuestStoreItemValidator<T>,
 ): { load: () => T[]; save: (items: T[]) => void } {
   return {
     load: () => loadGuestStoreItems(key, validateItem),
-    save: (items) => saveGuestStoreItems(key, items),
+    // A refused write (storage full or blocked) is published by guestSaveFailure.
+    save: (items) => {
+      tryWriteGuestJson(key, toGuestStoreBlob(items));
+    },
   };
 }

@@ -668,7 +668,10 @@ export function JobDetailDrawer({
                             onFirstPartyApply={() => void actions.handleFirstPartyApply()}
                             onAIApply={() => void actions.handleAIApply()}
                             onAssistedApply={() => void actions.handleAssistedApply()}
-                            onEmailApply={() => void actions.handleEmailApply()}
+                            onEmailApply={actions.emailApply.request}
+                            emailConfirmOpen={actions.emailApply.confirming}
+                            onConfirmEmailApply={actions.emailApply.confirm}
+                            onCancelEmailApply={actions.emailApply.cancel}
                             onMove={(status) => void actions.handleMove(status)}
                             onNotice={actions.setNotice}
                           />

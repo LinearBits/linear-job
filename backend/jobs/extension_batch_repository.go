@@ -20,6 +20,8 @@ type extensionBatchStatusMatch struct {
 	ApplicationID string
 	Status        string
 	UpdatedAt     time.Time
+	Notes         string
+	Tags          []string
 }
 
 func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID string, lookups []ExtensionCaptureLookup) (map[int]extensionBatchStatusMatch, error) {
@@ -116,7 +118,50 @@ func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID
 			}
 		}
 	}
-	return out, nil
+	return out, r.attachExtensionBatchNotes(ctx, pid, out)
+}
+
+// attachExtensionBatchNotes reads notes and tags for the matched rows only,
+// not for every application the match scan walked.
+func (r *Repository) attachExtensionBatchNotes(ctx context.Context, pid pgtype.UUID, matches map[int]extensionBatchStatusMatch) error {
+	if len(matches) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(matches))
+	for _, match := range matches {
+		ids = append(ids, match.ApplicationID)
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+		select id::text, notes, tags
+		from linear_job.jobtrace_applications
+		where profile_id = $1 and id = any($2::uuid[])
+	`, pid, ids)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	type noted struct {
+		notes string
+		tags  []string
+	}
+	byID := make(map[string]noted, len(ids))
+	for rows.Next() {
+		var id string
+		var n noted
+		if err := rows.Scan(&id, &n.notes, &n.tags); err != nil {
+			return err
+		}
+		byID[id] = n
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for i, match := range matches {
+		n := byID[match.ApplicationID]
+		match.Notes, match.Tags = n.notes, n.tags
+		matches[i] = match
+	}
+	return nil
 }
 
 var extSlugNonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)

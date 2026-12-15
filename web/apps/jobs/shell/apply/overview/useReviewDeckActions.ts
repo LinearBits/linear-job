@@ -14,6 +14,7 @@ import {
   type ReviewCard,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
+  approvedForAiApplyText,
   FLY_FOR,
   KEY_CAPTURING_LAYERS,
   KEY_OWNERS,
@@ -99,12 +100,13 @@ export function useReviewDeckActions({
       setBusyJobId(jobId);
       setDecideError(null);
       try {
+        let result: Awaited<ReturnType<typeof submitReviewDecision>> = null;
         if (decision === 'decline') {
           // A decline teaches AI Apply which roles and skill gaps to rank down,
           // measured against the résumé this deck scored.
           await submitReviewDecision(jobId, decision, undefined, undefined, resumeId ?? undefined);
         } else if (queueAiApply) {
-          await submitReviewDecision(jobId, decision, undefined, true);
+          result = await submitReviewDecision(jobId, decision, undefined, true);
         } else {
           await submitReviewDecision(jobId, decision);
         }
@@ -127,7 +129,13 @@ export function useReviewDeckActions({
         if (decision === 'apply') {
           track('jobs_job_save', { signed_in: 'yes' });
           if (queueAiApply) {
-            toast(`Approved ${card?.job.title ?? 'job'} — queued for AI Apply.`, 'good');
+            // An approval the server saved without queueing says so, and why.
+            const done = approvedForAiApplyText(
+              card?.job.title ?? 'job',
+              result,
+              card?.job.country,
+            );
+            toast(done.text, done.tone);
           }
           onApplied();
         }
@@ -227,9 +235,11 @@ export function useReviewDeckActions({
     setDecideError(null);
     try {
       let count = 0;
+      let notQueued = 0;
       for (const card of visibleCards) {
         if (queueAiApply) {
-          await submitReviewDecision(card.job.id, 'apply', undefined, true);
+          const result = await submitReviewDecision(card.job.id, 'apply', undefined, true);
+          if (result && !result.queued) notQueued++;
         } else {
           await submitReviewDecision(card.job.id, 'apply');
         }
@@ -241,8 +251,12 @@ export function useReviewDeckActions({
       }
       track('jobs_job_save', { signed_in: 'yes' });
       toast(
-        queueAiApply ? `Approved ${count} jobs for AI Apply.` : `Saved ${count} jobs to tracker.`,
-        'good',
+        !queueAiApply
+          ? `Saved ${count} jobs to tracker.`
+          : notQueued === 0
+            ? `Approved ${count} jobs for AI Apply.`
+            : `Approved ${count} jobs: ${count - notQueued} queued for AI Apply, ${notQueued} saved to your tracker without it.`,
+        notQueued === 0 ? 'good' : 'info',
       );
       onApplied();
       load();

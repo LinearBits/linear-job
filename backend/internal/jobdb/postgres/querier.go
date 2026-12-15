@@ -28,6 +28,7 @@ type Querier interface {
 	CompleteResumeProcessing(ctx context.Context, arg CompleteResumeProcessingParams) (int64, error)
 	// Active jobs across every board linked to this canonical employer.
 	CountActiveJobsForCanonical(ctx context.Context, companyID pgtype.UUID) (int32, error)
+	CountContacts(ctx context.Context, arg CountContactsParams) (int32, error)
 	CountJobtraceApplications(ctx context.Context, arg CountJobtraceApplicationsParams) (int64, error)
 	CountJobtraceApplicationsSearch(ctx context.Context, arg CountJobtraceApplicationsSearchParams) (int64, error)
 	// The total for ListJobtraceDeclinedJobs' pager. A decline is only reachable
@@ -255,6 +256,9 @@ type Querier interface {
 	ListContactTouches(ctx context.Context, arg ListContactTouchesParams) ([]ListContactTouchesRow, error)
 	// Optional filter by company and/or application.
 	ListContacts(ctx context.Context, arg ListContactsParams) ([]ListContactsRow, error)
+	// One page of ListContacts, newest first; the id breaks created_at ties so
+	// consecutive pages never repeat or skip a contact.
+	ListContactsPage(ctx context.Context, arg ListContactsPageParams) ([]ListContactsPageRow, error)
 	// The owner's "Recently deleted": résumés still inside the restore window.
 	// The limit matches MaxRetainedResumes: trash counts toward that cap, so a
 	// shorter list would hide files the owner must restore or wait out.

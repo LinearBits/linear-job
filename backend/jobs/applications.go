@@ -310,11 +310,11 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 	}
 
 	var body struct {
-		Status            *string         `json:"status"`
-		Notes             *string         `json:"notes"`
-		ResumeID          json.RawMessage `json:"resumeId"`
-		ResumeVariantID   json.RawMessage `json:"resumeVariantId"`
-		ExpectedUpdatedAt *time.Time      `json:"expectedUpdatedAt"`
+		Status            *string            `json:"status"`
+		Notes             *string            `json:"notes"`
+		ResumeID          json.RawMessage    `json:"resumeId"`
+		ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
+		ExpectedUpdatedAt applicationVersion `json:"expectedUpdatedAt"`
 		applicationLeadPatchPayload
 	}
 	if !decodeJSONBody(w, r, &body) {
@@ -324,13 +324,13 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		// Bound free-text notes like every other free-text field, so a client
 		// can't store an unbounded blob on the application row.
 		clamped := clampLen(*body.Notes, maxCoverLetterLen)
-		if body.ExpectedUpdatedAt != nil && clamped != *body.Notes {
+		if body.ExpectedUpdatedAt.at != nil && clamped != *body.Notes {
 			httputil.WriteErr(w, http.StatusBadRequest, "combined application notes are too long")
 			return
 		}
 		body.Notes = &clamped
 	}
-	upd := ApplicationUpdate{Status: body.Status, Notes: body.Notes, ExpectedUpdatedAt: body.ExpectedUpdatedAt}
+	upd := ApplicationUpdate{Status: body.Status, Notes: body.Notes, ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if errMsg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); errMsg != "" {
 		httputil.WriteErr(w, http.StatusBadRequest, errMsg)
 		return
@@ -385,16 +385,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 	app, err := h.repo.UpdateApplication(ctx, id, p.ID, upd)
-	if errors.Is(err, errApplicationVersionConflict) {
-		httputil.WriteErr(w, http.StatusConflict, err.Error())
-		return
-	}
-	if errors.Is(err, errApplicationResumeSelection) {
-		httputil.WriteErr(w, http.StatusBadRequest, err.Error())
-		return
-	}
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+	if h.writeApplicationUpdateError(w, r, id, p.ID, err) {
 		return
 	}
 	if app == nil {

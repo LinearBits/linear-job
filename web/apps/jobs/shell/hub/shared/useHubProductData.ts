@@ -250,7 +250,9 @@ export function useHubProductData({
     return map;
   }, [applications]);
 
-  const upsertApplication = useCallback((app: Application) => {
+  // A pending email apply answers without a row: nothing to upsert.
+  const upsertApplication = useCallback((app: Application | null | undefined) => {
+    if (!app?.id) return;
     setApplications((prev) => [app, ...prev.filter((a) => a.id !== app.id)]);
   }, []);
 

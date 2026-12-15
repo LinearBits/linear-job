@@ -6,6 +6,7 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -35,15 +36,27 @@ func (r *Repository) UpsertApplicantProfile(ctx context.Context, profileID strin
 	if err != nil {
 		return ApplicantProfile{}, err
 	}
-	extra := in.Extra
-	if len(extra) == 0 {
-		extra = json.RawMessage("{}")
-	}
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
 		return ApplicantProfile{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	out, err := r.writeApplicantProfile(ctx, tx, pid, in)
+	if err != nil {
+		return ApplicantProfile{}, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return ApplicantProfile{}, err
+	}
+	return out, nil
+}
+
+// writeApplicantProfile writes every column of in inside tx.
+func (r *Repository) writeApplicantProfile(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, in ApplicantProfile) (ApplicantProfile, error) {
+	extra := in.Extra
+	if len(extra) == 0 {
+		extra = json.RawMessage("{}")
+	}
 	row, err := r.db.Q.WithTx(tx).UpsertJobtraceApplicantProfile(ctx, postgres.UpsertJobtraceApplicantProfileParams{
 		ProfileID:         pid,
 		FullName:          in.FullName,
@@ -71,9 +84,6 @@ func (r *Repository) UpsertApplicantProfile(ctx context.Context, profileID strin
 	}
 	out := applicantProfileFromUpsert(row)
 	if err := loadProfileExtras(ctx, tx, pid, &out); err != nil {
-		return ApplicantProfile{}, err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return ApplicantProfile{}, err
 	}
 	return out, nil

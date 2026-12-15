@@ -48,6 +48,21 @@ func (s *trustStore) QuotesOutboundMessage(_ context.Context, _, threadID string
 	return false, nil
 }
 
+func (s *trustStore) OutboundThreadByMessageIDs(_ context.Context, _ string, ids []string) (*applymail.EmailThread, error) {
+	for _, id := range ids {
+		threadID := s.outbound[id]
+		if threadID == "" {
+			continue
+		}
+		for _, thread := range s.threads {
+			if thread.ID == threadID {
+				return &thread, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
 func (s *trustStore) IsCandidateAddress(_ context.Context, _, address string) (bool, error) {
 	return s.ownAddresses[address], nil
 }
@@ -231,5 +246,21 @@ func TestForwardFromTheCandidatesOwnAddressIsImported(t *testing.T) {
 	}
 	if len(store.events) != 0 || len(store.stageMoves) != 0 {
 		t.Fatalf("a forward acted on its thread: events=%+v moves=%v", store.events, store.stageMoves)
+	}
+}
+
+// References can name newer inbound mail filed on another thread; the
+// candidate's own message still decides which thread the reply belongs to.
+func TestInterviewReplyNamingAnotherThreadToo(t *testing.T) {
+	store := &trustStore{
+		threads: map[string]applymail.EmailThread{
+			"other-9": {ID: "thread-2"},
+			"sent-1":  {ID: "thread-1", ApplicationID: "app-1", JobID: "job-1"},
+		},
+		outbound: map[string]string{"sent-1": "thread-1"},
+	}
+	deliverForTest(t, store, interviewMail(`{"references":["<other-9@acme.test>","<sent-1@resend.dev>"]}`))
+	if len(store.events) != 1 || store.events[0].ThreadID != "thread-1" || store.events[0].ActionURL != schedulingLink || store.events[0].ApplicationID != "app-1" {
+		t.Fatalf("events = %+v, want the candidate's thread with its link", store.events)
 	}
 }

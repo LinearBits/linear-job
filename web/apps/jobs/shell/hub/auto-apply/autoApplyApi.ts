@@ -506,6 +506,17 @@ export async function fetchReviewDeck(resumeId: string, limit = 10): Promise<Rev
   });
 }
 
+/**
+ * An approval's outcome: `queued` only when AI Apply took a run. With
+ * `skipReason` the role was saved but not queued (not-authorized-country,
+ * no-sponsorship, clearance-required, eligibility-unchecked).
+ */
+export interface ReviewDecisionResult {
+  application: Application | null;
+  queued: boolean;
+  skipReason?: string;
+}
+
 export async function submitReviewDecision(
   jobId: string,
   decision: ReviewDecisionKind,
@@ -513,24 +524,32 @@ export async function submitReviewDecision(
   queueAiApply?: boolean,
   /** The résumé the deck scored against; a decline learns its gaps from it. */
   resumeId?: string,
-): Promise<Application | null> {
+): Promise<ReviewDecisionResult | null> {
   if (isLocalId(jobId)) return null;
-  const res = await request<{ decision: string; application?: Application; run?: unknown }>(
-    '/api/jobs/review/decision',
-    {
-      method: 'POST',
-      body: JSON.stringify({
-        jobId,
-        decision,
-        reason,
-        queueAiApply,
-        ...(resumeId && !isLocalId(resumeId) ? { resumeId } : {}),
-        ...(activeRoleId() ? { roleId: activeRoleId() } : {}),
-      }),
-    },
-  );
+  const res = await request<{
+    decision: string;
+    application?: Application;
+    run?: unknown;
+    skipReason?: string;
+  }>('/api/jobs/review/decision', {
+    method: 'POST',
+    body: JSON.stringify({
+      jobId,
+      decision,
+      reason,
+      queueAiApply,
+      ...(resumeId && !isLocalId(resumeId) ? { resumeId } : {}),
+      ...(activeRoleId() ? { roleId: activeRoleId() } : {}),
+    }),
+  });
   if (res?.application) notifyApplicationsChanged();
-  return res?.application ?? null;
+  return {
+    application: res?.application ?? null,
+    queued: Boolean(res?.run),
+    ...(typeof res?.skipReason === 'string' && res.skipReason
+      ? { skipReason: res.skipReason }
+      : {}),
+  };
 }
 
 // --- Application kit + assisted apply ---
@@ -585,18 +604,6 @@ export async function submitApplication(
     { method: 'POST' },
   );
   if (!res) throw new Error('Submit failed');
-  return res;
-}
-
-export async function applyByEmail(
-  applicationId: string,
-): Promise<{ application: Application; creditsBalance: number }> {
-  if (isLocalId(applicationId)) throw new Error('not found');
-  const res = await request<{ application: Application; creditsBalance: number }>(
-    `/api/jobs/applications/${encodeURIComponent(applicationId)}/apply-by-email`,
-    { method: 'POST' },
-  );
-  if (!res) throw new Error('Email apply failed');
   return res;
 }
 

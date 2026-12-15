@@ -218,5 +218,5 @@ export function isValidSavedSearch(value: unknown): value is LocalSavedSearch {
   if (value.dailyCap !== undefined && typeof value.dailyCap !== 'number') return false;
   if (value.active !== undefined && !isBoolean(value.active)) return false;
   if (value.createdAt !== undefined && !isString(value.createdAt)) return false;
-  return true;
+  return isOptionalOwner(value.ownerProfileId);
 }

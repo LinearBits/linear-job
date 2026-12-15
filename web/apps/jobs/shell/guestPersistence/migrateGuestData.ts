@@ -10,12 +10,14 @@ import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
 import { listResumesResult, updateResume, uploadResume } from '@jobs/shell/resumes/data/resumesApi';
 import { createAnswer, createCoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { upsertApplicationByUrl } from '@jobs/shell/pipeline/applications/applicationsByUrlApi';
+import { migrateSavedSearchesToAccount } from '@jobs/shell/hub/shared/savedSearchesSync';
 import {
+  claimLocalSavedSearches,
   loadLocalSavedSearches,
-  syncSavedSearchesWithServer,
-  type SavedSearch,
-} from '@jobs/shell/hub/shared/savedSearchesSync';
+} from '@jobs/store/guestPersistence/savedSearchesLocal';
 import { setHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
+import { forgetResumeHistory } from '@jobs/shell/resumes/history/resumeHistory';
+import { forgetTargetJob } from '@jobs/shell/resumes/studio/targetJob';
 import {
   claimGuestApplications,
   deleteGuestApplication,
@@ -58,7 +60,8 @@ import { countLabel } from '@/lib/utils/plural';
  * - pipeline applications (catalog jobs, and links captured from other sites),
  * - résumés (+ their files) when the plan includes résumé storage,
  * - cover letters and answers,
- * - saved searches → the `jobs.savedSearches` settings namespace.
+ * - saved searches → the account's saved searches, with any presets older
+ *   clients left in the `jobs.savedSearches` settings namespace.
  *
  * Whatever a pass leaves on the device is stamped with the account it ran for:
  * hidden from signed-out lists, skipped by any other account's pass, and still
@@ -220,7 +223,12 @@ async function migrateResumes(owner: string): Promise<{
   const localToCloud = new Map<string, string>();
   if (local.length === 0) return { migrated: 0, failed: 0, retained: 0, localToCloud };
 
-  const uploaded = await accountResumeUploads();
+  // Other accounts' entries, kept in every write below: `uploaded` holds only this account's.
+  const mine = new Set(local.map((resume) => resume.id));
+  const others = Object.fromEntries(
+    Object.entries(readResumeUploads()).filter(([id]) => !mine.has(id)),
+  );
+  const uploaded = await accountResumeUploads(mine);
   const migratedIds: string[] = [];
   let migrated = 0;
   let failed = 0;
@@ -244,7 +252,7 @@ async function migrateResumes(owner: string): Promise<{
       cloudId = res.resume.id;
       if (cloudId) {
         uploaded[resume.id] = cloudId;
-        saveResumeUploads(uploaded);
+        saveResumeUploads({ ...others, ...uploaded });
       }
     }
 
@@ -279,15 +287,19 @@ async function migrateResumes(owner: string): Promise<{
   }
   let deleted = 0;
   for (const id of migratedIds) {
-    if (deleteGuestResume(id)) deleted++;
-    else failed++;
+    if (!deleteGuestResume(id)) {
+      failed++;
+      continue;
+    }
+    deleted++;
+    // Its drafts and history hold the résumé's text, now only in the account.
+    forgetResumeHistory(id);
+    forgetTargetJob(id);
   }
   const kept = new Set(listGuestResumes(owner).map((resume) => resume.id));
   const onDevice = new Set(listGuestResumeIdsOnDevice());
   // Another account's leftovers keep their entries for that account's own retry.
-  const othersUploads = Object.entries(readResumeUploads()).filter(
-    ([id]) => onDevice.has(id) && !kept.has(id),
-  );
+  const othersUploads = Object.entries(others).filter(([id]) => onDevice.has(id) && !kept.has(id));
   saveResumeUploads(
     Object.fromEntries([
       ...othersUploads,
@@ -323,8 +335,11 @@ function readResumeUploads(): Record<string, string> {
   );
 }
 
-async function accountResumeUploads(): Promise<Record<string, string>> {
-  const stored = readResumeUploads();
+/** This pass's entries (guest ids in `ids`) whose upload the account still lists. */
+async function accountResumeUploads(ids: ReadonlySet<string>): Promise<Record<string, string>> {
+  const stored = Object.fromEntries(
+    Object.entries(readResumeUploads()).filter(([id]) => ids.has(id)),
+  );
   if (Object.keys(stored).length === 0) return {};
   const account = await listResumesResult();
   if (!account.ok) return stored;
@@ -403,28 +418,7 @@ async function migrateAnswers(owner: string): Promise<{ migrated: number; failed
   return { migrated, failed };
 }
 
-function stripLocalResumeIds(list: SavedSearch[]): SavedSearch[] {
-  return list.map((search) => {
-    if (!search.resumeId || !isLocalId(search.resumeId)) return search;
-    const { resumeId: _drop, ...rest } = search;
-    return rest;
-  });
-}
-
-async function migrateSavedSearches(): Promise<number> {
-  const local = stripLocalResumeIds(loadLocalSavedSearches() as SavedSearch[]);
-  if (local.length === 0) {
-    // Still pull server presets onto this device when signed in.
-    await syncSavedSearchesWithServer([]);
-    return 0;
-  }
-  const beforeIds = new Set(local.map((s) => s.id));
-  const merged = await syncSavedSearchesWithServer(local);
-  // Count local presets that are now on the account (all local ones that survived merge).
-  return merged.filter((s) => beforeIds.has(s.id)).length;
-}
-
-/** The ids of every record this pass may move, so only those are stamped afterwards. */
+/** The ids of every record this pass may move, so only those are stamped. */
 function passRecordIds(owner: string) {
   const ids = (items: { id: string }[]) => new Set(items.map((item) => item.id));
   return {
@@ -432,12 +426,24 @@ function passRecordIds(owner: string) {
     resumes: ids(listGuestResumes(owner)),
     coverLetters: ids(listGuestCoverLetters(owner)),
     answers: ids(listGuestAnswers(owner)),
+    savedSearches: ids(loadLocalSavedSearches(owner)),
   };
+}
+
+function claimPassRecords(owner: string, pass: ReturnType<typeof passRecordIds>): void {
+  claimGuestResumes(owner, pass.resumes);
+  claimGuestApplications(owner, pass.applications);
+  claimGuestCoverLetters(owner, pass.coverLetters);
+  claimGuestAnswers(owner, pass.answers);
+  claimLocalSavedSearches(owner, pass.savedSearches);
 }
 
 export async function migrateGuestData(opts: MigrateGuestOptions): Promise<MigrationResult> {
   const owner = opts.userId;
   const pass = passRecordIds(owner);
+  // Before the first await: a pass for another account started meanwhile, or a
+  // signed-out list while this one is still running, must already see them as this account's.
+  claimPassRecords(owner, pass);
   try {
     // Resumes first so application patches can remap local resume ids to cloud ids.
     const localResumeCount = pass.resumes.size;
@@ -459,7 +465,9 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
     const applications = await migrateApplications(resumeMigration.localToCloud, owner);
     const coverLetters = await migrateCoverLetters(owner);
     const answers = await migrateAnswers(owner);
-    const savedSearches = await migrateSavedSearches();
+    const savedSearches = await migrateSavedSearchesToAccount(owner, pass.savedSearches, (id) =>
+      cloudResumeId(id, resumeMigration.localToCloud),
+    );
 
     return {
       applications: applications.migrated,
@@ -475,11 +483,8 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
       skippedResumes,
     };
   } finally {
-    // Even a pass that threw leaves its leftovers stamped, never back with the next guest.
-    claimGuestResumes(owner, pass.resumes);
-    claimGuestApplications(owner, pass.applications);
-    claimGuestCoverLetters(owner, pass.coverLetters);
-    claimGuestAnswers(owner, pass.answers);
+    // Safety net: a record the pass rewrote unstamped is stamped again.
+    claimPassRecords(owner, pass);
   }
 }
 

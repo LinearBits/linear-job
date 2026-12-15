@@ -9,7 +9,10 @@ import {
 import type { SavedSearchFeedConfig } from '@jobs/shell/jobs/data/featuresApi';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { removeJobsSavedSearches } from '@jobs/platform/api/jobsSettingsApi';
-import type { LocalSavedSearch } from '@jobs/store/guestPersistence/savedSearchesLocal';
+import {
+  removeLocalSavedSearches,
+  type LocalSavedSearch,
+} from '@jobs/store/guestPersistence/savedSearchesLocal';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { sourceLabel } from './hubUi';
 
@@ -168,7 +171,12 @@ export type PreviewState =
   | { status: 'error'; error: string }
   | ({ status: 'ready' } & SavedSearchPreview);
 
-/** Merges device-local guest saved searches onto the signed-in account without duplicating names. */
+/**
+ * Creates each search in `local` on the signed-in account (the saved-search
+ * table every list and alert reads) unless the account already has its name.
+ * Each device copy is deleted once its search is on the account, and the
+ * settings presets older clients kept are dropped with it; a failed one stays.
+ */
 export async function loadAndMigrateSavedSearches(
   local: SavedSearch[],
   isCancelled: () => boolean,
@@ -181,11 +189,19 @@ export async function loadAndMigrateSavedSearches(
   const known = new Set(remote.map(savedSearchKey));
   const migrated: SavedSearch[] = [];
   const remaining: SavedSearch[] = [];
+  const synced = new Set<string>();
+  const onAccount = (search: SavedSearch) => {
+    synced.add(search.id);
+    removeLocalSavedSearches(new Set([search.id]));
+  };
   for (const search of local) {
     // Re-check between awaits: a StrictMode/remount overlap would otherwise
     // run two copies of this loop and double-create server rows.
-    if (isCancelled()) return null;
-    if (known.has(savedSearchKey(search))) continue;
+    if (isCancelled()) break;
+    if (known.has(savedSearchKey(search))) {
+      onAccount(search);
+      continue;
+    }
     const result = await createSavedSearch({
       name: search.name,
       filter: search.filter,
@@ -200,16 +216,18 @@ export async function loadAndMigrateSavedSearches(
     if (result.ok) {
       migrated.push(result.data);
       known.add(savedSearchKey(result.data));
+      onAccount(search);
     } else if (result.status === 409) {
       // Name already taken on the account — the search is synced (the server
       // copy is in `remote`); drop the local one instead of retrying forever.
       known.add(savedSearchKey(search));
+      onAccount(search);
     } else {
       remaining.push(search);
     }
   }
-  const synced = local.filter((search) => !remaining.includes(search));
-  if (synced.length > 0) void removeJobsSavedSearches(new Set(synced.map((search) => search.id)));
+  if (synced.size > 0) void removeJobsSavedSearches(synced);
+  if (isCancelled()) return null;
   return {
     searches: [...migrated, ...remote],
     remaining,

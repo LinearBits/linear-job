@@ -639,12 +639,7 @@ func (h *Handler) setAutopilot(ctx context.Context, p *jobcontract.Profile, runn
 			return mcpUserError{msg}
 		}
 	}
-	prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-	if err != nil {
-		return err
-	}
-	prefs.AutopilotEnabled = running
-	if _, err := h.repo.UpsertApplyPreferences(ctx, p.ID, prefs); err != nil {
+	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: running}, []string{"autopilotEnabled"}); err != nil {
 		return err
 	}
 	if store, ok := h.repo.(autopilotRunStore); ok {

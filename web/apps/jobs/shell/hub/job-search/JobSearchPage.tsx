@@ -515,8 +515,8 @@ export function JobSearchPage({
           }
         }
         const summary = formatDispatchToast(res);
-        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok) =>
-          toast(text, ok ? 'good' : 'bad'),
+        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok, again) =>
+          toast(text, ok ? 'good' : 'bad', again && { label: again.label, onClick: again.run }),
         );
         toast(
           summary.text,

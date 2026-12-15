@@ -1025,9 +1025,15 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	if renewed, err := repo.AppendAIApplyStep(ctx, profileID, runID, "runner-1", AIApplyStep{Step: "fill"}, aiApplyLease); err != nil || renewed != nil {
 		t.Fatalf("expired lease was renewed: run = %v, error = %v", renewed, err)
 	}
+	// Only the run's own runner reporting success may finish it late
+	// (TestLateSubmitFromSameRunnerChargesOnce).
 	if code, _, _ := call("POST", "/api/extension/v1/ai-apply/runs/"+runID+"/finish", token,
-		map[string]any{"runnerId": "runner-1", "outcome": "submitted"}); code != http.StatusConflict {
-		t.Fatalf("finish after lease expiry should be 409, got %d", code)
+		map[string]any{"runnerId": "runner-1", "outcome": "failed", "reason": "timeout"}); code != http.StatusConflict {
+		t.Fatalf("failed finish after lease expiry should be 409, got %d", code)
+	}
+	if code, _, _ := call("POST", "/api/extension/v1/ai-apply/runs/"+runID+"/finish", token,
+		map[string]any{"runnerId": "runner-2", "outcome": "submitted"}); code != http.StatusConflict {
+		t.Fatalf("another runner's finish after lease expiry should be 409, got %d", code)
 	}
 	if submitted, claimed, err := repo.SubmitRunnerAIApplyRun(ctx, profileID, runID, "runner-1", "late confirmation"); err != nil || submitted != nil || claimed {
 		t.Fatalf("expired run submitted: run = %v, claimed = %t, error = %v", submitted, claimed, err)

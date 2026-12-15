@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -243,6 +245,34 @@ select exists (
      and m.profile_id = $1 and m.thread_id = $2 and m.direction = 'outbound'
      and not `+forwardedCopy("m")+`)`, pid, tid, messageIDs).Scan(&quoted)
 	return quoted, err
+}
+
+// OutboundThreadByMessageIDs is the thread of the newest message the candidate
+// sent among messageIDs, or nil. A reply's References can also name inbound
+// mail filed on other threads; the candidate's own message decides.
+func (r *Repository) OutboundThreadByMessageIDs(ctx context.Context, profileID string, messageIDs []string) (*EmailThread, error) {
+	if len(messageIDs) == 0 {
+		return nil, nil
+	}
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	var threadID string
+	err = r.db.Pool().QueryRow(ctx, `
+select m.thread_id::text from linear_job.jobtrace_email_messages m
+ where m.provider_id = any($2::text[]) and m.provider_id <> ''
+   and m.profile_id = $1 and m.direction = 'outbound'
+   and not `+forwardedCopy("m")+`
+ order by m.id desc
+ limit 1`, pid, messageIDs).Scan(&threadID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return r.GetEmailThread(ctx, threadID, profileID)
 }
 
 // IsCandidateAddress reports whether address is the candidate's own account

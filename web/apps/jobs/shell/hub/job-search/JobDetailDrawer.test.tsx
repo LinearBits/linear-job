@@ -35,6 +35,12 @@ vi.mock('../auto-apply/autoApplyApi', () => ({
   getCredits: (...args: unknown[]) => mockGetCredits(...args),
 }));
 
+const mockApplyByEmail = vi.hoisted(() => vi.fn());
+vi.mock('./detail/emailApply', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./detail/emailApply')>()),
+  applyByEmail: (...args: unknown[]) => mockApplyByEmail(...args),
+}));
+
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
 const noteAccount = vi.hoisted(() => ({ userId: 'note-owner', plan: 'pro' }));
 const mockCanFeature = vi.hoisted(() =>
@@ -199,6 +205,38 @@ describe('JobDetailDrawer kit builder picker', () => {
       />,
     );
   }
+
+  it('asks before emailing the application and keeps a pending send off the row (W2/W9)', async () => {
+    window.localStorage.setItem('jobs.mail.undoSeconds', '0');
+    mockFetchJob.mockResolvedValue({
+      ok: true,
+      job: {
+        ...job('j1', 'Backend Engineer'),
+        applyEmail: 'jobs@acme.test',
+        description: 'Build reliable products.',
+        contentHash: 'hash',
+        events: [],
+      },
+    });
+    mockApplyByEmail.mockResolvedValue({ status: 'pending', message: '', creditsBalance: 4 });
+    const onUpdated = vi.fn();
+    try {
+      renderSavedApplication(onUpdated);
+      fireEvent.click(await screen.findByRole('button', { name: 'Apply by email' }));
+      const confirm = await screen.findByRole('dialog', {
+        name: 'Send your application by email?',
+      });
+      expect(confirm.textContent).toContain('jobs@acme.test');
+      expect(confirm.textContent).toContain('Application: Backend Engineer — Applicant');
+      expect(mockApplyByEmail).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Send application' }));
+      expect(await screen.findByText(/Your application email is on its way/)).toBeTruthy();
+      expect(mockApplyByEmail).toHaveBeenCalledWith('app-1');
+      expect(onUpdated).not.toHaveBeenCalled();
+    } finally {
+      window.localStorage.removeItem('jobs.mail.undoSeconds');
+    }
+  });
 
   it('keeps assisted apply available when every credit is reserved', async () => {
     mockGetCredits.mockResolvedValue({ balance: 5, availableBalance: 0 });

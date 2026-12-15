@@ -98,6 +98,7 @@ import { isStaleApplication, needsFollowUp, nextInterviewByApplication } from '.
 import { formatWake, SNOOZE_OPTIONS, useApplicationSnooze } from './trackerSnooze';
 import { TrackerSignalsMenu, type SnoozedEntry, type TrackerSignal } from './TrackerSignalsMenu';
 import { usePipelineApplications } from './usePipelineApplications';
+import { useApplicationConflictPrompt } from './ApplicationConflictDialog';
 import { useTrackerInterviews } from './useTrackerInterviews';
 import { useApplicationMail } from './useApplicationMail';
 import {
@@ -217,7 +218,8 @@ function ApplicationsPageContent() {
   const canWrite = !impersonating;
   const { push } = useToast();
   const bridge = useCompanionBridge();
-  const pipeline = usePipelineApplications(signedIn);
+  const conflicts = useApplicationConflictPrompt();
+  const pipeline = usePipelineApplications(signedIn, conflicts.resolve);
   const [mailRevision, setMailRevision] = useState(0);
   const { hidden: privateHidden } = useJobsPrivateSurface();
   const followUps = useDueFollowUps(signedIn && !privateHidden);
@@ -675,6 +677,12 @@ function ApplicationsPageContent() {
         setAnnouncement(`Could not move ${name}.`);
         return false;
       }
+      if (result.resolution === 'theirs') {
+        const kept = `Kept the stage ${name} was given elsewhere.`;
+        push(kept, 'info');
+        setAnnouncement(kept);
+        return false;
+      }
       if (stageOf(status).id === 'saved' || stageOf(status).id === 'closed')
         setShowPeripheral(true);
       setAnnouncement(`Moved ${name} to ${statusLabel(status)}.`);
@@ -748,14 +756,23 @@ function ApplicationsPageContent() {
       const undoable = targets.every((app) => undoBlocker(app, status) === null);
       const results = await Promise.all(targets.map((app) => pipeline.move(app.id, status)));
       const failed = results.filter((result) => !result.ok).length;
-      const movedApps = targets.filter((_, index) => results[index]?.ok);
+      const movedApps = targets.filter((_, index) => {
+        const result = results[index];
+        return result?.ok && result.resolution !== 'theirs';
+      });
       const moved = movedApps.length;
-      const message =
+      const kept = targets.length - failed - moved;
+      const message = [
+        moved > 0 ? `Moved ${roles(moved)} to ${label}.` : '',
+        kept > 0 ? `${roles(kept)} kept the stage set elsewhere.` : '',
         failed === 0
-          ? `Moved ${roles(moved)} to ${label}.`
-          : moved === 0
+          ? ''
+          : moved === 0 && kept === 0
             ? `Could not move ${roles(failed)}. Try again.`
-            : `Moved ${roles(moved)} to ${label}. ${roles(failed)} could not be moved.`;
+            : `${roles(failed)} could not be moved.`,
+      ]
+        .filter(Boolean)
+        .join(' ');
       setAnnouncement(message);
       // Each role goes back to the stage it came from, and only if it is still where this put it.
       const undo =
@@ -859,7 +876,8 @@ function ApplicationsPageContent() {
               onMove={(status) => void move(selected, status)}
               onReviewed={pipeline.reload}
               onOfferAccepted={pipeline.reload}
-              onSaveNotes={(notes) => pipeline.patch(selected.id, { notes })}
+              onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
+              onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
               onRemove={() => pipeline.remove(selected.id)}
             />
           ),
@@ -1552,11 +1570,13 @@ function ApplicationsPageContent() {
           onMove={(status) => void move(selected, status)}
           onReviewed={pipeline.reload}
           onOfferAccepted={pipeline.reload}
-          onSaveNotes={(notes) => pipeline.patch(selected.id, { notes })}
-          onPatch={(patch) => pipeline.patch(selected.id, patch)}
+          onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
+          onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
           onRemove={() => pipeline.remove(selected.id)}
         />
       ) : null}
+
+      {conflicts.dialog}
 
       {exporting ? (
         <Suspense fallback={null}>

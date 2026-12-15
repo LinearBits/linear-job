@@ -218,6 +218,8 @@ interface JobsRequestError {
   error: string;
   /** Required screening questions still unanswered (first-party apply 400s). */
   missingQuestionIds?: string[];
+  /** The application as saved elsewhere, when a PATCH's expectedUpdatedAt was stale (409). */
+  conflict?: Application;
 }
 
 const JOBS_REQUEST_TIMEOUT_MS = 30_000;
@@ -233,13 +235,23 @@ async function jobsRequest<T>(
   timeoutMs = JOBS_REQUEST_TIMEOUT_MS,
 ): Promise<{ ok: true; data: T } | JobsRequestError> {
   let missingQuestionIds: string[] = [];
+  let conflict: Application | undefined;
   try {
     const outcome = await platformFetchResult<T>(path, {
       ...init,
       timeoutMs,
       onErrorBody: (body) => {
-        const ids = (body as { missingQuestionIds?: unknown } | null)?.missingQuestionIds;
+        const fields = body as {
+          missingQuestionIds?: unknown;
+          code?: unknown;
+          application?: unknown;
+        };
+        const ids = fields?.missingQuestionIds;
         if (Array.isArray(ids)) missingQuestionIds = ids.filter((id) => typeof id === 'string');
+        const current = fields?.application as Partial<Application> | null | undefined;
+        if (fields?.code === 'conflict' && typeof current?.id === 'string') {
+          conflict = current as Application;
+        }
       },
     });
     if (outcome.ok) return { ok: true, data: outcome.data as T };
@@ -248,6 +260,7 @@ async function jobsRequest<T>(
       status: outcome.status,
       error: outcome.error,
       ...(missingQuestionIds.length > 0 ? { missingQuestionIds } : {}),
+      ...(conflict && outcome.status === 409 ? { conflict } : {}),
     };
   } catch {
     // The caller cancelled the request.
@@ -528,10 +541,15 @@ export async function updateWeeklyGoal(
   });
 }
 
+/** A failed update carries the server's row when it refused a stale `expectedUpdatedAt`. */
+export type ApplicationUpdateResult =
+  | { ok: true; data: Application }
+  | { ok: false; status: number; error: string; conflict?: Application };
+
 export async function updateApplication(
   id: string,
   patch: ApplicationPatch,
-): Promise<JobsResult<Application>> {
+): Promise<ApplicationUpdateResult> {
   if (isLocalId(id)) return { ok: false, status: 404, error: 'not found' };
   const safePatch = { ...patch };
   if (safePatch.resumeId && isLocalId(safePatch.resumeId)) safePatch.resumeId = null;
@@ -626,6 +644,8 @@ export interface FollowUp {
   companyName: string;
 }
 
+const CONTACTS_PAGE_MAX = 200;
+
 export async function listContacts(
   filter: {
     applicationId?: string;
@@ -633,11 +653,11 @@ export async function listContacts(
     requireFresh?: boolean;
   } = {},
 ): Promise<JobContact[]> {
-  const qs = new URLSearchParams();
+  // The list is paged (50 by default); one application's or company's contacts fit in the largest page.
+  const qs = new URLSearchParams({ limit: String(CONTACTS_PAGE_MAX) });
   if (filter.applicationId) qs.set('applicationId', filter.applicationId);
   if (filter.companyId) qs.set('companyId', filter.companyId);
-  const suffix = qs.size ? `?${qs}` : '';
-  const result = await platformFetch<{ contacts: JobContact[] }>(`/api/jobs/contacts${suffix}`);
+  const result = await platformFetch<{ contacts: JobContact[] }>(`/api/jobs/contacts?${qs}`);
   if (filter.requireFresh && !result) {
     throw new Error('Could not read contacts.');
   }

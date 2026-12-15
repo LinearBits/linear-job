@@ -245,6 +245,8 @@ export interface LocalAnswer {
 
 export interface LocalSavedSearch {
   id: string;
+  /** The account a sign-in pass left this search on the device for; absent while it is a guest's. */
+  ownerProfileId?: string;
   name: string;
   /** Opaque canonical query blob; legacy rows may still contain JobsFilterState. */
   filter: object;

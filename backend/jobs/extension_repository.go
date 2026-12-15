@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"net/url"
@@ -433,4 +434,52 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 		return ExtensionCaptureRecord{}, err
 	}
 	return updated, nil
+}
+
+// ApplyExtensionCaptureEdits writes a capture's notes and lead fields to an
+// existing application unless the row is newer than observedUpdatedAt (to the
+// millisecond) or clientEventID was the last event applied to it. The check
+// and the write share one transaction under the row lock.
+func (r *Repository) ApplyExtensionCaptureEdits(ctx context.Context, profileID, applicationID string, upd ApplicationUpdate, clientEventID string, observedUpdatedAt *time.Time) (extensionEditResult, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return 0, err
+	}
+	uid, ok := database.ResourceUUID(applicationID)
+	if !ok {
+		return extensionEditsMissing, nil
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var stale bool
+	err = tx.QueryRow(ctx, `
+		select ($3 <> '' and last_client_event_id = $3)
+			or coalesce(date_trunc('milliseconds', updated_at) > date_trunc('milliseconds', $4::timestamptz), false)
+		from linear_job.jobtrace_applications
+		where id = $1 and profile_id = $2
+		for update
+	`, uid, pid, clientEventID, observedUpdatedAt).Scan(&stale)
+	if database.IsNoRows(err) {
+		return extensionEditsMissing, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	if stale {
+		return extensionEditsKept, nil
+	}
+	if upd.Notes != nil {
+		if _, err := postgres.New(tx).UpdateJobtraceApplication(ctx, postgres.UpdateJobtraceApplicationParams{
+			Notes: database.OptionalText(upd.Notes), ID: uid, ProfileID: pid,
+		}); err != nil {
+			return 0, err
+		}
+	}
+	if err := applyApplicationLeadUpdate(ctx, tx, uid, pid, upd); err != nil {
+		return 0, err
+	}
+	return extensionEditsApplied, tx.Commit(ctx)
 }

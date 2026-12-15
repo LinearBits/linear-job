@@ -79,6 +79,12 @@ import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from './jobsVocabulary'
 import type { JobsHealth } from './useJobsHealth';
 
 const URL_MAX = 300;
+const CONFIGURATION_LINKS = [
+  { label: 'Manage company boards', icon: Building2, tab: 'sources' },
+  { label: 'Aggregator feeds and limits', icon: Rss, tab: 'sources', params: { view: 'feeds' } },
+  { label: 'Manage extension connections', icon: Plug, tab: 'extension' },
+  { label: 'AI providers and apply pacing', icon: BrainCircuit, tab: 'ai' },
+] as const;
 
 type SettingsForm = {
   defaultView: JobsBoardView;
@@ -696,10 +702,10 @@ export function JobsSettingsPanel({
           </SettingsCard>
 
           <SettingsCard
-            icon={Building2}
+            icon={Wrench}
             color="#f59e0b"
-            title="Where jobs come from"
-            description="Company career boards (Greenhouse, Lever, Ashby…) and aggregator feeds the worker polls."
+            title="Module configuration"
+            description="Manage job sources, Job Companion connections and AI Apply."
           >
             <dl className="grid grid-cols-2 gap-2">
               <Stat
@@ -721,24 +727,18 @@ export function JobsSettingsPanel({
               />
             </dl>
             <div className="mt-2.5 grid gap-1.5">
-              <button
-                type="button"
-                className={cn(btnCls, 'justify-start')}
-                onClick={() => onOpenTab('sources')}
-              >
-                <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Manage company boards
-                <ArrowUpRight className="ms-auto h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                className={cn(btnCls, 'justify-start')}
-                onClick={() => onOpenTab('sources', { view: 'feeds' })}
-              >
-                <Rss className="h-3.5 w-3.5" aria-hidden="true" />
-                Aggregator feeds and limits
-                <ArrowUpRight className="ms-auto h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              {CONFIGURATION_LINKS.map(({ label, icon: Icon, tab, ...link }) => (
+                <button
+                  key={label}
+                  type="button"
+                  className={cn(btnCls, 'justify-start')}
+                  onClick={() => ('params' in link ? onOpenTab(tab, link.params) : onOpenTab(tab))}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {label}
+                  <ArrowUpRight className="ms-auto h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              ))}
             </div>
             {kpis ? (
               <p className="mt-2 text-[11px] text-ink3">

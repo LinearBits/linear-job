@@ -126,7 +126,6 @@ function DirectorySkeleton() {
   );
 }
 
-/** Every employer with open tech roles, searchable and filterable by role. */
 export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get('q') ?? '';

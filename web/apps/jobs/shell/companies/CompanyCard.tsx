@@ -128,7 +128,7 @@ export function CompanyCard({
               {company.name}
             </Link>
           </h3>
-          <p className="mt-0.5 text-[length:var(--fs-xs,0.75rem)] leading-4 tabular-nums text-ink3">
+          <p className="mt-0.5 text-[length:var(--fs-xs,0.75rem)] leading-4 tabular-nums text-ink3 [overflow-wrap:anywhere]">
             <span className="font-semibold text-ink">{formatCount(company.openRoles)}</span> open{' '}
             {roles}
             {meta.length > 0 ? <span> · {meta.join(' · ')}</span> : null}
@@ -146,7 +146,10 @@ export function CompanyCard({
           className="pointer-events-none mt-2 flex min-w-0 flex-wrap gap-1"
         >
           {company.topRoles.slice(0, 2).map((topRole) => (
-            <li key={topRole} className="jobs-tag shrink-0">
+            <li
+              key={topRole}
+              className="jobs-tag h-auto min-h-5 max-w-full whitespace-normal py-0.5 leading-tight [overflow-wrap:anywhere]"
+            >
               {roleLabel(topRole)}
             </li>
           ))}

@@ -16,6 +16,15 @@ export function companyKey(company: DirectoryCompany): string {
   return company.slug || company.id;
 }
 
+function focusNeighbor(button: HTMLButtonElement) {
+  const removes = button
+    .closest('ul,tr')
+    ?.querySelectorAll<HTMLButtonElement>('[data-remove-company]');
+  if (!removes) return;
+  const index = Array.from(removes).indexOf(button);
+  (removes[index + 1] ?? removes[index - 1])?.focus();
+}
+
 const ICON_BTN =
   'grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
 
@@ -66,7 +75,11 @@ export function CompareTray({
             </span>
             <button
               type="button"
-              onClick={() => onRemove(companyKey(company))}
+              data-remove-company
+              onClick={(event) => {
+                focusNeighbor(event.currentTarget);
+                onRemove(companyKey(company));
+              }}
               aria-label={`Remove ${company.name} from compare`}
               className={ICON_BTN}
             >
@@ -183,7 +196,7 @@ export function CompareCompaniesSheet({
         {leaderNotes.length > 0 ? (
           <p
             data-testid="company-compare-leader"
-            className="mb-3 text-[length:var(--fs-xs)] text-ink3"
+            className="mb-3 text-[length:var(--fs-xs)] text-ink3 [overflow-wrap:anywhere]"
           >
             {leaderNotes.join(' · ')}
           </p>
@@ -220,7 +233,11 @@ export function CompareCompaniesSheet({
                         />
                         <button
                           type="button"
-                          onClick={() => onRemove(companyKey(company))}
+                          data-remove-company
+                          onClick={(event) => {
+                            focusNeighbor(event.currentTarget);
+                            onRemove(companyKey(company));
+                          }}
                           aria-label={`Remove ${company.name} from compare`}
                           className={ICON_BTN}
                         >
@@ -269,8 +286,11 @@ export function CompareCompaniesSheet({
                     {company.topRoles.length > 0 ? (
                       <ul className="flex flex-wrap gap-1">
                         {company.topRoles.slice(0, 3).map((topRole) => (
-                          <li key={topRole} className="jobs-tag max-w-full">
-                            <span className="truncate">{roleLabel(topRole)}</span>
+                          <li
+                            key={topRole}
+                            className="jobs-tag h-auto min-h-5 max-w-full whitespace-normal py-0.5 leading-tight [overflow-wrap:anywhere]"
+                          >
+                            <span>{roleLabel(topRole)}</span>
                           </li>
                         ))}
                       </ul>

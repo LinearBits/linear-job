@@ -197,8 +197,10 @@ export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) 
       }
       return current.length >= COMPARE_LIMIT ? current : [...current, company];
     });
-  const removeCompare = (key: string) =>
+  const removeCompare = (key: string) => {
+    if (compare.length === 1) searchRef.current?.focus();
     setCompare((current) => current.filter((item) => companyKey(item) !== key));
+  };
   // The freshest numbers for a pick still on screen; the snapshot otherwise.
   const visible = [
     ...(load.status === 'ready' ? load.companies : []),
@@ -867,7 +869,10 @@ export function CompaniesPage({ country = JOBS_COUNTRY }: { country?: string }) 
       <CompareTray
         companies={compared}
         onRemove={removeCompare}
-        onClear={() => setCompare([])}
+        onClear={() => {
+          searchRef.current?.focus();
+          setCompare([]);
+        }}
         onOpen={() => setCompareOpen(true)}
       />
       {compareOpen && compared.length >= 2 ? (

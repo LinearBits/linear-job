@@ -906,8 +906,14 @@ describe('CompaniesPage', () => {
       fireEvent.click(screen.getByRole('button', { name: /Remove from compare/ }));
       fireEvent.click(within(tray()).getByRole('button', { name: 'Remove Stripe from compare' }));
       expect(within(tray()).queryByText('Stripe')).toBeNull();
+      expect(document.activeElement).toBe(
+        within(tray()).getByRole('button', { name: 'Remove Google from compare' }),
+      );
       expect(within(tray()).getByRole('button', { name: 'Compare 1' })).toBeTruthy();
       fireEvent.click(within(tray()).getByRole('button', { name: 'Clear' }));
+      expect(document.activeElement).toBe(
+        screen.getByRole('searchbox', { name: 'Search companies' }),
+      );
       expect(screen.queryByRole('region', { name: 'Companies to compare' })).toBeNull();
     });
 

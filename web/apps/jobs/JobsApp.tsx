@@ -196,6 +196,8 @@ export function JobsRoutes() {
             </ResumeParserRoot>
           }
         />
+        <Route path="cover-letters" element={<JobsRedirect to={JOBS_PATHS.applyCoverLetters} />} />
+        <Route path="interviews" element={<JobsRedirect to={JOBS_PATHS.interviews} />} />
         <Route path="apply" element={<ApplyKitLayout />}>
           <Route index element={<JobsRedirect to={JOBS_PATHS.applyAI} />} />
           <Route

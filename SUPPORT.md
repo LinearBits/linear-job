@@ -1,10 +1,10 @@
 # Getting help with Linear Jobs
 
-For setup questions, search [existing issues](https://github.com/LinearBits/linear-job-oss/issues) and [the contribution guide](CONTRIBUTING.md). If a step is missing or unclear, [request a walkthrough](https://github.com/LinearBits/linear-job-oss/issues/new?template=documentation.yml).
+For setup questions, search [existing issues](https://github.com/LinearBits/linear-job/issues) and [the contribution guide](CONTRIBUTING.md). If a step is missing or unclear, [request a walkthrough](https://github.com/LinearBits/linear-job/issues/new?template=documentation.yml).
 
 ## Report a problem
 
-[Choose a report type](https://github.com/LinearBits/linear-job-oss/issues/new/choose) for a new issue and include the following.
+[Choose a report type](https://github.com/LinearBits/linear-job/issues/new/choose) for a new issue and include the following.
 
 - Identify the search, résumé or application step and describe the expected behavior using a fictional applicant and posting.
 - Steps someone else can repeat, the actual result and what you expected.

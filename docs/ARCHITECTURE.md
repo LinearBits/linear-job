@@ -1,22 +1,22 @@
 # Linear Jobs architecture
 
 This is the canonical design reference for Linear Jobs. The host platform's
-[architecture](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/ARCHITECTURE.md#jobs) keeps only the integration
+[architecture](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#jobs) keeps only the integration
 contract (build tags, `shared/jobcontract`, OSS stubs, schema ownership). Paths below are
-relative to this repository unless they start with `../linear-bits-oss/` (the host checkout) or
-`../linear-browser-extension-oss/`.
+relative to this repository unless they start with `../linear-bits/` (the host checkout) or
+`../linear-browser-extension/`.
 
 ## Product and runtime behavior
 
 Jobs (`/jobs`) is LinearBits' tech job search: software, web, mobile, data, AI/ML, DevOps/SRE,
 security, QA, IT operations, architecture, and engineering leadership roles only. It is a sealed
-app surface like the admin console: `web/apps/jobs/` (alias `@jobs`, with OSS stubs in `../linear-bits-oss/web/src/lib/jobsPlatform/unavailableJobs/`) is a
+app surface like the admin console: `web/apps/jobs/` (alias `@jobs`, with OSS stubs in `../linear-bits/web/src/lib/jobsPlatform/unavailableJobs/`) is a
 consolidated vertical surface, owns its own router under `/jobs` (`JobsApp.tsx`, paths and legacy
 redirects in `jobsPaths.ts` and `lib/routing/legacyRoutes.ts`), and the learner app
-reaches it only through the lazy imports in `../linear-bits-oss/web/src/shell/routing/routes.tsx`. It renders inside
+reaches it only through the lazy imports in `../linear-bits/web/src/shell/routing/routes.tsx`. It renders inside
 Learn's chrome with Learn's session, components, design tokens, toasts, analytics, and checkout;
-its own styles are scoped under `.jobs-app`. The API is `backend` (`github.com/LinearBits/linear-job`, injected via `-tags jobs_embedded` through `../linear-bits-oss/backend/shared/jobcontract`) on the
-`linear_job` schema (see [DATABASE.md](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DATABASE.md)). Jobs pages remount on a session or account
+its own styles are scoped under `.jobs-app`. The API is `backend` (`github.com/LinearBits/linear-job`, injected via `-tags jobs_embedded` through `../linear-bits/backend/shared/jobcontract`) on the
+`linear_job` schema (see [DATABASE.md](https://github.com/LinearBits/linear-bits/blob/main/docs/DATABASE.md)). Jobs pages remount on a session or account
 change so in-memory application, letter, and profile data cannot carry into another account;
 shared provider settings remount on account change as well.
 Application eligibility is separate from source availability: current postings are under 30 days,
@@ -50,9 +50,9 @@ the candidate provides its amount. Public résumé credential opt-outs acknowled
 persistence; failed writes return an error. Billing and résumé day-streak summaries count distinct
 consecutive activity dates, not consecutive correct answers.
 
-Learn links into Jobs without importing `@jobs`: `../linear-bits-oss/web/src/lib/navigation/jobsRoute.ts` holds the Jobs
+Learn links into Jobs without importing `@jobs`: `../linear-bits/web/src/lib/navigation/jobsRoute.ts` holds the Jobs
 paths Learn may link to (`jobsLink`, `jobsAtCompanyLink`, `jobsForSkillLink`), pinned to
-`web/apps/jobs/jobsPaths.ts` by `web/apps/jobs/jobsPaths.test.ts`, and `../linear-bits-oss/web/src/platform/api/jobsSummaryApi.ts`
+`web/apps/jobs/jobsPaths.ts` by `web/apps/jobs/jobsPaths.test.ts`, and `../linear-bits/web/src/platform/api/jobsSummaryApi.ts`
 reads the tracker counts, the Jobs unread count and alerts, and the next scheduled interview for Learn surfaces.
 Those seams carry ⌘K's Jobs pages, the company-prep portal's "Open roles at …", the Tech
 Encyclopedia's per-skill Jobs link, and the dashboard's lazy job-search card
@@ -80,7 +80,7 @@ through members by their last attempt so persistent failures cannot hold up newe
 | Discover | `/jobs/market`, `/jobs/market/salaries` (Trends · Salaries; Find jobs and Companies are Home's views) | Unified job search (a split preview beside the list on desktop + detail drawer, `j`/`k`/`s`/`c`/`h` shortcuts, quick presets, dropdown-pill filter bar with the rest under More filters, flat job cards with one primary (Apply) whose secondary actions sit in a ⋯ menu, Not interested in a company with a Hidden companies list, Recently viewed) paired with market pulse trends and the salary benchmarker (one command row with a Trends · Salaries switch, stats folded to "+N", window and secondary actions in dropdowns; a skill watchlist on Trends; "Your pay vs. the market" card with a saved pay target that links to Find jobs by `salaryMin`), and the pinnable company directory as flat cards with compare (up to three side by side) |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | One command row (stage pills folded to "+N", one Signals dropdown for follow-ups, stale and snoozed roles, Table ⇄ Board, More popover with CSV/JSON export, CSV import and insights); Board defaults to three wider active stages, with a Saved & Closed toggle (explicit stage filters reveal those columns); cards show company, location, available employment details, stage timing, a next-move strip and a ⋯ menu; snooze a role on this device (3 days / 1 week / 2 weeks); bulk stage transitions, `Unread` inbox filter, interview countdowns & persistent prep checklist, scheduler, and US unemployment work-search records |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates` (`/jobs/apply` → AI Apply; `/jobs/apply/settings[?…][#…]` → `/jobs/apply/ai?view=setup`) | Every page opens with one `JobsCommandRow` (`design/components/JobsCommandRow.tsx` + `styles/jobs-command.css`: a flat compact row with bordered metrics, segmented views, popovers). Résumé Studio is one page for editing and tailoring (`shell/resumes/ResumeEditor.tsx` + `studio/`): the résumé page fills the centre and is edited in place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`), with one command bar above it (back, name switcher, versions, a **Your file | Editable** switch, a status chip that opens Connect AI key / Coach / Re-parse / how the file was read, the matches pill, Export, ⋯, Save); a slim block-tools bar floats in only while a block is selected; the outline rail sits left (completeness, coach notes, hide a section); the tool dock right has six tools (Edit · Improve · Tailor · Prepare · Design · History, `⌥1–6`; Improve holds Insights and Tailor holds Matches as panel views; Edit opens by itself only ≥1680px); and a status bar holds words, pages, Shrink to fit, the everyday lenses (Page breaks, 6-second scan, ATS text) with the rest under **Lenses ▾** (Meaning, Keywords, X-Ray, Repeats, Spotlight, Guides; target-job keywords and the recruiter scan paint via the CSS Highlight API), zoom (− % + fit), and save state, with Explain / Spelling / Autosave / AI route / index details in a settings popover. Switching résumés lives in the name switcher (no tab row). Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and tagline, each role's and school's location, a project's role and link, skills one per item with their category, and the headings the résumé itself prints (moved into `presentation.sectionTitles` by `adoptParsedSectionTitlesOver`, keeping the user's own renames), so templates and exports print the same words; the headline gets its own read-only `contact.headline` vector chunk. Explain: hovering a skill or job title anywhere on the page — including inside bullet and summary text, found from the text under the pointer (`intel/textEntityAtPoint.ts`) without marking the editable text up — opens its encyclopedia card (tech-skills KB + skill/title intel). Prepare's "Questions on your skills" (`prepare/SkillInterviewPrep.tsx`, shown while `tech` is on) matches the résumé's skills, bullets and projects to the encyclopedia (`POST /api/resumes/{id}/skill-prep`, owner-only, optional AI rewrite of the résumé question; guests' local drafts use `POST /api/tech-skills/skill-prep`) and gives each skill four questions — how it works, a production pitfall, a trade-off, and one on the candidate's own bullet — with points to hit, a model answer and follow-ups; a practice box grades a written answer against those points and STAR (`POST /api/tech-skills/skill-prep/evaluate`). AI mock interviews use the same plan as skill briefs (`jobs/mock_interviews.go`). AI that is not set up opens an in-place connect dialog (`ai/ConnectAIProviderDialog.tsx`: pick a provider, paste a key, test-and-connect via `PUT /api/profiles/me/integrations/ai/{provider}`). Tailoring never leaves the page: the target job (role, company, posting — pasted or picked from the pipeline, stored per résumé on the device) drives deterministic keyword coverage, the checklist and the lens; rules or AI tailoring (`POST /api/resumes/{id}/customize` mode `ai` + `jobDescription`, vector RAG) previews as a draft in the centre to apply, keep as a variant or discard. `?panel=tailor` opens Tailor; `?tab=matches` opens Matches. Also `⌘/` palette, find & replace, snapshots, Markdown / JSON Resume export — `shell/resumes/{studio,library,matches,workspace,coach,history}`. AI Apply (`auto_apply`, Pro-only) streamlines into three views **Apply · Activity · Setup** (`?view=`; `?view=queue` and `?view=deck` open Apply, with `deck` expanding **Discover Matches**): **Apply** is a master–detail queue: a one-line live strip (`AIApplyLiveCockpit`: what is applying, step n/5, Show tab, Pause/Resume, the log behind ▾), compact run rows (`AIApplyRunRow`) grouped under Needs you · In progress · Queued with one inline action and a ⋯ menu (Retry, Cancel, View proof, Employer site), the run inspector on the right (the only full stepper; answer & retry, save to Answer Library, I finished it, proof, steps), and one **Add to queue** card switching between saved jobs and the collapsible **Discover Matches** swipe deck (`overview/ReviewDeck.tsx`, `useSwipeCard`, review autopilot pill, declined sheet); mode, the Chrome companion, the apply email and capacity live in the page row's engine popover (`AIApplyEngineBar`); explicit apply actions (queuing saved jobs, autopick, Match Deck approve swipe, retrying runs, MCP `approve`) auto-enable AI Apply when paused and auto-wake the connected extension runner, while Free/downgraded users still retain read-only proof inspection, open-run cancellation, email review resolution, and saved site-account management alongside manual Apply Kit tools (`Profile & answers`, `Cover letters`, `Templates`, manual `Kits`, `Search Roles`, manual Jobs Inbox, and Tracker); **Activity** is history: `AIApplyEmailReviews`, search/status/source/sort filters with refresh and CSV exports under ⋯, and one newest-first list of the same rows (finished runs show the tracker outcome); **Setup** is one settings column (`AIApplySettingsUI`): Automation, Extension (`#extension`), Applies as, Site accounts, AI connections, Match preferences (`#apply-preferences`), Skip rules (learned declines + muted roles) and Board reliability. Writing Kit: Profile & answers (favorite answers, one-click copy), Cover letters, Templates |
-| Hiring | `/jobs/employer/*` | Compact Employer workspace: interactive 5-cell hiring KPI strip, clickable stage balance bars, role status pill strip, `j`/`k` + `Enter` candidate keyboard triage, Candidate comparison, Interview Room links, `?applicant=<id>` deep links, and an ERP workspace link in Settings (see [hiring with the ERP](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)). Adding a teammate, by email or by account, always sends an invitation: the invitee accepts or declines it in Hiring Studio (`GET /api/employer/invitations`, `POST /api/employer/invitations/{id}/accept` or `/decline`, refused while impersonating), and only an address its account has confirmed can answer it. One account creates at most 10 companies; operators are exempt |
+| Hiring | `/jobs/employer/*` | Compact Employer workspace: interactive 5-cell hiring KPI strip, clickable stage balance bars, role status pill strip, `j`/`k` + `Enter` candidate keyboard triage, Candidate comparison, Interview Room links, `?applicant=<id>` deep links, and an ERP workspace link in Settings (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)). Adding a teammate, by email or by account, always sends an invitation: the invitee accepts or declines it in Hiring Studio (`GET /api/employer/invitations`, `POST /api/employer/invitations/{id}/accept` or `/decline`, refused while impersonating), and only an address its account has confirmed can answer it. One account creates at most 10 companies; operators are exempt |
 
 The Pipeline table paginates at 25, 50, or 100 rows, with first/previous/next/last controls,
 a page jump, a range announcement, and page/size in the URL. Selecting all selects only the current
@@ -373,7 +373,7 @@ without claiming a lease or consuming a runner attempt; it can resume after deli
 Every other run is queued in
 `jobtrace_ai_apply_runs` and worked
 by the Job Companion extension's opt-in AI Apply runner in the candidate's own Chrome
-(`/api/extension/v1/ai-apply/*`, see `../linear-browser-extension-oss/extensions/job-companion/API.md`): it claims a run under a
+(`/api/extension/v1/ai-apply/*`, see `../linear-browser-extension/extensions/job-companion/API.md`): it claims a run under a
 10-minute lease, fills and submits the form via high-precision multi-ATS DOM adapters (Workday multi-step,
 Greenhouse, Lever, Ashby, BambooHR, SmartRecruiters), auto-resolves email verification codes from the apply
 inbox via dual 2FA resolution (OTP autofill or background headless magic link confirmation preserving form
@@ -397,7 +397,7 @@ Preflight, the AI Apply overview and the MCP `get_credits` tool all show the cre
 spendable balance (balance less what open runs hold). A requested résumé is applied to an application
 only once its run is queued. Pausing review autopilot (or turning it off, or accepting an offer) saves
 the pause; a pass on any server reads it between jobs and before it queues anything. Code: `backend/jobs/ai_apply*.go`,
-`web/apps/jobs/shell/apply/ai-apply/`. The opt-in self-hosted worker (`../linear-browser-extension-oss/services/ai-apply-worker/`)
+`web/apps/jobs/shell/apply/ai-apply/`. The opt-in self-hosted worker (`../linear-browser-extension/services/ai-apply-worker/`)
 runs the same runner in a private Chromium profile against the same runner API.
 
 AI Apply is paced so employers never see a burst from the shared apply domain
@@ -651,7 +651,7 @@ advancing past failures so one broken object cannot starve other files. A condit
 requires the same owner, object id, key, size and SHA-256 of the actual database bytes.
 `original_file_verified_at` records successful release and `file_size_bytes` retains the
 original size. Failed verification preserves the database copy. The flag defaults off;
-see [DEPLOYMENT.md](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/DEPLOYMENT.md) before activation or rollback.
+see [DEPLOYMENT.md](https://github.com/LinearBits/linear-bits/blob/main/docs/DEPLOYMENT.md) before activation or rollback.
 
 Deleting a résumé keeps its object throughout the recovery window. Purging removes the
 object and then its unlinked metadata; failures retain the metadata for a later attempt.
@@ -1002,13 +1002,13 @@ Apply-inbox MX health is cached per handler for five minutes when healthy and 30
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.
 
 On `/jobs`, `JobsLayout` renders `JobsTopBar` in the main header row between the app identity
-and global controls through `AppHeaderModuleNav` in `../linear-bits-oss/web/src/shell/AppHeaderContext.tsx`.
+and global controls through `AppHeaderModuleNav` in `../linear-bits/web/src/shell/AppHeaderContext.tsx`.
 This slot is separate from the page toolbar. Embeds without a shell header keep navigation in the page.
 The interview date ("Set your interview") lives in Job tracker › Interviews and the Home
 interviews card, not in the header. The scheduler is part of Jobs mode: for viewers Jobs is open to,
 Learn's `/calendly` (Dev › Scheduling, Profile, Interview Room) hands off to
 `/jobs/pipeline/scheduler`, carrying the tab or booking in the hash
-(`../linear-bits-oss/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits-oss/web/src/lib/navigation/calendlyRoute.ts`); everyone else keeps
+(`../linear-bits/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits/web/src/lib/navigation/calendlyRoute.ts`); everyone else keeps
 `/calendly`.
 
 Every Jobs page uses one compact frame (`web/apps/jobs/shell/layout/JobsSectionFrame.tsx`): a 40px
@@ -1027,13 +1027,13 @@ does not combine different company IDs by display name because each card links t
 Jobs reuses Learn instead of duplicating it: settings for AI providers, storage, and Jobs
 notifications live in Learn Profile (Integrations and Notifications); credentials are Learn
 Certifications; skills come from the Tech Encyclopedia; guest data migrates through Learn's
-app-wide sign-in migrator (`../linear-bits-oss/web/src/store/guestPersistence/productMigrators.ts`); and one résumé
-strength score (`../linear-bits-oss/web/src/lib/resume/resumeGrade.ts`) is shared by Jobs, the Interview Room
+app-wide sign-in migrator (`../linear-bits/web/src/store/guestPersistence/productMigrators.ts`); and one résumé
+strength score (`../linear-bits/web/src/lib/resume/resumeGrade.ts`) is shared by Jobs, the Interview Room
 résumé panel, and the Command Center. Jobs settings live under the revisioned `jobs` key of the
 merged `/api/profiles/me/settings` blob. Job board preferences (results view, default sort and
-work mode, posting signals) are a Learn preference (`../linear-bits-oss/web/src/store/user-prefs/jobSearchPrefs.ts`)
+work mode, posting signals) are a Learn preference (`../linear-bits/web/src/store/user-prefs/jobSearchPrefs.ts`)
 edited at Profile → Jobs; the board's view switch writes the same store, and
-`../linear-bits-oss/web/src/surfaces/account/settings/useJobSearchPrefsSync.ts` carries it under `jobs.discovery` in that blob for
+`../linear-bits/web/src/surfaces/account/settings/useJobSearchPrefsSync.ts` carries it under `jobs.discovery` in that blob for
 signed-in accounts. The live copy records its owning account; at sign-out that account's copy is set
 aside under `<key>@<accountId>` and the signed-out reader starts from the defaults, so the next
 account to sign in never inherits (or pushes) it. A signed-out reader's picks are kept: the next
@@ -1046,7 +1046,7 @@ the admin console's Jobs module, one tab each: Overview, Sources (feeds, company
 review), Moderation (non-tech postings), Mail (undelivered notifications and forwards, email applications to
 resolve), Employers (verification), Extension (tokens),
 Settings (the site-config block above) and AI Providers (which providers members may connect,
-saved only with Site Config manage) (`../linear-bits-oss/web/src/surfaces/platform/admin/modules/jobs/JobsWorkbench.tsx` mounting `@jobs-platform` from `web/jobsPlatform/`).
+saved only with Site Config manage) (`../linear-bits/web/src/surfaces/platform/admin/modules/jobs/JobsWorkbench.tsx` mounting `@jobs-platform` from `web/jobsPlatform/`).
 
 Ingest (`backend/jobs/ingest`, on with `JOBS_INGEST_ENABLED`) reads two kinds of
 source globally by default (the operator's ingest setting `market`, `global` unless set to `us`) and deduplicates cross-source sightings via multi-layer exact + same-employer fuzzy matching (distinct requisition IDs on one board never auto-merge), rich field merging, provenance tracking (`jobtrace_job_sources`, preferring Direct ATS > JSON-LD/RSS/Sitemap > Manual > Curated > YC/HN > Aggregators, auto-promoting active siblings on closure), and permanent operator split exclusions (`jobtrace_dedupe_exclusions`). Ingestion and scheduled sweeps both preserve distinct requisitions on a single board. Repeat ingestion keeps the fuller description, unions skills and benefits, and preserves populated location, department, and application links when a later response omits them. Extension reimports retain richer descriptions and nonempty capture fields within the owning account; private captures never overwrite public catalog data. Admin duplicate review prioritizes historical clusters with conflicting same-board requisition IDs. Splitting validates current cluster membership, restores the child's provenance and sighting dates, excludes every member of the former cluster, and invalidates affected job hashes and board HTTP validators so the next successful poll restores source-owned fields. **Company boards** are polled per employer through each ATS's public API or robots-allowed public feed: Greenhouse, Lever,
@@ -1072,7 +1072,7 @@ source, is closed while its board or feed is still polling). Website URLs submit
 Poll now, holds a Postgres advisory lock, so two sweeps never walk the same boards at once.
 Individual board re-polls use the same per-company lock and pool budget as scheduled polls,
 with a five-minute deadline; unavailable lock connections never fall back to an unlocked poll.
-`../linear-bits-oss/backend/db/seeds/jobtrace_seed.sql` carries about 2,300 tech
+`../linear-bits/backend/db/seeds/jobtrace_seed.sql` carries about 2,300 tech
 employers' boards (startups through Fortune 500 tech orgs), each verified live when it was added. **Job feeds** return many employers per
 call: USAJOBS, Arbeitnow, Jobicy, RemoteOK, Himalayas, We Work Remotely (across all tech RSS categories), Remotely, Remotive, Working
 Nomads, Hacker News (monthly "Who is hiring?" and YC job posts), the SimplifyJobs new-grad and
@@ -1083,7 +1083,7 @@ being enabled does not make a feed ready without its key. JSearch uses the provi
 with at most five pages per query and a shared fetch cap. `JSEARCH_MAX_PAGES` and
 `SERPAPI_MAX_PAGES` can reduce the per-query page limit (1–5, default 5). Both adapters accept semicolon-separated
 queries; JSearch also accepts `JSEARCH_DATE_POSTED` and `JSEARCH_EMPLOYMENT_TYPES` (configuration
-examples in `../linear-bits-oss/backend/.env.example`) to target recent contract and part-time roles. Before enabling
+examples in `../linear-bits/backend/.env.example`) to target recent contract and part-time roles. Before enabling
 credentials, set each source's polling interval and fetch cap to fit its provider quota: four queries,
 one page per query and a 1,440-minute interval budget at most 124 scheduled requests in a 31-day
 month per provider, plus manual polls and probes. This limit reduces sampling depth; it does not
@@ -1225,12 +1225,12 @@ preview again: only the platform owner and admins who are not impersonating can 
 its navigation, or call its API (others get a 404 page and a 403 from the API). Each major part —
 Résumé Studio, AI Apply, the inbox, interviews, market & salaries, the Writing Kit, the Hiring
 studio, the Job Companion and assistant connectors — has its own flag in the Jobs group, on by
-default; see [FEATURE-FLAGS.md § Jobs module flags](https://github.com/LinearBits/linear-bits-oss/blob/main/docs/FEATURE-FLAGS.md#jobs-module-flags). AI
+default; see [FEATURE-FLAGS.md § Jobs module flags](https://github.com/LinearBits/linear-bits/blob/main/docs/FEATURE-FLAGS.md#jobs-module-flags). AI
 résumé tools follow the `ai_resume` entitlement (`GET /api/jobs/access`).
 
 The old Resume Studio route `/resume` redirects to `/jobs/resumes`. The Interview Room keeps its
-own résumé analysis panel (`../linear-bits-oss/web/src/surfaces/career/interview/console/panels/ResumeAnalysisPanel.tsx`), which can
-also use a résumé from Jobs; its state lives in `../linear-bits-oss/web/src/surfaces/career/resume/lib/resumeStore.ts`. The panel is
+own résumé analysis panel (`../linear-bits/web/src/surfaces/career/interview/console/panels/ResumeAnalysisPanel.tsx`), which can
+also use a résumé from Jobs; its state lives in `../linear-bits/web/src/surfaces/career/resume/lib/resumeStore.ts`. The panel is
 open to the owner and admins only, closes with the `resume_studio` flag, and calls
 `/api/resume/{parsers,formats,parse,questions,evaluate}` (the `/api/resume/health` probe remains
 public).

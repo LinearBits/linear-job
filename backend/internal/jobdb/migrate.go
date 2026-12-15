@@ -17,7 +17,7 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if dir == "" {
 		_, file, _, ok := runtime.Caller(0)
 		if ok {
-			dir = filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "linear-bits-oss", "backend", "db", "migrations"))
+			dir = filepath.Clean(filepath.Join(filepath.Dir(file), "..", "..", "..", "..", "linear-bits", "backend", "db", "migrations"))
 		}
 	}
 	return migrate.Tree(os.DirFS(dir)).Migrate(ctx, pool, migrate.Approval{})

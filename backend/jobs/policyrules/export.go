@@ -51,7 +51,7 @@ type Document struct {
 func Export() Document {
 	var doc Document
 	doc.Version = Version
-	doc.GeneratedBy = "go generate ./jobs/policyrules (linear-job-oss/backend); do not edit"
+	doc.GeneratedBy = "go generate ./jobs/policyrules (linear-job/backend); do not edit"
 	doc.Flags = "i"
 	doc.Policy.Precedence = []string{"sponsorshipNo", "clearance", "citizenship", "sponsorshipYes"}
 	doc.Policy.SponsorshipNo = SponsorshipNo

@@ -1154,8 +1154,13 @@ uses Open-Meteo's geocoding API. Its free endpoint takes no key and is for non-c
 (about 10,000 calls a day); ingest keeps a 200 ms floor between calls, caches places per
 process and backs off on 429. A commercial deployment sets `JOBS_GEOCODER_URL` (for example
 Open-Meteo's customer endpoint) and `JOBS_GEOCODER_API_KEY`; `JOBS_GEOCODER=off` turns geocoding
-off. Reverse geocoding for "near me" (`jobs/geo_handler.go`) uses BigDataCloud's client endpoint
-and is not covered by these settings.
+off. These settings do not control [reverse lookup](../backend/jobs/geo_handler.go) for "near me".
+When `JOBS_BIGDATACLOUD_API_KEY` is set, the server sends coordinates to BigDataCloud's
+[server endpoint](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api)
+with the [X-BDC-Key header](https://www.bigdatacloud.com/docs/authentication). Redirects are refused.
+Without that key, valid requests return 503 before any upstream call. If the lookup is unavailable,
+[Near me](../web/apps/jobs/shell/hub/job-search/useNearbyLocation.ts) keeps the coordinates for radius search.
+See [location service terms](../ATTRIBUTIONS.md#location-services).
 
 Feed publishers without recognized ATS application links now enter the shared company discovery
 queue, independently of saved applications. The feed poll retains its source and

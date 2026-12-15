@@ -128,7 +128,22 @@
 }
 
 .jobs-app .jobs-hero__skyline {
-  display: none;
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: min(7rem, 100% - 14rem);
+  border-bottom-right-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+}
+
+[data-theme='dark'] .jobs-app .jobs-hero__skyline {
+  opacity: 0.7;
+}
+
+@container jobs-home (width < 54rem) {
+  .jobs-app .jobs-hero:has(.jobs-hero__recent) .jobs-hero__skyline {
+    display: none;
+  }
 }
 
 @container jobs-home (min-width: 54rem) {
@@ -137,17 +152,7 @@
   }
 
   .jobs-app .jobs-hero__skyline {
-    display: block;
-    position: absolute;
-    inset: auto 0 0 auto;
-    width: min(40%, calc(100% - 37rem));
-    border-bottom-right-radius: inherit;
-    pointer-events: none;
-    z-index: -1;
-  }
-
-  [data-theme='dark'] .jobs-app .jobs-hero__skyline {
-    opacity: 0.7;
+    width: min(40%, 100% - 39rem);
   }
 }
 

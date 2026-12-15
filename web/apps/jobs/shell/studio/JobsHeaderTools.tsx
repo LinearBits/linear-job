@@ -1,4 +1,11 @@
-import { Command, Keyboard, PanelRight, Settings, Settings2, SlidersHorizontal } from 'lucide-react';
+import {
+  Command,
+  Keyboard,
+  PanelRight,
+  Settings,
+  Settings2,
+  SlidersHorizontal,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';

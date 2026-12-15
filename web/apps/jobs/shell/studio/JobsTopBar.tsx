@@ -42,7 +42,11 @@ function HeaderTools({ children, signedIn }: { children: ReactNode; signedIn: bo
     menu.open = false;
     const closeOutside = (event: Event) => {
       const target = event.target;
-      if (target instanceof Element && !menu.contains(target) && !target.closest('[role="dialog"]')) {
+      if (
+        target instanceof Element &&
+        !menu.contains(target) &&
+        !target.closest('[role="dialog"]')
+      ) {
         menu.open = false;
       }
     };
@@ -293,6 +297,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
     <div
       className={cn('jobs-topbar', placement === 'header' && 'jobs-topbar--header')}
       data-mode={toolsMode ? 'tools' : 'full'}
+      data-member={signedIn || undefined}
     >
       <div className="jobs-topbar-row" {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}>
         {toolsMode ? null : (
@@ -330,11 +335,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
         <span className="jobs-topbar-spacer" />
 
         <HeaderTools signedIn={signedIn}>
-          {signedIn && !accessDenied ? (
-            <span className="jobs-topbar-role">
-              <RoleSwitcher quiet />
-            </span>
-          ) : null}
+          {signedIn && !accessDenied ? <RoleSwitcher className="jobs-topbar-role" quiet /> : null}
           <JobsHeaderTools signedIn={signedIn} />
         </HeaderTools>
       </div>

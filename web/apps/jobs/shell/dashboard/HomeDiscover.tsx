@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Bookmark, BookmarkCheck, CloudOff, Loader2, RefreshCw, Star } from 'lucide-react';
+import {
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  CloudOff,
+  Loader2,
+  RefreshCw,
+  Star,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Skeleton } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';

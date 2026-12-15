@@ -114,7 +114,9 @@ export function RoleShortcuts() {
           const { icon: Icon, hue } = ROLE_VISUALS[role];
           return (
             <Link key={role} to={searchPath(`?role=${role}`)} data-hue={hue}>
-              <span><Icon className="size-4" aria-hidden /></span>
+              <span>
+                <Icon className="size-4" aria-hidden />
+              </span>
               {roleLabel(role)}
               <ChevronRight className="size-3.5" aria-hidden />
             </Link>

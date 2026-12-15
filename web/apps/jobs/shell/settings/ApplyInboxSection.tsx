@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
+import { Admonition } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -82,19 +83,24 @@ export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
           </p>
         ) : (
           // A warning, not small print: mail sent from here may not arrive.
-          <p
+          <Admonition
+            type="warning"
+            layout="vertical"
             role="status"
-            className="rounded-lg border border-[color-mix(in_oklab,var(--warn)_35%,var(--border))] bg-[color-mix(in_oklab,var(--warn)_8%,var(--surface))] px-2.5 py-2 text-[length:var(--fs-xs)] text-ink"
-          >
-            Your apply inbox is not ready, so sending applications or receiving replies may fail.{' '}
-            <a
-              href="mailto:support@linearbits.com?subject=Apply%20inbox%20not%20ready"
-              className="font-semibold text-[var(--jh-ink)] underline underline-offset-2"
-            >
-              Contact support
-            </a>{' '}
-            before using this address.
-          </p>
+            description={
+              <>
+                Your apply inbox is not ready, so sending applications or receiving replies may
+                fail.{' '}
+                <a
+                  href="mailto:support@linearbits.com?subject=Apply%20inbox%20not%20ready"
+                  className="font-semibold text-[var(--jh-ink)] underline underline-offset-2"
+                >
+                  Contact support
+                </a>{' '}
+                before using this address.
+              </>
+            }
+          />
         )
       ) : null}
     </SettingsCard>

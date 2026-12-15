@@ -366,7 +366,7 @@ export function JobsQuickPalette({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="w-full max-w-xl overflow-hidden rounded-xl border border-edge bg-panel shadow-theme-xl outline-none"
+        className="w-full max-w-xl overflow-hidden rounded-[var(--radius)] border border-edge bg-panel shadow-theme-xl outline-none"
       >
         <div className="flex items-center gap-2 border-b border-edge px-3 py-2">
           <Search className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
@@ -431,7 +431,7 @@ export function JobsQuickPalette({
                 <div
                   id={headingId}
                   role="presentation"
-                  className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-ink3 first:pt-1"
+                  className="px-2.5 pb-1 pt-2 font-mono text-[11px] font-medium uppercase tracking-[0.06em] text-ink3 first:pt-1"
                 >
                   {GROUP_LABELS[group]}
                 </div>
@@ -484,7 +484,7 @@ export function JobsQuickPalette({
           </p>
         ) : null}
 
-        <div className="flex items-center gap-3 border-t border-edge bg-panel2/50 px-3 py-1.5 text-[11px] text-ink3">
+        <div className="flex items-center gap-3 border-t border-edge bg-surface-75 px-3 py-1.5 text-[11px] text-ink3">
           <span className="inline-flex items-center gap-1">
             <kbd className="jobs-kbd">↑</kbd>
             <kbd className="jobs-kbd">↓</kbd>

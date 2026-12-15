@@ -1,5 +1,5 @@
 import { LockKeyhole } from 'lucide-react';
-import { EmptyState } from '@linearbits/design/components';
+import { EmptyStatePresentational } from '@linearbits/sdk/ui';
 
 const CORRESPONDENCE_HINT =
   'Messages, interview requests, and booking links stay hidden while you view an account as its member.';
@@ -21,7 +21,12 @@ export function PrivateSurfaceNotice({ surface }: { surface: PrivateSurface }) {
   const { title, hint } = SURFACES[surface];
   return (
     <div className="grid flex-1 place-items-center p-6" role="status">
-      <EmptyState icon={<LockKeyhole aria-hidden />} title={title} hint={hint} />
+      <EmptyStatePresentational
+        icon={<LockKeyhole aria-hidden="true" />}
+        title={title}
+        description={hint}
+        className="w-full max-w-lg"
+      />
     </div>
   );
 }

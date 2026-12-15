@@ -1114,10 +1114,11 @@ Employer postings, Job Companion captures and private clips are never expired th
 sighting reopens either state with a `resurrected` event. Neither state can be applied to
 (`eligibility.Evaluate`, `jobEligibility`); the board and saved-search alerts treat anything but
 `active` as closed. A merge (ingest clustering, dedupe sweeps, company merges) or the
-promotion of a sibling when a primary closes keeps the posting's identity: the surviving row
-takes the earliest `first_seen_at` and `posted_at`, and match scores, saved-search alerts and
-member reports move to it (`RepointJobIdentity`, `promoteSiblingsOfClosedPrimaries`); the old
-alert rows stay as the delivery ledger.
+promotion of a sibling when a primary closes preserves the posting's identity.
+`RepointJobIdentity` transfers source sightings, match scores, saved-search hits and member
+reports for a selected pair or all replacements in an expiry pass. The surviving hit is the
+delivery ledger, so a delivery counts once. Earlier dates carry over when the canonical
+apply URL matches or the old source is at least as trusted as its replacement.
 
 **Credibility.** `backend/jobs/policyrules` is the one table of sponsorship, clearance and
 citizenship wording (US, UK, Australian and Canadian), posting-health heuristics and scam

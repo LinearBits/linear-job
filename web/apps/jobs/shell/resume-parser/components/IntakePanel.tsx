@@ -123,7 +123,7 @@ export function IntakePanel({
 
   return (
     <section
-      aria-label="Upload a résumé"
+      aria-label="Add a résumé"
       onDragEnter={onDragEnter}
       onDragOver={(event) => {
         event.preventDefault();
@@ -177,7 +177,7 @@ export function IntakePanel({
               : `Analyzing with ${modelName}.`}
           </p>
           <div aria-hidden="true" className="flex items-center gap-1.5">
-            <Step label="Upload" state="done" />
+            <Step label="Add résumé" state="done" />
             <Step label="Read" state={stage === 'extracting' ? 'active' : 'done'} />
             <Step label="Analyze" state={stage === 'analyzing' ? 'active' : 'todo'} />
           </div>
@@ -189,7 +189,7 @@ export function IntakePanel({
           </span>
           <div>
             <h2 className={cn(chromeText.title, 'text-ink')}>
-              {dragging ? 'Drop it here' : 'Upload a résumé'}
+              {dragging ? 'Drop it here' : 'Drop a résumé here'}
             </h2>
             <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
               {dragging ? 'Release to start analyzing.' : formatsLine}

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/telemetry"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/telemetry"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -21,6 +21,39 @@ const countApplyCreditReservations = `
 select count(*)::int from linear_job.jobtrace_ai_apply_runs
 where profile_id = $1 and ` + aiApplyHoldsCreditSQL + `
   and ($2::uuid is null or application_id <> $2::uuid)`
+
+type applyCreditRequest struct {
+	initialGrant       int
+	convertingEmailFor pgtype.UUID
+}
+
+type applyCreditCapacity struct {
+	balance, available, queued int
+}
+
+func (r *Repository) lockApplyCredits(ctx context.Context, tx pgx.Tx, profileID pgtype.UUID, req applyCreditRequest) (applyCreditCapacity, error) {
+	q := r.db.Q.WithTx(tx)
+	if err := q.EnsureJobtraceCreditBalance(ctx, postgres.EnsureJobtraceCreditBalanceParams{
+		Column1: profileID, Balance: int32(req.initialGrant),
+	}); err != nil {
+		return applyCreditCapacity{}, err
+	}
+	balance, err := q.LockJobtraceCreditBalance(ctx, profileID)
+	if err != nil {
+		return applyCreditCapacity{}, err
+	}
+	// Count in a new statement after the lock so a waiter sees newly committed holds.
+	var held, queued int
+	err = tx.QueryRow(ctx, `select
+  count(*) filter (where $2::uuid is null or not (application_id = $2 and channel = 'email'))::int,
+  count(*) filter (where status = 'queued')::int
+from linear_job.jobtrace_ai_apply_runs
+where profile_id = $1 and `+aiApplyHoldsCreditSQL, profileID, req.convertingEmailFor).Scan(&held, &queued)
+	if err != nil {
+		return applyCreditCapacity{}, err
+	}
+	return applyCreditCapacity{balance: int(balance), available: max(0, int(balance)-held), queued: queued}, nil
+}
 
 func (r *Repository) readCreditSnapshot(ctx context.Context, profileID string, appID pgtype.UUID, initialGrant int) (creditSnapshot, error) {
 	pid, err := database.ParseUUID(profileID)

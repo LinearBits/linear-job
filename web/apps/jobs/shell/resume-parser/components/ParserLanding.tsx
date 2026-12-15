@@ -22,13 +22,13 @@ export function ParserLanding({
           )}
         >
           <Sparkles aria-hidden="true" className="size-3.5" />
-          Résumé intelligence, simplified
+          In-browser analysis
         </span>
         <h2 className="erp-hero__title mt-2 text-[1.5rem] leading-tight font-semibold">
-          Make a résumé useful everywhere.
+          See what the parser finds in your résumé
         </h2>
         <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-          Upload once. Get clean, structured details and a polished CV in seconds.
+          Choose a file or paste your text to review your experience, education, and skills.
         </p>
       </div>
       {children}
@@ -36,11 +36,11 @@ export function ParserLanding({
       <PageStack tight>
         <p className={note}>
           <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
-          Files are read and analyzed in this browser tab. Nothing is uploaded.
+          Your file stays in this browser tab during analysis.
         </p>
         <p className={note}>
           <FileText aria-hidden="true" className="size-3.5 shrink-0" />
-          PDFs need selectable text; convert legacy .doc files to .docx first.
+          Use a PDF with selectable text. Convert .doc files to .docx first.
         </p>
       </PageStack>
     </PageStack>

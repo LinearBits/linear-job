@@ -469,7 +469,7 @@ describe('JobsHome', () => {
     auth.isAnonymous = true;
     const view = renderHome();
     // One sign-in card; no counters, no Customize, no empty cards.
-    const card = screen.getByRole('region', { name: 'Make this search yours' });
+    const card = screen.getByRole('region', { name: 'Track jobs across devices' });
     const shortcuts = screen.getByRole('navigation', { name: 'Explore by role' });
     expect(within(shortcuts).getByRole('link', { name: 'Backend' }).getAttribute('href')).toBe(
       '/jobs/search?role=backend',

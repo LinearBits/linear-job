@@ -208,35 +208,8 @@ func absorbCollidingJob(ctx context.Context, tx pgx.Tx, q *postgres.Queries, kee
 	if err != nil {
 		return err
 	}
-	if winner != loser {
-		if err := q.MergeJobRichFieldsToCanonical(ctx, postgres.MergeJobRichFieldsToCanonicalParams{
-			WinnerID: winner,
-			SourceID: loser,
-		}); err != nil {
-			return err
-		}
-		// Moves the merged root and every child of it under the kept root.
-		if err := q.MarkJobDuplicateOf(ctx, postgres.MarkJobDuplicateOfParams{
-			WinnerID: winner,
-			ChildID:  loser,
-		}); err != nil {
-			return err
-		}
-		if err := q.RepointJobSourceSightings(ctx, postgres.RepointJobSourceSightingsParams{
-			WinnerID: winner,
-			OldID:    loser,
-		}); err != nil {
-			return err
-		}
-		if err := q.DeleteOldJobSourceSightings(ctx, postgres.DeleteOldJobSourceSightingsParams{
-			OldID:    loser,
-			WinnerID: winner,
-		}); err != nil {
-			return err
-		}
-		if err := q.RepointJobIdentity(ctx, postgres.RepointJobIdentityParams{WinnerID: winner, OldID: loser}); err != nil {
-			return err
-		}
+	if err := mergeJobIdentity(ctx, q, winner, loser); err != nil {
+		return err
 	}
 	if winner == mergeJob {
 		// The colliding row already roots the kept posting's cluster: leave it

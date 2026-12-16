@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="196" viewBox="0 0 1120 196" role="img" aria-label="Linear Jobs">
+  <title>Linear Jobs</title>
+  <defs>
+    <linearGradient id="paper"><stop stop-color="#0b1625"/><stop offset="1" stop-color="#122238"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffb67d" stop-opacity=".16"/><stop offset="1" stop-color="#ffb67d" stop-opacity="0"/></radialGradient>
+    <pattern id="points" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="1.3" fill="#ffb67d" opacity=".32"/></pattern>
+  </defs>
+  <rect width="1120" height="196" rx="24" fill="url(#paper)"/>
+  <rect x="578" width="542" height="196" rx="24" fill="url(#light)"/>
+  <rect x="730" width="390" height="196" rx="24" fill="url(#points)"/>
+  <g transform="translate(40 38) scale(.9375)">
+  <defs>
+    <linearGradient id="sky" x2=".74" y2="1">
+      <stop stop-color="#573570"/><stop offset="1" stop-color="#1c153c"/>
+    </linearGradient>
+    <linearGradient id="a" x1=".2" y1="0" x2=".65" y2="1">
+      <stop stop-color="#f1b7ff"/><stop offset="1" stop-color="#a36eff"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="124" height="124" rx="31" fill="url(#sky)" stroke="#f1b7ff" stroke-width="2" stroke-opacity=".5"/>
+  <g stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13 42V33Q13 13 34 13H55M73 115H94Q115 115 115 94V85" fill="none" stroke="#f1b7ff" stroke-width="2" opacity=".25"/>
+    <path d="M47 41V32Q47 25 54 25H74Q81 25 81 32V41" fill="none" stroke="#f7fcff" stroke-width="7"/><rect x="21" y="39" width="86" height="61" rx="11" fill="url(#a)"/><path d="M21 51Q21 39 33 39H95Q107 39 107 51V62Q65 84 21 62Z" fill="#f7fcff" stroke="#1c153c" stroke-width="4"/><g transform="translate(64 71) scale(1.8)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#1c153c"/></g><g transform="translate(64 71) scale(1.2)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#5ef3dc"/></g><g transform="translate(99 25) scale(0.7)"><path d="M0-10Q1-1 10 0Q1 1 0 10Q-1 1-10 0Q-1-1 0-10Z" fill="#5ef3dc"/></g>
+  </g>
+  </g>
+  <text x="193" y="65" fill="#ffb67d" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="19" letter-spacing="3">LINEAR BITS   /   CAREERS</text>
+  <text x="190" y="138" fill="#f8fafc" font-family="Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif" font-weight="700" font-size="64" letter-spacing="-2.1">Linear Jobs</text>
+  <g transform="translate(843 15) scale(.855)" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="98" width="86" height="76" rx="10" fill="#102032" stroke="#ffb67d" stroke-width="2"/><circle cx="29" cy="117" r="6" fill="#f6fbff"/><path d="M44 117h37M27 140h47M27 153h28" fill="none" stroke="#f6fbff" stroke-width="4" opacity="0.75"/><rect x="80" y="63" width="86" height="76" rx="10" fill="#102032" stroke="#ffb67d" stroke-width="2"/><circle cx="97" cy="82" r="6" fill="#ffb67d"/><path d="M112 82h37M95 105h47M95 118h28" fill="none" stroke="#f6fbff" stroke-width="4" opacity="0.75"/><rect x="148" y="28" width="86" height="76" rx="10" fill="#102032" stroke="#ffb67d" stroke-width="2"/><circle cx="165" cy="47" r="6" fill="#65e3bf"/><path d="M180 47h37M163 70h47M163 83h28" fill="none" stroke="#f6fbff" stroke-width="4" opacity="0.75"/><circle cx="223" cy="104" r="27" fill="#ffb67d"/><path d="M210 104l9 8 16-18" fill="none" stroke="#102032" stroke-width="6" opacity="1"/></g>
+</svg>

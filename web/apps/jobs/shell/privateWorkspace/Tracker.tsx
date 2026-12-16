@@ -1,67 +1,65 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Download, LockKeyhole, Pencil, Plus, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BellRing, Download, LockKeyhole } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useAuthOptional } from '@/platform/session/authContext';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
-import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
-import { guideDestination, matchText } from './GuidesData';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { ApiRequestError } from '@jobs/platform/api/platformClient';
+import { guideDestination } from './GuidesData';
 import { GuideLink } from './GuidesMarkup';
-import {
-  columns,
-  entries,
-  payInputInvalid,
-  readTracker,
-  trackerSnapshot,
-  value,
-  type Cell,
-  type Row,
-  type Sheet,
-} from './TrackerBook';
+import { payInputInvalid, trackerSnapshot, value, type Row, type Sheet } from './TrackerBook';
 import { downloadTracker, trackerExport } from './TrackerExport';
-import {
-  clearTracker,
-  DraftConflict,
-  editedCell,
-  restoreTracker,
-  saveTracker,
-  type TrackerCopy,
-} from './TrackerDraft';
+import { DraftConflict } from './TrackerDraft';
 import { inputs, Overview, Pay } from './TrackerSummary';
-import { readFile } from './workspaceApi';
+import { TrackerRecords, useProtectTrackerChanges, type ShowCell } from './TrackerRecords';
+import { usePrivateReminders } from './PrivateReminders';
+import { subscribePrivateChanges, useToday } from './privateTrackerEvents';
+import { loadSyncedTracker, saveSyncedTracker, type SyncedTracker } from './privateTrackerSync';
 import type { WorkspaceFile, WorkspaceProps } from './workspaceTypes';
 import './Tracker.css';
 
 type Props = WorkspaceProps & { file: WorkspaceFile };
-type SheetProps = { sheet: Sheet; change: (n: number, row: Row) => void };
-type ShowCell = (cell: Cell | undefined) => ReactNode;
+type Session = Props & { profileId: string };
+type Problem = 'save' | 'download' | 'conflict' | 'reset' | 'refresh';
+const messages: Record<Problem, string> = {
+  save: 'Couldn’t save. Your edits are still here. Try again.',
+  download: 'Download failed. Your changes are still here. Try again.',
+  conflict: 'The tracker changed elsewhere. Copy your edits before reloading the latest version.',
+  reset: 'Couldn’t reset the tracker. Try again.',
+  refresh: 'Couldn’t refresh the tracker. Reload to see the latest version.',
+};
 
 export function Tracker(props: Props) {
-  return <LoadTracker key={props.file.id} {...props} />;
+  const profileId = useAuthOptional()?.userId;
+  if (!profileId) return null;
+  return (
+    <LoadTracker
+      key={profileId + ':' + props.file.id + ':' + props.file.sha256}
+      profileId={profileId}
+      {...props}
+    />
+  );
 }
 
-function LoadTracker(props: Props) {
+function LoadTracker(props: Session) {
   const [attempt, retry] = useState(0);
-  const [data, setData] = useState<{ original: Sheet[]; initial: TrackerCopy } | null>();
-  const { file } = props;
+  const [data, setData] = useState<SyncedTracker | null>();
+  const { file, profileId } = props;
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    readFile(file, signal)
-      .then((blob) => blob.arrayBuffer())
-      .then(async (data) => {
-        if (signal.aborted) return;
-        const original = await readTracker(data);
-        if (signal.aborted) return;
-        const initial = await restoreTracker(file, original, signal);
-        if (!signal.aborted) setData({ original, initial });
+    loadSyncedTracker(file, profileId, signal)
+      .then((saved) => {
+        if (!signal.aborted) setData(saved);
       })
       .catch(() => {
         if (!signal.aborted) setData(null);
       });
     return () => controller.abort();
-  }, [file, attempt]);
+  }, [file, profileId, attempt]);
   function reload() {
     setData(undefined);
-    retry(attempt + 1);
+    retry((n) => n + 1);
   }
   if (data === undefined) return <p role="status">Opening tracker…</p>;
   if (!data)
@@ -70,7 +68,7 @@ function LoadTracker(props: Props) {
         art="lock"
         role="alert"
         title="Couldn’t open the tracker"
-        hint="The workbook may be unavailable or in another format."
+        hint="Check your access and connection, then try again."
         actions={
           <button type="button" className="jobs-btn-soft" onClick={reload}>
             Retry
@@ -78,108 +76,149 @@ function LoadTracker(props: Props) {
         }
       />
     );
-  return <Workbook {...props} {...data} reload={reload} />;
+  return <Workbook {...props} copy={data} update={setData} reload={reload} />;
 }
 
 function Workbook({
-  original,
-  initial,
+  profileId,
+  copy,
+  update,
   reload,
   files,
   file,
   openFile,
-}: Props & { original: Sheet[]; initial: TrackerCopy; reload: () => void }) {
-  const [copy, setCopy] = useState(initial);
-  const [book, setBook] = useState(initial.book);
+}: Session & {
+  copy: SyncedTracker;
+  update: (data: SyncedTracker | null) => void;
+  reload: () => void;
+}) {
   const [active, setActive] = useState('Applications');
-  const [status, setStatus] = useState<'idle' | 'saving' | 'downloading' | 'downloaded'>('idle');
-  const [error, setError] = useState('');
-  const changed = book !== copy.book;
-  const dirty = changed && status !== 'downloaded';
-  useReportUnsavedEdits(dirty);
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      if (!leaveJustConfirmed()) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  const [editing, edit] = useState<number | null>(null);
+  const [payDraft, setPayDraft] = useState<Sheet>();
+  const [status, setStatus] = useState<'idle' | 'save' | 'reset' | 'download' | 'downloaded'>(
+    'idle',
+  );
+  const [error, setError] = useState<Problem>();
+  const [stale, setStale] = useState(false);
   const operation = useRef<AbortController | null>(null);
+  const busy = status === 'save' || status === 'reset' || status === 'download';
+  useProtectTrackerChanges(!!payDraft || busy);
+  useEffect(() => () => operation.current?.abort(), []);
+
+  const failed = useCallback(
+    (reason: unknown, problem: Problem) => {
+      if (reason instanceof ApiRequestError && [401, 403, 404].includes(reason.status)) {
+        update(null);
+        return;
+      }
+      setError(reason instanceof DraftConflict ? 'conflict' : problem);
+    },
+    [update],
+  );
+
+  const { reminders } = usePrivateReminders();
+  const remoteRevision = reminders?.revision ?? 0;
   useEffect(() => {
-    return () => operation.current?.abort();
-  }, []);
-  const all = useMemo(() => trackerSnapshot(book), [book]);
+    if (remoteRevision > copy.revision) setStale(true);
+  }, [remoteRevision, copy.revision]);
+
+  // A queue action in another tab must never replace an in-progress edit.
+  useEffect(
+    () =>
+      subscribePrivateChanges(() => {
+        if (!operation.current) setStale(true);
+      }),
+    [],
+  );
+  useEffect(() => {
+    if (!stale || busy || editing !== null || payDraft) return;
+    const request = new AbortController();
+    const { signal } = request;
+    loadSyncedTracker(file, profileId, signal)
+      .then((saved) => {
+        if (signal.aborted) return;
+        update(saved);
+        setStale(false);
+        setError(undefined);
+      })
+      .catch((reason: unknown) => {
+        if (signal.aborted) return;
+        setStale(false);
+        failed(reason, 'refresh');
+      });
+    return () => request.abort();
+  }, [stale, busy, editing, payDraft, file, profileId, update, failed]);
+
+  // Keep the calculator draft independent. Applying a record must neither
+  // save unrelated pay inputs nor be blocked by an incomplete number.
+  const book = useMemo(
+    () => (payDraft ? copy.book.map((s) => (s.name === payDraft.name ? payDraft : s)) : copy.book),
+    [copy, payDraft],
+  );
+  const today = useToday();
+  const all = useMemo(() => trackerSnapshot(book, today), [book, today]);
   const sheet = all.find((s) => s.name === active);
   if (!sheet) return null;
-  const pay = all.find((s) => s.name === 'Pay comparison');
-  const invalid = pay && inputs.some((i) => payInputInvalid(i, value(pay.rows[i], 'C')));
-  const busy = status === 'saving' || status === 'downloading';
+  const invalid = payDraft && inputs.some((i) => payInputInvalid(i, value(payDraft.rows[i], 'C')));
 
-  function change(n: number, row: Row) {
+  const changePay = (n: number, row: Row) => {
     setStatus('idle');
-    setError('');
-    setBook((prev) =>
-      prev.map((s) => (s.name === active ? { ...s, rows: { ...s.rows, [n]: row } } : s)),
-    );
-  }
-  function failed(reason: unknown, message: string) {
-    setStatus('idle');
-    setError(
-      reason instanceof DraftConflict
-        ? 'Another tab changed the saved copy. Download your edits before reopening the tracker.'
-        : message,
-    );
-  }
-  function reset() {
+    setError(undefined);
+    setPayDraft({ ...sheet, rows: { ...sheet.rows, [n]: row } });
+  };
+
+  async function save(action: 'save' | 'reset' | 'download', record?: { n: number; row: Row }) {
+    if (operation.current) return false;
     if (
-      copy.sealed === null ||
-      busy ||
+      action === 'reset' &&
       !window.confirm(
-        'Remove this browser’s saved copy and discard current edits? The original workbook stays unchanged.',
+        'Reset the private tracker on all devices? This replaces your edits, new records and follow-up history with the original records and recalculates reminders.',
       )
     )
-      return;
-    try {
-      clearTracker(file, copy.sealed);
-      setCopy({ book: original, sealed: null });
-      setBook(original);
-      setStatus('idle');
-      setError('');
-    } catch (reason) {
-      failed(reason, 'Couldn’t remove the saved copy. Your edits are still here.');
-    }
-  }
-  async function save(action: 'saving' | 'downloading') {
-    if (operation.current || invalid) return;
+      return false;
     const request = new AbortController();
     operation.current = request;
     setStatus(action);
-    setError('');
+    setError(undefined);
     try {
-      if (action === 'saving') {
-        const saved = await saveTracker(file, copy.sealed, original, book, request.signal);
-        if (request.signal.aborted) return;
-        setCopy(saved);
-        setStatus('idle');
-      } else {
+      if (action === 'download') {
         const snapshot = await trackerExport(all, files, file);
-        if (request.signal.aborted) return;
+        if (request.signal.aborted) return false;
         downloadTracker(snapshot);
         setStatus('downloaded');
-      }
-    } catch (reason) {
-      if (!request.signal.aborted)
-        failed(
-          reason,
-          action === 'saving'
-            ? 'Couldn’t save in this browser. Try again or download an XLSX copy.'
-            : 'Download failed. Your changes are still here. Try again.',
+      } else {
+        const next = record
+          ? copy.book.map((s) =>
+              s.name === active ? { ...s, rows: { ...s.rows, [record.n]: record.row } } : s,
+            )
+          : action === 'reset'
+            ? copy.original
+            : book;
+        const saved = await saveSyncedTracker(
+          file,
+          profileId,
+          copy,
+          next,
+          request.signal,
+          action === 'reset',
         );
+        if (request.signal.aborted) return false;
+        update(saved);
+        if (!record) setPayDraft(undefined);
+        setStatus('idle');
+      }
+      return true;
+    } catch (reason) {
+      if (!request.signal.aborted) {
+        setStatus('idle');
+        failed(reason, action);
+      }
+      return false;
     } finally {
       operation.current = null;
     }
   }
+
   const show: ShowCell = (cell) => {
     if (!cell?.text) return '—';
     const destination = cell.href ? guideDestination(files, file, cell.href) : undefined;
@@ -196,6 +235,27 @@ function Workbook({
       </GuideLink>
     );
   };
+  const warning = (error || stale) && (
+    <div role="alert" className="jt-warning">
+      {error ? messages[error] : 'The tracker changed elsewhere.'}
+      {(stale || error === 'conflict' || error === 'refresh') && (
+        <button
+          type="button"
+          className="jobs-btn-soft"
+          disabled={busy}
+          onClick={() => {
+            if (
+              (!payDraft && editing === null) ||
+              window.confirm('Discard unsaved edits and reload the latest tracker?')
+            )
+              reload();
+          }}
+        >
+          Reload latest
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className="jobs-private-tracker ph-no-capture">
       <div className="jt-tools" role="group" aria-label="Tracker sheets">
@@ -205,61 +265,63 @@ function Workbook({
             key={s.name}
             className="jobs-btn-soft"
             aria-pressed={active === s.name}
+            disabled={busy || editing !== null}
             onClick={() => setActive(s.name)}
           >
             {s.name}
           </button>
         ))}
+        <Link className="jobs-btn-soft jt-queue" to={JOBS_PATHS.pipeline + '?followups=1'}>
+          <BellRing size={14} aria-hidden /> Follow-up queue
+        </Link>
       </div>
       <div className="jt-tools">
         <span className="jt-hint" role="status">
+          <LockKeyhole size={14} aria-hidden />
           {status === 'downloaded' && 'XLSX snapshot downloaded. '}
-          {changed
-            ? 'Unsaved changes in this browser.'
-            : copy.sealed !== null && !copy.error
-              ? 'Saved in this browser with encryption.'
-              : 'Original workbook. Browser saves are encrypted.'}
+          {status === 'reset'
+            ? 'Resetting tracker…'
+            : status === 'save'
+              ? 'Saving…'
+              : payDraft
+                ? 'Unsaved pay changes.'
+                : 'Private tracker · Encrypted and synced'}
         </span>
-        {copy.sealed !== null && (
-          <button className="jobs-btn-soft" type="button" disabled={busy} onClick={reset}>
-            Reset to original
-          </button>
-        )}
+        <button
+          className="jobs-btn-soft"
+          type="button"
+          disabled={busy}
+          onClick={() => save('reset')}
+        >
+          Reset to original
+        </button>
         <button
           className="jobs-btn-soft"
           type="button"
           disabled={busy || invalid}
-          onClick={() => save('downloading')}
+          onClick={() => save('download')}
         >
           <Download size={14} aria-hidden />
-          {status === 'downloading' ? 'Preparing…' : 'Download XLSX'}
+          {status === 'download' ? 'Preparing…' : 'Download XLSX'}
         </button>
-        <button
-          className="jobs-btn-hue"
-          type="button"
-          disabled={busy || invalid || !changed || !!copy.error}
-          onClick={() => save('saving')}
-        >
-          <LockKeyhole size={14} aria-hidden />
-          {status === 'saving' ? 'Saving…' : 'Save in browser'}
-        </button>
-      </div>
-      {copy.error && (
-        <div role="alert" className="jt-tools">
-          {copy.error === 'storage'
-            ? 'Browser storage is unavailable. Download a copy to keep edits.'
-            : 'Couldn’t open your saved copy. The original is shown. Your saved copy is unchanged.'}
+        {payDraft && (
           <button
+            className="jobs-btn-hue"
             type="button"
-            className="jobs-btn-soft"
-            onClick={reload}
-            disabled={changed || busy}
+            disabled={busy || invalid}
+            onClick={() => save('save')}
           >
-            Retry
+            Save pay changes
           </button>
-        </div>
+        )}
+      </div>
+      {copy.legacyWarning && (
+        <p role="alert">
+          This browser has a separate saved copy. You’re viewing the synced tracker. The browser
+          copy is unchanged.
+        </p>
       )}
-      {error && <p role="alert">{error}</p>}
+      {editing === null && warning}
       {invalid && (
         <p role="alert">
           Check the highlighted fields in Pay comparison before saving or downloading.
@@ -272,271 +334,25 @@ function Workbook({
         {sheet.name === 'Overview' ? (
           <Overview sheet={sheet} />
         ) : sheet.name === 'Pay comparison' ? (
-          <Pay sheet={sheet} change={change} />
+          <Pay sheet={sheet} change={changePay} />
         ) : (
-          <Records key={sheet.name} sheet={sheet} change={change} show={show} />
+          <TrackerRecords
+            key={sheet.name}
+            sheet={sheet}
+            show={show}
+            applications={copy.applications}
+            editing={editing}
+            edit={(n) => {
+              setError(undefined);
+              edit(n);
+            }}
+            save={(n, row) => save('save', { n, row })}
+            busy={busy}
+            warning={warning}
+            today={today}
+          />
         )}
       </fieldset>
     </div>
-  );
-}
-
-function Records({ sheet, change, show }: SheetProps & { show: ShowCell }) {
-  const [query, setQuery] = useState('');
-  const [filters, setFilters] = useState<Record<string, string>>({});
-  const [editing, edit] = useState<number | null>(null);
-  const { rows, choices } = sheet;
-  const header = rows[5];
-  const apps = sheet.name === 'Applications';
-  const cols = columns(sheet);
-  const all = entries(sheet);
-  const match = matchText(query);
-  const visible = all.filter(
-    (n) =>
-      cols.every((c) => !filters[c] || value(rows[n], c) === filters[c]) &&
-      match(cols.map((c) => value(rows[n], c)).join(' ')),
-  );
-  const filtered = !!(query || Object.values(filters).some(Boolean));
-  function clear() {
-    setFilters({});
-    setQuery('');
-  }
-  return (
-    <>
-      <div className="jt-tools">
-        <label className="jt-search">
-          <Search aria-hidden size={16} />
-          <input
-            type="search"
-            aria-label={'Search ' + sheet.name}
-            placeholder={'Search ' + sheet.name.toLowerCase()}
-            autoComplete="off"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        {Object.entries(choices).map(([col, options]) => (
-          <select
-            key={col}
-            aria-label={'Filter by ' + value(header, col)}
-            value={filters[col] ?? ''}
-            onChange={(e) => setFilters({ ...filters, [col]: e.target.value })}
-          >
-            <option value="">{value(header, col)}</option>
-            {options.map((option) => (
-              <option key={option}>{option}</option>
-            ))}
-          </select>
-        ))}
-        {filtered && (
-          <button type="button" className="jobs-btn-soft" onClick={clear}>
-            Clear filters
-          </button>
-        )}
-        <span role="status">
-          {visible.length} of {all.length}
-        </span>
-        <button
-          type="button"
-          className="jobs-btn-hue"
-          onClick={() => edit(Math.max(5, ...all) + 1)}
-        >
-          <Plus size={14} aria-hidden />
-          Add {apps ? 'application' : 'record'}
-        </button>
-      </div>
-      {apps && choices.D && (
-        <div className="jt-tools" role="group" aria-label="Stage totals">
-          {choices.D.map((stage) => (
-            <button
-              type="button"
-              className="jobs-btn-soft"
-              key={stage}
-              aria-pressed={filters.D === stage}
-              onClick={() => setFilters({ ...filters, D: filters.D === stage ? '' : stage })}
-            >
-              {stage} · {all.filter((n) => value(rows[n], 'D') === stage).length}
-            </button>
-          ))}
-        </div>
-      )}
-      {!visible.length ? (
-        <JobsEmptyState
-          art={filtered ? 'search' : 'record'}
-          compact
-          role="status"
-          title={filtered ? 'No matching records' : 'No records yet'}
-          hint={filtered ? 'Clear filters or try another search.' : 'Add a record to get started.'}
-        />
-      ) : apps ? (
-        <div className="jt-list">
-          {visible.map((n) => (
-            <article key={n}>
-              <section>
-                <button type="button" className="jt-link" onClick={() => edit(n)}>
-                  {value(rows[n], 'B') || value(rows[n], 'A') || 'Open record'}
-                </button>
-                <small>
-                  {[value(rows[n], 'A'), value(rows[n], 'C'), value(rows[n], 'I')]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
-              </section>
-              <section>
-                <strong>{value(rows[n], 'D') || 'No stage'}</strong>
-                <small>
-                  {value(rows[n], 'E') ? 'Review ' + value(rows[n], 'E') : 'No review date'}
-                </small>
-              </section>
-              <section>
-                {value(rows[n], 'G') || 'No next step'}
-                <small>
-                  {['F', 'H', 'N', 'O'].map(
-                    (c) => rows[n]?.[c] && <span key={c}>{show(rows[n]?.[c])}</span>,
-                  )}
-                </small>
-              </section>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="jt-scroll" tabIndex={0} role="region" aria-label={sheet.name}>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Edit</th>
-                {cols.map((col) => (
-                  <th scope="col" key={col}>
-                    {value(header, col)}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((n) => (
-                <tr key={n}>
-                  <td>
-                    <button
-                      type="button"
-                      className="jobs-btn-soft"
-                      aria-label={'Edit ' + value(rows[n], 'A')}
-                      onClick={() => edit(n)}
-                    >
-                      <Pencil size={14} aria-hidden />
-                    </button>
-                  </td>
-                  {cols.map((c) => (
-                    <td key={c}>{show(rows[n]?.[c])}</td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {editing !== null && (
-        <Edit
-          sheet={sheet}
-          row={rows[editing]}
-          show={show}
-          close={() => edit(null)}
-          save={(row) => {
-            change(editing, row);
-            edit(null);
-            clear();
-          }}
-        />
-      )}
-    </>
-  );
-}
-
-function Edit({
-  sheet,
-  row,
-  show,
-  save,
-  close,
-}: {
-  sheet: Sheet;
-  row: Row | undefined;
-  show: ShowCell;
-  save: (row: Row) => void;
-  close: () => void;
-}) {
-  const [draft, setDraft] = useState<Row>(row ?? {});
-  const id = useId();
-  return (
-    <SideSheet
-      title={(row ? 'Edit ' : 'Add ') + (sheet.name === 'Applications' ? 'application' : 'record')}
-      subtitle="Apply your changes, then save in this browser or download a snapshot."
-      onClose={close}
-      footer={
-        <div className="jt-tools">
-          <button type="submit" form={id} className="jobs-btn-hue">
-            Apply changes
-          </button>
-          <button type="button" className="jobs-btn-soft" onClick={close}>
-            Cancel
-          </button>
-        </div>
-      }
-    >
-      <form
-        className="jt-form"
-        id={id}
-        autoComplete="off"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save(draft);
-        }}
-      >
-        {columns(sheet).map((c) => {
-          const label = value(sheet.rows[5], c);
-          const cell = draft[c];
-          const options = sheet.choices[c];
-          const set = (text: string) => {
-            setDraft({ ...draft, [c]: editedCell(row?.[c], text) });
-          };
-          const props = {
-            value: cell?.text ?? '',
-            required: c === 'A',
-            'aria-label': label,
-            maxLength: 32767,
-          };
-          return (
-            <div className="jt-field" key={c}>
-              <label className="jt-field">
-                {label}
-                {options ? (
-                  <select
-                    value={props.value}
-                    aria-label={label}
-                    onChange={(e) => set(e.target.value)}
-                  >
-                    <option value="">Choose…</option>
-                    {props.value && !options.includes(props.value) && (
-                      <option>{props.value}</option>
-                    )}
-                    {options.map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </select>
-                ) : sheet.dates.has(c) ? (
-                  <input type="date" {...props} onChange={(e) => set(e.target.value)} />
-                ) : (
-                  <textarea
-                    {...props}
-                    rows={props.value.length > 60 ? 4 : 1}
-                    onChange={(e) => set(e.target.value)}
-                  />
-                )}
-              </label>
-              {cell?.href && <small>{show(cell)}</small>}
-            </div>
-          );
-        })}
-      </form>
-    </SideSheet>
   );
 }

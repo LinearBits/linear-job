@@ -41,7 +41,7 @@ shown from the minimum salary-insight sample up.
 Private role notes are stored on the device under account-and-job keys; guest notes have a separate namespace. Older notes without an account key are not imported because their owner cannot be established.
 
 The optional **Private workspace** at `/jobs/private-workspace` opens from the workspace
-menu. It is a separate read-only archive. The menu checks
+menu. It combines a separate read-only archive with an encrypted, editable tracker. The menu checks
 `GET /api/jobs/private-workspace/access`. The index and `/files/{id}` endpoints independently
 require a signed-in, verified platform owner or admin matching the configured email. Other
 admins, impersonated sessions, suspended accounts and extension credentials have no access.
@@ -60,15 +60,49 @@ page, searches original metadata and displays archived correspondence without se
 DOCX, ODT and RTF previews use the in-browser document reader. HEIC and TIFF previews
 depend on browser support. Every entry retains its original download.
 
-The tracker recalculates its known summaries and pay comparisons locally. **Save in browser**
-sends only edited cells to the authenticated `POST /api/jobs/private-workspace/tracker/{id}/seal`
-handler. The browser stores the encrypted result in local storage. Reopening a saved copy
-calls the matching `/open` handler. Both recheck access and the current tracker manifest.
-The server derives a separate AES-GCM key with HKDF and binds each draft to the profile ID,
-file ID and workbook hash. It never persists edits or sends a key to the browser. The
-original workbook stays intact. **Reset to original** removes the browser copy after
-confirmation. Clearing site data also removes it. **Download XLSX** makes an unencrypted,
-values-only snapshot for use outside Jobs.
+### Private tracker and follow-ups
+
+On the first authorized Jobs visit, the app reads the archive's unique tracker, opens
+any existing encrypted browser draft through `POST /api/jobs/private-workspace/tracker/{id}/open`
+and creates a private tracker in Jobs. A draft is removed only after its exact contents
+are imported successfully. A separate draft found after initialization stays on its
+original device and the tracker displays a warning. The archive stays unchanged. The
+tracker still uses its original column definitions, other sheets and document links.
+The queue and reminders operate on the saved Jobs data after initialization.
+
+`GET` and `POST /api/jobs/private-workspace/follow-ups` load and save application rows,
+review dates, next steps, activity history and the other sheets' edits. Applying a
+record saves it immediately. The calculator has its own save action. Summaries and
+pay comparisons are recomputed locally. **Reset to original** requires confirmation
+and replaces the synced tracker on every device. **Download XLSX** makes an unencrypted
+values-only snapshot. The original file remains available separately.
+
+The server rechecks the current designated administrator, the session's profile ID
+against `X-Jobs-Profile` and the authenticated archive index on every read and write.
+The `linear_job.private_follow_ups` table holds a single ciphertext per profile. A
+dedicated HKDF-derived AES-GCM key authenticates the data against the profile, file ID,
+workbook hash and revision. SQL checks the previous revision atomically, including
+initial creation. A stale write returns 409. A changed archive or key cannot silently
+replace an existing tracker. The account erasure plan deletes this row.
+
+The Jobs bell and Home show counts from
+`GET /api/jobs/private-workspace/reminders?today=YYYY-MM-DD`. A visible session checks
+every minute, after edits and upon return to the tab. Changes broadcast a wake-up
+signal without record data. The queue at `/jobs/pipeline?followups=1` shows due and
+overdue reviews alongside normal items. **Private** also shows upcoming and completed
+reminders. Private rows never enter the shared queue API, Companion, MCP, AI drafting,
+inbox, emails, reports or general account exports. Marking inbox notifications read
+does not complete a private reminder. These are in-app reminders only. When Jobs is
+closed, missed reviews appear on the next authorized visit.
+
+- Explicit review dates win. An undated New or Verify lead starts today, Interview and
+  Offer tomorrow, and Waiting in three days. Applied uses the application date when
+  available and otherwise today, plus three days for contract, part-time or First
+  priority, and seven days for other roles.
+- **Snooze 3d** moves the review three calendar days from today. **Log outreach** records
+  contact and schedules another review in five days. It sends no message.
+- **Done** stops reminders until a new date, stage or next step is saved. Closing an
+  application removes it from the queue. Reopening it in the tracker resumes scheduling.
 
 Role-readiness snapshots also use account-and-job keys; older unscoped snapshots are not imported.
 Résumé enrichment fills blank preferences without replacing explicit choices, identifies current

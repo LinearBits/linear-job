@@ -1,0 +1,408 @@
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { Pencil, Plus, Search } from 'lucide-react';
+import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
+import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
+import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { matchText } from './GuidesData';
+import { columns, entries, value, type Cell, type Row, type Sheet } from './TrackerBook';
+import { editedCell } from './TrackerDraft';
+import type { PrivateApplication } from './privateFollowUps';
+
+export type ShowCell = (cell: Cell | undefined) => ReactNode;
+type Activity = NonNullable<PrivateApplication['history']>;
+
+export function useProtectTrackerChanges(dirty: boolean) {
+  useReportUnsavedEdits(dirty);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!leaveJustConfirmed()) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+}
+
+type EditorProps = {
+  sheet: Sheet;
+  busy: boolean;
+  show: ShowCell;
+  warning: ReactNode;
+};
+
+export function TrackerRecords({
+  sheet,
+  show,
+  applications,
+  editing,
+  edit,
+  save,
+  busy,
+  warning,
+  today,
+}: EditorProps & {
+  applications: PrivateApplication[];
+  editing: number | null;
+  edit: (n: number | null) => void;
+  save: (n: number, row: Row) => Promise<boolean>;
+  today: string;
+}) {
+  const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<Record<string, string>>({});
+  const { rows, choices } = sheet;
+  const header = rows[5];
+  const apps = sheet.name === 'Applications';
+  const history = useMemo(
+    () => new Map(applications.map((item) => [item.row, item.history])),
+    [applications],
+  );
+  const cols = columns(sheet);
+  const all = entries(sheet);
+  const match = matchText(query);
+  const visible = all.filter(
+    (n) =>
+      cols.every((c) => !filters[c] || value(rows[n], c) === filters[c]) &&
+      match(cols.map((c) => value(rows[n], c)).join(' ')),
+  );
+  const filtered = !!(query || Object.values(filters).some(Boolean));
+  function clear() {
+    setFilters({});
+    setQuery('');
+  }
+  return (
+    <>
+      <div className="jt-tools">
+        <label className="jt-search">
+          <Search aria-hidden size={16} />
+          <input
+            type="search"
+            aria-label={'Search ' + sheet.name}
+            placeholder={'Search ' + sheet.name.toLowerCase()}
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </label>
+        {Object.entries(choices).map(([col, options]) => (
+          <select
+            key={col}
+            aria-label={'Filter by ' + value(header, col)}
+            value={filters[col] ?? ''}
+            onChange={(e) => setFilters({ ...filters, [col]: e.target.value })}
+          >
+            <option value="">{value(header, col)}</option>
+            {options.map((option) => (
+              <option key={option}>{option}</option>
+            ))}
+          </select>
+        ))}
+        {filtered && (
+          <button type="button" className="jobs-btn-soft" onClick={clear}>
+            Clear filters
+          </button>
+        )}
+        <span role="status">
+          {visible.length} of {all.length}
+        </span>
+        <button
+          type="button"
+          className="jobs-btn-hue"
+          onClick={() => edit(Math.max(5, ...all) + 1)}
+        >
+          <Plus size={14} aria-hidden />
+          Add {apps ? 'application' : 'record'}
+        </button>
+      </div>
+      {apps && choices.D && (
+        <div className="jt-tools" role="group" aria-label="Stage totals">
+          {choices.D.map((stage) => (
+            <button
+              type="button"
+              className="jobs-btn-soft"
+              key={stage}
+              aria-pressed={filters.D === stage}
+              onClick={() => setFilters({ ...filters, D: filters.D === stage ? '' : stage })}
+            >
+              {stage} · {all.filter((n) => value(rows[n], 'D') === stage).length}
+            </button>
+          ))}
+        </div>
+      )}
+      {!visible.length ? (
+        <JobsEmptyState
+          art={filtered ? 'search' : 'record'}
+          compact
+          role="status"
+          title={filtered ? 'No matching records' : 'No records yet'}
+          hint={filtered ? 'Clear filters or try another search.' : 'Add a record to get started.'}
+        />
+      ) : apps ? (
+        <div className="jt-list">
+          {visible.map((n) => (
+            <article key={n}>
+              <section>
+                <button type="button" className="jt-link" onClick={() => edit(n)}>
+                  {value(rows[n], 'B') || value(rows[n], 'A') || 'Open record'}
+                </button>
+                <small>
+                  {[value(rows[n], 'A'), value(rows[n], 'C'), value(rows[n], 'I')]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </small>
+              </section>
+              <section>
+                <strong>{value(rows[n], 'D') || 'No stage'}</strong>
+                <Review
+                  row={rows[n]}
+                  today={today}
+                  completed={history.get(n)?.at(-1)?.kind === 'done'}
+                />
+              </section>
+              <section>
+                {value(rows[n], 'G') || 'No next step'}
+                <small>
+                  {['F', 'H', 'N', 'O'].map(
+                    (c) => rows[n]?.[c] && <span key={c}>{show(rows[n]?.[c])}</span>,
+                  )}
+                </small>
+              </section>
+            </article>
+          ))}
+        </div>
+      ) : (
+        <div className="jt-scroll" tabIndex={0} role="region" aria-label={sheet.name}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Edit</th>
+                {cols.map((col) => (
+                  <th scope="col" key={col}>
+                    {value(header, col)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((n) => (
+                <tr key={n}>
+                  <td>
+                    <button
+                      type="button"
+                      className="jobs-btn-soft"
+                      aria-label={'Edit ' + value(rows[n], 'A')}
+                      onClick={() => edit(n)}
+                    >
+                      <Pencil size={14} aria-hidden />
+                    </button>
+                  </td>
+                  {cols.map((c) => (
+                    <td key={c}>{show(rows[n]?.[c])}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {editing !== null && (
+        <Edit
+          sheet={sheet}
+          row={rows[editing]}
+          history={apps ? history.get(editing) : undefined}
+          busy={busy}
+          warning={warning}
+          show={show}
+          close={() => edit(null)}
+          save={async (row) => {
+            if (!(await save(editing, row))) return;
+            edit(null);
+            if (!rows[editing]) clear();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Review({
+  row,
+  today,
+  completed,
+}: {
+  row: Row | undefined;
+  today: string;
+  completed: boolean;
+}) {
+  const due = value(row, 'E');
+  if (value(row, 'D') === 'Closed') return <small>Reminders off</small>;
+  if (!due) return <small>{completed ? 'Follow-up done' : 'No review date'}</small>;
+  return (
+    <small className={due <= today ? 'jt-due' : undefined}>
+      <time dateTime={due}>
+        {due < today ? 'Overdue · ' + due : due === today ? 'Due today' : 'Review ' + due}
+      </time>
+    </small>
+  );
+}
+
+const historyLabels = {
+  done: 'Completed',
+  snooze: 'Snoozed',
+  schedule: 'Scheduled',
+  outreach: 'Outreach logged',
+  close: 'Closed',
+  reopen: 'Reopened',
+};
+
+function Edit({
+  sheet,
+  row,
+  show,
+  save,
+  close,
+  history,
+  busy,
+  warning,
+}: EditorProps & {
+  row: Row | undefined;
+  history: Activity | undefined;
+  save: (row: Row) => Promise<void>;
+  close: () => void;
+}) {
+  const apps = sheet.name === 'Applications';
+  const [draft, setDraft] = useState<Row>(
+    () => row ?? (apps && sheet.choices.D?.includes('New') ? { D: { text: 'New' } } : {}),
+  );
+  const id = useId();
+  const cols = columns(sheet);
+  const first = ['A', 'B', 'D', 'E', 'G'];
+  const fields = apps
+    ? [...first.filter((c) => cols.includes(c)), ...cols.filter((c) => !first.includes(c))]
+    : cols;
+  const [dirty, setDirty] = useState(false);
+  const [missingName, setMissingName] = useState(false);
+  useProtectTrackerChanges(dirty);
+  function dismiss() {
+    if (!busy && (!dirty || window.confirm('Discard these unsaved changes?'))) close();
+  }
+  return (
+    <SideSheet
+      title={(row ? 'Edit ' : 'Add ') + (apps ? 'application' : 'record')}
+      subtitle={
+        apps
+          ? 'Applying changes updates your private follow-up queue and reminders.'
+          : 'Applying changes saves this record in your private tracker.'
+      }
+      onClose={dismiss}
+      footer={
+        <div className="jt-tools">
+          {warning}
+          <button type="submit" form={id} className="jobs-btn-hue" disabled={busy}>
+            {busy ? 'Saving…' : 'Apply changes'}
+          </button>
+          <button type="button" className="jobs-btn-soft" disabled={busy} onClick={dismiss}>
+            Cancel
+          </button>
+        </div>
+      }
+    >
+      <form
+        className="jt-form"
+        id={id}
+        autoComplete="off"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (busy) return;
+          if (!value(draft, 'A').trim()) {
+            setMissingName(true);
+            e.currentTarget.querySelector<HTMLElement>('textarea, input, select')?.focus();
+            return;
+          }
+          void save(draft);
+        }}
+      >
+        {history?.length ? (
+          <details className="jt-history">
+            <summary>Follow-up history · {history.length}</summary>
+            <ol>
+              {history.toReversed().map((entry, index) => (
+                <li key={index}>
+                  <time dateTime={entry.on}>{entry.on}</time>
+                  <span>
+                    {historyLabels[entry.kind]}
+                    {entry.due && ' · Review ' + entry.due}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </details>
+        ) : null}
+        {fields.map((c) => {
+          const label = value(sheet.rows[5], c);
+          const cell = draft[c];
+          const options = sheet.choices[c];
+          const set = (text: string) => {
+            if (c === 'A') setMissingName(false);
+            setDirty(true);
+            setDraft({ ...draft, [c]: editedCell(row?.[c], text) });
+          };
+          const props = {
+            value: cell?.text ?? '',
+            required: c === 'A' || (apps && c === 'D'),
+            'aria-label': label,
+            maxLength: 32767,
+          };
+          return (
+            <div className="jt-field" key={c}>
+              <label className="jt-field">
+                {label}
+                {options ? (
+                  <select
+                    value={props.value}
+                    aria-label={label}
+                    required={props.required}
+                    onChange={(e) => set(e.target.value)}
+                  >
+                    <option value="">Choose…</option>
+                    {props.value && !options.includes(props.value) && (
+                      <option>{props.value}</option>
+                    )}
+                    {options.map((option) => (
+                      <option key={option}>{option}</option>
+                    ))}
+                  </select>
+                ) : sheet.dates.has(c) ? (
+                  <input
+                    type="date"
+                    {...props}
+                    disabled={apps && c === 'E' && value(draft, 'D') === 'Closed'}
+                    onChange={(e) => set(e.target.value)}
+                  />
+                ) : (
+                  <textarea
+                    {...props}
+                    rows={props.value.length > 60 ? 4 : 1}
+                    onChange={(e) => set(e.target.value)}
+                  />
+                )}
+              </label>
+              {c === 'A' && missingName && <small role="alert">Enter a value for {label}.</small>}
+              {apps && c === 'E' && (
+                <small>
+                  {value(draft, 'D') === 'Closed'
+                    ? 'Closed applications have no reminders.'
+                    : history?.at(-1)?.kind === 'done' &&
+                        value(row, 'D') === value(draft, 'D') &&
+                        value(row, 'G') === value(draft, 'G')
+                      ? 'This follow-up is done. Set a date, change the stage or add a new next step to restart reminders.'
+                      : 'Leave blank to schedule the next review automatically.'}
+                </small>
+              )}
+              {cell?.href && <small>{show(cell)}</small>}
+            </div>
+          );
+        })}
+      </form>
+    </SideSheet>
+  );
+}

@@ -1,3 +1,4 @@
+import { PrivateReminderLink } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -456,6 +457,7 @@ function JobsHomeContent() {
         </div>
       ) : null}
 
+      <PrivateReminderLink />
       <HomeBattlePlanCard signedIn={signedIn} />
 
       {/* Six tracks on wide screens: the wide tracker takes four beside two

@@ -1,22 +1,36 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import JSZip from 'jszip';
+import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Tracker } from './Tracker';
 import { entries, readTracker, trackerSnapshot, value } from './TrackerBook';
 import { trackerExport } from './TrackerExport';
-import { applyTrackerChanges, trackerChanges } from './TrackerDraft';
-import { openTracker, readFile, sealTracker } from './workspaceApi';
-import { STORAGE_KEYS } from '@jobs/store/storageKeys';
+import { applyTrackerChanges, DraftConflict, trackerChanges } from './TrackerDraft';
+import { applicationsFromSheet } from './privateFollowUps';
+import { loadSyncedTracker, saveSyncedTracker, type SyncedTracker } from './privateTrackerSync';
 
-vi.mock('./workspaceApi', () => ({
-  readFile: vi.fn(),
-  openTracker: vi.fn(),
-  sealTracker: vi.fn(),
+const session = vi.hoisted(() => ({ userId: 'owner' }));
+const notify = vi.hoisted(() => new Set<() => void>());
+const today = '2024-01-02';
+vi.mock('@/platform/session/authContext', () => ({
+  useAuthOptional: () => session,
+}));
+vi.mock('./privateTrackerSync', () => ({
+  loadSyncedTracker: vi.fn(),
+  saveSyncedTracker: vi.fn(),
+}));
+vi.mock('./privateTrackerEvents', () => ({
+  useToday: () => today,
+  subscribePrivateChanges: (fn: () => void) => {
+    notify.add(fn);
+    return () => notify.delete(fn);
+  },
 }));
 afterEach(() => {
   cleanup();
-  localStorage.removeItem(STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id));
+  session.userId = 'owner';
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetAllMocks();
@@ -138,81 +152,174 @@ function syntheticBook() {
 }
 
 const generate = (zip = syntheticBook()) => zip.generateAsync({ type: 'arraybuffer' });
-async function mount() {
-  vi.mocked(readFile).mockResolvedValue(new Blob([await generate()]));
+async function synced(): Promise<SyncedTracker> {
+  const book = await readTracker(await generate());
+  return {
+    book,
+    original: book,
+    applications: applicationsFromSheet(book[0]!, [], today),
+    revision: 1,
+  };
+}
+function tracker(openFile = vi.fn()) {
+  return (
+    <MemoryRouter>
+      <Tracker files={files} file={file} openFile={openFile} readText={vi.fn()} />
+    </MemoryRouter>
+  );
+}
+
+async function mount(initial?: SyncedTracker) {
+  vi.mocked(loadSyncedTracker).mockResolvedValue(initial ?? (await synced()));
+  vi.mocked(saveSyncedTracker).mockImplementation(async (_file, _owner, previous, book) => ({
+    ...previous,
+    revision: previous.revision + 1,
+    book,
+    applications: applicationsFromSheet(book[0]!, previous.applications, today),
+  }));
   const openFile = vi.fn();
-  render(<Tracker files={files} file={file} openFile={openFile} readText={vi.fn()} />);
+  render(tracker(openFile));
   return openFile;
 }
 
 describe('private tracker', () => {
-  it('saves only sealed edits, restores them on reopen and can return to the original', async () => {
-    const key = STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id);
-    const changes = [[0, 6, 'B', 'Updated role']];
-    vi.mocked(sealTracker).mockResolvedValue('ciphertext');
-    vi.mocked(openTracker).mockResolvedValue(changes);
-    await mount();
-    fireEvent.click(await screen.findByText('Test engineer'));
+  it('saves on Apply, updates the review and resets the synced tracker only on confirmation', async () => {
+    const initial = await synced();
+    await mount(initial);
+    expect(await screen.findByText('Overdue · 2024-01-01')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Follow-up queue' }).getAttribute('href')).toBe(
+      '/jobs/pipeline?followups=1',
+    );
+    expect(loadSyncedTracker).toHaveBeenCalledWith(file, 'owner', expect.any(AbortSignal));
+    fireEvent.click(screen.getByText('Test engineer'));
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Updated role' } });
+    fireEvent.change(screen.getByLabelText('Review date'), { target: { value: today } });
     fireEvent.click(screen.getByText('Apply changes'));
-    expect(localStorage.getItem(key)).toBeNull();
-    fireEvent.click(screen.getByText('Save in browser'));
-    await screen.findByText(/Saved in this browser/);
-    expect(sealTracker).toHaveBeenCalledWith(file, changes, expect.any(AbortSignal));
-    expect(localStorage.getItem(key)).toBe('ciphertext');
-    cleanup();
-    await mount();
     expect(await screen.findByText('Updated role')).toBeTruthy();
-    expect(openTracker).toHaveBeenCalledWith(file, 'ciphertext', expect.any(AbortSignal));
+    expect(screen.getByText('Due today')).toBeTruthy();
+    expect(saveSyncedTracker).toHaveBeenCalledWith(
+      file,
+      'owner',
+      initial,
+      expect.any(Array),
+      expect.any(AbortSignal),
+      false,
+    );
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByText('Reset to original'));
-    expect(localStorage.getItem(key)).toBe('ciphertext');
+    expect(saveSyncedTracker).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Reset to original'));
     expect(confirm).toHaveBeenCalledTimes(2);
-    expect(localStorage.getItem(key)).toBeNull();
-    expect(screen.getByText('Test engineer')).toBeTruthy();
+    expect(await screen.findByText('Test engineer')).toBeTruthy();
+    expect(saveSyncedTracker).toHaveBeenLastCalledWith(
+      file,
+      'owner',
+      expect.objectContaining({ revision: 2 }),
+      initial.original,
+      expect.any(AbortSignal),
+      true,
+    );
   });
 
-  it('keeps an unreadable copy and never overwrites another tab’s edits', async () => {
-    const key = STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id);
-    localStorage.setItem(key, 'first');
-    vi.mocked(openTracker)
-      .mockRejectedValueOnce(new Error('sensitive details'))
-      .mockResolvedValueOnce([]);
-    vi.mocked(sealTracker).mockResolvedValue('second');
+  it('leaves a failed save editable, hides raw errors, and retries without closing the sheet early', async () => {
     await mount();
-    expect((await screen.findByRole('alert')).textContent).toContain('saved copy is unchanged');
+    vi.mocked(saveSyncedTracker).mockRejectedValueOnce(new Error('sensitive details'));
+    fireEvent.click(await screen.findByText('Test engineer'));
+    fireEvent.change(screen.getByLabelText('Next step'), { target: { value: 'Check status' } });
+    fireEvent.click(screen.getByText('Apply changes'));
+    expect((await screen.findByRole('alert')).textContent).toContain('Your edits are still here');
     expect(screen.queryByText('sensitive details')).toBeNull();
-    expect(localStorage.getItem(key)).toBe('first');
-    fireEvent.click(screen.getByText('Retry'));
+    expect((screen.getByLabelText('Next step') as HTMLTextAreaElement).value).toBe('Check status');
+    fireEvent.click(screen.getByText('Apply changes'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('Check status')).toBeTruthy();
+    expect(saveSyncedTracker).toHaveBeenCalledTimes(2);
+  });
+
+  it('protects drafts when the queue changes in another tab and refreshes idle trackers', async () => {
+    const initial = await synced();
+    await mount(initial);
+    await screen.findByText('Test engineer');
+    const book = applyTrackerChanges(initial.book, [[0, 6, 'E', '']]);
+    vi.mocked(loadSyncedTracker).mockResolvedValue({
+      ...initial,
+      revision: 2,
+      book,
+      applications: [
+        {
+          row: 6,
+          cells: { A: 'Sample team', B: 'Test engineer', D: 'New', E: '' },
+          history: [
+            { kind: 'snooze', on: '2023-12-29', due: '2024-01-01' },
+            { kind: 'done', on: today },
+          ],
+        },
+      ],
+    });
+    notify.forEach((fn) => fn());
+    expect(await screen.findByText('Follow-up done')).toBeTruthy();
+    fireEvent.click(screen.getByText('Test engineer'));
+    fireEvent.click(screen.getByText('Follow-up history · 2'));
+    expect(screen.getByText('Snoozed · Review 2024-01-01')).toBeTruthy();
+    expect(screen.getByText('Completed')).toBeTruthy();
+    expect(screen.getByText(/This follow-up is done/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Keep this draft' } });
+    notify.forEach((fn) => fn());
+    expect((await screen.findByRole('alert')).textContent).toContain('changed elsewhere');
+    expect(loadSyncedTracker).toHaveBeenCalledTimes(2);
+    vi.mocked(saveSyncedTracker).mockRejectedValueOnce(new DraftConflict());
+    fireEvent.click(screen.getByText('Apply changes'));
+    await screen.findByText(/Copy your edits/);
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(false));
+    fireEvent.click(screen.getByText('Reload latest'));
+    expect((screen.getByLabelText('Role') as HTMLTextAreaElement).value).toBe('Keep this draft');
+  });
+
+  it('keeps pay inputs separate pending an explicit save and preserves them on conflict', async () => {
+    await mount();
     fireEvent.click(await screen.findByText('Pay comparison'));
     fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '10' } });
-    localStorage.setItem(key, 'other');
-    fireEvent.click(screen.getByText('Save in browser'));
-    expect((await screen.findByRole('alert')).textContent).toContain('Another tab');
-    expect(localStorage.getItem(key)).toBe('other');
+    expect(saveSyncedTracker).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Applications'));
+    fireEvent.click(screen.getByText('Test engineer'));
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Updated role' } });
+    fireEvent.click(screen.getByText('Apply changes'));
+    await screen.findByText('Updated role');
+    const saved = vi.mocked(saveSyncedTracker).mock.calls[0]![3];
+    expect(value(saved[5]?.rows[6], 'C')).toBe('');
+    fireEvent.click(screen.getByText('Pay comparison'));
+    vi.mocked(saveSyncedTracker).mockRejectedValueOnce(new DraftConflict());
+    fireEvent.click(screen.getByText('Save pay changes'));
+    expect((await screen.findByRole('alert')).textContent).toContain('changed elsewhere');
     expect((screen.getByLabelText('Hours') as HTMLInputElement).value).toBe('10');
   });
 
-  it('aborts a pending browser save when leaving the account', async () => {
-    const key = STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id);
-    let resolve!: (value: string) => void;
-    vi.mocked(sealTracker).mockImplementationOnce(
-      () =>
-        new Promise((done) => {
-          resolve = done;
-        }),
-    );
-    await mount();
-    fireEvent.click(await screen.findByText('Pay comparison'));
-    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: '12' } });
-    fireEvent.click(screen.getByText('Save in browser'));
-    const signal = vi.mocked(sealTracker).mock.calls[0]![2];
-    cleanup();
+  it('aborts a pending save on sign out and refuses duplicate submissions', async () => {
+    vi.mocked(loadSyncedTracker).mockResolvedValue(await synced());
+    vi.mocked(saveSyncedTracker).mockImplementationOnce(() => new Promise(() => {}));
+    const mounted = render(tracker());
+    fireEvent.click(await screen.findByText('Test engineer'));
+    const form = screen.getByRole('dialog').querySelector('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(saveSyncedTracker).toHaveBeenCalledTimes(1);
+    const signal = vi.mocked(saveSyncedTracker).mock.calls[0]![4];
+    session.userId = '';
+    mounted.rerender(tracker());
     expect(signal.aborted).toBe(true);
-    resolve('late result');
-    await waitFor(() => expect(localStorage.getItem(key)).toBeNull());
+    expect(screen.queryByText('Test engineer')).toBeNull();
+    expect(loadSyncedTracker).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides all private content immediately when access is revoked during a save', async () => {
+    await mount();
+    vi.mocked(saveSyncedTracker).mockRejectedValueOnce(new ApiRequestError('sensitive cause', 404));
+    fireEvent.click(await screen.findByText('Test engineer'));
+    fireEvent.click(screen.getByText('Apply changes'));
+    expect(await screen.findByText('Couldn’t open the tracker')).toBeTruthy();
+    expect(screen.queryByText('Test engineer')).toBeNull();
+    expect(screen.queryByText('sensitive cause')).toBeNull();
   });
 
   it('restores additions and cleared cells without altering the source or trusting calculated fields', async () => {
@@ -267,19 +374,18 @@ describe('private tracker', () => {
   });
 
   it('keeps failed reads private, retries on demand and aborts on unmount', async () => {
-    vi.mocked(readFile)
+    vi.mocked(loadSyncedTracker)
       .mockRejectedValueOnce(new Error('storage trouble at private-path'))
-      .mockResolvedValueOnce(new Blob([await generate()]));
-    const { unmount } = render(
-      <Tracker files={files} file={file} openFile={vi.fn()} readText={vi.fn()} />,
-    );
+      .mockResolvedValueOnce({ ...(await synced()), legacyWarning: true });
+    const { unmount } = render(tracker());
     const failure = await screen.findByRole('alert');
     expect(failure.textContent).not.toContain('private-path');
     fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
     await screen.findByText('Test engineer');
-    expect(vi.mocked(readFile).mock.calls[0]?.[1].aborted).toBe(true);
+    expect(screen.getByText(/separate saved copy/)).toBeTruthy();
+    expect(vi.mocked(loadSyncedTracker).mock.calls[0]?.[2].aborted).toBe(true);
     unmount();
-    expect(vi.mocked(readFile).mock.calls[1]?.[1].aborted).toBe(true);
+    expect(vi.mocked(loadSyncedTracker).mock.calls[1]?.[2].aborted).toBe(true);
   });
 
   it('searches and filters, opens only permitted links and updates the overview after edits', async () => {
@@ -305,6 +411,7 @@ describe('private tracker', () => {
     const leave = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leave);
     expect(leave.defaultPrevented).toBe(true);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     fireEvent.click(screen.getByText('Overview'));
     expect(screen.getByText('Open records').parentElement?.textContent).toBe('Open records0');
     fireEvent.click(screen.getByText('Applications'));
@@ -314,8 +421,11 @@ describe('private tracker', () => {
       target: { value: 'New company' },
     });
     fireEvent.change(within(add).getByLabelText('Role'), { target: { value: 'A new role' } });
+    expect((within(add).getByLabelText('Stage') as HTMLSelectElement).value).toBe('New');
+    expect(within(add).getByText(/Leave blank/)).toBeTruthy();
     fireEvent.submit(add.querySelector('form')!);
-    expect(screen.getByRole('button', { name: 'A new role' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'A new role' })).toBeTruthy();
+    expect(saveSyncedTracker).toHaveBeenCalledTimes(2);
   });
 
   it('calculates gross and net pay without treating missing values as zero', async () => {

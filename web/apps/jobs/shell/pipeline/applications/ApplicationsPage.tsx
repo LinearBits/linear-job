@@ -249,7 +249,7 @@ function ApplicationsPageContent() {
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [velocityOpen, setVelocityOpen] = useState(false);
-  const [followUpsOpen, setFollowUpsOpen] = useState(() => searchParams.get('followups') === '1');
+  const followUpsOpen = searchParams.get('followups') === '1';
   const [weeklyReportOpen, setWeeklyReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
   const [signal, setSignal] = useState<TrackerSignal | null>(null);
@@ -274,7 +274,7 @@ function ApplicationsPageContent() {
       setSearchParams(
         (previous) => {
           const params = new URLSearchParams(previous);
-          if (name !== 'app' && name !== 'page') params.delete('page');
+          if (name !== 'app' && name !== 'page' && name !== 'followups') params.delete('page');
           if (name === 'stage') params.delete('status');
           if (value) params.set(name, value);
           else params.delete(name);
@@ -553,6 +553,7 @@ function ApplicationsPageContent() {
       setSearchParams(
         (previous) => {
           const next = new URLSearchParams(previous);
+          next.delete('followups');
           if (id) next.set('app', id);
           else next.delete('app');
           return next;
@@ -1005,6 +1006,16 @@ function ApplicationsPageContent() {
                         />
                       </>
                     ) : null}
+                    {signedIn && !privateHidden && (
+                      <MenuItem
+                        icon={BellRing}
+                        label="Follow-up queue"
+                        hint="Thank-you notes and nudges that are due"
+                        opensDialog
+                        close={close}
+                        onClick={() => replaceParam('followups', '1')}
+                      />
+                    )}
                     {!empty && signedIn ? (
                       <>
                         <MenuLabel>Insights</MenuLabel>
@@ -1015,14 +1026,6 @@ function ApplicationsPageContent() {
                           opensDialog
                           close={close}
                           onClick={() => setVelocityOpen(true)}
-                        />
-                        <MenuItem
-                          icon={BellRing}
-                          label="Follow-up queue"
-                          hint="Thank-you notes and nudges that are due"
-                          opensDialog
-                          close={close}
-                          onClick={() => setFollowUpsOpen(true)}
                         />
                         <MenuItem
                           icon={BarChart3}
@@ -1603,14 +1606,11 @@ function ApplicationsPageContent() {
         </Suspense>
       ) : null}
 
-      {followUpsOpen ? (
+      {followUpsOpen && signedIn && !privateHidden ? (
         <Suspense fallback={null}>
           <FollowUpQueueDialog
             open={followUpsOpen}
-            onClose={() => {
-              setFollowUpsOpen(false);
-              if (searchParams.get('followups')) replaceParam('followups', null);
-            }}
+            onClose={() => replaceParam('followups', null)}
             onOpenApplication={(id) => openApplication(id)}
           />
         </Suspense>

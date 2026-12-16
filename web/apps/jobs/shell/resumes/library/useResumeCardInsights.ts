@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { getMatchCount } from '@jobs/shell/jobs/data/jobsApi';
 import { getGuestResumeAsApi, isGuestResumeId } from '@jobs/store/guestPersistence';
 import {
   getResumeResult,
@@ -7,7 +6,6 @@ import {
   type ResumeMapping,
   type ResumeSummary,
 } from '../data/resumesApi';
-import { RESUME_MATCH_FLOOR } from '../intel/ResumeMatchesButton';
 import { scoreResume } from '../resumeScore';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 
@@ -19,7 +17,6 @@ export interface ResumeCardInsight {
   strength: number | null;
   /** Most recent role on the résumé — the role it currently presents. */
   role: string;
-  matchCount: number | null;
   variantCount: number | null;
 }
 
@@ -45,25 +42,22 @@ async function loadInsight(summary: ResumeSummary): Promise<ResumeCardInsight> {
     const local = getGuestResumeAsApi(summary.id);
     return {
       ...insightFor(summary.updatedAt, local?.mapping ?? null),
-      matchCount: null,
       variantCount: null,
     };
   }
-  const [full, variants, matches] = await Promise.all([
+  const [full, variants] = await Promise.all([
     settle(() => getResumeResult(summary.id)),
     settle(() => listResumeVariants(summary.id)),
-    settle(() => getMatchCount(summary.id, RESUME_MATCH_FLOOR)),
   ]);
   return {
     ...insightFor(summary.updatedAt, full?.ok ? full.data.mapping : null),
-    matchCount: matches?.count ?? null,
     variantCount: variants ? variants.length : null,
   };
 }
 
 /**
  * What a library card shows beyond its summary row: a thumbnail mapping, the
- * strength score, the role, tailored-version and matching-job counts. Loaded
+ * strength score, the role and tailored-version count. Loaded
  * per visible card (the library holds at most a handful of sources) and
  * reloaded only when that résumé's `updatedAt` moves.
  */

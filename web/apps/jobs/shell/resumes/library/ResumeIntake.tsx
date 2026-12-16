@@ -1,7 +1,7 @@
 import { type DragEvent, type RefObject, useId, useRef, useState } from 'react';
 import { ClipboardPaste, FilePlus2, FileUp, KeyRound, Loader2 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
-import { JobsIllustration } from '@jobs/design/components/JobsIllustration';
+import { UploadGlyph } from './UploadGlyph';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import { uploadResume, type Resume } from '../data/resumesApi';
 import { findFileFormat } from '../data/resumeFormats';
@@ -29,6 +29,7 @@ export function ResumeIntake({
   atLimit,
   compact = false,
   onStartBlank,
+  onBusyChange,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
   onUploaded: (resume: Resume) => void;
@@ -38,12 +39,13 @@ export function ResumeIntake({
   useLocal: boolean;
   disabled: boolean;
   atLimit: boolean;
-  /** One-line drop row (the hub's "add" tile) instead of the illustrated zone. */
+  /** Compact add tile alongside existing résumés. */
   compact?: boolean;
-  /** Compact row only: a third "Blank" move. */
+  onBusyChange?: (busy: boolean) => void;
   onStartBlank?: (() => void) | undefined;
 }) {
   const headingId = useId();
+  const inputId = useId();
   const hintId = useId();
   const busyRef = useRef(false);
   // Drag events fire for every child element, so a boolean flickers off as soon
@@ -70,6 +72,7 @@ export function ResumeIntake({
 
     busyRef.current = true;
     setBusy(true);
+    onBusyChange?.(true);
     setError('');
     try {
       if (lowerName.endsWith('.json')) {
@@ -149,6 +152,7 @@ export function ResumeIntake({
     } finally {
       busyRef.current = false;
       setBusy(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -166,13 +170,12 @@ export function ResumeIntake({
     if (file) void handleFile(file);
   };
 
-  const formats = `${extensionList} · up to ${maxSizeLabel} · ${
-    useLocal ? 'saved on this device' : 'private by default'
-  }`;
+  const formats = `${extensionList} · up to ${maxSizeLabel}${useLocal ? '' : ' · private by default'}`;
 
   const fileInput = (
     <input
       ref={inputRef}
+      id={inputId}
       type="file"
       accept={accept}
       aria-label="Upload résumé file"
@@ -223,185 +226,72 @@ export function ResumeIntake({
     </div>
   ) : null;
 
-  if (compact) {
-    return (
-      <section
-        aria-labelledby={headingId}
-        aria-busy={busy || undefined}
-        data-drag={dragOver || undefined}
-        data-blocked={blocked || undefined}
-        className="resume-intake resume-intake--compact"
-        {...dropHandlers}
-      >
-        {fileInput}
-        <div className="resume-intake__row">
-          <span className="resume-intake__icon" aria-hidden>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
-          </span>
-          <div className="min-w-0 flex-1" {...(busy ? { role: 'status' as const } : {})}>
-            <h2 id={headingId} className="resume-intake__title">
-              {busy ? 'Uploading your résumé…' : dragOver ? 'Drop to add it' : 'Add a résumé'}
-            </h2>
-            <p id={hintId} className="resume-intake__hint">
-              {busy ? 'Reading the text and sections — you review every field next.' : formats}
-            </p>
-          </div>
-          {busy ? null : (
-            <div className="resume-intake__actions">
-              <button
-                type="button"
-                onClick={() => inputRef.current?.click()}
-                disabled={blocked}
-                className="jobs-btn-soft"
-              >
-                <FileUp className="h-3.5 w-3.5" aria-hidden />
-                Upload
-              </button>
-              <button
-                type="button"
-                onClick={onPasteText}
-                disabled={blocked}
-                className="jobs-btn-soft"
-              >
-                <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
-                Paste
-              </button>
-              {onStartBlank ? (
-                <button
-                  type="button"
-                  onClick={onStartBlank}
-                  disabled={blocked}
-                  className="jobs-btn-soft"
-                >
-                  <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
-                  Blank
-                </button>
-              ) : null}
-            </div>
-          )}
-        </div>
-        {errorBlock}
-      </section>
-    );
-  }
-
   return (
     <section
       aria-labelledby={headingId}
       aria-busy={busy || undefined}
       data-drag={dragOver || undefined}
       data-blocked={blocked || undefined}
-      className="resume-intake"
-      onDragEnter={(event) => {
-        if (blocked || !event.dataTransfer.types.includes('Files')) return;
-        dragDepthRef.current += 1;
-        setDragOver(true);
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        if (blocked) return;
-        event.dataTransfer.dropEffect = 'copy';
-        setDragOver(true);
-      }}
-      onDragLeave={() => {
-        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-        if (dragDepthRef.current === 0) setDragOver(false);
-      }}
-      onDrop={onDrop}
+      className={compact ? 'resume-intake resume-intake--compact' : 'resume-intake'}
+      {...dropHandlers}
     >
-      <input
-        ref={inputRef}
-        type="file"
-        accept={accept}
-        aria-label="Upload résumé file"
-        aria-describedby={hintId}
-        className="hidden"
-        disabled={blocked}
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = '';
-          if (file) void handleFile(file);
-        }}
-      />
-      {busy ? (
-        <span className="resume-intake__icon" aria-hidden>
-          <Loader2 className="h-5 w-5 animate-spin" />
-        </span>
-      ) : (
-        <JobsIllustration
-          art={atLimit || disabled ? 'lock' : 'resume'}
-          className="resume-intake__art"
-        />
-      )}
-      {busy ? (
-        <div role="status">
-          <h2 id={headingId} className="resume-intake__title">
-            Uploading your résumé…
-          </h2>
-          <p className="resume-intake__hint">
-            Pulling out the text and sections — you can review every field next.
-          </p>
-        </div>
-      ) : atLimit ? (
-        <div>
-          <h2 id={headingId} className="resume-intake__title">
-            {MAX_SOURCE_RESUMES} of {MAX_SOURCE_RESUMES} résumés saved
-          </h2>
-          <p id={hintId} className="resume-intake__hint">
-            Delete one to add another. Tailored versions don’t count toward the limit.
-          </p>
-        </div>
-      ) : disabled ? (
-        <div>
-          <h2 id={headingId} className="resume-intake__title">
-            Uploads are unavailable
-          </h2>
-          <p id={hintId} className="resume-intake__hint">
-            Browse public résumés, or sign in and upgrade to save your own.
-          </p>
-        </div>
-      ) : (
-        <div>
-          <h2 id={headingId} className="resume-intake__title">
-            Drop your résumé here
-          </h2>
-          <p id={hintId} className="resume-intake__hint">
-            {formats}
-          </p>
-          <div className="resume-intake__actions">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              className="resume-intake__choose"
-            >
-              <FileUp className="h-3.5 w-3.5" aria-hidden />
-              Choose a file
-            </button>
-            <button type="button" onClick={onPasteText} className="resume-intake__paste">
-              <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
-              Paste text instead
-            </button>
-          </div>
-        </div>
-      )}
-      {error ? (
-        <div className="resume-intake__error" role="alert">
-          <p>
-            {error.title ? <strong className="font-semibold">{error.title}. </strong> : null}
-            {error.message}
-          </p>
-          {isOpenAIKeyError(error.message) ? (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="inline-flex items-center gap-1.5 font-medium text-ink underline underline-offset-2"
-            >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden />
-              Open AI provider settings
+      {fileInput}
+      {!busy && !blocked ? (
+        <label htmlFor={inputId} aria-hidden className="resume-intake__target" />
+      ) : null}
+      {busy ? <Loader2 className="size-7 animate-spin text-accent" aria-hidden /> : <UploadGlyph />}
+      <div className="resume-intake__copy" role={busy ? 'status' : undefined}>
+        <h2 id={headingId} className="resume-intake__title">
+          {atLimit
+            ? `${MAX_SOURCE_RESUMES} of ${MAX_SOURCE_RESUMES} résumés saved`
+            : busy
+              ? 'Uploading your résumé…'
+              : disabled
+                ? 'Upload paused'
+                : dragOver
+                  ? 'Drop to add your résumé'
+                  : compact
+                    ? 'Add a résumé'
+                    : 'Drop your résumé here'}
+        </h2>
+        <p id={hintId} className="resume-intake__hint">
+          {atLimit
+            ? 'Delete one to add another. Tailored versions don’t count toward the limit.'
+            : busy
+              ? 'Reading the file. You can review each section next.'
+              : disabled
+                ? 'Finish the current action to add a file.'
+                : formats}
+        </p>
+      </div>
+      {!busy && !blocked ? (
+        <div className="resume-intake__actions">
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className={compact ? 'jobs-btn-soft' : 'jobs-btn-hue'}
+          >
+            <FileUp size={15} aria-hidden />
+            {compact ? 'Upload' : 'Choose a file'}
+          </button>
+          <button
+            type="button"
+            onClick={onPasteText}
+            className="jobs-btn-soft"
+            aria-label={compact ? 'Paste text' : 'Paste text instead'}
+          >
+            <ClipboardPaste size={15} aria-hidden />
+            Paste text
+          </button>
+          {onStartBlank ? (
+            <button type="button" onClick={onStartBlank} className="jobs-btn-soft">
+              <FilePlus2 size={15} aria-hidden />
+              Start blank
             </button>
           ) : null}
         </div>
       ) : null}
+      {errorBlock}
     </section>
   );
 }

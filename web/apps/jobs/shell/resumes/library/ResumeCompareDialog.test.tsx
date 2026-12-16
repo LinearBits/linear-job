@@ -71,6 +71,19 @@ describe('ResumeCompareDialog', () => {
     expect(screen.getByText('Only in Data').closest('div')!.textContent).toContain('Spark');
   });
 
+  it('swaps sides when either picker chooses the other résumé', async () => {
+    const load = vi.fn(async (id: string) => (id === 'a' ? backend : data));
+    render(<ResumeCompareDialog open onClose={vi.fn()} resumes={summaries} load={load} />);
+    await screen.findByRole('table');
+    const first = screen.getByLabelText('First résumé') as HTMLSelectElement;
+    const second = screen.getByLabelText('Second résumé') as HTMLSelectElement;
+    fireEvent.change(first, { target: { value: 'b' } });
+    expect([first.value, second.value]).toEqual(['b', 'a']);
+    fireEvent.change(second, { target: { value: 'b' } });
+    expect([first.value, second.value]).toEqual(['a', 'b']);
+    await screen.findByRole('table');
+  });
+
   it('says so when a résumé fails to load, and closes on Escape', async () => {
     const onClose = vi.fn();
     render(

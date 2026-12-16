@@ -197,7 +197,7 @@ export function VirtualJobRows({
   return (
     <div
       ref={listRef}
-      className="relative w-full"
+      className={cn('relative w-full', density === 'list' && 'jobs-results-list')}
       style={{ height: `${virtualizer.getTotalSize()}px` }}
     >
       {virtualizer.getVirtualItems().map((virtualRow) => {
@@ -208,7 +208,7 @@ export function VirtualJobRows({
             key={virtualRow.key}
             data-index={virtualRow.index}
             ref={virtualizer.measureElement}
-            className={cn(density === 'list' && 'flex flex-col gap-2')}
+            data-last={start + columnCount >= jobs.length || undefined}
             style={{
               position: 'absolute',
               top: 0,
@@ -225,7 +225,7 @@ export function VirtualJobRows({
                     gap: GRID_GAP,
                     paddingBottom: GRID_GAP,
                   }
-                : { paddingBottom: 8 }),
+                : {}),
             }}
           >
             {rowJobs.map(renderCard)}

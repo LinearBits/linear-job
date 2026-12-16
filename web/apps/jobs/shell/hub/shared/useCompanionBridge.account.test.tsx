@@ -183,7 +183,7 @@ describe('useCompanionBridge account binding', () => {
     expect(request.payload).toEqual({
       pairingCode: 'ABCD-EFGH',
       apiBase: expect.any(String),
-      appBase: window.location.origin,
+      appBase: window.location.origin + '/jobs',
       deviceName: 'Work',
     });
     expect(JSON.stringify(request.payload)).not.toMatch(/token/i);

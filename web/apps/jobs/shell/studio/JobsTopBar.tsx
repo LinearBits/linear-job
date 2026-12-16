@@ -1,37 +1,23 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ChevronDown, Ellipsis, PanelsTopLeft } from 'lucide-react';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
-import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
-import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
-import { MenuItem, MenuLabel } from '@jobs/shell/hub/shared/JobsCondense';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
-import {
-  isNavActive,
-  resolveJobsRoute,
-  shortLabel,
-  workspaceHref,
-  type JobsNavPage,
-  type JobsWorkspace,
-} from '@jobs/shell/nav/jobsNav';
-import { JobsNavLink } from '@jobs/shell/nav/JobsNavLink';
-import {
-  useJobsSignedIn,
-  useJobsWorkspaces,
-  useNavBadges,
-  workspaceBadge,
-  type NavBadge,
-} from '@jobs/shell/nav/useJobsNav';
+import { resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';
+import { useJobsSignedIn, useJobsWorkspaces } from '@jobs/shell/nav/useJobsNav';
 import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
+import { JobsWorkspaceNav } from './JobsWorkspaceNav';
 import { JobsHeaderTools } from './JobsHeaderTools';
 import { useJobsStudio } from './JobsStudioContext';
 
 function HeaderTools({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
-  const narrow = useMediaQuery('(max-width: 559px)');
+  // Small tablets can show both the host rail and the full account controls.
+  // Leave room for the workspace menus even while that rail is expanding.
+  const narrow = useMediaQuery('(max-width: 919px)');
   const disclosure = useRef<HTMLDetailsElement>(null);
   const { pathname } = useLocation();
   const compact = narrow && signedIn;
@@ -80,214 +66,27 @@ function HeaderTools({ children, signedIn }: { children: ReactNode; signedIn: bo
 
 const DRAWER_TRIGGER = 'button[aria-controls="jobs-navigation"]';
 const NAVIGATION = `${DRAWER_TRIGGER}, #jobs-navigation, .jobs-topbar-nav`;
-// Where focus goes when the control holding it vanishes as the mode flips:
-// beside the rail to the open page's tab, otherwise to ≡ or the switcher.
+// If the drawer disappears beside the unified rail, return focus to the active control.
 const TOOLS_FOCUS = [
-  '.jobs-topbar-pages a[aria-current]',
-  '.jobs-topbar-pages a',
+  '.jobs-topbar-nav [aria-current]',
+  '.jobs-topbar-nav a',
   '.jobs-topbar-row button',
 ];
-const FULL_FOCUS = [DRAWER_TRIGGER, '.jobs-topbar-spaces a[aria-current]', '.jobs-topbar-spaces a'];
+const FULL_FOCUS = [DRAWER_TRIGGER, ...TOOLS_FOCUS];
 
-const NAV_KEYS = new Set(['ArrowRight', 'ArrowLeft', 'Home', 'End']);
-
-/** ←/→ walk a nav's visible links (wrapping), Home/End jump to the ends. */
-function walkNavLinks(event: KeyboardEvent<HTMLElement>) {
-  if (!NAV_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
-  const all = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('a[href]'));
-  const shown = all.filter((el) => el.getClientRects().length > 0);
-  const links = shown.length > 0 ? shown : all;
-  const index = links.indexOf(document.activeElement as HTMLElement);
-  if (index === -1) return;
-  event.preventDefault();
-  const step = event.key === 'ArrowRight' ? 1 : -1;
-  const next =
-    event.key === 'Home'
-      ? 0
-      : event.key === 'End'
-        ? links.length - 1
-        : (index + step + links.length) % links.length;
-  links[next]?.focus();
-}
-
-/** The workspaces, one button each; the open one wears its name, Hiring sits apart. */
-function WorkspaceSwitcher({
-  workspaces,
-  current,
-  badgeFor,
-  signedIn,
-}: {
-  workspaces: readonly JobsWorkspace[];
-  current: JobsWorkspace | null;
-  badgeFor: (page: JobsNavPage) => NavBadge | null;
-  signedIn: boolean;
-}) {
-  return (
-    <nav aria-label="Jobs" className="jobs-topbar-nav jobs-topbar-spaces" onKeyDown={walkNavLinks}>
-      {workspaces.map((workspace) => (
-        <JobsNavLink
-          key={workspace.id}
-          to={workspaceHref(workspace, signedIn)}
-          icon={workspace.icon}
-          label={workspace.label}
-          active={workspace.id === current?.id}
-          current="true"
-          badge={workspaceBadge(workspace, badgeFor)}
-          requiresAuth={workspace.pages.every((page) => page.requiresAuth)}
-          signedIn={signedIn}
-          hue={workspace.hue}
-          className={cn(
-            'jobs-topbar-btn jobs-topbar-space',
-            workspace.secondary && 'jobs-topbar-space--secondary',
-          )}
-        />
-      ))}
-    </nav>
-  );
-}
-
-/** A page with siblings or deeper destinations: its link, then their disclosure. */
-function SplitPage({
-  page,
-  signedIn,
-  badge,
-}: {
-  page: JobsNavPage;
-  signedIn: boolean;
-  badge: NavBadge | null;
-}) {
-  const { pathname } = useLocation();
-  const active = isNavActive(page, pathname);
-  const { leaf } = resolveJobsRoute(pathname);
-  const currentHref = leaf && ('to' in leaf ? leaf.to : leaf.path);
-  const destinations = [...(page.children ?? []), ...(page.subroutes ?? [])];
-  return (
-    <span className={cn('jobs-topbar-split', active && 'is-current')}>
-      <JobsNavLink
-        to={page.to}
-        icon={page.icon}
-        label={shortLabel(page)}
-        subtitle={page.subtitle}
-        active={active}
-        current={currentHref && currentHref !== page.to ? 'location' : 'page'}
-        badge={badge}
-        requiresAuth={page.requiresAuth}
-        signedIn={signedIn}
-        className="jobs-topbar-btn"
-      />
-      <FilterDropdown
-        label={`${page.label} pages`}
-        align="start"
-        width={260}
-        keepMounted
-        className="jobs-topbar-split__more"
-      >
-        {(close) => (
-          <div className="flex flex-col gap-px p-1.5">
-            <MenuLabel>{page.label}</MenuLabel>
-            {destinations.map((destination) => {
-              const href = 'to' in destination ? destination.to : destination.path;
-              return (
-                <MenuItem
-                  key={href}
-                  icon={destination.icon}
-                  label={destination.label}
-                  hint={'subtitle' in destination ? destination.subtitle : undefined}
-                  to={href}
-                  current={active && href === currentHref}
-                  close={close}
-                />
-              );
-            })}
-          </div>
-        )}
-      </FilterDropdown>
-    </span>
-  );
-}
-
-/**
- * The open workspace's pages as tabs — or, for a single-page workspace or a
- * utility page, just where you are.
- */
-function WorkspacePages({
-  workspace,
-  signedIn,
-  badgeFor,
-}: {
-  workspace: JobsWorkspace | null;
-  signedIn: boolean;
-  badgeFor: (page: JobsNavPage) => NavBadge | null;
-}) {
-  const { pathname } = useLocation();
-  const navRef = useRef<HTMLElement>(null);
-  useScrollRow(navRef, {
-    selector: '.jobs-topbar-split.is-current, [aria-current]',
-    key: pathname,
-  });
-  if (!workspace || workspace.pages.length < 2) {
-    const { page, icon: Icon } = resolveJobsRoute(pathname);
-    if (!page) return null;
-    return (
-      <span className="jobs-topbar-crumb" aria-hidden>
-        <Icon className="jobs-nav-icon" />
-        <span className="jobs-nav-label">{page.label}</span>
-      </span>
-    );
-  }
-  return (
-    <nav
-      ref={navRef}
-      aria-label={workspace.label}
-      className="jobs-topbar-nav jobs-topbar-pages"
-      onKeyDown={walkNavLinks}
-    >
-      {workspace.pages.map((page) =>
-        page.children?.length || page.subroutes?.length ? (
-          <SplitPage key={page.id} page={page} signedIn={signedIn} badge={badgeFor(page)} />
-        ) : (
-          <JobsNavLink
-            key={page.id}
-            to={page.to}
-            icon={page.icon}
-            label={shortLabel(page)}
-            subtitle={page.subtitle}
-            active={isNavActive(page, pathname)}
-            badge={badgeFor(page)}
-            requiresAuth={page.requiresAuth}
-            signedIn={signedIn}
-            className="jobs-topbar-btn"
-          />
-        ),
-      )}
-    </nav>
-  );
-}
-
-/**
- * The Jobs header, the only Jobs chrome above the page. It follows you: the
- * workspace switcher (Home · Discover · Pipeline · Apply Kit | Hiring), the
- * open workspace's pages, then the role search and the tools.
- *
- * It takes the centre of the app header or renders in place in an embed.
- * Beside the unified rail, which already lists the
- * workspaces, it drops the switcher and the ≡ drawer (tools mode). As the bar
- * narrows labels fold to icons; on a phone the switcher moves into the drawer.
- */
+/** The Jobs header shares the host's toolbar or stands above the page in an embed. */
 export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
   const { pathname } = useLocation();
   const { mobileNavOpen, setMobileNavOpen } = useJobsStudio();
   const workspaces = useJobsWorkspaces();
-  const badgeFor = useNavBadges();
   const accessDenied = useJobsAccessDenied();
   const signedIn = useJobsSignedIn();
   const toolsMode = useJobsRailToolsMode(placement, signedIn);
   useNavigationFocusHandoff(NAVIGATION, toolsMode ? TOOLS_FOCUS : FULL_FOCUS);
 
-  const { workspace: routeWorkspace, page, leaf, icon: PageIcon } = resolveJobsRoute(pathname);
-  const pageLabel = leaf?.label ?? page?.label ?? 'Jobs';
-  const current = workspaces.find((workspace) => workspace.id === routeWorkspace?.id) ?? null;
-
+  const route = resolveJobsRoute(pathname);
+  const { workspace, page, leaf, icon: PageIcon } = route;
+  const pageLabel = leaf?.label ?? (page ? shortLabel(page) : 'Jobs');
   // The ≡ drawer has no opener beside the rail; one left open at phone width shuts.
   useEffect(() => {
     if (toolsMode) setMobileNavOpen(false);
@@ -298,10 +97,11 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
       className={cn('jobs-topbar', placement === 'header' && 'jobs-topbar--header')}
       data-mode={toolsMode ? 'tools' : 'full'}
       data-member={signedIn || undefined}
+      data-workspace={workspace?.id}
     >
       <div className="jobs-topbar-row" {...(accessDenied ? {} : tourAnchor(TOUR_ANCHORS.jobsNav))}>
-        {toolsMode ? null : (
-          <>
+        <div className="jobs-topbar-main">
+          {toolsMode ? null : (
             <button
               type="button"
               onClick={(event) => {
@@ -309,6 +109,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
                 setMobileNavOpen(true);
               }}
               aria-label="Open Jobs navigation"
+              aria-description={pageLabel}
               aria-expanded={mobileNavOpen}
               aria-haspopup="dialog"
               aria-controls="jobs-navigation"
@@ -318,21 +119,21 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               <PanelsTopLeft className="jobs-nav-icon jobs-topbar-drawer-icon" aria-hidden />
               <PageIcon className="jobs-nav-icon jobs-topbar-page-icon" aria-hidden />
               <span className="jobs-nav-label">{pageLabel}</span>
+              <span className="jobs-topbar-drawer-group">
+                {workspace ? shortLabel(workspace) : 'Jobs'}
+              </span>
               <ChevronDown className="size-3.5 shrink-0" aria-hidden />
             </button>
-            <WorkspaceSwitcher
-              workspaces={workspaces}
-              current={current}
-              badgeFor={badgeFor}
-              signedIn={signedIn}
-            />
-            <span className="jobs-topbar-sep" aria-hidden />
-          </>
-        )}
+          )}
 
-        <WorkspacePages workspace={current} signedIn={signedIn} badgeFor={badgeFor} />
-
-        <span className="jobs-topbar-spacer" />
+          <JobsWorkspaceNav workspaces={workspaces} route={route} signedIn={signedIn} />
+          {!workspace && page ? (
+            <span className="jobs-topbar-crumb" aria-hidden>
+              <PageIcon className="jobs-nav-icon" />
+              <span className="jobs-nav-label">{page.label}</span>
+            </span>
+          ) : null}
+        </div>
 
         <HeaderTools signedIn={signedIn}>
           {signedIn && !accessDenied ? <RoleSwitcher className="jobs-topbar-role" quiet /> : null}

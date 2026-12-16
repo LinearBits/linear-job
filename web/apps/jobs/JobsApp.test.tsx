@@ -324,52 +324,50 @@ describe('Jobs routes', () => {
 });
 
 describe('Jobs navigation', () => {
-  it('puts the workspaces and the open one’s pages in the header, with no sidebar', async () => {
+  it('navigates across workspace menus in the shared header', async () => {
     renderAt('/market/salaries');
     await screen.findByTestId('page');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/jobs', '/jobs/market', '/jobs/pipeline', '/jobs/apply/ai', '/jobs/employer']);
-    expect(
-      within(nav)
-        .getByRole('link', { name: /^Discover/ })
-        .getAttribute('aria-current'),
-    ).toBe('true');
-    expect(within(nav).getByRole('link', { name: /^Home/ }).getAttribute('aria-current')).toBe(
-      null,
-    );
-    const pages = screen.getByRole('navigation', { name: 'Discover' });
+    const apply = within(nav).getByRole('button', { name: 'Apply' });
+    expect(apply.getAttribute('aria-expanded')).toBe('false');
+    const discover = within(nav).getByRole('button', { name: 'Discover · Salaries' });
+    expect(discover.getAttribute('aria-current')).toBe('true');
+    fireEvent.click(discover);
+    const pages = screen.getByRole('dialog', { name: 'Discover' });
     expect(within(pages).getByRole('link', { name: 'Salaries' }).getAttribute('aria-current')).toBe(
       'page',
     );
     expect(screen.queryByRole('complementary', { name: /navigation sidebar/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    fireEvent.click(within(pages).getByRole('link', { name: 'Trends' }));
+    expect((await screen.findByTestId('page')).textContent).toBe('pulse /jobs/market');
+    expect(within(nav).getByRole('button', { name: 'Discover · Trends' })).toBe(discover);
+    expect(screen.queryByRole('dialog', { name: 'Discover' })).toBeNull();
+    fireEvent.click(apply);
+    const menu = screen.getByRole('dialog', { name: 'Apply Kit' });
+    fireEvent.click(within(menu).getByRole('link', { name: 'AI Apply' }));
+    expect((await screen.findByTestId('page')).textContent).toBe('apply-ai /jobs/apply/ai');
+    expect(screen.queryByRole('dialog', { name: 'Apply Kit' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'AI Apply' })).toBe(apply);
   });
 
   it.each([
-    ['/', 'For you', 'Jobs'],
+    ['/', 'Home', 'Jobs'],
     ['/search?q=go', 'Find jobs', 'Find jobs · Jobs'],
     ['/companies', 'Companies', 'Companies · Jobs'],
   ])('shows %s as a Home view in the header', async (path, view, title) => {
     renderAt(path);
     await screen.findByTestId('page');
-    const views = screen.getByRole('navigation', { name: 'Home' });
+    const views = screen.getByRole('navigation', { name: 'Jobs' });
     expect(
       within(views)
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual(['/jobs', '/jobs/search', '/jobs/companies']);
+    ).toEqual(['/jobs', '/jobs/search', '/jobs/companies', '/jobs/employer']);
     expect(within(views).getByRole('link', { name: view }).getAttribute('aria-current')).toBe(
       'page',
     );
-    // The switcher's Home stays lit on every view.
-    const header = screen.getByRole('navigation', { name: 'Jobs' });
-    expect(within(header).getByRole('link', { name: /^Home/ }).getAttribute('aria-current')).toBe(
-      'true',
-    );
+    expect(views.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(document.title.startsWith(title)).toBe(true);
   });
 
@@ -377,19 +375,24 @@ describe('Jobs navigation', () => {
     renderAt('/pipeline');
     await screen.findByTestId('page');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    const pipeline = within(nav).getByRole('link', { name: /^Pipeline/ });
+    const pipeline = within(nav).getByRole('button', { name: /^Pipeline/ });
     expect(within(pipeline).getByRole('img', { name: '2 new in Pipeline' })).toBeTruthy();
-    const pages = screen.getByRole('navigation', { name: 'Pipeline' });
+    fireEvent.click(pipeline);
+    const pages = screen.getByRole('dialog', { name: 'Pipeline' });
     const tracker = within(pages).getByRole('link', { name: /^Applications/ });
     const inbox = within(pages).getByRole('link', { name: /^Inbox/ });
     expect(within(tracker).getByRole('img', { name: '7 active applications' })).toBeTruthy();
     expect(within(inbox).getByRole('img', { name: '2 unread in your inbox' })).toBeTruthy();
+    fireEvent.click(inbox);
+    expect((await screen.findByTestId('page')).textContent).toBe('inbox /jobs/pipeline/inbox');
+    expect(within(nav).getByRole('button', { name: /^Pipeline · Inbox/ })).toBe(pipeline);
+    expect(screen.queryByRole('dialog', { name: 'Pipeline' })).toBeNull();
   });
 
   it('opens the nav drawer and the Hiring switch from the employer workspace', async () => {
     renderAt('/employer');
     await screen.findByTestId('page');
-    expect(screen.getByRole('link', { name: 'Hiring' }).getAttribute('aria-current')).toBe('true');
+    expect(screen.getByRole('link', { name: 'Hiring' }).getAttribute('aria-current')).toBe('page');
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
     fireEvent.click(within(pages).getByRole('button', { name: /^Pipeline/ }));

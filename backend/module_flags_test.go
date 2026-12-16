@@ -62,6 +62,7 @@ func TestEveryJobsModuleFlagOwnsRegisteredRoutes(t *testing.T) {
 
 func TestModuleFlagForMatchesWholeSegments(t *testing.T) {
 	cases := map[string][]jobcontract.FeatureFlagKey{
+		"POST /api/jobs/resumes/{id}/matches":                        {jobcontract.FlagJobsResumes},
 		"POST /api/resumes/{id}/skill-prep":                          {jobcontract.FlagJobsResumes},
 		"GET /api/public/resumes/{slug}":                             {jobcontract.FlagJobsResumes},
 		"POST /api/jobs/ai-apply/runs":                               {jobcontract.FlagJobsAiApply},

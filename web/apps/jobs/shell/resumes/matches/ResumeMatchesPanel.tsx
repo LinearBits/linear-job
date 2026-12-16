@@ -9,16 +9,15 @@ import {
   Target,
   Wand2,
 } from 'lucide-react';
-import { Notice, Skeleton } from '@linearbits/design/components';
+import { Skeleton } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { MlBadge } from '@linearbits/design/components/MlBadge';
 import { track } from '@/lib/analytics/track';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { searchJobPath } from '@jobs/jobsPaths';
 import { createApplication, type ResumeJobMatchRow } from '@jobs/shell/jobs/data/jobsApi';
+import { STRONG_FIT_SCORE } from '@jobs/shell/jobs/data/fitThresholds';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { SkillHoverProvider, SkillHoverZone } from '@jobs/shell/jobs/detail';
-import { explainMatchScore } from '@jobs/shell/hub/job-search/matchExplain';
 import {
   CompanyAvatar,
   MatchChip,
@@ -28,19 +27,13 @@ import {
 } from '@jobs/shell/hub/shared/hubUi';
 import { customizeResume } from '../data/resumesApi';
 import { notifyResumeVariantSaved } from '../data/resumeVariantSaved';
-import { MATCHES_LIMIT, useResumeMatches } from './useResumeMatches';
-
-/** A match at or above this reads as "strong" in the summary. */
-const STRONG_MATCH = 65;
+import type { StudioMatches } from './useResumeMatches';
 
 /** The 0–100 fit every surface on this panel shows, so the ring, meter and stats agree. */
 function fitOf(score: number | null | undefined): number {
   const n = Number(score);
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
 }
-const ML_TITLE =
-  'Fit estimated by a LinearBits model from skill overlap and posting similarity — an estimate, not a verdict';
-
 type RowState = { busy: 'save' | 'tailor' | null; saved: boolean; note: string; error: boolean };
 const IDLE: RowState = { busy: null, saved: false, note: '', error: false };
 
@@ -60,7 +53,7 @@ function MatchCard({
   const matched = match.matchedSkills ?? [];
   const missing = match.missingSkills ?? [];
   const [state, setState] = useState<RowState>(IDLE);
-  const why = explainMatchScore(match).lines[0];
+  const why = match.summary;
 
   const save = async () => {
     setState((s) => ({ ...s, busy: 'save', note: '', error: false }));
@@ -122,7 +115,6 @@ function MatchCard({
               .join(' · ')}
           </p>
         </div>
-        {/* The verdict rides on the ring's colour and name; ML is said once, in the summary. */}
         <span className="shrink-0" title={matchBand(fit).verdict}>
           <MatchRing score={fit} size={34} />
         </span>
@@ -205,7 +197,7 @@ function MatchCard({
 function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: string }) {
   const fits = rows.map((r) => fitOf(r.match.score));
   const average = Math.round(fits.reduce((sum, fit) => sum + fit, 0) / Math.max(1, fits.length));
-  const strong = fits.filter((fit) => fit >= STRONG_MATCH).length;
+  const strong = fits.filter((fit) => fit >= STRONG_FIT_SCORE).length;
   const best = rows.reduce<ResumeJobMatchRow | null>(
     (top, r) => (top === null || fitOf(r.match.score) > fitOf(top.match.score) ? r : top),
     null,
@@ -223,15 +215,15 @@ function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: strin
       <div className="resume-matches-summary__hero">
         <MatchRing score={average} size={56} />
         <div className="min-w-0">
-          <p className="resume-matches-summary__label">
-            Average fit <MlBadge title={ML_TITLE} />
+          <p className="resume-matches-summary__label">Average fit</p>
+          <p className="resume-matches-summary__hint">
+            Your LLM reviewed {rows.length} recent {rows.length === 1 ? 'opening' : 'openings'}
           </p>
-          <p className="resume-matches-summary__hint">Across the top {rows.length} open roles</p>
         </div>
       </div>
       <dl className="resume-matches-summary__stats">
         <div>
-          <dt>Strong {STRONG_MATCH}%+</dt>
+          <dt>Strong {STRONG_FIT_SCORE}%+</dt>
           <dd>
             {strong} of {rows.length}
           </dd>
@@ -253,7 +245,7 @@ function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: strin
         <div className="resume-matches-summary__gaps">
           <p className="resume-matches-summary__eyebrow">
             <Target className="h-3.5 w-3.5" aria-hidden />
-            Skills these roles ask for that the résumé lacks
+            Skills to check
           </p>
           <ul className="flex flex-wrap gap-x-2.5 gap-y-1.5">
             {gaps.map(([skill, count]) => (
@@ -271,26 +263,19 @@ function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: strin
   );
 }
 
-/**
- * The editor's Matches panel: the open tech roles that fit the open résumé
- * best, ranked across the whole catalog, each a game card with a one-click
- * tailored version and save (`?panel=matches` opens the editor on it).
- */
-export function ResumeMatchesPanel({
-  resumeId,
-  title,
-  isAnonymous,
-  canWrite,
-  onOpenTailored,
-}: {
+interface Props {
   resumeId: string;
   title: string;
-  /** Guests (and on-device drafts) see the sign-in pitch instead of a lookup. */
   isAnonymous: boolean;
   canWrite: boolean;
+  matches: StudioMatches;
+  onConnectAi: () => void;
+  onSave: () => Promise<boolean>;
   onOpenTailored: (id: string) => void;
-}) {
-  if (isAnonymous) {
+}
+
+export function ResumeMatchesPanel(props: Props) {
+  if (props.isAnonymous) {
     return (
       <div className="resume-panel">
         <ProductAuthGate
@@ -298,7 +283,7 @@ export function ResumeMatchesPanel({
           icon={<Target className="h-6 w-6" strokeWidth={1.5} />}
           eyebrow="Matches"
           title="Sign in to see the roles your résumé fits"
-          lede="Your drafts stay on this device. Sign in to rank every open tech role by how well your résumé fits it."
+          lede="Your drafts stay on this device. Sign in to rank recent openings with your LLM."
           headingLevel="h2"
         />
       </div>
@@ -306,13 +291,7 @@ export function ResumeMatchesPanel({
   }
   return (
     <div className="resume-panel resume-matches-panel">
-      <MatchesBody
-        key={resumeId}
-        resumeId={resumeId}
-        title={title}
-        canWrite={canWrite}
-        onOpenTailored={onOpenTailored}
-      />
+      <MatchesBody key={props.resumeId} {...props} />
     </div>
   );
 }
@@ -320,62 +299,86 @@ export function ResumeMatchesPanel({
 function MatchesBody({
   resumeId,
   title,
+  matches,
   canWrite,
   onOpenTailored,
-}: {
-  resumeId: string;
-  title: string;
-  canWrite: boolean;
-  onOpenTailored: (id: string) => void;
-}) {
-  const { phase, rows, retry } = useResumeMatches(resumeId);
-
-  // Viewing matches never changes the default résumé Search, Home and AI Apply
-  // rank against: only "Make default" in the library does.
-  if (phase === 'loading' || phase === 'scoring') {
+  onSave,
+  onConnectAi,
+}: Props) {
+  const { phase, rows, rank, message } = matches;
+  if (phase === 'loading') {
     return (
       <div className="flex flex-col gap-2" role="status">
-        <p className="text-[length:var(--fs-xs)] text-ink3">
-          {phase === 'scoring'
-            ? 'Scoring this résumé against every open tech role — results appear as soon as it finishes.'
-            : 'Loading matches…'}
-        </p>
+        <p className="text-[length:var(--fs-xs)] text-ink3">Ranking recent jobs with your LLM…</p>
         {[0, 1, 2].map((i) => (
           <Skeleton key={i} className="h-28 w-full" />
         ))}
       </div>
     );
   }
-  if (phase === 'unavailable' || phase === 'slow') {
+  if (phase === 'dirty') {
     return (
-      <Notice
-        title={phase === 'slow' ? 'Still scoring this résumé' : 'Matching is unavailable right now'}
-        description={
-          phase === 'slow'
-            ? 'Scoring is taking longer than usual. Check again in a moment.'
-            : 'We couldn’t reach the match service. Your résumé is safe — try again.'
-        }
+      <JobsEmptyState
+        compact
+        art="target"
+        title="Save your edits first"
+        hint="Ranking uses the saved version of this résumé."
         actions={
-          <button type="button" onClick={retry} className="jobs-btn-soft">
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-            Check again
+          <button type="button" onClick={() => void onSave()} className="jobs-btn-hue">
+            Save changes
           </button>
         }
       />
     );
   }
-  if (rows.length === 0) {
+  if (phase === 'idle') {
     return (
       <JobsEmptyState
+        compact
         art="target"
-        title="No matching roles yet"
-        hint="New tech roles land daily. A fuller skills section raises every score — save your edits, then check again."
+        title="Which roles fit?"
+        hint="Your LLM compares skills and experience from this saved résumé with up to 12 recent openings. You’ll get a score, a reason and skills to check."
         actions={
-          <button type="button" onClick={retry} className="jobs-btn-soft">
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-            Check again
+          <button type="button" onClick={rank} className="jobs-btn-hue">
+            <Target className="h-3.5 w-3.5" aria-hidden /> Rank jobs with LLM
           </button>
         }
+      />
+    );
+  }
+  const retry = (
+    <button type="button" onClick={rank} className="jobs-btn-soft">
+      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+      {phase === 'ready' ? 'Check for new jobs' : 'Try again'}
+    </button>
+  );
+  if (phase === 'connect') {
+    return (
+      <JobsEmptyState
+        compact
+        art="target"
+        title="Connect your AI provider"
+        hint="Choose a provider for your résumé, then try ranking again."
+        actions={
+          <>
+            <button type="button" onClick={onConnectAi} className="jobs-btn-hue">
+              Connect provider
+            </button>
+            {retry}
+          </>
+        }
+      />
+    );
+  }
+  if (phase === 'error' || !rows.length) {
+    return (
+      <JobsEmptyState
+        compact
+        art="target"
+        role={phase === 'error' ? 'alert' : 'status'}
+        title={phase === 'error' ? 'Ranking unavailable' : 'No recent openings'}
+        hint={message ?? 'Check back when more jobs are available.'}
+        actions={retry}
       />
     );
   }
@@ -386,7 +389,7 @@ function MatchesBody({
         <div>
           <h3 className="resume-matches-summary__eyebrow">
             <Briefcase className="h-3.5 w-3.5" aria-hidden />
-            Best-fit roles · top {Math.min(rows.length, MATCHES_LIMIT)}
+            Ranked by fit
           </h3>
           <ol className="resume-match-list">
             {rows.map((row) => (
@@ -400,6 +403,7 @@ function MatchesBody({
             ))}
           </ol>
         </div>
+        {retry}
       </SkillHoverZone>
     </SkillHoverProvider>
   );

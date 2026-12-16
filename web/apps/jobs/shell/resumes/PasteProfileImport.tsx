@@ -36,6 +36,7 @@ export function PasteProfileImport({
   ensureSignedIn,
   useLocal = false,
   disabled = false,
+  onBusyChange,
 }: {
   onImported: (resume: Resume) => void;
   onOpenSettings: () => void;
@@ -43,6 +44,7 @@ export function PasteProfileImport({
   ensureSignedIn?: () => Promise<string | null>;
   useLocal?: boolean;
   disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const headingId = useId();
   const hintId = useId();
@@ -62,6 +64,7 @@ export function PasteProfileImport({
     const t = text.trim();
     if (t.length < MIN_LEN || busy || disabled) return;
     setBusy(true);
+    onBusyChange?.(true);
     setError('');
     try {
       const file = new File([t], 'linkedin-profile.txt', { type: 'text/plain' });
@@ -85,6 +88,7 @@ export function PasteProfileImport({
       setError('Could not import this profile — please try again.');
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -95,12 +99,7 @@ export function PasteProfileImport({
         Paste profile text
       </h2>
       <p id={hintId} className="paste-import__hint">
-        Copy your LinkedIn headline, About, and Experience — or any résumé text — and paste it
-        below. You can review every field afterwards.
-      </p>
-      <p className="paste-import__hint">
-        Faster with LinkedIn: open your profile, choose More › Save to PDF, then upload that file
-        instead.
+        Paste your résumé or LinkedIn profile. You can edit the imported sections before applying.
       </p>
       <label className="sr-only" htmlFor={`${headingId}-text`}>
         Profile text to import

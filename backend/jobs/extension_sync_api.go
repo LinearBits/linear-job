@@ -99,6 +99,9 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
 		return false
 	}
+	// A first-time user may have neither a vault row nor a provisioned inbox.
+	// The authenticated connection still identifies the owner of local drafts.
+	provisioned.ProfileID = profileID
 	resp["profile"] = h.extensionVaultProfile(ctx, profileID, applicantProfileForApplication(provisioned))
 	resp["answers"], resp["applyInboxAddress"] = answers, provisioned.ApplyInboxAddress
 	return true

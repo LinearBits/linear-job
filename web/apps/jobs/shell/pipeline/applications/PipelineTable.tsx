@@ -12,6 +12,7 @@ import {
   StickyNote,
 } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
+import { StageDot } from './StageDot';
 import { cn } from '@/lib/utils/cn';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -384,7 +385,7 @@ export function PipelineTable({
                   </td>
                   <td className={CELL}>
                     <div className="inline-flex items-center gap-1.5">
-                      <span className="jobs-dot" aria-hidden />
+                      <StageDot stage={stage.id} />
                       {canMove ? (
                         // The native select sits invisibly over its label: phones force
                         // form controls to 16px, which made the stage column the widest.

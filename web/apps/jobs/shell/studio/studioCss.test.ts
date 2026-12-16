@@ -71,7 +71,7 @@ describe('studio phone overrides', () => {
 
   it('moves the switcher into the drawer on phones and keeps compact icon buttons', () => {
     expect(css).toMatch(
-      /@container jobs-topbar \(max-width: 639px\) \{\s*\.jobs-app \.jobs-topbar\[data-mode='full'\] \.jobs-topbar-btn--drawer \{\s*display: inline-flex;/,
+      /@container jobs-nav \(max-width: 30rem\) \{\s*\.jobs-app \.jobs-topbar\[data-mode='full'\] \.jobs-topbar-btn--drawer \{\s*display: inline-flex;/,
     );
     expect(css).not.toMatch(/\.jobs-footer|\.jobs-dock|\.jobs-tree-trail|\.jobs-topbar-cluster/);
     const iconButton = '.jobs-app .jobs-topbar-btn--icon';
@@ -79,31 +79,30 @@ describe('studio phone overrides', () => {
     expect(sizeOf(iconButton, 'width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
   });
 
-  it('keeps the current page icon visible when it replaces the drawer icon', () => {
-    const icon = '.jobs-topbar-page-icon';
-    expect(sizeOf(`.jobs-app ${icon}`, 'display', /max-width: 479px/)).toBe('block');
+  it('keeps the current page and a chevron on the phone drawer trigger', () => {
+    const phone = /jobs-nav .*max-width: 20rem/;
+    expect(sizeOf('.jobs-app .jobs-topbar-page-icon', 'display', phone)).toBe('block');
+    expect(sizeOf('.jobs-app .jobs-topbar-btn--drawer .jobs-nav-label', 'display', phone)).toBe(
+      'block',
+    );
+    expect(sizeOf('.jobs-app .jobs-topbar-drawer-icon', 'display', phone)).toBe('none');
     expect(
-      all.filter(
-        (rule) =>
-          narrow(rule) && rule.selector.endsWith(icon) && rule.props.get('display') === 'none',
-      ),
-    ).toEqual([]);
+      sizeOf(".jobs-app .jobs-topbar[data-mode='full'] .jobs-topbar-nav", 'display', phone),
+    ).toBe('none');
   });
 
-  it('keeps the tab row scrollable and every page disclosure available on phones', () => {
-    const row = '.jobs-app .jobs-topbar-pages';
-    const phone = /max-width: 639px/;
-    expect(sizeOf(row, 'overflow-x', /^$/)).toBe('auto');
-    expect(sizeOf(row, 'min-width', /^$/)).toBe('0');
-    expect(sizeOf(row, 'overflow-x', phone)).toBeUndefined();
-    expect(sizeOf(row, 'min-width', phone)).toBeUndefined();
-    const hidden = all
-      .filter((rule) => phone.test(rule.at) && rule.props.get('display') === 'none')
-      .map((rule) => rule.selector);
-    expect(hidden.join('\n')).not.toContain('.jobs-topbar-split__more');
-
-    const disclosure = '.jobs-app .jobs-topbar-split .jobs-topbar-split__more > .jobs-filter-pill';
-    expect(sizeOf(disclosure, 'width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
-    expect(sizeOf(disclosure, 'height', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
+  it('measures the slot after tools, keeps the menus together and respects touch and reduced motion', () => {
+    const main = '.jobs-app .jobs-topbar-main';
+    expect(sizeOf(main, 'container', /^$/)).toBe('jobs-nav / inline-size');
+    expect(sizeOf(main, 'min-width', /^$/)).toBe('0');
+    const trigger = '.jobs-app .jobs-workspace .jobs-filter-pill';
+    expect(sizeOf(trigger, 'min-height', /pointer: coarse/)).toBe(
+      'var(--studio-target-h, 2.75rem)',
+    );
+    expect(sizeOf(trigger, 'min-width', /pointer: coarse/)).toBe('var(--studio-target-h, 2.75rem)');
+    expect(sizeOf(trigger, 'transition', /reduced-motion: reduce/)).toBe('none');
+    expect(sizeOf('.jobs-app .jobs-workspace-link', 'transition', /reduced-motion: reduce/)).toBe(
+      'none',
+    );
   });
 });

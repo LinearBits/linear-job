@@ -35,6 +35,27 @@ function renderCard(s: ResumeSummary, insight?: ResumeCardInsight) {
 }
 
 describe('ResumeCard parse signals', () => {
+  it('omits the actions menu for a read-only default without an original file', () => {
+    render(
+      <ResumeCard
+        summary={summary({ title: '', originalFilename: 'seed.txt' })}
+        insight={undefined}
+        onOpen={vi.fn()}
+        onTailor={vi.fn()}
+        onDownloadSource={vi.fn()}
+        onDelete={vi.fn()}
+        onMakeDefault={vi.fn()}
+        canWrite={false}
+        canDownloadSource
+        isDefault
+        foldActions
+        opening={null}
+      />,
+    );
+    expect(screen.getByRole('article', { name: 'Untitled résumé' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
+  });
+
   it('flags a new reading of the file that waits for review', () => {
     const { unmount } = renderCard(summary({ hasParseProposal: true }));
     expect(screen.getByText('Review reading')).toBeTruthy();
@@ -118,17 +139,17 @@ describe('ResumeCard status for assistive tech', () => {
     expect(text.textContent).toBe('Status: Needs review. 50% of the file parsed. Public');
   });
 
-  it('states the score threshold instead of calling low scores a fit', () => {
+  it('shows the tailored count without a background match score', () => {
     renderCard(summary({ parseStatus: 'needs_review' }), {
       version: '2026-11-01T00:00:00Z',
       mapping: null,
       strength: null,
       role: '',
-      matchCount: 176,
-      variantCount: 0,
+      variantCount: 2,
     });
-    expect(screen.getByText('Jobs scoring 40%+')).toBeTruthy();
-    expect(screen.getByText('176')).toBeTruthy();
+    expect(screen.getByText('Tailored')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.queryByText(/jobs scoring/i)).toBeNull();
   });
 });
 

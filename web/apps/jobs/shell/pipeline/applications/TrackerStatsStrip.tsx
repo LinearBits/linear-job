@@ -1,10 +1,10 @@
 import { useMemo } from 'react';
 import { BellRing, TrendingUp } from 'lucide-react';
 import { ProgressRingSvg, SegmentedBarSvg } from '@linearbits/design/ui/feedback';
-import { TONE_BAR, type UiTone } from '@linearbits/design/ui/tone';
+import { StageDot, STAGE_TONES } from './StageDot';
 import type { Application, ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { PIPELINE_STAGES, type PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta';
+import { PIPELINE_STAGES } from '@jobs/shell/hub/applications/pipelineMeta';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { usePipelineIntel } from './ApplicationWorkspaceFeatures';
 import { stageCounts } from './PipelineBoard';
@@ -12,14 +12,6 @@ import { isStaleApplication } from './trackerSignals';
 import { formatDays, formatRate, trackerStats } from './trackerStats';
 import { ResumePerformanceCard } from './ResumePerformanceCard';
 import type { ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
-
-const STAGE_TONES = {
-  saved: 'muted',
-  applied: 'accent',
-  interviewing: 'warn',
-  offer: 'good',
-  closed: 'bad',
-} satisfies Record<PipelineStageId, UiTone>;
 
 function Stat({
   label,
@@ -144,11 +136,7 @@ export function TrackerInsights({
               <p className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[length:var(--fs-xs)] text-ink3">
                 {PIPELINE_STAGES.map((stage) => (
                   <span key={stage.id} className="inline-flex items-center gap-1">
-                    <span
-                      aria-hidden
-                      className="jobs-dot"
-                      style={{ backgroundColor: TONE_BAR[STAGE_TONES[stage.id]] }}
-                    />
+                    <StageDot stage={stage.id} />
                     {stage.label}
                     <span className="font-medium tabular-nums text-ink">
                       {stages[stage.id].total}

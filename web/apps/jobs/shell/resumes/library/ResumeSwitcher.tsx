@@ -51,7 +51,7 @@ export interface ResumeSwitcherProps {
 
 /**
  * The résumé library, folded into the command row: a popover of cards
- * (strength, matches, tailored copies, every per-résumé action) with the ways
+ * (strength, tailored copies, every per-résumé action) with the ways
  * to add one more at the foot. It replaced the Library tab.
  */
 export function ResumeSwitcher(props: ResumeSwitcherProps) {
@@ -84,6 +84,9 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
             ) : (
               <Library className="h-3.5 w-3.5" aria-hidden />
             )}
+            <span aria-hidden className="hidden lg:inline">
+              Library
+            </span>
             <span className="resume-switcher-trigger__count" aria-hidden>
               {resumes.length}
             </span>

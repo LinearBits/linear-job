@@ -151,10 +151,33 @@
   line-height: 1;
 }
 
+/* A single frame for measured rows. Keep overflow visible for focus and menus.
+   Virtual rows mount in windows, so only the logical endpoints get corners. */
+.jobs-app .jobs-results-list {
+  border-radius: var(--jobs-radius-card);
+  outline: 1px solid var(--border);
+  background: var(--surface);
+}
+.jobs-app .jobs-results-list .jobs-job-row {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  padding-block: 0.8125rem;
+}
+.jobs-app .jobs-results-list [data-index='0'] > .jobs-job-row {
+  border-start-start-radius: var(--jobs-radius-card);
+  border-start-end-radius: var(--jobs-radius-card);
+}
+.jobs-app .jobs-results-list [data-last] > .jobs-job-row {
+  border-bottom: 0;
+  border-end-start-radius: var(--jobs-radius-card);
+  border-end-end-radius: var(--jobs-radius-card);
+}
+
 /* Big result cards. */
 .jobs-app .jobs-job-card {
   isolation: isolate;
-  border-radius: calc(var(--radius) + 0.375rem);
+  border-radius: var(--jobs-radius-card);
   scroll-margin-top: calc(var(--jobs-deck-h, 0px) + 0.75rem);
 }
 .jobs-app .jobs-job-card__pay {

@@ -53,7 +53,7 @@ const DOCK_PANELS: Record<
   review: { label: 'Improve', hint: 'Score, AI polish, fixes and insights', icon: Wand2 },
   meaning: { label: 'Insights', hint: 'Seniority, implicit skills and subtext', icon: Brain },
   tailor: { label: 'Tailor', hint: 'Aim it at a job: match, keywords, variants', icon: Sparkles },
-  matches: { label: 'Matches', hint: 'Live jobs this résumé fits best', icon: Target },
+  matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: Target },
   prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCap },
   design: { label: 'Design', hint: 'Template, page fit, colour and type', icon: Palette },
   source: { label: 'File', hint: 'How we read your upload', icon: FileScan },

@@ -4,7 +4,13 @@ import { ChevronDown, Keyboard, Pin, Search, X, type LucideIcon } from 'lucide-r
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
-import { isNavActive, JOBS_UTILITY_PAGES, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
+import {
+  isNavActive,
+  JOBS_UTILITY_PAGES,
+  resolveJobsRoute,
+  shortLabel,
+  workspaceSections,
+} from '@jobs/shell/nav/jobsNav';
 import { JobsNavLink, NavCount } from '@jobs/shell/nav/JobsNavLink';
 import {
   useJobsSignedIn,
@@ -164,8 +170,7 @@ export function JobsNavDrawer() {
       aria-label="Jobs navigation"
       onClose={close}
       onKeyDown={(event) => {
-        const searchKey =
-          (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
+        const searchKey = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k';
         if (!globalSearchEnabled || event.defaultPrevented || !searchKey) return;
         event.preventDefault();
         const opener = openerRef.current;
@@ -203,7 +208,12 @@ export function JobsNavDrawer() {
             <ul className="jobs-tree">
               {workspaces.map((workspace) => {
                 const [only] = workspace.pages;
-                if (workspace.pages.length === 1 && only && !only.children?.length && !only.subroutes?.length) {
+                if (
+                  workspace.pages.length === 1 &&
+                  only &&
+                  !only.children?.length &&
+                  !only.subroutes?.length
+                ) {
                   return (
                     <li key={workspace.id} data-hue={workspace.hue}>
                       <JobsNavLink
@@ -223,33 +233,29 @@ export function JobsNavDrawer() {
                 return (
                   <Branch
                     key={workspace.id}
-                    label={workspace.label}
+                    label={shortLabel(workspace)}
                     icon={workspace.icon}
                     hue={workspace.hue}
                     defaultOpen={workspace.id === (current.workspace?.id ?? 'home')}
                     aside={badge ? <NavCount badge={badge} /> : null}
                   >
-                    {workspace.pages.flatMap((page) => {
-                      const entries = [...(page.children ?? [page]), ...(page.subroutes ?? [])];
-                      return entries.map((entry) => {
-                        const href = 'to' in entry ? entry.to : entry.path;
-                        return (
-                          <li key={href}>
-                            <JobsNavLink
-                              to={href}
-                              icon={entry.icon}
-                              label={entry.label}
-                              active={(current.leaf ?? current.page) === entry}
-                              badge={entry === page ? badgeFor(page) : null}
-                              requiresAuth={page.requiresAuth}
-                              signedIn={signedIn}
-                              className="jobs-tree-leaf"
-                              onNavigate={close}
-                            />
-                          </li>
-                        );
-                      });
-                    })}
+                    {workspaceSections(workspace).flatMap((section) =>
+                      section.links.map(({ entry, page, to }) => (
+                        <li key={to}>
+                          <JobsNavLink
+                            to={to}
+                            icon={entry.icon}
+                            label={entry.label}
+                            active={(current.leaf ?? current.page) === entry}
+                            badge={entry === page ? badgeFor(page) : null}
+                            requiresAuth={page.requiresAuth}
+                            signedIn={signedIn}
+                            className="jobs-tree-leaf"
+                            onNavigate={close}
+                          />
+                        </li>
+                      )),
+                    )}
                   </Branch>
                 );
               })}

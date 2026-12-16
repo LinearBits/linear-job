@@ -9,6 +9,7 @@ func TestMemberOnlyRefusal_CoversPrivateResumesApplyERPLinkAndNotes(t *testing.T
 		"POST /api/resumes/{id}/export-to-storage",
 		"GET /api/resumes/{id}/variants/{variantID}/export",
 		"POST /api/resumes/{id}/variants/{variantID}/export-to-storage",
+		"POST /api/jobs/resumes/{id}/matches",
 		"POST /api/jobs/{id}/apply",
 		"POST /api/jobs/jobs/{id}/apply",
 		"PUT /api/jobs/employer/{orgId}/erp-link",

@@ -20,6 +20,18 @@
   outline: none;
 }
 
+/* On phones there is no adjacent preview to disambiguate similar titles. */
+@media (max-width: 639px) {
+  .jobs-app .jobs-job-row .jobs-result-title {
+    display: -webkit-box;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
 /* Wide rows: pay and the key facts in one aligned column beside the title. */
 .jobs-app .jobs-job-row__facts {
   width: 16rem;

@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useEffect, useRef } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useRef } from 'react';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import { cn } from '@/lib/utils/cn';
 import './resume-workspace.css';
@@ -56,7 +56,7 @@ export function ResumeDialog({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const target = initialFocusRef?.current ?? listFocusables(dialogRef.current!)[0];

@@ -1,65 +1,83 @@
-import { useCallback, useEffect, useState } from 'react';
-import { listResumeMatches, type ResumeJobMatchRow } from '@jobs/shell/jobs/data/jobsApi';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { platformFetchResult } from '@jobs/platform/api/platformClient';
+import { isLocalId } from '@jobs/lib/persistence/localId';
+import type { ResumeJobMatchRow, ResumeMatchesPage } from '@jobs/shell/jobs/data/jobsApi';
 
-export const MATCHES_LIMIT = 20;
-const POLL_MS = 1500;
-const POLL_MAX_MS = 20_000;
-
-/**
- * - `scoring`: the board is still scoring this résumé (polled).
- * - `slow`: scoring outlasted the poll window; the user can check again.
- * - `unavailable`: the match service did not answer.
- */
-export type ResumeMatchesPhase = 'loading' | 'scoring' | 'slow' | 'ready' | 'unavailable';
-
-/**
- * Catalog-wide matches for one saved résumé: polls while board scoring is
- * pending, then stops. Changing résumé or calling `retry` starts a fresh window.
- */
-export function useResumeMatches(resumeId: string | null): {
-  phase: ResumeMatchesPhase;
+type Ranking = {
+  phase: 'idle' | 'dirty' | 'loading' | 'ready' | 'connect' | 'error';
   rows: ResumeJobMatchRow[];
-  retry: () => void;
-} {
-  const [phase, setPhase] = useState<ResumeMatchesPhase>('loading');
-  const [rows, setRows] = useState<ResumeJobMatchRow[]>([]);
-  const [nonce, setNonce] = useState(0);
+  message?: string;
+};
+export type StudioMatches = Ranking & { rank: () => void };
 
+const empty: Ranking = { phase: 'idle', rows: [] };
+const failed: Ranking = {
+  phase: 'error',
+  rows: [],
+  message: 'Couldn’t rank jobs. Please try again.',
+};
+
+/** One explicit request shared by the editor button and dock. Switching
+ * panels keeps the results. Changing the saved version invalidates them. */
+export function useResumeMatches(
+  id: string | null,
+  version: string,
+  dirty: boolean,
+): StudioMatches {
+  const key = id && !isLocalId(id) && !dirty ? `${id}:${version}` : null;
+  const [result, setResult] = useState<{ key: string; ranking: Ranking } | null>(null);
+  const active = useRef<AbortController | null>(null);
   useEffect(() => {
-    if (!resumeId) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const startedAt = Date.now();
-    setPhase('loading');
-    setRows([]);
-
-    const poll = async () => {
-      const page = await listResumeMatches(resumeId, { limit: MATCHES_LIMIT }).catch(() => null);
-      if (!alive) return;
-      if (!page) {
-        setPhase('unavailable');
-        return;
-      }
-      if (page.scoring === 'pending') {
-        if (Date.now() - startedAt >= POLL_MAX_MS) {
-          setPhase('slow');
-          return;
-        }
-        setPhase('scoring');
-        timer = setTimeout(() => void poll(), POLL_MS);
-        return;
-      }
-      setRows(page.matches ?? []);
-      setPhase('ready');
-    };
-
-    void poll();
+    setResult(null);
     return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
+      active.current?.abort();
+      active.current = null;
     };
-  }, [resumeId, nonce]);
+  }, [key]);
 
-  const retry = useCallback(() => setNonce((n) => n + 1), []);
-  return { phase, rows, retry };
+  const rank = useCallback(async () => {
+    if (!key || !id || active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const apply = (ranking: Ranking) => {
+      if (active.current === controller) setResult({ key, ranking });
+    };
+    apply({ phase: 'loading', rows: [] });
+    try {
+      const res = await platformFetchResult<ResumeMatchesPage>(
+        `/api/jobs/resumes/${encodeURIComponent(id)}/matches`,
+        { method: 'POST', signal: controller.signal, timeoutMs: 45_000 },
+      );
+      if (!res.ok) {
+        if (res.status === 412) apply({ phase: 'connect', rows: [] });
+        else if (res.status === 422)
+          apply({ ...failed, message: 'Add skills or experience to your résumé first.' });
+        else if (res.status === 403)
+          apply({ ...failed, message: 'This account doesn’t have access to résumé AI.' });
+        else apply(failed);
+        return;
+      }
+      const page = res.data;
+      if (
+        page?.resumeId !== id ||
+        page.scoring !== 'ready' ||
+        !Array.isArray(page.matches) ||
+        !page.matches.every(
+          ({ job, match }) =>
+            job?.id && match?.scorerVersion === 'llm-v1' && Number.isFinite(match.score),
+        )
+      ) {
+        apply(failed);
+        return;
+      }
+      apply({ phase: 'ready', rows: page.matches });
+    } catch {
+      apply(failed);
+    } finally {
+      if (active.current === controller) active.current = null;
+    }
+  }, [key, id]);
+
+  const ranking = result?.key === key ? result.ranking : empty;
+  return { ...ranking, phase: dirty ? 'dirty' : ranking.phase, rank };
 }

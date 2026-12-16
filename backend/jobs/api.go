@@ -190,6 +190,7 @@ type Handler struct {
 	trendsCache          *ttlCache[GlobalTrendsDTO]
 	benchmarkCache       *ttlCache[CompBenchmarkDTO]
 	statsCache           *ttlCache[Stats]
+	studioMatches        *ttlCache[[]studioFit]
 	atsHealthCache       *ttlCache[[]ATSProviderHealth]
 	auditor              AdminAuditor
 	connectorAudience    func(context.Context, *jobcontract.Profile) bool
@@ -233,6 +234,7 @@ func NewHandler(repo Store, auth jobcontract.Authenticator, resumes ResumeSource
 		trendsCache:         newTTLCache[GlobalTrendsDTO](10*time.Minute, 64),
 		benchmarkCache:      newTTLCache[CompBenchmarkDTO](10*time.Minute, 512),
 		statsCache:          newTTLCache[Stats](time.Minute, 1),
+		studioMatches:       newTTLCache[[]studioFit](10*time.Minute, 256),
 		atsHealthCache:      newTTLCache[[]ATSProviderHealth](atsHealthTTL, 1),
 		bg:                  newHandlerBackgroundTasks(),
 	}
@@ -330,6 +332,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/jobs/match", h.handleMatch)
 	mux.HandleFunc("POST /api/jobs/ats-score", h.handleATSScore)
 	mux.HandleFunc("POST /api/jobs/resumes/recommend", h.handleRecommendResumes)
+	mux.HandleFunc("POST /api/jobs/resumes/{id}/matches", h.handleStudioMatches)
 	mux.HandleFunc("GET /api/jobs/saved-searches", h.handleListSavedSearches)
 	mux.HandleFunc("POST /api/jobs/saved-searches", h.handleCreateSavedSearch)
 	mux.HandleFunc("PATCH /api/jobs/saved-searches/{id}", h.handleUpdateSavedSearch)
@@ -555,26 +558,31 @@ func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (*jobcont
 // from résumé text, so it must never be readable by a caller who does not own
 // the résumé — the browse endpoint is otherwise unauthenticated.
 func (h *Handler) requireOwnedResume(w http.ResponseWriter, r *http.Request, resumeID string) bool {
+	_, _, ok := h.ownedResume(w, r, resumeID)
+	return ok
+}
+
+func (h *Handler) ownedResume(w http.ResponseWriter, r *http.Request, resumeID string) (*jobcontract.Profile, json.RawMessage, bool) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
-		return false
+		return nil, nil, false
 	}
 	if _, err := database.ParseUUID(resumeID); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
-		return false
+		return nil, nil, false
 	}
 	if h.resumes == nil {
 		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
-		return false
+		return nil, nil, false
 	}
-	_, found, err := h.resumes.ResumeMappingForOwner(r.Context(), resumeID, p.ID)
+	mapping, found, err := h.resumes.ResumeMappingForOwner(r.Context(), resumeID, p.ID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return false
+		return nil, nil, false
 	}
 	if !found {
 		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
-		return false
+		return nil, nil, false
 	}
-	return true
+	return p, mapping, true
 }

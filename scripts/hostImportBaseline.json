@@ -51,7 +51,6 @@
   "apps/jobs/shell/resumes/ai/ConnectAIProviderDialog.tsx": ["@/components", "@/hooks"],
   "apps/jobs/shell/resumes/history/resumeHistory.ts": ["@/store"],
   "apps/jobs/shell/resumes/intel/SkillIntelCard.tsx": ["@/surfaces"],
-  "apps/jobs/shell/resumes/library/ResumeHub.tsx": ["@/surfaces"],
   "apps/jobs/shell/resumes/prepare/PrepareWithLinearBits.tsx": [
     "@/content",
     "@/store",

@@ -354,8 +354,7 @@ export function ResumeEditorActionBar({
           items={exportItems}
           size="sm"
           className="jobs-btn-soft resume-cmd__export"
-          // Icon-only until the row has room for the word: one line at 1280px.
-          labelClassName="sr-only 2xl:not-sr-only"
+          labelClassName="sr-only lg:not-sr-only"
         />
         <ResumePopover
           label="More résumé actions"

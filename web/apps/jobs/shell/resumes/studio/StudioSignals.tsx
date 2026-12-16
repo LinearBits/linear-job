@@ -1,7 +1,34 @@
 import { Check, ChevronDown, Layers } from 'lucide-react';
-import type { ResumeVariant } from '../data/resumesApi';
+import { useDeferredValue, useMemo } from 'react';
+import { StrengthRing } from '../ResumeStrength';
+import { scoreResume } from '../resumeScore';
+import type { ResumeMapping, ResumeVariant } from '../data/resumesApi';
 import { ResumePopover } from '../workspace/ResumePopover';
 import type { TailorDraft } from './useStudioTailor';
+
+/** The same score as the library, updated as the document changes. */
+export function StudioStrength({
+  mapping,
+  onOpen,
+}: {
+  mapping: ResumeMapping;
+  onOpen: () => void;
+}) {
+  const deferred = useDeferredValue(mapping);
+  const score = useMemo(() => scoreResume(deferred).overallScore, [deferred]);
+  return (
+    <button
+      type="button"
+      className="hidden items-center gap-1 rounded-lg px-1.5 text-xs text-ink2 hover:bg-panel2 hover:text-ink lg:inline-flex"
+      onClick={onOpen}
+      title="Review your score and suggested edits"
+      aria-label={`Strength ${score} out of 100. Open suggestions`}
+    >
+      <StrengthRing score={score} size={28} stroke={2.5} tone="accent" />
+      Strength
+    </button>
+  );
+}
 
 /** Base résumé or one of its saved variants, previewed on the page. */
 export function VariantSwitcher({

@@ -5,7 +5,6 @@ import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';
-import { JobsPageBar } from '@jobs/shell/layout/JobsPageBar';
 import { useHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
@@ -44,7 +43,7 @@ import {
   LIMIT_REACHED_COPY,
 } from './library/createOwnedResume';
 import { ResumeAddDialog } from './library/ResumeAddDialog';
-import { ResumeHub } from './library/ResumeHub';
+import { ResumeHub, type LibraryView } from './library/ResumeHub';
 import { ResumeStatusBanner } from './library/ResumeLanding';
 import type { RoleBlueprint } from './library/roleBlueprints';
 import { summaryOf } from './library/resumeSummary';
@@ -88,12 +87,7 @@ function restoreErrorCopy(res: Extract<ResumesApiResult<unknown>, { ok: false }>
   return `Could not restore “${title}” — please try again.`;
 }
 
-/**
- * `/jobs/resumes`: one page. With a résumé saved, the studio opens straight
- * into the editor (the most recently active résumé, or the one the URL names);
- * the library lives in the command row's switcher, matches in the editor's
- * Matches panel. With none, the landing's drop zone takes its place.
- */
+/** The library is the default. A deep link can open an editor, a tool or the public directory. */
 export function ResumesPage() {
   const { configured, loading, profile, isAnonymous, ensureSignedIn } = useAuth();
   const { can } = useEntitlements();
@@ -120,10 +114,14 @@ export function ResumesPage() {
   // A failed Restore in Recently deleted is said there, beside its button.
   const [trashError, setTrashError] = useState('');
   const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
-  const [pasteOpen, setPasteOpen] = useState(false);
+  const [library, setLibrary] = useState<LibraryView>({
+    query: '',
+    sortBy: 'recent',
+    layout: 'cards',
+  });
   const [addMode, setAddMode] = useState<ResumeAddMode | null>(null);
   const [creatingBlank, setCreatingBlank] = useState(false);
-  const [insightsWanted, setInsightsWanted] = useState(true);
+  const [insightsWanted, setInsightsWanted] = useState(false);
   const [updateTarget, setUpdateTarget] = useState<{ resume: Resume; file?: File } | null>(null);
   // Which dock panel the studio opens on: Practice → Prepare, `?panel=matches` → Matches, Tailor → Tailor.
   const [editorTab, setEditorTab] = useState<ResumeEditorTab>(
@@ -303,6 +301,16 @@ export function ResumesPage() {
     if (!loading) void fetchResumes();
   }, [loading, fetchResumes]);
 
+  // Starting the anonymous preview session can remount the library before the
+  // import finishes. Reconcile the on-device list once that draft opens.
+  const localEditorId =
+    useLocalResumes && activeResume && isGuestResumeId(activeResume.id) ? activeResume.id : null;
+  useEffect(() => {
+    if (!localEditorId) return;
+    const stored = listGuestResumeSummaries();
+    if (stored.some((entry) => entry.id === localEditorId)) setResumes(stored);
+  }, [localEditorId]);
+
   useEffect(
     () => () => {
       fetchRequestRef.current += 1;
@@ -379,7 +387,7 @@ export function ResumesPage() {
     failedOpenIdsRef.current.delete(resume.id);
     setResumes((prev) => [summaryOf(resume), ...prev.filter((r) => r.id !== resume.id)]);
     setAddMode(null);
-    setPasteOpen(false);
+    setLibrary((prev) => ({ ...prev, query: '' }));
     setEditorTab(tab);
     enterFocusedResume(resume, 'editor', 'hub');
   };
@@ -418,7 +426,6 @@ export function ResumesPage() {
     const leaveMessage = pendingLeaveMessage();
     if (leaveMessage && !window.confirm(leaveMessage)) return;
     setOpenError('');
-    setPasteOpen(false);
     setCreatingBlank(true);
     const source = blueprint
       ? {
@@ -431,7 +438,7 @@ export function ResumesPage() {
     const res = await createOwnedResume(
       source,
       useLocalResumes,
-      'Could not create a blank résumé — please try again.',
+      'Could not create your résumé — please try again.',
     );
     setCreatingBlank(false);
     if (res.ok) {
@@ -691,7 +698,7 @@ export function ResumesPage() {
     }
   };
 
-  /** After the open résumé is deleted, the hub opens the next one (or the landing). */
+  /** After deleting the open résumé, return to the library. */
   const leaveDeletedResume = (id: string) => {
     if (activeResumeRef.current?.id !== id) return;
     editorDirtyRef.current = false;
@@ -796,7 +803,9 @@ export function ResumesPage() {
     return res.ok ? res.data : null;
   }, []);
 
-  const insights = useResumeCardInsights(insightsWanted ? sortedResumes : NO_SUMMARIES);
+  const insights = useResumeCardInsights(
+    view === 'hub' || insightsWanted ? sortedResumes : NO_SUMMARIES,
+  );
 
   const focusedView = view === 'editor';
   const switching = Boolean(activeResume && urlResumeId && activeResume.id !== urlResumeId);
@@ -956,10 +965,6 @@ export function ResumesPage() {
       data-hue="indigo"
       aria-label="Résumé Studio"
     >
-      {view === 'directory' && !loading ? (
-        <JobsPageBar className="relative z-10" onBack={handleBack} backLabel="Résumé Studio" />
-      ) : null}
-
       {isViewOnly ? <ViewOnlyBanner feature="Résumé Studio" featureKey="resumes" floating /> : null}
 
       <div
@@ -994,7 +999,7 @@ export function ResumesPage() {
             <DirectoryPage
               query={directoryQuery}
               onQueryChange={setDirectoryQuery}
-              onOpenStudio={openHub}
+              onOpenStudio={handleBack}
               onSelect={(r) => {
                 setEditorTab('edit');
                 enterFocusedResume(r, 'editor', 'directory', directoryQuery);
@@ -1061,8 +1066,8 @@ export function ResumesPage() {
             creatingBlank={creatingBlank}
             opening={opening}
             duplicatingId={duplicatingId}
-            pasteOpen={pasteOpen}
-            onPasteOpenChange={setPasteOpen}
+            library={library}
+            onLibraryChange={setLibrary}
             onUploaded={handleFileUploaded}
             onStartBlank={(bp) => void startBlankResume(bp)}
             onAdd={setAddMode}

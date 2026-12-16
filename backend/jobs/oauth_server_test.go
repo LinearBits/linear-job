@@ -17,7 +17,10 @@ func TestRotateRefreshTokenConcurrentGraceWindow(t *testing.T) {
 	expired := now.Add(-time.Minute)
 
 	if !shouldGraceConcurrentRefresh(&withinGrace, &futureExp, true, now) {
-		t.Fatal("expected concurrent refresh within 20s grace window with active sibling to be graced")
+		t.Fatal("expected concurrent refresh within 20s grace window with unused active sibling to be graced")
+	}
+	if shouldGraceConcurrentRefresh(&withinGrace, &futureExp, false, now) {
+		t.Fatal("replay after sibling access token was used or without active sibling must trigger reuse revocation")
 	}
 	if shouldGraceConcurrentRefresh(&pastGrace, &futureExp, true, now) {
 		t.Fatal("replay after 20s grace window must trigger reuse revocation")

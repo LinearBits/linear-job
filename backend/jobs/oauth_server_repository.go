@@ -83,8 +83,8 @@ values ($1, $2, $3, $4, $5, $6, $7)`, clientID, pid, accessHash, refreshHash, sc
 
 const refreshReuseGrace = 20 * time.Second
 
-func shouldGraceConcurrentRefresh(revoked, refreshExpires *time.Time, hasActiveSibling bool, now time.Time) bool {
-	if revoked == nil || !hasActiveSibling {
+func shouldGraceConcurrentRefresh(revoked, refreshExpires *time.Time, hasUnusedActiveSibling bool, now time.Time) bool {
+	if revoked == nil || !hasUnusedActiveSibling {
 		return false
 	}
 	if refreshExpires != nil && now.After(*refreshExpires) {
@@ -96,8 +96,8 @@ func shouldGraceConcurrentRefresh(revoked, refreshExpires *time.Time, hasActiveS
 
 // RotateRefreshToken swaps a refresh token for a new pair. A refresh token
 // presented after it was already rotated means it leaked: every token of that
-// app for that candidate is revoked (reused reports it), except within a brief
-// 20-second concurrent-refresh grace window while an active sibling token exists.
+// app for that candidate is revoked (reused reports it), except during a brief
+// 20-second concurrent-refresh grace window while an unused active sibling exists.
 func (r *Repository) RotateRefreshToken(ctx context.Context, refreshHash, clientID, accessHash, newRefreshHash string, accessExp, refreshExp time.Time) (string, bool, bool, error) {
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
@@ -123,16 +123,17 @@ select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_
 		return "", false, false, err
 	}
 	if revoked != nil {
-		var hasActiveSibling bool
+		var hasUnusedActiveSibling bool
 		if activeErr := tx.QueryRow(ctx, `
 select exists(
   select 1 from linear_job.jobtrace_oauth_tokens
    where profile_id = $1::uuid and client_id = $2
      and revoked_at is null and refresh_expires_at > now()
-)`, profileID, clientID).Scan(&hasActiveSibling); activeErr != nil {
+     and last_used_at is null
+)`, profileID, clientID).Scan(&hasUnusedActiveSibling); activeErr != nil {
 			return "", false, false, activeErr
 		}
-		if shouldGraceConcurrentRefresh(revoked, refreshExpires, hasActiveSibling, time.Now()) {
+		if shouldGraceConcurrentRefresh(revoked, refreshExpires, hasUnusedActiveSibling, time.Now()) {
 			return "", false, false, tx.Commit(ctx)
 		}
 		if _, err := tx.Exec(ctx, `

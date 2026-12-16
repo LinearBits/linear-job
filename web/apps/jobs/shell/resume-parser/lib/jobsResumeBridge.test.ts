@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   fromJobsResumeMapping,
+  saveParsedResumeToJobsLibrary,
   synthesizedResumeText,
   toJobsResumeMapping,
 } from './jobsResumeBridge';
 import type { ParsedResume } from './types';
+
+vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
+  getResumeAiRoute: async () => ({ ok: true, data: { available: false, source: 'none' } }),
+}));
 
 const sampleParsed: ParsedResume = {
   name: 'Ada Lovelace',
@@ -48,6 +53,18 @@ const sampleParsed: ParsedResume = {
 };
 
 describe('jobsResumeBridge', () => {
+  it('keeps the text on the device if there is no key for a file import', async () => {
+    const request = vi.spyOn(globalThis, 'fetch');
+    try {
+      await expect(
+        saveParsedResumeToJobsLibrary({ title: 'New', parsed: sampleParsed }),
+      ).rejects.toThrow('Connect an AI key');
+      expect(request).not.toHaveBeenCalled();
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it('converts a ParsedResume to a Linear Jobs ResumeMapping and back losslessly', () => {
     const mapping = toJobsResumeMapping(sampleParsed);
     expect(mapping.contact.name).toBe('Ada Lovelace');

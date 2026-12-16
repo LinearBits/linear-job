@@ -349,7 +349,7 @@ func TestResumeUploadStoresAPostgresSafeTitleAndFileName(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newIngestionFakeStore(&fakeStore{})
-			h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: &profile.Profile{ID: ownerID, PlanID: "free"}}, nil)
+			h := newUploadHandler(t, store)
 			var body bytes.Buffer
 			writer := multipart.NewWriter(&body)
 			if err := writer.WriteField("title", tc.title); err != nil {
@@ -383,101 +383,88 @@ func TestResumeUploadStoresAPostgresSafeTitleAndFileName(t *testing.T) {
 	}
 }
 
-func TestResumeUploadStoresPrivateCanonicalDraftAndChunks(t *testing.T) {
-	// Free + no Python client → offline basic draft (Starter/Pro enqueue AI processing).
-	t.Setenv("BILLING_DEV_UNLOCK", "")
-	store := newIngestionFakeStore(&fakeStore{})
-	free := &profile.Profile{ID: ownerID, PlanID: "free"}
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: free}, nil)
+func newUploadHandler(t *testing.T, store Store) *Handler {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reply := `{"templateId":"classic","contact":{"name":"Jane Doe","email":"jane@example.com","phone":"","location":"Seattle","links":[]},
+            "summary":"Platform engineer","skills":[],"experience":[{"role":"Engineer","company":"Example","start":"2026-06","end":"Present","bullets":[]}],"projects":[],"education":[],"certifications":[],"awards":[],"publications":[],"languages":[]}`
+		content, _ := json.Marshal(reply)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + string(content) + `}}]}`))
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("OPENAI_BASE_URL", server.URL)
+	return newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, resumeopenai.NewServerClientWithModel("platform-key", "gpt-4o"))
+}
 
+func TestResumeUploadStoresPrivateAIReadingAndChunks(t *testing.T) {
+	store := newIngestionFakeStore(&fakeStore{})
+	h := newUploadHandler(t, store)
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nPlatform engineer\nSkills\nGo, PostgreSQL")))
 	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
+		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
 	}
 	snapshot := store.snapshot()
-	if snapshot.createCalls != 1 || snapshot.createdPublic {
-		t.Fatalf("create calls=%d public=%v, want one private source", snapshot.createCalls, snapshot.createdPublic)
-	}
-	if snapshot.createdStatus != "needs_review" || len(snapshot.createdChunks) == 0 {
-		t.Fatalf("status=%q chunks=%d", snapshot.createdStatus, len(snapshot.createdChunks))
+	if snapshot.createCalls != 1 || snapshot.createdPublic || len(snapshot.createdChunks) == 0 {
+		t.Fatal("expected one private résumé with indexed chunks")
 	}
 	got := decodeResume(t, rec)
-	if got.MappingVersion != 1 || got.ParseMode != "basic" || got.ParseStatus != "needs_review" {
+	if got.MappingVersion != 1 || got.ParseStatus != "ready" || got.ParseMode != "ai" || got.ParseError != "" || got.ParseDiagnostics.Engine != engineLaneBYOKAI {
 		t.Fatalf("unexpected ingestion metadata: %+v", got)
 	}
-	if got.ParseError != parseErrAIKeyRequired {
-		t.Fatalf("parseError=%q, want offline notice", got.ParseError)
-	}
 }
 
-func TestStarterUploadPromptsForAIKeyInsteadOfPythonNLP(t *testing.T) {
-	pyParseCalled := false
-	parser := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/parse" {
-			pyParseCalled = true
+func TestResumeFileNeedsKeyBeforeReadingOrReservingBudget(t *testing.T) {
+	for _, path := range []string{"/api/resumes", "/api/resumes/preview"} {
+		for _, p := range []*profile.Profile{anonProfile("guest"), {ID: ownerID, PlanID: "free"}, paidProfile(ownerID)} {
+			repo := &budgetedUploadFake{originalFileFakeStore: newOriginalFileFakeStore()}
+			h := newTestHandler(repo, &routeProfiles{}, fakeAuth{p: p}, resumeopenai.NewServerClientWithModel("staff-only", "gpt-4o"))
+			probe := &intakeReadProbe{}
+			req := httptest.NewRequest(http.MethodPost, path, probe)
+			rec := serve(t, h, req)
+			want := http.StatusForbidden
+			if p.IsAnonymous {
+				want = http.StatusUnauthorized
+			}
+			if rec.Code != want || probe.reads != 0 || repo.calls != 0 || repo.snapshot().createCalls != 0 {
+				t.Fatalf("%s status=%d reads=%d reservations=%d", path, rec.Code, probe.reads, repo.calls)
+			}
+			if !p.IsAnonymous && !strings.Contains(rec.Body.String(), "resume_ai_key_required") {
+				t.Fatalf("missing key guidance: %s", rec.Body.String())
+			}
 		}
-		http.Error(w, `{"error":{"code":"internal_error","message":"boom"}}`, http.StatusInternalServerError)
-	}))
-	t.Cleanup(parser.Close)
-
-	store := newIngestionFakeStore(&fakeStore{})
-	free := &profile.Profile{ID: ownerID, PlanID: "free", SubscriptionStatus: "none"}
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: free}, nil)
-	h.SetPythonParserClient(newPythonParserClient(parser.URL+"/api", parser.Client()))
-
-	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nPlatform engineer\nSkills\nGo")))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
-	}
-	got := decodeResume(t, rec)
-	if got.ParseStatus != "needs_review" || got.ParseMode != "basic" {
-		t.Fatalf("upload status=%q mode=%q, want needs_review/basic", got.ParseStatus, got.ParseMode)
-	}
-	if got.ParseError != parseErrAIKeyRequired {
-		t.Fatalf("parseError=%q, want AI key prompt", got.ParseError)
-	}
-	if pyParseCalled {
-		t.Fatal("Python NLP /api/parse must not be called")
-	}
-
-	// Reprocess without an AI key returns 403 asking for a key.
-	reprocessRec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/"+got.ID+"/process", nil))
-	if reprocessRec.Code != http.StatusForbidden {
-		t.Fatalf("reprocess status=%d, want 403", reprocessRec.Code)
 	}
 }
 
-func TestResumePreviewAllowsAnonymousWithoutPersisting(t *testing.T) {
+func TestResumePreviewReturnsLLMSectionsWithoutPersisting(t *testing.T) {
 	store := newIngestionFakeStore(&fakeStore{})
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: anonProfile("anon-1")}, nil)
-
-	req := multipartResumeRequest(t, "Jane_Doe.txt", "text/plain", []byte("Jane Doe\njane@example.com\nSummary\nPlatform engineer\nSkills\nGo, PostgreSQL"))
+	h := newUploadHandler(t, store)
+	req := multipartResumeRequest(t, "Jane_Doe.txt", "text/plain", []byte("Jane Doe\nEngineer\n2026-06 - Present\nExample"))
 	req.URL.Path = "/api/resumes/preview"
 	rec := serve(t, h, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200 (body=%s)", rec.Code, rec.Body.String())
+	var body struct {
+		ParseMode string
+		Mapping   Mapping
+	}
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &body) != nil || body.ParseMode != "ai" || len(body.Mapping.Experience) != 1 || body.Mapping.Experience[0].Company != "Example" || body.Mapping.Experience[0].Start != "2026-06" {
+		t.Fatalf("unexpected preview %d %s", rec.Code, rec.Body.String())
 	}
 	if store.snapshot().createCalls != 0 {
-		t.Fatalf("preview must not persist; createCalls=%d", store.snapshot().createCalls)
+		t.Fatal("preview persisted a résumé")
 	}
-	var body struct {
-		Title            string          `json:"title"`
-		OriginalFilename string          `json:"originalFilename"`
-		ParseMode        string          `json:"parseMode"`
-		ParseError       string          `json:"parseError"`
-		Mapping          json.RawMessage `json:"mapping"`
+}
+
+func TestManualResumeDraftNeedsNoLLMAndRejectsFiles(t *testing.T) {
+	store := newIngestionFakeStore(&fakeStore{})
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: &profile.Profile{ID: ownerID, PlanID: "free"}}, nil)
+	file := multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Profile"))
+	file.URL.Path = "/api/resumes/drafts"
+	if rec := serve(t, h, file); rec.Code != 400 {
+		t.Fatalf("file status %d", rec.Code)
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
-		t.Fatalf("decode preview: %v", err)
-	}
-	if body.Title != "Jane_Doe" || body.OriginalFilename != "Jane_Doe.txt" || body.ParseMode != "basic" {
-		t.Fatalf("unexpected preview metadata: %+v", body)
-	}
-	if body.ParseError != "" {
-		t.Fatalf("parseError = %q, want empty", body.ParseError)
-	}
-	if !strings.Contains(string(body.Mapping), "jane@example.com") || !strings.Contains(string(body.Mapping), "Go") {
-		t.Fatalf("mapping missing contact/skills: %s", body.Mapping)
+	rec := serve(t, h, httptest.NewRequest("POST", "/api/resumes/drafts", strings.NewReader(`{"title":"Manual","mapping":{"summary":"My draft"}}`)))
+	if rec.Code != 201 || store.snapshot().createCalls != 1 || !strings.Contains(string(store.snapshot().current.Mapping), "My draft") || store.snapshot().current.OriginalFilename != "resume.txt" {
+		t.Fatalf("draft %d %s", rec.Code, rec.Body.String())
 	}
 }
 
@@ -513,7 +500,7 @@ func (p byokResumeProfiles) ListAIProviderIntegrations(context.Context, string) 
 	}}, nil
 }
 
-func TestMemberUploadWithBYOKKeyCreatesEditableResumeDirectly(t *testing.T) {
+func TestAuthorizedPlatformKeyCreatesEditableResumeDirectly(t *testing.T) {
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		reply := `{"contact":{"name":"Jane Doe","headline":"Senior Platform Engineer","tagline":"Go | Postgres","email":"jane@example.com","phone":"","location":"Seattle, WA","links":[]},` +
 			`"summary":"Platform engineer","skills":[{"name":"Go","category":"Backend","tags":["go"],"weight":1}],` +
@@ -527,16 +514,7 @@ func TestMemberUploadWithBYOKKeyCreatesEditableResumeDirectly(t *testing.T) {
 	t.Setenv("OPENAI_BASE_URL", llm.URL)
 
 	store := newIngestionFakeStore(&fakeStore{})
-	free := &profile.Profile{ID: ownerID, PlanID: "free"}
-	profiles := byokResumeProfiles{
-		provider: profile.AIProviderCredential{Provider: "openai", APIKey: "sk-member-123", Model: "gpt-4o"},
-	}
-	// Note: openai personal client hits api.openai.com unless platform client; use platform-like key on test server?
-	// Actually NewClientForProvider("openai", ...) uses https://api.openai.com, so let's verify staff/platform or wrap transport?
-	// Even better: test that useAI=true enqueues and with platform LLM on staff creates direct editable version!
-	_ = profiles
 	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, resumeopenai.NewServerClientWithModel("platform-key", "gpt-4o"))
-	_ = free
 
 	rec := serve(t, h, multipartResumeRequest(
 		t, "resume.txt", "text/plain", []byte("Jane Doe\nSenior Platform Engineer\nSeattle, WA\njane@example.com\nPlatform engineer\nGo"),
@@ -544,13 +522,9 @@ func TestMemberUploadWithBYOKKeyCreatesEditableResumeDirectly(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
 	}
-	if got := decodeResume(t, rec); got.ParseStatus != "processing" {
-		t.Fatalf("upload status=%q, want processing", got.ParseStatus)
-	}
-	store.waitForCompletion(t)
 	snapshot := store.snapshot()
-	if snapshot.completeCalls != 1 || snapshot.proposeCalls != 0 {
-		t.Fatalf("complete=%d propose=%d, want direct completion on initial upload", snapshot.completeCalls, snapshot.proposeCalls)
+	if snapshot.createCalls != 1 || snapshot.completeCalls != 0 || snapshot.proposeCalls != 0 {
+		t.Fatal("upload must store its final reading in one write")
 	}
 	if snapshot.current.ParseStatus != "ready" || snapshot.current.ParseMode != "ai" {
 		t.Fatalf("final status=%q mode=%q, want ready/ai", snapshot.current.ParseStatus, snapshot.current.ParseMode)
@@ -580,12 +554,23 @@ func TestEmptyAIReadingDoesNotAskForAKey(t *testing.T) {
 	store := newIngestionFakeStore(&fakeStore{})
 	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, resumeopenai.NewServerClientWithModel("platform-key", "gpt-4o"))
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nPlatform engineer\nGo")))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
+	if rec.Code != 422 || !strings.Contains(rec.Body.String(), "resume_ai_empty") || store.snapshot().createCalls != 0 {
+		t.Fatalf("unexpected response %d: %s", rec.Code, rec.Body.String())
 	}
-	store.waitForCompletion(t)
-	if got := store.snapshot().current; got.ParseStatus != "needs_review" || got.ParseError != parseErrAIReadFailed {
-		t.Fatalf("status=%q error=%q, want needs_review with the AI read failure", got.ParseStatus, got.ParseError)
+}
+
+func TestAIReadingRejectsDatesInPlaceOfAnEmployerOrRole(t *testing.T) {
+	for _, invalid := range []Mapping{
+		{Summary: "Developer", Experience: []Experience{{Role: "Engineer", Company: "2026-06 - Present"}}},
+		{Experience: []Experience{{Role: "Jan 2019 – Apr 2025", Company: "Example"}}},
+		{Skills: []Skill{{}}, Experience: []Experience{{}}, Education: []Education{{}}},
+	} {
+		if usableAISections(invalid) {
+			t.Fatalf("accepted broken reading: %+v", invalid)
+		}
+	}
+	if !usableAISections(Mapping{Experience: []Experience{{Role: "Engineer", Company: "Example", Start: "2026-06", End: "Present"}}}) {
+		t.Fatal("rejected a role with dates in their own fields")
 	}
 }
 
@@ -596,7 +581,8 @@ func TestFreeUploadWithPersonalBYOKKeyIsEnabledForAI(t *testing.T) {
 		provider: profile.AIProviderCredential{Provider: "anthropic", APIKey: "sk-ant-test", Model: "claude-sonnet-4-6"},
 	}
 	h := newTestHandler(store, profiles, fakeAuth{p: free}, nil)
-	if !h.aiResumeEnabled(context.Background(), free) {
+	client, err := h.resumeParseClient(context.Background(), free)
+	if err != nil || client == nil || !client.IsPersonal() {
 		t.Fatal("expected Free member with BYOK provider key to have AI resume parsing enabled")
 	}
 }
@@ -625,8 +611,7 @@ func TestResumeUploadLimitReturnsStableConflictBeforeStorage(t *testing.T) {
 
 func TestResumeUploadRejectsMoreThanTwoMiBBeforeStorage(t *testing.T) {
 	store := newIngestionFakeStore(&fakeStore{})
-	free := &profile.Profile{ID: ownerID, PlanID: "free", SubscriptionStatus: "none"}
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: free}, nil)
+	h := newUploadHandler(t, store)
 	data := bytes.Repeat([]byte{'a'}, maxResumeFileBytes+1)
 
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", data))
@@ -638,25 +623,16 @@ func TestResumeUploadRejectsMoreThanTwoMiBBeforeStorage(t *testing.T) {
 	}
 }
 
-func TestProUploadKeepsSourceWhenAIIsNotConfigured(t *testing.T) {
-	store := newIngestionFakeStore(&fakeStore{})
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
-
-	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nPlatform engineer with Go experience")))
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
-	}
-	got := decodeResume(t, rec)
-	if got.ParseStatus != "processing" {
-		t.Fatalf("upload status=%q, want processing", got.ParseStatus)
-	}
-	store.waitForCompletion(t)
-	snapshot := store.snapshot()
-	if snapshot.createCalls != 1 || snapshot.completeCalls != 1 || snapshot.current.ParseStatus != "needs_review" {
-		t.Fatalf("create=%d complete=%d final_status=%q", snapshot.createCalls, snapshot.completeCalls, snapshot.current.ParseStatus)
-	}
-	if len(snapshot.sourceData) == 0 {
-		t.Fatal("raw source was not retained")
+func TestResumeImportProviderFailureDoesNotCreateOrPreviewABasicDraft(t *testing.T) {
+	for _, path := range []string{"/api/resumes", "/api/resumes/preview"} {
+		store := newIngestionFakeStore(&fakeStore{})
+		h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, failingEmbeddingClient(t))
+		req := multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nPlatform engineer"))
+		req.URL.Path = path
+		rec := serve(t, h, req)
+		if rec.Code < 400 || !strings.Contains(rec.Body.String(), "resume_ai_parse_failed") || store.snapshot().createCalls != 0 {
+			t.Fatalf("%s status %d body %s", path, rec.Code, rec.Body.String())
+		}
 	}
 }
 
@@ -695,7 +671,7 @@ func TestResumeProcessRetryIsOwnerOnlyAndRunsInBackground(t *testing.T) {
 		},
 	}}
 	store := newIngestionFakeStore(base)
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, failingEmbeddingClient(t))
 
 	rec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/process", nil))
 	if rec.Code != http.StatusAccepted {
@@ -733,7 +709,7 @@ func TestResumeProcessCompletionFailureTransitionsOutOfProcessing(t *testing.T) 
 	store := newIngestionFakeStore(base)
 	store.completeFailures = 1
 	starter := &profile.Profile{ID: ownerID, PlanID: "starter", SubscriptionStatus: "active"}
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: starter}, nil)
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: starter}, failingEmbeddingClient(t))
 
 	rec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/process", nil))
 	if rec.Code != http.StatusAccepted {
@@ -752,10 +728,17 @@ func TestResumeProcessCompletionFailureTransitionsOutOfProcessing(t *testing.T) 
 	}
 }
 
-type panicProfiles struct{}
+type panicProfiles struct {
+	fakeProfiles
+	checked bool
+}
 
-func (panicProfiles) GetOpenAIKeyForProfile(context.Context, string) (string, bool, error) {
-	panic("profile store panic")
+func (p *panicProfiles) GetOpenAIKeyForProfile(context.Context, string) (string, bool, error) {
+	if !p.checked {
+		p.checked = true
+		return "", false, nil
+	}
+	panic("profile store panic during background read")
 }
 
 func TestResumeProcessPanicTransitionsOutOfProcessing(t *testing.T) {
@@ -767,7 +750,7 @@ func TestResumeProcessPanicTransitionsOutOfProcessing(t *testing.T) {
 		},
 	}}
 	store := newIngestionFakeStore(base)
-	h := newTestHandler(store, panicProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+	h := newTestHandler(store, &panicProfiles{}, fakeAuth{p: paidProfile(ownerID)}, failingEmbeddingClient(t))
 
 	rec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/process", nil))
 	if rec.Code != http.StatusAccepted {
@@ -811,7 +794,7 @@ func TestResumeProcessRetryRejectsSourceWithoutReadableText(t *testing.T) {
 		MappingVersion: 1, ParseStatus: "failed", ParseMode: "basic",
 	}}
 	store := newIngestionFakeStore(base)
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, failingEmbeddingClient(t))
 
 	rec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/process", nil))
 	if rec.Code != http.StatusUnprocessableEntity {
@@ -912,7 +895,7 @@ func TestResumeProcessRetryReextractsWhenSavedTextIsNoise(t *testing.T) {
 	store.sourceFilename = "resume.txt"
 	store.sourceContentType = "text/plain"
 	store.sourceData = []byte("Jane Doe\njane@example.com\nSUMMARY\nPlatform engineer building Go services\nSKILLS\nGo, PostgreSQL")
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, failingEmbeddingClient(t))
 
 	rec := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/process", nil))
 	if rec.Code != http.StatusAccepted {
@@ -930,10 +913,10 @@ func TestResumeProcessRetryReextractsWhenSavedTextIsNoise(t *testing.T) {
 		t.Fatalf("complete=%d propose=%d proposal=%v, want the re-read draft proposed", snapshot.completeCalls, snapshot.proposeCalls, snapshot.proposal)
 	}
 	if !strings.Contains(string(snapshot.proposal.Mapping), "Platform engineer") || snapshot.proposal.ParseMode != "basic" ||
-		snapshot.proposal.BasedOnVersion != 2 || snapshot.proposal.ReviewReason != parseErrAIKeyRequired {
+		snapshot.proposal.BasedOnVersion != 2 || !strings.Contains(snapshot.proposal.ReviewReason, "AI parsing failed") {
 		t.Fatalf("proposal = %+v (mapping %s)", snapshot.proposal, snapshot.proposal.Mapping)
 	}
-	if snapshot.current.ParseStatus != "needs_review" || snapshot.current.ParseError != parseErrAIKeyRequired ||
+	if snapshot.current.ParseStatus != "needs_review" || snapshot.current.ParseError != snapshot.proposal.ReviewReason ||
 		string(snapshot.current.Mapping) != `{"contact":{"name":"Adobe UCS"}}` || snapshot.current.MappingVersion != 2 {
 		t.Fatalf("resume = status %q error %q mapping %s v%d, want the owner's mapping kept", snapshot.current.ParseStatus,
 			snapshot.current.ParseError, snapshot.current.Mapping, snapshot.current.MappingVersion)
@@ -1014,24 +997,19 @@ func TestMappingUpdateWithoutAIClientSkipsIndexingPass(t *testing.T) {
 	}
 }
 
-func TestBackgroundProcessingIsDetachedAndIgnoresStaleMappingVersion(t *testing.T) {
+func TestBackgroundProcessingIgnoresStaleMappingVersion(t *testing.T) {
 	store := newIngestionFakeStore(&fakeStore{})
 	profiles := &blockingProfiles{started: make(chan struct{}), release: make(chan struct{})}
 	h := newTestHandler(store, profiles, fakeAuth{p: paidProfile(ownerID)}, nil)
-	requestCtx, cancelRequest := context.WithCancel(context.Background())
-	req := multipartResumeRequest(t, "resume.txt", "text/plain", []byte("SUMMARY\nPlatform engineer"))
-	req = req.WithContext(requestCtx)
-
-	rec := serve(t, h, req)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("status=%d, want 201", rec.Code)
+	store.current = Resume{ID: "resume-1", OwnerProfileID: ownerID, MappingVersion: 1, ParseStatus: "processing"}
+	if !h.enqueueResumeProcessing(store, resumeProcessingJob{resumeID: "resume-1", ownerID: ownerID, expectedVersion: 1, useAI: true, rawText: "SUMMARY\nPlatform engineer"}) {
+		t.Fatal("could not queue processing")
 	}
 	select {
 	case <-profiles.started:
 	case <-time.After(2 * time.Second):
 		t.Fatal("background processor did not start")
 	}
-	cancelRequest()
 	store.mu.Lock()
 	store.current.MappingVersion++
 	store.current.ParseStatus = "ready"
@@ -1049,25 +1027,21 @@ func TestBackgroundProcessingIsDetachedAndIgnoresStaleMappingVersion(t *testing.
 	}
 }
 
-// Text uploads no longer depend on Python NLP, so even if the Python service
-// is unreachable, uploads complete synchronously and prompt for an AI key when
-// none is configured.
 func TestUploadDoesNotDependOnPythonNLPWhenUnreachable(t *testing.T) {
 	parser := httptest.NewServer(http.NotFoundHandler())
 	unreachable := parser.URL
 	parser.Close()
 
 	store := newIngestionFakeStore(&fakeStore{})
-	free := &profile.Profile{ID: ownerID, PlanID: "free", SubscriptionStatus: "none"}
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: free}, nil)
+	h := newUploadHandler(t, store)
 	h.SetPythonParserClient(newPythonParserClient(unreachable+"/api", http.DefaultClient))
 
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nPlatform engineer\nSkills\nGo")))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want 201 (body=%s)", rec.Code, rec.Body.String())
 	}
-	if got := decodeResume(t, rec); got.ParseError != parseErrAIKeyRequired || got.ParseStatus != "needs_review" {
-		t.Fatalf("parseStatus=%q parseError=%q, want needs_review with AI key prompt", got.ParseStatus, got.ParseError)
+	if got := decodeResume(t, rec); got.ParseError != "" || got.ParseStatus != "ready" || got.ParseMode != "ai" {
+		t.Fatalf("parseStatus=%q parseError=%q, want ready with AI sections", got.ParseStatus, got.ParseError)
 	}
 }
 

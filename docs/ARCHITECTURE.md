@@ -754,8 +754,8 @@ links cannot appear during deletion.
 Self-serve closure and admin erasure purge stored objects before deleting résumé and
 file-index rows. Employer submissions keep their own immutable application snapshots.
 
-**Upload churn budgets** (`resume/upload_budget.go`). Each account,
-including a guest profile, may start 50 preview/upload/reprocessing attempts totaling
+**Upload churn budgets** (`resume/upload_budget.go`). Each signed-in account
+may start 50 preview/upload/reprocessing attempts totaling
 256 MiB per UTC day. The shared PostgreSQL counter reserves before extraction and does
 not refund failed attempts; deleting a résumé cannot reset it. Accounting failures stop
 new processing with 503, and exhausted daily budgets return 429 with `Retry-After`.
@@ -787,11 +787,23 @@ offers Undo on the deletion notice and a Recently deleted list under the slots.
 server answers 409 `resume_version_conflict` and writes nothing. The editor then stops autosave
 and offers **Reload** (the server's copy) or **Keep mine** (save again without the version).
 
-**Reading an upload never changes the résumé** (`resume/processing.go`,
-`proposal.go`, `grounding.go`). `POST /api/resumes` stores a basic Go draft and queues one
-background reading by the owner's LLM. With none connected the résumé waits as `needs_review`
-with the "connect your LLM API key" message and keeps its draft; the Python service only
-extracts text from the file (`/api/extract`), it never reads a résumé. The reading is stored as
+**File imports require an active AI key** (`resume/api_upload.go`). The library, pasted text
+and update dialog check `GET /api/resumes/ai-route` before accepting input. `POST /api/resumes`
+and `POST /api/resumes/preview` independently resolve the signed-in owner's personal provider
+or an eligible staff platform provider before reading the multipart body or reserving budget.
+A missing key returns 403 (`resume_ai_key_required`). The document reader extracts text and
+the selected LLM identifies sections. Extraction errors, provider failures and empty readings
+leave the library unchanged. The reader rejects a date range in place of an employer or
+job title, including year-month ranges such as 2026-06 to Present. A successful import saves
+the original and the AI mapping together. A preview returns the sections for review without
+saving. `POST /api/resumes/drafts` saves structured manual drafts, starters and copies without
+uploading a file or using AI.
+Guests can edit local drafts. Older guest source files stay on-device until a key is available.
+
+**Reprocessing a saved résumé** (`resume/processing.go`, `proposal.go`, `grounding.go`).
+A retry checks the key again before spending an attempt. An initial AI reading can populate
+a legacy unedited draft. For subsequent readings the server offers a proposal for review.
+It stores the proposal as
 `resumes.parse_proposal` (`{mapping, parseMode, diagnostics, reviewReason, basedOnVersion,
 createdAt}`, owner-only; list rows carry `hasParseProposal`); the mapping, its version and its
 chunks stay as they were. A reading that says the same thing on the page (tags, weights,
@@ -808,7 +820,7 @@ waiting) applies the reviewed mapping with the résumé's current template and l
 section titles only fill unnamed sections), re-runs the check, rebuilds the chunks and saves the
 previous mapping as a history snapshot in the same transaction;
 `…/parse-proposal/dismiss` (`{proposalCreatedAt}`) drops it. `POST /api/resumes/{id}/process`
-follows the same path, so a retry never writes over edits; if no reader works, a freshly
+runs this background processing. If no reader works, a freshly
 re-extracted basic draft is offered as a `basic` proposal instead. In Résumé Studio (`shell/resumes/source/OriginalFileView.tsx`,
 `shell/resumes/proposal/`) an owner's uploaded résumé opens on **Your file** — the PDF from `/source`
 drawn page by page with pdf.js (`source/PdfPages.tsx`; `pdfjs-dist` and its worker load on first
@@ -824,8 +836,8 @@ by section, flagged lines marked "Not in your file" with per-line Remove; the li
 Studio-created placeholders (`resume.txt` and legacy `seed.txt`, case-insensitive) open the full
 editable résumé directly. The library, File panel, import report and Export menu do not present
 these placeholders as uploaded originals. The public directory and Jobs résumé selectors also
-hide placeholder names. Guest sign-in sync uses the canonical placeholder filename when source
-bytes are missing, rather than disguising generated summary text as the original upload.
+hide placeholder names. Guest sign-in sync saves structured drafts through the same endpoint when source
+bytes are missing.
 Application email, runner downloads and Job Companion downloads render an owned résumé's current
 saved mapping (DOCX for email, PDF or DOCX for the companion). They do not attach the seed or stale
 original bytes; a rendering failure blocks the attachment. The owner-only `/source` route still

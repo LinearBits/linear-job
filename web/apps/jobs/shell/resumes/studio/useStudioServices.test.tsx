@@ -30,6 +30,25 @@ afterEach(() => {
 });
 
 describe('useResumeAiRoute', () => {
+  it('checks again for imports and closes access when the route cannot be confirmed', async () => {
+    auth.userId = 'route-import';
+    getResumeAiRoute.mockResolvedValueOnce({ ok: true, data: byok });
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useResumeAiRoute({ enabled, fresh: true }),
+      { initialProps: { enabled: false } },
+    );
+    expect(getResumeAiRoute).not.toHaveBeenCalled();
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.route?.source).toBe('byok'));
+
+    getResumeAiRoute.mockResolvedValueOnce({ ok: false, error: 'offline' });
+    await act(async () => backOnTab());
+    expect(result.current.route).toBeNull();
+    expect(result.current.loading).toBe(false);
+    rerender({ enabled: false });
+    expect(result.current.route).toBeNull();
+  });
+
   it('keeps the known route when a re-check on tab return fails', async () => {
     auth.userId = 'route-recheck';
     getResumeAiRoute.mockResolvedValueOnce({ ok: true, status: 200, data: byok });

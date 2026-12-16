@@ -20,8 +20,6 @@ export function ResumeAddDialog({
   onStartBlank,
   creatingBlank = false,
   onOpenSettings,
-  ensureSignedIn,
-  useLocal,
   atLimit,
 }: {
   mode: ResumeAddMode | null;
@@ -31,8 +29,6 @@ export function ResumeAddDialog({
   onStartBlank?: ((blueprint?: RoleBlueprint) => void) | undefined;
   creatingBlank?: boolean | undefined;
   onOpenSettings: () => void;
-  ensureSignedIn: () => Promise<string | null>;
-  useLocal: boolean;
   atLimit: boolean;
 }) {
   const titleId = useId();
@@ -59,8 +55,6 @@ export function ResumeAddDialog({
             onOpenSettings={onOpenSettings}
             onClose={onClose}
             onBusyChange={setUploading}
-            ensureSignedIn={ensureSignedIn}
-            useLocal={useLocal}
           />
         ) : (
           <div className="grid gap-3">
@@ -69,8 +63,6 @@ export function ResumeAddDialog({
               onUploaded={onAdded}
               onOpenSettings={onOpenSettings}
               onPasteText={() => onModeChange('paste')}
-              ensureSignedIn={ensureSignedIn}
-              useLocal={useLocal}
               disabled={creatingBlank || uploading}
               onBusyChange={setUploading}
               atLimit={atLimit}

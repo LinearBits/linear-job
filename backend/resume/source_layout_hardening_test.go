@@ -204,11 +204,11 @@ func TestHandSetExportsHonourTitleCaseHeadings(t *testing.T) {
 }
 
 func TestPreviewSkipsTheLayoutForAnUnreadableFile(t *testing.T) {
-	h := newTestHandler(newOriginalFileFakeStore(), fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, newOriginalFileFakeStore())
 	req := multipartResumeRequest(t, "scan.pdf", "application/pdf", layoutTestPDF(t, "0 g 72 600 468 0.8 re f"))
 	req.URL.Path = "/api/resumes/preview"
 	rec := serve(t, h, req)
-	if rec.Code != http.StatusOK {
+	if rec.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 	var body map[string]json.RawMessage
@@ -216,6 +216,6 @@ func TestPreviewSkipsTheLayoutForAnUnreadableFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := body["sourceLayout"]; ok {
-		t.Fatal("an unreadable file must not be measured on the anonymous preview path")
+		t.Fatal("an unreadable file must not be measured on preview")
 	}
 }

@@ -89,7 +89,7 @@ function restoreErrorCopy(res: Extract<ResumesApiResult<unknown>, { ok: false }>
 
 /** The library is the default. A deep link can open an editor, a tool or the public directory. */
 export function ResumesPage() {
-  const { configured, loading, profile, isAnonymous, ensureSignedIn } = useAuth();
+  const { configured, loading, profile, isAnonymous } = useAuth();
   const { can } = useEntitlements();
   const { push: toast } = useToast();
   const { goHome, openSettings } = useJobsNavigation();
@@ -328,8 +328,7 @@ export function ResumesPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [deleteSuccess, deleteTarget]);
 
-  // Keep switcher cards in sync while background Python/AI parsing finishes. Guest
-  // drafts parse at upload time, so this only polls cloud rows still 'processing'.
+  // Keep the switcher in sync while a saved file is reprocessed in the background.
   const processingIds = useMemo(
     () =>
       resumes
@@ -1083,7 +1082,6 @@ export function ResumesPage() {
             onUpdateFromFile={(summary, file) => void openUpdateFromFile(summary, file)}
             onLoadResume={loadResumeForCompare}
             onOpenSettings={() => openSettings()}
-            ensureSignedIn={ensureSignedIn}
             onBrowseDirectory={() => openDirectory()}
           />
         ) : null}
@@ -1114,8 +1112,6 @@ export function ResumesPage() {
           }}
           creatingBlank={creatingBlank}
           onOpenSettings={() => openSettings()}
-          ensureSignedIn={ensureSignedIn}
-          useLocal={useLocalResumes}
           atLimit={atResumeLimit}
         />
       ) : null}
@@ -1123,6 +1119,7 @@ export function ResumesPage() {
         <ResumeUpdateDialog
           open
           onClose={() => setUpdateTarget(null)}
+          onOpenSettings={openSettings}
           currentTitle={updateTarget.resume.title}
           currentMapping={updateTarget.resume.mapping}
           initialFile={updateTarget.file ?? null}

@@ -45,6 +45,8 @@ func TestFindMonthReadsAMonthWord(t *testing.T) {
 func TestDateRangesSplitStartAndEnd(t *testing.T) {
 	ranges := NewDateRanges()
 	for line, want := range map[string][2]string{
+		"2026-06 - Present":               {"2026-06", "Present"},
+		"Lead Engineer 2018-04 – 2026-05": {"2018-04", "2026-05"},
 		"marzo de 2021 – Actualidad":      {"marzo de 2021", "Actualidad"},
 		"أيلول 2018 إلى شباط 2021":        {"أيلول 2018", "شباط 2021"},
 		"كلية الآداب 2015 – 2019":         {"2015", "2019"},

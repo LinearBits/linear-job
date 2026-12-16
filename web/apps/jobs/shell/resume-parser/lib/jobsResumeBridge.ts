@@ -8,6 +8,7 @@ import {
   type ResumeMapping,
   type ResumeSummary,
 } from '@/platform/api/resumesApi';
+import { getResumeAiRoute } from '@jobs/shell/resumes/data/resumesApi';
 import type { ParsedResume } from './types';
 
 /**
@@ -247,6 +248,14 @@ export async function saveParsedResumeToJobsLibrary(input: {
       throw new Error(payload?.error || `Failed to update résumé (${updateRes.status})`);
     }
     return (await updateRes.json()) as Resume;
+  }
+
+  // A new library entry sends the résumé text as a file. An edit above only
+  // saves the mapping the owner has already reviewed.
+  const route = await getResumeAiRoute();
+  if (!route.ok) throw new Error(route.error);
+  if (!route.data.available || !['byok', 'platform'].includes(route.data.source)) {
+    throw new Error('Connect an AI key in Settings → AI before importing a résumé.');
   }
 
   const textBody = (input.resumeText?.trim() || synthesizedResumeText(input.parsed)).trim();

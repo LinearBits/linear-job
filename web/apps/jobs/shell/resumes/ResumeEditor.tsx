@@ -1673,7 +1673,6 @@ export function ResumeEditor({
         }
         readOnly={readOnly}
       />
-
       {shareOpen ? (
         <ResumeShareDialog resumeId={resume.id} onClose={() => setShareOpen(false)} />
       ) : null}
@@ -1716,6 +1715,7 @@ export function ResumeEditor({
       {!readOnly ? (
         <ResumeUpdateDialog
           open={updateOpen}
+          onOpenSettings={openSettings}
           onClose={() => setUpdateOpen(false)}
           currentTitle={title || resume.title}
           currentMapping={mapping}

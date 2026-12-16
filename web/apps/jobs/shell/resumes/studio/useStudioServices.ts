@@ -48,7 +48,8 @@ function readRoute(account: string, force = false): Promise<ResumeAiRoute | null
  * Which AI runs the studio: the viewer's own key, the platform's (staff only),
  * or none — the chip in the command bar and the "Add your key" prompts.
  */
-export function useResumeAiRoute(): {
+export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
+  loading: boolean;
   route: ResumeAiRoute | null;
   refresh: () => void;
 } {
@@ -58,18 +59,24 @@ export function useResumeAiRoute(): {
   const [read, setRead] = useState<{ account: string; route: ResumeAiRoute | null }>();
   const [nonce, setNonce] = useState(0);
 
-  // A re-check (tab return, a new key) that fails is no answer: the last known
-  // route stands instead of turning into "unknown".
+  // An informational indicator can keep the last known route during an outage.
+  // File import requires a fresh, successful check.
   useEffect(() => {
     let alive = true;
-    void readRoute(account, nonce > 0).then((route) => {
+    if (!enabled) {
+      setRead(undefined);
+      return;
+    }
+    void readRoute(account, fresh || nonce > 0).then((route) => {
       if (!alive) return;
-      setRead((prev) => (route === null && prev?.account === account ? prev : { account, route }));
+      setRead((prev) =>
+        !fresh && route === null && prev?.account === account ? prev : { account, route },
+      );
     });
     return () => {
       alive = false;
     };
-  }, [account, nonce]);
+  }, [account, nonce, enabled, fresh]);
 
   const refresh = useCallback(() => {
     resetAiResumeAccessCache();
@@ -78,14 +85,18 @@ export function useResumeAiRoute(): {
 
   // A key is added in Settings, often in another tab: ask again on return.
   useEffect(() => {
-    if (account === 'guest') return;
+    if (!enabled || account === 'guest') return;
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [account, refresh]);
-  return { route: read?.account === account ? read.route : null, refresh };
+  }, [account, refresh, enabled]);
+  return {
+    route: read?.account === account ? read.route : null,
+    loading: read?.account !== account,
+    refresh,
+  };
 }
 
 /**

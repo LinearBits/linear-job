@@ -9,6 +9,8 @@ const api = {
   createApplication: vi.fn(),
   updateApplication: vi.fn(),
   uploadResume: vi.fn(),
+  createResumeFromMapping: vi.fn(),
+  getGuestResumeFile: vi.fn(),
   updateResume: vi.fn(),
   listResumesResult: vi.fn(),
   createAnswer: vi.fn(),
@@ -26,7 +28,13 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   listSavedSearchSettings: (...args: unknown[]) => api.listSavedSearchSettings(...args),
   createSavedSearch: (...args: unknown[]) => api.createSavedSearch(...args),
 }));
+vi.mock('@jobs/store/guestPersistence/resumeFiles', () => ({
+  getGuestResumeFile: () => api.getGuestResumeFile(),
+  deleteGuestResumeFile: async () => true,
+}));
 vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
+  getResumeAiRoute: async () => ({ ok: true, data: { available: true, source: 'byok' } }),
+  createResumeFromMapping: (...args: unknown[]) => api.createResumeFromMapping(...args),
   uploadResume: (...args: unknown[]) => api.uploadResume(...args),
   updateResume: (...args: unknown[]) => api.updateResume(...args),
   listResumesResult: (...args: unknown[]) => api.listResumesResult(...args),
@@ -202,6 +210,7 @@ function everythingSaves(): void {
     },
   }));
   api.listResumesResult.mockResolvedValue({ ok: true, data: [] });
+  api.createResumeFromMapping.mockResolvedValue({ ok: true, resume: { id: 'cloud-draft-1' } });
   api.uploadResume.mockResolvedValue({ ok: true, resume: { id: 'cloud-resume-1' } });
   api.updateResume.mockResolvedValue({ id: 'cloud-resume-1' });
   api.createCoverLetter.mockResolvedValue({});
@@ -245,6 +254,7 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
     expect(api.createApplication).not.toHaveBeenCalled();
     expect(api.uploadResume).not.toHaveBeenCalled();
+    expect(api.createResumeFromMapping).not.toHaveBeenCalled();
     expect(api.createCoverLetter).not.toHaveBeenCalled();
     expect(api.createAnswer).not.toHaveBeenCalled();
     expect(api.createSavedSearch).not.toHaveBeenCalled();
@@ -262,6 +272,7 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     seedGuestDevice();
     const m = await loadModules();
     everythingSaves();
+    api.getGuestResumeFile.mockResolvedValue(new File(['text'], 'cv.txt'));
     api.updateResume.mockResolvedValueOnce(null);
     await m.migrateGuestData({ canResumes: true, userId: 'profile-a' });
     expect(api.uploadResume).toHaveBeenCalledOnce();
@@ -377,6 +388,7 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     const forB = await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
     expect(api.createApplication).not.toHaveBeenCalled();
     expect(api.uploadResume).not.toHaveBeenCalled();
+    expect(api.createResumeFromMapping).not.toHaveBeenCalled();
     expect(api.createCoverLetter).not.toHaveBeenCalled();
     expect(api.createAnswer).not.toHaveBeenCalled();
     expect(m.buildMigrationMessage(forB)).toBeNull();
@@ -394,7 +406,7 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     // A's next pass moves them up.
     const forA = await m.migrateGuestData({ canResumes: true, userId: 'profile-a' });
     expect(api.createApplication).toHaveBeenCalledWith('job-1', 'saved');
-    expect(api.uploadResume).toHaveBeenCalledOnce();
+    expect(api.createResumeFromMapping).toHaveBeenCalledOnce();
     expect(api.createCoverLetter).toHaveBeenCalledOnce();
     expect(api.createAnswer).toHaveBeenCalledOnce();
     expect(forA).toMatchObject({ applications: 1, resumes: 1, coverLetters: 1, answers: 1 });

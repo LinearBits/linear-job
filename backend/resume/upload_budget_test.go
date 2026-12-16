@@ -35,7 +35,7 @@ func TestUploadBudgetRejectsBeforeProcessing(t *testing.T) {
 					repo.failure = errors.New("ledger unavailable")
 					expected = http.StatusServiceUnavailable
 				}
-				h := newTestHandler(repo, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+				h := newUploadHandler(t, repo)
 				data := []byte("%PDF- invalid document that must not reach extraction")
 				req := multipartResumeRequest(t, "cv.pdf", "application/pdf", data)
 				req.URL.Path = route
@@ -67,7 +67,7 @@ func TestUploadBudgetAlsoBoundsReprocessing(t *testing.T) {
 	base := newIngestionFakeStore(&fakeStore{resume: &Resume{ID: "resume-1", OwnerProfileID: ownerID, FileSizeBytes: 100}})
 	base.current = Resume{ID: "resume-1", OwnerProfileID: ownerID, FileSizeBytes: 100}
 	repo := &budgetedReprocessFake{ingestionFakeStore: base}
-	h := newTestHandler(repo, fakeProfiles{}, fakeAuth{p: paidProfile(ownerID)}, nil)
+	h := newUploadHandler(t, repo)
 	req := httptest.NewRequest(http.MethodPost, "/api/resumes/resume-1/process", nil)
 	result := serve(t, h, req)
 	if result.Code != http.StatusTooManyRequests || repo.calls != 1 || base.beginCalls != 0 {
@@ -81,10 +81,11 @@ func TestReprocessingWithoutAIAccessSpendsNoBudget(t *testing.T) {
 	base := newIngestionFakeStore(&fakeStore{resume: &Resume{ID: "resume-1", OwnerProfileID: ownerID, FileSizeBytes: 100}})
 	base.current = Resume{ID: "resume-1", OwnerProfileID: ownerID, FileSizeBytes: 100}
 	repo := &budgetedReprocessFake{ingestionFakeStore: base}
-	free := &profile.Profile{ID: ownerID, PlanID: "free", SubscriptionStatus: "none"}
-	h := newTestHandler(repo, fakeProfiles{}, fakeAuth{p: free}, nil)
-	result := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/resume-1/process", nil))
-	if result.Code != http.StatusForbidden || repo.calls != 0 {
-		t.Fatalf("status=%d budget calls=%d, want 403 with no reservation", result.Code, repo.calls)
+	for _, p := range []*profile.Profile{{ID: ownerID, PlanID: "free"}, paidProfile(ownerID)} {
+		h := newTestHandler(repo, fakeProfiles{}, fakeAuth{p: p}, nil)
+		result := serve(t, h, httptest.NewRequest(http.MethodPost, "/api/resumes/resume-1/process", nil))
+		if result.Code != http.StatusForbidden || repo.calls != 0 {
+			t.Fatalf("status=%d budget calls=%d, want 403 with no reservation", result.Code, repo.calls)
+		}
 	}
 }

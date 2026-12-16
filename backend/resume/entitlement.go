@@ -4,8 +4,8 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/LinearBits/linear-job/access"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/access"
 )
 
 // SetEntitlementEngine wires résumé feature gates to Pad's plan catalog.
@@ -58,9 +58,6 @@ func (h *Handler) aiResumeEnabled(ctx context.Context, p *jobcontract.Profile) b
 // (a member with no key, now that the platform key is staff-only) the pass
 // would only mark the résumé "processing" and rewrite the same chunks.
 func (h *Handler) aiIndexingEnabled(ctx context.Context, p *jobcontract.Profile) bool {
-	client, err := h.resolveAIFeatureClient(ctx, p.ID, jobcontract.FeatureResume, jobcontract.ModeUser)
-	if err != nil || client == nil || !client.Enabled() {
-		return false
-	}
-	return client.IsPersonal() || access.Has(ctx, h.engine, p, jobcontract.FlagAIResume)
+	client, err := h.resumeParseClient(ctx, p)
+	return err == nil && client != nil
 }

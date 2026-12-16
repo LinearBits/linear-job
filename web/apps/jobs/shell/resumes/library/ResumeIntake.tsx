@@ -5,10 +5,10 @@ import { UploadGlyph } from './UploadGlyph';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import { uploadResume, type Resume } from '../data/resumesApi';
 import { findFileFormat } from '../data/resumeFormats';
-import { extractionErrorCopy } from '../data/resumeIntakeErrors';
+import { extractionErrorCopy, showProviderSettings } from '../data/resumeIntakeErrors';
 import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resumePortableImport';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
-import { createGuestResumeFromFile } from '../guestUpload';
+import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { createOwnedResume } from './createOwnedResume';
 import { useResumeFormats } from '../useResumeFormats';
 
@@ -23,8 +23,6 @@ export function ResumeIntake({
   onUploaded,
   onOpenSettings,
   onPasteText,
-  ensureSignedIn,
-  useLocal,
   disabled,
   atLimit,
   compact = false,
@@ -34,8 +32,6 @@ export function ResumeIntake({
   onUploaded: (resume: Resume) => void;
   onOpenSettings: () => void;
   onPasteText: () => void;
-  ensureSignedIn: () => Promise<string | null>;
-  useLocal: boolean;
   disabled: boolean;
   atLimit: boolean;
   /** Compact add tile alongside existing résumés. */
@@ -51,12 +47,20 @@ export function ResumeIntake({
   // drop state stable across the whole zone.
   const dragDepthRef = useRef(0);
   const [busy, setBusy] = useState(false);
-  const [error, setErrorState] = useState<{ title?: string; message: string } | null>(null);
-  const setError = (message: string, title?: string) =>
-    setErrorState(message ? { message, ...(title ? { title } : {}) } : null);
+  const [error, setErrorState] = useState<{
+    title?: string;
+    message: string;
+    code?: string | undefined;
+  } | null>(null);
+  const setError = (message: string, title?: string, code?: string) =>
+    setErrorState(message ? { message, code, ...(title ? { title } : {}) } : null);
   const [dragOver, setDragOver] = useState(false);
   const { accept, catalog, extensionList, maxSizeLabel, validate } = useResumeFormats();
-  const blocked = disabled || atLimit;
+  const access = useResumeImportGate(!atLimit);
+  const blocked = disabled || atLimit || access.status !== 'ready';
+  if (!atLimit && access.status !== 'ready') {
+    return <ResumeImportGate access={access} onOpenSettings={onOpenSettings} compact={compact} />;
+  }
 
   const handleFile = async (file: File) => {
     if (blocked || busyRef.current) return;
@@ -83,7 +87,6 @@ export function ResumeIntake({
           );
           return;
         }
-        if (useLocal) await ensureSignedIn();
         const res = await createOwnedResume(
           {
             title: parsed.title,
@@ -91,7 +94,7 @@ export function ResumeIntake({
             contentType: 'application/json',
             mapping: parsed.mapping,
           },
-          useLocal,
+          false,
           'Could not import this JSON résumé — please try again.',
         );
         if (!res.ok) setError(res.error);
@@ -101,7 +104,6 @@ export function ResumeIntake({
       if (lowerName.endsWith('.md') || lowerName.endsWith('.markdown')) {
         const text = await file.text();
         const parsed = parseMarkdownResumeImport(text, file.name.replace(/\.(md|markdown)$/i, ''));
-        if (useLocal) await ensureSignedIn();
         const res = await createOwnedResume(
           {
             title: parsed.title,
@@ -109,18 +111,11 @@ export function ResumeIntake({
             contentType: 'text/markdown',
             mapping: parsed.mapping,
           },
-          useLocal,
+          false,
           'Could not import this Markdown résumé — please try again.',
         );
         if (!res.ok) setError(res.error);
         else onUploaded(res.resume);
-        return;
-      }
-      if (useLocal) {
-        // Preview parse needs a session cookie (anonymous guests are fine).
-        await ensureSignedIn();
-        onUploaded(await createGuestResumeFromFile(file));
-        track('jobs_resume_upload', { signed_in: 'no' });
         return;
       }
       const res = await uploadResume(file);
@@ -133,7 +128,7 @@ export function ResumeIntake({
             res.error,
             findFileFormat(file, catalog.formats)?.id,
           );
-          setError(copy.message, copy.title);
+          setError(copy.message, copy.title, res.code);
         } else {
           setError(formatResumeAiError(res.error));
         }
@@ -142,11 +137,7 @@ export function ResumeIntake({
       onUploaded(res.resume);
       track('jobs_resume_upload', { signed_in: 'yes' });
     } catch {
-      setError(
-        useLocal
-          ? 'Could not save this file on your device — please try again.'
-          : 'Could not upload this résumé — please try again.',
-      );
+      setError('Could not upload this résumé. Please try again.');
     } finally {
       busyRef.current = false;
       setBusy(false);
@@ -168,7 +159,7 @@ export function ResumeIntake({
     if (file) void handleFile(file);
   };
 
-  const formats = `${extensionList} · up to ${maxSizeLabel}${useLocal ? '' : ' · private by default'}`;
+  const formats = `${extensionList} · up to ${maxSizeLabel} · private by default · parsed with your AI provider`;
 
   const fileInput = (
     <input
@@ -211,7 +202,7 @@ export function ResumeIntake({
         {error.title ? <strong className="font-semibold">{error.title}. </strong> : null}
         {error.message}
       </p>
-      {isOpenAIKeyError(error.message) ? (
+      {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
         <button
           type="button"
           onClick={onOpenSettings}
@@ -243,7 +234,7 @@ export function ResumeIntake({
           {atLimit
             ? `${MAX_SOURCE_RESUMES} of ${MAX_SOURCE_RESUMES} résumés saved`
             : busy
-              ? 'Uploading your résumé…'
+              ? 'Reading your résumé…'
               : disabled
                 ? 'Upload paused'
                 : dragOver
@@ -256,7 +247,7 @@ export function ResumeIntake({
           {atLimit
             ? 'Delete one to add another. Tailored versions don’t count toward the limit.'
             : busy
-              ? 'Reading the file. You can review each section next.'
+              ? 'Waiting for your AI provider to identify the sections.'
               : disabled
                 ? 'Finish the current action to add a file.'
                 : formats}

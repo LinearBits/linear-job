@@ -11,6 +11,8 @@ const mockUpdateApplication = vi.fn();
 const mockListGuestApplications = vi.fn();
 const mockDeleteGuestApplication = vi.fn();
 const mockUploadResume = vi.fn();
+const mockGetResumeAiRoute = vi.fn();
+const mockCreateResumeFromMapping = vi.fn();
 const mockUpdateResume = vi.fn();
 const mockListResumesResult = vi.fn();
 const mockListGuestResumes = vi.fn();
@@ -26,6 +28,8 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
 }));
 
 vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
+  getResumeAiRoute: () => mockGetResumeAiRoute(),
+  createResumeFromMapping: (...args: unknown[]) => mockCreateResumeFromMapping(...args),
   uploadResume: (...args: unknown[]) => mockUploadResume(...args),
   updateResume: (...args: unknown[]) => mockUpdateResume(...args),
   listResumesResult: (...args: unknown[]) => mockListResumesResult(...args),
@@ -154,6 +158,7 @@ beforeEach(() => {
   mockGetGuestResume.mockReturnValue(null);
   mockGetGuestResumeFile.mockResolvedValue(null);
   mockDeleteGuestResumeFile.mockResolvedValue(true);
+  mockGetResumeAiRoute.mockResolvedValue({ ok: true, data: { available: true, source: 'byok' } });
   mockUpdateResume.mockResolvedValue({ id: 'server-resume' });
   mockListGuestApplications.mockReturnValue([]);
 });
@@ -288,8 +293,8 @@ describe('migrateGuestData — retained resumes', () => {
       new File(['resume'], 'resume.txt', { type: 'text/plain' }),
     );
     mockUploadResume
-      .mockResolvedValueOnce({ ok: true, resume: {} })
-      .mockResolvedValueOnce({ ok: true, resume: {} })
+      .mockResolvedValueOnce({ ok: true, resume: { id: 'cloud-1' } })
+      .mockResolvedValueOnce({ ok: true, resume: { id: 'cloud-2' } })
       .mockResolvedValueOnce({ ok: false, error: 'resume_limit_reached' })
       .mockResolvedValueOnce({ ok: false, error: 'resume_limit_reached' });
 
@@ -309,7 +314,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockGetGuestResumeFile.mockResolvedValue(
       new File(['resume'], 'resume.txt', { type: 'text/plain' }),
     );
-    mockUploadResume.mockResolvedValue({ ok: true, resume: {} });
+    mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
     mockDeleteGuestResumeFile.mockResolvedValue(false);
 
     const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
@@ -320,21 +325,35 @@ describe('migrateGuestData — retained resumes', () => {
     expect(mockDeleteGuestResume).not.toHaveBeenCalled();
   });
 
-  it('uses a text filename for a generated fallback and restores the exact guest mapping', async () => {
+  it('retains a guest source file locally if the account has no key', async () => {
+    const local = guestResume('g1');
+    mockListGuestResumes.mockReturnValue([local]);
+    mockGetGuestResumeFile.mockResolvedValue(new File(['text'], 'cv.txt'));
+    mockGetResumeAiRoute.mockResolvedValue({
+      ok: true,
+      data: { available: false, source: 'none' },
+    });
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
+    expect(result.retainedResumes).toBe(1);
+    expect(mockUploadResume).not.toHaveBeenCalled();
+    expect(mockDeleteGuestResume).not.toHaveBeenCalled();
+    expect(mockDeleteGuestResumeFile).not.toHaveBeenCalled();
+  });
+
+  it('saves a manual guest draft without uploading a file', async () => {
     const local = guestResume('g1');
     local.originalFilename = 'Senior Engineer.pdf';
     local.mapping.skills = [{ name: 'Go', category: 'backend', tags: ['go'], weight: 1 }];
     mockListGuestResumes.mockReturnValue([local]);
     mockGetGuestResume.mockReturnValue(local);
     mockGetGuestResumeFile.mockResolvedValue(null);
-    mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
+    mockCreateResumeFromMapping.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
 
     const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
 
-    const uploadedFile = mockUploadResume.mock.calls[0]?.[0] as File;
-    expect(uploadedFile.name).toBe('resume.txt');
-    expect(uploadedFile.type).toBe('text/plain');
-    expect(mockUpdateResume).toHaveBeenCalledWith('server-1', {
+    expect(mockUploadResume).not.toHaveBeenCalled();
+    expect(mockUpdateResume).not.toHaveBeenCalled();
+    expect(mockCreateResumeFromMapping).toHaveBeenCalledWith({
       title: local.title,
       mapping: local.mapping,
       isPublic: false,
@@ -407,6 +426,7 @@ describe('migrateGuestData — retained resumes', () => {
     const local = guestResume('g1');
     mockListGuestResumes.mockReturnValue([local]);
     mockGetGuestResume.mockReturnValue(local);
+    mockGetGuestResumeFile.mockResolvedValue(new File(['text'], 'cv.txt'));
     mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-1' } });
     mockUpdateResume.mockResolvedValueOnce(null).mockResolvedValue({ id: 'server-1' });
     mockListResumesResult.mockResolvedValue({ ok: true, data: [{ id: 'server-1' }] });
@@ -429,6 +449,7 @@ describe('migrateGuestData — retained resumes', () => {
     const local = guestResume('g1');
     mockListGuestResumes.mockReturnValue([local]);
     mockGetGuestResume.mockReturnValue(local);
+    mockGetGuestResumeFile.mockResolvedValue(new File(['text'], 'cv.txt'));
     mockUploadResume
       .mockResolvedValueOnce({ ok: true, resume: { id: 'server-1' } })
       .mockResolvedValueOnce({ ok: true, resume: { id: 'server-2' } });
@@ -461,7 +482,7 @@ describe('migrateGuestData — retained resumes', () => {
     mockListGuestResumes.mockReturnValue([local]);
     mockGetGuestResume.mockReturnValue(local);
     mockGetGuestResumeFile.mockResolvedValue(null);
-    mockUploadResume.mockResolvedValue({ ok: true, resume: { id: 'server-resume-1' } });
+    mockCreateResumeFromMapping.mockResolvedValue({ ok: true, resume: { id: 'server-resume-1' } });
     localStorage.setItem(STORAGE_KEYS.HUB_ACTIVE_RESUME, JSON.stringify(localId));
 
     await migrateGuestData({ canResumes: true, userId: 'profile-a' });

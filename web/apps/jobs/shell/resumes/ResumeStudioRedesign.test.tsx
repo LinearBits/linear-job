@@ -11,11 +11,19 @@ import { ReviewPanel } from './studio/ReviewPanel';
 import { StudioStage } from './studio/StudioStage';
 import { ResumeDesignPanel } from './workspace/ResumeStudioPanels';
 
+vi.mock('@/platform/session/authContext', () => ({
+  useAuthOptional: () => ({ userId: 'member', isAnonymous: false }),
+}));
+
 // The update dialog reads the intake's accepted formats; keep it off the network.
 vi.mock('./data/resumesApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./data/resumesApi')>();
   return {
     ...actual,
+    getResumeAiRoute: vi
+      .fn()
+      .mockResolvedValue({ ok: true, data: { available: true, source: 'byok' } }),
+    previewResumeFile: vi.fn(),
     listResumeFormats: vi.fn(
       async () => (await import('./data/resumeFormats')).FALLBACK_RESUME_FORMAT_CATALOG,
     ),
@@ -233,6 +241,58 @@ describe('Résumé Studio Redesign components', () => {
     expect(onExportPdf).not.toHaveBeenCalled();
   });
 
+  it('does not preview a dropped file until a key is available', async () => {
+    const { getResumeAiRoute, previewResumeFile } = await import('./data/resumesApi');
+    vi.mocked(getResumeAiRoute).mockResolvedValueOnce({
+      ok: true,
+      data: { available: false, source: 'none', provider: '', model: '', staff: false },
+    });
+    const openSettings = vi.fn();
+    render(
+      <ResumeUpdateDialog
+        open
+        onClose={vi.fn()}
+        onOpenSettings={openSettings}
+        currentTitle="CV"
+        initialFile={new File(['cv'], 'resume.pdf')}
+        currentMapping={BASE_MAPPING}
+        onApplyMerge={vi.fn()}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect AI key' }));
+    expect(openSettings).toHaveBeenCalledOnce();
+    expect(previewResumeFile).not.toHaveBeenCalled();
+    expect(document.querySelector('input[type="file"]')).toBeNull();
+  });
+
+  it('does not offer to merge an incomplete AI preview', async () => {
+    const { previewResumeFile } = await import('./data/resumesApi');
+    vi.mocked(previewResumeFile).mockResolvedValueOnce({
+      ok: true,
+      data: {
+        title: 'CV',
+        originalFilename: 'resume.pdf',
+        contentType: 'application/pdf',
+        parseMode: 'basic',
+        parseError: 'Could not parse experience',
+        mapping: BASE_MAPPING,
+      },
+    });
+    render(
+      <ResumeUpdateDialog
+        open
+        onClose={vi.fn()}
+        onOpenSettings={vi.fn()}
+        currentTitle="CV"
+        initialFile={new File(['cv'], 'resume.pdf')}
+        currentMapping={BASE_MAPPING}
+        onApplyMerge={vi.fn()}
+      />,
+    );
+    expect(await screen.findByText('Could not parse experience')).toBeTruthy();
+    expect(screen.queryByText(/Detected changes/)).toBeNull();
+  });
+
   it('ResumeUpdateDialog parses incoming JSON Resume and merges selected sections', async () => {
     const onApplyMerge = vi.fn();
     render(
@@ -241,10 +301,12 @@ describe('Résumé Studio Redesign components', () => {
         onClose={vi.fn()}
         currentTitle="Ada Systems CV"
         currentMapping={BASE_MAPPING}
+        onOpenSettings={vi.fn()}
         onApplyMerge={onApplyMerge}
       />,
     );
 
+    await screen.findByRole('button', { name: 'Choose updated résumé file' });
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
     const jsonFile = new File(
       [

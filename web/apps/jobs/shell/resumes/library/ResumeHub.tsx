@@ -82,7 +82,6 @@ export interface ResumeHubProps {
   onUpdateFromFile: (summary: ResumeSummary, file?: File) => void;
   onLoadResume: (id: string) => Promise<Resume | null>;
   onOpenSettings: () => void;
-  ensureSignedIn: () => Promise<string | null>;
   onBrowseDirectory: () => void;
 }
 
@@ -148,8 +147,6 @@ export function ResumeHub(props: ResumeHubProps) {
       onUploaded={props.onUploaded}
       onOpenSettings={props.onOpenSettings}
       onPasteText={() => props.onAdd('paste')}
-      ensureSignedIn={props.ensureSignedIn}
-      useLocal={useLocal}
       disabled={adding && !uploading}
       atLimit={atLimit}
       onBusyChange={setUploading}

@@ -262,6 +262,8 @@ var exportQueries = []jobcontract.ExportQuery{
 // exportExempt lists the tables the erasure rules delete but exportQueries
 // does not read, each with the reason.
 var exportExempt = map[string]string{
+	"linear_job.private_follow_ups": "Encrypted private tracker. Only the designated verified administrator can open or download it through the private workspace.",
+
 	"linear_job.jobtrace_forwarded_applications": "Derived deduplication fingerprints for forwarded applications; the applications themselves are exported.",
 
 	"linear_job.jobtrace_apply_identity_attempts": "Scheduler retry timestamp for provisioning the apply identity.",

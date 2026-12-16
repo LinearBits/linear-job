@@ -1,9 +1,9 @@
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { columns, entries, payInputInvalid, value, type Cell, type Sheet } from './TrackerBook';
-import { openTracker, sealTracker } from './workspaceApi';
+import { openTracker } from './workspaceApi';
 import type { WorkspaceFile } from './workspaceTypes';
 
-type Change = [sheet: number, row: number, column: string, text: string];
+export type Change = [sheet: number, row: number, column: string, text: string];
 
 export function editedCell(original: Cell | undefined, text: string): Cell {
   if (original?.text === text) return original;
@@ -60,55 +60,22 @@ export function applyTrackerChanges(original: Sheet[], changes: unknown) {
   return book;
 }
 
-export type TrackerCopy = {
-  book: Sheet[];
-  sealed: string | null;
-  error?: 'storage' | 'restore';
-};
-
-export async function restoreTracker(
-  file: WorkspaceFile,
-  original: Sheet[],
-  signal: AbortSignal,
-): Promise<TrackerCopy> {
-  let sealed: string | null;
-  try {
-    sealed = localStorage.getItem(STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id));
-  } catch {
-    return { book: original, sealed: null, error: 'storage' };
-  }
-  if (sealed === null) return { book: original, sealed };
-  try {
-    const changes = await openTracker(file, sealed, signal);
-    return { book: applyTrackerChanges(original, changes), sealed };
-  } catch {
-    // A broken or unavailable draft must not be silently overwritten.
-    return { book: original, sealed, error: 'restore' };
-  }
-}
-
 export class DraftConflict extends Error {}
 
-function updateCopy(file: WorkspaceFile, previous: string | null, next: string | null) {
-  const key = STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id);
-  if (localStorage.getItem(key) !== previous) throw new DraftConflict();
-  if (next === null) localStorage.removeItem(key);
-  else localStorage.setItem(key, next);
+// Browser drafts from before server sync may be the only copy of an edit.
+// Only discard one after a successful create with that exact draft.
+export function legacyDraft(file: WorkspaceFile) {
+  return localStorage.getItem(STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id));
+}
+
+export async function restoreTracker(file: WorkspaceFile, original: Sheet[], signal: AbortSignal) {
+  const sealed = legacyDraft(file);
+  if (sealed === null) return { book: original, sealed };
+  const changes = await openTracker(file, sealed, signal);
+  return { book: applyTrackerChanges(original, changes), sealed };
 }
 
 export function clearTracker(file: WorkspaceFile, previous: string) {
-  updateCopy(file, previous, null);
-}
-
-export async function saveTracker(
-  file: WorkspaceFile,
-  previous: string | null,
-  original: Sheet[],
-  book: Sheet[],
-  signal: AbortSignal,
-) {
-  const sealed = await sealTracker(file, trackerChanges(original, book), signal);
-  signal.throwIfAborted();
-  updateCopy(file, previous, sealed);
-  return { book, sealed };
+  if (legacyDraft(file) !== previous) throw new DraftConflict();
+  localStorage.removeItem(STORAGE_KEYS.PRIVATE_TRACKER_DRAFT(file.id));
 }

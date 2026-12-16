@@ -134,6 +134,13 @@ func TestPrivateWorkspaceRejectsBeforeAnyStorageRead(t *testing.T) {
 				for _, operation := range []string{"seal", "open"} {
 					requestDraft(t, mux, operation, "{}", tc.headers, http.StatusNotFound)
 				}
+				profile := owner.ID
+				if session, ok := tc.auth.(fakeAuth); ok && session.p != nil {
+					profile = session.p.ID
+				}
+				trackerRequestWithHeaders(t, mux, profile, privateQueueURL, "", tc.headers, http.StatusNotFound)
+				trackerRequestWithHeaders(t, mux, profile, privateQueueURL, trackerBody(0, testTrackerState), tc.headers, http.StatusNotFound)
+				trackerRequestWithHeaders(t, mux, profile, privateReminderURL, "", tc.headers, http.StatusNotFound)
 			}
 			if len(store.reads) != 0 {
 				t.Fatal("unauthorized request read storage")

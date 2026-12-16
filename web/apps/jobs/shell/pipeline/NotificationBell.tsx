@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CheckCheck, Loader2, Settings } from 'lucide-react';
+import { Bell, CheckCheck, Loader2, LockKeyhole, Settings } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -11,6 +11,7 @@ import {
 import type { JobsNotification } from '@jobs/lib/types/jobTypes';
 // The barrel's hook, so screens that stub the pipeline module stub the bell's count too.
 import { useInboxUnread } from '@jobs/shell/pipeline';
+import { usePrivateReminders } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { publishInboxUnread } from './pipelineBadges';
 
 /** One bell row: every notification of a kind, newest first. */
@@ -83,11 +84,21 @@ function ago(iso: string, now: number): string {
 /**
  * The Jobs bell: unread count from the inbox badge, and on open the recent
  * notifications grouped by kind, with Mark all read and a link to settings.
- * Nothing is fetched until it opens. It lives in the header, so the panel
- * opens downward.
+ * Inbox details load on open. Separately authorized private reminders
+ * contribute to the badge without entering the inbox or its read receipts.
  */
 export function NotificationBell() {
   const unread = useInboxUnread();
+  const { reminders, status: reminderStatus, retry } = usePrivateReminders();
+  const due = reminders?.due ?? 0;
+  const count = unread + due;
+  const label = [
+    'Jobs notifications',
+    unread > 0 && `${unread} unread`,
+    due > 0 && `${due} private follow-up${due === 1 ? '' : 's'} due`,
+  ]
+    .filter(Boolean)
+    .join(', ');
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [groups, setGroups] = useState<NotificationGroup[] | null>(null);
@@ -197,25 +208,30 @@ export function NotificationBell() {
   const elsewhere = groups ? Math.max(0, unread - groups.reduce((sum, g) => sum + g.unread, 0)) : 0;
 
   return (
-    <div ref={rootRef} className="relative inline-flex shrink-0">
+    <div
+      ref={rootRef}
+      className="relative inline-flex shrink-0 ph-no-capture"
+      data-analytics-sensitive="true"
+      data-route-replay="blocked"
+    >
       <button
         ref={triggerRef}
         type="button"
         className="jobs-topbar-btn jobs-topbar-btn--icon"
         title="Jobs notifications"
-        aria-label={unread > 0 ? `Jobs notifications, ${unread} unread` : 'Jobs notifications'}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
         <Bell className="jobs-nav-icon" aria-hidden />
-        {unread > 0 ? (
+        {count > 0 ? (
           <span
             aria-hidden
             className="absolute -right-0.5 -top-0.5 grid min-w-4 place-items-center rounded-full bg-bad px-1 text-[10px] font-bold leading-4 text-white tabular-nums"
           >
-            {unread > 99 ? '99+' : unread}
+            {count > 99 ? '99+' : count}
           </span>
         ) : null}
       </button>
@@ -271,6 +287,32 @@ export function NotificationBell() {
             {status}
           </p>
           <div className="min-h-0 max-h-96 overflow-y-auto overscroll-contain">
+            {reminders && (
+              <Link
+                to={`${JOBS_PATHS.pipeline}?followups=1`}
+                onClick={() => setOpen(false)}
+                className="flex items-start gap-2 border-b border-[var(--jobs-hairline)] px-3 py-3 text-[length:var(--fs-xs)] text-ink hover:bg-[var(--jobs-muted-fill)]"
+              >
+                <LockKeyhole aria-hidden className="size-4 shrink-0 text-ink2" />
+                <span className="flex flex-col gap-1">
+                  <strong className="font-medium">Private follow-ups</strong>
+                  <span className="tabular-nums text-ink2">
+                    {due
+                      ? `${reminders.overdue} overdue · ${due - reminders.overdue} due today`
+                      : 'None due today'}
+                    {' · Open queue'}
+                  </span>
+                </span>
+              </Link>
+            )}
+            {reminderStatus === 'error' && (
+              <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]">
+                <span role="alert">Couldn’t check private reminders.</span>
+                <button type="button" className="jobs-btn-soft" onClick={retry}>
+                  Retry
+                </button>
+              </div>
+            )}
             {groups === null ? (
               <p
                 role="status"
@@ -281,7 +323,12 @@ export function NotificationBell() {
               </p>
             ) : groups.length === 0 ? (
               <div className="grid justify-items-center gap-2 px-3 py-6 text-center text-[length:var(--fs-xs)] text-ink3">
-                <p role={error ? 'alert' : undefined}>{error ?? 'You are all caught up.'}</p>
+                <p role={error ? 'alert' : undefined}>
+                  {error ??
+                    (reminderStatus === 'hidden'
+                      ? 'You are all caught up.'
+                      : 'No other notifications.')}
+                </p>
                 {error ? (
                   <button type="button" className="jobs-btn-soft" onClick={load}>
                     Try again

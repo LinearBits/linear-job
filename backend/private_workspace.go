@@ -39,14 +39,16 @@ var (
 // A separately provisioned, read-only archive. No profile, extension, or
 // résumé API can publish objects here or resolve keys from a supplied path.
 type privateWorkspace struct {
-	auth   jobcontract.HubAuthenticator
-	email  string
-	store  jobcontract.FileReader
-	aead   cipher.AEAD
-	drafts cipher.AEAD
+	auth      jobcontract.HubAuthenticator
+	email     string
+	store     jobcontract.FileReader
+	aead      cipher.AEAD
+	drafts    cipher.AEAD
+	followUps cipher.AEAD
+	tracker   privateFollowUpStore
 }
 
-func newPrivateWorkspace(auth jobcontract.Authenticator, cfg jobcontract.PrivateWorkspace) privateWorkspace {
+func newPrivateWorkspace(auth jobcontract.Authenticator, cfg jobcontract.PrivateWorkspace, tracker privateFollowUpStore) privateWorkspace {
 	// The normal Jobs fallback for an authenticator without impersonation
 	// support cannot prove this is the administrator's own session.
 	session, ok := auth.(jobcontract.HubAuthenticator)
@@ -62,15 +64,26 @@ func newPrivateWorkspace(auth jobcontract.Authenticator, cfg jobcontract.Private
 	if err != nil {
 		return privateWorkspace{}
 	}
-	draftKey, err := hkdf.Key(sha256.New, key, nil, "linear-job/private-workspace/tracker-drafts/v1", 32)
+	drafts, err := workspaceSubkey(key, "tracker-drafts")
 	if err != nil {
 		return privateWorkspace{}
 	}
-	drafts, err := workspaceCipher(draftKey)
+	followUps, err := workspaceSubkey(key, "follow-ups")
 	if err != nil {
 		return privateWorkspace{}
 	}
-	return privateWorkspace{auth: session, email: email, store: cfg.Store, aead: aead, drafts: drafts}
+	return privateWorkspace{
+		auth: session, email: email, store: cfg.Store, aead: aead,
+		drafts: drafts, followUps: followUps, tracker: tracker,
+	}
+}
+
+func workspaceSubkey(key []byte, purpose string) (cipher.AEAD, error) {
+	derived, err := hkdf.Key(sha256.New, key, nil, "linear-job/private-workspace/"+purpose+"/v1", 32)
+	if err != nil {
+		return nil, err
+	}
+	return workspaceCipher(derived)
 }
 
 func workspaceCipher(key []byte) (cipher.AEAD, error) {
@@ -98,6 +111,9 @@ func (h *Hub) registerPrivateWorkspace(mux httproute.Router) {
 	routes.HandleFunc("GET /api/jobs/private-workspace/access", h.workspace.access)
 	routes.HandleFunc("GET /api/jobs/private-workspace", h.workspace.content)
 	routes.HandleFunc("GET /api/jobs/private-workspace/files/{id}", h.workspace.content)
+	routes.HandleFunc("GET /api/jobs/private-workspace/follow-ups", h.workspace.privateTracker(false))
+	routes.HandleFunc("POST /api/jobs/private-workspace/follow-ups", h.workspace.privateTracker(false))
+	routes.HandleFunc("GET /api/jobs/private-workspace/reminders", h.workspace.privateTracker(true))
 	routes.HandleFunc("POST /api/jobs/private-workspace/tracker/{id}/seal", h.workspace.draft(false))
 	routes.HandleFunc("POST /api/jobs/private-workspace/tracker/{id}/open", h.workspace.draft(true))
 }

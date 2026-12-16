@@ -123,7 +123,7 @@ func New(deps Deps, cfg Config) *Hub {
 		resumes:   resumeHandler,
 		employer:  employerHandler,
 		mailIn:    mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
-		workspace: newPrivateWorkspace(deps.Auth, deps.PrivateWorkspace),
+		workspace: newPrivateWorkspace(deps.Auth, deps.PrivateWorkspace, privateFollowUpRepository{db}),
 	}
 	return hub
 }

@@ -22,8 +22,10 @@ import {
   type FollowUpQueueItem,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { contractTypeLabel, employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
+import { usePrivateFollowUps } from '@jobs/shell/privateWorkspace/usePrivateFollowUps';
 import { PipelineDialog } from '../PipelineDialog';
 import type { ComposeInitial } from '../inbox/EmailComposeDialog';
+import { PrivateFollowUpRows, privateQueueGroups } from './PrivateFollowUpRows';
 
 const EmailComposeDialog = lazy(() =>
   import('../inbox/EmailComposeDialog').then((m) => ({ default: m.EmailComposeDialog })),
@@ -41,7 +43,7 @@ const CADENCE_LABELS: Record<string, string> = {
   contact_follow_up: 'Contact follow-up',
 };
 
-type QueueFilter = 'all' | 'urgent' | 'interviews' | 'applied' | 'contacts' | 'saved';
+type QueueFilter = 'all' | 'urgent' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
 
 function followUpTarget(item: FollowUpQueueItem) {
   if (
@@ -74,7 +76,10 @@ export function FollowUpQueueDialog({
 }) {
   const { push } = useToast();
   const [items, setItems] = useState<FollowUpQueueItem[] | null>(null);
-  const [filter, setFilter] = useState<QueueFilter>('all');
+  const [selection, setFilter] = useState<QueueFilter>('all');
+  const workspace = usePrivateFollowUps(open);
+  const ready = workspace.status === 'ready';
+  const filter = selection === 'private' && !ready ? 'all' : selection;
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [polishingKey, setPolishingKey] = useState<string | null>(null);
   const [compose, setCompose] = useState<{
@@ -97,52 +102,33 @@ export function FollowUpQueueDialog({
     };
   }, [open]);
 
-  const counts = useMemo(() => {
+  const groups = useMemo(() => {
     const list = items ?? [];
     return {
-      all: list.length,
-      urgent: list.filter((it) => it.priority === 1).length,
+      all: list,
+      urgent: list.filter((it) => it.priority === 1),
       interviews: list.filter(
         (it) =>
           it.cadenceKind === 'post_interview_thank_you' ||
           it.cadenceKind === 'interview_awaiting_reply' ||
           it.cadenceKind === 'offer_checkin',
-      ).length,
-      applied: list.filter((it) => it.cadenceKind.startsWith('applied_')).length,
+      ),
+      applied: list.filter((it) => it.cadenceKind.startsWith('applied_')),
       contacts: list.filter(
         (it) => it.targetType === 'contact' || it.cadenceKind === 'contact_follow_up',
-      ).length,
-      saved: list.filter((it) => it.cadenceKind === 'saved_lead_unapplied').length,
+      ),
+      saved: list.filter((it) => it.cadenceKind === 'saved_lead_unapplied'),
+      private: [],
     };
   }, [items]);
 
-  const filtered = useMemo(() => {
-    const list = items ?? [];
-    switch (filter) {
-      case 'urgent':
-        return list.filter((it) => it.priority === 1);
-      case 'interviews':
-        return list.filter(
-          (it) =>
-            it.cadenceKind === 'post_interview_thank_you' ||
-            it.cadenceKind === 'interview_awaiting_reply' ||
-            it.cadenceKind === 'offer_checkin',
-        );
-      case 'applied':
-        return list.filter((it) => it.cadenceKind.startsWith('applied_'));
-      case 'contacts':
-        return list.filter(
-          (it) => it.targetType === 'contact' || it.cadenceKind === 'contact_follow_up',
-        );
-      case 'saved':
-        return list.filter((it) => it.cadenceKind === 'saved_lead_unapplied');
-      default:
-        return list;
-    }
-  }, [items, filter]);
-
   if (!open) return null;
 
+  // Combine counts only. Private records must never become application or contact
+  // targets for the shared queue, AI, clipboard or mail actions below.
+  const personal = privateQueueGroups(ready ? workspace.items : []);
+  const filtered = groups[filter];
+  const count = (id: QueueFilter) => groups[id].length + personal[id].length;
   const removeLocally = (key: string) => {
     setItems((prev) => (prev ? prev.filter((it) => itemKey(it) !== key) : prev));
   };
@@ -255,33 +241,53 @@ export function FollowUpQueueDialog({
     );
   };
 
-  const filterTabs: { id: QueueFilter; label: string; count: number }[] = [
-    { id: 'all', label: 'All', count: counts.all },
-    { id: 'urgent', label: 'Due / Urgent', count: counts.urgent },
-    { id: 'interviews', label: 'Interviews', count: counts.interviews },
-    { id: 'applied', label: 'Applied', count: counts.applied },
-    { id: 'contacts', label: 'Contacts', count: counts.contacts },
-    { id: 'saved', label: 'Saved leads', count: counts.saved },
+  const filterTabs: { id: QueueFilter; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'urgent', label: 'Due / Urgent' },
+    { id: 'interviews', label: 'Interviews' },
+    { id: 'applied', label: 'Applied' },
+    { id: 'contacts', label: 'Contacts' },
+    { id: 'saved', label: 'Saved leads' },
   ];
+  if (ready) filterTabs.push({ id: 'private', label: 'Private' });
 
   return (
     <>
       <PipelineDialog
         title="Follow-up queue"
-        description="Unified reminders, fast check-ins, thank-you notes, and recruiter follow-ups — synced with Job Companion."
+        description="Plan reviews and log outreach."
         icon={BellRing}
         onClose={onClose}
         className="max-w-3xl"
       >
-        <div className="jobs-dialog__body grid gap-3 text-[length:var(--fs-xs)]">
+        <div
+          className="jobs-dialog__body ph-no-capture grid min-w-0 gap-3 text-[length:var(--fs-xs)]"
+          data-analytics-sensitive="true"
+          data-route-replay="blocked"
+        >
           <div role="tablist" aria-label="Filter follow-up queue" className="flex flex-wrap gap-1">
-            {filterTabs.map((tab) => (
+            {filterTabs.map((tab, index) => (
               <button
                 key={tab.id}
                 type="button"
                 role="tab"
                 aria-selected={filter === tab.id}
+                tabIndex={filter === tab.id ? 0 : -1}
                 onClick={() => setFilter(tab.id)}
+                onKeyDown={(event) => {
+                  const size = filterTabs.length;
+                  const targets: Record<string, number> = {
+                    Home: 0,
+                    End: size - 1,
+                    ArrowLeft: (index + size - 1) % size,
+                    ArrowRight: (index + 1) % size,
+                  };
+                  const next = targets[event.key];
+                  if (typeof next !== 'number') return;
+                  event.preventDefault();
+                  setFilter(filterTabs[next]!.id);
+                  event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
+                }}
                 className={cn(
                   'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
                   filter === tab.id
@@ -290,22 +296,45 @@ export function FollowUpQueueDialog({
                 )}
               >
                 {tab.label}
-                <span className="tabular-nums opacity-75">{tab.count}</span>
+                <span className="tabular-nums opacity-75">{count(tab.id)}</span>
               </button>
             ))}
           </div>
 
-          {items === null ? (
+          {workspace.status === 'loading' ? (
+            <p role="status" className="text-ink3">
+              Checking private reminders…
+            </p>
+          ) : workspace.status === 'error' ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2">
+              {workspace.error || 'Couldn’t load private reminders.'}
+              <Button size="xs" onClick={workspace.retry}>
+                Retry
+              </Button>
+            </div>
+          ) : ready ? (
+            <PrivateFollowUpRows
+              items={personal[filter]}
+              showAll={filter === 'private'}
+              canCollapse={filtered.length > 0}
+              workspace={workspace}
+            />
+          ) : null}
+
+          {filter === 'private' ? null : items === null ? (
             <div className="grid gap-2" role="status" aria-label="Loading follow-up queue">
               <Skeleton className="h-20 w-full" />
               <Skeleton className="h-20 w-full" />
             </div>
           ) : filtered.length === 0 ? (
-            <p className="py-6 text-center text-ink3">
-              {items.length === 0
-                ? 'You are caught up — no applications or contacts need a follow-up right now.'
-                : 'No follow-ups in this category.'}
-            </p>
+            count(filter) === 0 &&
+            (ready || workspace.status === 'hidden') && (
+              <p className="py-6 text-center text-ink3">
+                {count('all') === 0
+                  ? 'You are caught up — no applications or contacts need a follow-up right now.'
+                  : 'No follow-ups in this category.'}
+              </p>
+            )
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge">
               {filtered.map((item) => {

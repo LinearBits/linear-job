@@ -5,6 +5,7 @@ import "github.com/LinearBits/linear-bits/shared/jobcontract"
 // seekerErasureRules is the candidate's own Jobs data: the applicant vault,
 // résumés, applications and the machinery that acts for them.
 var seekerErasureRules = []jobcontract.ErasureRule{
+	{Table: "linear_job.private_follow_ups", Column: "profile_id", Action: jobcontract.ErasureDelete, Optional: true},
 	// The applicant vault. jobtrace_applicant_profile carries special-category
 	// data (gender, veteran_status, disability_status) and resumes carries the
 	// CV itself as bytes plus its extracted text. The scrub also switches the

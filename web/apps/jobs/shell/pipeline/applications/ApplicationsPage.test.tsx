@@ -995,6 +995,19 @@ describe('ApplicationsPage', () => {
     expect(await screen.findByRole('button', { name: /^Role b at Acme, Saved/ })).toBeTruthy();
   });
 
+  it('opens the follow-up queue even without regular applications and follows URL changes', async () => {
+    serve([]);
+    renderPage('/jobs/pipeline?source=aiapply');
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    const menu = await screen.findByRole('dialog', { name: 'More' });
+    fireEvent.click(within(menu).getByText('Follow-up queue'));
+    await screen.findByRole('dialog', { name: 'Follow-up queue' });
+    expect(screen.getByTestId('nav').textContent).toContain('followups=1');
+    closeSheet('Follow-up queue');
+    expect(screen.getByTestId('nav').textContent).toBe('REPLACE ?source=aiapply');
+    expect(screen.queryByRole('dialog', { name: 'Follow-up queue' })).toBeNull();
+  });
+
   it('explains an empty pipeline and points to search', async () => {
     serve([]);
     renderPage();

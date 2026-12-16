@@ -16,6 +16,7 @@ import { JobsNavDrawer } from '@jobs/shell/studio/JobsNavDrawer';
 import { JobsStudioBar } from '@jobs/shell/studio/JobsStudioBar';
 import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import { JobsTopBar } from '@jobs/shell/studio/JobsTopBar';
+import { PrivateRemindersProvider } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
 import { useUploadDeviceNotes } from '@jobs/shell/deviceNotes/useSyncedNotes';
@@ -53,6 +54,14 @@ function JobsAccessDenied() {
  * The unified rail lists the workspaces for members on large screens.
  */
 export function JobsLayout() {
+  return (
+    <PrivateRemindersProvider>
+      <JobsLayoutContent />
+    </PrivateRemindersProvider>
+  );
+}
+
+function JobsLayoutContent() {
   const auth = useAuth();
   const { userId, identityEpoch } = auth;
   const authScopeInput = useMemo(

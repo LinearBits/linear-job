@@ -28,7 +28,7 @@ export function useResumeExports({
   const [storageNotice, setStorageNotice] = useState('');
 
   const handleExport = useCallback(
-    async (fileStem?: string) => {
+    async (fileStem?: string, options?: { redactContact?: boolean }) => {
       if (exporting) return;
       if (!isGuest && dirtyRef.current) {
         setExportError('Save your latest changes before exporting PDF.');
@@ -39,12 +39,18 @@ export function useResumeExports({
       setStorageNotice('');
       try {
         if (!isGuest) {
-          const res = await downloadResumeExport(resumeId, 'pdf', fileStem || title || 'resume');
+          const res = await downloadResumeExport(
+            resumeId,
+            'pdf',
+            fileStem || title || 'resume',
+            ...(options?.redactContact ? [{ redact: true }] : []),
+          );
           if (!res.ok) setExportError(res.error || 'PDF export failed');
           else track('jobs_resume_export', { signed_in: 'yes' });
           return;
         }
-        const exportMapping = readOnly
+        const redact = readOnly || Boolean(options?.redactContact);
+        const exportMapping = redact
           ? {
               ...mapping,
               contact: {
@@ -78,40 +84,56 @@ export function useResumeExports({
   );
 
   const handleExportDocx = useCallback(
-    async (fileStem?: string) => {
+    async (fileStem?: string, options?: { redactContact?: boolean }) => {
       if (exportingDocx) return;
+      if (isGuest) {
+        setExportError('Sign in to export your résumé as Word (DOCX).');
+        return;
+      }
       if (dirtyRef.current) {
         setExportError('Save your latest changes before exporting DOCX.');
         return;
       }
       setExportingDocx(true);
       setExportError('');
-      const res = await downloadResumeExport(resumeId, 'docx', fileStem || title || 'resume');
+      const res = await downloadResumeExport(
+        resumeId,
+        'docx',
+        fileStem || title || 'resume',
+        ...(options?.redactContact ? [{ redact: true }] : []),
+      );
       setExportingDocx(false);
       if (!res.ok) setExportError(res.error || 'DOCX export failed');
       else track('jobs_resume_export', { signed_in: 'yes' });
     },
-    [dirtyRef, exportingDocx, resumeId, title],
+    [dirtyRef, exportingDocx, isGuest, resumeId, title],
   );
 
-  const handleStorageExport = useCallback(async () => {
-    if (storageExporting) return;
-    if (dirtyRef.current) {
-      setExportError('Save your latest changes before exporting them to storage.');
-      return;
-    }
-    setStorageExporting(true);
-    setExportError('');
-    setStorageNotice('');
-    const res = await exportResumeToStorage(resumeId, 'docx');
-    setStorageExporting(false);
-    if (!res.ok) {
-      setExportError(res.error || 'Storage export failed');
-      return;
-    }
-    track('jobs_resume_export', { signed_in: 'yes' });
-    setStorageNotice(`${res.data.filename} was saved to your active storage.`);
-  }, [dirtyRef, resumeId, storageExporting]);
+  const handleStorageExport = useCallback(
+    async (format: 'docx' | 'pdf' = 'docx', options?: { redactContact?: boolean }) => {
+      if (storageExporting) return;
+      if (isGuest) {
+        setExportError('Sign in to save exports to connected storage.');
+        return;
+      }
+      if (dirtyRef.current) {
+        setExportError('Save your latest changes before exporting them to storage.');
+        return;
+      }
+      setStorageExporting(true);
+      setExportError('');
+      setStorageNotice('');
+      const res = await exportResumeToStorage(resumeId, format, options);
+      setStorageExporting(false);
+      if (!res.ok) {
+        setExportError(res.error || 'Storage export failed');
+        return;
+      }
+      track('jobs_resume_export', { signed_in: 'yes' });
+      setStorageNotice(`${res.data.filename} was saved to your active storage.`);
+    },
+    [dirtyRef, isGuest, resumeId, storageExporting],
+  );
 
   return {
     exporting,

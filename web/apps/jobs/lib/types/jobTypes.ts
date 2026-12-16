@@ -39,7 +39,7 @@ export interface JobEvent {
 
 export interface JobSummary {
   applicationEligibility?: {
-    category: 'current' | 'old' | 'very_old' | 'closed' | 'unverified' | 'unknown';
+    category: 'current' | 'evergreen' | 'old' | 'very_old' | 'closed' | 'unverified' | 'unknown';
     canApply: boolean;
     reason: string;
   };
@@ -407,6 +407,7 @@ export interface JobMatch {
   roleScore?: number;
   /** 0-100 cosine contribution from job embeddings; absent when lexicon-only. */
   vectorScore?: number;
+  lexiconScore?: number;
   scorerVersion?: MatchScorerVersion | string;
   matchedSkills: string[];
   matchedRoleTerms?: string[];
@@ -513,6 +514,8 @@ export interface EmailMessage {
   label?: EmailLabel | (string & {});
   readAt?: string;
   receivedAt: string;
+  deliveryStatus?: 'bounced' | 'complained' | 'delayed' | 'sent' | 'delivered' | 'failed' | string;
+  deliveryError?: string;
 }
 
 type InterviewEventStatus = 'action_required' | 'scheduled' | 'completed' | 'dismissed';

@@ -264,3 +264,91 @@ func firstLocalPartForDomain(addrs []string, domain string) string {
 	}
 	return ""
 }
+
+type deliveryTelemetryCall struct {
+	providerID string
+	status     string
+	reason     string
+	recipients []string
+}
+
+type telemetryWebhookStore struct {
+	InboundStore
+	seen  map[string]bool
+	calls []deliveryTelemetryCall
+}
+
+func (s *telemetryWebhookStore) ResendWebhookEventProcessed(_ context.Context, eventID string) (bool, error) {
+	return s.seen[eventID], nil
+}
+
+func (s *telemetryWebhookStore) TryRecordResendWebhookEvent(_ context.Context, eventID, _ string) (bool, error) {
+	if s.seen[eventID] {
+		return false, nil
+	}
+	s.seen[eventID] = true
+	return true, nil
+}
+
+func (s *telemetryWebhookStore) RecordOutboundEmailDeliveryStatus(_ context.Context, providerEmailID, status, reason string, recipients []string) error {
+	s.calls = append(s.calls, deliveryTelemetryCall{
+		providerID: providerEmailID,
+		status:     status,
+		reason:     reason,
+		recipients: append([]string(nil), recipients...),
+	})
+	return nil
+}
+
+func TestWebhookRecordsOutboundDeliveryTelemetry(t *testing.T) {
+	key := []byte("0123456789abcdef0123456789abcdef")
+	secret := "whsec_" + base64.StdEncoding.EncodeToString(key)
+	mailSvc := sharedmail.NewService(nil, sharedmail.Config{
+		ResendAPIKey:        "re_test",
+		ResendWebhookSecret: secret,
+		ApplyMailDomain:     "apply.linearbits.com",
+	})
+	store := &telemetryWebhookStore{seen: map[string]bool{}}
+	h := NewHandler(mailSvc, store, nil, nil)
+
+	send := func(msgID string, payload string) int {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "/api/mail/inbound/webhook", strings.NewReader(payload))
+		ts := strconv.FormatInt(time.Now().Unix(), 10)
+		mac := hmac.New(sha256.New, key)
+		_, _ = mac.Write([]byte(msgID + "." + ts + "." + payload))
+		req.Header.Set("svix-id", msgID)
+		req.Header.Set("svix-timestamp", ts)
+		req.Header.Set("svix-signature", "v1,"+base64.StdEncoding.EncodeToString(mac.Sum(nil)))
+		rec := httptest.NewRecorder()
+		h.handleWebhook(rec, req)
+		return rec.Code
+	}
+
+	if code := send("svix-1", `{"type":"email.bounced","data":{"email_id":"re_out_1","to":["recruiter@bounced.test"],"bounce":{"message":"550 user unknown"}}}`); code != http.StatusOK {
+		t.Fatalf("bounce status = %d, want 200", code)
+	}
+	if code := send("svix-2", `{"type":"email.complained","data":{"email_id":"re_out_1","to":["recruiter@bounced.test"]}}`); code != http.StatusOK {
+		t.Fatalf("complaint status = %d, want 200", code)
+	}
+	if code := send("svix-3", `{"type":"email.delivery_delayed","data":{"email_id":"re_out_2","to":["hr@slow.test"],"reason":"greylisted"}}`); code != http.StatusOK {
+		t.Fatalf("delay status = %d, want 200", code)
+	}
+	// Duplicate bounce is ignored idempotently while same email_id still records distinct complained event.
+	if code := send("svix-1-dup", `{"type":"email.bounced","data":{"email_id":"re_out_1","to":["recruiter@bounced.test"]}}`); code != http.StatusOK {
+		t.Fatalf("dup bounce status = %d, want 200", code)
+	}
+
+	if len(store.calls) != 3 {
+		t.Fatalf("recorded calls = %d, want 3: %+v", len(store.calls), store.calls)
+	}
+	if store.calls[0].status != "bounced" || store.calls[0].reason != "550 user unknown" || store.calls[0].providerID != "re_out_1" {
+		t.Fatalf("unexpected bounce call: %+v", store.calls[0])
+	}
+	if store.calls[1].status != "complained" || !strings.Contains(store.calls[1].reason, "suppressed") {
+		t.Fatalf("unexpected complaint call: %+v", store.calls[1])
+	}
+	if store.calls[2].status != "delayed" || store.calls[2].reason != "greylisted" {
+		t.Fatalf("unexpected delayed call: %+v", store.calls[2])
+	}
+}

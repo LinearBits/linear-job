@@ -1686,4 +1686,26 @@ describe('MailThreadsPanel redesign pass', () => {
     expect(screen.queryByText('All caught up')).toBeNull();
     await act(async () => release());
   });
+
+  it('displays outbound bounce status and delivery error telemetry in the thread view', async () => {
+    threadBody = {
+      thread: thread({ unreadCount: 0 }),
+      messages: [
+        message({
+          id: 9,
+          direction: 'outbound',
+          fromAddress: 'me@careers.test',
+          toAddresses: ['bounced@acme.test'],
+          bodyText: 'Following up on my application.',
+          deliveryStatus: 'bounced',
+          deliveryError: '550 5.1.1 The email account does not exist.',
+          readAt: '2026-01-01T00:00:00Z',
+        }),
+      ],
+    };
+    render(<MailThreadsPanel />);
+    fireEvent.click(await screen.findByText('Backend Engineer'));
+    await screen.findByText('Following up on my application.');
+    expect(screen.getByText(/Bounced: 550 5\.1\.1 The email account does not exist\./)).toBeTruthy();
+  });
 });

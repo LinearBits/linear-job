@@ -32,6 +32,9 @@ func jobBrief(j JobSummary) map[string]any {
 	if j.PostedAt != nil {
 		out["postedAt"] = j.PostedAt.Format(time.RFC3339)
 	}
+	if !j.LastSeenAt.IsZero() {
+		out["lastSeenAt"] = j.LastSeenAt.Format(time.RFC3339)
+	}
 	return out
 }
 
@@ -50,7 +53,9 @@ func mcpSearchJobs(ctx context.Context, h *Handler, p *jobcontract.Profile, args
 		Offset:           int32(offset),
 		CountOnly:        true,
 	}
-	f.ApplyableOnly, _ = args["canApplyOnly"].(bool)
+	canApplyOnly, _ := args["canApplyOnly"].(bool)
+	applyableOnly, _ := args["applyableOnly"].(bool)
+	f.ApplyableOnly = canApplyOnly || applyableOnly
 	if remote, _ := args["remote"].(bool); remote {
 		f.Remote = "true"
 	}

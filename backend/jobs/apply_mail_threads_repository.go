@@ -233,6 +233,8 @@ func (r *Repository) ListEmailMessages(ctx context.Context, threadID, profileID 
 			// The verdict the webhook stored in sender_verified, read from the
 			// same provider payload.
 			SenderVerified: row.Direction == "inbound" && applymail.SenderVerified(row.RawPayload),
+			DeliveryStatus: rawPayloadDeliveryStatus(row.RawPayload),
+			DeliveryError:  rawPayloadDeliveryError(row.RawPayload),
 		}
 	}
 	return out, nil
@@ -259,6 +261,26 @@ func rawPayloadForwardOf(raw []byte) int64 {
 		return 0
 	}
 	return payload.ForwardOf
+}
+
+func rawPayloadDeliveryStatus(raw []byte) string {
+	var payload struct {
+		DeliveryStatus string `json:"deliveryStatus"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &payload) != nil {
+		return ""
+	}
+	return strings.TrimSpace(payload.DeliveryStatus)
+}
+
+func rawPayloadDeliveryError(raw []byte) string {
+	var payload struct {
+		DeliveryError string `json:"deliveryError"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &payload) != nil {
+		return ""
+	}
+	return strings.TrimSpace(payload.DeliveryError)
 }
 
 // senderName is the display name in a From header ("Priya Shah <p@x>"), or ""

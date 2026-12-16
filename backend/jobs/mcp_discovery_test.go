@@ -179,3 +179,35 @@ func TestMCPPipelineSummaryReusesCadenceWithoutMailOrNotes(t *testing.T) {
 		t.Fatalf("unexpected order or snoozed follow-up returned: %+v", items)
 	}
 }
+
+func TestMCPApplyableOnlyAliasAndActivityTimestamps(t *testing.T) {
+	seenAt := time.Date(2026, 12, 16, 8, 30, 0, 0, time.UTC)
+	job := JobSummary{
+		ID: testJobID, Status: "active", FirstSeenAt: seenAt.Add(-24 * time.Hour),
+		LastSeenAt: seenAt, ApplyURL: "https://careers.example/role",
+	}
+	store := &fakeFeatureStore{jobsPage: JobsPage{Jobs: []JobSummary{job}, Total: 1}}
+	h := &Handler{repo: store}
+	out, err := mcpSearchJobs(t.Context(), h, proProfile(), map[string]any{
+		"applyableOnly": true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !store.jobFilters[0].ApplyableOnly {
+		t.Fatal("expected applyableOnly alias to enable ApplyableOnly filter")
+	}
+	row := out.(map[string]any)["jobs"].([]map[string]any)[0]
+	if row["lastSeenAt"] != seenAt.Format(time.RFC3339) {
+		t.Fatalf("lastSeenAt = %v, want %s", row["lastSeenAt"], seenAt.Format(time.RFC3339))
+	}
+
+	followUpAt := seenAt.Add(48 * time.Hour)
+	brief := appBrief(Application{
+		ID: testAppID, JobTitle: "Staff Engineer", JobCompany: "LinearBits", Status: "applied",
+		CreatedAt: seenAt, NextFollowUpAt: &followUpAt,
+	})
+	if brief["nextFollowUpAt"] != followUpAt.Format(time.RFC3339) {
+		t.Fatalf("nextFollowUpAt = %v, want %s", brief["nextFollowUpAt"], followUpAt.Format(time.RFC3339))
+	}
+}

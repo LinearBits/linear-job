@@ -719,4 +719,34 @@ describe('migrateGuestData — library text limits', () => {
       'Saved 1 cover letter to your account. 1 cover letter couldn’t be saved yet and stays on this device. 1 answer couldn’t be saved yet and stays on this device.',
     );
   });
+
+  it('preserves richer server-parsed mapping after uploading an unparsed guest file', async () => {
+    const sparseGuest = guestResume('g1');
+    sparseGuest.mapping.summary = '';
+    sparseGuest.mapping.contact.email = '';
+    mockListGuestResumes.mockReturnValue([sparseGuest]);
+    mockGetGuestResume.mockReturnValue(sparseGuest);
+    mockGetGuestResumeFile.mockResolvedValue(new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }));
+    mockUploadResume.mockResolvedValue({
+      ok: true,
+      resume: {
+        id: 'cloud-1',
+        parseStatus: 'ready',
+        mapping: {
+          ...sparseGuest.mapping,
+          summary: 'Staff backend engineer extracted by server parser',
+          skills: [{ name: 'Go', category: 'backend', tags: ['go'], weight: 1 }],
+        },
+      },
+    });
+    mockUpdateResume.mockResolvedValue({ id: 'cloud-1' });
+    mockDeleteGuestResumeFile.mockResolvedValue(true);
+
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
+    expect(result.resumes).toBe(1);
+    expect(mockUpdateResume).toHaveBeenCalledWith('cloud-1', {
+      title: sparseGuest.title,
+      isPublic: sparseGuest.isPublic,
+    });
+  });
 });

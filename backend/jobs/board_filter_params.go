@@ -147,8 +147,10 @@ type savedFilter struct {
 	// EligibleOnly false turns off the vault eligibility defaults (unset = on).
 	EligibleOnly *bool `json:"eligibleOnly,omitempty"`
 	// ExcludeClearance true or false is an explicit choice over the vault.
-	ExcludeClearance *bool  `json:"excludeClearance,omitempty"`
-	PayTransparency  string `json:"payTransparency,omitempty"`
+	ExcludeClearance *bool `json:"excludeClearance,omitempty"`
+	// ExcludeCitizenship true or false is an explicit choice over the vault.
+	ExcludeCitizenship *bool  `json:"excludeCitizenship,omitempty"`
+	PayTransparency    string `json:"payTransparency,omitempty"`
 }
 
 func normalizeSavedFilterTypeAndPay(f *savedFilter) {

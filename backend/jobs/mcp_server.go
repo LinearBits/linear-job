@@ -68,6 +68,7 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 			"country":          mcp.Text("Country filter.", maxBoardTextRunes),
 			"remote":           mcp.Bool("Restrict results to remote jobs."),
 			"canApplyOnly":     mcp.Bool("Exclude postings outside the application window."),
+			"applyableOnly":    mcp.Bool("Alias for canApplyOnly: exclude postings outside the application window."),
 			"postedWithinDays": mcp.Integer(1, 30),
 			"sort":             mcp.Choice("fresh", "posted", "relevance", "salary"),
 			"limit":            mcp.Integer(1, 20), "offset": mcp.Integer(0, maxListOffset),
@@ -187,6 +188,9 @@ func appBrief(a Application) map[string]any {
 	}
 	if a.AppliedAt != nil {
 		out["appliedAt"] = a.AppliedAt.Format(time.RFC3339)
+	}
+	if a.NextFollowUpAt != nil {
+		out["nextFollowUpAt"] = a.NextFollowUpAt.Format(time.RFC3339)
 	}
 	return out
 }

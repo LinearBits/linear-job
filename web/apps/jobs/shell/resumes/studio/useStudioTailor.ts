@@ -15,8 +15,14 @@ import {
 import { onResumeVariantSaved } from '../data/resumeVariantSaved';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { reorderMappingForFocus } from '../customize/reorder';
-import { reorderForKeywords, targetLabel } from './targetJob';
+import { targetLabel, reorderForKeywords } from './targetJob';
 import type { TargetJobState } from './useTargetJob';
+
+export interface ServerExportOptions {
+  stem?: string | undefined;
+  redactContact?: boolean | undefined;
+  storageFormat?: 'docx' | 'pdf' | undefined;
+}
 
 /** A tailored version previewed on the page before it is applied or kept. */
 export interface TailorDraft {
@@ -332,22 +338,31 @@ export function useStudioTailor({
   );
 
   const exportVariant = useCallback(
-    async (variant: ResumeVariant, format: 'docx' | 'pdf' | 'storage') => {
+    async (
+      variant: ResumeVariant,
+      format: 'docx' | 'pdf' | 'storage',
+      options?: ServerExportOptions,
+    ) => {
       if (exporting) return;
       setExporting(`${variant.id}:${format}`);
       try {
         if (format === 'storage') {
-          const res = await exportResumeVariantToStorage(resumeId, variant.id, 'docx');
+          const storageFormat = options?.storageFormat ?? 'docx';
+          const res = await exportResumeVariantToStorage(resumeId, variant.id, storageFormat, {
+            ...(options?.redactContact ? { redactContact: true } : {}),
+          });
           if (!res.ok) toast(res.error || 'Storage export failed.', 'bad');
           else toast(`${res.data.filename} saved to your storage.`, 'good');
           return;
         }
         const suffix = variant.label.trim() || variant.targetRole.trim() || variant.focus.trim();
+        const fileName = options?.stem || (suffix ? `${title}-${suffix}` : title);
         const res = await downloadResumeVariantExport(
           resumeId,
           variant.id,
           format,
-          suffix ? `${title}-${suffix}` : title,
+          fileName,
+          ...(options?.redactContact ? [{ redact: true }] : []),
         );
         if (!res.ok) toast(res.error || `${format.toUpperCase()} export failed.`, 'bad');
         else track('jobs_resume_export', { signed_in: 'yes' });

@@ -141,6 +141,8 @@ export function ResumeParseStrip({
   const {
     resume,
     isGuest,
+    guestEmpty,
+    guestTextOnly,
     canUseAI,
     canProcessResume,
     recoverableParseStatus,
@@ -150,9 +152,14 @@ export function ResumeParseStrip({
     isDirty,
     handleProcessResume,
     setParseNoticeDismissed,
+    syncingVault,
+    syncVaultNotice,
+    handleSyncToVault,
+    readOnly,
   } = state;
   const resolvedAi = aiAvailable ?? canUseAI;
   const canReparse = canProcessResume && recoverableParseStatus;
+  const canSyncVault = !isGuest && !readOnly && !guestEmpty && !guestTextOnly && resume.parseStatus !== 'processing';
   const copy = stripCopy(state, resolvedAi, canReparse);
 
   return (
@@ -207,6 +214,17 @@ export function ResumeParseStrip({
             How we read your file
           </button>
         ) : null}
+        {canSyncVault && handleSyncToVault ? (
+          <button
+            type="button"
+            disabled={syncingVault}
+            onClick={() => void handleSyncToVault()}
+            className="resume-parse-strip__button"
+          >
+            {syncingVault ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+            {syncingVault ? 'Syncing…' : 'Sync to Applicant Vault'}
+          </button>
+        ) : null}
       </div>
       <button
         type="button"
@@ -219,9 +237,13 @@ export function ResumeParseStrip({
       >
         <X className="h-3.5 w-3.5" aria-hidden />
       </button>
-      {processRefreshPending || (isDirty && canReparse) || processError ? (
-        <p className="resume-parse-strip__detail" role={processError ? 'alert' : undefined}>
+      {processRefreshPending || (isDirty && canReparse) || processError || syncVaultNotice ? (
+        <p
+          className="resume-parse-strip__detail"
+          role={processError || syncVaultNotice?.kind === 'err' ? 'alert' : 'status'}
+        >
           {processError ||
+            syncVaultNotice?.text ||
             (processRefreshPending
               ? 'Processing finished; your unsaved edits are protected. Save or revert them to refresh the form.'
               : 'Save or discard your edits before re-parsing.')}

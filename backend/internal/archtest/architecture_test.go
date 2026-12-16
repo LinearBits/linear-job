@@ -26,10 +26,8 @@ const (
 // Splitting any file < 600 lines requires deleting its ratchet entry.
 var oversizeFileRatchet = map[string]int{
 	"employer/applicants_repository.go":          649,
-	"jobs/admin_ops.go":                          690,
 	"jobs/ai_apply_features.go":                  623,
 	"jobs/ai_apply_logic.go":                     704,
-	"jobs/ai_apply_pacing_repository.go":         639,
 	"jobs/applicant_profile.go":                  625,
 	"jobs/autopilot.go":                          736,
 	"jobs/email_apply_delivery_repository.go":    684,
@@ -37,7 +35,6 @@ var oversizeFileRatchet = map[string]int{
 	"jobs/extension_api.go":                      676,
 	"jobs/extension_catalog_match_repository.go": 736,
 	"jobs/interview_loops.go":                    678,
-	"jobs/location_filter.go":                    657,
 	"jobs/mail_actions.go":                       701,
 	"jobs/models.go":                             723,
 	"jobs/preferences_review.go":                 628,

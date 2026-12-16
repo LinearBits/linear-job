@@ -136,6 +136,11 @@ export function buildThreadViewMessages({
     // The header already shows the conversation's category; a message
     // repeats it only when this one was filed differently.
     label: message.label && message.label !== activeThreadLabel ? message.label : undefined,
+    status:
+      message.direction === 'outbound' && message.deliveryStatus
+        ? (DELIVERY_LABELS[message.deliveryStatus] ?? message.deliveryStatus)
+        : undefined,
+    deliveryError: message.direction === 'outbound' ? message.deliveryError : undefined,
     forwarded: Boolean((message as EmailMessage & { forwardOf?: number }).forwardOf),
   }));
 }

@@ -222,3 +222,28 @@ func TestPrivateTrackerRejectsMalformedInput(t *testing.T) {
 		t.Fatal("invalid input reached storage")
 	}
 }
+
+func TestPrivateTrackerSkipsTerminalClosedStage(t *testing.T) {
+	if !isTerminalPrivateStage("Closed") || !isTerminalPrivateStage(" rejected ") || !isTerminalPrivateStage("withdrawn") {
+		t.Fatal("expected Closed/Rejected/Withdrawn to be terminal private stages")
+	}
+	if isTerminalPrivateStage("Waiting") {
+		t.Fatal("Waiting must not be terminal")
+	}
+	archive := configureWorkspace()
+	installTracker(t, archive, testTrackerFile)
+	store := new(trackerMemory)
+	mux := trackerMux(t, fakeAuth{p: verifiedWorkspaceProfile(owner)}, archive, store)
+	closedPast := testTrackerState
+	for _, stage := range [][2]string{
+		{`"D":"Applied"`, `"D":"Closed"`},
+		{`"D":"Waiting"`, `"D":"Rejected"`},
+		{`"D":"Interview"`, `"D":"Withdrawn"`},
+	} {
+		closedPast = strings.ReplaceAll(closedPast, stage[0], stage[1])
+	}
+	trackerRequest(t, mux, owner.ID, privateQueueURL, trackerBody(0, closedPast), 200)
+	if got := trackerRequest(t, mux, owner.ID, privateReminderURL, "", 200); got != `{"due":0,"initialized":true,"overdue":0,"revision":1}` {
+		t.Fatalf("closed terminal stage leaked into reminders: %s", got)
+	}
+}

@@ -115,6 +115,8 @@ func TestRenderedResumeFilename(t *testing.T) {
 		`a/b\c:d*e?"f<g>h|i`:     "a-b-c-d-e--f-g-h-i.pdf",
 		"Line\nbreak\ttitle":     "Line-break-title.pdf",
 		"  Spaced    out title ": "Spaced out title.pdf",
+		"Ada Lovelace.pdf":       "Ada Lovelace.pdf",
+		"Ada Lovelace.DOCX":      "Ada Lovelace.pdf",
 	}
 	for in, want := range cases {
 		if got := renderedResumeFilename(in); got != want {

@@ -52,6 +52,7 @@ import {
   listGuestAnswers,
 } from '@jobs/store/guestPersistence/answersStore';
 import { isLocalId } from '@/store/guestPersistence/localId';
+import { shouldPreserveServerParsedMapping } from './migrateGuestResumeHelpers';
 import type {
   LocalApplication,
   LocalResume,
@@ -245,6 +246,7 @@ async function migrateResumes(owner: string): Promise<{
     const file = await getGuestResumeFile(resume.id);
     let cloudId = uploaded[resume.id];
     let createdFromMapping = false;
+    let serverResume: { mapping?: unknown; parseStatus?: string | undefined } | undefined;
     if (!cloudId) {
       // Keep older guest files on this device until the signed-in account has a key.
       if (file && canParseFiles === undefined) {
@@ -267,17 +269,21 @@ async function migrateResumes(owner: string): Promise<{
         failed++;
         continue;
       }
+      if (file) serverResume = res.resume;
       cloudId = res.resume.id;
       createdFromMapping = !file;
       uploaded[resume.id] = cloudId;
       saveResumeUploads({ ...others, ...uploaded });
     }
 
+    const preserveServerMapping = Boolean(
+      serverResume && shouldPreserveServerParsedMapping(resume.mapping, serverResume),
+    );
     const updated =
       createdFromMapping ||
       (await updateResume(cloudId, {
         title: resume.title,
-        mapping: resume.mapping,
+        ...(preserveServerMapping ? {} : { mapping: resume.mapping }),
         isPublic: resume.isPublic,
       }));
     if (!updated) {

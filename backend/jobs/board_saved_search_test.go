@@ -7,12 +7,20 @@ import (
 )
 
 func TestNormalizeSavedFilterKeepsEligibilityFields(t *testing.T) {
-	raw, f, err := normalizeSavedFilter(json.RawMessage(`{"sponsorship":"not_false","excludeClearance":true,"eligibleOnly":false,"payTransparency":"disclosed"}`))
+	raw, f, err := normalizeSavedFilter(json.RawMessage(`{"sponsorship":"not_false","excludeClearance":true,"excludeCitizenship":true,"eligibleOnly":false,"payTransparency":"disclosed"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Sponsorship != sponsorshipNotFalse || f.ExcludeClearance == nil || !*f.ExcludeClearance || f.EligibleOnly == nil || *f.EligibleOnly || f.PayTransparency != payTransparencyDisclosed {
+	if f.Sponsorship != sponsorshipNotFalse || f.ExcludeClearance == nil || !*f.ExcludeClearance || f.ExcludeCitizenship == nil || !*f.ExcludeCitizenship || f.EligibleOnly == nil || *f.EligibleOnly || f.PayTransparency != payTransparencyDisclosed {
 		t.Fatalf("filter = %+v", f)
+	}
+	jfOff := savedFilter{ExcludeCitizenship: boolRef(false)}.toJobFilter("", 0, 10)
+	if jfOff.ExcludeCitizenship {
+		t.Fatalf("explicit false toJobFilter should stay false: %+v", jfOff)
+	}
+	jfOn := savedFilter{ExcludeCitizenship: boolRef(true)}.toJobFilter("", 0, 10)
+	if !jfOn.ExcludeCitizenship {
+		t.Fatalf("explicit true toJobFilter should be true: %+v", jfOn)
 	}
 	var round savedFilter
 	if err := json.Unmarshal(raw, &round); err != nil || round.Sponsorship != sponsorshipNotFalse || round.EligibleOnly == nil {

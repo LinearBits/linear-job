@@ -35,6 +35,20 @@ describe('explainMatchScore', () => {
     expect(explainMatchScore(match({ roleScore: 65 })).lines).toContain('Role alignment 65%');
   });
 
+  it('includes semantic vector similarity and rejection adjustments when present', () => {
+    const why = explainMatchScore(
+      match({
+        score: 76,
+        vectorScore: 84,
+        lexiconScore: 70,
+        rejectionPenalty: 8,
+      }),
+    );
+    expect(why.lines).toContain('Semantic similarity 84%');
+    expect(why.lines).toContain('Lexicon overlap 70%');
+    expect(why.lines.some((l) => l.includes('−8 pts'))).toBe(true);
+  });
+
   it('falls back to heuristic copy when fields are empty', () => {
     const why = explainMatchScore(match({ score: 40 }));
     expect(why.lines).toHaveLength(1);

@@ -54,7 +54,31 @@ describe('JobCard', () => {
   ])('blocks old active postings (%s)', (postedAt, label) => {
     render(
       <JobCard
-        job={{ ...ROLE, postedAt }}
+        job={{ ...ROLE, postedAt, lastSeenAt: postedAt }}
+        match={null}
+        application={null}
+        canSave
+        onAIApply={vi.fn()}
+        onOpen={vi.fn()}
+        onSave={vi.fn().mockResolvedValue(null)}
+      />,
+    );
+    expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: `Apply for ${ROLE.title}` })).toBeNull();
+    const menu = openMore();
+    expect(within(menu).queryByRole('button', { name: /^Open original posting/ })).toBeNull();
+    expect(within(menu).queryByRole('button', { name: /^AI Apply/ })).toBeNull();
+  });
+
+  it('keeps 30–89 day evergreen roles applyable when verified active within 48 hours', () => {
+    render(
+      <JobCard
+        job={{
+          ...ROLE,
+          postedAt: '2026-06-05T00:00:00Z',
+          firstSeenAt: '2026-06-05T00:00:00Z',
+          lastSeenAt: '2026-07-20T00:00:00Z',
+        }}
         match={null}
         application={null}
         canSave
@@ -62,8 +86,10 @@ describe('JobCard', () => {
         onSave={vi.fn().mockResolvedValue(null)}
       />,
     );
-    expect(screen.getByText(label)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: `Apply for ${ROLE.title}` })).toBeNull();
+    const applyBtn = screen.getByRole('button', { name: `Apply for ${ROLE.title}` });
+    expect(applyBtn.getAttribute('data-eligibility')).toBe('evergreen');
+    expect(applyBtn.getAttribute('title')).toContain('confirmed active');
+    expect(screen.getByText(/Verified active/)).toBeTruthy();
   });
 
   it('renders a compact card with no artwork banner and clear actions', () => {

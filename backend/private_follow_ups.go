@@ -108,6 +108,14 @@ func (s *trackerState) valid() bool {
 	return true
 }
 
+func isTerminalPrivateStage(stage string) bool {
+	switch strings.ToLower(strings.TrimSpace(stage)) {
+	case "closed", "accepted", "rejected", "withdrawn":
+		return true
+	}
+	return false
+}
+
 // These are calendar dates in the administrator's local time. All rows in the
 // snapshot are evaluated against the same day. No background job or ordinary
 // Jobs notification ever needs a private name, next step or due date.
@@ -118,7 +126,7 @@ func (s *trackerState) counts(today string) (due, overdue int) {
 	for _, app := range s.Applications {
 		stage := strings.TrimSpace(app.cell("D"))
 		date := app.cell("E")
-		if strings.TrimSpace(app.cell("A")) == "" || stage == "" || strings.EqualFold(stage, "Closed") || date == "" || date > today {
+		if strings.TrimSpace(app.cell("A")) == "" || stage == "" || isTerminalPrivateStage(stage) || date == "" || date > today {
 			continue
 		}
 		due++

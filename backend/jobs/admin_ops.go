@@ -393,162 +393,11 @@ func (h *Handler) invalidateMarketCaches() {
 	h.statsCache.invalidate()
 }
 
-// OutboxItem is one stuck or dead-lettered Jobs mail delivery.
-type OutboxItem struct {
-	Kind          string     `json:"kind"`
-	ID            string     `json:"id"`
-	ProfileID     string     `json:"profileId"`
-	ToAddress     string     `json:"toAddress"`
-	Subject       string     `json:"subject"`
-	Event         string     `json:"event,omitempty"`
-	State         string     `json:"state"`
-	Attempts      int        `json:"attempts"`
-	LastError     string     `json:"lastError"`
-	NextAttemptAt *time.Time `json:"nextAttemptAt,omitempty"`
-	CreatedAt     time.Time  `json:"createdAt"`
-}
-
 const (
 	outboxNotification = "notification"
 	outboxForward      = "forward"
 	outboxEmailApply   = "email_apply"
 )
-
-func (h *Handler) handleAdminOutboxList(w http.ResponseWriter, r *http.Request) {
-	repo, ok := h.adminRepo(w, r)
-	if !ok {
-		return
-	}
-	limit, offset, ok := adminPage(r)
-	if !ok {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid limit/offset")
-		return
-	}
-	kind := strings.TrimSpace(r.URL.Query().Get("kind"))
-	switch kind {
-	case outboxNotification, outboxForward, outboxEmailApply:
-	default:
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be notification, forward or email_apply")
-		return
-	}
-	items, total, err := repo.ListOutboxDeadLetters(r.Context(), kind, limit, offset)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"kind": kind, "items": items, "total": total, "limit": limit, "offset": offset})
-}
-
-// outboxDeadLetterQueries are, per kind, the filter that makes a row a dead
-// letter and the columns that describe it. Notification rows dead-letter after
-// the worker's attempt cap; personal forwards never give up, so a row counts
-// once its retry delay hits the ceiling; an email apply whose automatic window
-// expired or whose send was ambiguous waits in needs_review.
-var outboxDeadLetterQueries = map[string]struct{ from, columns string }{
-	outboxNotification: {
-		from: `from linear_job.notification_email_outbox where dead_lettered_at is not null`,
-		columns: `id::text, profile_id::text, to_address, subject, event, 'dead_lettered', attempts, last_error,
-  next_attempt_at, created_at`,
-	},
-	outboxForward: {
-		from: fmt.Sprintf(`from linear_job.jobtrace_email_forward_outbox where delivered_at is null and attempts >= %d`, forwardStuckAttempts),
-		columns: `message_id::text, profile_id::text, to_address, '', '', 'retrying', attempts, last_error,
-  next_attempt_at, created_at`,
-	},
-	outboxEmailApply: {
-		from: `from linear_job.jobtrace_email_apply_operations where state = 'needs_review' and completed_at is null`,
-		columns: `id::text, profile_id::text, to_address, subject, '', state, attempts, last_error,
-  next_attempt_at, created_at`,
-	},
-}
-
-// ListOutboxDeadLetters pages one kind's dead letters, oldest first.
-func (r *Repository) ListOutboxDeadLetters(ctx context.Context, kind string, limit, offset int) ([]OutboxItem, int, error) {
-	query, ok := outboxDeadLetterQueries[kind]
-	if !ok {
-		return nil, 0, fmt.Errorf("unknown outbox kind %q", kind)
-	}
-	var total int
-	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int `+query.from).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	rows, err := r.db.Pool().Query(ctx, `select `+query.columns+` `+query.from+` order by created_at limit $1 offset $2`, limit, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	out := []OutboxItem{}
-	for rows.Next() {
-		item := OutboxItem{Kind: kind}
-		var next *time.Time
-		if err := rows.Scan(&item.ID, &item.ProfileID, &item.ToAddress, &item.Subject, &item.Event, &item.State,
-			&item.Attempts, &item.LastError, &next, &item.CreatedAt); err != nil {
-			return nil, 0, err
-		}
-		item.NextAttemptAt = next
-		out = append(out, item)
-	}
-	return out, total, rows.Err()
-}
-
-func (h *Handler) handleAdminOutboxRetry(w http.ResponseWriter, r *http.Request) {
-	repo, ok := h.adminRepo(w, r)
-	if !ok {
-		return
-	}
-	kind := r.PathValue("kind")
-	if kind == outboxEmailApply {
-		httputil.WriteErr(w, http.StatusConflict,
-			"an email apply in review may already have been sent: resolve it with POST /api/jobs/email-apply-operations/{id}/resolve")
-		return
-	}
-	if kind != outboxNotification && kind != outboxForward {
-		httputil.WriteErr(w, http.StatusBadRequest, "kind must be notification or forward")
-		return
-	}
-	err := repo.RetryOutboxItem(r.Context(), kind, r.PathValue("id"))
-	switch {
-	case errors.Is(err, errAdminNotFound):
-		httputil.WriteErr(w, http.StatusNotFound, "no undelivered item with that id")
-	case err != nil:
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "retry failed")
-	default:
-		httputil.WriteJSON(w, http.StatusOK, map[string]bool{"ok": true})
-	}
-}
-
-// RetryOutboxItem re-queues one undelivered notification or forward for an
-// immediate attempt with a fresh attempt budget.
-func (r *Repository) RetryOutboxItem(ctx context.Context, kind, id string) error {
-	n, err := strconv.ParseInt(strings.TrimSpace(id), 10, 64)
-	if err != nil || n <= 0 {
-		return errAdminNotFound
-	}
-	var query string
-	switch kind {
-	case outboxNotification:
-		query = `
-update linear_job.notification_email_outbox
-set dead_lettered_at = null, attempts = 0, next_attempt_at = now(), lease_token = '', lease_expires_at = null,
-    last_error = '', updated_at = now()
-where id = $1 and delivered_at is null and suppressed_at is null`
-	case outboxForward:
-		query = `
-update linear_job.jobtrace_email_forward_outbox
-set attempts = 0, next_attempt_at = now(), lease_token = '', lease_expires_at = null, last_error = '', updated_at = now()
-where message_id = $1 and delivered_at is null`
-	default:
-		return fmt.Errorf("unknown outbox kind %q", kind)
-	}
-	tag, err := r.db.Pool().Exec(ctx, query, n)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return errAdminNotFound
-	}
-	return nil
-}
 
 // AdminExtensionToken is one Job Companion connection, never its secret.
 type AdminExtensionToken struct {
@@ -581,7 +430,8 @@ func (h *Handler) handleAdminExtensionTokens(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	active := r.URL.Query().Get("active") != "false"
-	tokens, total, err := repo.ListExtensionTokensForAdmin(r.Context(), profileID, active, limit, offset)
+	q := clampLen(strings.TrimSpace(r.URL.Query().Get("q")), 120)
+	tokens, total, err := repo.ListExtensionTokensForAdminFiltered(r.Context(), profileID, q, active, limit, offset)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
@@ -591,34 +441,7 @@ func (h *Handler) handleAdminExtensionTokens(w http.ResponseWriter, r *http.Requ
 
 // ListExtensionTokensForAdmin pages extension connections, newest first.
 func (r *Repository) ListExtensionTokensForAdmin(ctx context.Context, profileID string, activeOnly bool, limit, offset int) ([]AdminExtensionToken, int, error) {
-	const filter = `
-from linear_job.jobtrace_extension_tokens t
-left join public.profiles p on p.id = t.profile_id
-where ($1 = '' or t.profile_id = nullif($1, '')::uuid)
-  and (not $2 or (t.revoked_at is null and t.expires_at > now()))`
-	var total int
-	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int`+filter, profileID, activeOnly).Scan(&total); err != nil {
-		return nil, 0, err
-	}
-	rows, err := r.db.Pool().Query(ctx, `
-select t.id::text, t.profile_id::text, coalesce(p.email, ''), t.name, t.token_prefix, t.last_used_at, t.expires_at,
-  t.revoked_at, t.created_at`+filter+`
-order by t.created_at desc
-limit $3 offset $4`, profileID, activeOnly, limit, offset)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer rows.Close()
-	out := []AdminExtensionToken{}
-	for rows.Next() {
-		var token AdminExtensionToken
-		if err := rows.Scan(&token.ID, &token.ProfileID, &token.Email, &token.Name, &token.TokenPrefix,
-			&token.LastUsedAt, &token.ExpiresAt, &token.RevokedAt, &token.CreatedAt); err != nil {
-			return nil, 0, err
-		}
-		out = append(out, token)
-	}
-	return out, total, rows.Err()
+	return r.ListExtensionTokensForAdminFiltered(ctx, profileID, "", activeOnly, limit, offset)
 }
 
 func (h *Handler) handleAdminRevokeExtensionToken(w http.ResponseWriter, r *http.Request) {

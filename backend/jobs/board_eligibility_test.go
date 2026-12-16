@@ -144,4 +144,12 @@ func TestApplyEligibilitySetsCitizenshipFromVault(t *testing.T) {
 	if got := applyEligibility(&off, eligibilityChoice{EligibleOnly: boolRef(false)}, vault); off.ExcludeCitizenship || got.Applied {
 		t.Fatalf("opted out: filter = %+v, eligibility = %+v", off, got)
 	}
+	var overrideOff JobFilter
+	if got := applyEligibility(&overrideOff, eligibilityChoice{ExcludeCitizenship: boolRef(false)}, vault); overrideOff.ExcludeCitizenship || got.ExcludeCitizenship {
+		t.Fatalf("explicit false must override vault citizenship filter: filter=%+v got=%+v", overrideOff, got)
+	}
+	var explicitOn JobFilter
+	if got := applyEligibility(&explicitOn, eligibilityChoice{ExcludeCitizenship: boolRef(true)}, vaultEligibility{}); !explicitOn.ExcludeCitizenship || len(explicitOn.CitizenshipBarred) == 0 || !got.Applied {
+		t.Fatalf("explicit true without vault must filter citizenship codes: filter=%+v got=%+v", explicitOn, got)
+	}
 }

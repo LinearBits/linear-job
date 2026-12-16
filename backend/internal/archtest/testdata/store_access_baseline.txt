@@ -5,7 +5,7 @@ employer/erp_sync.go	pool-call 1
 employer/invite_email.go	pool-call 2
 employer/people_presence.go	pool-call 3
 hub.go	pool-call 2
-jobs/admin_ops.go	pool-call 12
+jobs/admin_ops.go	pool-call 7
 jobs/admin_ops.go	repository-downcast 1
 jobs/admin_stats.go	pool-call 1
 jobs/admin_stats.go	repository-downcast 1

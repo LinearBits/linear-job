@@ -218,7 +218,31 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	h.enrichExtensionBootstrap(r.Context(), profileID, planTimezone(r), resp)
+	if payload, merr := json.Marshal(resp); merr == nil {
+		etag := `W/"` + hashSecret(string(payload))[:16] + `"`
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("Vary", "Authorization")
+		if ifNoneMatchMatches(r.Header.Get("If-None-Match"), etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
+}
+
+func ifNoneMatchMatches(header, etag string) bool {
+	if header == "" || etag == "" {
+		return false
+	}
+	norm := strings.TrimPrefix(strings.TrimSpace(etag), "W/")
+	for _, part := range strings.Split(header, ",") {
+		cand := strings.TrimSpace(part)
+		if cand == "*" || strings.TrimPrefix(cand, "W/") == norm {
+			return true
+		}
+	}
+	return false
 }
 
 func applicantProfileForApplication(profile ApplicantProfile) ApplicantProfile {

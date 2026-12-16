@@ -292,4 +292,19 @@ describe('ResumeMatchesPanel', () => {
     expect(result.current.rows).toEqual([]);
     expect(api.request).toHaveBeenCalledTimes(2);
   });
+
+  it('surfaces score breakdown details on Studio match cards', async () => {
+    const detailed = row('j1', 84);
+    Object.assign(detailed.match, { vectorScore: 88, lexiconScore: 79, roleScore: 75 });
+    api.request.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: { resumeId: 'r1', scoring: 'ready', matches: [detailed] },
+    });
+    renderPanel();
+    rank();
+    const summary = await screen.findByTestId('match-breakdown-summary');
+    expect(summary.textContent).toContain('1 skill matched (Go)');
+    expect(summary.textContent).toContain('Role alignment 75%');
+  });
 });

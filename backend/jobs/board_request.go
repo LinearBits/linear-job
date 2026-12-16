@@ -19,7 +19,7 @@ const fitActivityTouchTimeout = 5 * time.Second
 // A non-empty string is the 400 message for a bad parameter.
 func (h *Handler) applyBoardRequestExtras(r *http.Request, f *JobFilter, viewerID string) (*BoardEligibility, string) {
 	q := r.URL.Query()
-	choice, bad := parseEligibilityChoice(q.Get("eligibleOnly"), q.Get("sponsorship"), q.Get("excludeClearance"))
+	choice, bad := parseEligibilityChoiceWithCitizenship(q.Get("eligibleOnly"), q.Get("sponsorship"), q.Get("excludeClearance"), q.Get("excludeCitizenship"))
 	if bad != "" {
 		return nil, bad
 	}

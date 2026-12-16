@@ -316,8 +316,9 @@ export async function listApplicationsStrict(opts?: {
 export async function fetchApplicationsPage(
   limit: number,
   status?: ApplicationStatus,
+  offset = 0,
 ): Promise<ApplicationsPage | null> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: '0' });
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   if (status) qs.set('status', status);
   const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
   return result.ok ? result.data : null;

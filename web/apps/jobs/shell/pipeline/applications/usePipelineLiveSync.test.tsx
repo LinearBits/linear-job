@@ -272,12 +272,47 @@ describe('usePipelineApplications live sync', () => {
     expect(hoisted.events).toBeNull();
     expect(hoisted.companion).toBeNull();
   });
+
+  it('reloads stale boards when the tab regains focus after 15 seconds', async () => {
+    let now = 1_765_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      await board([row('a', 'saved')], {});
+      expect(listReads()).toHaveLength(1);
+      now += 5_000;
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      expect(listReads()).toHaveLength(1);
+
+      now += 20_000;
+      act(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      await waitFor(() => expect(listReads()).toHaveLength(2));
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
 });
 
 describe('live sync helpers', () => {
-  it('compares saves by the server’s updatedAt', () => {
+  it('compares saves by the server’s updatedAt including sub-millisecond precision', () => {
     expect(isNewerRow(row('a', 'applied', LATER), row('a', 'saved', EARLY))).toBe(true);
     expect(isNewerRow(row('a', 'applied', EARLY), row('a', 'saved', LATER))).toBe(false);
+    expect(
+      isNewerRow(
+        row('a', 'applied', '2026-12-15T10:00:00.123456Z'),
+        row('a', 'saved', '2026-12-15T10:00:00.123100Z'),
+      ),
+    ).toBe(true);
+    expect(
+      isNewerRow(
+        row('a', 'applied', '2026-12-15T10:00:00.123100Z'),
+        row('a', 'saved', '2026-12-15T10:00:00.123456Z'),
+      ),
+    ).toBe(false);
   });
 
   it('knows an echo of this tab’s own write', () => {
@@ -286,5 +321,16 @@ describe('live sync helpers', () => {
     expect(alreadyShown(echo, shown)).toBe(true);
     expect(alreadyShown({ ...echo, status: 'offer' }, shown)).toBe(false);
     expect(alreadyShown(echo, undefined)).toBe(false);
+    expect(
+      alreadyShown(
+        {
+          applicationId: 'a',
+          status: 'applied',
+          updatedAt: '2026-12-15T10:00:00.500900Z',
+          source: 'extension',
+        },
+        row('a', 'applied', '2026-12-15T10:00:00.500100Z'),
+      ),
+    ).toBe(false);
   });
 });

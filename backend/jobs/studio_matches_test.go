@@ -121,7 +121,7 @@ func TestStudioMatchesRankAndCache(t *testing.T) {
 		if best.Job.ID != "second" || best.Match.ScorerVersion != "llm-v1" || best.Match.Score != 91 || strings.Join(best.Match.MatchedSkills, ",") != "Go" || strings.Join(best.Match.MissingSkills, ",") != "SQL" {
 			t.Fatalf("unexpected match: %+v", best)
 		}
-		if f := repo.filter; f.ResumeID != "" || f.Sort != "fresh" || f.Status != "active" || f.MutedBy != "owner" || f.ViewerProfileID != "owner" || len(f.Skills) != 1 || repo.owner != "owner" {
+		if f := repo.filter; f.ResumeID != "" || f.Sort != "fresh" || f.Status != "active" || !f.ApplyableOnly || f.MutedBy != "owner" || f.ViewerProfileID != "owner" || len(f.Skills) != 1 || repo.owner != "owner" {
 			t.Fatalf("wrong catalog scope: %+v", f)
 		}
 	}

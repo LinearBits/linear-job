@@ -53,3 +53,24 @@ func TestAgeEvidenceAndClosure(t *testing.T) {
 		})
 	}
 }
+
+func TestEvaluateWithLastSeenEvergreenGrace(t *testing.T) {
+	now := time.Date(2026, 11, 19, 12, 0, 0, 0, time.UTC)
+	seen45d := now.Add(-45 * 24 * time.Hour)
+	seen95d := now.Add(-95 * 24 * time.Hour)
+	recent := now.Add(-12 * time.Hour)
+	staleLastSeen := now.Add(-72 * time.Hour)
+
+	if got := EvaluateWithLastSeen("active", &seen45d, seen45d, recent, now); !got.CanApply || got.Category != "evergreen" {
+		t.Fatalf("expected live-confirmed evergreen, got %+v", got)
+	}
+	if got := EvaluateWithLastSeen("active", &seen45d, seen45d, staleLastSeen, now); got.CanApply || got.Category != "old" {
+		t.Fatalf("stale lastSeenAt must remain old, got %+v", got)
+	}
+	if got := EvaluateWithLastSeen("active", &seen95d, seen95d, recent, now); got.CanApply || got.Category != "very_old" {
+		t.Fatalf("90+ days must remain very_old even if re-seen, got %+v", got)
+	}
+	if got := EvaluateWithLastSeen("active", &seen45d, now, recent, now); got.CanApply || got.Category != "old" {
+		t.Fatalf("single-day crawl of old posting must stay old, got %+v", got)
+	}
+}

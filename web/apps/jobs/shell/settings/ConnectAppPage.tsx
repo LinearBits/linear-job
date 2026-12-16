@@ -65,6 +65,38 @@ export function denialUrl(redirectUri: string, state: string): string {
   return url.toString();
 }
 
+/** RFC 8252 §7.3 loopback dynamic-port matching alongside exact URI matching. */
+export function redirectUriMatches(registered: readonly string[], requested: string): boolean {
+  if (registered.includes(requested)) return true;
+  let req: URL;
+  try {
+    req = new URL(requested);
+  } catch {
+    return false;
+  }
+  const host = req.hostname;
+  const loopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+  if (req.protocol !== 'http:' || !loopback || req.username || req.password || req.hash) {
+    return false;
+  }
+  return registered.some((candidate) => {
+    try {
+      const reg = new URL(candidate);
+      return (
+        reg.protocol === 'http:' &&
+        reg.hostname === host &&
+        reg.pathname === req.pathname &&
+        reg.search === req.search &&
+        !reg.username &&
+        !reg.password &&
+        !reg.hash
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 function hostOf(uri: string): string {
   try {
     const url = new URL(uri);
@@ -165,7 +197,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
         if (!alive) return;
         if (
           info.client_id !== request.clientId ||
-          !info.redirect_uris.includes(request.redirectUri)
+          !redirectUriMatches(info.redirect_uris, request.redirectUri)
         ) {
           setProblem('This request does not match the app’s registration, so it was stopped.');
           return;

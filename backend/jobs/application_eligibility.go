@@ -13,7 +13,7 @@ type applicationUnavailableError struct{ reason string }
 func (e *applicationUnavailableError) Error() string { return e.reason }
 
 func (j JobSummary) applicationEligibility() eligibility.Result {
-	return eligibility.Evaluate(j.Status, j.PostedAt, j.FirstSeenAt, time.Now())
+	return eligibility.EvaluateWithLastSeen(j.Status, j.PostedAt, j.FirstSeenAt, j.LastSeenAt, time.Now())
 }
 
 func (h *Handler) applicationEligibilityReason(ctx context.Context, jobID, profileID string) (string, error) {

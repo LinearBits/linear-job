@@ -162,7 +162,7 @@ func (h *Handler) handleJobSignals(w http.ResponseWriter, r *http.Request) {
 
 func buildJobSignals(detail *JobDetail, now time.Time, srcCount int) JobSignalsDTO {
 	refTime := eligibility.EarliestKnownDate(detail.PostedAt, detail.FirstSeenAt)
-	canApply := eligibility.Evaluate(detail.Status, detail.PostedAt, detail.FirstSeenAt, now)
+	canApply := eligibility.EvaluateWithLastSeen(detail.Status, detail.PostedAt, detail.FirstSeenAt, detail.LastSeenAt, now)
 	knownPublication := detail.PostedAt != nil && !detail.PostedAt.IsZero() && !detail.PostedAt.After(now)
 	ageDays := 0
 	if !refTime.IsZero() && now.After(refTime) {

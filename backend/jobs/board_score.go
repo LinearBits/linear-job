@@ -198,14 +198,11 @@ func scoreBoardAgainstStore(
 	if _, err := database.ParseUUID(resumeID); err != nil {
 		return err
 	}
-	jobs := candidates
-	var err error
-	if len(jobs) == 0 {
-		jobs, err = store.ListActiveJobsForMatch(ctx, ownerProfileID, "", boardScoreJobCap)
-		if err != nil {
-			return err
-		}
+	catalog, err := store.ListActiveJobsForMatch(ctx, ownerProfileID, "", boardScoreJobCap)
+	if err != nil {
+		return err
 	}
+	jobs := mergeMatchCandidates(candidates, catalog)
 	scores := make(map[string]MatchResult, len(jobs))
 	matcher := newResumeMatcher(mapping)
 	for _, job := range jobs {
@@ -220,6 +217,28 @@ func scoreBoardAgainstStore(
 	}
 	slog.Info("jobs: board score complete", "resume", resumeID, "jobs", len(scores), "failed", failed)
 	return nil
+}
+
+func mergeMatchCandidates(candidates, catalog []JobMatchData) []JobMatchData {
+	if len(candidates) == 0 {
+		return catalog
+	}
+	if len(catalog) == 0 {
+		return candidates
+	}
+	seen := make(map[string]struct{}, len(candidates))
+	merged := make([]JobMatchData, 0, len(candidates)+len(catalog))
+	for _, job := range candidates {
+		seen[job.ID] = struct{}{}
+		merged = append(merged, job)
+	}
+	for _, job := range catalog {
+		if _, ok := seen[job.ID]; ok {
+			continue
+		}
+		merged = append(merged, job)
+	}
+	return merged
 }
 
 // boardScoreCandidates returns an ANN shortlist and per-job vector scores when

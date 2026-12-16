@@ -31,10 +31,28 @@ const (
 
 // ERPSyncReport counts what one sync mirrored.
 type ERPSyncReport struct {
-	Postings     int `json:"postings"`
-	Applications int `json:"applications"`
-	Hired        int `json:"hired"`
-	Failed       int `json:"failed"`
+	Postings           int    `json:"postings"`
+	Applications       int    `json:"applications"`
+	Hired              int    `json:"hired"`
+	Failed             int    `json:"failed"`
+	SkippedClosedHires int    `json:"skippedClosedHires,omitempty"`
+	LastErrorSummary   string `json:"lastErrorSummary,omitempty"`
+	MorePending        bool   `json:"morePending,omitempty"`
+}
+
+func recordSyncFailure(report *ERPSyncReport, err error) {
+	if report == nil {
+		return
+	}
+	report.Failed++
+	if report.LastErrorSummary != "" || err == nil {
+		return
+	}
+	msg := strings.Join(strings.Fields(strings.TrimSpace(err.Error())), " ")
+	if len(msg) > 160 {
+		msg = msg[:157] + "..."
+	}
+	report.LastErrorSummary = msg
 }
 
 // ERPSync mirrors linked organizations' postings and applicants into their
@@ -114,37 +132,53 @@ func (s *ERPSync) SyncSubmission(ctx context.Context, submissionID string) error
 	if err := s.erp.UpsertPosting(ctx, postingMirror(*link, posting)); err != nil {
 		return err
 	}
-	_, err = s.mirrorApplicant(ctx, *link, sub)
+	_, err = s.mirrorApplicantReport(ctx, *link, sub)
 	return err
+}
+
+type applicantMirrorResult struct {
+	hired         bool
+	skippedClosed bool
 }
 
 // mirrorApplicant upserts the applicant's application and reports whether
 // the ERP has hired them, moving them to hired in Jobs when it has.
 func (s *ERPSync) mirrorApplicant(ctx context.Context, link ERPLink, sub erpSyncSubmission) (bool, error) {
+	res, err := s.mirrorApplicantReport(ctx, link, sub)
+	return res.hired, err
+}
+
+func (s *ERPSync) mirrorApplicantReport(ctx context.Context, link ERPLink, sub erpSyncSubmission) (applicantMirrorResult, error) {
 	state, err := s.erp.UpsertApplication(ctx, applicationMirror(link, sub))
 	if err != nil {
-		return false, err
+		return applicantMirrorResult{}, err
 	}
 	if state.Status != "hired" {
-		return false, nil
+		return applicantMirrorResult{}, nil
 	}
-	return s.markHired(ctx, link, sub.ID, sub.Stage)
+	hired, skipped, err := s.markHiredOutcome(ctx, link, sub.ID, sub.Stage)
+	return applicantMirrorResult{hired: hired, skippedClosed: skipped}, err
 }
 
 // markHired moves an applicant the ERP hired to hired, as no team member.
 // One already hired is left alone; one Jobs closed (rejected, withdrawn) is
 // reported and kept.
 func (s *ERPSync) markHired(ctx context.Context, link ERPLink, submissionID, stage string) (bool, error) {
+	changed, _, err := s.markHiredOutcome(ctx, link, submissionID, stage)
+	return changed, err
+}
+
+func (s *ERPSync) markHiredOutcome(ctx context.Context, link ERPLink, submissionID, stage string) (bool, bool, error) {
 	if stage == "hired" {
-		return false, nil
+		return false, false, nil
 	}
 	changed, err := s.repo.updateApplicantStage(ctx, link.OrganizationID, submissionID, "", "hired", &link)
 	if errors.Is(err, ErrInvalidTransition) {
 		slog.Warn("jobs: the ERP hired an applicant Jobs has closed; left as is",
 			"organization_id", link.OrganizationID, "submission_id", submissionID, "stage", stage)
-		return false, nil
+		return false, true, nil
 	}
-	return changed, err
+	return changed, false, err
 }
 
 // SyncOrganization mirrors a linked organization. full replays its most
@@ -170,7 +204,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 	mirrored := map[string]bool{}
 	for _, posting := range postings {
 		if err := s.erp.UpsertPosting(ctx, postingMirror(link, posting)); err != nil {
-			report.Failed++
+			recordSyncFailure(&report, err)
 			slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 				"posting_id", posting.ID, "error", err)
 			continue
@@ -207,7 +241,7 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 				perr = s.erp.UpsertPosting(ctx, postingMirror(link, posting))
 			}
 			if perr != nil {
-				report.Failed++
+				recordSyncFailure(&report, perr)
 				slog.Warn("jobs: erp mirror of posting failed", "organization_id", link.OrganizationID,
 					"posting_id", sub.PostingID, "error", perr)
 				continue
@@ -215,24 +249,29 @@ func (s *ERPSync) SyncOrganization(ctx context.Context, link ERPLink, full bool)
 			mirrored[sub.PostingID] = true
 			report.Postings++
 		}
-		hired, err := s.mirrorApplicant(ctx, link, sub)
+		mirroredSub, err := s.mirrorApplicantReport(ctx, link, sub)
 		if err != nil {
-			report.Failed++
+			recordSyncFailure(&report, err)
 			slog.Warn("jobs: erp mirror of applicant failed", "organization_id", link.OrganizationID,
 				"submission_id", sub.ID, "error", err)
 			continue
 		}
 		report.Applications++
-		if hired {
+		if mirroredSub.hired {
 			report.Hired++
 		}
+		if mirroredSub.skippedClosed {
+			report.SkippedClosedHires++
+		}
 	}
-	hired, err := s.reconcileHires(ctx, link)
+	hired, skippedClosed, err := s.reconcileHiresOutcome(ctx, link)
 	report.Hired += hired
+	report.SkippedClosedHires += skippedClosed
 	if err != nil {
-		report.Failed++
+		recordSyncFailure(&report, err)
 		slog.Warn("jobs: erp hire reconcile failed", "organization_id", link.OrganizationID, "error", err)
 	}
+	report.MorePending = len(postings) >= erpSyncBatch || len(submissions) >= erpSyncBatch
 	watermark := erpSyncWatermark(started, since, postings, submissions)
 	if report.Failed == 0 {
 		if err := s.repo.markERPSynced(ctx, link, watermark); err != nil {
@@ -273,32 +312,41 @@ func minTime(a, b time.Time) time.Time {
 // reconcileHires moves the organization's open applicants the ERP has hired
 // to hired: the path that catches a hire event Pad's bus dropped.
 func (s *ERPSync) reconcileHires(ctx context.Context, link ERPLink) (int, error) {
+	moved, _, err := s.reconcileHiresOutcome(ctx, link)
+	return moved, err
+}
+
+func (s *ERPSync) reconcileHiresOutcome(ctx context.Context, link ERPLink) (int, int, error) {
 	hiring, ok := s.erp.(companyHireReadback)
 	moved := 0
+	skippedClosed := 0
 	after := ""
 	for {
 		open, err := s.repo.openSubmissionIDs(ctx, link.OrganizationID, after, erpSyncBatch)
 		if err != nil || len(open) == 0 {
-			return moved, err
+			return moved, skippedClosed, err
 		}
 		if !ok || link.CompanyID == "" {
-			return moved, errERPCompanyHireUnavailable
+			return moved, skippedClosed, errERPCompanyHireUnavailable
 		}
 		hiredIDs, err := hiring.HiredApplicationsForCompany(ctx, link.TenantID, link.CompanyID, open)
 		if err != nil {
-			return moved, err
+			return moved, skippedClosed, err
 		}
 		for _, id := range hiredIDs {
-			ok, err := s.markHired(ctx, link, id, "")
+			movedOne, skippedOne, err := s.markHiredOutcome(ctx, link, id, "")
 			if err != nil {
-				return moved, err
+				return moved, skippedClosed, err
 			}
-			if ok {
+			if movedOne {
 				moved++
+			}
+			if skippedOne {
+				skippedClosed++
 			}
 		}
 		if len(open) < erpSyncBatch {
-			return moved, nil
+			return moved, skippedClosed, nil
 		}
 		after = open[len(open)-1]
 	}

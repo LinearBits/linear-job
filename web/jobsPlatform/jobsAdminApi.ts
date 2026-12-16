@@ -503,10 +503,18 @@ export function hideModeratedJob(jobId: string) {
 
 export async function listOutbox(params: {
   kind: OutboxKind;
+  state?: string;
   limit: number;
   offset: number;
 }): Promise<FetchResult<Paged<OutboxItem>>> {
-  const res = await platformFetchStatus<unknown>(`/api/jobs/admin/outbox${pageQuery(params)}`);
+  const res = await platformFetchStatus<unknown>(
+    `/api/jobs/admin/outbox${pageQuery({
+      kind: params.kind,
+      ...(params.state ? { state: params.state } : {}),
+      limit: params.limit,
+      offset: params.offset,
+    })}`,
+  );
   return readPage<OutboxItem>(res, 'items');
 }
 
@@ -561,13 +569,16 @@ export async function decideEmployerVerification(organizationId: string, approve
 
 export async function listExtensionTokens(params: {
   profileId: string;
+  q?: string;
   active: boolean;
   limit: number;
   offset: number;
 }): Promise<FetchResult<Paged<ExtensionToken>>> {
+  const q = params.q?.trim();
   const res = await platformFetchStatus<unknown>(
     `/api/jobs/admin/extension-tokens${pageQuery({
       profileId: params.profileId.trim(),
+      ...(q ? { q } : {}),
       active: params.active ? undefined : 'false',
       limit: params.limit,
       offset: params.offset,
@@ -793,31 +804,8 @@ export function mergeCompaniesManual(keepId: string, mergeId: string) {
   }>('/api/jobs/admin/duplicates/companies/merge', { keepId, mergeId });
 }
 
-export type CompanyDiscovery = {
-  id: string;
-  company: string;
-  websiteUrl: string;
-  boardId: string;
-  state: 'queued' | 'running' | 'watching' | 'needs_website' | 'retry' | 'paused' | 'unsupported';
-  detail: string;
-  attempts: number;
-  applications: number;
-  sources?: string[];
-  observations?: { source: string; sampleUrl: string; lastSeenAt: string }[];
-  nextAttemptAt: string;
-  lastCheckedAt: string | null;
-  leaseUntil?: string;
-};
-
-export function listCompanyDiscovery(q: string, offset = 0) {
-  return platformFetchStatus<{ items: CompanyDiscovery[]; total?: number }>(
-    `/api/jobs/admin/company-discovery?q=${encodeURIComponent(q)}&offset=${offset}`,
-  );
-}
-
-export function updateCompanyDiscovery(id: string, action: 'retry' | 'pause', websiteUrl = '') {
-  return platformAuthRequest<{ ok: boolean }>(`/api/jobs/admin/company-discovery/${id}`, {
-    method: 'PATCH',
-    body: JSON.stringify({ action, websiteUrl }),
-  });
-}
+export {
+  listCompanyDiscovery,
+  updateCompanyDiscovery,
+  type CompanyDiscovery,
+} from './jobsAdminDiscoveryApi';

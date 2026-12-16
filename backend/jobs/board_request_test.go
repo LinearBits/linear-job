@@ -109,10 +109,15 @@ func TestBoardEligibleOnlyFalseAndGuestsSkipVault(t *testing.T) {
 func TestBoardRejectsBadExtrasParams(t *testing.T) {
 	store := newEligibilityBoardStore()
 	mux := muxFor(store, proProfile())
-	for _, q := range []string{"eligibleOnly=maybe", "sponsorship=perhaps", "excludeClearance=yes", "payTransparency=hidden", "cursor=bogus"} {
+	for _, q := range []string{"eligibleOnly=maybe", "sponsorship=perhaps", "excludeClearance=yes", "excludeCitizenship=yes", "payTransparency=hidden", "cursor=bogus"} {
 		if rec := doJSONReq(t, mux, http.MethodGet, "/api/jobs/jobs?"+q, ""); rec.Code != http.StatusBadRequest {
 			t.Fatalf("%s: status = %d", q, rec.Code)
 		}
+	}
+	if rec := doJSONReq(t, mux, http.MethodGet, "/api/jobs/jobs?excludeCitizenship=true", ""); rec.Code != http.StatusOK {
+		t.Fatalf("explicit excludeCitizenship=true: %d", rec.Code)
+	} else if f := store.listed[len(store.listed)-1]; !f.ExcludeCitizenship || len(f.CitizenshipBarred) == 0 {
+		t.Fatalf("expected ExcludeCitizenship filter applied, got %+v", f)
 	}
 }
 

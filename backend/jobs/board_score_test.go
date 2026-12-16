@@ -216,3 +216,34 @@ func TestScoreBoardAgainstStoreAppliesVectorBlend(t *testing.T) {
 		t.Fatalf("score = %d, want blended %d (lexicon %d)", got.Score, want, lexiconOnly.Score)
 	}
 }
+
+func TestScoreBoardAgainstStoreMergesANNAndCatalogJobs(t *testing.T) {
+	annID := "11111111-1111-1111-1111-111111111111"
+	catalogID := "33333333-3333-3333-3333-333333333333"
+	annJob := JobMatchData{ID: annID, Title: "Go Engineer", Description: "Build Go services."}
+	catalogOnly := JobMatchData{ID: catalogID, Title: "Platform Engineer", Description: "Build Go and Kubernetes services."}
+	store := &fakeBoardScoreStore{jobs: []JobMatchData{annJob, catalogOnly}}
+	mapping := []byte(`{"summary":"Go engineer","skills":[{"name":"Go"},{"name":"Kubernetes"}]}`)
+	resumeID := "22222222-2222-2222-2222-222222222222"
+
+	if err := scoreBoardAgainstStore(
+		context.Background(),
+		store,
+		resumeID,
+		"",
+		mapping,
+		[]JobMatchData{annJob},
+		map[string]int{annID: 88},
+	); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.upserts) != 2 {
+		t.Fatalf("expected both ANN and catalog jobs scored, got %d (%v)", len(store.upserts), store.upserts)
+	}
+	if store.upserts[annID].VectorScore != 88 || store.upserts[annID].ScorerVersion != scorerHybridV1 {
+		t.Fatalf("expected hybrid score for ANN candidate, got %+v", store.upserts[annID])
+	}
+	if store.upserts[catalogID].VectorScore != 0 || store.upserts[catalogID].ScorerVersion != scorerLexiconV1 {
+		t.Fatalf("expected lexicon score for non-ANN catalog job, got %+v", store.upserts[catalogID])
+	}
+}

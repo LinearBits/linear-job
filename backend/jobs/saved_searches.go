@@ -244,6 +244,7 @@ func (f savedFilter) toJobFilter(resumeID string, matchFloor, limit int) JobFilt
 	// applied to.
 	jf.ApplyableOnly = true
 	jf.ExcludeClearance = f.ExcludeClearance != nil && *f.ExcludeClearance
+	jf.ExcludeCitizenship = f.ExcludeCitizenship != nil && *f.ExcludeCitizenship
 	jf.PayDisclosed = f.PayTransparency == payTransparencyDisclosed
 	if resumeID != "" && matchFloor > 0 {
 		jf.MatchFloor = int32(matchFloor)

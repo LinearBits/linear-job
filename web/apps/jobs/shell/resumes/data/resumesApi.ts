@@ -523,9 +523,10 @@ export async function downloadResumeExport(
   id: string,
   format: 'docx' | 'pdf',
   filename: string,
+  options?: { redact?: boolean },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (isLocalId(id)) return { ok: false, error: 'not found' };
-  return downloadExport(`/api/resumes/${id}/export`, format, filename);
+  return downloadExport(`/api/resumes/${id}/export`, format, filename, options);
 }
 
 /** The immutable uploaded file's bytes (owner-only, never cached by the browser). */
@@ -765,9 +766,15 @@ export async function downloadResumeVariantExport(
   variantId: string,
   format: 'docx' | 'pdf',
   filename: string,
+  options?: { redact?: boolean },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   if (isLocalId(resumeId) || isLocalId(variantId)) return { ok: false, error: 'not found' };
-  return downloadExport(`/api/resumes/${resumeId}/variants/${variantId}/export`, format, filename);
+  return downloadExport(
+    `/api/resumes/${resumeId}/variants/${variantId}/export`,
+    format,
+    filename,
+    options,
+  );
 }
 
 export interface StorageExportReceipt {
@@ -784,31 +791,39 @@ export interface StorageExportReceipt {
 export function exportResumeToStorage(
   id: string,
   format: 'docx' | 'pdf' = 'docx',
+  options?: { redactContact?: boolean },
 ): Promise<ResumesApiResult<StorageExportReceipt>> {
   if (isLocalId(id)) return Promise.resolve(localIdAbsent());
-  return storageExport(`/api/resumes/${encodeURIComponent(id)}/export-to-storage`, format);
+  return storageExport(
+    `/api/resumes/${encodeURIComponent(id)}/export-to-storage`,
+    format,
+    options?.redactContact,
+  );
 }
 
 export function exportResumeVariantToStorage(
   resumeId: string,
   variantId: string,
   format: 'docx' | 'pdf' = 'docx',
+  options?: { redactContact?: boolean },
 ): Promise<ResumesApiResult<StorageExportReceipt>> {
   if (isLocalId(resumeId) || isLocalId(variantId)) return Promise.resolve(localIdAbsent());
   return storageExport(
     `/api/resumes/${encodeURIComponent(resumeId)}/variants/${encodeURIComponent(variantId)}/export-to-storage`,
     format,
+    options?.redactContact,
   );
 }
 
 async function storageExport(
   path: string,
   format: 'docx' | 'pdf',
+  redactContact?: boolean,
 ): Promise<ResumesApiResult<StorageExportReceipt>> {
   const response = await resumesFetch<unknown>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ format }),
+    body: JSON.stringify(redactContact ? { format, redactContact: true } : { format }),
     signal: AbortSignal.timeout(80_000),
   });
   if (!response.ok) return response;
@@ -891,9 +906,11 @@ async function downloadExport(
   path: string,
   format: 'docx' | 'pdf',
   filename: string,
+  options?: { redact?: boolean },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
-    const res = await fetch(`${apiServerHttpBase()}${path}?format=${format}`, {
+    const query = options?.redact ? `format=${format}&redact=1` : `format=${format}`;
+    const res = await fetch(`${apiServerHttpBase()}${path}?${query}`, {
       credentials: 'include',
     });
     if (!res.ok) {

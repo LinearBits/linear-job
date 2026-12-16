@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import * as features from '@/platform/config/useSiteConfigFeatures';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import type { Answer, CoverLetter } from '../auto-apply/autoApplyApi';
 
@@ -238,6 +239,21 @@ describe('JobDetailDrawer kit builder picker', () => {
     }
   });
 
+  it('leaves manual and assisted options available when AI Apply is disabled', async () => {
+    const flag = vi
+      .spyOn(features, 'useFeatureFlag')
+      .mockImplementation((name) => name !== 'jobs_ai_apply');
+    try {
+      renderSavedApplication();
+      expect(await screen.findByRole('button', { name: 'Apply manually' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Apply (assisted)' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /^AI Apply/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Best résumé' })).toBeNull();
+    } finally {
+      flag.mockRestore();
+    }
+  });
+
   it('keeps assisted apply available when every credit is reserved', async () => {
     mockGetCredits.mockResolvedValue({ balance: 5, availableBalance: 0 });
     renderSavedApplication();
@@ -292,7 +308,11 @@ describe('JobDetailDrawer kit builder picker', () => {
   });
 
   it('blocks employer and assisted actions for an old active posting', async () => {
-    const oldJob = { ...job('j1', 'Backend Engineer'), postedAt: '2026-06-01T00:00:00Z' };
+    const oldJob = {
+      ...job('j1', 'Backend Engineer'),
+      postedAt: '2026-06-01T00:00:00Z',
+      lastSeenAt: '2026-06-02T00:00:00Z',
+    };
     mockFetchJob.mockResolvedValue({
       ok: true,
       job: { ...oldJob, description: 'Build reliable products.', contentHash: 'hash', events: [] },

@@ -98,8 +98,16 @@ func hasResumeBody(mapping json.RawMessage) bool {
 // renderedResumeFilename is "<title>.pdf" with path and header-unsafe
 // characters replaced, or "resume.pdf" when the title is empty.
 func renderedResumeFilename(title string) string {
+	trimmed := strings.TrimSpace(title)
+	lower := strings.ToLower(trimmed)
+	for _, ext := range []string{".pdf", ".docx", ".doc", ".txt"} {
+		if strings.HasSuffix(lower, ext) {
+			trimmed = strings.TrimSpace(trimmed[:len(trimmed)-len(ext)])
+			break
+		}
+	}
 	var b strings.Builder
-	for _, ch := range strings.TrimSpace(title) {
+	for _, ch := range trimmed {
 		if ch < 0x20 || ch == 0x7f || strings.ContainsRune(`/\:*?"<>|`, ch) {
 			b.WriteRune('-')
 			continue

@@ -38,6 +38,7 @@ import {
   type AIApplyRun,
   type SiteAccount,
 } from './aiApplyApi';
+import { formatRunDiagnosticBundle } from './aiApplyDiagnostic';
 import {
   ANSWER_CATEGORIES,
   APPLY_STAGES,
@@ -417,15 +418,8 @@ export function AIApplyRunInspector({
               data-testid="copy-run-diagnostic"
               className="font-medium text-ink2 underline-offset-2 hover:text-ink hover:underline"
               onClick={() => {
-                const summary = [
-                  `Run: ${run.id}`,
-                  `Role: ${run.jobTitle || 'Untitled'} @ ${run.jobCompany || 'Employer'}`,
-                  `Status: ${run.status}`,
-                  `Reason: ${run.reason || 'n/a'}`,
-                  `Site: ${run.siteKey || run.atsProvider || run.channel}`,
-                  `Steps: ${run.steps.map((s) => `${s.step}(${s.detail || ''})`).join(' -> ') || 'none'}`,
-                ].join(' | ');
-                void navigator.clipboard?.writeText(summary);
+                const summary = formatRunDiagnosticBundle(run, cause.label);
+                void navigator.clipboard?.writeText(summary)?.catch(() => {});
                 setCopiedDiagnostic(true);
               }}
             >

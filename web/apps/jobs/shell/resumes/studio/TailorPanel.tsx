@@ -608,14 +608,8 @@ export function TailorPanel({
                             disabled={tailor.exporting !== null}
                             onClick={() => void tailor.exportVariant(variant, 'docx')}
                           />
-                          <MenuItem
-                            icon={CloudUpload}
-                            label="Save to storage"
-                            hint="A DOCX in your connected storage"
-                            close={close}
-                            disabled={tailor.exporting !== null}
-                            onClick={() => void tailor.exportVariant(variant, 'storage')}
-                          />
+                          <MenuItem icon={CloudUpload} label="Save DOCX to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'docx' })} />
+                          <MenuItem icon={CloudUpload} label="Save PDF to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'pdf' })} />
                           <MenuItem
                             icon={Trash2}
                             label="Delete variant"

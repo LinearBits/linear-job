@@ -26,6 +26,7 @@ import {
   SkillChip,
   matchBand,
 } from '@jobs/shell/hub/shared/hubUi';
+import { explainMatchScore } from '@jobs/shell/hub/job-search/matchExplain';
 import { customizeResume, type ResumeSkill } from '../data/resumesApi';
 import { notifyResumeVariantSaved } from '../data/resumeVariantSaved';
 import type { StudioMatches } from './useResumeMatches';
@@ -54,7 +55,8 @@ function MatchCard({
   const matched = match.matchedSkills ?? [];
   const missing = match.missingSkills ?? [];
   const [state, setState] = useState<RowState>(IDLE);
-  const why = match.summary;
+  const explanation = useMemo(() => explainMatchScore(match), [match]);
+  const why = match.summary || match.whyItFits;
 
   const save = async () => {
     setState((s) => ({ ...s, busy: 'save', note: '', error: false }));
@@ -116,13 +118,24 @@ function MatchCard({
               .join(' · ')}
           </p>
         </div>
-        <span className="shrink-0" title={matchBand(fit).verdict}>
+        <span
+          className="shrink-0"
+          title={`${matchBand(fit).verdict}${explanation.lines.length ? ` — ${explanation.lines.join(' · ')}` : ''}`}
+        >
           <MatchRing score={fit} size={34} />
         </span>
       </div>
       <div className="resume-match-card__body">
         {why ? (
           <p className="text-xs leading-relaxed text-ink2 [overflow-wrap:anywhere]">{why}</p>
+        ) : null}
+        {explanation.lines.length > 0 ? (
+          <p
+            data-testid="match-breakdown-summary"
+            className="text-[11px] leading-4 text-ink3"
+          >
+            {explanation.lines.slice(0, 3).join(' · ')}
+          </p>
         ) : null}
         {matched.length > 0 || missing.length > 0 ? (
           <div className="flex flex-wrap gap-1" aria-label="Skills">

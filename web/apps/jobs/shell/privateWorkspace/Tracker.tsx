@@ -157,7 +157,7 @@ function Workbook({
   );
   const today = useToday();
   const all = useMemo(() => trackerSnapshot(book, today), [book, today]);
-  const sheet = all.find((s) => s.name === active);
+  const sheet = all.find((s) => s.name === active) ?? all[0];
   if (!sheet) return null;
   const invalid = payDraft && inputs.some((i) => payInputInvalid(i, value(payDraft.rows[i], 'C')));
 

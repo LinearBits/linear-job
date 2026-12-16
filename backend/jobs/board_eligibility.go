@@ -136,7 +136,20 @@ type eligibilityChoice struct {
 	EligibleOnly        *bool
 	Sponsorship         string
 	ExcludeClearance    *bool
+	ExcludeCitizenship  *bool
 	explicitSponsorship bool
+}
+
+func allCitizenshipBarredCodes() []string {
+	var codes []string
+	for _, rule := range policyrules.Citizenship {
+		code := policyrules.RequirementCitizenshipPrefix + rule.Region
+		if !slices.Contains(codes, code) {
+			codes = append(codes, code)
+		}
+	}
+	sort.Strings(codes)
+	return codes
 }
 
 // applyEligibility sets f's eligibility filters from the choice and the vault
@@ -157,7 +170,18 @@ func applyEligibility(f *JobFilter, choice eligibilityChoice, vault vaultEligibi
 		f.ExcludeClearance = true
 		out.FromVault = true
 	}
-	if useVault && vault.ExcludeCitizenship {
+	switch {
+	case choice.ExcludeCitizenship != nil:
+		f.ExcludeCitizenship = *choice.ExcludeCitizenship
+		if f.ExcludeCitizenship {
+			if len(vault.CitizenshipBarred) > 0 {
+				f.CitizenshipBarred = vault.CitizenshipBarred
+				f.CitizenOfCountries = vault.CitizenOf
+			} else {
+				f.CitizenshipBarred = allCitizenshipBarredCodes()
+			}
+		}
+	case useVault && vault.ExcludeCitizenship:
 		f.ExcludeCitizenship = true
 		f.CitizenshipBarred = vault.CitizenshipBarred
 		f.CitizenOfCountries = vault.CitizenOf
@@ -203,6 +227,12 @@ func (h *Handler) viewerEligibility(ctx context.Context, profileID string) vault
 
 // parseEligibilityChoice reads eligibleOnly, sponsorship and excludeClearance.
 func parseEligibilityChoice(eligibleOnly, sponsorship, excludeClearance string) (eligibilityChoice, string) {
+	return parseEligibilityChoiceWithCitizenship(eligibleOnly, sponsorship, excludeClearance, "")
+}
+
+// parseEligibilityChoiceWithCitizenship reads eligibleOnly, sponsorship,
+// excludeClearance and excludeCitizenship.
+func parseEligibilityChoiceWithCitizenship(eligibleOnly, sponsorship, excludeClearance, excludeCitizenship string) (eligibilityChoice, string) {
 	var choice eligibilityChoice
 	switch strings.ToLower(strings.TrimSpace(eligibleOnly)) {
 	case "":
@@ -236,6 +266,17 @@ func parseEligibilityChoice(eligibleOnly, sponsorship, excludeClearance string) 
 	default:
 		return choice, "invalid excludeClearance"
 	}
+	switch strings.ToLower(strings.TrimSpace(excludeCitizenship)) {
+	case "":
+	case "true", "1":
+		on := true
+		choice.ExcludeCitizenship = &on
+	case "false", "0":
+		off := false
+		choice.ExcludeCitizenship = &off
+	default:
+		return choice, "invalid excludeCitizenship"
+	}
 	return choice, ""
 }
 
@@ -248,6 +289,7 @@ func (h *Handler) savedSearchJobFilter(ctx context.Context, profileID string, fi
 		EligibleOnly:        filter.EligibleOnly,
 		Sponsorship:         sponsorshipValue(filter.Sponsorship),
 		ExcludeClearance:    filter.ExcludeClearance,
+		ExcludeCitizenship:  filter.ExcludeCitizenship,
 		explicitSponsorship: filter.Sponsorship != "",
 	}
 	var vault vaultEligibility

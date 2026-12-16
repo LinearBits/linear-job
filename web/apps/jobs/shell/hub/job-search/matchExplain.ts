@@ -62,6 +62,15 @@ export function explainMatchScore(match: JobMatch): MatchScoreExplanation {
   if (match.skillScore != null && match.skillScore !== match.score) {
     lines.push(`Skill overlap ${match.skillScore}%`);
   }
+  if (match.vectorScore != null && match.vectorScore > 0) {
+    lines.push(`Semantic similarity ${match.vectorScore}%`);
+  }
+  if (match.lexiconScore != null && match.lexiconScore > 0 && match.lexiconScore !== match.score) {
+    lines.push(`Lexicon overlap ${match.lexiconScore}%`);
+  }
+  if ((match.rejectionPenalty ?? 0) > 0) {
+    lines.push(`Adjusted −${match.rejectionPenalty} pts from past rejection patterns`);
+  }
   if (match.missingSkills.length > 0) {
     lines.push(
       `${match.missingSkills.length} gap${match.missingSkills.length === 1 ? '' : 's'}: ${joinSample(match.missingSkills)}`,

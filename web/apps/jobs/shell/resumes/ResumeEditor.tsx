@@ -993,17 +993,16 @@ export function ResumeEditor({
   ]);
 
   const exportGuard = usePlaceholderExportGuard(mapping);
-  /** PDF, Word or storage: the saved résumé, or the saved variant on the page. */
-  const serverExport = (format: ServerExportFormat, stem?: string): Promise<void> | void => {
-    if (draftExport?.exportVariant) return draftExport.exportVariant(format);
-    if (draftExport) {
-      toast(draftExport.blockedReason, 'info');
-      return;
+  const serverExport = (format: ServerExportFormat, opts?: { stem?: string; redactContact?: boolean; storageFormat?: 'docx' | 'pdf' }): Promise<void> | void => {
+    if (draftExport?.exportVariant) return draftExport.exportVariant(format, opts);
+    if (draftExport) { toast(draftExport.blockedReason, 'info'); return; }
+    if (format === 'storage') {
+      return state.handleStorageExport(
+        opts?.storageFormat,
+        opts?.redactContact !== undefined ? { redactContact: opts.redactContact } : undefined,
+      );
     }
-    if (format === 'storage') return state.handleStorageExport();
-    exportGuard.guard(
-      () => void (format === 'pdf' ? state.handleExport(stem) : state.handleExportDocx(stem)),
-    );
+    exportGuard.guard(() => void (format === 'pdf' ? state.handleExport(opts?.stem, opts) : state.handleExportDocx(opts?.stem, opts)));
   };
 
   const commands = useResumeCommands({
@@ -1697,9 +1696,9 @@ export function ResumeEditor({
         exportingDocx={state.exportingDocx}
         storageExporting={state.storageExporting}
         onSave={state.save}
-        onExportPdf={(stem) => serverExport('pdf', stem)}
-        onExportDocx={(stem) => serverExport('docx', stem)}
-        onExportStorage={() => serverExport('storage')}
+        onExportPdf={(stem, opts) => serverExport('pdf', { stem, ...opts })}
+        onExportDocx={(stem, opts) => serverExport('docx', { stem, ...opts })}
+        onExportStorage={(storageFormat, opts) => serverExport('storage', { storageFormat, ...opts })}
         serverExportBlocked={draftExport?.blockedReason}
         onOpenShare={
           !readOnly && !state.isGuest && !isLocalId(resume.id)

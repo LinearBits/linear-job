@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -153,4 +154,10 @@ func TestJobEmbedTextTruncates(t *testing.T) {
 
 func containsPrefix(s, prefix string) bool {
 	return len(s) >= len(prefix) && s[:len(prefix)] == prefix
+}
+
+func TestJobsNeedingEmbeddingModelQueryFiltersCanonical(t *testing.T) {
+	if !strings.Contains(jobsNeedingEmbeddingModelQuery, "is_canonical") {
+		t.Fatalf("expected jobsNeedingEmbeddingModelQuery to filter is_canonical: %s", jobsNeedingEmbeddingModelQuery)
+	}
 }

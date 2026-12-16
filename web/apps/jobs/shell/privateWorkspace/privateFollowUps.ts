@@ -2,8 +2,14 @@ import { columns, entries, value, type Sheet } from './TrackerBook';
 import type { Change } from './TrackerDraft';
 
 export type PrivateAction =
-  | { kind: 'done' | 'snooze' | 'outreach' | 'close' }
+  | { kind: 'done' | 'snooze' | 'outreach' | 'close' | 'reopen' }
   | { kind: 'schedule'; due: string; nextStep: string };
+
+const TERMINAL_PRIVATE_STAGES = new Set(['closed', 'accepted', 'rejected', 'withdrawn']);
+
+export function isTerminalPrivateStage(stage: string | undefined): boolean {
+  return Boolean(stage && TERMINAL_PRIVATE_STAGES.has(stage.trim().toLowerCase()));
+}
 
 type HistoryEntry = {
   kind: PrivateAction['kind'] | 'reopen';
@@ -33,6 +39,7 @@ export interface PrivateItem {
   nextStep: string;
   due: string;
   timing: 'overdue' | 'today' | 'upcoming' | 'done';
+  overdueDays?: number;
   history: HistoryEntry[];
 }
 
@@ -109,8 +116,13 @@ export function applicationsFromSheet(sheet: Sheet, previous: PrivateApplication
 export function privateItems(applications: PrivateApplication[], today: string): PrivateItem[] {
   const items: PrivateItem[] = [];
   for (const { row, cells, history } of applications) {
-    if (!cells.A?.trim() || !cells.D || cells.D === 'Closed') continue;
+    if (!cells.A?.trim() || !cells.D || isTerminalPrivateStage(cells.D)) continue;
     const due = cells.E ?? '';
+    const timing = !due ? 'done' : due < today ? 'overdue' : due === today ? 'today' : 'upcoming';
+    const overdueDays =
+      timing === 'overdue' && validDay(due) && validDay(today)
+        ? Math.max(1, Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000))
+        : undefined;
     items.push({
       row,
       company: cells.A,
@@ -120,7 +132,8 @@ export function privateItems(applications: PrivateApplication[], today: string):
       contact: cells.F ?? '',
       nextStep: cells.G ?? '',
       due,
-      timing: !due ? 'done' : due < today ? 'overdue' : due === today ? 'today' : 'upcoming',
+      timing,
+      ...(overdueDays !== undefined ? { overdueDays } : {}),
       history: history ?? [],
     });
   }
@@ -134,7 +147,10 @@ export function changeFollowUp(
   today: string,
 ): PrivateState {
   const source = state.applications.find((app) => app.row === row);
-  if (!source?.cells.D || source.cells.D === 'Closed') throw new Error('Inactive application');
+  if (!source?.cells.D) throw new Error('Inactive application');
+  if (isTerminalPrivateStage(source.cells.D) && action.kind !== 'reopen') {
+    throw new Error('Inactive application');
+  }
   const cells = { ...source.cells };
   switch (action.kind) {
     case 'done':
@@ -149,6 +165,10 @@ export function changeFollowUp(
     case 'close':
       cells.E = '';
       cells.D = 'Closed';
+      break;
+    case 'reopen':
+      cells.D = 'Applied';
+      cells.E = firstReview(cells, today);
       break;
     case 'schedule':
       if (!validDay(action.due)) throw new Error('Invalid review date');

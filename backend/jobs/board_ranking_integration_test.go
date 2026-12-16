@@ -69,8 +69,8 @@ func (f boardFixture) insertJob(t *testing.T, j boardJob) string {
 	// The search-fields trigger derives country from location.
 	location := map[string]string{"Canada": "Toronto, Canada", "United States": "Austin, TX, United States"}[j.country]
 	f.exec(t, `insert into linear_job.jobtrace_jobs
-(id,company_id,external_id,title,location,sponsorship,sponsorship_details,description,salary_max,salary_currency,first_seen_at,is_canonical,status,work_restrictions,link_out)
-values ($1::uuid,$2::uuid,$1::text,$3,$4,$5,$6,$7,$8,$9,now() - make_interval(days => $10::int),$11,$12,$13::text[],$14)`,
+(id,company_id,external_id,title,location,sponsorship,sponsorship_details,description,salary_max,salary_currency,first_seen_at,last_seen_at,is_canonical,status,work_restrictions,link_out)
+values ($1::uuid,$2::uuid,$1::text,$3,$4,$5,$6,$7,$8,$9,now() - make_interval(days => $10::int),now() - make_interval(days => $10::int),$11,$12,$13::text[],$14)`,
 		id, f.company, j.title, location, j.sponsorship, j.details, j.description, j.salary, j.currency, j.seenDays, j.canonical, j.status, j.restrictions, j.linkOut)
 	return id
 }

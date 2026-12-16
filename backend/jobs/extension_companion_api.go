@@ -3,8 +3,6 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -19,6 +17,21 @@ const maxBatchStatusItems = 80
 type extensionResumeCatalogSource interface {
 	ExtensionResumeCatalog(ctx context.Context, ownerID string) (json.RawMessage, error)
 	ResumeVariantMappingForOwner(ctx context.Context, variantID, ownerID string) (json.RawMessage, bool, error)
+}
+
+type extensionVariantParentStore interface {
+	ResumeVariantParentID(ctx context.Context, variantID, ownerID string) (resumeID string, found bool, err error)
+}
+
+func (h *Handler) variantParentResumeID(ctx context.Context, variantID, ownerID string) (resumeID string, checked bool, found bool, err error) {
+	if h.resumes == nil || variantID == "" {
+		return "", false, false, nil
+	}
+	if store, ok := h.resumes.(extensionVariantParentStore); ok {
+		parentID, okFound, perr := store.ResumeVariantParentID(ctx, variantID, ownerID)
+		return parentID, true, okFound, perr
+	}
+	return "", false, false, nil
 }
 
 func (h *Handler) preferredExtensionResumeSelection(ctx context.Context, profileID string) (resumeID, variantID string, found bool, err error) {
@@ -39,7 +52,11 @@ func (h *Handler) preferredExtensionResumeSelection(ctx context.Context, profile
 							validVariant := ""
 							if prefVariant != "" {
 								if _, verr := database.ParseUUID(prefVariant); verr == nil {
-									if owned, oerr := h.resumes.ResumeVariantOwnedBy(ctx, prefVariant, profileID); oerr == nil && owned {
+									if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, prefVariant, profileID); perr == nil && checked {
+										if parentFound && parentID == prefResume {
+											validVariant = prefVariant
+										}
+									} else if owned, oerr := h.resumes.ResumeVariantOwnedBy(ctx, prefVariant, profileID); oerr == nil && owned {
 										validVariant = prefVariant
 									}
 								}
@@ -75,6 +92,18 @@ func (h *Handler) resolveExtensionResumeMapping(ctx context.Context, profileID, 
 	if variantID != "" {
 		if _, err := database.ParseUUID(variantID); err != nil {
 			return "", nil, false, nil
+		}
+		if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, variantID, profileID); perr != nil {
+			return "", nil, false, perr
+		} else if checked {
+			if !parentFound {
+				return "", nil, false, nil
+			}
+			if resumeID == "" {
+				resumeID = parentID
+			} else if parentID != resumeID {
+				return "", nil, false, nil
+			}
 		}
 		if cat, ok := h.resumes.(extensionResumeCatalogSource); ok {
 			mapping, found, err := cat.ResumeVariantMappingForOwner(ctx, variantID, profileID)
@@ -281,17 +310,32 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 	if !ok {
 		return
 	}
+	type batchItemInput struct {
+		Key           string `json:"key"`
+		URL           string `json:"url"`
+		ATS           string `json:"ats"`
+		ExternalJobID string `json:"externalJobId"`
+	}
 	var body struct {
-		Items []struct {
-			Key           string `json:"key"`
-			URL           string `json:"url"`
-			ATS           string `json:"ats"`
-			ExternalJobID string `json:"externalJobId"`
-		} `json:"items"`
+		Items []batchItemInput `json:"items"`
+		URLs  []string         `json:"urls"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&body); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 		return
+	}
+	if len(body.Items) == 0 && len(body.URLs) > 0 {
+		body.Items = make([]batchItemInput, 0, min(len(body.URLs), maxBatchStatusItems))
+		for _, rawURL := range body.URLs {
+			u := strings.TrimSpace(rawURL)
+			if u == "" {
+				continue
+			}
+			body.Items = append(body.Items, batchItemInput{Key: u, URL: u})
+			if len(body.Items) >= maxBatchStatusItems {
+				break
+			}
+		}
 	}
 	if len(body.Items) > maxBatchStatusItems {
 		body.Items = body.Items[:maxBatchStatusItems]
@@ -434,14 +478,28 @@ func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid variantId")
 			return
 		}
-		owned, err := h.resumes.ResumeVariantOwnedBy(ctx, variantID, profileID)
-		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "variant lookup failed")
+		if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, variantID, profileID); perr != nil {
+			httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "variant lookup failed")
 			return
-		}
-		if !owned {
-			httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
-			return
+		} else if checked {
+			if !parentFound {
+				httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+				return
+			}
+			if parentID != resumeID {
+				httputil.WriteErr(w, http.StatusBadRequest, "variantId does not belong to resumeId")
+				return
+			}
+		} else {
+			owned, err := h.resumes.ResumeVariantOwnedBy(ctx, variantID, profileID)
+			if err != nil {
+				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "variant lookup failed")
+				return
+			}
+			if !owned {
+				httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+				return
+			}
 		}
 	}
 
@@ -457,125 +515,5 @@ func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.
 		"ok":                    true,
 		"activeResumeId":        resumeID,
 		"activeResumeVariantId": variantID,
-	})
-}
-
-// handleExtensionDownloadResume streams the owner's résumé file or rendered
-// variant document (PDF/DOCX) for instant 1-click download or attachment.
-func (h *Handler) handleExtensionDownloadResume(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
-	if !ok {
-		return
-	}
-	if h.resumes == nil {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume service unavailable")
-		return
-	}
-	id := strings.TrimSpace(r.PathValue("id"))
-	variantID := strings.TrimSpace(r.URL.Query().Get("variantId"))
-	if id == "latest" {
-		latest, prefVariant, found, err := h.preferredExtensionResumeSelection(r.Context(), profileID)
-		if err != nil || !found || latest == "" {
-			httputil.WriteErr(w, http.StatusNotFound, "no active resume")
-			return
-		}
-		id = latest
-		if variantID == "" && prefVariant != "" {
-			variantID = prefVariant
-		}
-	} else if _, err := database.ParseUUID(id); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resume id")
-		return
-	}
-	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
-	if format != "docx" {
-		format = "pdf"
-	}
-	var (
-		filename    string
-		contentType string
-		data        []byte
-		found       bool
-		err         error
-	)
-	if variantID != "" {
-		if _, perr := database.ParseUUID(variantID); perr != nil {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid variantId")
-			return
-		}
-		filename, contentType, data, found, err = h.resumes.ResumeDocumentForVariant(r.Context(), variantID, profileID, format)
-	} else {
-		filename, contentType, data, found, err = h.resumeApplicationDocument(r.Context(), id, profileID, format)
-	}
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume download failed")
-		return
-	}
-	if !found || len(data) == 0 || isResumePlaceholder(filename) {
-		httputil.WriteErr(w, http.StatusNotFound, "resume file not found")
-		return
-	}
-	if contentType == "" {
-		contentType = "application/pdf"
-	}
-	safeName := strings.Map(func(r rune) rune {
-		if r == '"' || r == '\\' || r < 32 {
-			return '_'
-		}
-		return r
-	}, filename)
-	if safeName == "" {
-		safeName = "Resume.pdf"
-	}
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename=%q`, safeName))
-	w.Header().Set("Cache-Control", "no-store")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
-}
-
-// handleExtensionATSScore runs the deterministic ATS & keyword gap scorer
-// against the selected résumé or variant and the live job description.
-func (h *Handler) handleExtensionATSScore(w http.ResponseWriter, r *http.Request) {
-	profileID, ok := h.requireExtensionProfile(w, r)
-	if !ok {
-		return
-	}
-	var body struct {
-		ResumeID       string `json:"resumeId"`
-		VariantID      string `json:"variantId"`
-		JobTitle       string `json:"jobTitle"`
-		Title          string `json:"title"`
-		Company        string `json:"company"`
-		JobDescription string `json:"jobDescription"`
-		Description    string `json:"description"`
-	}
-	if err := json.NewDecoder(io.LimitReader(r.Body, maxATSScoreBody)).Decode(&body); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
-		return
-	}
-	jd := clampChars(firstNonBlank(body.JobDescription, body.Description), maxJDChars)
-	if jd == "" {
-		httputil.WriteErr(w, http.StatusBadRequest, "jobDescription required")
-		return
-	}
-	resolvedID, mapping, found, err := h.resolveExtensionResumeMapping(r.Context(), profileID, body.ResumeID, body.VariantID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume lookup failed")
-		return
-	}
-	if !found || len(mapping) == 0 {
-		httputil.WriteErr(w, http.StatusNotFound, "upload a resume in Linear Job first")
-		return
-	}
-	result := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
-		Title:       clampLen(firstNonBlank(body.JobTitle, body.Title), maxTitleLen),
-		CompanyName: clampLen(strings.TrimSpace(body.Company), maxTitleLen),
-		Description: jd,
-	})
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{
-		"resumeId":  resolvedID,
-		"variantId": strings.TrimSpace(body.VariantID),
-		"match":     result,
 	})
 }

@@ -101,7 +101,16 @@ func (h *Handler) handleStudioMatches(w http.ResponseWriter, r *http.Request) {
 // Title overlap breaks ties in discovery only. All displayed scores and the
 // final order come from the single LLM response.
 func (h *Handler) studioShortlist(ctx context.Context, owner string, applicant studioApplicant) ([]JobSummary, []studioOpening, error) {
-	f := JobFilter{Status: "active", Sort: "fresh", SkipAggregates: true, MutedBy: owner, ViewerProfileID: owner, Limit: maxLimit}
+	f := JobFilter{
+		Status:            "active",
+		Sort:              "fresh",
+		SkipAggregates:    true,
+		MutedBy:           owner,
+		ViewerProfileID:   owner,
+		Limit:             maxLimit,
+		boardFilterExtras: boardFilterExtras{ApplyableOnly: true},
+	}
+	applyEligibility(&f, eligibilityChoice{}, h.viewerEligibility(ctx, owner))
 	for _, skill := range applicant.Skills {
 		if token := declaredSkillToken(skill); token != "" {
 			f.Skills = append(f.Skills, token)

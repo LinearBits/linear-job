@@ -441,4 +441,32 @@ describe('AIApplyRunInspector', () => {
     fireEvent.click(within(inspector).getByRole('button', { name: 'It was submitted' }));
     expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ id: 'run-1' }), 'complete');
   });
+
+  it('copies sanitized diagnostic bundle including URL path and channel metadata', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    });
+    render(
+      <MemoryRouter>
+        <AIApplyRunInspector
+          run={makeRun({ applyUrl: 'https://acme.wd5.myworkdayjobs.com/jobs/1?secret=token' })}
+          accounts={[]}
+          busy={null}
+          now={Date.parse('2026-11-10T12:06:00Z')}
+          onAction={vi.fn()}
+          onFocusTab={vi.fn().mockResolvedValue(undefined)}
+          onOpenSetup={vi.fn()}
+          onAccountsChanged={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByTestId('copy-run-diagnostic'));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+    const copied = writeText.mock.calls[0]?.[0] as string;
+    expect(copied).toContain('URL: https://acme.wd5.myworkdayjobs.com/jobs/1');
+    expect(copied).not.toContain('secret=token');
+    expect(copied).toContain('Channel: browser (manual)');
+  });
 });

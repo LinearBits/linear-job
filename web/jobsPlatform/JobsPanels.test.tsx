@@ -545,6 +545,34 @@ describe('Mail', () => {
       };
     }
   });
+
+  it('distinguishes suppressed rows, blocks retry, and filters by notification state', async () => {
+    vi.mocked(listOutbox).mockResolvedValue(
+      page([
+        outboxItem({
+          id: '99',
+          state: 'suppressed',
+          lastError: '550 5.1.1 User Unknown',
+        }),
+      ]),
+    );
+    renderAt('/jobs?tab=outbox', <JobsOutboxPanel reload={0} outbox={null} onChanged={vi.fn()} />);
+    expect(await screen.findByText('550 5.1.1 User Unknown')).toBeTruthy();
+    const stateGroup = screen.getByRole('group', { name: 'State filter' });
+    expect(within(stateGroup).getByRole('button', { name: 'Suppressed' })).toBeTruthy();
+    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+
+    fireEvent.click(within(stateGroup).getByRole('button', { name: 'Suppressed' }));
+    await waitFor(() =>
+      expect(listOutbox).toHaveBeenLastCalledWith({
+        kind: 'notification',
+        state: 'suppressed',
+        limit: 50,
+        offset: 0,
+      }),
+    );
+  });
 });
 
 describe('Employers', () => {
@@ -645,6 +673,23 @@ describe('Extension keys', () => {
       expect(listExtensionTokens).toHaveBeenLastCalledWith({
         profileId: id,
         active: false,
+        limit: 50,
+        offset: 0,
+      }),
+    );
+  });
+
+  it('searches extension keys by email, name, or token prefix via q parameter', async () => {
+    renderAt('/jobs?tab=extension', <JobsExtensionPanel reload={0} onChanged={vi.fn()} />);
+    await screen.findByText('ljx_ab12…');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search keys' }), {
+      target: { value: 'ada@example.com' },
+    });
+    await waitFor(() =>
+      expect(listExtensionTokens).toHaveBeenLastCalledWith({
+        profileId: '',
+        q: 'ada@example.com',
+        active: true,
         limit: 50,
         offset: 0,
       }),

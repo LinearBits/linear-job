@@ -231,3 +231,45 @@ func TestSenderName(t *testing.T) {
 		t.Fatalf("rawPayloadForwardOf(nil) = %d", got)
 	}
 }
+
+type bounceSuppressedStore struct {
+	*sendMailStore
+	suppressedAddr string
+}
+
+func (s *bounceSuppressedStore) IsSuppressedBounceRecipient(_ context.Context, _ string, addr string) (bool, error) {
+	return strings.EqualFold(strings.TrimSpace(addr), s.suppressedAddr), nil
+}
+
+func TestHandleSendMailRejectsSuppressedBounceRecipient(t *testing.T) {
+	p := &profile.Profile{ID: "00000000-0000-0000-0000-000000000001", Email: "candidate@example.com", IsAdmin: true}
+	store := &bounceSuppressedStore{
+		sendMailStore: &sendMailStore{
+			profile: ApplicantProfile{
+				ProfileID:         p.ID,
+				ApplyInboxAddress: "u_abc123@careers.linearbits.com",
+				ApplyInboxEnabled: true,
+			},
+		},
+		suppressedAddr: "bounced@company.example",
+	}
+	deliverer := &testMailDeliverer{}
+	mailSvc := mail.NewService(deliverer, mail.Config{
+		From:                "LinearBits <noreply@linearbits.com>",
+		ApplyMailDomain:     "careers.linearbits.com",
+		ResendWebhookSecret: "test-secret",
+	})
+	handler := NewHandler(store, fakeAuth{p: p}, nil, nil, nil, mailSvc)
+	handler.applyInboxMXHealthy = func(context.Context, string) bool { return true }
+
+	body, _ := json.Marshal(map[string]string{
+		"to":      "bounced@company.example",
+		"subject": "Follow up",
+		"body":    "Checking in.",
+	})
+	rec := httptest.NewRecorder()
+	handler.handleSendMail(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/mail/send", bytes.NewReader(body)))
+	if rec.Code != http.StatusConflict || len(deliverer.sentFrom) != 0 {
+		t.Fatalf("status = %d sends = %d, want 409 Conflict and 0 sends", rec.Code, len(deliverer.sentFrom))
+	}
+}

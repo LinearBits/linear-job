@@ -16,6 +16,20 @@ const api = vi.hoisted(() => ({
   approveOAuth: vi.fn(),
 }));
 const auth = vi.hoisted(() => ({ impersonating: false }));
+const disabled = vi.hoisted(() => new Set<string>());
+vi.mock('@/platform/config/useSiteConfigFeatures', async (load) => {
+  const features = await load<typeof import('@/platform/config/useSiteConfigFeatures')>();
+  return {
+    ...features,
+    useFeatureFlag: (key: Parameters<typeof features.useFeatureFlag>[0]) =>
+      features.useFeatureFlag(key) && !disabled.has(key),
+  };
+});
+const listDevices = vi.hoisted(() => vi.fn().mockResolvedValue([]));
+vi.mock('@jobs/shell/hub/shared/extensionApi', async (load) => ({
+  ...(await load<typeof import('@jobs/shell/hub/shared/extensionApi')>()),
+  listExtensionDevices: listDevices,
+}));
 const pipelinePolicy = vi.hoisted(() => vi.fn());
 vi.mock('./settingsApi', () => api);
 vi.mock('@jobs/platform/api/platformClient', async (importOriginal) => {
@@ -70,7 +84,7 @@ vi.mock('@/hooks/usePersonalizationAccess', () => ({
   }),
 }));
 
-import { ConnectAppPage, denialUrl } from './ConnectAppPage';
+import { ConnectAppPage, denialUrl, redirectUriMatches } from './ConnectAppPage';
 import { JobsSettingsPage } from './JobsSettingsPage';
 import { SettingsLayout } from './SettingsLayout';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -82,6 +96,7 @@ function renderAt(path: string, ui: React.ReactElement) {
 describe('Jobs settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    disabled.clear();
     auth.impersonating = false;
     pipelinePolicy.mockResolvedValue({ ok: true, data: { autoClose: true, noResponseDays: 60 } });
     api.listConnectedApps.mockResolvedValue({
@@ -196,16 +211,22 @@ describe('Jobs settings', () => {
     );
     const list = await screen.findByRole('list', { name: 'Connected assistants' });
     expect(within(list).getByText('Read Jobs · Act in Jobs')).toBeTruthy();
-    const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
-    vi.stubGlobal('confirm', confirm);
-    fireEvent.click(within(list).getByRole('button', { name: 'Disconnect Claude' }));
+    const disconnect = within(list).getByRole('button', { name: 'Disconnect Claude' });
+    disconnect.focus();
+    fireEvent.click(disconnect);
+    const dialog = screen.getByRole('alertdialog', { name: 'Disconnect Claude?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(api.disconnectApp).not.toHaveBeenCalled();
-    fireEvent.click(within(list).getByRole('button', { name: 'Disconnect Claude' }));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(document.activeElement).toBe(disconnect));
+    fireEvent.click(disconnect);
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disconnect' }),
+    );
     await waitFor(() =>
       expect(screen.queryByRole('list', { name: 'Connected assistants' })).toBeNull(),
     );
     expect(api.disconnectApp).toHaveBeenCalledWith('lbc_1');
+    await waitFor(() => expect(document.activeElement?.id).toBe('connected-apps'));
     expect(screen.getByText('No assistants connected yet.')).toBeTruthy();
     expect(((await screen.findByLabelText('Your apply address')) as HTMLInputElement).value).toBe(
       'sam@careers.linearbits.com',
@@ -344,7 +365,6 @@ describe('Jobs settings', () => {
   });
 
   it('keeps an assistant disabled while its own disconnect is pending', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true));
     let finish!: () => void;
     api.listConnectedApps.mockResolvedValueOnce({
       apps: [
@@ -364,7 +384,13 @@ describe('Jobs settings', () => {
         name: 'Disconnect Assistant A',
       });
       fireEvent.click(first);
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disconnect' }),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Disconnect Assistant B' }));
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Disconnect' }),
+      );
       await waitFor(() => expect(screen.queryByText('Assistant B')).toBeNull());
       expect(first.disabled).toBe(true);
       await act(async () => finish());
@@ -465,6 +491,34 @@ describe('Jobs settings', () => {
     openSpy.mockRestore();
   });
 
+  it('confirms account-wide key removal and hides routes for paused tools', async () => {
+    disabled.add('jobs_ai_apply');
+    integrationsApi.getProfileIntegrations.mockResolvedValue({
+      ok: true,
+      data: {
+        openai: { configured: true },
+        ai: {
+          activeProvider: 'openai',
+          providers: [{ provider: 'openai', configured: true, active: true }],
+        },
+      },
+    });
+    integrationsApi.disconnectAIProvider.mockResolvedValue({
+      ok: true,
+      data: { openai: { configured: false }, ai: { providers: [] } },
+    });
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    const remove = await screen.findByRole('button', { name: 'Remove OpenAI key' });
+    expect(screen.queryByLabelText('AI Apply provider')).toBeNull();
+    fireEvent.click(remove);
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove OpenAI key?' });
+    expect(integrationsApi.disconnectAIProvider).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }));
+    await waitFor(() =>
+      expect(integrationsApi.disconnectAIProvider).toHaveBeenCalledWith('openai'),
+    );
+  });
+
   it('routes AI Apply under the feature key the server resolves (`apply`)', async () => {
     const connected = {
       openai: { configured: false },
@@ -485,6 +539,114 @@ describe('Jobs settings', () => {
         apply: expect.objectContaining({ provider: 'anthropic' }),
       }),
     );
+  });
+
+  it('opens board defaults, billing and Companion setup at their owning destinations', async () => {
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
+    expect(link('Board preferences')).toBe('/profile#jobs');
+    expect(link('Manage plan and credits')).toBe('/profile#billing');
+    expect(link('Account integrations')).toBe('/profile#integrations');
+    expect(link('Companion setup')).toBe('/jobs/apply/ai?view=setup#extension');
+    expect(await screen.findByRole('link', { name: 'Telegram' })).toBeTruthy();
+  });
+
+  it('keeps Companion pairing in Settings when AI Apply is paused', async () => {
+    disabled.add('jobs_ai_apply');
+    renderAt('/jobs/settings?companion=pair#extension', <JobsSettingsPage />);
+    const link = screen.getByRole('link', { name: 'Job Companion' });
+    expect(link.getAttribute('href')).toBe('/jobs/settings?companion=pair#extension');
+    expect(link.getAttribute('aria-current')).toBe('location');
+    expect(screen.queryByRole('link', { name: 'Companion setup' })).toBeNull();
+    await waitFor(() => expect(listDevices).toHaveBeenCalledOnce());
+  });
+
+  it('omits paused integrations, related API calls and exports', async () => {
+    for (const flag of ['jobs_inbox', 'jobs_connectors', 'jobs_extension', 'billing']) {
+      disabled.add(flag);
+    }
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    await screen.findByRole('group', { name: 'AI providers' });
+    for (const name of [
+      'Apply inbox',
+      'AI assistants',
+      'Telegram',
+      'Job Companion',
+      'Manage plan and credits',
+    ]) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    expect(api.listConnectedApps).not.toHaveBeenCalled();
+    expect(listDevices).not.toHaveBeenCalled();
+    expect(api.getTelegram).not.toHaveBeenCalled();
+    expect(getApplyInboxHealth).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Download your data/ }));
+    expect(await screen.findByRole('link', { name: /Applications · CSV/ })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Apply inbox mail/ })).toBeNull();
+  });
+
+  it('keeps failed Telegram settings reachable for a retry', async () => {
+    api.getTelegram.mockRejectedValueOnce(new Error('offline'));
+    renderAt('/jobs/settings#telegram', <JobsSettingsPage />);
+    const card = within(screen.getByRole('region', { name: 'Telegram' }));
+    expect(await card.findByText('Could not load Telegram settings.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Telegram' }).getAttribute('aria-current')).toBe(
+      'location',
+    );
+    fireEvent.click(card.getByRole('button', { name: 'Retry' }));
+    expect(await card.findByRole('button', { name: 'Link Telegram' })).toBeTruthy();
+  });
+
+  it('reveals the active section in a clipped navigation strip', async () => {
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
+    const section = within(nav).getByRole('link', { name: 'AI assistants' });
+    vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue(new DOMRect(12, 0, 296, 40));
+    vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(new DOMRect(430, 0, 80, 40));
+    fireEvent.click(section);
+    await waitFor(() => expect(nav.scrollLeft).toBe(202));
+  });
+
+  it('keeps the section list in sync when no Telegram bot is configured', async () => {
+    api.getTelegram.mockResolvedValueOnce({ configured: false, link: { linked: false } });
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    await waitFor(() => expect(document.getElementById('telegram')).toBeNull());
+    expect(screen.queryByRole('link', { name: 'Telegram' })).toBeNull();
+  });
+
+  it('requires confirmation before unlinking Telegram', async () => {
+    api.getTelegram.mockResolvedValueOnce({
+      configured: true,
+      link: { linked: true, dailySummary: false, summaryHour: 8 },
+    });
+    api.unlinkTelegram.mockResolvedValueOnce(undefined);
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Unlink Telegram' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'Unlink Telegram?' });
+    expect(api.unlinkTelegram).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Unlink Telegram' }));
+    expect(await screen.findByRole('button', { name: 'Link Telegram' })).toBeTruthy();
+    expect(api.unlinkTelegram).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears section search, then blurs on Escape and opens the first result on Enter', async () => {
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    const input = screen.getByRole<HTMLInputElement>('searchbox', {
+      name: 'Find a settings section',
+    });
+    input.focus();
+    fireEvent.change(input, { target: { value: 'wrong search' } });
+    expect(screen.getByText('No matching sections.')).toBeTruthy();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(input.value).toBe('');
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+    input.focus();
+    fireEvent.change(input, { target: { value: 'chatgpt' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(document.activeElement?.id).toBe('connected-apps');
+    expect(await screen.findByRole('list', { name: 'Connected assistants' })).toBeTruthy();
   });
 
   it('navigates to visible settings sections without losing the workspace URL', async () => {
@@ -516,6 +678,44 @@ describe('Jobs settings', () => {
     expect(document.activeElement?.id).toBe('connected-apps');
   });
 
+  it('keeps pipeline controls hidden until saved rules load, then allows retry without losing edits', async () => {
+    const failure = { ok: false, status: 404, error: 'Request failed (404)' };
+    pipelinePolicy.mockResolvedValueOnce(failure);
+    renderAt('/jobs/settings#pipeline-rules', <JobsSettingsPage />);
+    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
+    expect(card.getByRole('status').textContent).toMatch(/Loading pipeline rules/);
+    expect(card.queryByRole('spinbutton')).toBeNull();
+    expect(await card.findByText('Could not load your pipeline rules.')).toBeTruthy();
+    expect(card.queryByText(/404/)).toBeNull();
+    expect(card.queryByRole('checkbox')).toBeNull();
+    expect(card.queryByRole('button', { name: 'Save rules' })).toBeNull();
+    fireEvent.click(card.getByRole('button', { name: 'Retry' }));
+    const days = await card.findByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(days, { target: { value: '13' } });
+    const save = card.getByRole<HTMLButtonElement>('button', { name: 'Save rules' });
+    expect(save.disabled).toBe(true);
+    expect(days.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(days, { target: { value: '28' } });
+    pipelinePolicy.mockResolvedValueOnce(failure);
+    fireEvent.click(save);
+    expect(await card.findByText(/Could not save your pipeline rules/)).toBeTruthy();
+    expect(days.value).toBe('28');
+    expect(card.queryByText(/404/)).toBeNull();
+    fireEvent.click(save);
+    await waitFor(() => expect(card.queryByRole('alert')).toBeNull());
+    expect(pipelinePolicy).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps unverified AI keys hidden until a successful retry', async () => {
+    integrationsApi.getProfileIntegrations.mockResolvedValueOnce({ ok: false, status: 503 });
+    renderAt('/jobs/settings#ai-keys', <JobsSettingsPage />);
+    const card = within(screen.getByRole('region', { name: 'AI providers' }));
+    expect(await card.findByText('Could not load your AI providers.')).toBeTruthy();
+    expect(card.queryByRole('group', { name: 'AI providers' })).toBeNull();
+    fireEvent.click(card.getByRole('button', { name: 'Retry' }));
+    expect(await card.findByRole('group', { name: 'AI providers' })).toBeTruthy();
+  });
+
   it('finds and saves Pipeline rules from General settings', async () => {
     renderAt('/jobs/settings?from=setup', <JobsSettingsPage />);
     const input = screen.getByRole('searchbox', { name: 'Find a settings section' });
@@ -525,7 +725,7 @@ describe('Jobs settings', () => {
     fireEvent.click(link);
     expect(document.activeElement?.id).toBe('pipeline-rules');
     const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
-    const days = card.getByRole<HTMLInputElement>('spinbutton', {
+    const days = await card.findByRole<HTMLInputElement>('spinbutton', {
       name: 'Days without meaningful activity',
     });
     await waitFor(() => expect(days.disabled).toBe(false));
@@ -628,6 +828,7 @@ describe('Connect an assistant', () => {
   const noScopes = query.replace('&scope=jobs%3Aread%20jobs%3Awrite', '');
   beforeEach(() => {
     vi.clearAllMocks();
+    disabled.clear();
     auth.impersonating = false;
     api.getOAuthClient.mockResolvedValue(basicClient);
     api.approveOAuth.mockResolvedValue('http://127.0.0.1:3334/cb?code=lbo_x&state=s1');
@@ -785,5 +986,20 @@ describe('Connect an assistant', () => {
     expect(denialUrl('http://127.0.0.1:3334/cb?x=1', 's1')).toBe(
       'http://127.0.0.1:3334/cb?x=1&error=access_denied&state=s1',
     );
+  });
+
+  it('matches dynamic loopback ports per RFC 8252 without allowing path or host changes', async () => {
+    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/cb')).toBe(true);
+    expect(redirectUriMatches(['http://localhost:8080/cb'], 'http://127.0.0.1:8080/cb')).toBe(false);
+    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/evil')).toBe(false);
+
+    api.getOAuthClient.mockResolvedValue({
+      client_id: 'lbc_1',
+      client_name: 'Cursor',
+      redirect_uris: ['http://127.0.0.1:3334/cb'],
+      scopes_supported: ['jobs:read'],
+    });
+    renderAt(`/connect${query.replace('3334', '59123')}`, <ConnectAppPage />);
+    expect(await screen.findByRole('button', { name: 'Allow' })).toBeTruthy();
   });
 });

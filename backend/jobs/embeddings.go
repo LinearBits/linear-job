@@ -75,7 +75,7 @@ where coalesce(recent.embedding_dimensions, 0) = 0 or coalesce(recent.embedding_
 const jobsNeedingEmbeddingModelQuery = `
 select id::text, title, description
 from linear_job.jobtrace_jobs
-where status = 'active' and not hidden
+where status = 'active' and not hidden and is_canonical
   and (coalesce(embedding_dimensions, 0) = 0 or coalesce(embedding_model, '') <> $1)
   and (title <> '' or description <> '')
 order by last_seen_at desc

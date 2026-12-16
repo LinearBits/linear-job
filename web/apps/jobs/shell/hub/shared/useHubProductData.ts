@@ -90,6 +90,7 @@ export function useHubProductData({
       if (needsApps) {
         const applicationsRequestId = ++applicationsRequestRef.current;
         setApplicationsLoading(true);
+        setApplicationsLoadingMore(false);
         setApplicationsError(null);
         void loadApplicationsPage()
           .then((result) => {
@@ -376,7 +377,10 @@ export function useHubJobMatches({
   matchedResumeId: string | null;
   needsMatch: boolean;
 }) {
-  const [matches, setMatches] = useState<MatchMap>({});
+  const [fallback, setFallback] = useState<{ resumeId: string | null; scores: MatchMap }>({
+    resumeId: null,
+    scores: {},
+  });
   const [matchPending, setMatchPending] = useState(false);
   const [matchError, setMatchError] = useState<string | null>(null);
   const matchedIdsRef = useRef<{ resumeId: string | null; ids: Set<string> }>({
@@ -384,48 +388,46 @@ export function useHubJobMatches({
     ids: new Set(),
   });
 
-  useEffect(() => {
-    if (!needsMatch || !matchedResumeId || jobs.length === 0) {
-      if (!matchedResumeId) {
-        setMatches({});
-        setMatchError(null);
-        matchedIdsRef.current = { resumeId: null, ids: new Set() };
-      }
-      setMatchPending(false);
-      return;
-    }
-    if (matchedIdsRef.current.resumeId !== matchedResumeId) {
-      matchedIdsRef.current = { resumeId: matchedResumeId, ids: new Set() };
-      setMatches({});
-      setMatchError(null);
-    }
-
-    const fromServer: MatchMap = {};
-    const pendingIds: string[] = [];
+  // Inline scores belong to the current listing. Derive them during render
+  // so a refresh replaces the old score without caching every viewed page.
+  const matches = useMemo(() => {
+    const scores: MatchMap = {};
+    if (!needsMatch || !matchedResumeId) return scores;
     for (const job of jobs) {
-      if (matchedIdsRef.current.ids.has(job.id)) continue;
       if (job.matchScore != null) {
-        fromServer[job.id] = {
+        scores[job.id] = {
           score: job.matchScore,
           matchedSkills: [],
           missingSkills: [],
           ...(job.matchVerdict ? { verdict: job.matchVerdict } : {}),
         };
-        matchedIdsRef.current.ids.add(job.id);
-        continue;
+      } else if (fallback.resumeId === matchedResumeId) {
+        const saved = fallback.scores[job.id];
+        if (saved) scores[job.id] = saved;
       }
-      pendingIds.push(job.id);
     }
-    if (Object.keys(fromServer).length > 0) {
-      setMatches((prev) => ({ ...prev, ...fromServer }));
+    return scores;
+  }, [fallback, jobs, matchedResumeId, needsMatch]);
+
+  const unscored = jobs
+    .filter((job) => job.matchScore == null)
+    .map((job) => job.id)
+    .join(',');
+  useEffect(() => {
+    if (matchedIdsRef.current.resumeId !== matchedResumeId) {
+      matchedIdsRef.current = { resumeId: matchedResumeId, ids: new Set() };
+      setFallback({ resumeId: matchedResumeId, scores: {} });
     }
-    if (pendingIds.length === 0) {
+    setMatchError(null);
+    const pendingIds = unscored
+      ? unscored.split(',').filter((id) => !matchedIdsRef.current.ids.has(id))
+      : [];
+    if (!needsMatch || !matchedResumeId || pendingIds.length === 0) {
       setMatchPending(false);
       return;
     }
     let alive = true;
     setMatchPending(true);
-    setMatchError(null);
     void matchJobs(matchedResumeId, pendingIds)
       .then((nextMatches) => {
         if (!alive) return;
@@ -434,7 +436,10 @@ export function useHubJobMatches({
           return;
         }
         for (const id of pendingIds) matchedIdsRef.current.ids.add(id);
-        setMatches((prev) => ({ ...prev, ...nextMatches }));
+        setFallback((prev) => ({
+          resumeId: matchedResumeId,
+          scores: { ...prev.scores, ...nextMatches },
+        }));
       })
       .catch((error: unknown) => {
         if (!alive) return;
@@ -446,7 +451,7 @@ export function useHubJobMatches({
     return () => {
       alive = false;
     };
-  }, [needsMatch, matchedResumeId, jobs]);
+  }, [needsMatch, matchedResumeId, unscored]);
 
   return { matches, matchPending, matchError };
 }

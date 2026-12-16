@@ -34,6 +34,7 @@ import {
   deleteApplicationResult,
   fetchApplicationsPage,
   fetchJob,
+  getApplication,
   getJobStats,
   getMatchCount,
   listApplicationsStrict,
@@ -56,6 +57,14 @@ it('lets contact screens distinguish an unavailable list from an empty list', as
   await expect(listFollowUps('a', { requireFresh: true })).rejects.toThrow();
   await expect(listContacts({ applicationId: 'a', requireFresh: true })).resolves.toEqual([]);
   await expect(listFollowUps('a', { requireFresh: true })).resolves.toEqual([]);
+});
+
+it('distinguishes a missing application from a transient tracker failure', async () => {
+  mockPlatformFetchResult
+    .mockResolvedValueOnce({ ok: false, status: 404, error: 'Gone' })
+    .mockResolvedValueOnce({ ok: false, status: 503, error: 'Try again' });
+  await expect(getApplication('application-id')).resolves.toBeNull();
+  await expect(getApplication('application-id')).rejects.toThrow('Try again');
 });
 
 it('preserves deletion conflict details and the boolean API contract', async () => {

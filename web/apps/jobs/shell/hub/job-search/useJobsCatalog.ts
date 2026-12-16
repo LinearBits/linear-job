@@ -13,6 +13,7 @@ import { selectedEmploymentTypes, type JobsFilterState } from './jobsFilterConst
 import { mergeFacetCounts, type StoredJobFacets } from './facetCounts';
 
 const JOBS_PAGE_SIZE = 30;
+const NO_JOBS: JobSummary[] = [];
 /** The deepest offset the server pages to (maxListOffset); past it a page is empty. */
 const MAX_LIST_OFFSET = 10_000;
 /** Pages the board can actually reach; a filter narrows the rest. */
@@ -214,7 +215,10 @@ export function useJobsCatalog({
 }: UseJobsCatalogOptions) {
   const onPageSnapRef = useRef(onPageSnap);
   onPageSnapRef.current = onPageSnap;
-  const [jobs, setJobs] = useState<JobSummary[]>([]);
+  // Scores arrive inline. Never hand one résumé's page to the matcher for
+  // another résumé, even during the render before its new request starts.
+  const [listing, setListing] = useState({ resumeId: matchedResumeId, jobs: NO_JOBS });
+  const jobs = listing.resumeId === matchedResumeId ? listing.jobs : NO_JOBS;
   const [total, setTotal] = useState(0);
   // A reloaded or shared `?page=` link opens on that page (the server pages to
   // MAX_LIST_OFFSET; a page past the results snaps back to the last one).
@@ -254,8 +258,11 @@ export function useJobsCatalog({
   const resetToFirstPage = useCallback(() => {
     skipSnapBackFetchRef.current = null;
     lastGoodOffsetRef.current = 0;
+    anyPageLoadedRef.current = false;
     setOffset(0);
-    setJobs([]);
+    setListing((previous) => ({ ...previous, jobs: NO_JOBS }));
+    setEligibility(null);
+    setMatchCoverage(null);
     setTotal(0);
     setFacets((previous) => ({ ...previous, counts: {} }));
     setRoleCounts(null);
@@ -268,8 +275,9 @@ export function useJobsCatalog({
    */
   const updateFilter = useCallback(
     (requested: JobsFilterState, options?: { fromUrl?: boolean }) => {
-      const next = withQuerySort(filter, requested);
-      if (hasCatalogFilterChange(filter, next)) resetToFirstPage();
+      const next = options?.fromUrl ? requested : withQuerySort(filter, requested);
+      if (!hasCatalogFilterChange(filter, next)) return;
+      resetToFirstPage();
       setFilter(next);
       if (!options?.fromUrl) onFilterChange?.(next);
     },
@@ -390,7 +398,6 @@ export function useJobsCatalog({
             snapBack();
             return;
           }
-          anyPageLoadedRef.current = true;
           const nextTotal = Number.isFinite(page.total) ? Math.max(0, page.total) : 0;
           // The last page with rows, and never past the deepest page the server pages to.
           const maxOffset = Math.min(
@@ -409,12 +416,18 @@ export function useJobsCatalog({
           // Coverage comes with the first page only.
           if (requestOffset === 0) setMatchCoverage(page.matchCoverage ?? null);
           if (requestOffset > maxOffset) {
-            setJobs([]);
+            // This empty response isn't a successful page. Retry the
+            // corrected page if its fetch fails before any rows arrive.
+            if (lastGoodOffsetRef.current > maxOffset) {
+              anyPageLoadedRef.current = false;
+              setListing({ resumeId: matchedResumeId, jobs: NO_JOBS });
+            }
             setOffset(maxOffset);
             onPageSnapRef.current?.(Math.floor(maxOffset / JOBS_PAGE_SIZE) + 1);
             return;
           }
-          setJobs(page.jobs);
+          setListing({ resumeId: matchedResumeId, jobs: page.jobs });
+          anyPageLoadedRef.current = true;
           lastGoodOffsetRef.current = requestOffset;
         })
         .catch((reason: unknown) => {
@@ -440,7 +453,7 @@ export function useJobsCatalog({
     // `filter` (whole) drives textDebounceSignature and requestFilter is derived
     // from it — both change together on any filter edit, so listing `filter`
     // covers the individual text fields.
-  }, [requestFilter, catalogReady, enabled, filter, offset, refreshVersion]);
+  }, [requestFilter, catalogReady, enabled, filter, offset, refreshVersion, matchedResumeId]);
 
   useEffect(() => {
     if (!enabled) return;
@@ -500,7 +513,7 @@ export function useJobsCatalog({
     /** The eligibility filter the last page applied; null before one loads. */
     eligibility,
     /** "Scored N of M" for the résumé in use; null without one. */
-    matchCoverage,
+    matchCoverage: matchCoverage?.resumeId === matchedResumeId ? matchCoverage : null,
     total,
     loading,
     error,

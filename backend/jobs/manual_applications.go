@@ -201,6 +201,11 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
 		return
 	}
+	if app == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		return
+	}
+	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", "", app.Status, trackedStageNote(app.Status))
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"application": app, "created": true})
 }

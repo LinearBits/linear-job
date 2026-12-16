@@ -152,8 +152,11 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if _, err := h.repo.SetApplicationKit(ctx, id, p.ID, coverLetterID, snapshotJSON); err != nil {
+	if saved, err := h.repo.SetApplicationKit(ctx, id, p.ID, coverLetterID, snapshotJSON); err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "kit save failed")
+		return
+	} else if !saved {
+		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 		return
 	}
 
@@ -162,6 +165,7 @@ func (h *Handler) handleBuildKit(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
+	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"application": app,
 		"readiness":   h.applicationKitReadiness(ctx, p.ID, app),
@@ -234,6 +238,7 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	title := "Application ready: " + app.JobTitle
 	body := "Your kit for " + app.JobTitle + " at " + app.JobCompany + " is ready — open the employer's apply page to finish."
 	var notifJobID *string

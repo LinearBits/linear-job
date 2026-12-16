@@ -33,6 +33,8 @@ type ApplicationChange struct {
 type ApplicationEvent struct {
 	Seq    uint64
 	Change ApplicationChange
+	// Resync replaces a partial replay when the requested cursor is too old.
+	Resync bool
 }
 
 // ApplicationEventBus fans application changes out to a profile's open event
@@ -111,12 +113,18 @@ func (b *inProcessApplicationEvents) Subscribe(profileID string, lastSeq uint64)
 		return nil, nil, nil, false
 	}
 	var replay []ApplicationEvent
-	if lastSeq > 0 && lastSeq <= state.seq {
+	if lastSeq < state.seq {
 		for _, remembered := range state.recent {
 			if remembered.event.Seq > lastSeq && now.Sub(remembered.at) <= applicationEventReplayTTL {
 				replay = append(replay, remembered.event)
 			}
 		}
+	}
+	// A replay can be incomplete even within the TTL after a bulk import.
+	// A future cursor can also outlive a server restart. Either case needs
+	// a fresh read, and a cursor from which the next reconnect can resume.
+	if lastSeq != state.seq && (len(replay) == 0 || replay[0].Seq != lastSeq+1) {
+		replay = []ApplicationEvent{{Seq: state.seq, Resync: true}}
 	}
 	ch := make(chan ApplicationEvent, applicationEventBuffer)
 	state.subs[ch] = struct{}{}

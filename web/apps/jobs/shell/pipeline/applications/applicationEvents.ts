@@ -78,8 +78,10 @@ async function readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal)
   let event = '';
   let data: string[] = [];
   let id: string | null = null;
+  let endedWithCR = false;
   const dispatch = () => {
     if (id !== null) lastEventId = id;
+    if (event === 'application.resync') emit({ kind: 'resync' });
     if (event === 'application.changed' && data.length > 0) {
       const change = parseChange(data.join('\n'));
       if (change) emit({ kind: 'change', change });
@@ -92,7 +94,12 @@ async function readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal)
     for (;;) {
       const { value, done } = await reader.read();
       if (done || signal.aborted) return;
-      buffer += decoder.decode(value, { stream: true });
+      let chunk = decoder.decode(value, { stream: true });
+      if (!chunk) continue;
+      // A CRLF split across reads is one newline, never an event boundary.
+      if (endedWithCR && chunk.startsWith('\n')) chunk = chunk.slice(1);
+      endedWithCR = chunk.endsWith('\r');
+      buffer += chunk;
       let newline = buffer.search(/\r\n|\r|\n/);
       while (newline !== -1) {
         const line = buffer.slice(0, newline);
@@ -170,7 +177,9 @@ async function connect(): Promise<void> {
     schedule(Math.max(retryAfter(response.headers.get('Retry-After')), backoff()));
     return;
   }
-  if (lostAt && Date.now() - lostAt > REPLAY_WINDOW_MS) emit({ kind: 'resync' });
+  if (lostAt && (!lastEventId || Date.now() - lostAt > REPLAY_WINDOW_MS)) {
+    emit({ kind: 'resync' });
+  }
   lostAt = 0;
   failures = 0;
   healthy = true;
@@ -207,6 +216,7 @@ function onVisibility(): void {
   // stream, read everything again.
   const gap = lostAt ? Date.now() - lostAt : 0;
   if (!healthy || !lastEventId || gap > REPLAY_WINDOW_MS) {
+    lastEventId = '';
     emit({ kind: 'resync' });
     lostAt = 0;
   }

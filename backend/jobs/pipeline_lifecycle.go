@@ -255,6 +255,7 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, 409, "Application is no longer tentative; refresh the pipeline")
 		return
 	}
+	h.publishApplication(owner.ID, app, ApplicationChangeSourceWeb)
 	httputil.WriteJSON(w, 200, map[string]any{"application": app})
 }
 

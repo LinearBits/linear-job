@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -318,7 +318,7 @@ select
   a.id::text,
   coalesce(nullif(a.employment_type, ''), coalesce(j.employment_type, '')),
   coalesce(nullif(a.contract_type, ''), coalesce(j.contract_type, '')),
-  coalesce(nullif(a.work_mode, ''), coalesce(j.work_mode, ''), case when coalesce(j.remote, false) then 'remote' else '' end),
+  coalesce(nullif(a.work_mode, ''), nullif(j.work_mode, ''), case when coalesce(j.remote, false) then 'remote' else '' end),
   coalesce(a.comp_min, j.comp_min, j.salary_min),
   coalesce(a.comp_max, j.comp_max, j.salary_max),
   coalesce(nullif(a.comp_currency, ''), nullif(j.comp_currency, ''), coalesce(j.salary_currency, '')),
@@ -332,7 +332,8 @@ select
   coalesce(j.employment_type, ''),
   coalesce(j.contract_type, ''),
   coalesce(j.work_mode, ''),
-  coalesce(j.seniority, '')
+  coalesce(j.seniority, ''),
+  j.posted_at
 from linear_job.jobtrace_applications a
 left join linear_job.jobtrace_jobs j on j.id = a.job_id
 where a.id = any($1::uuid[])`, ids)
@@ -343,21 +344,21 @@ where a.id = any($1::uuid[])`, ids)
 	defer rows.Close()
 	for rows.Next() {
 		var (
-			id, empType, contractType, workMode  string
-			compMin, compMax                     *int32
-			compCurrency, compUnit               string
-			priority, leadSource                 string
-			tags                                 []string
-			nextFollowUpAt, snoozedUntil         pgtype.Timestamptz
-			nextAction                           string
-			jobEmp, jobContract, jobMode, jobSen string
+			id, empType, contractType, workMode    string
+			compMin, compMax                       *int32
+			compCurrency, compUnit                 string
+			priority, leadSource                   string
+			tags                                   []string
+			nextFollowUpAt, snoozedUntil, postedAt pgtype.Timestamptz
+			nextAction                             string
+			jobEmp, jobContract, jobMode, jobSen   string
 		)
 		if err := rows.Scan(
 			&id, &empType, &contractType, &workMode,
 			&compMin, &compMax, &compCurrency, &compUnit,
 			&priority, &leadSource, &tags,
 			&nextFollowUpAt, &nextAction, &snoozedUntil,
-			&jobEmp, &jobContract, &jobMode, &jobSen,
+			&jobEmp, &jobContract, &jobMode, &jobSen, &postedAt,
 		); err != nil {
 			slog.Warn("jobs: application lead fields scan", "err", err)
 			return
@@ -388,6 +389,9 @@ where a.id = any($1::uuid[])`, ids)
 		app.NextAction = nextAction
 		app.SnoozedUntil = pgTimestamptzPtr(snoozedUntil)
 		if app.Job != nil {
+			app.Job.PostedAt = pgTimestamptzPtr(postedAt)
+			eligibility := app.Job.applicationEligibility()
+			app.Job.ApplicationEligibility = &eligibility
 			if app.Job.EmploymentType == "" && jobEmp != "" {
 				app.Job.EmploymentType = jobEmp
 			}

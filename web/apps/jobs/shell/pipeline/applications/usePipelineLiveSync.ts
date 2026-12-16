@@ -1,12 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
-import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { subscribeApplicationEvents, type ApplicationChange } from './applicationEvents';
 
 /** Changes arriving together (the stream and the Companion report the same sync) are read once. */
 export const LIVE_SYNC_BATCH_MS = 250;
-const MAX_IDS_PER_READ = 25;
+const MAX_IDS_PER_READ = 100;
 
 /**
  * The applications as the server has them now: a row, or null when it is gone
@@ -16,16 +16,28 @@ export async function readChangedApplications(
   ids: readonly string[],
 ): Promise<Map<string, Application | null>> {
   const found = new Map<string, Application | null>();
-  await Promise.all(
-    ids.slice(0, MAX_IDS_PER_READ).map(async (id) => {
+  for (let start = 0; start < ids.length; start += MAX_IDS_PER_READ) {
+    const batch = ids.slice(start, start + MAX_IDS_PER_READ);
+    if (batch.length === 1) {
+      const id = batch[0]!;
       const result = await platformFetchResult<{ application?: Application }>(
         `/api/jobs/applications/${encodeURIComponent(id)}`,
       ).catch(() => null);
-      if (!result) return;
-      if (result.ok && result.data?.application) found.set(id, result.data.application);
-      else if (result.status === 404) found.set(id, null);
-    }),
-  );
+      if (result?.ok && result.data?.application?.id === id) found.set(id, result.data.application);
+      else if (result?.status === 404) found.set(id, null);
+      continue;
+    }
+    const result = await platformFetchResult<{ byId: Record<string, Application | null> }>(
+      `/api/jobs/applications?applicationIds=${batch.map(encodeURIComponent).join(',')}`,
+    ).catch(() => null);
+    // Only explicit nulls represent deletions. Never remove a row for a
+    // failed request or a response from an older server without byId.
+    if (!result?.ok || !result.data?.byId) continue;
+    for (const id of batch) {
+      const row = result.data.byId[id];
+      if (row === null || row?.id === id) found.set(id, row);
+    }
+  }
   return found;
 }
 
@@ -35,6 +47,39 @@ export function isNewerRow(row: Application, current: Application): boolean {
   const known = Date.parse(current.updatedAt);
   if (Number.isNaN(next) || Number.isNaN(known)) return row.updatedAt !== current.updatedAt;
   return next > known;
+}
+
+/** Merge a burst in one pass over the board, preserving existing row order. */
+export function mergeChangedApplications(
+  rows: Application[],
+  fresh: ReadonlyMap<string, Application | null>,
+  pending: ReadonlyMap<string, unknown>,
+) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const moves: [ApplicationStatus, ApplicationStatus][] = [];
+  const added: Application[] = [];
+  let deleted = 0;
+  let changed = false;
+  for (const [id, row] of fresh) {
+    if (pending.has(id)) continue;
+    const current = byId.get(id);
+    if (!row) {
+      if (byId.delete(id)) deleted++;
+    } else if (!current) {
+      added.push(row);
+    } else if (isNewerRow(row, current)) {
+      changed = true;
+      byId.set(id, row);
+      if (row.status !== current.status) moves.push([current.status, row.status]);
+    }
+  }
+  const resized = deleted > 0 || added.length > 0;
+  return {
+    rows: changed || resized ? [...added.reverse(), ...byId.values()] : rows,
+    moves,
+    resized,
+    shift: added.length - deleted,
+  };
 }
 
 /** The board already shows this change (a write this tab made, echoed back). */
@@ -76,15 +121,22 @@ export function usePipelineLiveSync({
     const queued = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | null = null;
     let live = true;
+    let reading = false;
     const flush = () => {
       timer = null;
+      if (reading) return;
       const ids = [...queued];
       queued.clear();
       if (ids.length === 0) return;
+      reading = true;
       void latest.current.refreshRows(ids).then((applied) => {
-        if (applied || !live) return;
-        for (const id of ids) deferred.current.add(id);
-        if (!latest.current.loading) retryDeferred();
+        reading = false;
+        if (!live) return;
+        if (!applied) {
+          for (const id of ids) deferred.current.add(id);
+          if (!latest.current.loading) retryDeferred();
+        }
+        if (queued.size && !timer) timer = setTimeout(flush, LIVE_SYNC_BATCH_MS);
       });
     };
     const queue = (ids: readonly string[]) => {

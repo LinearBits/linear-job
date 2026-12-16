@@ -83,6 +83,10 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
+	if r.URL.Query().Has("applicationIds") {
+		h.listChangedApplications(w, r, p.ID)
+		return
+	}
 	if r.URL.Query().Has("jobIds") {
 		h.listApplicationsByJob(w, r, p.ID)
 		return
@@ -122,6 +126,39 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, applicationsResponse{ApplicationsPage: page, Counts: counts})
+}
+
+// Return explicit nulls for missing rows. A partial or unrelated response
+// must never be mistaken for a deletion by a live tracker.
+func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request, profileID string) {
+	ids := make([]string, 0)
+	byID := make(map[string]*Application)
+	for _, raw := range strings.Split(r.URL.Query().Get("applicationIds"), ",") {
+		uid, ok := database.ResourceUUID(strings.TrimSpace(raw))
+		if !ok {
+			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
+			return
+		}
+		id := uid.String()
+		if _, seen := byID[id]; seen {
+			continue
+		}
+		if len(ids) >= maxLimit {
+			httputil.WriteErr(w, http.StatusBadRequest, "too many application ids")
+			return
+		}
+		ids = append(ids, id)
+		byID[id] = nil
+	}
+	apps, err := h.repo.ListApplicationsByIDs(r.Context(), profileID, ids)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	for i := range apps {
+		byID[apps[i].ID] = &apps[i]
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"byId": byID})
 }
 
 // listApplicationsByJob answers `?jobIds=a,b,…`: the caller's application for
@@ -241,6 +278,7 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 	}
 	code := http.StatusCreated
 	if created {
+		h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", "", app.Status, trackedStageNote(app.Status))
 	} else {
 		code = http.StatusOK
@@ -263,6 +301,7 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 				return
 			}
 			if prevStatus != "" {
+				h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 				h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", prevStatus, status, movedStageNote(status))
 			}
 		}

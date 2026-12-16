@@ -20,6 +20,7 @@ const api = vi.hoisted(() => ({
   updateApplication: vi.fn(),
   createApplication: vi.fn(),
   deleteApplication: vi.fn(),
+  deleteApplicationResult: vi.fn().mockResolvedValue({ ok: true, data: null }),
   getApplication: vi.fn(),
   fetchJob: vi.fn(),
   track: vi.fn(),
@@ -50,11 +51,14 @@ vi.mock('@jobs/platform/api/platformClient', () => ({
   platformFetchResult: api.platformFetchResult,
   platformFetch: vi.fn().mockResolvedValue(null),
 }));
+vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
+  listResumesResult: vi.fn(async () => ({ ok: true, data: [] })),
+}));
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   updateApplication: api.updateApplication,
   createApplication: api.createApplication,
   deleteApplication: api.deleteApplication,
-  deleteApplicationResult: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  deleteApplicationResult: api.deleteApplicationResult,
   getApplication: api.getApplication,
   fetchJob: api.fetchJob,
   listFollowUps: vi.fn().mockResolvedValue([]),
@@ -640,6 +644,49 @@ describe('ApplicationsPage', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Role far' })).toBeTruthy();
     expect(api.getApplication).toHaveBeenCalledWith('far');
+  });
+
+  it('saves notes from an application link beyond the current page', async () => {
+    serve([app('a', 'applied')]);
+    const linked = app('far', 'offer');
+    api.getApplication.mockResolvedValue(linked);
+    api.updateApplication.mockResolvedValue({ ok: true, data: { ...linked, notes: 'Call Sam' } });
+    renderPage('/jobs/pipeline?app=far');
+    const dialog = await screen.findByRole('dialog', { name: 'Role far' });
+    const notes = within(dialog).getByLabelText('Notes');
+    fireEvent.change(notes, { target: { value: 'Call Sam' } });
+    fireEvent.keyDown(notes, { key: 'Enter', ctrlKey: true });
+    await waitFor(() =>
+      expect(api.updateApplication).toHaveBeenCalledWith('far', {
+        notes: 'Call Sam',
+        expectedUpdatedAt: UPDATED_AT,
+      }),
+    );
+    await waitFor(() => expect(api.push).toHaveBeenCalledWith('Notes saved.', 'good'));
+  });
+
+  it('only closes a linked application after the server confirms removal', async () => {
+    serve([app('a', 'applied')]);
+    api.getApplication.mockResolvedValue(app('far', 'offer'));
+    api.deleteApplicationResult.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: 'Delivery pending',
+    });
+    renderPage('/jobs/pipeline?app=far');
+    const dialog = await screen.findByRole('dialog', { name: 'Role far' });
+    const remove = async () => {
+      fireEvent.click(within(dialog).getByRole('button', { name: 'More actions' }));
+      fireEvent.click(await screen.findByRole('button', { name: /Remove from tracker/ }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+    };
+    await remove();
+    await waitFor(() => expect(api.push).toHaveBeenCalledWith('Delivery pending', 'bad'));
+    expect(api.deleteApplicationResult).toHaveBeenCalledWith('far');
+    expect(screen.getByTestId('nav').textContent).toContain('app=far');
+    await remove();
+    await waitFor(() => expect(screen.getByTestId('nav').textContent).not.toContain('app=far'));
+    expect(api.deleteApplicationResult).toHaveBeenCalledTimes(2);
   });
 
   it('adds an application from a pasted LinearBits job link', async () => {

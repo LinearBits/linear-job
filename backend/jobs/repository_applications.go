@@ -139,29 +139,7 @@ order by a.updated_at desc, a.id desc`
 // are skipped rather than failing the whole read; the caller caps how many ids
 // one request may carry.
 func (r *Repository) ListApplicationsByJobIDs(ctx context.Context, profileID string, jobIDs []string) ([]Application, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return nil, err
-	}
-	ids := make([]pgtype.UUID, 0, len(jobIDs))
-	for _, raw := range jobIDs {
-		if id, ok := database.ResourceUUID(raw); ok {
-			ids = append(ids, id)
-		}
-	}
-	if len(ids) == 0 {
-		return []Application{}, nil
-	}
-	rows, err := r.db.Pool().Query(ctx, applicationsByJobSQL, pid, ids)
-	if err != nil {
-		return nil, fmt.Errorf("applications by job: %w", err)
-	}
-	out, err := scanApplicationRows(rows, len(ids))
-	if err != nil {
-		return nil, fmt.Errorf("applications by job: %w", err)
-	}
-	r.attachApplicationsLeadFields(ctx, out)
-	return out, nil
+	return r.listApplicationsByIDs(ctx, applicationsByJobSQL, profileID, jobIDs)
 }
 
 // applicationsExportSQL reads a whole pipeline in one statement, so the export

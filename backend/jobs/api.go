@@ -53,9 +53,8 @@ type Store interface {
 	ListTopMatchesForResume(ctx context.Context, resumeID, country string, minScore, limit int) ([]ResumeJobMatch, error)
 	Stats(ctx context.Context) (Stats, error)
 	ListApplications(ctx context.Context, profileID string, limit, offset int, status, search string) (ApplicationsPage, error)
-	// ListApplicationsByJobIDs returns the caller's applications for these
-	// catalog jobs whatever their age, so search can mark any visible posting
-	// as tracked rather than only the newest page of the tracker.
+	// Both lookups are owner-scoped and independent of tracker pagination.
+	ListApplicationsByIDs(ctx context.Context, profileID string, ids []string) ([]Application, error)
 	ListApplicationsByJobIDs(ctx context.Context, profileID string, jobIDs []string) ([]Application, error)
 	// ExportApplications reads up to limit applications, newest first, in one
 	// statement; status "" means every status.

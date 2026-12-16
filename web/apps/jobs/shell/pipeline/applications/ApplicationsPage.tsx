@@ -220,7 +220,8 @@ function ApplicationsPageContent() {
   const { push } = useToast();
   const bridge = useCompanionBridge();
   const conflicts = useApplicationConflictPrompt();
-  const pipeline = usePipelineApplications(signedIn, conflicts.resolve);
+  const [linked, setLinked] = useState<Application | null>(null);
+  const pipeline = usePipelineApplications(signedIn, conflicts.resolve, linked);
   const tabImport = useTabImportFlow(bridge, signedIn && canWrite, (summary, result) => {
     if (result.savedCount > 0) pipeline.reload();
     push(summary.message, summary.tone);
@@ -304,11 +305,14 @@ function ApplicationsPageContent() {
   const selectedId = searchParams.get('app');
   const listed = pipeline.applications.find((row) => row.id === selectedId) ?? null;
   // A link can name an application past the page the board loaded; fetch it.
-  const [linked, setLinked] = useState<Application | null>(null);
   const dropAppParam = useRef(() => replaceParam('app', null));
   dropAppParam.current = () => replaceParam('app', null);
   useEffect(() => {
-    if (!selectedId || listed || !signedIn || pipeline.loading) return;
+    if (!selectedId || listed || !signedIn) {
+      setLinked(null);
+      return;
+    }
+    if (pipeline.loading) return;
     let cancelled = false;
     void getApplication(selectedId).then(
       (app) => {
@@ -409,7 +413,7 @@ function ApplicationsPageContent() {
     !pipeline.loading &&
     !pipeline.loadingMore &&
     !pipeline.error &&
-    (needsFullList || requestedPage * pageSize > pipeline.applications.length);
+    (needsFullList || requestedPage * pageSize > visible.length);
   useEffect(() => {
     if (shouldLoadMore) loadMoreApps();
   }, [shouldLoadMore, loadMoreApps]);

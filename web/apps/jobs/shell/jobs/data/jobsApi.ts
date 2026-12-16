@@ -540,7 +540,9 @@ export async function getApplication(id: string): Promise<Application | null> {
   const res = await jobsRequest<{ application: Application }>(
     `/api/jobs/applications/${encodeURIComponent(id)}`,
   );
-  return res.ok ? res.data.application : null;
+  if (res.ok) return res.data.application;
+  if (res.status === 404) return null;
+  throw new Error(res.error);
 }
 
 export async function deleteApplication(id: string): Promise<boolean> {

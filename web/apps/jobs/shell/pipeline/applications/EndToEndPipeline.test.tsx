@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AIApplySetupPanel } from '@jobs/shell/apply/ai-apply/AIApplySetupPanel';
 import { ApplicationPortalCard } from './ApplicationPortalCard';
@@ -181,6 +181,51 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
       }),
     );
     expect(onReload).toHaveBeenCalled();
+  });
+
+  it('keeps an explicit catalog résumé choice over a late Auto-pick and resets AI Apply for manual leads', async () => {
+    const jobId = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
+    let finish!: (value: unknown) => void;
+    apiMocks.recommendResumes.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const onAddJob = vi.fn().mockResolvedValue({ ok: true, created: true, status: 'saved' });
+    render(
+      <MemoryRouter>
+        <QuickAddDialog
+          signedIn
+          canAIApply
+          onAddJob={onAddJob}
+          onAddUrl={vi.fn()}
+          onDone={vi.fn()}
+          onClose={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Job link'), {
+      target: { value: 'https://jobs.example.com/old' },
+    });
+    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Previous role' } });
+    fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
+    fireEvent.click(screen.getByLabelText(/Import & AI Apply/i));
+    fireEvent.click(screen.getByRole('button', { name: /Manual \/ recruiter lead/i }));
+    expect((screen.getByRole('radio', { name: 'Saved' }) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /From job link/i }));
+    const select = await screen.findByLabelText('Résumé version');
+    fireEvent.click(screen.getByRole('button', { name: /Auto-pick best fit/i }));
+    expect(apiMocks.recommendResumes).toHaveBeenCalledWith({ jobId });
+    fireEvent.change(select, { target: { value: 'res-frontend' } });
+    await act(async () =>
+      finish({ recommendations: [{ resumeId: 'res-backend', title: 'Backend' }] }),
+    );
+    fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
+    await waitFor(() =>
+      expect(onAddJob).toHaveBeenCalledWith(jobId, { resumeId: 'res-frontend', status: 'saved' }),
+    );
+    expect(dispatchMock.dispatchAIApply).not.toHaveBeenCalled();
   });
 
   it('imports an external URL with auto-matched résumé version and triggers AI Apply', async () => {

@@ -168,7 +168,11 @@ export function jobsFilterToSearchParams(
   // explicit return to it must survive a reload over a saved default sort.
   // Leaving the automatic "relevance" of a cleared name search is not one.
   const previousSort = previous.get('sort');
-  if (filter.sort !== 'fresh' || (previousSort != null && previousSort !== 'relevance')) {
+  if (
+    filter.sort !== 'fresh' ||
+    filter.query.trim() ||
+    (previousSort != null && previousSort !== 'relevance')
+  ) {
     next.set('sort', filter.sort);
   }
   if (filter.nearLat !== null && filter.nearLng !== null) {

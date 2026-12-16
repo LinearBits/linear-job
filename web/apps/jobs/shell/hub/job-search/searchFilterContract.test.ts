@@ -128,6 +128,12 @@ describe('advanced job search contract', () => {
   it('ranks a search link by relevance unless it names an order', () => {
     expect(resolveInitialJobsFilter('?q=Stripe').sort).toBe('relevance');
     expect(resolveInitialJobsFilter('?q=Stripe&sort=fresh').sort).toBe('fresh');
+    const params = jobsFilterToSearchParams(new URLSearchParams('q=Stripe&sort=relevance'), {
+      ...EMPTY_JOBS_FILTER,
+      query: 'Stripe',
+      sort: 'fresh',
+    });
+    expect(resolveInitialJobsFilter(`?${params}`).sort).toBe('fresh');
   });
 
   it('whole-numbers salary bounds and drops saved values the board cannot show', () => {

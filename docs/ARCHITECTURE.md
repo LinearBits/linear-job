@@ -153,12 +153,24 @@ inclusive UTC applied-date boundaries, unread email, employer-last mail, and wai
 in the URL alongside search and stage. Filter/sort/size changes reset pagination; Clear all filters
 retains the chosen size. Applied-date sorting puts missing dates last and all sorts break ties by
 application id. CSV exports distinguish the current page from all loaded matching rows. Mail badges
-read every loaded application in batches of 100, refresh on window focus or explicit tracker refresh,
-and private-mail controls remain hidden for guests
-and impersonated sessions. Detail sheets add section jumps, exact applied/update times, import
-provenance where recorded, a shareable application link, a single-record CSV, expandable notes,
-dated-note insertion, and message refresh. Note saving blocks close/previous/next until it finishes;
-long titles wrap, and centred Pipeline dialogs keep their scroll inside the viewport.
+read every loaded application in batches of 100 with at most three requests in flight. Loading
+another page keeps pending reads. Window focus and explicit refresh reload the badges. Private
+mail controls remain hidden for guests and impersonated sessions. Detail sheets add section jumps,
+exact applied/update times, import provenance where recorded, a shareable application link, a
+single-record CSV, expandable notes, dated-note insertion, and message refresh. Note saving blocks
+close/previous/next until it finishes. Long titles wrap, and centred Pipeline dialogs keep their
+scroll inside the viewport.
+
+A shared link can open, edit or remove a record beyond the loaded pages. Quick Add saves a
+selected résumé on a catalog application using its returned version. If the résumé update fails,
+the tracker keeps the job, reports the partial save and stops before queuing AI Apply.
+
+Each visible signed-in tab opens one event stream. The first connection establishes a cursor
+even for an empty tracker. Reconnects replay up to 32 changes from the last two minutes.
+An incomplete replay sends `application.resync` so the tracker reloads. The tracker combines changed
+IDs and reads up to 100 at once with `GET /api/jobs/applications?applicationIds=…`. The `byId`
+map contains the member’s applications and an explicit null for each missing or inaccessible ID.
+A failed read or omitted key leaves the displayed record intact.
 
 Pipeline lifecycle rules (`jobs/pipeline_lifecycle.go`) default to closing Applied
 entries as **No response** after 60 days of silence, checked hourly in bounded, row-locked batches.

@@ -775,3 +775,45 @@ func TestLogCompanyPollNamesTheOutcome(t *testing.T) {
 		}
 	}
 }
+
+type changedApplicationsStore struct {
+	*filterCaptureStore
+	owner string
+	ids   []string
+}
+
+func (s *changedApplicationsStore) ListApplicationsByIDs(_ context.Context, owner string, ids []string) ([]Application, error) {
+	s.owner, s.ids = owner, ids
+	return []Application{{ID: ids[0], Status: "applied"}}, nil
+}
+
+func TestHandleChangedApplications(t *testing.T) {
+	store := &changedApplicationsStore{filterCaptureStore: &filterCaptureStore{}}
+	mux := listJobsHandler(store)
+	read := func(ids string) *httptest.ResponseRecorder {
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/jobs/applications?applicationIds="+ids, nil))
+		return res
+	}
+	const first = "11111111-1111-4111-8111-111111111111"
+	const other = "22222222-2222-4222-8222-222222222222"
+	res := read(first + "," + first + "," + other)
+	if res.Code != 200 || store.owner != proProfile().ID || !reflect.DeepEqual(store.ids, []string{first, other}) {
+		t.Fatalf("unexpected request: %d owner=%q ids=%v", res.Code, store.owner, store.ids)
+	}
+	var body struct {
+		ByID map[string]*Application `json:"byId"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil || len(body.ByID) != 2 || body.ByID[first] == nil || body.ByID[first].Status != "applied" || body.ByID[other] != nil {
+		t.Fatalf("unexpected response: %s", res.Body)
+	}
+	ids := make([]string, maxLimit+1)
+	for i := range ids {
+		ids[i] = fmt.Sprintf("11111111-1111-4111-8111-%012d", i)
+	}
+	for _, invalid := range []string{"", "bad", strings.Join(ids, ",")} {
+		if rec := read(invalid); rec.Code != http.StatusBadRequest {
+			t.Fatalf("invalid batch status %d", rec.Code)
+		}
+	}
+}

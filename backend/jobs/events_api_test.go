@@ -75,8 +75,31 @@ func TestEventBusReplaysAfterLastEventID(t *testing.T) {
 	}
 	_, replay, cancel2, _ := bus.Subscribe("p1", 99)
 	defer cancel2()
-	if len(replay) != 0 {
-		t.Fatalf("future Last-Event-ID replayed %+v", replay)
+	if len(replay) != 1 || !replay[0].Resync || replay[0].Seq != 3 || replay[0].Change.ApplicationID != "" {
+		t.Fatalf("future Last-Event-ID must reset without replaying rows: %+v", replay)
+	}
+}
+
+func TestApplicationEventsResyncOnReplayGap(t *testing.T) {
+	now := time.Now()
+	bus := newInProcessApplicationEvents(func() time.Time { return now })
+	for range applicationEventReplay + 2 {
+		bus.Publish("owner", ApplicationChange{ApplicationID: "row"})
+	}
+	_, _, keepOpen, _ := bus.Subscribe("owner", 0)
+	defer keepOpen()
+	for _, last := range []uint64{1, applicationEventReplay} {
+		_, replay, cancel, _ := bus.Subscribe("owner", last)
+		cancel()
+		if len(replay) != 1 || !replay[0].Resync || replay[0].Seq != applicationEventReplay+2 {
+			t.Fatalf("incomplete replay after %d: %+v", last, replay)
+		}
+		rec := httptest.NewRecorder()
+		writeApplicationEvent(rec, replay[0])
+		if !strings.Contains(rec.Body.String(), "event: application.resync\ndata: {}\n\n") {
+			t.Fatalf("bad resync frame: %s", rec.Body.String())
+		}
+		now = now.Add(applicationEventReplayTTL + time.Second)
 	}
 }
 
@@ -151,6 +174,28 @@ func TestApplicationEventsStreamWithoutABus(t *testing.T) {
 	mux := connectionTestMux(newConnectionTestStore(), fakeAuth{p: proProfile()})
 	if res := serve(mux, httptest.NewRequest(http.MethodGet, "/api/jobs/events", nil)); res.Code != http.StatusServiceUnavailable {
 		t.Fatalf("status = %d", res.Code)
+	}
+}
+
+func TestApplicationEventsStreamStartsAtCurrentCursorAndResumesFromZero(t *testing.T) {
+	t.Parallel()
+	bus := NewApplicationEventBus()
+	mux := connectionTestMux(newConnectionTestStore(), fakeAuth{p: proProfile()}, func(h *Handler) {
+		h.SetApplicationEventBus(bus)
+		h.ext.streamLifetime = time.Millisecond
+	})
+	read := func(query string) string {
+		return serve(mux, httptest.NewRequest(http.MethodGet, "/api/jobs/events"+query, nil)).Body.String()
+	}
+	if first := read(""); !strings.Contains(first, "id: 0\n\n") {
+		t.Fatalf("missing initial cursor: %q", first)
+	}
+	bus.Publish(proProfile().ID, ApplicationChange{ApplicationID: "during-reconnect", Status: "saved"})
+	if resumed := read("?lastEventId=0"); !strings.Contains(resumed, "during-reconnect") {
+		t.Fatalf("missed first change: %q", resumed)
+	}
+	if fresh := read(""); !strings.Contains(fresh, "id: 1\n\n") || strings.Contains(fresh, "during-reconnect") {
+		t.Fatalf("new stream should start after current changes: %q", fresh)
 	}
 }
 

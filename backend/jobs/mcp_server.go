@@ -309,6 +309,9 @@ func mcpSaveJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args ma
 	if app == nil {
 		return nil, mcpUserError{"That job could not be tracked. Try again in a moment."}
 	}
+	if created {
+		h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
+	}
 	return map[string]any{"application": appBrief(*app), "alreadyTracked": !created}, nil
 }
 

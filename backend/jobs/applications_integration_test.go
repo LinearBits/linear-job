@@ -239,6 +239,23 @@ values ($1::uuid, $2::uuid, 'interviewing', 'Old role'), ($1::uuid, $3::uuid, 's
 		t.Fatalf("old application = %+v job = %+v", apps[1], apps[1].Job)
 	}
 
+	// The employer's original date wins over a fresh crawl. A batch can only
+	// return this owner's applications, even when both owners saved the job.
+	if _, err := db.Pool().Exec(ctx, `update linear_job.jobtrace_jobs set posted_at = now() - interval '31 days', remote = true, work_mode = '' where id = $1`, oldJob); err != nil {
+		t.Fatal(err)
+	}
+	others, err := repo.ListApplicationsByJobIDs(ctx, other, []string{oldJob})
+	if err != nil || len(others) != 1 {
+		t.Fatalf("other profile: %v, %v", others, err)
+	}
+	batch, err := repo.ListApplicationsByIDs(ctx, owner, []string{apps[1].ID, others[0].ID, uuid.NewString()})
+	if err != nil || len(batch) != 1 || batch[0].ID != apps[1].ID {
+		t.Fatalf("owner lookup: %v, %v", batch, err)
+	}
+	job := batch[0].Job
+	if job == nil || job.PostedAt == nil || job.ApplicationEligibility == nil || job.ApplicationEligibility.CanApply || job.ApplicationEligibility.Category != "old" || batch[0].WorkMode != "remote" {
+		t.Fatalf("tracker lost publication date or remote flag: %+v, job=%+v", batch[0], job)
+	}
 	none, err := repo.ListApplicationsByJobIDs(ctx, owner, []string{"local-123"})
 	if err != nil || none == nil || len(none) != 0 {
 		t.Fatalf("malformed-only lookup = %v, %v", none, err)

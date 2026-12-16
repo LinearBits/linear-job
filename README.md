@@ -1,16 +1,81 @@
-<img align="right" src=".github/icon.svg" width="84" height="84" alt="A briefcase with a bright four-point clasp">
+# ![Linear Jobs](docs/showcase/cover.svg)
 
-# Linear Jobs (`linear-job`)
+**Choose a role and see what it pays.** Compare salary ranges and the number of postings behind each estimate. Open matching jobs, then keep the résumé and interview history for each application together.
 
-[Contributing](CONTRIBUTING.md) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md)
+[**Compare salaries**](https://linearbits.com/jobs/market/salaries) · [Features](#features) · [First contribution](#first-contribution) · [Run locally](#host-contract-and-workspace-dependencies)
 
-## Licensing
+<a href="https://linearbits.com/jobs/market/salaries">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/narrow.png">
+    <img src="docs/showcase/salary.png" alt="Linear Jobs salary explorer with role medians, supporting job counts and a salary comparison slider" width="100%">
+  </picture>
+</a>
 
-The [Business Source License 1.1](LICENSE) (`BUSL-1.1`) covers the [designated application code](LICENSE-MAP.md#application-code). It permits copying, modification, redistribution and non-production use. The production grant covers personal, noncommercial study and closed, no-fee courses at nonprofit educational institutions for their students and teaching staff. For other production uses, including a competing hosted service, you need [separate permission](COMMERCIAL-LICENSE.md) unless you already hold the necessary rights.
+## Features
 
-Each covered version becomes available under [GNU AGPL version 3 only](LICENSE-AGPL) on December 15, 2030 or the fourth anniversary of its first public BSL distribution, whichever comes first. Until then the covered code is source available. [Canvas](LICENSE-CANVAS.md), separate packages, content, artwork, [marks](TRADEMARKS.md) and [third-party materials](ATTRIBUTIONS.md) have their own terms. [Earlier grants](LICENSE-MAP.md#earlier-grants) remain in effect.
+- <img src="docs/showcase/search.svg" width="22" height="22" alt=""> **Find a role.** Filter technical jobs by location, remote options and contract type. Review source and eligibility details.
+- <img src="docs/showcase/file.svg" width="22" height="22" alt=""> **Prepare an application.** Parse a résumé, edit a tailored version and keep cover letters and reusable templates in the Writing Kit.
+- <img src="docs/showcase/briefcase.svg" width="22" height="22" alt=""> **Stay organized.** Follow applications, inbox updates, interviews and contacts in the pipeline.
+- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Compare the market.** Explore employers, pay ranges and the evidence behind each estimate.
 
-See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source release checklist](RELEASE_CHECKLIST.md).
+<a href="docs/showcase/workflow.svg">
+  <picture>
+    <source media="(max-width: 600px)" srcset="docs/showcase/steps.svg">
+    <img src="docs/showcase/workflow.svg" alt="Find a role → Tailor a résumé → Track interviews" width="100%">
+  </picture>
+</a>
+
+<details>
+<summary><strong>Discovery and application tools</strong></summary>
+
+- Search companies and listings, save a search and revisit recently viewed roles. Review matches against a résumé and check whether a listing still accepts applications.
+- Keep an application profile, reusable answers, job-specific kits and letter templates. Review the selected documents before applying.
+- Connect [Job Companion](https://github.com/LinearBits/linear-browser-extension) for posting capture and form filling. Assisted applications and AI Apply depend on configured services and account access.
+
+</details>
+
+<details>
+<summary><strong>Pipeline, interviews and work records</strong></summary>
+
+- Track stages and messages, schedule interviews, practice with mock interviews and organize networking contacts.
+- Record activity in the Work Search Log and generate supported forms when the optional templates are installed.
+- Review previous submissions even after applications close. The [eligibility rules](docs/ARCHITECTURE.md) explain how the platform handles old and unavailable listings.
+
+</details>
+
+<details>
+<summary><strong>Employer and operator tools</strong></summary>
+
+- Use the hiring workspace for employer-side recruiting and applicant tracking integrations.
+- Manage sources and ingestion through the [operator console](web/jobsPlatform). The [architecture guide](docs/ARCHITECTURE.md) covers location services, alerts and authorization for integrations.
+
+</details>
+
+<details>
+<summary><strong>See job search and filters</strong></summary>
+
+[Job search](https://linearbits.com/jobs/search) lets you narrow the list by location, work mode, posting date and employment type. Listings change over time.
+
+![Job search lets you narrow the list by location, work mode, posting date and employment type. Listings change over time.](docs/showcase/joblist.png)
+
+</details>
+
+## First contribution
+
+Pick a link from Learn into Jobs. Compare its destination with the [route table](web/apps/jobs/jobsPaths.ts), then add a small example to the [routing test](web/apps/jobs/jobsPaths.test.ts). Use a fictional role and company. With the [host checkout](#host-contract-and-workspace-dependencies) installed, run this from `linear-job`.
+
+```sh
+npm --prefix ../linear-bits/web run test:jobs -- jobsPaths.test.ts
+```
+
+[Contributing](CONTRIBUTING.md) · [Open an issue](https://github.com/LinearBits/linear-job/issues/new/choose) · [Support](SUPPORT.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Security](SECURITY.md) · [License map](LICENSE-MAP.md)
+
+<details>
+<summary><strong>Setup help</strong></summary>
+
+For an empty local catalog, set `VITE_JOBS_DEMO_DATA=1` in the host development environment. See the [community setup](https://github.com/LinearBits/linear-bits/blob/main/docs/DEVELOPMENT.md#standalone-contributor-setup) for sample data and prerequisites.
+
+</details>
 
 ## Overview
 
@@ -120,3 +185,11 @@ This checkout uses generic PDF and CSV exports by default. Tests for [state-agen
 ```bash
 WORK_SEARCH_FORMS_DIR=/absolute/path/to/blank-forms npm --prefix ../linear-bits/web run test:jobs
 ```
+
+## Licensing
+
+The [Business Source License 1.1](LICENSE) (`BUSL-1.1`) covers the [designated application code](LICENSE-MAP.md#application-code). It permits copying, modification, redistribution and non-production use. The production grant covers personal, noncommercial study and closed, no-fee courses at nonprofit educational institutions for their students and teaching staff. For other production uses, including a competing hosted service, you need [separate permission](COMMERCIAL-LICENSE.md) unless you already hold the necessary rights.
+
+Each covered version becomes available under [GNU AGPL version 3 only](LICENSE-AGPL) on December 15, 2030 or the fourth anniversary of its first public BSL distribution, whichever comes first. Until then the covered code is source available. [Canvas](LICENSE-CANVAS.md), separate packages, content, artwork, [marks](TRADEMARKS.md) and [third-party materials](ATTRIBUTIONS.md) have their own terms. [Earlier grants](LICENSE-MAP.md#earlier-grants) remain in effect.
+
+See [NOTICE](NOTICE), the [contributor agreement](CLA.md) and the [source release checklist](RELEASE_CHECKLIST.md).

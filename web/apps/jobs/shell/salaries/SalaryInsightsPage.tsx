@@ -385,6 +385,7 @@ export function SalaryInsightsPage({
   return (
     <div className="space-y-3">
       <JobsCommandRow
+        className="jobs-salary-toolbar"
         title="Market & Salaries"
         hue="sky"
         headingLevel={2}
@@ -528,7 +529,7 @@ export function SalaryInsightsPage({
                 );
               }}
               placeholder="Search any title"
-              className="h-8 w-full rounded-full border border-edge bg-panel pl-8 pr-3 text-[length:var(--fs-xs,0.75rem)] text-ink placeholder:text-ink3 focus:border-[var(--jh-line)] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+              className="h-8 w-full rounded-md border border-edge bg-panel pl-8 pr-3 text-[length:var(--fs-xs,0.75rem)] text-ink placeholder:text-ink3 focus:border-[var(--jh-line)] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
             />
           </div>
         </div>

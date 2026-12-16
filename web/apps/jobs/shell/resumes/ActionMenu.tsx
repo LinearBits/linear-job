@@ -11,6 +11,7 @@ export interface ActionMenuItem {
   icon: LucideIcon;
   onSelect: () => void;
   disabled?: boolean;
+  selected?: boolean;
   /** Why the item is disabled, read as its tooltip. */
   title?: string | undefined;
 }
@@ -46,6 +47,8 @@ export function ActionMenu({
   align = 'right',
   className,
   labelClassName,
+  ariaLabel,
+  disabled,
 }: {
   label: string;
   icon: LucideIcon;
@@ -56,6 +59,8 @@ export function ActionMenu({
   className?: string;
   /** e.g. `sr-only sm:not-sr-only` for an icon-only trigger on phones. */
   labelClassName?: string;
+  ariaLabel?: string;
+  disabled?: boolean;
 }) {
   const menuId = useId();
   const [open, setOpen] = useState(false);
@@ -75,7 +80,8 @@ export function ActionMenu({
 
   useEffect(() => {
     if (!ready) return;
-    const first = itemsRef.current.findIndex((item) => !item.disabled);
+    const selected = itemsRef.current.findIndex((item) => item.selected && !item.disabled);
+    const first = selected >= 0 ? selected : itemsRef.current.findIndex((item) => !item.disabled);
     if (first >= 0) itemRefs.current[first]?.focus();
   }, [ready]);
 
@@ -115,6 +121,8 @@ export function ActionMenu({
       <button
         ref={anchorRef}
         type="button"
+        aria-label={ariaLabel ?? label}
+        disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -140,7 +148,7 @@ export function ActionMenu({
               ref={panelRef}
               id={menuId}
               role="menu"
-              aria-label={label}
+              aria-label={ariaLabel ?? label}
               style={panelStyle}
               onKeyDown={moveFocus}
               className="fixed z-[200] flex flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-xl border border-edge bg-panel p-1 text-ink shadow-theme-xl animate-auth-popover-in"
@@ -154,15 +162,17 @@ export function ActionMenu({
                       itemRefs.current[index] = node;
                     }}
                     type="button"
-                    role="menuitem"
+                    role={item.selected === undefined ? 'menuitem' : 'menuitemradio'}
+                    aria-checked={item.selected}
                     tabIndex={-1}
                     disabled={item.disabled}
                     title={item.title}
                     onClick={() => {
                       setOpen(false);
+                      anchorRef.current?.focus();
                       item.onSelect();
                     }}
-                    className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-[length:var(--fs-sm)] text-ink transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:bg-[var(--jobs-muted-fill)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left text-[length:var(--fs-sm)] text-ink transition-colors hover:bg-panel2 focus-visible:bg-panel2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-edge2 aria-checked:bg-panel2 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <ItemIcon className="mt-0.5 h-4 w-4 shrink-0 text-ink3" aria-hidden />
                     <span className="min-w-0">

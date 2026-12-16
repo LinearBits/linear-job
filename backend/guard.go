@@ -89,6 +89,7 @@ var jobsModuleRoutePatterns = []struct {
 	pattern string
 	key     jobcontract.FeatureFlagKey
 }{
+	{"/api/jobs/resumes/{id}/matches", jobcontract.FlagJobsResumes},
 	{"/api/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/jobs/{id}/apply", jobcontract.FlagJobsHiring},
 	{"/api/jobs/applications/{applicationId}/messages/reply", jobcontract.FlagJobsHiring},
@@ -204,6 +205,7 @@ var (
 		"/api/resumes/{id}/export-to-storage":                                  privateMailRefusal,
 		"/api/resumes/{id}/variants/{variantID}/export":                        privateMailRefusal,
 		"/api/resumes/{id}/variants/{variantID}/export-to-storage":             privateMailRefusal,
+		"POST /api/jobs/resumes/{id}/matches":                                  ownSessionRefusal,
 		"/api/jobs/{id}/apply":                                                 ownSessionRefusal,
 		"/api/jobs/jobs/{id}/apply":                                            ownSessionRefusal,
 		"PUT /api/jobs/employer/{orgId}/erp-link":                              ownSessionRefusal,

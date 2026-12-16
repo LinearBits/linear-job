@@ -799,7 +799,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  padding: 0 1.25rem 0.75rem;
+  padding: 0.875rem 1rem;
 }
 
 .jobs-app .resume-compare__pickers select {
@@ -825,7 +825,9 @@
 .jobs-app .resume-compare__table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-xs, 12px);
+  table-layout: fixed;
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
 }
 
 .jobs-app .resume-compare__table th,
@@ -851,8 +853,23 @@
 
 .jobs-app .resume-compare__table td[data-better] {
   color: var(--good-text);
+  font-weight: 650;
+  background: var(--jh-soft);
 }
 
+@media (max-width: 540px) {
+  .jobs-app .resume-compare__body,
+  .jobs-app .resume-compare__pickers {
+    padding: 0.625rem;
+  }
+  .jobs-app .resume-compare__table {
+    font-size: 0.75rem;
+  }
+  .jobs-app .resume-compare__table th,
+  .jobs-app .resume-compare__table td {
+    padding-inline: 0.25rem;
+  }
+}
 .jobs-app .resume-compare__skills {
   display: grid;
   gap: 0.75rem;

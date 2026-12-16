@@ -191,6 +191,10 @@ func (h *Handler) pastedJobHeader(ctx context.Context, p *profile.Profile, ai *r
 }
 
 func (h *Handler) noteAIUsage(ctx context.Context, profileID string, ai *resumeopenai.Client, start time.Time, err error) {
+	h.noteFeatureUsage(ctx, profileID, FeatureWriting, ai, start, err)
+}
+
+func (h *Handler) noteFeatureUsage(ctx context.Context, profileID, feature string, ai *resumeopenai.Client, start time.Time, err error) {
 	recorder, ok := h.profiles.(aiUsageRecorder)
 	if !ok || ai == nil {
 		return
@@ -200,7 +204,7 @@ func (h *Handler) noteAIUsage(ctx context.Context, profileID string, ai *resumeo
 		status, msg = "error", err.Error()
 	}
 	_ = recorder.RecordAIUsageEvent(ctx, profile.AIUsageEvent{
-		ProfileID: profileID, Feature: FeatureWriting, Provider: ai.Provider(), Model: ai.Model(),
+		ProfileID: profileID, Feature: feature, Provider: ai.Provider(), Model: ai.Model(),
 		Status: status, LatencyMs: int(time.Since(start).Milliseconds()), ErrorMessage: msg,
 	})
 }

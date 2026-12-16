@@ -11,6 +11,7 @@ import {
   House,
   Inbox,
   Kanban,
+  LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
   Mail,
@@ -36,7 +37,7 @@ import type { JobsModuleFlag } from '@jobs/lib/jobsModules';
  * The one map of Jobs navigation. The header, the phone drawer, the page bar,
  * tab titles and pin icons all read it; nothing else lists Jobs pages.
  *
- * A workspace groups pages; a page may group children (the Writing Kit ▾) and
+ * A workspace groups pages; a page may group children (the Writing Kit) and
  * own sub-routes that are not pages of their own (Scheduler under Interviews).
  */
 
@@ -59,6 +60,7 @@ export interface JobsNavLeaf {
 export interface JobsNavSubroute {
   path: string;
   label: string;
+  subtitle: string;
   icon: LucideIcon;
   keywords?: string;
 }
@@ -69,8 +71,9 @@ export interface JobsNavPage extends JobsNavLeaf {
   /** A guest sees a sign-in screen instead of the page. */
   requiresAuth?: boolean;
   badge?: JobsBadgeKey;
-  /** Pages folded under this one's ▾ in the header. */
+  /** Children replace the page in a menu. Subroutes appear in addition to it. */
   children?: readonly JobsNavLeaf[];
+  subrouteLabel?: string;
   subroutes?: readonly JobsNavSubroute[];
 }
 
@@ -79,6 +82,8 @@ export type JobsWorkspaceId = 'home' | 'discover' | 'pipeline' | 'apply' | 'empl
 export interface JobsWorkspace {
   id: JobsWorkspaceId;
   label: string;
+  /** Compact name for the workspace switcher. */
+  short?: string;
   icon: LucideIcon;
   hue: JobsHue;
   /** Sits apart at the end of the switcher (the employer side). */
@@ -99,7 +104,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Your week at a glance',
         keywords: 'dashboard overview',
         to: JOBS_PATHS.home,
-        icon: Sparkles,
+        icon: LayoutDashboard,
         end: true,
       },
       {
@@ -130,7 +135,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'market',
         flag: 'jobs_market',
         label: 'Trends',
-        subtitle: 'Hiring and skill trends',
+        subtitle: 'See which roles and skills are in demand',
         keywords: 'market pulse hiring skills',
         to: JOBS_PATHS.market,
         icon: Activity,
@@ -140,7 +145,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'salaries',
         flag: 'jobs_market',
         label: 'Salaries',
-        subtitle: 'Compensation bands',
+        subtitle: 'Compare pay by role and location',
         keywords: 'compensation pay ranges market',
         to: JOBS_PATHS.salaries,
         icon: Banknote,
@@ -156,7 +161,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
       {
         id: 'tracker',
         label: 'Applications',
-        subtitle: 'Kanban, table & follow-ups',
+        subtitle: 'Track stages and follow-ups',
         keywords: 'board table tracker kanban',
         to: JOBS_PATHS.pipeline,
         icon: Kanban,
@@ -167,7 +172,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'inbox',
         flag: 'jobs_inbox',
         label: 'Inbox',
-        subtitle: 'Recruiter & outreach threads',
+        subtitle: 'Read and reply to recruiters',
         keywords: 'mail messages threads',
         to: JOBS_PATHS.inbox,
         icon: Inbox,
@@ -178,21 +183,24 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'interviews',
         flag: 'jobs_interviews',
         label: 'Interviews',
-        subtitle: 'Sessions, mocks & booking links',
+        subtitle: 'Review upcoming and past sessions',
         keywords: 'prep requests',
         to: JOBS_PATHS.interviews,
         icon: CalendarCheck2,
         requiresAuth: true,
+        subrouteLabel: 'Interview tools',
         subroutes: [
           {
             path: JOBS_PATHS.scheduler,
             label: 'Scheduler',
+            subtitle: 'Set availability and share booking links',
             icon: CalendarClock,
             keywords: 'calendar availability booking',
           },
           {
             path: JOBS_PATHS.mockInterviews,
             label: 'Mock interviews',
+            subtitle: 'Practice for an interview',
             icon: Mic,
             keywords: 'practice rehearse questions',
           },
@@ -202,7 +210,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'work-search',
         label: 'Work Search Log',
         short: 'Work Search',
-        subtitle: 'Compliance & weekly activity',
+        subtitle: 'Record your weekly job search',
         keywords: 'unemployment record log pdf',
         to: JOBS_PATHS.workSearch,
         icon: ScrollText,
@@ -211,7 +219,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'network',
         label: 'Network & Referrals',
         short: 'Network',
-        subtitle: 'Warm contacts matched to active roles',
+        subtitle: 'Find contacts for your open roles',
         keywords: 'contacts recruiters networking follow up',
         to: JOBS_PATHS.network,
         icon: Users,
@@ -221,6 +229,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
   {
     id: 'apply',
     label: 'Apply Kit',
+    short: 'Apply',
     icon: Sparkles,
     hue: 'indigo',
     pages: [
@@ -228,7 +237,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'ai-apply',
         flag: 'jobs_ai_apply',
         label: 'AI Apply',
-        subtitle: 'Swipe matches, queue & runs',
+        subtitle: 'Review matches and queued jobs',
         keywords: 'automation queue matches',
         to: JOBS_PATHS.applyAI,
         icon: Bot,
@@ -238,7 +247,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         id: 'resumes',
         flag: 'jobs_resumes',
         label: 'Résumés',
-        subtitle: 'Tailored PDFs & versions',
+        subtitle: 'Edit and tailor your résumés',
         keywords: 'cv studio matches',
         to: JOBS_PATHS.resumes,
         icon: FileText,
@@ -255,7 +264,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
           {
             id: 'profile',
             label: 'Profile & answers',
-            subtitle: 'Autofill facts & reusable answers',
+            subtitle: 'Save details for application forms',
             keywords: 'writing screening answers',
             to: JOBS_PATHS.applyProfile,
             icon: UserRound,
@@ -263,7 +272,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
           {
             id: 'cover-letters',
             label: 'Cover letters',
-            subtitle: 'Generate, polish and keep letters',
+            subtitle: 'Write a letter for a specific role',
             keywords: 'writing',
             to: JOBS_PATHS.applyCoverLetters,
             icon: Mail,
@@ -271,7 +280,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
           {
             id: 'templates',
             label: 'Templates',
-            subtitle: 'Ready-to-finish snippets & answers',
+            subtitle: 'Reuse messages and follow-ups',
             keywords: 'emails follow up thank you referral linkedin cover letter answers resume',
             to: JOBS_PATHS.applyTemplates,
             icon: LayoutTemplate,
@@ -279,7 +288,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
           {
             id: 'kits',
             label: 'Application kits',
-            subtitle: 'Packaged application materials',
+            subtitle: 'Collect your materials for each job',
             keywords: 'writing bundle resume letter answers',
             to: JOBS_PATHS.applyKits,
             icon: PackagePlus,
@@ -374,13 +383,31 @@ export function isNavActive(entry: JobsNavLeaf | JobsNavPage, pathname: string):
   const page = entry as JobsNavPage;
   return Boolean(
     page.children?.some((child) => matchesPath(pathname, child.to)) ||
-      page.subroutes?.some((sub) => matchesPath(pathname, sub.path)),
+    page.subroutes?.some((sub) => matchesPath(pathname, sub.path)),
   );
 }
 
 /** A workspace's or page's display label in the header. */
-export function shortLabel(entry: JobsNavLeaf): string {
+export function shortLabel(entry: JobsNavLeaf | JobsWorkspace): string {
   return entry.short ?? entry.label;
+}
+
+/** A menu and its drawer branch share the same order, links and access rules. */
+export function workspaceSections(workspace: JobsWorkspace) {
+  const main = workspace.pages
+    .filter((page) => !page.children?.length)
+    .map((page) => ({ page, entry: page, to: page.to }));
+  const groups = workspace.pages.flatMap((page) => {
+    const entries = page.children ?? page.subroutes;
+    if (!entries?.length) return [];
+    return [
+      {
+        label: page.subrouteLabel ?? page.label,
+        links: entries.map((entry) => ({ page, entry, to: 'to' in entry ? entry.to : entry.path })),
+      },
+    ];
+  });
+  return main.length ? [{ label: workspace.label, links: main }, ...groups] : groups;
 }
 
 /** The workspace's landing address: its first page a guest can open, for a guest. */

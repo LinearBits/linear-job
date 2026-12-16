@@ -1,4 +1,5 @@
 import { apiUrl } from '@linearbits/shared/api/request';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 
 export function belongsToWorkspace(appBase: string | null): boolean {
   if (!appBase || typeof window === 'undefined') return true;
@@ -15,13 +16,14 @@ export function belongsToWorkspace(appBase: string | null): boolean {
   }
 }
 
-/** Resolves the API base URL and web app origin for pairing the browser extension. */
+/** The extension appends Jobs-relative paths to appBase, including /pipeline and /resumes. */
 export function resolveCompanionEndpoints(): { apiBase: string; appBase: string } {
-  const appBase = typeof window !== 'undefined' ? window.location.origin : 'https://linearbits.com';
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://linearbits.com';
+  const appBase = origin + JOBS_PATHS.home;
   try {
     const resolved = new URL(apiUrl('/api/extension/v1/bootstrap'), appBase);
     return { apiBase: resolved.origin, appBase };
   } catch {
-    return { apiBase: appBase, appBase };
+    return { apiBase: origin, appBase };
   }
 }

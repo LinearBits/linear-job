@@ -87,6 +87,16 @@ describe('FilterDropdown', () => {
     expect(document.activeElement).toBe(outside);
   });
 
+  it('dismisses the panel if a responsive layout hides its trigger', async () => {
+    render(<Picker />);
+    const pill = screen.getByRole('button', { name: 'Level' });
+    fireEvent.click(pill);
+    expect(screen.getByRole('dialog', { name: 'Level' })).toBeTruthy();
+    Object.defineProperty(pill, 'checkVisibility', { value: () => false });
+    fireEvent.resize(window);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Level' })).toBeNull());
+  });
+
   it('commits a half-typed field when the pill itself closes the panel', () => {
     const onCommit = vi.fn();
     render(

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Lock, type LucideIcon } from 'lucide-react';
+import { Check, Lock, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
@@ -35,6 +35,7 @@ export function JobsNavLink({
   signedIn = true,
   hue,
   className,
+  menuItem = false,
   onNavigate,
 }: {
   to: string;
@@ -49,16 +50,25 @@ export function JobsNavLink({
   signedIn?: boolean;
   hue?: JobsHue;
   className: string;
+  /** Participates in dropdown keyboard navigation and shows the subtitle in the row. */
+  menuItem?: boolean;
   onNavigate?: () => void;
 }) {
   const locked = Boolean(requiresAuth) && !signedIn;
-  const title = [label, subtitle].filter(Boolean).join(' — ') + (locked ? ' (Sign-in required)' : '');
+  const title =
+    [label, subtitle].filter(Boolean).join(' — ') + (locked ? ' (Sign-in required)' : '');
+  const description = locked
+    ? 'Sign-in required'
+    : [subtitle, badge?.label].filter(Boolean).join('. ');
   return (
     <Link
       to={to}
-      title={title}
+      title={menuItem && !locked ? undefined : title}
       data-hue={hue}
+      data-option={menuItem || undefined}
       data-requires-auth={requiresAuth ? 'true' : undefined}
+      aria-label={menuItem ? label : undefined}
+      aria-description={menuItem ? description : undefined}
       aria-current={active ? current : undefined}
       onClick={(event) => {
         guardUnsavedLinkClick(event);
@@ -67,8 +77,12 @@ export function JobsNavLink({
       className={cn(className, active && 'is-active', locked && 'is-locked')}
     >
       <Icon className="jobs-nav-icon" strokeWidth={active ? 2.25 : 2} aria-hidden />
-      <span className="jobs-nav-label">{label}</span>
+      <span className="jobs-nav-label">
+        {label}
+        {menuItem && subtitle ? <span className="jobs-nav-subtitle">{subtitle}</span> : null}
+      </span>
       {locked ? <Lock className="jobs-nav-lock" aria-hidden /> : null}
+      {menuItem && active ? <Check className="jobs-nav-check" aria-hidden /> : null}
       {badge ? <NavCount badge={badge} /> : null}
     </Link>
   );

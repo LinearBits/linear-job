@@ -1,6 +1,6 @@
 /*
  * Résumé Studio, one page: the command row, the outline, the dock panels'
- * sections, the switcher's cards, the landing, and the Matches panel. A calm
+ * sections, the switcher's cards and the Matches panel. A calm
  * document editor: neutral surfaces, hairlines, one accent (Save), colour only
  * for status. Base surface tokens plus the neutral `--jh-*` helpers — Jobs
  * never loads theme.css, so no raw --panel/--ink here.
@@ -190,8 +190,9 @@
   align-items: center;
   gap: 0.3125rem;
   border-radius: 0.4375rem;
+  border: 1px solid var(--border);
   padding: 0 0.375rem;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-2xs, 0.6875rem);
   font-weight: 500;
   transition:
@@ -1184,52 +1185,6 @@
 
 /* ── Landing ───────────────────────────────────────────────────────────── */
 
-/* Same frame as every other Jobs page: full width, the command row just under
-   the header, and the slots below on the same 1rem gutters. */
-.jobs-app .resume-landing__bar {
-  width: 100%;
-  padding: 0.5rem 0.75rem 0;
-}
-@media (min-width: 640px) {
-  .jobs-app .resume-landing__bar {
-    padding: 0.5rem 1rem 0;
-  }
-}
-.jobs-app .resume-landing__hero {
-  display: grid;
-  gap: 0.75rem;
-}
-@media (min-width: 1024px) {
-  .jobs-app .resume-landing__hero {
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-    align-items: stretch;
-  }
-}
-.jobs-app .resume-landing__hero .resume-intake {
-  min-height: 19rem;
-  border-radius: calc(var(--radius) + 0.25rem);
-}
-.jobs-app .resume-landing__story {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  border: 1px solid var(--jobs-hairline);
-  border-radius: calc(var(--radius) + 0.25rem);
-  background: var(--surface);
-  padding: 1rem;
-}
-.jobs-app .resume-landing__title {
-  color: var(--text);
-  font-size: 1rem;
-  font-weight: 600;
-  letter-spacing: -0.015em;
-}
-.jobs-app .resume-landing__lede {
-  max-width: 34rem;
-  color: var(--text-2);
-  font-size: var(--fs-sm, 0.8125rem);
-  line-height: 1.5;
-}
 .jobs-app .resume-landing__loading {
   display: flex;
   align-items: center;
@@ -1463,6 +1418,9 @@
   }
   .jobs-app .resume-cmd__title {
     min-width: 3.5rem;
+    width: 0;
+    max-width: none;
+    flex: 1 1 0;
   }
   .jobs-app .resume-cmd__sub,
   .jobs-app .resume-cmd__export,

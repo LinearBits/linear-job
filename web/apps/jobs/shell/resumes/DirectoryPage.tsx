@@ -1,14 +1,15 @@
-import { isPlaceholderSource, resumeLabel } from './library/resumeSummary';
+import { DirectoryCard } from './library/DirectoryCard';
+import { resumeLabel } from './library/resumeSummary';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Eye, Loader2, RefreshCw, Search, Sparkles, Users, X } from 'lucide-react';
+import { AlertTriangle, RefreshCw, Search, Sparkles, ArrowLeft, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
+import { ROLE_BLUEPRINTS } from './library/roleBlueprints';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { matchesSearchFields } from '@jobs/lib/search/score';
 import { syncTypedQuery } from '@jobs/lib/search/typedQuery';
-import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { chromeText } from '@/shell/chromeUi';
-import { Avatar } from '@jobs/shell/components/Avatar';
 import { useAuth } from '@/platform/session/authContext';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { PaginationControls } from './PaginationControls';
@@ -19,7 +20,7 @@ import { clampPage, pageCount, pageItems } from './pagination';
 const DIRECTORY_PAGE_SIZE = 12;
 const QUERY_DEBOUNCE_MS = 200;
 
-type DirectoryTrack = 'all' | 'backend' | 'frontend' | 'fullstack' | 'data_ml' | 'infra' | 'lead';
+type DirectoryTrack = 'all' | 'backend' | 'frontend' | 'fullstack' | 'data_ai' | 'infra' | 'lead';
 type DirectorySortMode = 'recent' | 'title';
 
 const DIRECTORY_TRACKS: readonly { id: DirectoryTrack; label: string; pattern: RegExp | null }[] = [
@@ -41,9 +42,10 @@ const DIRECTORY_TRACKS: readonly { id: DirectoryTrack; label: string; pattern: R
     pattern: /\b(full[\s-]*stack|software engineer|sde|product engineer)\b/i,
   },
   {
-    id: 'data_ml',
-    label: 'Data & ML',
-    pattern: /\b(data|machine learning|\bml\b|\bai\b|analytics|scientist|llm|nlp)\b/i,
+    id: 'data_ai',
+    label: 'Data & AI',
+    pattern:
+      /\b(data|machine learning|\bml\b|\bai\b|analytics|scientist|llms?|large language models?|nlp)\b/i,
   },
   {
     id: 'infra',
@@ -90,106 +92,6 @@ function DirectorySkeleton() {
           </div>
         </div>
       ))}
-    </div>
-  );
-}
-
-function DirectoryCard({
-  entry,
-  opening,
-  peeking,
-  onView,
-  onCustomize,
-  onPeek,
-}: {
-  entry: ResumeDirectoryEntry;
-  opening: { id: string; customize: boolean } | null;
-  peeking: boolean;
-  onView: () => void;
-  onCustomize: () => void;
-  onPeek: () => void;
-}) {
-  const isOpening = opening?.id === entry.id;
-  const cardBusy = isOpening || peeking;
-  const updated = relativeTime(entry.updatedAt);
-
-  return (
-    <div className="resume-directory-card jobs-card jobs-card--interactive flex flex-col gap-2.5 p-3.5">
-      <div className="flex items-center gap-2.5">
-        <Avatar
-          seed={entry.ownerAvatarSeed}
-          name={entry.ownerDisplayName}
-          size={36}
-          className="resume-directory-card__avatar shrink-0"
-        />
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[13.5px] font-semibold leading-tight text-ink">
-            {resumeLabel(entry)}
-          </h3>
-          <p className="truncate text-[length:var(--fs-2xs)] text-ink3">{entry.ownerDisplayName}</p>
-        </div>
-        <button
-          type="button"
-          onClick={onPeek}
-          disabled={cardBusy}
-          aria-label={`Quick peek ${resumeLabel(entry)}`}
-          title="Quick peek summary & skills"
-          className="grid size-7 shrink-0 place-items-center rounded-md border border-edge bg-panel text-ink3 transition-colors hover:border-edge2 hover:text-ink disabled:opacity-50"
-        >
-          {peeking ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-          ) : (
-            <Eye className="h-3.5 w-3.5" aria-hidden />
-          )}
-        </button>
-      </div>
-      <div className="resume-directory-card__meta">
-        {updated ? <span>Updated {updated}</span> : null}
-        {!isPlaceholderSource(entry) ? (
-          <span className="resume-directory-card__file truncate" title={entry.originalFilename}>
-            {entry.originalFilename}
-          </span>
-        ) : null}
-      </div>
-      <div className="resume-directory-card__actions mt-auto flex gap-1.5">
-        <button
-          type="button"
-          onClick={onView}
-          disabled={cardBusy}
-          aria-label={
-            isOpening && !opening.customize
-              ? `Opening ${resumeLabel(entry)}`
-              : `View ${resumeLabel(entry)}`
-          }
-          className="resume-directory-card__secondary h-8 flex-1 rounded-lg border border-edge bg-panel px-3 text-xs font-medium text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-50"
-        >
-          {isOpening && !opening.customize ? (
-            <Loader2 className="h-3 w-3 animate-spin mx-auto" aria-hidden />
-          ) : (
-            'View'
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={onCustomize}
-          disabled={cardBusy}
-          aria-label={
-            isOpening && opening.customize
-              ? `Opening ${resumeLabel(entry)} to tailor`
-              : `Tailor ${resumeLabel(entry)}`
-          }
-          className="resume-directory-card__primary inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-xs font-semibold text-[var(--accent-contrast)] transition hover:brightness-95 disabled:opacity-50"
-        >
-          {isOpening && opening.customize ? (
-            <Loader2 className="mx-auto h-3 w-3 animate-spin" aria-hidden />
-          ) : (
-            <>
-              <Sparkles className="h-3 w-3" aria-hidden />
-              Tailor
-            </>
-          )}
-        </button>
-      </div>
     </div>
   );
 }
@@ -394,26 +296,28 @@ export function DirectoryPage({
     }
   };
 
-  const resultLabel = query.trim()
-    ? `${filtered.length} ${filtered.length === 1 ? 'match' : 'matches'}`
-    : `${entries.length} public ${entries.length === 1 ? 'résumé' : 'résumés'}`;
+  const resultLabel =
+    query.trim() || trackFilter !== 'all'
+      ? `${filtered.length} ${filtered.length === 1 ? 'match' : 'matches'}`
+      : `${entries.length} public ${entries.length === 1 ? 'résumé' : 'résumés'}`;
 
   return (
     <div className="resume-directory-shell flex flex-1 flex-col min-h-0">
       <div className="resume-directory-discover shrink-0">
+        <button
+          type="button"
+          className="jobs-btn-soft"
+          data-icon-only
+          onClick={onOpenStudio}
+          aria-label="Back to Résumé Studio"
+          title="Back to Résumé Studio"
+        >
+          <ArrowLeft size={16} aria-hidden />
+        </button>
         <div className="resume-directory-discover__copy">
-          <h2 className="resume-directory-discover__title">
-            <Users className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
-            Public résumés
-          </h2>
+          <h2 className="resume-directory-discover__title">Public résumés</h2>
           {!fetching && !loadError && entries.length > 0 ? (
-            <div className="resume-directory-discover__meta">
-              <span>{resultLabel}</span>
-              <span className="resume-directory-discover__meta-sep" aria-hidden>
-                ·
-              </span>
-              <span>Recently updated</span>
-            </div>
+            <span className="resume-directory-discover__meta">{resultLabel}</span>
           ) : null}
         </div>
         <div className="resume-directory-search__box relative">
@@ -434,9 +338,9 @@ export function DirectoryPage({
       </div>
 
       {!fetching && !loadError && entries.length > 0 ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-panel/60 px-3 py-1.5 sm:px-4">
+        <div className="resume-directory-filters">
           <div
-            className="flex flex-wrap items-center gap-1"
+            className="flex min-w-0 items-center gap-1 overflow-x-auto py-1"
             role="group"
             aria-label="Filter public résumés by engineering track"
           >
@@ -455,24 +359,19 @@ export function DirectoryPage({
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-1" role="group" aria-label="Sort public résumés">
-            {(
-              [
-                ['recent', 'Recent'],
-                ['title', 'A–Z'],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={sortMode === id}
-                onClick={() => setSortMode(id)}
-                className="resume-focus-chip"
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <JobsSegmented
+            label="Sort public résumés"
+            size="sm"
+            value={sortMode}
+            onChange={(next) => {
+              setPage(1);
+              setSortMode(next);
+            }}
+            options={[
+              { id: 'recent', label: 'Recent' },
+              { id: 'title', label: 'A–Z' },
+            ]}
+          />
         </div>
       ) : null}
 
@@ -525,17 +424,21 @@ export function DirectoryPage({
             />
           </div>
         ) : entries.length === 0 ? (
-          <JobsEmptyState
-            art="hiring"
-            title="No public résumés yet"
-            hint="Make one of yours public in Résumé Studio to seed the directory and help others build role-targeted versions."
-            className="jobs-card mx-auto mt-4 max-w-2xl"
-            actions={
-              <Button variant="primary" size="sm" onClick={onOpenStudio}>
-                Open Résumé Studio
-              </Button>
-            }
-          />
+          <div className="resume-directory-empty">
+            <div aria-hidden className="resume-directory-empty__art">
+              {ROLE_BLUEPRINTS.map((role) => (
+                <img key={role.id} src={role.art} alt="" />
+              ))}
+            </div>
+            <h3>No public résumés yet</h3>
+            <p>
+              Résumés appear here when their owners make them public. Yours stay private until you
+              choose to share them.
+            </p>
+            <Button variant="primary" size="sm" onClick={onOpenStudio}>
+              Open Résumé Studio
+            </Button>
+          </div>
         ) : (
           <>
             <p className="sr-only" role="status" aria-live="polite">
@@ -545,7 +448,9 @@ export function DirectoryPage({
               <JobsEmptyState
                 art="search"
                 title="No matches"
-                hint={`No résumés match “${query}”.`}
+                hint={
+                  query.trim() ? `No résumés match “${query}”.` : 'Try another engineering track.'
+                }
                 actions={
                   <span className="flex flex-wrap justify-center gap-2">
                     <Button size="sm" onClick={clearSearch}>

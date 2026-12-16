@@ -5,18 +5,17 @@
  *
  * The Jobs design layer: section hues, cards, icon chips, empty-state art, and
  * dialog chrome shared by every Jobs page. Scoped to `.jobs-app` like the rest
- * of the module's CSS. Neutral colours, type, and radius stay Learn's tokens;
- * the hue adds a light tint on top, never a second theme.
+ * of the module's CSS. The host supplies the palette and focus colours.
  */
 
 /* ── Brand ─────────────────────────────────────────────────────────────── */
 
 /*
- * Mint anchors the interface. Aqua and sky distinguish section accents.
+ * Reserve the full brand spectrum for artwork and status details.
  */
 .jobs-app {
-  --jh: var(--accent);
-  --jh-2: var(--jobs-aqua);
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  --jobs-radius-control: 0.375rem;
   --jobs-radius-section: 0.5rem;
   --jobs-radius-card: 0.5rem;
   --jobs-radius-icon: max(0.375rem, calc(var(--jobs-radius-card) - 0.25rem));
@@ -58,120 +57,15 @@
 
 /* ── Hues ──────────────────────────────────────────────────────────────── */
 
-/* Each section hue is a shade of the brand family: green, aqua or light blue. */
-.jobs-app[data-hue='teal'],
-.jobs-app [data-hue='teal'] {
-  --jh: oklch(0.6 0.105 180);
-  --jh-2: oklch(0.72 0.16 152);
-}
-.jobs-app[data-hue='sky'],
-.jobs-app [data-hue='sky'] {
-  --jh: oklch(0.6 0.12 235);
-  --jh-2: oklch(0.76 0.11 200);
-}
-.jobs-app[data-hue='amber'],
-.jobs-app [data-hue='amber'] {
-  --jh: oklch(0.6 0.14 152);
-  --jh-2: oklch(0.78 0.11 182);
-}
-.jobs-app[data-hue='indigo'],
-.jobs-app [data-hue='indigo'] {
-  --jh: oklch(0.58 0.11 212);
-  --jh-2: oklch(0.76 0.15 155);
-}
-.jobs-app[data-hue='fuchsia'],
-.jobs-app [data-hue='fuchsia'] {
-  --jh: oklch(0.6 0.12 168);
-  --jh-2: oklch(0.76 0.11 230);
-}
-.jobs-app[data-hue='emerald'],
-.jobs-app [data-hue='emerald'] {
-  --jh: oklch(0.6 0.14 150);
-  --jh-2: oklch(0.8 0.15 135);
-}
-.jobs-app[data-hue='orange'],
-.jobs-app [data-hue='orange'] {
-  --jh: oklch(0.62 0.14 135);
-  --jh-2: oklch(0.8 0.12 170);
-}
-.jobs-app[data-hue='cyan'],
-.jobs-app [data-hue='cyan'] {
-  --jh: oklch(0.6 0.1 200);
-  --jh-2: oklch(0.78 0.11 182);
-}
-.jobs-app[data-hue='violet'],
-.jobs-app [data-hue='violet'] {
-  --jh: oklch(0.56 0.12 245);
-  --jh-2: oklch(0.74 0.11 215);
-}
-.jobs-app[data-hue='rose'],
-.jobs-app [data-hue='rose'] {
-  --jh: oklch(0.5 0.09 190);
-  --jh-2: oklch(0.72 0.14 160);
-}
-
-/* Dark surfaces get brighter shades of the same family. */
-:root.dark .jobs-app[data-hue='teal'],
-:root.dark .jobs-app [data-hue='teal'] {
-  --jh: oklch(0.8 0.11 180);
-  --jh-2: oklch(0.82 0.16 152);
-}
-:root.dark .jobs-app[data-hue='sky'],
-:root.dark .jobs-app [data-hue='sky'] {
-  --jh: oklch(0.78 0.11 232);
-  --jh-2: oklch(0.84 0.1 195);
-}
-:root.dark .jobs-app[data-hue='amber'],
-:root.dark .jobs-app [data-hue='amber'] {
-  --jh: oklch(0.8 0.16 152);
-  --jh-2: oklch(0.84 0.11 182);
-}
-:root.dark .jobs-app[data-hue='indigo'],
-:root.dark .jobs-app [data-hue='indigo'] {
-  --jh: oklch(0.8 0.1 212);
-  --jh-2: oklch(0.84 0.15 155);
-}
-:root.dark .jobs-app[data-hue='fuchsia'],
-:root.dark .jobs-app [data-hue='fuchsia'] {
-  --jh: oklch(0.8 0.12 168);
-  --jh-2: oklch(0.82 0.1 230);
-}
-:root.dark .jobs-app[data-hue='emerald'],
-:root.dark .jobs-app [data-hue='emerald'] {
-  --jh: oklch(0.8 0.15 150);
-  --jh-2: oklch(0.86 0.15 135);
-}
-:root.dark .jobs-app[data-hue='orange'],
-:root.dark .jobs-app [data-hue='orange'] {
-  --jh: oklch(0.82 0.15 135);
-  --jh-2: oklch(0.86 0.11 170);
-}
-:root.dark .jobs-app[data-hue='cyan'],
-:root.dark .jobs-app [data-hue='cyan'] {
-  --jh: oklch(0.8 0.1 200);
-  --jh-2: oklch(0.84 0.11 182);
-}
-:root.dark .jobs-app[data-hue='violet'],
-:root.dark .jobs-app [data-hue='violet'] {
-  --jh: oklch(0.76 0.11 245);
-  --jh-2: oklch(0.82 0.1 215);
-}
-:root.dark .jobs-app[data-hue='rose'],
-:root.dark .jobs-app [data-hue='rose'] {
-  --jh: oklch(0.74 0.1 190);
-  --jh-2: oklch(0.82 0.14 160);
-}
-
-/*
- * Derived hue tokens: tinted washes, lines and ink from the local `--jh`, so
- * anything inside a hued host picks it up. Primary fills use the theme pair.
- */
+/* Section and portal roots share the host accent, including accessibility presets. */
 .jobs-app,
 .jobs-app [data-hue] {
-  --jh-soft: color-mix(in oklab, var(--jh) 8%, var(--surface));
-  --jh-soft-2: color-mix(in oklab, var(--jh) 15%, var(--surface));
+  --jh: var(--accent);
+  --jh-2: var(--accent-text);
+  --jh-soft: color-mix(in oklab, var(--jh) 5%, var(--surface));
+  --jh-soft-2: color-mix(in oklab, var(--jh) 10%, var(--surface));
   --jh-line: color-mix(in oklab, var(--jh) 34%, var(--border));
-  --jh-ink: color-mix(in oklab, var(--jh) 20%, var(--text));
+  --jh-ink: color-mix(in oklab, var(--jh) 12%, var(--text));
   --jh-glow: var(--ring);
   --jh-solid: var(--accent);
   --jh-solid-2: var(--jobs-aqua);
@@ -183,13 +77,13 @@
 /* ── Page frame & Linear-grade compact workspace tokens ────────────────── */
 
 .jobs-app {
-  --jobs-pad: 0.5rem;
-  --jobs-gap: 0.5rem;
+  --jobs-pad: 1rem;
+  --jobs-gap: 0.75rem;
   --jobs-row-py: 0.375rem;
 }
 .jobs-app[data-jobs-ui-density='comfortable'] {
-  --jobs-pad: 0.9375rem;
-  --jobs-gap: 0.875rem;
+  --jobs-pad: 1.5rem;
+  --jobs-gap: 1.25rem;
   --jobs-row-py: 0.5625rem;
 }
 
@@ -226,9 +120,9 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: var(--jobs-radius-icon);
-  background: var(--jh-soft);
-  color: var(--jh-ink);
-  box-shadow: inset 0 0 0 1px var(--jh-line);
+  background: var(--surface);
+  color: var(--text-2);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 :where(.jobs-app .jobs-icon-chip[data-size='xs']) {
@@ -264,7 +158,6 @@
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
   background: var(--surface);
-  box-shadow: var(--jobs-shadow-card);
 }
 :where(.jobs-app .jobs-card--accent)::before {
   content: '';
@@ -281,11 +174,11 @@
 :where(.jobs-app .jobs-card--interactive) {
   transition:
     border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color 0.16s ease;
 }
 :where(.jobs-app .jobs-card--interactive:hover) {
-  border-color: color-mix(in oklab, var(--jh) 45%, var(--border));
-  box-shadow: var(--jobs-shadow-lift);
+  border-color: color-mix(in oklab, var(--text) 15%, var(--border));
+  background: var(--jobs-muted-fill);
 }
 :where(.jobs-app .jobs-card--interactive):is(:focus-visible, :has(:focus-visible)) {
   outline: 2px solid var(--ring);

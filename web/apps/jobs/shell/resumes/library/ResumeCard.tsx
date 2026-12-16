@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
+  BriefcaseBusiness,
   Brain,
   Check,
   Copy,
@@ -16,6 +17,7 @@ import {
   SquarePen,
   Star,
   Trash2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -24,7 +26,6 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { PinButton } from '@jobs/shell/studio/PinButton';
 import type { ResumeSummary } from '../data/resumesApi';
-import { RESUME_MATCH_FLOOR } from '../intel/ResumeMatchesButton';
 import { confidencePercent } from '../parseDiagnostics';
 import { StrengthRing } from '../ResumeStrength';
 import { ResumeTemplate } from '../ResumeTemplate';
@@ -37,6 +38,7 @@ import {
   parseStatusTone,
   placeholderSourceLabel,
 } from './resumeSummary';
+import { resumeCover } from './roleBlueprints';
 import type { ResumeCardInsight } from './useResumeCardInsights';
 
 function initials(text: string): string {
@@ -52,7 +54,7 @@ const STATUS_ICON = { warn: AlertTriangle, bad: AlertTriangle, neutral: BadgeChe
 
 /**
  * One source résumé as a flat card: the page as its thumbnail, the strength
- * ring and match count as inline meta, and one clear primary move (Open). The
+ * ring and tailored count as inline meta, and one clear primary move (Open). The
  * switcher stacks these; `current` marks the open one.
  */
 export function ResumeCard({
@@ -74,6 +76,8 @@ export function ResumeCard({
   isDefault = false,
   onMakeDefault,
   onInsights,
+  onImprove,
+  onMatches,
   onUpdateFile,
 }: {
   summary: ResumeSummary;
@@ -97,9 +101,11 @@ export function ResumeCard({
    * is already a popover and a nested one would close it.
    */
   foldActions?: boolean;
-  /** The résumé Home, matches and AI Apply rank jobs against. */
+  /** The default résumé for Home, Job Search and AI Apply. */
   isDefault?: boolean;
   onMakeDefault?: (() => void) | undefined;
+  onImprove?: (() => void) | undefined;
+  onMatches?: (() => void) | undefined;
   onInsights?: (() => void) | undefined;
   onUpdateFile?: (() => void) | undefined;
 }) {
@@ -159,13 +165,17 @@ export function ResumeCard({
   const parseNote = learnerParseNote(summary);
   // Only a file we could not read spells its note out; otherwise the chip says it.
   const noteShown = Boolean(parseNote) && summary.parseStatus === 'failed';
-  const displayTitle = displayResumeTitle(summary.title);
+  const displayTitle = displayResumeTitle(summary.title) || 'Untitled résumé';
   const updated = relativeTime(summary.updatedAt);
   const mapping = insight?.mapping ?? null;
   const placeholderSource = isPlaceholderSource(summary);
   const subtitle =
     insight?.role ||
     (placeholderSource ? placeholderSourceLabel(summary) : summary.originalFilename);
+  const canDownload = canDownloadSource && !placeholderSource;
+  const hasTools =
+    (onMakeDefault && !isDefault) || onImprove || onMatches || onInsights || onPractice;
+  const hasFileActions = onUpdateFile || onDuplicate || canDownload || canWrite;
   const statusLabel = parseStatusLabel(summary);
   const monogram = initials(mapping?.contact?.name?.trim() || summary.title);
   const StatusIcon = STATUS_ICON[statusTone];
@@ -174,11 +184,17 @@ export function ResumeCard({
     <article
       className="resume-card"
       data-current={current || undefined}
-      aria-labelledby={titleId}
+      aria-labelledby={renaming ? undefined : titleId}
+      aria-label={renaming ? displayTitle : undefined}
       aria-busy={busy || undefined}
     >
+      {foldActions ? (
+        <div className="resume-card__cover" aria-hidden>
+          <img src={resumeCover(summary.id, mapping?.templateId)} alt="" draggable={false} />
+        </div>
+      ) : null}
       <div className="resume-card__hero">
-        <div className="resume-card__thumb" aria-hidden="true">
+        <div className="resume-card__thumb" aria-hidden="true" inert>
           {mapping ? (
             <div className="resume-card__page">
               <ResumeTemplate mapping={mapping} />
@@ -187,7 +203,7 @@ export function ResumeCard({
             <span className="resume-card__monogram">{monogram}</span>
           )}
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 resume-card__identity">
           {renaming ? (
             <form
               onSubmit={(event) => void submitRename(event)}
@@ -261,9 +277,11 @@ export function ResumeCard({
               {renameError}
             </p>
           ) : null}
-          <p className="resume-card__subtitle" title={subtitle}>
-            {subtitle}
-          </p>
+          {subtitle && subtitle !== displayTitle ? (
+            <p className="resume-card__subtitle" title={subtitle}>
+              {subtitle}
+            </p>
+          ) : null}
           {/* One status chip; what it means and the parse share ride along as its
               tooltip. Private is the default, so only a public résumé earns a badge. */}
           <div className="resume-card__chips">
@@ -303,7 +321,7 @@ export function ResumeCard({
             {isDefault ? (
               <span
                 className="resume-card__chip resume-card__chip--default"
-                title="Job matches, Home and AI Apply use this résumé"
+                title="Job Search, Home and AI Apply use this résumé"
               >
                 <Star className="h-3 w-3" fill="currentColor" aria-hidden />
                 Default
@@ -343,21 +361,10 @@ export function ResumeCard({
           {typeof insight?.strength === 'number' ? (
             <div className="resume-card__stat">
               <dd>
-                <StrengthRing score={insight.strength} size={24} stroke={2.5} />
+                <StrengthRing score={insight.strength} size={foldActions ? 30 : 24} stroke={2.5} />
                 <span className="sr-only">{insight.strength} out of 100</span>
               </dd>
               <dt>Strength</dt>
-            </div>
-          ) : null}
-          {typeof insight?.matchCount === 'number' && insight.matchCount > 0 ? (
-            <div
-              className="resume-card__stat"
-              title={`Open jobs that score ${RESUME_MATCH_FLOOR}% or better for this résumé`}
-            >
-              <dd>{insight.matchCount.toLocaleString()}</dd>
-              <dt>
-                {insight.matchCount === 1 ? 'Job' : 'Jobs'} scoring {RESUME_MATCH_FLOOR}%+
-              </dt>
             </div>
           ) : null}
           {typeof insight?.variantCount === 'number' ? (
@@ -378,8 +385,8 @@ export function ResumeCard({
             type="button"
             onClick={onOpen}
             disabled={busy}
-            className="jobs-btn-hue"
-            aria-describedby={titleId}
+            className="jobs-btn-hue resume-card__open"
+            aria-describedby={renaming ? undefined : titleId}
             aria-current={current ? 'true' : undefined}
           >
             {opening === 'editor' ? (
@@ -394,7 +401,7 @@ export function ResumeCard({
             onClick={onTailor}
             disabled={busy}
             className="jobs-btn-soft"
-            aria-describedby={titleId}
+            aria-describedby={renaming ? undefined : titleId}
             title="Tailor a copy of this résumé to a job"
           >
             {opening === 'tailor' ? (
@@ -410,13 +417,13 @@ export function ResumeCard({
               item={{
                 id: `resume:${summary.id}`,
                 kind: 'resume',
-                label: displayResumeTitle(summary.title),
+                label: displayTitle,
                 subtitle: subtitle || 'Résumé draft',
                 to: `${JOBS_PATHS.resumes}?resume=${encodeURIComponent(summary.id)}`,
                 badge: parsedPercent !== null ? `${parsedPercent}%` : undefined,
               }}
             />
-            {foldActions ? (
+            {foldActions && (hasTools || hasFileActions) ? (
               <MoreMenu label={`More actions for ${displayTitle}`} iconOnly width={240}>
                 {(close) => (
                   <>
@@ -424,17 +431,36 @@ export function ResumeCard({
                       <MenuItem
                         icon={Star}
                         label="Make default"
-                        hint="Rank job matches with this résumé"
+                        hint="Use for Job Search, Home and AI Apply"
                         close={close}
                         disabled={busy}
                         onClick={onMakeDefault}
+                      />
+                    ) : null}
+                    {onImprove ? (
+                      <MenuItem
+                        icon={Wand2}
+                        label="Improve"
+                        hint="See your score and suggested edits"
+                        close={close}
+                        disabled={busy}
+                        onClick={onImprove}
+                      />
+                    ) : null}
+                    {onMatches ? (
+                      <MenuItem
+                        icon={BriefcaseBusiness}
+                        label="Matching jobs"
+                        hint="Rank recent openings with your LLM"
+                        close={close}
+                        disabled={busy}
+                        onClick={onMatches}
                       />
                     ) : null}
                     {onInsights ? (
                       <MenuItem
                         icon={Brain}
                         label="Insights"
-                        hint="Seniority, implied skills and risks"
                         close={close}
                         disabled={busy}
                         onClick={onInsights}
@@ -444,19 +470,19 @@ export function ResumeCard({
                       <MenuItem
                         icon={GraduationCap}
                         label="Practice"
-                        hint="Interview prep from this résumé"
                         close={close}
                         disabled={busy}
                         onClick={onPractice}
                       />
                     ) : null}
+                    {hasTools && hasFileActions ? <hr className="my-1 border-edge" /> : null}
                     {onUpdateFile ? (
                       <MenuItem
                         icon={FileUp}
                         label="Update from a file"
-                        hint="Merge a newer version in"
                         close={close}
                         disabled={busy}
+                        opensDialog
                         onClick={onUpdateFile}
                       />
                     ) : null}
@@ -469,7 +495,7 @@ export function ResumeCard({
                         onClick={onDuplicate}
                       />
                     ) : null}
-                    {canDownloadSource && !placeholderSource ? (
+                    {canDownload ? (
                       <MenuItem
                         icon={Download}
                         label="Download original"
@@ -491,7 +517,8 @@ export function ResumeCard({
                   </>
                 )}
               </MoreMenu>
-            ) : (
+            ) : null}
+            {!foldActions ? (
               <>
                 {onPractice ? (
                   <button
@@ -521,7 +548,7 @@ export function ResumeCard({
                     )}
                   </button>
                 ) : null}
-                {canDownloadSource && !placeholderSource ? (
+                {canDownload ? (
                   <button
                     type="button"
                     onClick={onDownloadSource}
@@ -546,7 +573,7 @@ export function ResumeCard({
                   </button>
                 ) : null}
               </>
-            )}
+            ) : null}
           </span>
         </div>
       </div>

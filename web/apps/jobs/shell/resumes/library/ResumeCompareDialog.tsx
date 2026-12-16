@@ -112,15 +112,14 @@ export function ResumeCompareDialog({
   load: (id: string) => Promise<Resume | null>;
 }) {
   const titleId = useId();
-  const [leftId, setLeftId] = useState(resumes[0]?.id ?? '');
-  const [rightId, setRightId] = useState(resumes[1]?.id ?? '');
-  useEffect(() => {
-    if (!open) return;
-    setLeftId((id) => (resumes.some((r) => r.id === id) ? id : (resumes[0]?.id ?? '')));
-    setRightId((id) =>
-      resumes.some((r) => r.id === id) ? id : (resumes[1]?.id ?? resumes[0]?.id ?? ''),
-    );
-  }, [open, resumes]);
+  const [first, setLeftId] = useState(resumes[0]?.id ?? '');
+  const [second, setRightId] = useState(resumes[1]?.id ?? '');
+  // A refresh can remove a choice while the switcher is open. Keep two distinct documents.
+  const leftId = resumes.some((item) => item.id === first) ? first : (resumes[0]?.id ?? '');
+  const rightId =
+    second !== leftId && resumes.some((item) => item.id === second)
+      ? second
+      : (resumes.find((item) => item.id !== leftId)?.id ?? '');
 
   const left = useLoadedResume(open ? leftId : '', load);
   const right = useLoadedResume(open ? rightId : '', load);
@@ -140,7 +139,7 @@ export function ResumeCompareDialog({
     };
   }, [leftStats, rightStats]);
 
-  const title = (id: string) => resumes.find((r) => r.id === id)?.title ?? 'Résumé';
+  const title = (id: string) => resumes.find((r) => r.id === id)?.title || 'Untitled résumé';
   const loading = left.loading || right.loading;
 
   return (
@@ -149,7 +148,7 @@ export function ResumeCompareDialog({
         <JobsDialogHeader
           titleId={titleId}
           title="Compare résumés"
-          description="Pick two sources to see which one to tailor from."
+          description="Compare strengths, experience and skills."
           icon={Columns2}
           hue="indigo"
           onClose={onClose}
@@ -157,7 +156,10 @@ export function ResumeCompareDialog({
         <div className="resume-compare__pickers">
           <select
             value={leftId}
-            onChange={(event) => setLeftId(event.target.value)}
+            onChange={(event) => {
+              if (event.target.value === rightId) setRightId(leftId);
+              setLeftId(event.target.value);
+            }}
             aria-label="First résumé"
           >
             {resumes.map((r) => (
@@ -168,7 +170,10 @@ export function ResumeCompareDialog({
           </select>
           <select
             value={rightId}
-            onChange={(event) => setRightId(event.target.value)}
+            onChange={(event) => {
+              if (event.target.value === leftId) setLeftId(rightId);
+              setRightId(event.target.value);
+            }}
             aria-label="Second résumé"
           >
             {resumes.map((r) => (
@@ -196,10 +201,10 @@ export function ResumeCompareDialog({
                     <th scope="col">
                       <span className="sr-only">Measure</span>
                     </th>
-                    <th scope="col" className="truncate text-ink">
+                    <th scope="col" className="text-ink">
                       {title(leftId)}
                     </th>
-                    <th scope="col" className="truncate text-ink">
+                    <th scope="col" className="text-ink">
                       {title(rightId)}
                     </th>
                   </tr>
@@ -234,8 +239,8 @@ export function ResumeCompareDialog({
                       ['In both', skills.both, 'good'],
                       [`Only in ${title(rightId)}`, skills.onlyRight, 'warn'],
                     ] as const
-                  ).map(([label, list, tone]) => (
-                    <div key={label} className="resume-panel__section">
+                  ).map(([label, list, tone], index) => (
+                    <div key={index} className="resume-panel__section min-w-0">
                       <h3 className="resume-panel__heading truncate" title={label}>
                         {label}
                         <span className="resume-panel__heading-aside">{list.length}</span>

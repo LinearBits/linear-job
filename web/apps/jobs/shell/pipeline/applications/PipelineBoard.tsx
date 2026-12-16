@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Archive, MoveDown } from 'lucide-react';
+import { StageDot } from './StageDot';
 import { cn } from '@/lib/utils/cn';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { rovingKeyDown } from '@/lib/utils/rovingFocus';
@@ -173,7 +174,7 @@ function StageHeader({
 }) {
   return (
     <header className="jobs-stage-col__head" title={stage.hint}>
-      <span aria-hidden className="jobs-dot" />
+      <StageDot stage={stage.id} />
       <h3 id={headingId} className="truncate text-[13px] font-semibold tracking-[-0.01em] text-ink">
         {stage.label}
       </h3>
@@ -472,7 +473,7 @@ export function PipelineBoard({
               )}
             >
               <span className="flex max-w-full items-center gap-1">
-                <span aria-hidden className="jobs-dot" />
+                <StageDot stage={stage.id} />
                 <span className="whitespace-nowrap">{stage.label}</span>
               </span>
               <span className="tabular-nums">{totals[stage.id].total}</span>

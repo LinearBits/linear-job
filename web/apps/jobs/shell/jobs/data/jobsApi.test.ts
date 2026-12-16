@@ -447,11 +447,36 @@ describe('jobsApi local browsing fallback', () => {
     expect(page.preview).toBe(true);
   });
 
-  it('applies the same search filters to local preview jobs', async () => {
-    const page = await listJobs({ q: 'stripe', status: 'active' });
+  it('filters the sample listings when the API reports an empty catalog', async () => {
+    mockPlatformFetchResult.mockResolvedValueOnce({
+      ok: true,
+      data: { jobs: [], total: 0, limit: 30, offset: 0 },
+    });
+    mockPlatformFetch.mockResolvedValueOnce({
+      activeTotal: 0,
+      newToday: 0,
+      updatedToday: 0,
+      highGhost: 0,
+    });
 
-    expect(page.jobs).toHaveLength(1);
-    expect(page.jobs[0]?.companyName).toBe('Stripe');
+    await expect(listJobs({ q: 'stripe', status: 'active' })).resolves.toMatchObject({
+      jobs: [{ id: 'local-stripe-backend' }],
+      total: 1,
+      preview: true,
+    });
+  });
+
+  it('preserves zero search results when the real catalog has active jobs', async () => {
+    const page = { jobs: [], total: 0, limit: 30, offset: 0 };
+    mockPlatformFetchResult.mockResolvedValueOnce({ ok: true, data: page });
+    mockPlatformFetch.mockResolvedValueOnce({
+      activeTotal: 42,
+      newToday: 0,
+      updatedToday: 0,
+      highGhost: 0,
+    });
+
+    await expect(listJobs({ q: 'stripe', status: 'active' })).resolves.toBe(page);
   });
 
   it('applies the global country to local preview jobs', async () => {

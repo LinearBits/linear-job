@@ -1,38 +1,55 @@
 import { useMemo, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
 import {
   AlertTriangle,
+  ArrowDownAZ,
+  ArrowUpDown,
+  ChartNoAxesColumnIncreasing,
+  Check,
   ClipboardPaste,
+  Clock3,
   Columns2,
   FilePlus2,
   FileUp,
-  Layers,
+  Layers3,
+  LayoutGrid,
   Loader2,
+  Monitor,
   Plus,
   RefreshCw,
+  Rows3,
   Search,
   Sparkles,
   Users,
 } from 'lucide-react';
-import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
+import { JobsCommandRow, JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import {
   setHubActiveResume,
   useHubActiveResume,
 } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 import { ActionMenu } from '../ActionMenu';
 import type { Resume, ResumeSummary } from '../data/resumesApi';
-import { PasteProfileImport } from '../PasteProfileImport';
 import type { ResumeOpenTarget } from '../useResumeStudioRouting';
 import { useResumeFormats } from '../useResumeFormats';
 import type { ResumeAddMode, ResumeEditorTab } from '../workspace/resumeWorkspaceTypes';
 import { ResumeCard } from './ResumeCard';
 import { ResumeCompareDialog } from './ResumeCompareDialog';
 import { ResumeIntake } from './ResumeIntake';
-import { ROLE_BLUEPRINTS, type RoleBlueprint } from './roleBlueprints';
+import { RolePreview, RoleStarters } from './RoleStarters';
+import type { RoleBlueprint } from './roleBlueprints';
 import type { ResumeCardInsight } from './useResumeCardInsights';
+import './resumeHub.css';
 
-type SortMode = 'recent' | 'strength' | 'title';
+const sorts = [
+  { id: 'recent', label: 'Recent', icon: Clock3 },
+  { id: 'strength', label: 'Strength', icon: ChartNoAxesColumnIncreasing },
+  { id: 'title', label: 'A–Z', icon: ArrowDownAZ },
+] as const;
+export interface LibraryView {
+  query: string;
+  sortBy: (typeof sorts)[number]['id'];
+  layout: 'cards' | 'list';
+}
 
 export interface ResumeHubProps {
   resumes: readonly ResumeSummary[];
@@ -52,8 +69,8 @@ export interface ResumeHubProps {
   creatingBlank: boolean;
   opening: { id: string; target: ResumeOpenTarget } | null;
   duplicatingId: string | null;
-  pasteOpen: boolean;
-  onPasteOpenChange: (open: boolean) => void;
+  library: LibraryView;
+  onLibraryChange: (view: LibraryView) => void;
   onUploaded: (resume: Resume) => void;
   onStartBlank: (blueprint?: RoleBlueprint) => void;
   onAdd: (mode: ResumeAddMode) => void;
@@ -69,29 +86,27 @@ export interface ResumeHubProps {
   onBrowseDirectory: () => void;
 }
 
-/**
- * Selection-first 4-Slot Studio Hub (`/jobs/resumes`):
- * Always lets the user see, compare, organize, update, or pick one of their
- * up-to-4 résumés before entering the focused Resume Editor.
- */
+/** One library for both on-device and account résumés. */
 export function ResumeHub(props: ResumeHubProps) {
-  const { resumes, insights, canCreate, useLocal, atLimit, pasteOpen, onPasteOpenChange } = props;
-
-  const [query, setQuery] = useState('');
-  const [sortBy, setSortBy] = useState<SortMode>('recent');
-  // The default résumé is the one Home, matches and AI Apply rank jobs against:
-  // one shared choice, not a hub-only sort pin.
+  const { resumes, insights, canCreate, useLocal, atLimit, library, fetching, listError } = props;
+  const { query, sortBy, layout } = library;
+  const [uploading, setUploading] = useState(false);
+  const [preview, setPreview] = useState<number | null>(null);
+  const hasResumes = resumes.length > 0;
+  const hasSpace = canCreate && !atLimit;
+  const adding = props.creatingBlank || uploading || !!props.duplicatingId;
+  const intakeBlocked = !hasSpace || fetching || !!listError || adding;
+  const changeView = (patch: Partial<LibraryView>) =>
+    props.onLibraryChange({ ...library, ...patch });
+  // Home, Job Search and AI Apply share the default résumé.
   const storedDefaultId = useHubActiveResume();
   const defaultId = resumes.some((r) => r.id === storedDefaultId) ? storedDefaultId : null;
   const [compareOpen, setCompareOpen] = useState(false);
   const [dragTargetId, setDragTargetId] = useState<string | null>(null);
-  const [blueprintsOpen, setBlueprintsOpen] = useState(false);
   const { extensionSentence } = useResumeFormats();
-
-  const intakeBlocked = !canCreate || atLimit || props.fetching;
-  const openSlots = Math.max(0, MAX_SOURCE_RESUMES - resumes.length);
-  const trimmedQuery = query.trim();
-
+  const trimmedQuery = hasResumes ? query.trim() : '';
+  const compact = layout === 'list';
+  const canStart = hasSpace && !listError && !fetching;
   const orderedResumes = useMemo(() => {
     const q = query.trim().toLowerCase();
     const filtered = resumes.filter((r) => {
@@ -116,88 +131,127 @@ export function ResumeHub(props: ResumeHubProps) {
   const handleCardDrop = (summary: ResumeSummary, event: DragEvent<HTMLElement>) => {
     event.preventDefault();
     setDragTargetId(null);
-    if (!canCreate) return;
+    if (!canCreate || adding) return;
     const file = event.dataTransfer.files?.[0];
     if (file) props.onUpdateFromFile(summary, file);
   };
 
+  const start = (role?: RoleBlueprint) => {
+    if (intakeBlocked) return;
+    setPreview(null);
+    props.onStartBlank(role);
+  };
+
+  const intake = (
+    <ResumeIntake
+      compact={hasResumes}
+      inputRef={props.uploadInputRef}
+      onUploaded={props.onUploaded}
+      onOpenSettings={props.onOpenSettings}
+      onPasteText={() => props.onAdd('paste')}
+      onStartBlank={hasResumes ? () => start() : undefined}
+      ensureSignedIn={props.ensureSignedIn}
+      useLocal={useLocal}
+      disabled={intakeBlocked && !uploading}
+      atLimit={atLimit}
+      onBusyChange={setUploading}
+    />
+  );
+
+  const viewSwitch = (
+    <JobsSegmented
+      label="Résumé layout"
+      size="sm"
+      className="resume-hub__layout"
+      value={layout}
+      onChange={(value) => changeView({ layout: value })}
+      options={[
+        { id: 'cards', label: 'Cards', icon: LayoutGrid },
+        { id: 'list', label: 'List', icon: Rows3 },
+      ]}
+    />
+  );
+
   return (
     <>
-      <div {...tourAnchor(TOUR_ANCHORS.jobsSection)} className="resume-landing__bar">
+      <div className="resume-hub" data-saved={hasResumes || undefined}>
         <JobsCommandRow
           title="Résumé Studio"
           headingLevel={1}
           hue="indigo"
-          subtitle={
-            resumes.length > 0
-              ? undefined
-              : `Keep up to ${MAX_SOURCE_RESUMES} résumés, one for each kind of role you apply for`
+          className="resume-hub__bar"
+          status={
+            (!fetching && !listError) || hasResumes ? (
+              <span
+                className="resume-hub__meter"
+                title={`${resumes.length} of ${MAX_SOURCE_RESUMES} résumé slots used`}
+              >
+                <span aria-hidden className="resume-hub__meter-dots">
+                  {Array.from({ length: MAX_SOURCE_RESUMES }, (_, i) => (
+                    <span key={i} data-filled={i < resumes.length || undefined} />
+                  ))}
+                </span>
+                <span>
+                  {resumes.length} of {MAX_SOURCE_RESUMES} used
+                </span>
+              </span>
+            ) : undefined
           }
           actions={
             <>
-              {resumes.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setCompareOpen(true)}
-                  className="jobs-btn-soft"
-                  title="Compare two résumés side by side"
-                >
-                  <Columns2 className="h-3.5 w-3.5" aria-hidden />
-                  <span>Compare</span>
-                </button>
+              {hasResumes && fetching ? (
+                <Loader2 className="size-4 animate-spin" aria-label="Refreshing résumés" />
               ) : null}
               {props.canBrowseDirectory ? (
                 <button
                   type="button"
                   onClick={props.onBrowseDirectory}
-                  className="jobs-btn-soft"
+                  className="jobs-btn-soft resume-hub__directory"
                   title="Browse public résumés"
                   aria-label="Browse public résumés"
                 >
-                  <Users className="h-3.5 w-3.5" aria-hidden />
-                  <span className="hidden md:inline">Browse public résumés</span>
+                  <Users size={15} aria-hidden />
+                  <span>Public résumés</span>
                 </button>
               ) : null}
-              {canCreate ? (
+              {canStart ? (
                 <ActionMenu
                   label="New résumé"
                   icon={Plus}
                   size="sm"
-                  labelClassName="sr-only sm:not-sr-only"
-                  variant="primary"
-                  className="jobs-btn-hue"
+                  variant={hasResumes ? 'primary' : 'secondary'}
+                  className={hasResumes ? 'jobs-btn-hue' : 'jobs-btn-soft'}
+                  disabled={adding}
                   items={[
                     {
                       id: 'upload',
                       label: 'Upload a file',
                       description: extensionSentence,
                       icon: FileUp,
-                      disabled: intakeBlocked,
-                      onSelect: () => props.onAdd('upload'),
+                      onSelect: () => {
+                        if (props.uploadInputRef.current) props.uploadInputRef.current.click();
+                        else props.onAdd('upload');
+                      },
                     },
                     {
                       id: 'paste',
                       label: 'Paste profile text',
-                      description: 'From LinkedIn or any résumé',
+                      description: 'From LinkedIn or a résumé',
                       icon: ClipboardPaste,
-                      disabled: intakeBlocked,
-                      onSelect: () => onPasteOpenChange(true),
+                      onSelect: () => props.onAdd('paste'),
                     },
                     {
                       id: 'blueprint',
-                      label: 'Role blueprint',
-                      description: 'A starter layout for your track',
-                      icon: Layers,
-                      disabled: intakeBlocked || props.creatingBlank,
-                      onSelect: () => setBlueprintsOpen((v) => !v),
+                      label: 'Browse role starters',
+                      description: 'Preview editable examples',
+                      icon: Layers3,
+                      onSelect: () => setPreview(0),
                     },
                     {
                       id: 'blank',
                       label: 'Start blank',
-                      description: 'Fill in every section yourself',
                       icon: FilePlus2,
-                      disabled: intakeBlocked || props.creatingBlank,
-                      onSelect: () => props.onStartBlank(),
+                      onSelect: () => start(),
                     },
                   ]}
                 />
@@ -205,291 +259,244 @@ export function ResumeHub(props: ResumeHubProps) {
             </>
           }
         />
-      </div>
-
-      <div className="resume-hub">
         {props.notices}
-
         {props.creatingBlank ? (
           <p role="status" className="resume-banner" data-tone="info">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            <Loader2 className="size-4 animate-spin" aria-hidden />
             Creating your résumé…
           </p>
         ) : null}
-
-        {pasteOpen && canCreate && !atLimit ? (
-          <PasteProfileImport
-            onImported={(resume) => {
-              onPasteOpenChange(false);
-              props.onUploaded(resume);
-            }}
-            onOpenSettings={props.onOpenSettings}
-            onClose={() => onPasteOpenChange(false)}
-            ensureSignedIn={props.ensureSignedIn}
-            useLocal={useLocal}
-          />
-        ) : null}
-
-        {blueprintsOpen && canCreate && !atLimit ? (
-          <section className="resume-hub__blueprints" aria-label="Role blueprints">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[length:var(--fs-sm)] font-semibold text-ink">
-                  Start from a role blueprint
-                </h2>
-                <p className="text-[length:var(--fs-xs)] text-ink3">
-                  A ready layout with sample bullets you edit in place.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBlueprintsOpen(false)}
-                className="jobs-btn-soft"
-              >
-                Hide
-              </button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {ROLE_BLUEPRINTS.map((bp) => (
-                <button
-                  key={bp.id}
-                  type="button"
-                  disabled={props.creatingBlank}
-                  onClick={() => {
-                    setBlueprintsOpen(false);
-                    props.onStartBlank(bp);
-                  }}
-                  className="resume-hub__blueprint-tile"
-                >
-                  <strong className="text-[length:var(--fs-xs)] text-ink">{bp.label}</strong>
-                  <span className="text-[length:var(--fs-2xs)] text-ink3">{bp.blurb}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-        ) : null}
-
-        {props.fetching ? (
+        {fetching && !hasResumes ? (
           <div className="resume-landing__loading" role="status">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+            <Loader2 className="size-5 animate-spin" aria-hidden />
             Loading your résumés…
           </div>
-        ) : props.listError ? (
+        ) : listError ? (
           <div className="resume-banner" data-tone="bad" role="alert">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            <AlertTriangle className="size-4 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink">Couldn’t load your résumés</p>
-              <p className="text-ink3">{props.listError}</p>
+              <p className="text-ink3">{listError}</p>
             </div>
             <button type="button" onClick={props.onRetry} className="jobs-btn-soft">
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              <RefreshCw className="size-3.5" aria-hidden />
               Retry
             </button>
           </div>
-        ) : (
-          <>
-            {/* Capacity + filter/sort */}
+        ) : null}
+        {hasResumes ? (
+          <section className="resume-hub__section" aria-label="Résumé library">
             <div className="resume-hub__toolbar">
-              <div
-                className="resume-hub__meter"
-                aria-label={`${resumes.length} of ${MAX_SOURCE_RESUMES} résumé slots used`}
-              >
-                <div className="resume-hub__meter-dots" aria-hidden>
-                  {Array.from({ length: MAX_SOURCE_RESUMES }).map((_, idx) => (
-                    <span
-                      key={idx}
-                      className="resume-hub__meter-dot"
-                      data-filled={idx < resumes.length || undefined}
-                    />
-                  ))}
-                </div>
-                <span className="text-[length:var(--fs-xs)] font-semibold text-ink">
-                  {resumes.length} of {MAX_SOURCE_RESUMES} used
+              <h2>
+                Your résumés{' '}
+                <span className="resume-hub__usage">
+                  {resumes.length} / {MAX_SOURCE_RESUMES}
                 </span>
-                {useLocal ? <span className="resume-chip">Saved on this device</span> : null}
+              </h2>
+              <div className="resume-hub__controls">
+                <label className="resume-hub__search">
+                  <Search size={15} aria-hidden />
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => changeView({ query: e.target.value })}
+                    placeholder="Filter…"
+                    aria-label="Filter résumés"
+                  />
+                </label>
+                <ActionMenu
+                  label={sorts.find((entry) => entry.id === sortBy)!.label}
+                  icon={ArrowUpDown}
+                  size="sm"
+                  className="jobs-btn-soft resume-hub__sort"
+                  ariaLabel="Sort résumés"
+                  items={sorts.map(({ id, label, icon }) => ({
+                    id,
+                    label,
+                    icon: sortBy === id ? Check : icon,
+                    selected: sortBy === id,
+                    onSelect: () => changeView({ sortBy: id }),
+                  }))}
+                />
+                {resumes.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => setCompareOpen(true)}
+                    className="jobs-btn-soft resume-hub__compare"
+                    aria-label="Compare"
+                    title="Compare two résumés side by side"
+                  >
+                    <Columns2 size={15} aria-hidden />
+                    <span>Compare</span>
+                  </button>
+                ) : null}
+                {viewSwitch}
               </div>
-
-              {resumes.length > 0 ? (
-                <div className="resume-hub__filters">
-                  <label className="resume-hub__search">
-                    <Search className="h-3.5 w-3.5 text-ink3" aria-hidden />
-                    <input
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      placeholder="Filter résumés…"
-                      aria-label="Filter résumés"
+            </div>
+            <div
+              className="resume-hub__grid"
+              role="list"
+              aria-label="Your résumés"
+              data-slots={resumes.length + (canStart ? 1 : 0)}
+              data-compact={compact || undefined}
+            >
+              {trimmedQuery && orderedResumes.length === 0 ? (
+                <div role="listitem" className="resume-hub__no-results">
+                  <p role="status">No résumés match “{trimmedQuery}”.</p>
+                  <button
+                    type="button"
+                    className="jobs-btn-soft"
+                    onClick={() => changeView({ query: '' })}
+                  >
+                    Clear filter
+                  </button>
+                </div>
+              ) : null}
+              {orderedResumes.map((summary) => {
+                const isDefault = defaultId === summary.id;
+                const isDragTarget = dragTargetId === summary.id;
+                return (
+                  <div
+                    key={summary.id}
+                    role="listitem"
+                    className="resume-hub__slot"
+                    data-drag={isDragTarget || undefined}
+                    onDragOver={(e) => {
+                      if (!canCreate || adding || !e.dataTransfer.types.includes('Files')) return;
+                      e.preventDefault();
+                      setDragTargetId(summary.id);
+                    }}
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                        setDragTargetId(null);
+                    }}
+                    onDrop={(e) => handleCardDrop(summary, e)}
+                  >
+                    <ResumeCard
+                      summary={summary}
+                      insight={insights[summary.id]}
+                      current={false}
+                      canWrite={canCreate}
+                      canDownloadSource={props.canDownloadSource}
+                      opening={props.opening?.id === summary.id ? props.opening.target : null}
+                      duplicating={props.duplicatingId === summary.id}
+                      onOpen={() => props.onOpen(summary, 'editor')}
+                      onTailor={() => props.onOpen(summary, 'tailor')}
+                      onPractice={
+                        canCreate ? () => props.onOpen(summary, 'editor', 'prepare') : undefined
+                      }
+                      onDownloadSource={() => props.onDownloadSource(summary)}
+                      onRename={canCreate ? (next) => props.onRename(summary, next) : undefined}
+                      onDuplicate={
+                        canCreate && !atLimit ? () => props.onDuplicate(summary) : undefined
+                      }
+                      onDelete={() => props.onDelete(summary)}
+                      foldActions
+                      isDefault={isDefault}
+                      onMakeDefault={() => setHubActiveResume(summary.id)}
+                      onInsights={
+                        canCreate ? () => props.onOpen(summary, 'editor', 'meaning') : undefined
+                      }
+                      onImprove={
+                        canCreate ? () => props.onOpen(summary, 'editor', 'review') : undefined
+                      }
+                      onMatches={
+                        canCreate && !useLocal
+                          ? () => props.onOpen(summary, 'editor', 'matches')
+                          : undefined
+                      }
+                      onUpdateFile={canCreate ? () => props.onUpdateFromFile(summary) : undefined}
                     />
-                  </label>
-                  <div className="flex items-center gap-1" role="group" aria-label="Sort résumés">
-                    {(
-                      [
-                        ['recent', 'Recent'],
-                        ['strength', 'Strength'],
-                        ['title', 'A–Z'],
-                      ] as const
-                    ).map(([id, label]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        aria-pressed={sortBy === id}
-                        onClick={() => setSortBy(id)}
-                        className="resume-hub__sort"
-                      >
-                        {label}
-                      </button>
-                    ))}
+
+                    {isDragTarget ? (
+                      <div className="resume-hub__drop-overlay" aria-hidden>
+                        <Sparkles className="h-4 w-4" />
+                        Drop file to merge updates into “{summary.title}”
+                      </div>
+                    ) : null}
                   </div>
+                );
+              })}
+
+              {!trimmedQuery && canStart ? (
+                <div role="listitem" className="resume-hub__add">
+                  {intake}
                 </div>
               ) : null}
             </div>
-
-            {resumes.length === 0 ? (
-              <div className="resume-landing__hero">
-                <section className="resume-landing__story">
-                  <h2 className="resume-landing__title">
-                    {canCreate ? 'Build your first tailored résumé' : 'Explore public résumés'}
-                  </h2>
-                  <p className="resume-landing__lede">
-                    {canCreate
-                      ? 'Keep up to 4 source résumés (for example: Backend, Staff, ML, or Product) and create focused tailored variants for each role.'
-                      : 'Browse examples from the community, or upgrade to Starter when you are ready to save your own.'}
-                  </p>
-                  {canCreate ? (
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                      {ROLE_BLUEPRINTS.map((bp) => (
-                        <button
-                          key={bp.id}
-                          type="button"
-                          disabled={props.creatingBlank}
-                          onClick={() => props.onStartBlank(bp)}
-                          className="resume-hub__blueprint-tile"
-                        >
-                          <strong className="text-[length:var(--fs-xs)] text-ink">
-                            Starter: {bp.label}
-                          </strong>
-                          <span className="text-[length:var(--fs-2xs)] text-ink3">{bp.blurb}</span>
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
+            {atLimit && canCreate ? (
+              <p className="resume-hub__limit">
+                All {MAX_SOURCE_RESUMES} slots are full. You can still tailor a copy for each job.
+              </p>
+            ) : null}
+          </section>
+        ) : canStart ? (
+          <section aria-label="Build your first tailored résumé">{intake}</section>
+        ) : !fetching && !listError && !canCreate ? (
+          <div className="resume-hub__no-results">
+            <Users size={24} aria-hidden />
+            <h2>Explore public résumés</h2>
+            <p>Browse examples from the community. Upgrade to Starter to save your own.</p>
+          </div>
+        ) : null}
+        {canStart && !trimmedQuery ? (
+          <section aria-label="Role starters" className="resume-hub__section">
+            <div className="resume-hub__toolbar">
+              <h2>
+                <Layers3 size={18} aria-hidden />
+                Role starters
+              </h2>
+              <div className="resume-hub__controls">
+                {!hasResumes ? (
+                  <>
                     <button
+                      className="jobs-btn-soft"
                       type="button"
-                      onClick={props.onBrowseDirectory}
-                      className="jobs-btn-soft self-start"
+                      onClick={() => start()}
+                      disabled={adding}
                     >
-                      <Users className="h-3.5 w-3.5" aria-hidden />
-                      Browse public résumés
+                      <FilePlus2 size={15} aria-hidden />
+                      Start blank
                     </button>
-                  )}
-                </section>
-                <div className="resume-landing__drop">
-                  <ResumeIntake
-                    inputRef={props.uploadInputRef}
-                    onUploaded={props.onUploaded}
-                    onOpenSettings={props.onOpenSettings}
-                    onPasteText={() => onPasteOpenChange(true)}
-                    ensureSignedIn={props.ensureSignedIn}
-                    useLocal={useLocal}
-                    disabled={!canCreate}
-                    atLimit={atLimit}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div className="resume-hub__grid" role="list" aria-label="Your résumés">
-                {trimmedQuery && orderedResumes.length === 0 ? (
-                  <div role="listitem" className="resume-hub__no-results">
-                    <p role="status">No résumés match “{trimmedQuery}”.</p>
-                    <button type="button" className="jobs-btn-soft" onClick={() => setQuery('')}>
-                      Clear filter
-                    </button>
-                  </div>
-                ) : null}
-                {orderedResumes.map((summary) => {
-                  const isDefault = defaultId === summary.id;
-                  const isDragTarget = dragTargetId === summary.id;
-                  return (
-                    <div
-                      key={summary.id}
-                      role="listitem"
-                      className="resume-hub__slot"
-                      data-drag={isDragTarget || undefined}
-                      onDragOver={(e) => {
-                        if (!canCreate || !e.dataTransfer.types.includes('Files')) return;
-                        e.preventDefault();
-                        setDragTargetId(summary.id);
-                      }}
-                      onDragLeave={() => {
-                        if (dragTargetId === summary.id) setDragTargetId(null);
-                      }}
-                      onDrop={(e) => handleCardDrop(summary, e)}
-                    >
-                      <ResumeCard
-                        summary={summary}
-                        insight={insights[summary.id]}
-                        current={false}
-                        canWrite={canCreate}
-                        canDownloadSource={props.canDownloadSource}
-                        opening={props.opening?.id === summary.id ? props.opening.target : null}
-                        duplicating={props.duplicatingId === summary.id}
-                        onOpen={() => props.onOpen(summary, 'editor')}
-                        onTailor={() => props.onOpen(summary, 'tailor')}
-                        onPractice={
-                          canCreate ? () => props.onOpen(summary, 'editor', 'prepare') : undefined
-                        }
-                        onDownloadSource={() => props.onDownloadSource(summary)}
-                        onRename={canCreate ? (next) => props.onRename(summary, next) : undefined}
-                        onDuplicate={
-                          canCreate && !atLimit ? () => props.onDuplicate(summary) : undefined
-                        }
-                        onDelete={() => props.onDelete(summary)}
-                        foldActions
-                        isDefault={isDefault}
-                        onMakeDefault={() => setHubActiveResume(summary.id)}
-                        onInsights={
-                          canCreate ? () => props.onOpen(summary, 'editor', 'meaning') : undefined
-                        }
-                        onUpdateFile={canCreate ? () => props.onUpdateFromFile(summary) : undefined}
-                      />
-
-                      {isDragTarget ? (
-                        <div className="resume-hub__drop-overlay" aria-hidden>
-                          <Sparkles className="h-4 w-4" />
-                          Drop file to merge updates into “{summary.title}”
-                        </div>
-                      ) : null}
-                    </div>
-                  );
-                })}
-
-                {!trimmedQuery && canCreate && openSlots > 0 ? (
-                  <div role="listitem" className="resume-hub__add">
-                    <ResumeIntake
-                      compact
-                      inputRef={props.uploadInputRef}
-                      onUploaded={props.onUploaded}
-                      onOpenSettings={props.onOpenSettings}
-                      onPasteText={() => onPasteOpenChange(true)}
-                      onStartBlank={props.creatingBlank ? undefined : () => props.onStartBlank()}
-                      ensureSignedIn={props.ensureSignedIn}
-                      useLocal={useLocal}
-                      disabled={!canCreate}
-                      atLimit={atLimit}
-                    />
-                  </div>
+                    {viewSwitch}
+                  </>
                 ) : null}
               </div>
-            )}
-            {props.recentlyDeleted}
-          </>
-        )}
+            </div>
+            <RoleStarters
+              compact={compact}
+              onPreview={setPreview}
+              onStart={start}
+              disabled={adding}
+            />
+          </section>
+        ) : null}
+        {props.recentlyDeleted}
+        {useLocal ? (
+          <p className="resume-hub__device">
+            <Monitor size={14} aria-hidden />
+            Saved on this device
+          </p>
+        ) : null}
       </div>
-
-      {resumes.length > 1 ? (
+      {canStart && preview !== null ? (
+        <RolePreview
+          index={preview}
+          onChange={setPreview}
+          onClose={() => setPreview(null)}
+          onStart={start}
+          disabled={adding}
+        />
+      ) : null}
+      {compareOpen && resumes.length > 1 ? (
         <ResumeCompareDialog
-          open={compareOpen}
+          open
           onClose={() => setCompareOpen(false)}
-          resumes={resumes}
+          resumes={
+            trimmedQuery
+              ? [...orderedResumes, ...resumes.filter((entry) => !orderedResumes.includes(entry))]
+              : orderedResumes
+          }
           load={props.onLoadResume}
         />
       ) : null}

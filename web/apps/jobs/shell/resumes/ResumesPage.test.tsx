@@ -49,8 +49,6 @@ vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({ useGuestMigrationRefres
 // The matches popover is a market lookup outside this page's behavior.
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
-  listResumeMatches: async () => null,
-  getMatchCount: async () => null,
 }));
 
 vi.mock('@jobs/shell/components/ViewOnlyBanner', () => ({ ViewOnlyBanner: () => null }));
@@ -452,7 +450,7 @@ describe('ResumesPage', () => {
     renderResumes();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Résumé Studio' })).toBeTruthy();
-    expect(screen.getByText('Build your first tailored résumé')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Drop your résumé here' })).toBeTruthy();
     expect(screen.getByText('0 of 4 used')).toBeTruthy();
     expect(screen.getByTestId('search').textContent).toBe('');
   });
@@ -464,13 +462,100 @@ describe('ResumesPage', () => {
     });
     mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
     renderResumes();
-    await screen.findByText('Build your first tailored résumé');
+    await screen.findByRole('heading', { name: 'Drop your résumé here' });
 
-    fireEvent.click(screen.getByRole('button', { name: /Starter: Staff \/ Principal/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Use starter for Staff \/ Principal/ }));
 
     expect(await screen.findByText('Editing Staff Software Engineer')).toBeTruthy();
     expect(mockCreateResumeFromMapping).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Staff Software Engineer' }),
+    );
+  });
+
+  it('browses samples with arrow keys and only creates the chosen starter', async () => {
+    mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
+    mockCreateResumeFromMapping.mockResolvedValue({
+      ok: true,
+      resume: sampleResume('resume-bp', 'Staff Software Engineer'),
+    });
+    renderResumes();
+    const trigger = await screen.findByRole('button', { name: 'Preview Backend / Systems' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    const preview = screen.getByRole('dialog', { name: 'Backend / Systems' });
+    fireEvent.keyDown(within(preview).getByRole('button', { name: 'Next starter' }), {
+      key: 'ArrowLeft',
+    });
+    expect(screen.getByRole('dialog', { name: 'Full-Stack / Product' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+    expect(mockCreateResumeFromMapping).not.toHaveBeenCalled();
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog');
+    fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Next starter' }), {
+      key: 'ArrowRight',
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use starter' }));
+    expect(await screen.findByText('Editing Staff Software Engineer')).toBeTruthy();
+    expect(mockCreateResumeFromMapping).toHaveBeenCalledTimes(1);
+    expect(mockCreateResumeFromMapping).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Staff Software Engineer' }),
+    );
+  });
+
+  it('keeps the library filter, layout and sort when returning from the editor', async () => {
+    renderResumes();
+    const filter = await screen.findByRole('searchbox', { name: 'Filter résumés' });
+    fireEvent.change(filter, { target: { value: 'missing' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('radio', { name: 'List' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sort résumés' }));
+    fireEvent.click(await screen.findByRole('menuitemradio', { name: 'A–Z' }));
+    fireEvent.change(filter, { target: { value: 'Resume 2' } });
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    fireEvent.click(within(cardFor('Resume 2')).getByRole('button', { name: 'Open' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Back to All résumés' }));
+    expect(await screen.findByRole('radio', { name: 'List', checked: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sort résumés' }).textContent).toContain('A–Z');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(cardFor('Resume 2')).toBeTruthy();
+  });
+
+  it('offers retry on a failed library load and hides creation when every slot is used', async () => {
+    mockListResumesResult
+      .mockResolvedValueOnce({ ok: false, error: 'Offline' })
+      .mockResolvedValue({ ok: true, data: SUMMARIES(4) });
+    renderResumes();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.queryByRole('button', { name: 'New résumé' })).toBeNull();
+    fireEvent.click(retry);
+    expect(await screen.findByRole('article', { name: 'Resume 4' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New résumé' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Role starters' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Compare' })).toBeTruthy();
+  });
+
+  it('uses the LLM engineering sample for preview and creation', async () => {
+    mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
+    mockCreateResumeFromMapping.mockResolvedValue({
+      ok: true,
+      resume: sampleResume('resume-llm', 'LLM Engineer'),
+    });
+    renderResumes();
+    fireEvent.click(await screen.findByRole('button', { name: 'Preview LLM Engineer' }));
+    const dialog = screen.getByRole('dialog', { name: 'LLM Engineer' });
+    expect(dialog.textContent).toContain('Tool calling');
+    expect(dialog.textContent).not.toMatch(/Machine Learning|PyTorch|\bML\b/i);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Use starter' }));
+    expect(await screen.findByText('Editing LLM Engineer')).toBeTruthy();
+    expect(mockCreateResumeFromMapping).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: 'LLM Engineer',
+        mapping: expect.objectContaining({
+          experience: [expect.objectContaining({ role: 'LLM Engineer' })],
+        }),
+      }),
     );
   });
 
@@ -485,7 +570,7 @@ describe('ResumesPage', () => {
       },
     });
     renderResumes();
-    await screen.findByText('Build your first tailored résumé');
+    await screen.findByRole('heading', { name: 'Drop your résumé here' });
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
       target: {
@@ -696,7 +781,7 @@ describe('ResumesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('Resume 1 deleted.')).toBeTruthy();
-    expect(await screen.findByText('Build your first tailored résumé')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Drop your résumé here' })).toBeTruthy();
   });
 
   describe('guest drafts', () => {
@@ -733,7 +818,7 @@ describe('ResumesPage', () => {
       expect(mockDeleteGuestResume).toHaveBeenCalledWith('local-resume-1');
       expect(mockDeleteGuestResumeFile).toHaveBeenCalledWith('local-resume-1');
       expect(screen.queryByRole('dialog', { name: 'Delete résumé?' })).toBeNull();
-      expect(await screen.findByText('Build your first tailored résumé')).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Drop your résumé here' })).toBeTruthy();
     });
 
     it('removes guest resume metadata before its stored file', async () => {
@@ -771,13 +856,23 @@ describe('ResumesPage', () => {
       expect(screen.getByRole('dialog', { name: 'Delete résumé?' })).toBeTruthy();
     });
 
+    it('picks up a guest import completed after the initial library read', async () => {
+      mockListGuestResumeSummaries.mockReturnValueOnce([]).mockReturnValue([local]);
+      renderResumes('/resumes?view=editor&resume=local-resume-1');
+      await screen.findByText('Editing Local Resume');
+      expect(await screen.findByRole('button', { name: 'Your résumés (1)' })).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Back to All résumés' }));
+      expect(await screen.findByRole('article', { name: 'Local Resume' })).toBeTruthy();
+      expect(screen.getByText('1 of 4 used')).toBeTruthy();
+    });
+
     it('keeps anonymous guests on device drafts', async () => {
       mockAuthState.configured = true;
       mockListGuestResumeSummaries.mockReturnValue([]);
 
       renderResumes();
       await waitFor(() => expect(mockListGuestResumeSummaries).toHaveBeenCalled());
-      expect(await screen.findByText('Build your first tailored résumé')).toBeTruthy();
+      expect(await screen.findByRole('heading', { name: 'Drop your résumé here' })).toBeTruthy();
       expect(screen.getByText('Saved on this device')).toBeTruthy();
     });
 
@@ -987,7 +1082,7 @@ describe('ResumesPage', () => {
     });
     mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
     renderResumes();
-    await screen.findByText('Build your first tailored résumé');
+    await screen.findByRole('heading', { name: 'Drop your résumé here' });
 
     fireEvent.click(screen.getByRole('button', { name: 'New résumé' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Start blank/ }));
@@ -1002,7 +1097,7 @@ describe('ResumesPage', () => {
   it('opens the paste panel from the New résumé menu', async () => {
     mockListResumesResult.mockResolvedValue({ ok: true, data: [] });
     renderResumes();
-    await screen.findByText('Build your first tailored résumé');
+    await screen.findByRole('heading', { name: 'Drop your résumé here' });
 
     fireEvent.click(screen.getByRole('button', { name: 'New résumé' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Paste profile text/ }));

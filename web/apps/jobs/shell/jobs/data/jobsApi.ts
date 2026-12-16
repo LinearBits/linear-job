@@ -57,45 +57,7 @@ function demoJobsEnabled(): boolean {
   return import.meta.env.DEV && import.meta.env.VITE_JOBS_DEMO_DATA === '1';
 }
 
-function hasJobCatalogFilter(filter: JobSearchQuery): boolean {
-  return Boolean(
-    filter.q ||
-    filter.roles?.length ||
-    filter.country ||
-    filter.company ||
-    filter.remote ||
-    filter.source ||
-    filter.location ||
-    filter.department ||
-    filter.workMode ||
-    filter.employmentType ||
-    filter.employmentTypes?.length ||
-    filter.contractTypes?.length ||
-    filter.payUnit ||
-    filter.seniority ||
-    filter.salaryMin !== undefined ||
-    filter.salaryMax !== undefined ||
-    filter.salaryCurrency ||
-    filter.sponsorship ||
-    filter.benefits?.length ||
-    filter.industry ||
-    filter.companySize ||
-    filter.applicationChannel ||
-    filter.postedWithinDays ||
-    filter.postedWithinHours ||
-    filter.excludedCompanies?.length ||
-    filter.excludedSkills?.length ||
-    filter.changedWithinDays ||
-    filter.ghostRisk ||
-    filter.resumeId ||
-    filter.matchFloor !== undefined ||
-    (filter.status && filter.status !== 'active') ||
-    (filter.sort && filter.sort !== 'fresh') ||
-    filter.skills?.length ||
-    (filter.lat !== undefined && filter.lng !== undefined && filter.radiusKm !== undefined) ||
-    filter.includeRemote === false,
-  );
-}
+const JOB_STATS_PATH = '/api/jobs/stats';
 
 export async function listJobs(
   filter: JobSearchQuery = {},
@@ -103,24 +65,28 @@ export async function listJobs(
 ): Promise<JobsPage> {
   // Credentialed even for plain browsing: the catalog answers only the module's
   // audience, and a cloud résumé scope needs the session cookie besides.
+  const requestOptions = opts.signal ? { signal: opts.signal } : {};
   const outcome = await platformFetchResult<JobsPage>(
     `/api/jobs/jobs${buildJobSearchQuery(filter)}`,
-    {
-      ...(opts.signal ? { signal: opts.signal } : {}),
-    },
+    requestOptions,
   );
-  if (opts.signal?.aborted) {
-    throw new DOMException('The operation was aborted.', 'AbortError');
-  }
+  opts.signal?.throwIfAborted();
+
   const demoEnabled = demoJobsEnabled();
   if (!outcome.ok && !demoEnabled) {
     throw new ApiRequestError(outcome.error, outcome.status);
   }
   const result = outcome.ok ? outcome.data : null;
-  if (result && (result.total > 0 || !demoEnabled || hasJobCatalogFilter(filter))) {
-    return result;
+  if (demoEnabled) {
+    if (!result) return localJobsPage(filter);
+    if (result.total === 0) {
+      // Check the whole board before substituting sample results for an empty search.
+      const stats = await platformFetch<JobStats>(JOB_STATS_PATH, requestOptions);
+      opts.signal?.throwIfAborted();
+      if (stats?.activeTotal === 0) return localJobsPage(filter);
+    }
   }
-  if (demoEnabled) return localJobsPage(filter);
+  if (result) return result;
   return {
     jobs: [],
     total: 0,
@@ -170,7 +136,7 @@ export async function fetchJob(id: string): Promise<FetchJobResult> {
 }
 
 export async function getJobStats(): Promise<JobStats | null> {
-  const result = await platformFetch<JobStats>('/api/jobs/stats');
+  const result = await platformFetch<JobStats>(JOB_STATS_PATH);
   if (!demoJobsEnabled() || (result && result.activeTotal > 0)) return result;
   return LOCAL_JOB_STATS;
 }

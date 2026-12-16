@@ -66,6 +66,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
       >
         <Command className="jobs-nav-icon" aria-hidden />
+        <span aria-hidden>Jump</span>
         <kbd className="jobs-kbd" aria-hidden>
           {JOBS_PALETTE_KEY_LABEL}
         </kbd>

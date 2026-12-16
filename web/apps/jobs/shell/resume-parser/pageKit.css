@@ -8,29 +8,16 @@
   --erp-gap: 0.55rem;
   --erp-section-gap: 0.75rem;
   --erp-panel-pad: 0.75rem;
-  --erp-section-radius: 1.25rem;
-  --erp-card-radius: 0.75rem;
-  --erp-tile-radius: 0.5rem;
-  --eh-c: 0.17;
-  --eh-h: 305;
-  --eh: oklch(0.58 var(--eh-c) var(--eh-h));
-  --eh-2: oklch(0.68 calc(var(--eh-c) * 0.95) calc(var(--eh-h) + 38));
-  --eh-ink: oklch(0.46 calc(var(--eh-c) * 0.9) var(--eh-h));
-  --eh-soft: color-mix(in oklab, var(--eh) 9%, var(--surface));
-  --eh-soft-2: color-mix(in oklab, var(--eh) 18%, var(--surface));
-  --eh-line: color-mix(in oklab, var(--eh) 30%, var(--border));
-  --eh-contrast: oklch(0.99 0.01 var(--eh-h));
-  --eh-grad: linear-gradient(135deg, var(--eh), var(--eh-2));
+  --erp-section-radius: var(--jobs-radius-section);
+  --erp-card-radius: var(--jobs-radius-card);
+  --erp-tile-radius: var(--jobs-radius-control);
+  --eh: var(--accent);
+  --eh-ink: var(--accent-text);
+  --eh-soft: var(--surface);
+  --eh-soft-2: var(--jh-soft-2);
+  --eh-line: var(--jh-line);
+  --eh-contrast: var(--accent-contrast);
   container: erp-page / inline-size;
-}
-:root.dark .jobs-resume-parser {
-  --eh: oklch(0.74 var(--eh-c) var(--eh-h));
-  --eh-2: oklch(0.8 calc(var(--eh-c) * 0.85) calc(var(--eh-h) + 38));
-  --eh-ink: oklch(0.85 calc(var(--eh-c) * 0.7) var(--eh-h));
-  --eh-soft: color-mix(in oklab, var(--eh) 12%, var(--surface));
-  --eh-soft-2: color-mix(in oklab, var(--eh) 22%, var(--surface));
-  --eh-line: color-mix(in oklab, var(--eh) 36%, var(--border));
-  --eh-contrast: oklch(0.2 0.04 var(--eh-h));
 }
 :where(.jobs-resume-parser .erp-stack) {
   display: flex;
@@ -87,25 +74,12 @@
   color: var(--eh-ink);
 }
 :where(.jobs-resume-parser .erp-chip--solid) {
-  background: var(--eh-grad);
+  background: var(--eh);
   color: var(--eh-contrast);
 }
-:where(.jobs-resume-parser .erp-hero) {
-  background:
-    radial-gradient(
-      90% 140% at 100% 0%,
-      color-mix(in oklab, var(--eh-2) 22%, transparent),
-      transparent 60%
-    ),
-    radial-gradient(
-      80% 120% at 0% 100%,
-      color-mix(in oklab, var(--eh) 20%, transparent),
-      transparent 55%
-    ),
-    var(--surface);
-}
 :where(.jobs-resume-parser .erp-hero__title) {
-  color: var(--eh-ink);
+  color: var(--text);
+  letter-spacing: -0.025em;
 }
 :where(.jobs-resume-parser .erp-check) {
   width: 0.875rem;

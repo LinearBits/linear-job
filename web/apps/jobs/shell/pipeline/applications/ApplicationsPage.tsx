@@ -1255,6 +1255,7 @@ function ApplicationsPageContent() {
       {!signedIn ? (
         <Notice
           compact
+          className="rounded-lg shadow-none"
           badge="On this device"
           badgeTone="default"
           title="Your tracker is saved in this browser."

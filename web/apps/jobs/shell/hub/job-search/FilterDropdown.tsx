@@ -126,6 +126,8 @@ export function FilterDropdown({
   width = 288,
   onClear,
   ariaLabel,
+  ariaCurrent,
+  triggerDetail,
   panelAriaLabel,
   keepMounted = false,
   variant = 'pill',
@@ -145,6 +147,10 @@ export function FilterDropdown({
   /** Shows a clear button joined to the pill while it is active. */
   onClear?: () => void;
   ariaLabel?: string;
+  /** Navigation disclosures can represent the current group of pages. */
+  ariaCurrent?: 'true' | undefined;
+  /** Optional context between the label and chevron, such as a page or count. */
+  triggerDetail?: ReactNode;
   /** Retains a small panel so the closing transition can finish. */
   keepMounted?: boolean;
   /** `quiet` drops the border for toolbar-end controls (sort, view). */
@@ -178,9 +184,15 @@ export function FilterDropdown({
   const reposition = useCallback(() => {
     const trigger = triggerRef.current;
     if (!trigger) return;
+    // A responsive toolbar can move the trigger into a drawer while the
+    // portaled panel is open. Don't leave it floating at the viewport origin.
+    if (trigger.checkVisibility?.() === false) {
+      dismiss();
+      return;
+    }
     const next = withinHost(placePanel(trigger, width, align), portalHost(trigger));
     setPosition((prev) => (samePosition(prev, next) ? prev : next));
-  }, [align, width]);
+  }, [align, width, dismiss]);
 
   // Every render while open: a pick can re-wrap the pill row and move the pill.
   useLayoutEffect(() => {
@@ -208,10 +220,13 @@ export function FilterDropdown({
     };
     window.addEventListener('scroll', onMove, true);
     window.addEventListener('resize', onMove);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(onMove);
+    if (triggerRef.current) observer?.observe(triggerRef.current);
     document.addEventListener('pointerdown', onPointerDown, true);
     document.addEventListener('keydown', onKey, true);
     return () => {
       cancelAnimationFrame(frame);
+      observer?.disconnect();
       window.removeEventListener('scroll', onMove, true);
       window.removeEventListener('resize', onMove);
       document.removeEventListener('pointerdown', onPointerDown, true);
@@ -283,6 +298,7 @@ export function FilterDropdown({
       <button
         ref={triggerRef}
         type="button"
+        aria-current={ariaCurrent}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open || keepMounted ? panelId : undefined}
@@ -307,6 +323,7 @@ export function FilterDropdown({
       >
         {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden /> : null}
         <span className="min-w-0 truncate">{shown}</span>
+        {triggerDetail}
         <ChevronDown
           className={cn('h-3.5 w-3.5 shrink-0 opacity-70 transition', open && 'rotate-180')}
           aria-hidden

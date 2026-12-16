@@ -1,7 +1,13 @@
 import type { ResumeBullet, ResumeMapping, ResumeSkill } from '../data/resumesApi';
 
+import backendArt from './art/backend.webp';
+import staffArt from './art/staff.webp';
+import llmArt from './art/llm.webp';
+import productArt from './art/product-fullstack.webp';
+
 export interface RoleBlueprint {
-  id: string;
+  art: string;
+  id: 'backend' | 'staff' | 'llm' | 'product-fullstack';
   label: string;
   title: string;
   blurb: string;
@@ -23,9 +29,10 @@ const bl = (text: string): ResumeBullet => ({
 export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
   {
     id: 'backend',
+    art: backendArt,
     label: 'Backend / Systems',
     title: 'Senior Backend Engineer',
-    blurb: 'Distributed APIs, storage engines, reliability & latency metrics',
+    blurb: 'APIs, databases and reliability',
     mapping: {
       templateId: 'faang',
       contact: {
@@ -76,9 +83,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
   },
   {
     id: 'staff',
+    art: staffArt,
     label: 'Staff / Principal',
     title: 'Staff Software Engineer',
-    blurb: 'Cross-team architecture, RFCs, org leverage & business outcomes',
+    blurb: 'Architecture and technical leadership',
     mapping: {
       templateId: 'executive',
       contact: {
@@ -127,40 +135,42 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
     },
   },
   {
-    id: 'ai-ml',
-    label: 'AI / ML Engineer',
-    title: 'AI & ML Systems Engineer',
-    blurb: 'LLM pipelines, RAG evaluation, inference latency & model serving',
+    id: 'llm',
+    art: llmArt,
+    label: 'LLM Engineer',
+    title: 'LLM Engineer',
+    blurb: 'Retrieval, prompts and evaluation',
     mapping: {
       templateId: 'modern',
       contact: {
         name: 'Your Name',
-        headline: 'AI & Machine Learning Systems Engineer',
+        headline: 'LLM Application Engineer',
         email: 'you@example.com',
         phone: '',
         location: 'City, State',
         links: ['github.com/yourhandle'],
       },
       summary:
-        'ML systems engineer shipping production retrieval, evaluation harnesses, and low-latency model inference pipelines.',
+        'I build LLM applications that retrieve source documents, cite evidence and measure answer quality.',
       skills: [
         sk('Python', 'Languages'),
-        sk('PyTorch', 'ML & AI'),
-        sk('pgvector', 'Data'),
-        sk('LLM Evaluation', 'ML & AI'),
+        sk('TypeScript', 'Languages'),
+        sk('Retrieval-augmented generation', 'LLM applications'),
+        sk('Tool calling', 'LLM applications'),
+        sk('Prompt evaluation', 'Testing'),
       ],
       experience: [
         {
           company: 'Vector Labs',
-          role: 'Machine Learning Engineer',
+          role: 'LLM Engineer',
           start: 'Jun 2022',
           end: 'Present',
           bullets: [
             bl(
-              'Built hybrid semantic + lexical retrieval pipeline over [2.5M documents], boosting answer precision by [24%].',
+              'Built a support assistant that cited source documents and raised answer accuracy from [72%] to [89%] on [500] test questions.',
             ),
             bl(
-              'Reduced token cost by [52%] via semantic caching and structured prompt compression without accuracy regression.',
+              'Cut tokens per request by [35%] by removing duplicate passages and caching shared prompts.',
             ),
           ],
         },
@@ -180,9 +190,10 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
   },
   {
     id: 'product-fullstack',
+    art: productArt,
     label: 'Full-Stack / Product',
     title: 'Senior Full-Stack Engineer',
-    blurb: 'End-to-end React/TypeScript UX, API design & product conversion',
+    blurb: 'Frontend, APIs and product growth',
     mapping: {
       templateId: 'product',
       contact: {
@@ -228,3 +239,12 @@ export const ROLE_BLUEPRINTS: readonly RoleBlueprint[] = [
     },
   },
 ];
+
+/** Match a starter's design. Other documents keep a stable cover as the library is sorted. */
+export function resumeCover(id: string, templateId?: string): string {
+  const starter = ROLE_BLUEPRINTS.find((role) => role.mapping.templateId === templateId);
+  if (starter) return starter.art;
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return ROLE_BLUEPRINTS[hash % ROLE_BLUEPRINTS.length]!.art;
+}

@@ -66,6 +66,7 @@ import { useResumeHistory } from './history/useResumeHistory';
 import { ResumeMatchesButton } from './intel/ResumeMatchesButton';
 import { parseStatusLabel, parseStatusTone } from './library/resumeSummary';
 import { ResumeUpdateDialog } from './library/ResumeUpdateDialog';
+import { useResumeMatches } from './matches/useResumeMatches';
 import { ResumeMatchesPanel } from './matches/ResumeMatchesPanel';
 import { MeaningPanel } from './meaning/MeaningPanel';
 import { parseNotices, unresolvedNoticeCount } from './parseDiagnostics';
@@ -110,7 +111,7 @@ import {
   useParseProposalReview,
 } from './proposal/ParseProposalReview';
 import { ORIGINAL_TEMPLATE_ID, restoreOriginalLook, withTemplate } from './source/originalTemplate';
-import { VariantSwitcher } from './studio/StudioSignals';
+import { StudioStrength, VariantSwitcher } from './studio/StudioSignals';
 import {
   StageLensControls,
   StageZoomControls,
@@ -256,13 +257,11 @@ export function ResumeEditor({
   readOnly?: boolean;
   /** The viewer owns this résumé, so read-only means their plan, not someone else's file. */
   owned?: boolean;
-  /** The dock panel to open on (Practice → Prepare, `?panel=matches` → Matches, Tailor → Tailor). */
   initialTab?: ResumeEditorTab;
   /** Opens a dock panel after mount (the switcher's Practice on the open résumé). */
   panelRequest?: ResumePanelRequest | null;
   /** The résumé switcher (library popover), shown beside the title. */
   switcher?: ReactNode;
-  /** Offer job matches (the command-row pill and the Matches panel). */
   showMatches?: boolean;
   /** Only given when the résumé was opened from somewhere to return to. */
   onBack?: () => void;
@@ -322,8 +321,7 @@ export function ResumeEditor({
     if (hasFile && pageView === 'file') setPageView('edit');
   }, [hasFile, pageView, setPageView]);
 
-  // Every panel on offer; the strip shows the tools (StudioDock's order), and
-  // Insights, Matches and File open as views of Improve, Tailor and the ⋯ menu.
+  // Insights, Matches and File open through Improve, Tailor and the ⋯ menu.
   const dockTabs = useMemo<readonly ResumeEditorTab[]>(() => {
     const available = new Set<ResumeEditorTab>(
       readOnly
@@ -409,9 +407,9 @@ export function ResumeEditor({
     design?: ResumeDesignRecommendation | undefined;
   } | null>(null);
   const [connectAiOpen, setConnectAiOpen] = useState(false);
-
   const showConnectAi = useCallback(() => setConnectAiOpen(true), []);
-
+  const matchingId = showMatches && !readOnly && !state.isGuest ? resume.id : null;
+  const matches = useResumeMatches(matchingId, resume.updatedAt, isDirty);
   const applyVersion = useCallback(
     (next: { title: string; mapping: ResumeMapping; isPublic?: boolean | undefined }) => {
       setTitle(next.title);
@@ -431,8 +429,7 @@ export function ResumeEditor({
     onError: (message) => toast(message, 'bad'),
   });
 
-  // AI reads the saved résumé on the server: save pending edits first, or
-  // they would be missing from the result and lost when it is applied.
+  // AI reads the saved résumé, so flush pending edits first.
   const flushBeforeAi = useCallback(async () => {
     if (!isDirty) return true;
     if (state.busy) {
@@ -1314,9 +1311,12 @@ export function ResumeEditor({
       case 'matches':
         return (
           <ResumeMatchesPanel
+            matches={matches}
+            onConnectAi={showConnectAi}
+            onSave={flushBeforeAi}
             resumeId={resume.id}
             title={title || resume.title}
-            isAnonymous={state.isGuest}
+            isAnonymous={state.isGuest || isLocalId(resume.id)}
             canWrite={!readOnly}
             onOpenTailored={() => openDock('tailor')}
           />
@@ -1378,6 +1378,9 @@ export function ResumeEditor({
           <>
             {viewSwitch}
             {statusPill}
+            {!readOnly && (
+              <StudioStrength mapping={shownMapping} onOpen={() => openDock('review')} />
+            )}
             <VariantSwitcher
               variants={tailor.variants}
               draft={tailor.draft}
@@ -1386,7 +1389,8 @@ export function ResumeEditor({
             />
             {showMatches && !readOnly ? (
               <ResumeMatchesButton
-                resumeId={resume.id}
+                guest={state.isGuest || isLocalId(resume.id)}
+                matches={matches}
                 mapping={mapping}
                 onShowAll={() => openDock('matches')}
               />
@@ -1433,7 +1437,6 @@ export function ResumeEditor({
           ...(readOnly || state.isGuest || isLocalId(resume.id)
             ? []
             : [
-                // Both read the saved résumé, so pending edits are saved first.
                 {
                   id: 'share-link',
                   icon: Link2,

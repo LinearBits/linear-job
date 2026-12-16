@@ -366,7 +366,7 @@ function buildLocalDescription(job: JobSummary): string {
     '- Competitive salary and meaningful equity',
     '- Top-tier health coverage and flexible time off',
     '',
-    'This is an illustrative preview posting shown while the Jobs backend is offline.',
+    'This is an illustrative preview posting for local testing.',
   ].join('\n');
 }
 

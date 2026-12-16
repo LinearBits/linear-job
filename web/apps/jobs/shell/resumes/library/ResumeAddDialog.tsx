@@ -1,5 +1,5 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { FilePlus2, Layers, Loader2 } from 'lucide-react';
 import type { Resume } from '../data/resumesApi';
 import { PasteProfileImport } from '../PasteProfileImport';
@@ -36,11 +36,12 @@ export function ResumeAddDialog({
   atLimit: boolean;
 }) {
   const titleId = useId();
+  const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <ResumeDialog
       open={mode !== null}
-      onClose={onClose}
+      onClose={uploading ? () => {} : onClose}
       labelledBy={titleId}
       className="resume-add-dialog max-w-xl"
     >
@@ -49,14 +50,15 @@ export function ResumeAddDialog({
         title="Add a résumé"
         icon={FilePlus2}
         hue="indigo"
-        onClose={onClose}
+        {...(!uploading && { onClose })}
       />
       <div className="resume-add-dialog__body">
         {mode === 'paste' ? (
           <PasteProfileImport
             onImported={onAdded}
             onOpenSettings={onOpenSettings}
-            onClose={() => onModeChange('upload')}
+            onClose={onClose}
+            onBusyChange={setUploading}
             ensureSignedIn={ensureSignedIn}
             useLocal={useLocal}
           />
@@ -69,7 +71,8 @@ export function ResumeAddDialog({
               onPasteText={() => onModeChange('paste')}
               ensureSignedIn={ensureSignedIn}
               useLocal={useLocal}
-              disabled={false}
+              disabled={creatingBlank || uploading}
+              onBusyChange={setUploading}
               atLimit={atLimit}
             />
             {onStartBlank && !atLimit ? (
@@ -80,11 +83,11 @@ export function ResumeAddDialog({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink2">
                     <Layers className="size-3.5 text-ink3" aria-hidden />
-                    Or start from a template
+                    Role starters
                   </span>
                   <button
                     type="button"
-                    disabled={creatingBlank}
+                    disabled={creatingBlank || uploading}
                     onClick={() => onStartBlank()}
                     className="jobs-btn-soft"
                   >
@@ -101,12 +104,12 @@ export function ResumeAddDialog({
                     <button
                       key={bp.id}
                       type="button"
-                      disabled={creatingBlank}
+                      disabled={creatingBlank || uploading}
                       onClick={() => onStartBlank(bp)}
-                      className="resume-hub__blueprint-tile text-left"
+                      className="resume-add-dialog__starter"
                     >
-                      <strong className="text-[length:var(--fs-xs)] text-ink">{bp.label}</strong>
-                      <span className="text-[length:var(--fs-2xs)] text-ink3">{bp.blurb}</span>
+                      <img src={bp.art} alt="" />
+                      <strong>{bp.label}</strong>
                     </button>
                   ))}
                 </div>

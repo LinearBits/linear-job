@@ -82,6 +82,26 @@ through members by their last attempt so persistent failures cannot hold up newe
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates` (`/jobs/apply` → AI Apply; `/jobs/apply/settings[?…][#…]` → `/jobs/apply/ai?view=setup`) | Every page opens with one `JobsCommandRow` (`design/components/JobsCommandRow.tsx` + `styles/jobs-command.css`: a flat compact row with bordered metrics, segmented views, popovers). Résumé Studio is one page for editing and tailoring (`shell/resumes/ResumeEditor.tsx` + `studio/`): the résumé page fills the centre and is edited in place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`), with one command bar above it (back, name switcher, versions, a **Your file | Editable** switch, a status chip that opens Connect AI key / Coach / Re-parse / how the file was read, the matches pill, Export, ⋯, Save); a slim block-tools bar floats in only while a block is selected; the outline rail sits left (completeness, coach notes, hide a section); the tool dock right has six tools (Edit · Improve · Tailor · Prepare · Design · History, `⌥1–6`; Improve holds Insights and Tailor holds Matches as panel views; Edit opens by itself only ≥1680px); and a status bar holds words, pages, Shrink to fit, the everyday lenses (Page breaks, 6-second scan, ATS text) with the rest under **Lenses ▾** (Meaning, Keywords, X-Ray, Repeats, Spotlight, Guides; target-job keywords and the recruiter scan paint via the CSS Highlight API), zoom (− % + fit), and save state, with Explain / Spelling / Autosave / AI route / index details in a settings popover. Switching résumés lives in the name switcher (no tab row). Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and tagline, each role's and school's location, a project's role and link, skills one per item with their category, and the headings the résumé itself prints (moved into `presentation.sectionTitles` by `adoptParsedSectionTitlesOver`, keeping the user's own renames), so templates and exports print the same words; the headline gets its own read-only `contact.headline` vector chunk. Explain: hovering a skill or job title anywhere on the page — including inside bullet and summary text, found from the text under the pointer (`intel/textEntityAtPoint.ts`) without marking the editable text up — opens its encyclopedia card (tech-skills KB + skill/title intel). Prepare's "Questions on your skills" (`prepare/SkillInterviewPrep.tsx`, shown while `tech` is on) matches the résumé's skills, bullets and projects to the encyclopedia (`POST /api/resumes/{id}/skill-prep`, owner-only, optional AI rewrite of the résumé question; guests' local drafts use `POST /api/tech-skills/skill-prep`) and gives each skill four questions — how it works, a production pitfall, a trade-off, and one on the candidate's own bullet — with points to hit, a model answer and follow-ups; a practice box grades a written answer against those points and STAR (`POST /api/tech-skills/skill-prep/evaluate`). AI mock interviews use the same plan as skill briefs (`jobs/mock_interviews.go`). AI that is not set up opens an in-place connect dialog (`ai/ConnectAIProviderDialog.tsx`: pick a provider, paste a key, test-and-connect via `PUT /api/profiles/me/integrations/ai/{provider}`). Tailoring never leaves the page: the target job (role, company, posting — pasted or picked from the pipeline, stored per résumé on the device) drives deterministic keyword coverage, the checklist and the lens; rules or AI tailoring (`POST /api/resumes/{id}/customize` mode `ai` + `jobDescription`, vector RAG) previews as a draft in the centre to apply, keep as a variant or discard. `?panel=tailor` opens Tailor; `?tab=matches` opens Matches. Also `⌘/` palette, find & replace, snapshots, Markdown / JSON Resume export — `shell/resumes/{studio,library,matches,workspace,coach,history}`. AI Apply (`auto_apply`, Pro-only) streamlines into three views **Apply · Activity · Setup** (`?view=`; `?view=queue` and `?view=deck` open Apply, with `deck` expanding **Discover Matches**): **Apply** is a master–detail queue: a one-line live strip (`AIApplyLiveCockpit`: what is applying, step n/5, Show tab, Pause/Resume, the log behind ▾), compact run rows (`AIApplyRunRow`) grouped under Needs you · In progress · Queued with one inline action and a ⋯ menu (Retry, Cancel, View proof, Employer site), the run inspector on the right (the only full stepper; answer & retry, save to Answer Library, I finished it, proof, steps), and one **Add to queue** card switching between saved jobs and the collapsible **Discover Matches** swipe deck (`overview/ReviewDeck.tsx`, `useSwipeCard`, review autopilot pill, declined sheet); mode, the Chrome companion, the apply email and capacity live in the page row's engine popover (`AIApplyEngineBar`); explicit apply actions (queuing saved jobs, autopick, Match Deck approve swipe, retrying runs, MCP `approve`) auto-enable AI Apply when paused and auto-wake the connected extension runner, while Free/downgraded users still retain read-only proof inspection, open-run cancellation, email review resolution, and saved site-account management alongside manual Apply Kit tools (`Profile & answers`, `Cover letters`, `Templates`, manual `Kits`, `Search Roles`, manual Jobs Inbox, and Tracker); **Activity** is history: `AIApplyEmailReviews`, search/status/source/sort filters with refresh and CSV exports under ⋯, and one newest-first list of the same rows (finished runs show the tracker outcome); **Setup** is one settings column (`AIApplySettingsUI`): Automation, Extension (`#extension`), Applies as, Site accounts, AI connections, Match preferences (`#apply-preferences`), Skip rules (learned declines + muted roles) and Board reliability. Writing Kit: Profile & answers (favorite answers, one-click copy), Cover letters, Templates |
 | Hiring | `/jobs/employer/*` | Compact Employer workspace: interactive 5-cell hiring KPI strip, clickable stage balance bars, role status pill strip, `j`/`k` + `Enter` candidate keyboard triage, Candidate comparison, Interview Room links, `?applicant=<id>` deep links, and an ERP workspace link in Settings (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)). Adding a teammate, by email or by account, always sends an invitation: the invitee accepts or declines it in Hiring Studio (`GET /api/employer/invitations`, `POST /api/employer/invitations/{id}/accept` or `/decline`, refused while impersonating), and only an address its account has confirmed can answer it. One account creates at most 10 companies; operators are exempt |
 
+Résumé Studio opens on the library at `/jobs/resumes` (`shell/resumes/library/ResumeHub.tsx`).
+The card and list views share a filter, sort order and default résumé. The page keeps those choices
+when returning from the editor. Upload and paste use the same import checks in the library and
+editor. The four illustrated role starters preview the actual template and sample data before
+taking a source slot. The cover art stays in the library and public directory, outside the résumé
+and its exports. At capacity the library hides creation actions and keeps comparison, tailoring
+and management available. The editor’s desktop strength score opens Improve, and the phone tool
+strip keeps labels visible below the document.
+
+The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Studio’s Matches
+panel ranks jobs on demand through `POST /api/jobs/resumes/{id}/matches`. Opening the library or
+editor makes no ranking request. Guests can browse by skill. A signed-in owner saves any edits
+first and connects a résumé AI provider if needed. The server filters recent active openings by
+declared skills, prioritizes title overlap, then sends up to 12 visible roles in one request to
+the configured résumé LLM. Only the selected résumé evidence and short job excerpts go into the
+prompt. The server validates one score and explanation per opening, checks skill labels against
+the supplied text and reattaches the catalog records by position. It caches validated decisions
+for ten minutes per owner, résumé, provider, model and input. Job Search, Home and AI Apply
+keep their separate catalog scoring. Studio never substitutes those scores after a provider error.
+
 The Pipeline table paginates at 25, 50, or 100 rows, with first/previous/next/last controls,
 a page jump, a range announcement, and page/size in the URL. Selecting all selects only the current
 page. The table scrolls within a bounded area with sticky headings; Board columns scroll independently
@@ -161,10 +181,12 @@ signed-in account, never adopted silently.
 Jobs inherits Learn's selected palette, including colour-blind mode. Use `--accent` with
 `--accent-contrast` on solid actions, `--accent-text` on neutral surfaces, and `--ring` for focus.
 The same convention applies to status colours such as `--bad`, `--bad-contrast`, and `--bad-text`.
-`web/apps/jobs/styles/jobs-design.css` keeps the brand gradient and maps each section's `data-hue`
-to a green, aqua or sky tint. It derives the background, border and ink for those tints from
-`--jh-soft`, `--jh-line` and `--jh-ink`. Mix colours `in oklab` — Learn's neutrals carry hue 0, so an `oklch` mix drifts
-pink. Company initials tiles (`Monogram` in `hubUi.tsx`) take a stable green/aqua/sky tint per name.
+`web/apps/jobs/styles/jobs-design.css` uses one host accent across workspaces. The section
+and portal roots derive quiet fills, lines and ink from `--jh-soft`, `--jh-line` and `--jh-ink`.
+Keep the brand gradient for artwork and AI affordances. Mix colours in `oklab` to avoid hue shifts.
+Visitor Home centers search on a fading grid. Search list mode uses a shared frame and measured
+row dividers, with corner rounding based on logical position even as rows unmount.
+Company initials tiles (`Monogram` in `hubUi.tsx`) take a stable green/aqua/sky tint per name.
 Cards use neutral surfaces and shared hairlines. Primary actions use the theme accent and
 contrast pair. Home shows live tracker counts in linked metric cards. The job list opens a
 side-by-side review at desktop width (1280px) and retains the full detail drawer for actions.
@@ -180,15 +202,25 @@ last), on the neutral `.jobs-dialog-backdrop` scrim (`styles/jobs-design.css`). 
 
 Navigation has one source: `web/apps/jobs/shell/nav/jobsNav.ts` lists the workspaces (Home,
 Discover, Pipeline, Apply Kit, Hiring), their pages with module flag, sign-in need, badge, children
-(the Writing Kit ▾) and sub-routes (Scheduler and Mock interviews under Interviews), plus the
-utility pages (Settings, Get started, help). The header (`shell/studio/JobsTopBar.tsx`: workspace
-switcher · the open workspace's pages · tools), the ≡ side menu (`JobsNavDrawer.tsx`), page titles,
+(the Writing Kit pages) and sub-routes (Scheduler and Mock interviews under Interviews), plus the
+utility pages (Settings, Get started, help). The header (`shell/studio/JobsTopBar.tsx`),
+the side menu (`JobsNavDrawer.tsx`), page titles,
 page hues, pin icons and the Jump palette all derive from it through `resolveJobsRoute`,
 `jobsPageTitle`, `JOBS_DESTINATIONS` and the hooks in `shell/nav/useJobsNav.ts`; header and drawer
-links share `shell/nav/JobsNavLink.tsx`. Add or rename a page there, never in a consumer. Beside
-Learn's unified rail (a signed-in member on a wide screen) the header drops the switcher and drawer
-since the rail lists the workspaces. In narrow headers the current page opens the Jobs drawer.
-On small phones the ellipsis opens the member's tools, including credits and notifications.
+links share `shell/nav/JobsNavLink.tsx`. Add or rename pages in the navigation map.
+
+`shell/studio/JobsWorkspaceNav.tsx` keeps Home, Find jobs, Companies and Hiring as direct links.
+Discover, Pipeline and Apply share a menu component and show the current page when space allows.
+`workspaceSections` orders destinations for both the menus and the drawer, including the interview
+tools under Pipeline and the Writing Kit under Apply. Pipeline shows unread messages and counts
+active applications inside the menu. Apply shows when the connected Job Companion is running or
+waiting for input. Choosing a page never submits an application.
+
+Left and right arrows move across the header and switch open menus. Down opens a menu at the
+current page or first link. Escape returns focus to the trigger. The menus stay mounted as Learn's
+rail expands. The remaining width after the tools determines when links and menus fold into the
+drawer or rail. On phones and small tablets the ellipsis opens the member's tools, including
+credits and notifications.
 
 Shared Jobs workspace chrome primitives live under `web/apps/jobs/design/components/JobsCommandRow.tsx`
 (page header row),
@@ -1017,8 +1049,7 @@ section bar. Job cards are plain list rows or compact cards with the company log
 Home tiles load independently so a slow résumé match does not hold the tracker, saved searches, or
 interviews. The attention row shows time-sensitive work; setup actions live in the cards below it.
 Search Insights summarizes the current result page; its catalog total is labeled as a
-global figure. Résumé library match counts state their 40% model-score threshold rather than
-presenting that threshold as a verified fit. A failed search request keeps the last loaded page
+global figure. A failed search request keeps the last loaded page
 visible with a retry notice. Market Pulse uses the server's canonical-employer grouping; the client
 does not combine different company IDs by display name because each card links to one search slug.
 

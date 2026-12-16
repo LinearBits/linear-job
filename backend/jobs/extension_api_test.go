@@ -238,6 +238,24 @@ func TestExtensionTokenCreationPersistsOnlyAHash(t *testing.T) {
 	}
 }
 
+func TestExtensionBootstrapIdentifiesAccountBeforeVaultSetup(t *testing.T) {
+	const token = "ljx_bootstrap-empty-vault"
+	store := &extensionTestStore{authTokenHash: extensionTokenHash(token)}
+	req := httptest.NewRequest(http.MethodGet, "/api/extension/v1/bootstrap", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res := httptest.NewRecorder()
+	extensionTestMux(store).ServeHTTP(res, req)
+	var body struct {
+		Profile ApplicantProfile `json:"profile"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if res.Code != http.StatusOK || body.Profile.ProfileID != proProfile().ID {
+		t.Fatalf("bootstrap must identify the authenticated account before vault setup (status %d)", res.Code)
+	}
+}
+
 func TestExtensionBootstrapUsesApplicationAlias(t *testing.T) {
 	t.Parallel()
 	const token = "ljx_bootstrap-token"

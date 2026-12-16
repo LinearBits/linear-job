@@ -312,8 +312,7 @@
   line-height: 1.4;
 }
 
-/* Job matches: the shared stat pill, muted while its popover is open. */
-.jobs-app .resume-matches-pill[aria-expanded='true'] {
+.jobs-app .resume-matches-pill[aria-pressed='true'] {
   background: var(--jobs-muted-fill);
   color: var(--text);
 }
@@ -1402,11 +1401,6 @@
 
 /* ── Phones ────────────────────────────────────────────────────────────── */
 
-/* The ⋯ menu's Export row is for phones, where the Export button folds away. */
-.jobs-app .resume-more__item--phone {
-  display: none;
-}
-
 @media (max-width: 639px) {
   /* One row on a phone too: name, view, status, ⋯ and an icon Save. */
   .jobs-app .resume-cmd {
@@ -1423,14 +1417,18 @@
     flex: 1 1 0;
   }
   .jobs-app .resume-cmd__sub,
-  .jobs-app .resume-cmd__export,
+  .jobs-app .resume-cmd__export > svg:last-child,
   .jobs-app .resume-cmd .resume-status-pill__label,
   .jobs-app .resume-cmd .rstudio-version__label,
-  .jobs-app .resume-cmd .resume-matches-pill {
+  .jobs-app .resume-cmd .resume-matches-pill .jobs-stat__label {
     display: none;
   }
-  .jobs-app .resume-more__item--phone {
-    display: flex;
+  .jobs-app .resume-cmd .resume-matches-pill,
+  .jobs-app .resume-cmd .resume-cmd__export {
+    width: 2rem;
+    height: 2rem;
+    justify-content: center;
+    padding: 0;
   }
   .jobs-app .resume-cmd__save-label {
     position: absolute;

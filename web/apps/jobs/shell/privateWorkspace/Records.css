@@ -1,0 +1,262 @@
+.jobs-app .records {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 12px;
+  color: var(--text);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .records-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  color: var(--text-2);
+}
+
+.jobs-app .records-search {
+  position: relative;
+  min-width: min(100%, 15rem);
+  flex: 1;
+}
+
+.jobs-app .records-search svg {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.jobs-app .records :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+  height: 2rem;
+  padding-inline: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--jobs-radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+
+.jobs-app .records-search input {
+  width: 100%;
+  padding-left: 32px;
+}
+
+.jobs-app .records :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--jh-glow);
+  outline-offset: 1px;
+}
+
+.jobs-app .records-shortcut {
+  padding: 3px 7px;
+  border-radius: var(--jobs-radius-control);
+  color: var(--text-2);
+  font-size: 12px;
+  background: var(--jobs-muted-fill);
+}
+
+.jobs-app .records :is([aria-pressed='true'], .records-shortcut:hover) {
+  color: var(--accent-text);
+  background: var(--jh-soft-2);
+  box-shadow: inset 0 0 0 1px var(--jh-line);
+}
+
+.jobs-app .records-list {
+  container-type: inline-size;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--jobs-radius-section);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .records-group,
+.jobs-app .records-row {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) 5rem auto;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+  padding: 12px;
+  text-align: left;
+}
+
+.jobs-app .records-group {
+  grid-template-columns: auto auto minmax(0, 1fr) min(12%, 90px) 3rem;
+  gap: 8px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.jobs-app .records-group meter {
+  width: 100%;
+  height: 10px;
+  accent-color: var(--accent-text);
+}
+.jobs-app .records-group span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .records-totals {
+  font-size: 13px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .records-group[aria-expanded='true'] svg:first-child {
+  transform: rotate(90deg);
+}
+
+.jobs-app .records-group svg,
+.jobs-app .records-group span:last-child {
+  color: var(--text-3);
+  font-size: 13px;
+}
+
+.jobs-app .records-group:hover,
+.jobs-app .records-group[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+}
+
+.jobs-app .records-list > * + *,
+.jobs-app .records-group ~ .records-row {
+  border-top: 1px solid var(--border);
+}
+
+.jobs-app .records[data-compact='true'] :is(.records-row, .records-group) {
+  padding-block: 5px;
+}
+
+.jobs-app .records-title {
+  max-width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .records-link,
+.jobs-app .records-worksheet :is(a, button:not(.jobs-btn-soft)) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-text);
+}
+
+.jobs-app .records :is(.records-link, .records-title):hover {
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.jobs-app .records-format,
+.jobs-app .records-size,
+.jobs-app .records-row p {
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.jobs-app .records-size {
+  text-align: right;
+}
+
+.jobs-app .records-size small {
+  display: block;
+  font-size: inherit;
+}
+
+.jobs-app .records-row strong {
+  color: var(--warn-text);
+}
+
+.jobs-app .records-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  justify-items: start;
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .records-detail :is(h2, h3) {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.jobs-app .records-part {
+  padding-block: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.jobs-app .records-part .records-actions,
+.jobs-app .records-detail pre {
+  margin-top: 8px;
+}
+
+.jobs-app .records-detail pre {
+  white-space: pre-wrap;
+  font-family: inherit;
+}
+
+.jobs-app .records-worksheet :is(label, progress, section) {
+  width: 100%;
+}
+
+.jobs-app .records-worksheet :is(label, input, progress) {
+  display: block;
+  accent-color: var(--accent);
+}
+
+.jobs-app .records-worksheet input[aria-invalid='true'] {
+  border-color: var(--bad-text);
+}
+
+.jobs-app .records-worksheet :is(section + section, p + p) {
+  margin-top: 12px;
+}
+
+.jobs-app .records-worksheet ol {
+  list-style: decimal;
+  margin-left: 1.2rem;
+}
+
+@container (max-width: 570px) {
+  .jobs-app .records-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+
+  .jobs-app .records-row > div {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .jobs-app .records-row .jobs-btn-soft {
+    grid-column: 2;
+    grid-row: 2 / 4;
+  }
+
+  .jobs-app .records-size {
+    text-align: left;
+  }
+
+  .jobs-app .records-size small {
+    display: inline;
+    margin-left: 8px;
+  }
+}

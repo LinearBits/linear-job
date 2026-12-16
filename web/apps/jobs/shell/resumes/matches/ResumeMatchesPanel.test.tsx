@@ -28,9 +28,6 @@ vi.mock('@/lib/analytics/track', () => ({ track: api.track }));
 vi.mock('@jobs/shell/hub/resume-lab/hubActiveResumeStore', () => ({
   setHubActiveResume: api.setHubActiveResume,
 }));
-vi.mock('@/shell/auth/ProductAuthGate', () => ({
-  ProductAuthGate: ({ title }: { title: string }) => <h2>{title}</h2>,
-}));
 vi.mock('@/platform/api/contentApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/platform/api/contentApi')>()),
   pullTechSkills: vi.fn().mockResolvedValue({ ok: false, status: 503, error: 'off' }),
@@ -66,6 +63,7 @@ function Harness(props: PanelProps) {
     <MemoryRouter>
       <ResumeMatchesPanel
         resumeId="r1"
+        skills={[]}
         title="Backend résumé"
         isAnonymous={false}
         canWrite
@@ -98,8 +96,19 @@ describe('ResumeMatchesPanel', () => {
   afterEach(() => vi.clearAllMocks());
 
   it('keeps on-device drafts private', () => {
-    renderPanel({ isAnonymous: true });
-    expect(screen.getByText('Sign in to see the roles your résumé fits')).toBeTruthy();
+    renderPanel({
+      isAnonymous: true,
+      skills: [
+        { name: 'Go', weight: 4, tags: [], category: '' },
+        { name: 'React', weight: 5, tags: [], category: '' },
+        { name: ' Go ', weight: 1, tags: [], category: '' },
+      ],
+    });
+    expect(
+      screen.getByRole('link', { name: 'Browse jobs with these skills' }).getAttribute('href'),
+    ).toContain('skills=react%2Cgo');
+    expect(screen.getByRole('link', { name: 'Go' }).getAttribute('href')).toContain('skills=go');
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
     expect(api.request).not.toHaveBeenCalled();
     expect(api.setHubActiveResume).not.toHaveBeenCalled();
   });
@@ -181,12 +190,60 @@ describe('ResumeMatchesPanel', () => {
     expect(await screen.findByText('Backend Engineer j1')).toBeTruthy();
   });
 
-  it('keeps unsaved edits out of ranking', () => {
-    const onSave = vi.fn();
-    renderPanel({ matches: { phase: 'dirty', rows: [], rank: vi.fn() }, onSave });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-    expect(onSave).toHaveBeenCalledOnce();
+  it('never ranks on a failed save or while a newer edit is pending', async () => {
+    const onSave = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const matches = { phase: 'dirty' as const, rows: [], rank: vi.fn() };
+    renderPanel({ matches, onSave });
+    const action = screen.getByRole('button', { name: 'Save and rank jobs' });
+    await act(async () => fireEvent.click(action));
+    await act(async () => fireEvent.click(action));
+    expect(onSave).toHaveBeenCalledTimes(2);
     expect(api.request).not.toHaveBeenCalled();
+    expect(matches.rank).not.toHaveBeenCalled();
+  });
+
+  it('ranks once with the newly saved version, after saving succeeds', async () => {
+    let done!: (ok: boolean) => void;
+    const onSave = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          done = resolve;
+        }),
+    );
+    const dirty = { phase: 'dirty' as const, rows: [], rank: vi.fn() };
+    const { rerender } = renderPanel({ matches: dirty, onSave });
+    fireEvent.click(screen.getByRole('button', { name: 'Save and rank jobs' }));
+    expect((screen.getByRole('button', { name: 'Saving…' }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+    expect(api.request).not.toHaveBeenCalled();
+    rerender(<Harness onSave={onSave} />);
+    await act(async () => done(true));
+    expect(await screen.findByText('Backend Engineer j1')).toBeTruthy();
+    expect(api.request).toHaveBeenCalledOnce();
+    expect(dirty.rank).not.toHaveBeenCalled();
+  });
+
+  it('retains saved matches through a refresh failure but clears them on access loss', async () => {
+    renderPanel();
+    rank();
+    await screen.findByText('Backend Engineer j1');
+    let done!: (result: unknown) => void;
+    api.request.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          done = resolve;
+        }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check for new jobs' }));
+    expect(screen.getByText('Backend Engineer j1')).toBeTruthy();
+    await act(async () => done({ ok: false, status: 503 }));
+    expect(screen.getByRole('alert').textContent).toContain('Showing your last matches');
+    expect(screen.getByText('Backend Engineer j1')).toBeTruthy();
+    api.request.mockResolvedValueOnce({ ok: false, status: 403 });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await screen.findByText('Ranking unavailable');
+    expect(screen.queryByText('Backend Engineer j1')).toBeNull();
   });
 
   it('rejects board scores and allows retry after a network failure', async () => {

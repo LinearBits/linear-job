@@ -10,18 +10,20 @@ import (
 	"encoding/json"
 	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"io"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 )
 
-// An OAuth 2.1 authorization server for the Jobs MCP server (migration 409).
+// OAuth for the LinearBits MCP endpoint, hosted by the embedded Jobs connector.
 // Public clients only: dynamic registration (RFC 7591) without a secret,
 // authorization code with PKCE S256, and rotating refresh tokens. The consent
 // page is the web app's /jobs/connect, which posts the candidate's approval to
@@ -44,9 +46,10 @@ var (
 
 // OAuthClient is a registered connector.
 type OAuthClient struct {
-	ClientID     string   `json:"client_id"`
-	ClientName   string   `json:"client_name"`
-	RedirectURIs []string `json:"redirect_uris"`
+	ClientID        string   `json:"client_id"`
+	ClientName      string   `json:"client_name"`
+	RedirectURIs    []string `json:"redirect_uris"`
+	ScopesSupported []string `json:"scopes_supported,omitempty"`
 }
 
 // ConnectedApp is one client holding live tokens for the candidate.
@@ -91,8 +94,6 @@ type tokenGrant struct {
 	ClientID  string
 	Scopes    []string
 }
-
-func (g tokenGrant) can(scope string) bool { return containsFold(g.Scopes, scope) }
 
 type issuedTokens struct {
 	AccessToken  string `json:"access_token"`
@@ -163,9 +164,9 @@ func (h *Handler) handleProtectedResourceMetadata(w http.ResponseWriter, r *http
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"resource":                 base + "/api/mcp",
 		"authorization_servers":    []string{base},
-		"scopes_supported":         []string{scopeRead, scopeWrite},
+		"scopes_supported":         h.mcpScopes(r.Context(), nil),
 		"bearer_methods_supported": []string{"header"},
-		"resource_name":            "LinearBits Jobs",
+		"resource_name":            "LinearBits",
 	})
 }
 
@@ -182,7 +183,7 @@ func (h *Handler) handleAuthorizationServerMetadata(w http.ResponseWriter, r *ht
 		"grant_types_supported":                 []string{"authorization_code", "refresh_token"},
 		"code_challenge_methods_supported":      []string{"S256"},
 		"token_endpoint_auth_methods_supported": []string{"none"},
-		"scopes_supported":                      []string{scopeRead, scopeWrite},
+		"scopes_supported":                      h.mcpScopes(r.Context(), nil),
 	})
 }
 
@@ -219,7 +220,7 @@ func validRedirectURI(raw string) bool {
 		return false
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Fragment != "" || u.Scheme == "" {
+	if err != nil || strings.Contains(raw, "#") || u.Scheme == "" || u.User != nil || strings.Contains(raw, "\\") {
 		return false
 	}
 	switch u.Scheme {
@@ -301,7 +302,8 @@ func (h *Handler) handleOAuthRegister(w http.ResponseWriter, r *http.Request) {
 
 // handleOAuthClientInfo is what the consent page shows about a client.
 func (h *Handler) handleOAuthClientInfo(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireSignedIn(w, r); !ok {
+	p, ok := h.requireSignedIn(w, r)
+	if !ok {
 		return
 	}
 	store, ok := h.oauth()
@@ -318,23 +320,40 @@ func (h *Handler) handleOAuthClientInfo(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, http.StatusNotFound, "unknown app")
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"client": client})
+	w.Header().Set("Cache-Control", "no-store")
+	info := *client
+	info.ScopesSupported = h.mcpScopes(r.Context(), p)
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"client": info})
 }
 
-func normalizeScopes(raw string) (string, bool) {
+// Never broaden an earlier grant. New host scopes require explicit consent,
+// even if tools are added or flags change while the token is alive.
+func (h *Handler) mcpScopes(ctx context.Context, p *jobcontract.Profile) []string {
+	scopes := []string{scopeRead, scopeWrite}
+	if h.mcpProvider != nil {
+		for _, tool := range h.mcpProvider(ctx, p) {
+			if tool.Scope != "" && !slices.Contains(scopes, tool.Scope) {
+				scopes = append(scopes, tool.Scope)
+			}
+		}
+	}
+	return scopes
+}
+
+func normalizeScopes(raw string, supported []string) (string, bool) {
 	if strings.TrimSpace(raw) == "" {
 		return scopeRead, true
 	}
 	var out []string
 	for _, s := range strings.Fields(raw) {
-		if s != scopeRead && s != scopeWrite {
+		if !slices.Contains(supported, s) {
 			return "", false
 		}
-		if !containsFold(out, s) {
+		if !slices.Contains(out, s) {
 			out = append(out, s)
 		}
 	}
-	if containsFold(out, scopeWrite) && !containsFold(out, scopeRead) {
+	if slices.Contains(out, scopeWrite) && !slices.Contains(out, scopeRead) {
 		out = append([]string{scopeRead}, out...)
 	}
 	return strings.Join(out, " "), true
@@ -363,6 +382,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		CodeChallenge       string `json:"codeChallenge"`
 		CodeChallengeMethod string `json:"codeChallengeMethod"`
 		Scope               string `json:"scope"`
+		Resource            string `json:"resource"`
 		State               string `json:"state"`
 	}
 	if !decodeJSONBody(w, r, &body) {
@@ -382,7 +402,11 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "the app must use PKCE with S256")
 		return
 	}
-	scope, valid := normalizeScopes(body.Scope)
+	if body.Resource != "" && body.Resource != apiBaseURL(r)+"/api/mcp" {
+		httputil.WriteErr(w, http.StatusBadRequest, "unknown resource")
+		return
+	}
+	scope, valid := normalizeScopes(body.Scope, h.mcpScopes(ctx, p))
 	if !valid {
 		httputil.WriteErr(w, http.StatusBadRequest, "unknown scope")
 		return
@@ -401,10 +425,11 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 	q := target.Query()
 	q.Set("code", code)
 	if body.State != "" {
-		q.Set("state", clampLen(body.State, 500))
+		q.Set("state", body.State)
 	}
 	q.Set("iss", apiBaseURL(r))
 	target.RawQuery = q.Encode()
+	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"redirect": target.String()})
 }
 
@@ -486,6 +511,12 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	if err := r.ParseForm(); err != nil {
 		oauthError(w, http.StatusBadRequest, "invalid_request", "send a form-encoded body")
+		return
+	}
+	// All issued tokens have a single audience. Older clients can omit the
+	// indicator, but an explicit target must identify this exact server.
+	if targets := r.PostForm["resource"]; len(targets) != 0 && (len(targets) != 1 || targets[0] != apiBaseURL(r)+"/api/mcp") {
+		oauthError(w, http.StatusBadRequest, "invalid_target", "use the advertised MCP resource")
 		return
 	}
 	clientID := r.PostForm.Get("client_id")

@@ -29,6 +29,7 @@ export const JOBS_PATHS = {
   employer: '/jobs/employer',
   workSearch: '/jobs/work-search',
   settings: '/jobs/settings',
+  privateWorkspace: '/jobs/private-workspace',
   getStarted: '/jobs/get-started',
   connect: '/jobs/connect',
   extensionPrivacy: '/jobs/legal/browser-extension-privacy',

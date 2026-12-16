@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -195,7 +195,7 @@ describe('Jobs settings', () => {
       'https://linearbits.com/api/mcp',
     );
     const list = await screen.findByRole('list', { name: 'Connected assistants' });
-    expect(within(list).getByText(/Can read and act/)).toBeTruthy();
+    expect(within(list).getByText('Read Jobs · Act in Jobs')).toBeTruthy();
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(within(list).getByRole('button', { name: 'Disconnect Claude' }));
@@ -210,6 +210,20 @@ describe('Jobs settings', () => {
     expect(((await screen.findByLabelText('Your apply address')) as HTMLInputElement).value).toBe(
       'sam@careers.linearbits.com',
     );
+  });
+
+  it('lists only the permissions each assistant actually holds', async () => {
+    api.listConnectedApps.mockResolvedValueOnce({
+      apps: [
+        { clientId: 'a', clientName: 'Study', scopes: ['learn:read'] },
+        { clientId: 'b', clientName: 'Work', scopes: ['workspace:read', 'erp:read'] },
+      ],
+    });
+    renderAt('/jobs/settings', <JobsSettingsPage />);
+    const list = within(await screen.findByRole('list', { name: 'Connected assistants' }));
+    expect(list.getByText('Read Learn')).toBeTruthy();
+    expect(list.getByText('Search workspace titles · Read ERP')).toBeTruthy();
+    expect(list.queryByText(/Read Jobs/)).toBeNull();
   });
 
   it('links Telegram with a code, then edits the summary hour', async () => {
@@ -517,10 +531,12 @@ describe('Jobs settings', () => {
     await waitFor(() => expect(days.disabled).toBe(false));
     fireEvent.change(days, { target: { value: '45' } });
     fireEvent.click(card.getByRole('button', { name: 'Save rules' }));
-    await waitFor(() => expect(pipelinePolicy).toHaveBeenCalledWith('/api/jobs/pipeline/policy', {
-      method: 'PUT',
-      body: JSON.stringify({ autoClose: true, noResponseDays: 45 }),
-    }));
+    await waitFor(() =>
+      expect(pipelinePolicy).toHaveBeenCalledWith('/api/jobs/pipeline/policy', {
+        method: 'PUT',
+        body: JSON.stringify({ autoClose: true, noResponseDays: 45 }),
+      }),
+    );
   });
 
   it('keeps Pipeline rules out of impersonated Settings sessions', async () => {
@@ -600,9 +616,21 @@ describe('Connect an assistant', () => {
   const query =
     '?response_type=code&client_id=lbc_1&redirect_uri=http%3A%2F%2F127.0.0.1%3A3334%2Fcb&code_challenge=abc&code_challenge_method=S256&scope=jobs%3Aread%20jobs%3Awrite&state=s1';
   const assign = vi.fn();
+  const basicClient = {
+    client_id: 'lbc_1',
+    client_name: 'Claude',
+    redirect_uris: ['http://127.0.0.1:3334/cb'],
+  };
+  const platformClient = {
+    ...basicClient,
+    scopes_supported: ['jobs:read', 'jobs:write', 'learn:read', 'workspace:read', 'erp:read'],
+  };
+  const noScopes = query.replace('&scope=jobs%3Aread%20jobs%3Awrite', '');
   beforeEach(() => {
     vi.clearAllMocks();
     auth.impersonating = false;
+    api.getOAuthClient.mockResolvedValue(basicClient);
+    api.approveOAuth.mockResolvedValue('http://127.0.0.1:3334/cb?code=lbo_x&state=s1');
     Object.defineProperty(window, 'location', {
       configurable: true,
       value: { ...window.location, assign },
@@ -610,16 +638,14 @@ describe('Connect an assistant', () => {
   });
   afterEach(() => cleanup());
 
-  it('shows what the app may do and sends the approval back to it', async () => {
-    api.getOAuthClient.mockResolvedValue({
-      client_id: 'lbc_1',
-      client_name: 'Claude',
-      redirect_uris: ['http://127.0.0.1:3334/cb'],
-    });
-    api.approveOAuth.mockResolvedValue('http://127.0.0.1:3334/cb?code=lbo_x&state=s1');
-    renderAt(`/connect${query}`, <ConnectAppPage />);
+  it('requires explicit permission to act and preserves the resource and state', async () => {
+    const resource = 'https://linearbits.com/api/mcp';
+    renderAt(`/connect${query}&resource=${encodeURIComponent(resource)}`, <ConnectAppPage />);
     expect(await screen.findByRole('heading', { name: 'Connect Claude?' })).toBeTruthy();
     expect(screen.getByText(/approve or decline matches/)).toBeTruthy();
+    const write = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Act in Jobs' });
+    expect(write.checked).toBe(false);
+    fireEvent.click(write);
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
     await waitFor(() =>
       expect(assign).toHaveBeenCalledWith('http://127.0.0.1:3334/cb?code=lbo_x&state=s1'),
@@ -630,8 +656,103 @@ describe('Connect an assistant', () => {
         codeChallengeMethod: 'S256',
         scope: 'jobs:read jobs:write',
         state: 's1',
+        resource,
       }),
     );
+  });
+
+  it('defaults to Jobs read access and offers only supported reads for a scopeless client', async () => {
+    api.getOAuthClient.mockResolvedValue(platformClient);
+    renderAt(`/connect${noScopes}`, <ConnectAppPage />);
+    const checks = await screen.findAllByRole<HTMLInputElement>('checkbox');
+    expect(checks.map((box) => [box.getAttribute('aria-label'), box.checked])).toEqual([
+      ['Read Jobs', true],
+      ['Read Learn', false],
+      ['Search workspace titles', false],
+      ['Read ERP', false],
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(api.approveOAuth).toHaveBeenCalledWith(expect.objectContaining({ scope: 'jobs:read' }));
+  });
+
+  it('allows a subset of requested reads without adding Jobs', async () => {
+    api.getOAuthClient.mockResolvedValue(platformClient);
+    renderAt(`/connect${noScopes}&scope=learn:read+erp:read`, <ConnectAppPage />);
+    const learn = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Read Learn' });
+    expect(learn.checked).toBe(true);
+    expect(screen.queryByRole('checkbox', { name: 'Read Jobs' })).toBeNull();
+    fireEvent.click(learn);
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(api.approveOAuth).toHaveBeenCalledWith(expect.objectContaining({ scope: 'erp:read' }));
+  });
+
+  it('excludes known permissions unavailable to the signed-in account', async () => {
+    api.getOAuthClient.mockResolvedValue({ ...basicClient, scopes_supported: ['learn:read'] });
+    renderAt(`/connect${noScopes}&scope=learn:read+erp:read`, <ConnectAppPage />);
+    await screen.findByText(/Unavailable for your account · Read ERP/);
+    expect(screen.queryByRole('checkbox', { name: 'Read ERP' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    expect(api.approveOAuth).toHaveBeenCalledWith(expect.objectContaining({ scope: 'learn:read' }));
+  });
+
+  it('clears write access when read access is removed and keeps choices on a failed request', async () => {
+    api.approveOAuth.mockRejectedValueOnce(new Error('Try again'));
+    renderAt(`/connect${noScopes}&scope=jobs:write`, <ConnectAppPage />);
+    const read = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Read Jobs' });
+    const write = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Act in Jobs' });
+    const allow = screen.getByRole<HTMLButtonElement>('button', { name: 'Allow' });
+    expect(read.checked).toBe(true);
+    expect(write.checked).toBe(false);
+    fireEvent.click(write);
+    fireEvent.click(read);
+    expect(write.checked).toBe(false);
+    expect(allow.disabled).toBe(true);
+    fireEvent.click(write);
+    expect(read.checked).toBe(true);
+    fireEvent.click(allow);
+    expect((await screen.findByRole('alert')).textContent).toBe('Try again');
+    expect(write.checked).toBe(true);
+    fireEvent.click(write);
+    fireEvent.click(allow);
+    expect(api.approveOAuth).toHaveBeenLastCalledWith(
+      expect.objectContaining({ scope: 'jobs:read' }),
+    );
+  });
+
+  it.each([
+    'learn:read',
+    'jobs:read+unknown',
+    'jobs:read&scope=jobs:write',
+    'jobs:read&resource=a&resource=b',
+  ])('stops unsupported or ambiguous requests for %s', async (scope) => {
+    renderAt(`/connect${noScopes}&scope=${scope}`, <ConnectAppPage />);
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+  });
+
+  it('discards the verified return address and a pending redirect when the query changes', async () => {
+    let finish!: (redirect: string) => void;
+    api.approveOAuth.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderAt(
+      `/connect${query}`,
+      <>
+        <Link to={query.replace('3334', '3335')}>Change address</Link>
+        <ConnectAppPage />
+      </>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow' }));
+    api.getOAuthClient.mockReturnValueOnce(new Promise(() => {}));
+    fireEvent.click(screen.getByRole('link', { name: 'Change address' }));
+    expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    await act(async () => finish('http://127.0.0.1:3334/cb?code=old'));
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it('stops a request whose return address the app never registered', async () => {

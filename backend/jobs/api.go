@@ -194,12 +194,22 @@ type Handler struct {
 	atsHealthCache       *ttlCache[[]ATSProviderHealth]
 	auditor              AdminAuditor
 	connectorAudience    func(context.Context, *jobcontract.Profile) bool
+	mcpFlags             jobcontract.FeatureGate
+	mcpProvider          jobcontract.MCPProvider
 	skillPrep            SkillPrepLookup
 	priorityAlertSources []string
 	files                jobcontract.FileStore
 
 	bg  *handlerBackgroundTasks
 	ext extensionRuntime
+}
+
+func (h *Handler) SetMCPFlags(flags jobcontract.FeatureGate) { h.mcpFlags = flags }
+
+func (h *Handler) SetMCPProvider(provider jobcontract.MCPProvider) { h.mcpProvider = provider }
+
+func (h *Handler) mcpEnabled(ctx context.Context, key jobcontract.FeatureFlagKey) bool {
+	return jobcontract.FlagEnabled(ctx, h.mcpFlags, key)
 }
 
 // SetConnectorAudience sets who connected apps and linked Telegram chats may

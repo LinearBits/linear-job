@@ -40,6 +40,36 @@ shown from the minimum salary-insight sample up.
 
 Private role notes are stored on the device under account-and-job keys; guest notes have a separate namespace. Older notes without an account key are not imported because their owner cannot be established.
 
+The optional **Private workspace** at `/jobs/private-workspace` opens from the workspace
+menu. It is a separate read-only archive. The menu checks
+`GET /api/jobs/private-workspace/access`. The index and `/files/{id}` endpoints independently
+require a signed-in, verified platform owner or admin matching the configured email. Other
+admins, impersonated sessions, suspended accounts and extension credentials have no access.
+The host injects a dedicated bucket reader and key through `jobcontract.PrivateWorkspace`.
+Missing configuration disables the workspace. Its files are never part of résumé storage,
+public profiles, account exports, AI context, search indexing or the browser extension.
+
+The encrypted manifest holds the original relative paths and opaque file IDs. Each read
+authenticates the object with AES-256-GCM using its storage key as associated data. Downloads
+must also match the manifest size and SHA-256. Responses prohibit caching. The app displays
+the archive inside an analytics-blocked section and resets its in-memory state on account
+changes. Returning tabs must revalidate access before revealing content again. Imported
+HTML contributes only text, permitted links and structured fields. Saved scripts and
+spreadsheet formulas never run. The records browser opens combined PDFs at the referenced
+page, searches original metadata and displays archived correspondence without sending mail.
+DOCX, ODT and RTF previews use the in-browser document reader. HEIC and TIFF previews
+depend on browser support. Every entry retains its original download.
+
+The tracker recalculates its known summaries and pay comparisons locally. **Save in browser**
+sends only edited cells to the authenticated `POST /api/jobs/private-workspace/tracker/{id}/seal`
+handler. The browser stores the encrypted result in local storage. Reopening a saved copy
+calls the matching `/open` handler. Both recheck access and the current tracker manifest.
+The server derives a separate AES-GCM key with HKDF and binds each draft to the profile ID,
+file ID and workbook hash. It never persists edits or sends a key to the browser. The
+original workbook stays intact. **Reset to original** removes the browser copy after
+confirmation. Clearing site data also removes it. **Download XLSX** makes an unencrypted,
+values-only snapshot for use outside Jobs.
+
 Role-readiness snapshots also use account-and-job keys; older unscoped snapshots are not imported.
 Résumé enrichment fills blank preferences without replacing explicit choices, identifies current
 employment only from ongoing roles, and scopes cached candidate details to the owning profile.
@@ -79,22 +109,29 @@ through members by their last attempt so persistent failures cannot hold up newe
 | Home | `/jobs`, `/jobs/search`, `/jobs/companies` (For you · Find jobs · Companies) | For you opens with search, remote filtering, and a Browse menu for quick searches, roles and recent queries. Visitors get shortcuts to the first eight configured roles. Members see linked summary metrics, next actions, a clickable stage funnel, weekly goals, résumé readiness and a Customize menu. New roles and hiring companies load independently. |
 | Discover | `/jobs/market`, `/jobs/market/salaries` (Trends · Salaries; Find jobs and Companies are Home's views) | Unified job search (a split preview beside the list on desktop + detail drawer, `j`/`k`/`s`/`c`/`h` shortcuts, quick presets, dropdown-pill filter bar with the rest under More filters, flat job cards with one primary (Apply) whose secondary actions sit in a ⋯ menu, Not interested in a company with a Hidden companies list, Recently viewed) paired with market pulse trends and the salary benchmarker (one command row with a Trends · Salaries switch, stats folded to "+N", window and secondary actions in dropdowns; a skill watchlist on Trends; "Your pay vs. the market" card with a saved pay target that links to Find jobs by `salaryMin`), and the pinnable company directory as flat cards with compare (up to three side by side) |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | One command row (stage pills folded to "+N", one Signals dropdown for follow-ups, stale and snoozed roles, Table ⇄ Board, More popover with CSV/JSON export, CSV import and insights); Board defaults to three wider active stages, with a Saved & Closed toggle (explicit stage filters reveal those columns); cards show company, location, available employment details, stage timing, a next-move strip and a ⋯ menu; snooze a role on this device (3 days / 1 week / 2 weeks); bulk stage transitions, `Unread` inbox filter, interview countdowns & persistent prep checklist, scheduler, and US unemployment work-search records |
-| Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates` (`/jobs/apply` → AI Apply; `/jobs/apply/settings[?…][#…]` → `/jobs/apply/ai?view=setup`) | Every page opens with one `JobsCommandRow` (`design/components/JobsCommandRow.tsx` + `styles/jobs-command.css`: a flat compact row with bordered metrics, segmented views, popovers). Résumé Studio is one page for editing and tailoring (`shell/resumes/ResumeEditor.tsx` + `studio/`): the résumé page fills the centre and is edited in place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`), with one command bar above it (back, name switcher, versions, a **Your file | Editable** switch, a status chip that opens Connect AI key / Coach / Re-parse / how the file was read, the matches pill, Export, ⋯, Save); a slim block-tools bar floats in only while a block is selected; the outline rail sits left (completeness, coach notes, hide a section); the tool dock right has six tools (Edit · Improve · Tailor · Prepare · Design · History, `⌥1–6`; Improve holds Insights and Tailor holds Matches as panel views; Edit opens by itself only ≥1680px); and a status bar holds words, pages, Shrink to fit, the everyday lenses (Page breaks, 6-second scan, ATS text) with the rest under **Lenses ▾** (Meaning, Keywords, X-Ray, Repeats, Spotlight, Guides; target-job keywords and the recruiter scan paint via the CSS Highlight API), zoom (− % + fit), and save state, with Explain / Spelling / Autosave / AI route / index details in a settings popover. Switching résumés lives in the name switcher (no tab row). Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and tagline, each role's and school's location, a project's role and link, skills one per item with their category, and the headings the résumé itself prints (moved into `presentation.sectionTitles` by `adoptParsedSectionTitlesOver`, keeping the user's own renames), so templates and exports print the same words; the headline gets its own read-only `contact.headline` vector chunk. Explain: hovering a skill or job title anywhere on the page — including inside bullet and summary text, found from the text under the pointer (`intel/textEntityAtPoint.ts`) without marking the editable text up — opens its encyclopedia card (tech-skills KB + skill/title intel). Prepare's "Questions on your skills" (`prepare/SkillInterviewPrep.tsx`, shown while `tech` is on) matches the résumé's skills, bullets and projects to the encyclopedia (`POST /api/resumes/{id}/skill-prep`, owner-only, optional AI rewrite of the résumé question; guests' local drafts use `POST /api/tech-skills/skill-prep`) and gives each skill four questions — how it works, a production pitfall, a trade-off, and one on the candidate's own bullet — with points to hit, a model answer and follow-ups; a practice box grades a written answer against those points and STAR (`POST /api/tech-skills/skill-prep/evaluate`). AI mock interviews use the same plan as skill briefs (`jobs/mock_interviews.go`). AI that is not set up opens an in-place connect dialog (`ai/ConnectAIProviderDialog.tsx`: pick a provider, paste a key, test-and-connect via `PUT /api/profiles/me/integrations/ai/{provider}`). Tailoring never leaves the page: the target job (role, company, posting — pasted or picked from the pipeline, stored per résumé on the device) drives deterministic keyword coverage, the checklist and the lens; rules or AI tailoring (`POST /api/resumes/{id}/customize` mode `ai` + `jobDescription`, vector RAG) previews as a draft in the centre to apply, keep as a variant or discard. `?panel=tailor` opens Tailor; `?tab=matches` opens Matches. Also `⌘/` palette, find & replace, snapshots, Markdown / JSON Resume export — `shell/resumes/{studio,library,matches,workspace,coach,history}`. AI Apply (`auto_apply`, Pro-only) streamlines into three views **Apply · Activity · Setup** (`?view=`; `?view=queue` and `?view=deck` open Apply, with `deck` expanding **Discover Matches**): **Apply** is a master–detail queue: a one-line live strip (`AIApplyLiveCockpit`: what is applying, step n/5, Show tab, Pause/Resume, the log behind ▾), compact run rows (`AIApplyRunRow`) grouped under Needs you · In progress · Queued with one inline action and a ⋯ menu (Retry, Cancel, View proof, Employer site), the run inspector on the right (the only full stepper; answer & retry, save to Answer Library, I finished it, proof, steps), and one **Add to queue** card switching between saved jobs and the collapsible **Discover Matches** swipe deck (`overview/ReviewDeck.tsx`, `useSwipeCard`, review autopilot pill, declined sheet); mode, the Chrome companion, the apply email and capacity live in the page row's engine popover (`AIApplyEngineBar`); explicit apply actions (queuing saved jobs, autopick, Match Deck approve swipe, retrying runs, MCP `approve`) auto-enable AI Apply when paused and auto-wake the connected extension runner, while Free/downgraded users still retain read-only proof inspection, open-run cancellation, email review resolution, and saved site-account management alongside manual Apply Kit tools (`Profile & answers`, `Cover letters`, `Templates`, manual `Kits`, `Search Roles`, manual Jobs Inbox, and Tracker); **Activity** is history: `AIApplyEmailReviews`, search/status/source/sort filters with refresh and CSV exports under ⋯, and one newest-first list of the same rows (finished runs show the tracker outcome); **Setup** is one settings column (`AIApplySettingsUI`): Automation, Extension (`#extension`), Applies as, Site accounts, AI connections, Match preferences (`#apply-preferences`), Skip rules (learned declines + muted roles) and Board reliability. Writing Kit: Profile & answers (favorite answers, one-click copy), Cover letters, Templates |
+| Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates` (`/jobs/apply` → AI Apply; `/jobs/apply/settings[?…][#…]` → `/jobs/apply/ai?view=setup`) | Every page opens with one `JobsCommandRow` (`design/components/JobsCommandRow.tsx` + `styles/jobs-command.css`: a flat compact row with bordered metrics, segmented views, popovers). Résumé Studio is one page for editing and tailoring (`shell/resumes/ResumeEditor.tsx` + `studio/`): the résumé page fills the centre and is edited in place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`), with one command bar above it (back, name switcher, versions, a **Your file | Editable** switch, a status chip that opens Connect AI key / Coach / Re-parse / how the file was read, the matches pill, Export, ⋯, Save); a slim block-tools bar floats in only while a block is selected; the outline rail sits left (completeness, coach notes, hide a section); the tool dock right has six tools (Edit · Improve · Tailor · Prepare · Design · History, `⌥1–6`; Improve holds Insights and Tailor holds Matches as panel views; Edit opens by default below 640px and from 1680px for editable pages); and a status bar holds words, pages, Shrink to fit, the everyday lenses (Page breaks, 6-second scan, ATS text) with the rest under **Lenses ▾** (Meaning, Keywords, X-Ray, Repeats, Spotlight, Guides; target-job keywords and the recruiter scan paint via the CSS Highlight API), zoom (− % + fit), and save state, with Explain / Spelling / Autosave / AI route / index details in a settings popover. Switching résumés lives in the name switcher (no tab row). Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and tagline, each role's and school's location, a project's role and link, skills one per item with their category, and the headings the résumé itself prints (moved into `presentation.sectionTitles` by `adoptParsedSectionTitlesOver`, keeping the user's own renames), so templates and exports print the same words; the headline gets its own read-only `contact.headline` vector chunk. Explain: hovering a skill or job title anywhere on the page — including inside bullet and summary text, found from the text under the pointer (`intel/textEntityAtPoint.ts`) without marking the editable text up — opens its encyclopedia card (tech-skills KB + skill/title intel). Prepare's "Questions on your skills" (`prepare/SkillInterviewPrep.tsx`, shown while `tech` is on) matches the résumé's skills, bullets and projects to the encyclopedia (`POST /api/resumes/{id}/skill-prep`, owner-only, optional AI rewrite of the résumé question; guests' local drafts use `POST /api/tech-skills/skill-prep`) and gives each skill four questions — how it works, a production pitfall, a trade-off, and one on the candidate's own bullet — with points to hit, a model answer and follow-ups; a practice box grades a written answer against those points and STAR (`POST /api/tech-skills/skill-prep/evaluate`). AI mock interviews use the same plan as skill briefs (`jobs/mock_interviews.go`). AI that is not set up opens an in-place connect dialog (`ai/ConnectAIProviderDialog.tsx`: pick a provider, paste a key, test-and-connect via `PUT /api/profiles/me/integrations/ai/{provider}`). Tailoring never leaves the page: the target job (role, company, posting — pasted or picked from the pipeline, stored per résumé on the device) drives deterministic keyword coverage, the checklist and the lens; rules or AI tailoring (`POST /api/resumes/{id}/customize` mode `ai` + `jobDescription`, vector RAG) previews as a draft in the centre to apply, keep as a variant or discard. `?panel=tailor` opens Tailor; `?tab=matches` opens Matches. Also `⌘/` palette, find & replace, snapshots, Markdown / JSON Resume export — `shell/resumes/{studio,library,matches,workspace,coach,history}`. AI Apply (`auto_apply`, Pro-only) streamlines into three views **Apply · Activity · Setup** (`?view=`; `?view=queue` and `?view=deck` open Apply, with `deck` expanding **Discover Matches**): **Apply** is a master–detail queue: a one-line live strip (`AIApplyLiveCockpit`: what is applying, step n/5, Show tab, Pause/Resume, the log behind ▾), compact run rows (`AIApplyRunRow`) grouped under Needs you · In progress · Queued with one inline action and a ⋯ menu (Retry, Cancel, View proof, Employer site), the run inspector on the right (the only full stepper; answer & retry, save to Answer Library, I finished it, proof, steps), and one **Add to queue** card switching between saved jobs and the collapsible **Discover Matches** swipe deck (`overview/ReviewDeck.tsx`, `useSwipeCard`, review autopilot pill, declined sheet); mode, the Chrome companion, the apply email and capacity live in the page row's engine popover (`AIApplyEngineBar`); explicit apply actions (queuing saved jobs, autopick, Match Deck approve swipe, retrying runs, MCP `approve`) auto-enable AI Apply when paused and auto-wake the connected extension runner, while Free/downgraded users still retain read-only proof inspection, open-run cancellation, email review resolution, and saved site-account management alongside manual Apply Kit tools (`Profile & answers`, `Cover letters`, `Templates`, manual `Kits`, `Search Roles`, manual Jobs Inbox, and Tracker); **Activity** is history: `AIApplyEmailReviews`, search/status/source/sort filters with refresh and CSV exports under ⋯, and one newest-first list of the same rows (finished runs show the tracker outcome); **Setup** is one settings column (`AIApplySettingsUI`): Automation, Extension (`#extension`), Applies as, Site accounts, AI connections, Match preferences (`#apply-preferences`), Skip rules (learned declines + muted roles) and Board reliability. Writing Kit: Profile & answers (favorite answers, one-click copy), Cover letters, Templates |
 | Hiring | `/jobs/employer/*` | Compact Employer workspace: interactive 5-cell hiring KPI strip, clickable stage balance bars, role status pill strip, `j`/`k` + `Enter` candidate keyboard triage, Candidate comparison, Interview Room links, `?applicant=<id>` deep links, and an ERP workspace link in Settings (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)). Adding a teammate, by email or by account, always sends an invitation: the invitee accepts or declines it in Hiring Studio (`GET /api/employer/invitations`, `POST /api/employer/invitations/{id}/accept` or `/decline`, refused while impersonating), and only an address its account has confirmed can answer it. One account creates at most 10 companies; operators are exempt |
 
 Résumé Studio opens on the library at `/jobs/resumes` (`shell/resumes/library/ResumeHub.tsx`).
-The card and list views share a filter, sort order and default résumé. The page keeps those choices
-when returning from the editor. Upload and paste use the same import checks in the library and
-editor. The four illustrated role starters preview the actual template and sample data before
-taking a source slot. The cover art stays in the library and public directory, outside the résumé
-and its exports. At capacity the library hides creation actions and keeps comparison, tailoring
-and management available. The editor’s desktop strength score opens Improve, and the phone tool
-strip keeps labels visible below the document.
+An empty library offers file upload, pasted text, a blank draft and four illustrated role
+starters. Preview shows the real template and sample data without using a slot. After the
+first save, the starters become compact preview links and New résumé groups creation actions.
+Filter, sort and compare appear with a second résumé. Card and list views share the filter,
+order and default résumé across editor visits. At capacity, creation actions disappear.
+The cover art stays out of the document and its exports.
 
-The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. Studio’s Matches
-panel ranks jobs on demand through `POST /api/jobs/resumes/{id}/matches`. Opening the library or
-editor makes no ranking request. Guests can browse by skill. A signed-in owner saves any edits
-first and connects a résumé AI provider if needed. The server filters recent active openings by
+On phones, editable drafts open to the form with a section picker and a Preview button.
+Explicit tool links and uploaded file previews take priority. Export remains available on
+small screens, and Save appears while edits are pending. Text and JSON exports, reading
+statistics and read-aloud follow the draft on screen. PDF and Word exports of a tailored
+draft require applying it or saving a variant.
+
+The LLM Engineer starter covers retrieval, tool calling and prompt evaluation. All Studio
+matches shortcuts open the same panel. Guests can browse by skill. Owners can save changes
+and rank in one action, connecting a résumé AI provider if needed. Only an explicit action
+requests ranking through `POST /api/jobs/resumes/{id}/matches`. Switching tools reuses the
+result. A failed refresh can retain the last matches for the same saved version. Edits and
+access changes clear those results. The server filters recent active openings by
 declared skills, prioritizes title overlap, then sends up to 12 visible roles in one request to
 the configured résumé LLM. Only the selected résumé evidence and short job excerpts go into the
 prompt. The server validates one score and explanation per opening, checks skill labels against
@@ -609,21 +646,33 @@ OAuth codes and tokens a week past expiry (a revoked but unexpired token stays, 
 is still caught), and OAuth clients nobody connected are deleted by the hourly pipeline lifecycle pass
 (`jobs/retention_repository.go`).
 
-**Connected assistants** (`jobs/oauth_server.go`, `jobs/mcp_server.go`). Jobs is an
-MCP server at `POST /api/mcp` (stateless JSON-RPC: `initialize`, `ping`, `tools/list`,
-`tools/call`; notifications get 202). Assistants connect with OAuth 2.1: discovery at
+**Connected assistants** (`jobs/oauth_server.go`, `jobs/mcp_server.go`). Jobs hosts the OAuth
+connection for [LinearBits MCP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#linearbits-mcp)
+at `POST /api/mcp`. The host contributes Learn, workspace and ERP tools through
+`jobcontract.MCPConnector`. The shared transport accepts one JSON-RPC message per POST
+and returns 202 for accepted notifications. Assistants discover OAuth at
 `/.well-known/oauth-protected-resource` and `/.well-known/oauth-authorization-server`, dynamic
 registration at `POST /api/oauth/register` (public clients; redirects must be https, loopback http
 or a private-use scheme; 20 per address an hour), consent on the Learn page `/jobs/connect`
 (`POST /api/jobs/oauth/authorize`, signed in, never while impersonating, exact redirect match,
 PKCE S256 required), and `POST /api/oauth/token` for codes (single use, 10 minutes) and refresh
-tokens (30 days, rotated on use; a replayed one revokes all of that app's tokens). Access tokens
-(`lbj_`, one hour) and every code and refresh token are stored as SHA-256 hashes. `jobs:read`
-exposes search, matches, applications, preferences, credits, setup status and unread mail;
-`jobs:write` adds saving a job, approving or declining a match (approving queues AI Apply and
-spends a credit) and pausing matching. A missing or dead token answers 401 with
-`WWW-Authenticate: Bearer resource_metadata=…`. `/api/mcp`, `/api/oauth/token|register|revoke`
-skip the browser Origin check. `GET|DELETE /api/jobs/connected-apps` list and disconnect apps.
+tokens (30 days, rotated on use, with replay revoking the app's tokens). Access tokens
+(`lbj_`, one hour) and every code and refresh token are stored as SHA-256 hashes. An explicit
+OAuth resource must match the advertised endpoint. A missing or dead token answers 401
+with `WWW-Authenticate: Bearer resource_metadata=…`. MCP allows server clients without
+Origin and requires a single trusted browser Origin when present. Public OAuth register,
+token and revoke routes remain reachable from server clients.
+
+Consent can narrow the requested grant. An omitted scope defaults to `jobs:read`. This
+covers job search and details, matches, applications including notes, prioritized follow-ups,
+preferences, credits, setup and unread mail summaries. `search_jobs` and `list_applications`
+accept the previous page's `nextOffset` as `offset`. The tracker supplies the same snooze and
+cooldown rules for `get_pipeline_summary` as it uses in Jobs. `jobs:write` adds saving a job,
+approving or declining a match (approving queues AI Apply and spends a credit) and pausing
+or resuming matching. The user opts into changes separately. Host permissions are independent
+and read-only. Existing tokens retain their scopes. The consent page and
+`GET /api/jobs/connected-apps` show permissions. `DELETE /api/jobs/connected-apps/{id}`
+disconnects an assistant across all products.
 
 **Telegram** (`jobs/telegram.go`). With `TELEGRAM_BOT_TOKEN` set (plus
 `TELEGRAM_BOT_USERNAME`, `TELEGRAM_WEBHOOK_SECRET`, and `TELEGRAM_API_BASE` for tests), a candidate

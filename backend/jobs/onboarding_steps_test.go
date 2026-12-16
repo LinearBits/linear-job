@@ -137,7 +137,7 @@ func TestSetupStatusKeepsEveryEssentialMissingWhenTheVaultCannotBeRead(t *testin
 }
 
 func TestSetupStatusToolDescribesEveryStep(t *testing.T) {
-	for _, tool := range mcpTools() {
+	for _, tool := range (&Handler{}).mcpTools(context.Background(), nil) {
 		if tool.Name != "get_setup_status" {
 			continue
 		}

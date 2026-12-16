@@ -6,10 +6,10 @@
   width: min(100%, 84rem);
   margin-inline: auto;
   padding: 0 clamp(1rem, 3vw, 2.25rem) 3rem;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 .jobs-app .resume-hub__bar {
-  padding-block: 1.125rem;
+  padding-block: 0.875rem;
 }
 .jobs-app .resume-hub__meter,
 .jobs-app .resume-hub__device,
@@ -105,6 +105,7 @@
   outline-offset: 1px;
 }
 .jobs-app .resume-hub__grid {
+  --cover-height: clamp(8.75rem, 14cqi, 12rem);
   display: grid;
   gap: 1rem;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -264,15 +265,25 @@
   border: none;
 }
 
-@container resume-hub (width >= 52rem) {
-  .jobs-app .resume-hub__grid[data-compact] .resume-intake--compact {
-    flex-direction: row;
-    padding: 0.875rem 1rem;
-    text-align: left;
-  }
-  .jobs-app .resume-hub__grid[data-compact] .resume-intake__actions {
-    margin: 0 0 0 auto;
-  }
+/* Keep the file picker and its alternatives together, including during a failed upload. */
+.jobs-app .resume-hub:not([data-saved]) .resume-intake,
+.jobs-app .resume-hub__grid[data-compact] .resume-intake {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  text-align: left;
+  column-gap: 1.25rem;
+}
+.jobs-app .resume-hub .resume-intake__error {
+  grid-column: 1 / -1;
+}
+.jobs-app .resume-hub .resume-intake__hint {
+  text-wrap: pretty;
+}
+.jobs-app .resume-hub .resume-intake__actions {
+  margin-top: 0;
+}
+.jobs-app .resume-hub .resume-intake::before {
+  mask-image: linear-gradient(90deg, #000, transparent 28%, transparent 44%, #000);
 }
 @container resume-hub (width < 64rem) {
   .jobs-app .resume-hub__grid:not([data-compact]) {
@@ -280,6 +291,29 @@
   }
 }
 @container resume-hub (width < 48rem) {
+  .jobs-app .resume-hub:not([data-saved]) .resume-intake,
+  .jobs-app .resume-hub__grid[data-compact] .resume-intake {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.875rem 0.625rem;
+  }
+  .jobs-app .resume-hub .resume-intake__art {
+    width: 4.25rem;
+    height: 3rem;
+  }
+  .jobs-app .resume-hub .resume-intake__actions {
+    grid-column: 1 / -1;
+  }
+  .jobs-app .resume-hub .resume-intake__actions button {
+    flex: 1;
+    padding-inline: 0.375rem;
+  }
+  .jobs-app .resume-hub .resume-intake__title {
+    font-size: 1rem;
+  }
+  .jobs-app .resume-hub .resume-intake__hint {
+    margin-top: 0.125rem;
+    line-height: 1.4;
+  }
   .jobs-app .resume-hub__bar {
     padding-block: 0.75rem;
   }
@@ -384,7 +418,7 @@
   border-radius: 0.875rem;
 }
 .jobs-app .resume-card__cover {
-  height: clamp(8.75rem, 14cqi, 12rem);
+  height: var(--cover-height);
   overflow: hidden;
 }
 .jobs-app .resume-card__cover img {
@@ -402,7 +436,7 @@
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  height: clamp(8.75rem, 14cqi, 12rem);
+  height: var(--cover-height);
 }
 .jobs-app .resume-hub__slot .resume-card__body {
   margin-top: auto;
@@ -458,9 +492,6 @@
 .jobs-app .resume-hub__grid[data-compact] .resume-card {
   border-radius: 0.625rem;
 }
-.jobs-app .resume-hub[data-saved] .resume-starters:not([data-compact]) .resume-starter__art {
-  display: none;
-}
 .jobs-app .resume-hub__slot .resume-card:has(.resume-card__open:hover) {
   border-color: var(--accent-text);
 }
@@ -474,16 +505,12 @@
 }
 
 @container resume-hub (width >= 64rem) {
-  .jobs-app .resume-hub__grid[data-slots='3']:not([data-compact]),
-  .jobs-app .resume-hub__grid[data-slots='2']:not([data-compact]) {
+  .jobs-app .resume-hub__grid[data-slots='3']:not([data-compact]) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .jobs-app .resume-hub__grid[data-slots='2']:not([data-compact]) .resume-hub__add {
-    grid-column: span 2;
-  }
-  .jobs-app .resume-hub__grid[data-slots='2'] .resume-intake__art {
-    width: 8.25rem;
-    height: auto;
+  .jobs-app .resume-hub__grid[data-slots='2']:not([data-compact]) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --cover-height: clamp(12rem, 20cqi, 16rem);
   }
 }
 @container resume-hub (width >= 50rem) {
@@ -526,9 +553,8 @@
     margin-block: -0.5rem;
     margin-left: auto;
   }
-  .jobs-app .resume-hub__slot .resume-card__cover,
-  .jobs-app .resume-hub__grid:not([data-compact]) .resume-card__open::before {
-    height: clamp(8rem, 45cqi, 12rem);
+  .jobs-app .resume-hub__grid {
+    --cover-height: clamp(8rem, 45cqi, 12rem);
   }
   .jobs-app .resume-hub__slot .resume-card__actions > button,
   .jobs-app .resume-hub__slot .jobs-more--icon > .jobs-filter-pill {

@@ -1,5 +1,5 @@
 import { type DragEvent, type RefObject, useId, useRef, useState } from 'react';
-import { ClipboardPaste, FilePlus2, FileUp, KeyRound, Loader2 } from 'lucide-react';
+import { ClipboardPaste, FileUp, KeyRound, Loader2 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { UploadGlyph } from './UploadGlyph';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
@@ -28,7 +28,6 @@ export function ResumeIntake({
   disabled,
   atLimit,
   compact = false,
-  onStartBlank,
   onBusyChange,
 }: {
   inputRef: RefObject<HTMLInputElement | null>;
@@ -42,7 +41,6 @@ export function ResumeIntake({
   /** Compact add tile alongside existing résumés. */
   compact?: boolean;
   onBusyChange?: (busy: boolean) => void;
-  onStartBlank?: (() => void) | undefined;
 }) {
   const headingId = useId();
   const inputId = useId();
@@ -283,12 +281,6 @@ export function ResumeIntake({
             <ClipboardPaste size={15} aria-hidden />
             Paste text
           </button>
-          {onStartBlank ? (
-            <button type="button" onClick={onStartBlank} className="jobs-btn-soft">
-              <FilePlus2 size={15} aria-hidden />
-              Start blank
-            </button>
-          ) : null}
         </div>
       ) : null}
       {errorBlock}

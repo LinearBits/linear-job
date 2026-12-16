@@ -22,6 +22,7 @@ import {
 } from '@jobs/shell/layout/CompanionHeaderPill';
 import { JOBS_PALETTE_KEY_LABEL } from '@jobs/shell/layout/JobsQuickPalette';
 import { NotificationBell } from '@jobs/shell/pipeline/NotificationBell';
+import { WorkspaceLink } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
 import { useJobsStudio, useStudioDockInline } from './JobsStudioContext';
 
 /**
@@ -102,6 +103,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
                 to={JOBS_PATHS.settings}
                 close={close}
               />
+              {signedIn ? <WorkspaceLink close={close} /> : null}
 
               {extensionOn ? (
                 <>

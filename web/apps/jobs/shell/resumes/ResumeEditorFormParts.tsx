@@ -1,5 +1,6 @@
 import { useState, type InputHTMLAttributes } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import type { ResumeEditorState } from './useResumeEditorState';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
 import { RESUME_EDITOR_INPUT_CLS as inputCls, strToTags, tagsToStr } from './resumeEditorHelpers';
@@ -42,6 +43,64 @@ export function TagListInput({
         onTagsChange(next);
       }}
     />
+  );
+}
+
+const linkList = (text: string) =>
+  text
+    .split(',')
+    .map((link) => link.trim())
+    .filter(Boolean);
+
+const CONTACT_FIELDS = [
+  { field: 'name', label: 'Name', placeholder: 'Full name' },
+  { field: 'headline', label: 'Headline', placeholder: 'Title under your name' },
+  { field: 'tagline', label: 'Tagline', placeholder: 'Focus line, e.g. React | AWS' },
+  { field: 'email', label: 'Email', placeholder: 'you@example.com' },
+  { field: 'phone', label: 'Phone', placeholder: 'Phone' },
+  { field: 'location', label: 'Location', placeholder: 'City, region' },
+] as const;
+
+export function ContactFields({
+  mapping,
+  setMapping,
+}: Pick<ResumeEditorState, 'mapping' | 'setMapping'>) {
+  return (
+    <>
+      <div className="grid gap-1.5 sm:grid-cols-2">
+        {CONTACT_FIELDS.map(({ field, label, placeholder }) => (
+          <label key={field} className="grid min-w-0 gap-1 text-xs text-ink2">
+            {label}
+            <input
+              data-resume-field={`contact.${field}`}
+              inputMode={field === 'phone' ? 'tel' : field === 'email' ? 'email' : 'text'}
+              value={mapping.contact?.[field] ?? ''}
+              onChange={(e) =>
+                setMapping({
+                  ...mapping,
+                  contact: { ...mapping.contact, [field]: e.target.value },
+                })
+              }
+              placeholder={placeholder}
+              className={cn(inputCls, chromeText.base)}
+            />
+          </label>
+        ))}
+      </div>
+      <label className="mt-1.5 grid min-w-0 gap-1 text-xs text-ink2">
+        Links (comma separated)
+        <TagListInput
+          data-resume-field="contact.links"
+          tags={mapping.contact?.links ?? []}
+          parse={linkList}
+          onTagsChange={(links) =>
+            setMapping({ ...mapping, contact: { ...mapping.contact, links } })
+          }
+          placeholder="Links, comma separated (LinkedIn, GitHub, portfolio)"
+          className={cn(inputCls, chromeText.base)}
+        />
+      </label>
+    </>
   );
 }
 

@@ -47,11 +47,12 @@ type Hub struct {
 	mail      *mail.Service
 	cfg       Config
 
-	jobsRepo *jobs.Repository
-	jobs     *jobs.Handler
-	resumes  *resume.Handler
-	employer *employer.Handler
-	mailIn   *mailinbound.Handler
+	jobsRepo  *jobs.Repository
+	jobs      *jobs.Handler
+	resumes   *resume.Handler
+	employer  *employer.Handler
+	mailIn    *mailinbound.Handler
+	workspace privateWorkspace
 }
 
 // New wires the Jobs handlers onto Pad's host services.
@@ -122,6 +123,7 @@ func New(deps Deps, cfg Config) *Hub {
 		resumes:   resumeHandler,
 		employer:  employerHandler,
 		mailIn:    mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
+		workspace: newPrivateWorkspace(deps.Auth, deps.PrivateWorkspace),
 	}
 	return hub
 }
@@ -201,7 +203,16 @@ func (h *Hub) SetEmbeddingClient(embedding jobcontract.Embedder) {
 }
 
 // SetFeatureGate wires the release-flag gate.
-func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) { h.flags = flags }
+func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
+	h.flags = flags
+	if h.jobs != nil {
+		h.jobs.SetMCPFlags(flags)
+	}
+}
+
+func (h *Hub) SetMCPProvider(provider jobcontract.MCPProvider) {
+	h.jobs.SetMCPProvider(provider)
+}
 
 // SetFileStore wires the media store that keeps uploaded résumé originals
 // and AI Apply page captures.
@@ -230,6 +241,7 @@ func (h *Hub) Register(mux httproute.Router) {
 	h.jobs.RegisterExtensionConnection(member, publicRouter{mux: mux, hub: h})
 	h.resumes.Register(member)
 	h.employer.Register(member)
+	h.registerPrivateWorkspace(mux)
 	h.mailIn.Register(guardedRouter{mux: mux, guard: h.releaseGuard})
 }
 

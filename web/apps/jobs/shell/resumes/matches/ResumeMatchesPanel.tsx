@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   BookmarkCheck,
   BookmarkPlus,
   Briefcase,
@@ -12,8 +13,8 @@ import {
 import { Skeleton } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { track } from '@/lib/analytics/track';
-import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
-import { searchJobPath } from '@jobs/jobsPaths';
+import { openAuthDialog } from '@/platform/session/authDialogStore';
+import { searchJobPath, searchPath } from '@jobs/jobsPaths';
 import { createApplication, type ResumeJobMatchRow } from '@jobs/shell/jobs/data/jobsApi';
 import { STRONG_FIT_SCORE } from '@jobs/shell/jobs/data/fitThresholds';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
@@ -25,7 +26,7 @@ import {
   SkillChip,
   matchBand,
 } from '@jobs/shell/hub/shared/hubUi';
-import { customizeResume } from '../data/resumesApi';
+import { customizeResume, type ResumeSkill } from '../data/resumesApi';
 import { notifyResumeVariantSaved } from '../data/resumeVariantSaved';
 import type { StudioMatches } from './useResumeMatches';
 
@@ -121,9 +122,7 @@ function MatchCard({
       </div>
       <div className="resume-match-card__body">
         {why ? (
-          <p className="line-clamp-2 text-[length:var(--fs-2xs)] text-ink2" title={why}>
-            {why}
-          </p>
+          <p className="text-xs leading-relaxed text-ink2 [overflow-wrap:anywhere]">{why}</p>
         ) : null}
         {matched.length > 0 || missing.length > 0 ? (
           <div className="flex flex-wrap gap-1" aria-label="Skills">
@@ -265,6 +264,7 @@ function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: strin
 
 interface Props {
   resumeId: string;
+  skills: readonly ResumeSkill[];
   title: string;
   isAnonymous: boolean;
   canWrite: boolean;
@@ -276,17 +276,47 @@ interface Props {
 
 export function ResumeMatchesPanel(props: Props) {
   if (props.isAnonymous) {
+    const labels = new Map<string, string>();
+    for (const { name } of [...props.skills].sort((a, b) => (b.weight ?? 0) - (a.weight ?? 0))) {
+      const skill = name.trim();
+      if (skill && !labels.has(skill.toLowerCase())) labels.set(skill.toLowerCase(), skill);
+      if (labels.size === 5) break;
+    }
+    const query = labels.size ? `?skills=${encodeURIComponent([...labels.keys()].join(','))}` : '';
     return (
-      <div className="resume-panel">
-        <ProductAuthGate
-          variant="pipeline"
-          icon={<Target className="h-6 w-6" strokeWidth={1.5} />}
-          eyebrow="Matches"
-          title="Sign in to see the roles your résumé fits"
-          lede="Your drafts stay on this device. Sign in to rank recent openings with your LLM."
-          headingLevel="h2"
-        />
-      </div>
+      <section className="resume-panel flex flex-col gap-3">
+        <h3 className="text-sm font-semibold text-ink">
+          {labels.size ? 'Browse by skill' : 'Explore openings'}
+        </h3>
+        {labels.size > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {[...labels].map(([key, name]) => (
+              <li key={key}>
+                <Link
+                  className="jobs-btn-soft"
+                  to={searchPath(`?skills=${encodeURIComponent(key)}`)}
+                >
+                  {name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Link to={searchPath(query)} className="jobs-btn-hue">
+          {labels.size ? 'Browse jobs with these skills' : 'Browse jobs'}
+          <ArrowRight className="size-4" aria-hidden />
+        </Link>
+        <div className="border-t border-edge pt-3 text-xs leading-relaxed text-ink2">
+          <p>Your draft stays on this device. Sign in to rank recent openings with your LLM.</p>
+          <button
+            type="button"
+            onClick={() => openAuthDialog({ source: 'jobs-resume-matches' })}
+            className="jobs-btn-soft mt-3"
+          >
+            Sign in
+          </button>
+        </div>
+      </section>
     );
   }
   return (
@@ -306,7 +336,20 @@ function MatchesBody({
   onConnectAi,
 }: Props) {
   const { phase, rows, rank, message } = matches;
-  if (phase === 'loading') {
+  const [saveStep, setSaveStep] = useState<'idle' | 'saving' | 'saved'>('idle');
+  // Use the handler for the newly committed version, never the one from before the save.
+  useEffect(() => {
+    if (saveStep !== 'saved') return;
+    setSaveStep('idle');
+    if (phase === 'idle') rank();
+  }, [saveStep, phase, rank]);
+
+  const saveAndRank = async () => {
+    setSaveStep('saving');
+    const saved = await onSave().catch(() => false);
+    setSaveStep(saved ? 'saved' : 'idle');
+  };
+  if (phase === 'loading' && !rows.length) {
     return (
       <div className="flex flex-col gap-2" role="status">
         <p className="text-[length:var(--fs-xs)] text-ink3">Ranking recent jobs with your LLM…</p>
@@ -316,40 +359,42 @@ function MatchesBody({
       </div>
     );
   }
-  if (phase === 'dirty') {
-    return (
-      <JobsEmptyState
-        compact
-        art="target"
-        title="Save your edits first"
-        hint="Ranking uses the saved version of this résumé."
-        actions={
-          <button type="button" onClick={() => void onSave()} className="jobs-btn-hue">
-            Save changes
-          </button>
-        }
-      />
-    );
-  }
-  if (phase === 'idle') {
+  if (phase === 'idle' || phase === 'dirty') {
     return (
       <JobsEmptyState
         compact
         art="target"
         title="Which roles fit?"
-        hint="Your LLM compares skills and experience from this saved résumé with up to 12 recent openings. You’ll get a score, a reason and skills to check."
+        hint="Your LLM compares your skills and experience with up to 12 recent openings and explains each match."
         actions={
-          <button type="button" onClick={rank} className="jobs-btn-hue">
-            <Target className="h-3.5 w-3.5" aria-hidden /> Rank jobs with LLM
+          <button
+            type="button"
+            disabled={saveStep !== 'idle'}
+            onClick={phase === 'dirty' ? saveAndRank : rank}
+            className="jobs-btn-hue"
+          >
+            <Target className="h-3.5 w-3.5" aria-hidden />
+            {saveStep !== 'idle'
+              ? 'Saving…'
+              : phase === 'dirty'
+                ? 'Save and rank jobs'
+                : 'Rank jobs with LLM'}
           </button>
         }
       />
     );
   }
   const retry = (
-    <button type="button" onClick={rank} className="jobs-btn-soft">
-      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-      {phase === 'ready' ? 'Check for new jobs' : 'Try again'}
+    <button type="button" onClick={rank} disabled={phase === 'loading'} className="jobs-btn-soft">
+      <RefreshCw
+        className={phase === 'loading' ? 'size-3.5 animate-spin' : 'size-3.5'}
+        aria-hidden
+      />
+      {phase === 'loading'
+        ? 'Updating matches…'
+        : phase === 'ready'
+          ? 'Check for new jobs'
+          : 'Try again'}
     </button>
   );
   if (phase === 'connect') {
@@ -370,7 +415,7 @@ function MatchesBody({
       />
     );
   }
-  if (phase === 'error' || !rows.length) {
+  if (!rows.length) {
     return (
       <JobsEmptyState
         compact
@@ -385,6 +430,16 @@ function MatchesBody({
   return (
     <SkillHoverProvider>
       <SkillHoverZone className="flex flex-col gap-3">
+        {phase === 'error' && (
+          <p role="alert" className="text-xs text-ink2">
+            Couldn’t refresh. Showing your last matches for this résumé.
+          </p>
+        )}
+        {phase === 'loading' && (
+          <p role="status" className="text-xs text-ink2">
+            Updating matches…
+          </p>
+        )}
         <MatchSummary rows={rows} title={title} />
         <div>
           <h3 className="resume-matches-summary__eyebrow">

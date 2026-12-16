@@ -22,12 +22,34 @@ export function RoleStarters({
   onStart,
   disabled,
   compact,
+  shortcuts,
 }: {
   onPreview: (index: number) => void;
   onStart: (role: RoleBlueprint) => void;
   disabled: boolean;
   compact: boolean;
+  shortcuts: boolean;
 }) {
+  if (shortcuts) {
+    return (
+      <div className="resume-starters resume-starters--shortcuts">
+        {ROLE_BLUEPRINTS.map((role, index) => (
+          <button
+            key={role.id}
+            type="button"
+            className="resume-starter-link"
+            onClick={() => onPreview(index)}
+            aria-haspopup="dialog"
+            aria-label={`Preview ${role.label}`}
+          >
+            <img src={role.art} alt="" width="64" height="44" loading="lazy" />
+            <span>{role.label}</span>
+            <Eye size={15} aria-hidden />
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="resume-starters" data-compact={compact || undefined}>
       {ROLE_BLUEPRINTS.map((role, index) => {

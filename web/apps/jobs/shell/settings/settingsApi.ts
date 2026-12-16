@@ -66,6 +66,7 @@ export interface OAuthClientInfo {
   client_id: string;
   client_name: string;
   redirect_uris: string[];
+  scopes_supported?: string[];
 }
 
 export async function getOAuthClient(clientId: string): Promise<OAuthClientInfo> {
@@ -82,6 +83,7 @@ export async function approveOAuth(input: {
   codeChallengeMethod: string;
   scope: string;
   state: string;
+  resource?: string;
 }): Promise<string> {
   const res = await apiRequestOrThrow<{ redirect: string }>('/api/jobs/oauth/authorize', {
     method: 'POST',

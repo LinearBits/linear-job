@@ -39,10 +39,17 @@ export function useResumeMatches(
     if (!key || !id || active.current) return;
     const controller = new AbortController();
     active.current = controller;
-    const apply = (ranking: Ranking) => {
-      if (active.current === controller) setResult({ key, ranking });
+    const apply = (ranking: Ranking, retainRows = false) => {
+      if (active.current !== controller) return;
+      setResult((previous) => ({
+        key,
+        ranking:
+          retainRows && previous?.key === key
+            ? { ...ranking, rows: previous.ranking.rows }
+            : ranking,
+      }));
     };
-    apply({ phase: 'loading', rows: [] });
+    apply({ phase: 'loading', rows: [] }, true);
     try {
       const res = await platformFetchResult<ResumeMatchesPage>(
         `/api/jobs/resumes/${encodeURIComponent(id)}/matches`,
@@ -54,7 +61,7 @@ export function useResumeMatches(
           apply({ ...failed, message: 'Add skills or experience to your résumé first.' });
         else if (res.status === 403)
           apply({ ...failed, message: 'This account doesn’t have access to résumé AI.' });
-        else apply(failed);
+        else apply(failed, !res.status || res.status >= 500 || res.status === 429);
         return;
       }
       const page = res.data;
@@ -63,8 +70,10 @@ export function useResumeMatches(
         page.scoring !== 'ready' ||
         !Array.isArray(page.matches) ||
         !page.matches.every(
-          ({ job, match }) =>
-            job?.id && match?.scorerVersion === 'llm-v1' && Number.isFinite(match.score),
+          (row) =>
+            row?.job?.id &&
+            row.match?.scorerVersion === 'llm-v1' &&
+            Number.isFinite(row.match.score),
         )
       ) {
         apply(failed);
@@ -72,7 +81,7 @@ export function useResumeMatches(
       }
       apply({ phase: 'ready', rows: page.matches });
     } catch {
-      apply(failed);
+      apply(failed, true);
     } finally {
       if (active.current === controller) active.current = null;
     }

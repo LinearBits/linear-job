@@ -5,7 +5,12 @@ import { chromeText } from '@/shell/chromeUi';
 import { BulletImprover } from './BulletImprover';
 import { certList } from './data/resumesApi';
 import { ParseReviewNotice } from './ParseReviewNotice';
-import { SectionHead, StringListSection, TagListInput } from './ResumeEditorFormParts';
+import {
+  ContactFields,
+  SectionHead,
+  StringListSection,
+  TagListInput,
+} from './ResumeEditorFormParts';
 import {
   bulletList,
   fieldColLabelCls,
@@ -14,12 +19,6 @@ import {
 } from './resumeEditorHelpers';
 import type { ResumeEditorState } from './useResumeEditorState';
 
-const linkList = (text: string) =>
-  text
-    .split(',')
-    .map((link) => link.trim())
-    .filter(Boolean);
-
 const SECTION_CLS = 'resume-editor-section rounded-lg border border-edge bg-panel p-2.5';
 const REMOVE_CLS =
   'resume-editor-remove shrink-0 rounded-md border border-edge bg-panel2 px-1.5 py-1.5 text-ink3 hover:text-bad hover:border-bad/40';
@@ -27,15 +26,6 @@ const REMOVE_TEXT_CLS =
   'resume-editor-remove rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[11px] text-ink3 hover:text-bad hover:border-bad/40';
 const ADD_BULLET_CLS =
   'resume-editor-add inline-flex items-center gap-1 self-start rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink';
-
-const CONTACT_FIELDS = [
-  { field: 'name', label: 'Name', placeholder: 'Full name' },
-  { field: 'headline', label: 'Headline', placeholder: 'Title under your name' },
-  { field: 'tagline', label: 'Tagline', placeholder: 'Focus line, e.g. React | AWS' },
-  { field: 'email', label: 'Email', placeholder: 'you@example.com' },
-  { field: 'phone', label: 'Phone', placeholder: 'Phone' },
-  { field: 'location', label: 'Location', placeholder: 'City, region' },
-] as const;
 
 export function ResumeEditorForm({
   state,
@@ -124,37 +114,7 @@ export function ResumeEditorForm({
             Contact details are private to the résumé owner.
           </p>
         ) : (
-          <>
-            <div className="grid gap-1.5 sm:grid-cols-2">
-              {CONTACT_FIELDS.map(({ field, label, placeholder }) => (
-                <input
-                  key={field}
-                  data-resume-field={`contact.${field}`}
-                  value={mapping.contact?.[field] ?? ''}
-                  onChange={(e) =>
-                    setMapping({
-                      ...mapping,
-                      contact: { ...mapping.contact, [field]: e.target.value },
-                    })
-                  }
-                  placeholder={placeholder}
-                  aria-label={label}
-                  className={cn(inputCls, chromeText.base)}
-                />
-              ))}
-            </div>
-            <TagListInput
-              data-resume-field="contact.links"
-              tags={mapping.contact?.links ?? []}
-              parse={linkList}
-              onTagsChange={(links) =>
-                setMapping({ ...mapping, contact: { ...mapping.contact, links } })
-              }
-              placeholder="Links, comma separated (LinkedIn, GitHub, portfolio)"
-              aria-label="Links (comma separated)"
-              className={cn('mt-1.5', inputCls, chromeText.base)}
-            />
-          </>
+          <ContactFields mapping={mapping} setMapping={setMapping} />
         )}
       </section>
 

@@ -1,0 +1,99 @@
+.jobs-app .jobs-private {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  color: var(--text);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.jobs-app .jw-content:not([hidden]) {
+  display: contents;
+}
+.jobs-app .jw-content[hidden] {
+  display: none;
+}
+.jobs-app .jw-body {
+  min-width: 0;
+}
+.jobs-app .jw-body:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 4px;
+}
+.jobs-app .jw-heading,
+.jobs-app .jw-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.jobs-app .jw-heading h1 {
+  margin-right: auto;
+  font-size: 21px;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+}
+.jobs-app .jw-heading > svg {
+  color: var(--accent-text);
+}
+.jobs-app .jw-heading > span {
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .jw-nav {
+  gap: 4px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.jobs-app .jw-nav :is(button, select) {
+  max-width: 100%;
+  min-height: 34px;
+  padding-inline: 10px;
+  font-size: 13px;
+  color: var(--text-2);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.jobs-app .jw-nav select {
+  border: 1px solid var(--border);
+  background-color: var(--surface);
+  field-sizing: content;
+}
+.jobs-app .jw-nav :is(button, select):hover {
+  color: var(--text);
+  background-color: var(--jobs-muted-fill);
+}
+.jobs-app .jw-nav :is([aria-current], select:has(option:not([disabled]):checked)) {
+  color: var(--accent-text);
+  background-color: var(--jh-soft-2);
+  font-weight: 600;
+}
+.jobs-app .jw-nav :focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+.jobs-app .jw-preview pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.65;
+}
+.jobs-app .jw-preview .rstudio-file__pages {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 12px 0;
+}
+.jobs-app .jw-preview .rstudio-file__sheet {
+  max-width: 100%;
+  background: white;
+}
+@media (max-width: 480px) {
+  .jobs-app .jw-heading > span {
+    display: none;
+  }
+  .jobs-app .jw-nav select {
+    order: 1;
+    width: 100%;
+  }
+}

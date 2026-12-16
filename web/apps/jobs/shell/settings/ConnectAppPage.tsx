@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bot, Check, Loader2, Plug, ShieldCheck } from 'lucide-react';
+import { Bot, Loader2, Plug, ShieldCheck } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -8,6 +8,7 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { approveOAuth, getOAuthClient, type OAuthClientInfo } from './settingsApi';
+import { permissionChoices } from './assistantPermissions';
 
 interface ConnectRequest {
   clientId: string;
@@ -16,18 +17,43 @@ interface ConnectRequest {
   codeChallengeMethod: string;
   scope: string;
   state: string;
-  responseType: string;
+  resource?: string;
 }
 
-function readRequest(params: URLSearchParams): ConnectRequest {
+function readRequest(params: URLSearchParams): ConnectRequest | null {
+  const resource = params.get('resource');
+  const single = [
+    'resource',
+    'client_id',
+    'redirect_uri',
+    'scope',
+    'state',
+    'response_type',
+    'code_challenge',
+    'code_challenge_method',
+  ];
+  if (single.some((key) => params.getAll(key).length > 1) || resource === '') return null;
+  const clientId = params.get('client_id');
+  const redirectUri = params.get('redirect_uri');
+  const codeChallenge = params.get('code_challenge');
+  const codeChallengeMethod = params.get('code_challenge_method');
+  if (
+    !clientId ||
+    !redirectUri ||
+    !codeChallenge ||
+    codeChallengeMethod !== 'S256' ||
+    (params.get('response_type') ?? 'code') !== 'code'
+  ) {
+    return null;
+  }
   return {
-    clientId: params.get('client_id') ?? '',
-    redirectUri: params.get('redirect_uri') ?? '',
-    codeChallenge: params.get('code_challenge') ?? '',
-    codeChallengeMethod: params.get('code_challenge_method') ?? '',
+    clientId,
+    redirectUri,
+    codeChallenge,
+    codeChallengeMethod,
     scope: params.get('scope') ?? '',
     state: params.get('state') ?? '',
-    responseType: params.get('response_type') ?? 'code',
+    ...(resource ? { resource } : {}),
   };
 }
 
@@ -50,7 +76,7 @@ function hostOf(uri: string): string {
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <JobsScrollFrame innerClassName="max-w-md sm:pt-4">
+    <JobsScrollFrame innerClassName="max-w-lg sm:pt-6">
       <section
         aria-labelledby="connect-title"
         className="jobs-card flex min-w-0 flex-col gap-4 p-5"
@@ -69,37 +95,8 @@ function Shell({ children }: { children: ReactNode }) {
  */
 export function ConnectAppPage() {
   const [params] = useSearchParams();
-  const request = useMemo(() => readRequest(params), [params]);
   const signedIn = useSignedIn();
   const { loading, impersonating } = useAuth();
-  const [client, setClient] = useState<OAuthClientInfo | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
-
-  const wantsWrite = request.scope.split(/\s+/).includes('jobs:write');
-  const incomplete =
-    !request.clientId ||
-    !request.redirectUri ||
-    request.responseType !== 'code' ||
-    !request.codeChallenge;
-
-  useEffect(() => {
-    if (!signedIn || incomplete) return;
-    let alive = true;
-    getOAuthClient(request.clientId)
-      .then((info) => {
-        if (!alive) return;
-        if (!info.redirect_uris.includes(request.redirectUri)) {
-          setProblem('This request does not match the app’s registration, so it was stopped.');
-          return;
-        }
-        setClient(info);
-      })
-      .catch(() => alive && setProblem('This app is not registered with LinearBits Jobs.'));
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, incomplete, request.clientId, request.redirectUri]);
 
   if (loading) return <JobsPageFallback label="Loading…" />;
   if (!signedIn) {
@@ -110,39 +107,92 @@ export function ConnectAppPage() {
         icon={<Plug className="h-6 w-6" strokeWidth={1.5} />}
         eyebrow="Connect an assistant"
         title="Sign in to connect your assistant"
-        lede="An AI assistant wants to use your LinearBits job search. Sign in, then choose whether to allow it."
+        lede="An AI assistant wants to connect to LinearBits. Sign in to review its permissions."
       />
     );
   }
 
-  if (incomplete || problem) {
+  const request = readRequest(params);
+  if (!request) {
     return (
-      <Shell>
-        <h1 id="connect-title" className="text-[length:var(--fs-md)] font-semibold text-ink">
-          Can’t connect this app
-        </h1>
-        <p role="alert" className="text-[length:var(--fs-sm)] text-ink2">
-          {problem ??
-            'The link from your assistant is incomplete. Start the connection again from the assistant.'}
-        </p>
-        {/* Not a dead end: the assistant settings are where a connection starts over. */}
-        <div className="flex flex-wrap justify-end gap-2">
-          <Link to={JOBS_PATHS.home} className="jobs-btn-soft">
-            Go to Jobs
-          </Link>
-          <Link to={`${JOBS_PATHS.settings}#connected-apps`} className="jobs-btn-hue">
-            AI assistant settings
-          </Link>
-        </div>
-      </Shell>
+      <ConnectionError message="This connection link is incomplete or invalid. Start again from your assistant." />
     );
   }
+  // Discard the checked redirect and every selection when the link changes in place.
+  return (
+    <Consent key={params.toString()} request={request} impersonating={Boolean(impersonating)} />
+  );
+}
+
+function ConnectionError({ message }: { message: string }) {
+  return (
+    <Shell>
+      <h1 id="connect-title" className="text-[length:var(--fs-md)] font-semibold text-ink">
+        Can’t connect this app
+      </h1>
+      <p role="alert" className="text-[length:var(--fs-sm)] text-ink2">
+        {message}
+      </p>
+      {/* Not a dead end: the assistant settings are where a connection starts over. */}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link to={JOBS_PATHS.home} className="jobs-btn-soft">
+          Go to Jobs
+        </Link>
+        <Link to={`${JOBS_PATHS.settings}#connected-apps`} className="jobs-btn-hue">
+          AI assistant settings
+        </Link>
+      </div>
+    </Shell>
+  );
+}
+
+function Consent({ request, impersonating }: { request: ConnectRequest; impersonating: boolean }) {
+  const [client, setClient] = useState<OAuthClientInfo | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [approvalError, setApprovalError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
+  const submitting = useRef(false);
+  const [selected, setSelected] = useState(() => {
+    const scopes = new Set((request.scope.trim() || 'jobs:read').split(/\s+/));
+    if (scopes.delete('jobs:write')) scopes.add('jobs:read');
+    return scopes;
+  });
+
+  useEffect(() => {
+    let alive = true;
+    getOAuthClient(request.clientId)
+      .then((info) => {
+        if (!alive) return;
+        if (
+          info.client_id !== request.clientId ||
+          !info.redirect_uris.includes(request.redirectUri)
+        ) {
+          setProblem('This request does not match the app’s registration, so it was stopped.');
+          return;
+        }
+        setClient(info);
+      })
+      .catch(
+        () =>
+          alive &&
+          setProblem('LinearBits could not verify this app. Start again from your assistant.'),
+      );
+    return () => {
+      alive = false;
+      submitting.current = false;
+    };
+  }, [request.clientId, request.redirectUri]);
+
+  if (problem) return <ConnectionError message={problem} />;
 
   if (!client) {
     return (
       <Shell>
         <div role="status" className="flex items-center gap-3">
-          <Loader2 className="size-5 shrink-0 animate-spin text-ink3" aria-hidden />
+          <Loader2
+            className="size-5 shrink-0 animate-spin text-ink3 motion-reduce:animate-none"
+            aria-hidden
+          />
           <h1 id="connect-title" className="text-[length:var(--fs-md)] font-semibold text-ink">
             Checking the app…
           </h1>
@@ -151,21 +201,39 @@ export function ConnectAppPage() {
     );
   }
 
+  const permissions = permissionChoices(request.scope, client.scopes_supported);
+  if (!permissions) {
+    return (
+      <ConnectionError message="The requested permissions are unavailable for this account. Restart the connection with different permissions." />
+    );
+  }
+  const { choices, unavailable } = permissions;
+  const granted = choices.filter((p) => selected.has(p.scope)).map((p) => p.scope);
+
+  const toggle = (scope: string, checked: boolean) => {
+    const next = new Set(selected);
+    if (checked) {
+      next.add(scope);
+      if (scope === 'jobs:write') next.add('jobs:read');
+    } else {
+      next.delete(scope);
+      if (scope === 'jobs:read') next.delete('jobs:write');
+    }
+    setSelected(next);
+  };
+
   const allow = async () => {
+    if (submitting.current || impersonating || !granted.length) return;
+    submitting.current = true;
     setBusy('allow');
+    setApprovalError(null);
     try {
-      const redirect = await approveOAuth({
-        clientId: request.clientId,
-        redirectUri: request.redirectUri,
-        codeChallenge: request.codeChallenge,
-        codeChallengeMethod: request.codeChallengeMethod,
-        scope: request.scope,
-        state: request.state,
-      });
-      window.location.assign(redirect);
+      const redirect = await approveOAuth({ ...request, scope: granted.join(' ') });
+      if (submitting.current) window.location.assign(redirect);
     } catch (err) {
+      submitting.current = false;
       setBusy(null);
-      setProblem(
+      setApprovalError(
         err instanceof Error && err.message
           ? err.message
           : 'Could not connect. Try again from the assistant.',
@@ -178,41 +246,70 @@ export function ConnectAppPage() {
       <div className="flex items-center gap-3">
         <span
           aria-hidden
-          className="grid size-10 place-items-center rounded-xl bg-panel2 text-ink2"
+          className="grid size-10 shrink-0 place-items-center rounded-lg border border-edge bg-panel2 text-ink2"
         >
           <Bot className="size-5" />
         </span>
         <div className="min-w-0">
+          <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
           <h1
             id="connect-title"
-            className="truncate text-[length:var(--fs-md)] font-semibold text-ink"
+            className="text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]"
           >
             Connect {client.client_name}?
           </h1>
-          <p className="truncate text-[length:var(--fs-xs)] text-ink3">
-            It will return to {hostOf(request.redirectUri)}
+          <p className="text-[length:var(--fs-xs)] text-ink2 [overflow-wrap:anywhere]">
+            Returns to <bdi className="font-mono">{hostOf(request.redirectUri)}</bdi>
           </p>
         </div>
       </div>
-      <div className="flex flex-col gap-2 text-[length:var(--fs-sm)]">
-        <p className="font-medium text-ink">It will be able to:</p>
-        <ul className="flex flex-col gap-1.5 text-ink2">
-          <li className="flex gap-2">
-            <Check className="mt-0.5 size-4 shrink-0 text-[var(--jh)]" aria-hidden />
-            Search jobs and see your matches, applications, preferences, credits and unread mail
-          </li>
-          {wantsWrite ? (
-            <li className="flex gap-2">
-              <Check className="mt-0.5 size-4 shrink-0 text-[var(--jh)]" aria-hidden />
-              Save jobs, approve or decline matches (approving spends a credit), and pause matching
-            </li>
-          ) : null}
-        </ul>
-        <p className="flex gap-2 text-[length:var(--fs-xs)] text-ink3">
-          <ShieldCheck className="size-4 shrink-0" aria-hidden />
-          It never sees your password or site accounts. Disconnect it any time in Settings.
+      <fieldset
+        className="min-w-0 text-[length:var(--fs-sm)]"
+        disabled={busy !== null || impersonating}
+      >
+        <legend className="mb-2 font-medium text-ink">Choose what to share</legend>
+        <div className="divide-y divide-edge rounded-lg border border-edge">
+          {choices.map(({ scope, label, detail }) => (
+            <label
+              key={scope}
+              className="flex cursor-pointer items-start gap-3 p-3 hover:bg-panel2 focus-within:bg-panel2"
+            >
+              <input
+                type="checkbox"
+                aria-label={label}
+                aria-describedby={`detail-${scope}`}
+                checked={selected.has(scope)}
+                onChange={(event) => toggle(scope, event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 accent-[var(--jh)]"
+              />
+              <span>
+                <span className="block font-medium text-ink">{label}</span>
+                <span
+                  id={`detail-${scope}`}
+                  className="block text-[length:var(--fs-xs)] leading-snug text-ink2"
+                >
+                  {detail}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {unavailable.length ? (
+          <p className="mt-2 text-[length:var(--fs-xs)] text-ink2">
+            Unavailable for your account · {unavailable.map((p) => p.label).join(', ')}
+          </p>
+        ) : null}
+      </fieldset>
+      <p className="flex gap-2 text-[length:var(--fs-xs)] text-ink3">
+        <ShieldCheck className="size-4 shrink-0" aria-hidden />
+        Only connect if you trust this app and its return address. Disconnect it anytime in Jobs
+        settings.
+      </p>
+      {approvalError ? (
+        <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
+          {approvalError}
         </p>
-      </div>
+      ) : null}
       {impersonating ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
           Connect apps from your own account, not while viewing someone else’s.
@@ -233,10 +330,12 @@ export function ConnectAppPage() {
         <button
           type="button"
           className="jobs-btn-hue"
-          disabled={busy !== null || Boolean(impersonating)}
+          disabled={busy !== null || impersonating || !granted.length}
           onClick={() => void allow()}
         >
-          {busy === 'allow' ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {busy === 'allow' ? (
+            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          ) : null}
           Allow
         </button>
       </div>

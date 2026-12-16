@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowUpRight,
   Bot,
   CreditCard,
   Download,
@@ -24,7 +23,6 @@ import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
-import { formatShortDate } from '@jobs/lib/format';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
@@ -39,15 +37,13 @@ import { CompanionSettingsCard, useCompanionSettingsVisible } from './CompanionS
 import { DeviceDataSection } from './DeviceDataSection';
 import { WorkspacePreferencesSection } from './WorkspacePreferencesSection';
 import { useScrollToHashCard } from '../apply/ApplyCard';
-import { CopyField, LoadingLine, SettingsCard } from './SettingsCard';
+import { LoadingLine, SettingsCard } from './SettingsCard';
+import { ConnectedAppsSection } from './ConnectedAppsSection';
 import {
   createTelegramLinkCode,
-  disconnectApp,
   getTelegram,
-  listConnectedApps,
   unlinkTelegram,
   updateTelegram,
-  type ConnectedApp,
   type TelegramStatus,
 } from './settingsApi';
 
@@ -89,180 +85,6 @@ function AccountSection({ readOnly }: { readOnly: boolean }) {
           }
         </MoreMenu>
       </div>
-    </SettingsCard>
-  );
-}
-
-/** Each assistant's connector settings, where a custom MCP server is added. */
-const ASSISTANT_CONNECTORS: ReadonlyArray<{ id: string; label: string; url: string }> = [
-  { id: 'claude', label: 'Claude', url: 'https://claude.ai/settings/connectors' },
-  { id: 'chatgpt', label: 'ChatGPT', url: 'https://chatgpt.com/#settings/Connectors' },
-];
-
-function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
-  const { push: toast } = useToast();
-  const [state, setState] = useState<{ apps: ConnectedApp[]; mcpUrl: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [disconnecting, setDisconnecting] = useState<ReadonlySet<string>>(() => new Set());
-  const [blockedAssistant, setBlockedAssistant] = useState<
-    (typeof ASSISTANT_CONNECTORS)[number] | null
-  >(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    listConnectedApps()
-      .then((res) => alive && setState(res))
-      .catch(() => alive && setError('Could not load your connected assistants.'));
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
-
-  const disconnect = (app: ConnectedApp) => {
-    if (disconnecting.has(app.clientId)) return;
-    if (
-      !window.confirm(
-        `Disconnect ${app.clientName}? It loses access to your jobs until you connect it again.`,
-      )
-    ) {
-      return;
-    }
-    setDisconnecting((pending) => new Set(pending).add(app.clientId));
-    disconnectApp(app.clientId)
-      .then(() => {
-        setState((s) =>
-          s ? { ...s, apps: s.apps.filter((a) => a.clientId !== app.clientId) } : s,
-        );
-        toast(`${app.clientName} is disconnected.`, 'info');
-      })
-      .catch(() => toast('Could not disconnect. Try again.', 'bad'))
-      .finally(() =>
-        setDisconnecting((pending) => {
-          const remaining = new Set(pending);
-          remaining.delete(app.clientId);
-          return remaining;
-        }),
-      );
-  };
-
-  const mcpUrl = state?.mcpUrl ?? '';
-  const addButtons = mcpUrl ? (
-    <>
-      {ASSISTANT_CONNECTORS.map((assistant) => (
-        <button
-          key={assistant.id}
-          type="button"
-          className="jobs-btn-soft"
-          disabled={readOnly}
-          onClick={() => {
-            const win = window.open(assistant.url, `linearbits_mcp_${assistant.id}`);
-            setBlockedAssistant(win ? null : assistant);
-            try {
-              win?.focus();
-            } catch {
-              // Cross-origin focus can be refused; the tab is still open.
-            }
-            const done = () =>
-              toast(
-                win
-                  ? `Address copied. In ${assistant.label}, add a custom connector and paste it.`
-                  : 'Address copied. Use the settings link to continue.',
-                'info',
-              );
-            if (!navigator.clipboard?.writeText) {
-              toast('Copy the server address below, then paste it as a connector.', 'info');
-              return;
-            }
-            void navigator.clipboard
-              .writeText(mcpUrl)
-              .then(done, () =>
-                toast('Copy the server address below, then paste it as a connector.', 'info'),
-              );
-          }}
-        >
-          Add to {assistant.label}
-          <ArrowUpRight className="size-3.5" aria-hidden />
-        </button>
-      ))}
-    </>
-  ) : null;
-
-  return (
-    <SettingsCard
-      id="connected-apps"
-      icon={<Bot />}
-      title="AI assistants"
-      lede="Use your jobs from Claude or ChatGPT. We copy the address and open their connector settings."
-      action={addButtons}
-    >
-      {state?.mcpUrl ? (
-        <>
-          {blockedAssistant ? (
-            <p role="status" className="text-[length:var(--fs-xs)] text-ink2">
-              Your browser blocked the settings tab.{' '}
-              <a href={blockedAssistant.url} target="_blank" rel="noreferrer" className="underline">
-                Open {blockedAssistant.label} settings
-              </a>
-            </p>
-          ) : null}
-          <CopyField label="MCP server address" value={state.mcpUrl} />
-        </>
-      ) : null}
-      {error ? (
-        <JobsInlineError message={error} onRetry={() => setAttempt((n) => n + 1)} />
-      ) : state === null ? (
-        <LoadingLine>Loading connected assistants…</LoadingLine>
-      ) : state.apps.length === 0 ? (
-        <p className="text-[length:var(--fs-xs)] text-ink3">No assistants connected yet.</p>
-      ) : (
-        <ul
-          aria-label="Connected assistants"
-          className="flex flex-col divide-y divide-edge rounded-md border border-edge"
-        >
-          {state.apps.map((app) => (
-            <li
-              key={app.clientId}
-              className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]"
-            >
-              <span className="min-w-0 flex-1">
-                <span
-                  title={app.clientName}
-                  className="block font-medium text-ink [overflow-wrap:anywhere]"
-                >
-                  {app.clientName}
-                </span>
-                <span className="block truncate text-ink3">
-                  {[
-                    app.scopes.includes('jobs:write') ? 'Can read and act' : 'Can read',
-                    app.connectedAt && formatShortDate(app.connectedAt, { invalid: '' })
-                      ? `connected ${formatShortDate(app.connectedAt)}`
-                      : '',
-                    app.lastUsedAt && formatShortDate(app.lastUsedAt, { invalid: '' })
-                      ? `last used ${formatShortDate(app.lastUsedAt)}`
-                      : '',
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
-              </span>
-              <button
-                type="button"
-                className="jobs-btn-danger"
-                disabled={readOnly || disconnecting.has(app.clientId)}
-                onClick={() => disconnect(app)}
-                aria-label={`Disconnect ${app.clientName}`}
-              >
-                {disconnecting.has(app.clientId) ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                ) : null}
-                Disconnect
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </SettingsCard>
   );
 }
@@ -491,7 +313,7 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
 const FAQ: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'What does an AI assistant see when I connect it?',
-    a: 'Only what you allow: “read” lets it search jobs and see your matches, applications, preferences, credits and unread mail. “Act” also lets it save jobs, approve or decline matches, and pause matching. It never sees your passwords or site accounts.',
+    a: 'Choose access to Jobs, Learn, workspace titles or ERP when you connect. Act in Jobs also lets the assistant save jobs, approve or decline matches, and pause or resume matching. Review each assistant’s permissions or disconnect it in AI assistants.',
   },
   {
     q: 'Does approving a match from Telegram or an assistant spend a credit?',
@@ -568,7 +390,13 @@ export function JobsSettingsPage() {
         ['notifications', 'Notifications', 'email alerts reminders'],
         ['mailbox', 'Apply inbox', 'mail address forwarding'],
         ...(!readOnly
-          ? [['pipeline-rules', 'Pipeline rules', 'automatically close no response quiet days'] as const]
+          ? [
+              [
+                'pipeline-rules',
+                'Pipeline rules',
+                'automatically close no response quiet days',
+              ] as const,
+            ]
           : []),
       ],
     },
@@ -579,7 +407,7 @@ export function JobsSettingsPage() {
         ...(companion
           ? [[APPLY_CARDS.extension.id, 'Job Companion', 'browser extension'] as const]
           : []),
-        ['connected-apps', 'AI assistants', 'claude chatgpt mcp'],
+        ['connected-apps', 'AI assistants', 'claude chatgpt mcp learn workspace erp permissions'],
         ['telegram', 'Telegram', 'daily summary bot'],
       ],
     },

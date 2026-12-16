@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Braces,
   Camera,
-  Check,
   ClipboardCopy,
   CloudUpload,
   Command,
@@ -57,12 +56,10 @@ function MoreItem({
   pressed,
   disabled,
   title,
-  className,
   onSelect,
 }: {
   icon: typeof Search;
   label: string;
-  className?: string;
   keys?: readonly string[];
   pressed?: boolean;
   disabled?: boolean | undefined;
@@ -76,7 +73,7 @@ function MoreItem({
       aria-pressed={pressed}
       disabled={disabled}
       title={title}
-      className={className ? `resume-more__item ${className}` : 'resume-more__item'}
+      className="resume-more__item"
     >
       <Icon className="h-3.5 w-3.5" aria-hidden />
       <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -98,6 +95,7 @@ function MoreItem({
  */
 export function ResumeEditorActionBar({
   state,
+  shownMapping: mapping,
   onBack,
   backLabel,
   switcher,
@@ -119,6 +117,8 @@ export function ResumeEditorActionBar({
   onDownloadOriginal,
 }: {
   state: ResumeEditorState;
+  /** Local exports reflect the draft or variant currently on the page. */
+  shownMapping: ResumeEditorState['mapping'];
   /** Only set when the résumé was opened from somewhere to return to (the directory). */
   onBack?: (() => void) | undefined;
   backLabel: string;
@@ -152,14 +152,12 @@ export function ResumeEditorActionBar({
   const { push: toast } = useToast();
   const {
     resume,
-    mapping,
     readOnly,
     title,
     setTitle,
     isPublic,
     setIsPublic,
     busy,
-    savedFlash,
     isDirty,
     isGuest,
     exporting,
@@ -170,6 +168,7 @@ export function ResumeEditorActionBar({
     handleExportDocx,
     handleStorageExport,
   } = state;
+  const showSave = !readOnly && (isDirty || busy);
   const exportBusy = exporting || exportingDocx || storageExporting;
   const draftBlocked = draftExport?.blockedReason;
   const exportVariant = draftExport?.exportVariant;
@@ -353,7 +352,8 @@ export function ResumeEditorActionBar({
           icon={Download}
           items={exportItems}
           size="sm"
-          className="jobs-btn-soft resume-cmd__export"
+          variant={showSave ? 'secondary' : 'primary'}
+          className={`resume-cmd__export ${showSave ? 'jobs-btn-soft' : 'jobs-btn-hue'}`}
           labelClassName="sr-only lg:not-sr-only"
         />
         <ResumePopover
@@ -374,18 +374,6 @@ export function ResumeEditorActionBar({
         >
           {(close) => (
             <div className="resume-more">
-              {onOpenExportStudio ? (
-                // Phones: the Export menu folds in here.
-                <MoreItem
-                  icon={Download}
-                  label="Export…"
-                  className="resume-more__item--phone"
-                  onSelect={() => {
-                    close();
-                    onOpenExportStudio();
-                  }}
-                />
-              ) : null}
               {onOpenFind ? (
                 <MoreItem
                   icon={Search}
@@ -479,25 +467,21 @@ export function ResumeEditorActionBar({
             </div>
           )}
         </ResumePopover>
-        {!readOnly ? (
+        {showSave ? (
           <button
             type="button"
             onClick={() => void save()}
             disabled={busy}
             className="jobs-btn-hue resume-cmd__save"
             aria-keyshortcuts="Meta+S Control+S"
-            title={isDirty ? 'Save (⌘S)' : 'Everything is saved (⌘S)'}
+            title="Save (⌘S)"
           >
             {busy ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-            ) : savedFlash ? (
-              <Check className="h-3.5 w-3.5" aria-hidden />
             ) : (
               <Save className="h-3.5 w-3.5" aria-hidden />
             )}
-            <span className="resume-cmd__save-label">
-              {busy ? 'Saving…' : savedFlash ? 'Saved' : 'Save'}
-            </span>
+            <span className="resume-cmd__save-label">{busy ? 'Saving…' : 'Save'}</span>
           </button>
         ) : null}
       </div>

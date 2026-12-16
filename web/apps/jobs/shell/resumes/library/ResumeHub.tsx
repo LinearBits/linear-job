@@ -82,7 +82,6 @@ export interface ResumeHubProps {
   onUpdateFromFile: (summary: ResumeSummary, file?: File) => void;
   onLoadResume: (id: string) => Promise<Resume | null>;
   onOpenSettings: () => void;
-  ensureSignedIn: () => Promise<string | null>;
   onBrowseDirectory: () => void;
 }
 
@@ -93,9 +92,8 @@ export function ResumeHub(props: ResumeHubProps) {
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<number | null>(null);
   const hasResumes = resumes.length > 0;
-  const hasSpace = canCreate && !atLimit;
+  const canStart = canCreate && !atLimit && !listError && !fetching;
   const adding = props.creatingBlank || uploading || !!props.duplicatingId;
-  const intakeBlocked = !hasSpace || fetching || !!listError || adding;
   const changeView = (patch: Partial<LibraryView>) =>
     props.onLibraryChange({ ...library, ...patch });
   // Home, Job Search and AI Apply share the default résumé.
@@ -104,17 +102,17 @@ export function ResumeHub(props: ResumeHubProps) {
   const [compareOpen, setCompareOpen] = useState(false);
   const [dragTargetId, setDragTargetId] = useState<string | null>(null);
   const { extensionSentence } = useResumeFormats();
-  const trimmedQuery = hasResumes ? query.trim() : '';
+  const trimmedQuery = query.trim();
+  const multiple = resumes.length > 1;
   const compact = layout === 'list';
-  const canStart = hasSpace && !listError && !fetching;
   const orderedResumes = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = trimmedQuery.toLowerCase();
     const filtered = resumes.filter((r) => {
       if (!q) return true;
       const ins = insights[r.id];
       return [r.title, r.originalFilename, ins?.role ?? ''].join(' ').toLowerCase().includes(q);
     });
-    return [...filtered].sort((a, b) => {
+    return filtered.sort((a, b) => {
       const aPin = a.id === defaultId ? 1 : 0;
       const bPin = b.id === defaultId ? 1 : 0;
       if (aPin !== bPin) return bPin - aPin;
@@ -126,7 +124,7 @@ export function ResumeHub(props: ResumeHubProps) {
       }
       return (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '');
     });
-  }, [defaultId, insights, query, resumes, sortBy]);
+  }, [defaultId, insights, trimmedQuery, resumes, sortBy]);
 
   const handleCardDrop = (summary: ResumeSummary, event: DragEvent<HTMLElement>) => {
     event.preventDefault();
@@ -137,7 +135,7 @@ export function ResumeHub(props: ResumeHubProps) {
   };
 
   const start = (role?: RoleBlueprint) => {
-    if (intakeBlocked) return;
+    if (!canStart || adding) return;
     setPreview(null);
     props.onStartBlank(role);
   };
@@ -149,10 +147,7 @@ export function ResumeHub(props: ResumeHubProps) {
       onUploaded={props.onUploaded}
       onOpenSettings={props.onOpenSettings}
       onPasteText={() => props.onAdd('paste')}
-      onStartBlank={hasResumes ? () => start() : undefined}
-      ensureSignedIn={props.ensureSignedIn}
-      useLocal={useLocal}
-      disabled={intakeBlocked && !uploading}
+      disabled={adding && !uploading}
       atLimit={atLimit}
       onBusyChange={setUploading}
     />
@@ -214,13 +209,23 @@ export function ResumeHub(props: ResumeHubProps) {
                   <span>Public résumés</span>
                 </button>
               ) : null}
-              {canStart ? (
+              {canStart && !hasResumes ? (
+                <button
+                  type="button"
+                  onClick={() => start()}
+                  disabled={adding}
+                  className="jobs-btn-soft"
+                >
+                  <FilePlus2 size={15} aria-hidden />
+                  Start blank
+                </button>
+              ) : canStart ? (
                 <ActionMenu
                   label="New résumé"
                   icon={Plus}
                   size="sm"
-                  variant={hasResumes ? 'primary' : 'secondary'}
-                  className={hasResumes ? 'jobs-btn-hue' : 'jobs-btn-soft'}
+                  variant="primary"
+                  className="jobs-btn-hue"
                   disabled={adding}
                   items={[
                     {
@@ -294,41 +299,46 @@ export function ResumeHub(props: ResumeHubProps) {
                 </span>
               </h2>
               <div className="resume-hub__controls">
-                <label className="resume-hub__search">
-                  <Search size={15} aria-hidden />
-                  <input
-                    type="search"
-                    value={query}
-                    onChange={(e) => changeView({ query: e.target.value })}
-                    placeholder="Filter…"
-                    aria-label="Filter résumés"
-                  />
-                </label>
-                <ActionMenu
-                  label={sorts.find((entry) => entry.id === sortBy)!.label}
-                  icon={ArrowUpDown}
-                  size="sm"
-                  className="jobs-btn-soft resume-hub__sort"
-                  ariaLabel="Sort résumés"
-                  items={sorts.map(({ id, label, icon }) => ({
-                    id,
-                    label,
-                    icon: sortBy === id ? Check : icon,
-                    selected: sortBy === id,
-                    onSelect: () => changeView({ sortBy: id }),
-                  }))}
-                />
-                {resumes.length > 1 ? (
-                  <button
-                    type="button"
-                    onClick={() => setCompareOpen(true)}
-                    className="jobs-btn-soft resume-hub__compare"
-                    aria-label="Compare"
-                    title="Compare two résumés side by side"
-                  >
-                    <Columns2 size={15} aria-hidden />
-                    <span>Compare</span>
-                  </button>
+                {multiple || trimmedQuery ? (
+                  <label className="resume-hub__search">
+                    <Search size={15} aria-hidden />
+                    <input
+                      type="search"
+                      disabled={uploading}
+                      value={query}
+                      onChange={(e) => changeView({ query: e.target.value })}
+                      placeholder="Filter résumés"
+                      aria-label="Filter résumés"
+                    />
+                  </label>
+                ) : null}
+                {multiple ? (
+                  <>
+                    <ActionMenu
+                      label={sorts.find((entry) => entry.id === sortBy)!.label}
+                      icon={ArrowUpDown}
+                      size="sm"
+                      className="jobs-btn-soft resume-hub__sort"
+                      ariaLabel="Sort résumés"
+                      items={sorts.map(({ id, label, icon }) => ({
+                        id,
+                        label,
+                        icon: sortBy === id ? Check : icon,
+                        selected: sortBy === id,
+                        onSelect: () => changeView({ sortBy: id }),
+                      }))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCompareOpen(true)}
+                      className="jobs-btn-soft resume-hub__compare"
+                      aria-label="Compare"
+                      title="Compare two résumés side by side"
+                    >
+                      <Columns2 size={15} aria-hidden />
+                      <span>Compare</span>
+                    </button>
+                  </>
                 ) : null}
                 {viewSwitch}
               </div>
@@ -388,7 +398,7 @@ export function ResumeHub(props: ResumeHubProps) {
                       onDownloadSource={() => props.onDownloadSource(summary)}
                       onRename={canCreate ? (next) => props.onRename(summary, next) : undefined}
                       onDuplicate={
-                        canCreate && !atLimit ? () => props.onDuplicate(summary) : undefined
+                        canStart && !adding ? () => props.onDuplicate(summary) : undefined
                       }
                       onDelete={() => props.onDelete(summary)}
                       foldActions
@@ -401,9 +411,7 @@ export function ResumeHub(props: ResumeHubProps) {
                         canCreate ? () => props.onOpen(summary, 'editor', 'review') : undefined
                       }
                       onMatches={
-                        canCreate && !useLocal
-                          ? () => props.onOpen(summary, 'editor', 'matches')
-                          : undefined
+                        canCreate ? () => props.onOpen(summary, 'editor', 'matches') : undefined
                       }
                       onUpdateFile={canCreate ? () => props.onUpdateFromFile(summary) : undefined}
                     />
@@ -439,32 +447,18 @@ export function ResumeHub(props: ResumeHubProps) {
             <p>Browse examples from the community. Upgrade to Starter to save your own.</p>
           </div>
         ) : null}
-        {canStart && !trimmedQuery ? (
+        {canStart && (!hasResumes || !trimmedQuery) ? (
           <section aria-label="Role starters" className="resume-hub__section">
             <div className="resume-hub__toolbar">
               <h2>
                 <Layers3 size={18} aria-hidden />
                 Role starters
               </h2>
-              <div className="resume-hub__controls">
-                {!hasResumes ? (
-                  <>
-                    <button
-                      className="jobs-btn-soft"
-                      type="button"
-                      onClick={() => start()}
-                      disabled={adding}
-                    >
-                      <FilePlus2 size={15} aria-hidden />
-                      Start blank
-                    </button>
-                    {viewSwitch}
-                  </>
-                ) : null}
-              </div>
+              {!hasResumes ? viewSwitch : null}
             </div>
             <RoleStarters
               compact={compact}
+              shortcuts={hasResumes}
               onPreview={setPreview}
               onStart={start}
               disabled={adding}

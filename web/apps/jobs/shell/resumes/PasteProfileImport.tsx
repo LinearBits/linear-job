@@ -2,8 +2,9 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ClipboardPaste, KeyRound, Loader2 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { uploadResume, type Resume } from './data/resumesApi';
+import { showProviderSettings } from './data/resumeIntakeErrors';
 import { formatResumeAiError, isOpenAIKeyError } from './formatResumeAiError';
-import { createGuestResumeFromFile } from './guestUpload';
+import { ResumeImportGate, useResumeImportGate } from './library/ResumeImportGate';
 
 const MIN_LEN = 40;
 const TITLE_MAX = 60;
@@ -26,23 +27,18 @@ export function pastedProfileTitle(text: string): string {
 
 /**
  * Import a résumé from pasted LinkedIn / profile text. The text is wrapped as a
- * .txt upload and run through the same parse pipeline as a file upload. Guest
- * drafts use the anonymous preview endpoint and keep the text on this device.
+ * .txt upload and run through the same parse pipeline as a file upload.
  */
 export function PasteProfileImport({
   onImported,
   onOpenSettings,
   onClose,
-  ensureSignedIn,
-  useLocal = false,
   disabled = false,
   onBusyChange,
 }: {
   onImported: (resume: Resume) => void;
   onOpenSettings: () => void;
   onClose: () => void;
-  ensureSignedIn?: () => Promise<string | null>;
-  useLocal?: boolean;
   disabled?: boolean;
   onBusyChange?: (busy: boolean) => void;
 }) {
@@ -50,12 +46,16 @@ export function PasteProfileImport({
   const hintId = useId();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ message: string; code?: string | undefined } | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
+  const access = useResumeImportGate();
   useEffect(() => {
-    textareaRef.current?.focus();
-  }, []);
+    if (access.status === 'ready') textareaRef.current?.focus();
+  }, [access.status]);
+
+  if (access.status !== 'ready')
+    return <ResumeImportGate access={access} onOpenSettings={onOpenSettings} />;
 
   const trimmedLength = text.trim().length;
   const canImport = trimmedLength >= MIN_LEN && !busy && !disabled;
@@ -65,27 +65,22 @@ export function PasteProfileImport({
     if (t.length < MIN_LEN || busy || disabled) return;
     setBusy(true);
     onBusyChange?.(true);
-    setError('');
+    setError(null);
     try {
       const file = new File([t], 'linkedin-profile.txt', { type: 'text/plain' });
       const title = pastedProfileTitle(t);
-      if (useLocal) {
-        // The guest preview parser runs server-side and needs a session cookie;
-        // mint an anonymous one first so the mapping isn't silently left empty.
-        await ensureSignedIn?.();
-        onImported(await createGuestResumeFromFile(file, { title }));
-        track('jobs_resume_upload', { signed_in: 'no' });
-        return;
-      }
       const res = await uploadResume(file, { title });
       if (!res.ok) {
-        setError(formatResumeAiError(res.error));
+        setError({
+          message: res.code ? res.error : formatResumeAiError(res.error),
+          code: res.code,
+        });
         return;
       }
       onImported(res.resume);
       track('jobs_resume_upload', { signed_in: 'yes' });
     } catch {
-      setError('Could not import this profile — please try again.');
+      setError({ message: 'Could not import this profile. Please try again.' });
     } finally {
       setBusy(false);
       onBusyChange?.(false);
@@ -99,7 +94,7 @@ export function PasteProfileImport({
         Paste profile text
       </h2>
       <p id={hintId} className="paste-import__hint">
-        Paste your résumé or LinkedIn profile. You can edit the imported sections before applying.
+        Your AI provider reads the pasted text. You can edit the imported sections before applying.
       </p>
       <label className="sr-only" htmlFor={`${headingId}-text`}>
         Profile text to import
@@ -140,8 +135,8 @@ export function PasteProfileImport({
       </div>
       {error ? (
         <div className="mt-2 space-y-1" role="alert">
-          <p className="text-sm text-bad">{error}</p>
-          {isOpenAIKeyError(error) ? (
+          <p className="text-sm text-bad">{error.message}</p>
+          {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
             <button
               type="button"
               onClick={onOpenSettings}

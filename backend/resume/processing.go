@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 const (
@@ -234,11 +234,8 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 		fallbackMode = "basic"
 	}
 
-	// Structured editable resume creation uses the owner's configured LLM (or
-	// platform LLM for staff) — never Python NLP heuristics. On initial upload
-	// (or first-time generation from an unedited stub), the LLM reading creates
-	// the editable version directly so the user sees the complete structured
-	// resume (including headline, tagline, location, and sections) right away.
+	// Re-read the saved source with the owner's configured LLM or the staff platform key.
+	// Only an unedited legacy draft can receive the result directly.
 	var aiClient *resumeopenai.Client
 	var aiErr error
 	if job.useAI {
@@ -246,11 +243,12 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	}
 	if aiErr == nil && aiClient != nil && aiClient.Enabled() {
 		aiMapping, err := aiClient.ParseResume(ctx, job.rawText)
+		var sections Mapping
 		switch {
 		case err != nil:
 			aiErr = err
 			slog.Warn("resume: AI parse failed", "resume_id", job.resumeID, "err", err)
-		case !materiallyEmptyResumeMapping(aiMapping):
+		case json.Unmarshal(aiMapping, &sections) == nil && usableAISections(sections):
 			adopted := adoptParsedSectionTitlesOver(job.mapping, adoptSuggestedTemplateOver(job.mapping, aiMapping))
 			reading := resumefocus.PreservePresentationMetadata(job.mapping, adopted)
 			if job.initialUpload {
@@ -263,8 +261,8 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 			h.proposeResumeJob(ctx, store, job, reading, "ai", nil, "", "ready", "")
 			return
 		default:
-			// The key worked; the reading was empty. Asking for a key would mislead.
-			slog.Warn("resume: AI parse returned no resume content", "resume_id", job.resumeID)
+			// The provider responded but could not identify the sections.
+			slog.Warn("resume: AI parse returned unusable resume sections", "resume_id", job.resumeID)
 			h.settleUnreadResumeJob(ctx, store, job, fallbackMode, parseErrAIReadFailed, fallbackChunks)
 			return
 		}
@@ -295,6 +293,35 @@ func (h *Handler) settleUnreadResumeJob(
 		ctx, store, job, job.mapping, "needs_review", fallbackMode,
 		message, nil, fallbackChunks,
 	)
+}
+
+// A non-empty array can still contain blank rows. A date range occupying
+// the employer or title field is also a broken reading, even when the summary
+// was extracted correctly. Do not guess which adjacent role it belongs to.
+func usableAISections(m Mapping) bool {
+	found := strings.TrimSpace(m.Summary) != ""
+	for _, job := range m.Experience {
+		for _, value := range []string{job.Company, job.Role} {
+			value = strings.TrimSpace(value)
+			if value == "" {
+				continue
+			}
+			if span := dateRangeRe.FindStringIndex(value); span != nil && span[0] == 0 && span[1] == len(value) {
+				return false
+			}
+			found = true
+		}
+	}
+	for _, skill := range m.Skills {
+		found = found || strings.TrimSpace(skill.Name) != ""
+	}
+	for _, entry := range m.Education {
+		found = found || strings.TrimSpace(entry.School) != "" || strings.TrimSpace(entry.Degree) != ""
+	}
+	for _, project := range m.Projects {
+		found = found || strings.TrimSpace(project.Name) != ""
+	}
+	return found
 }
 
 func materiallyEmptyResumeMapping(raw json.RawMessage) bool {

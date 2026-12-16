@@ -1,6 +1,7 @@
 import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Brain,
+  Eye,
   FileScan,
   GraduationCap,
   History,
@@ -60,6 +61,21 @@ const DOCK_PANELS: Record<
   history: { label: 'History', hint: 'Snapshots to restore or compare', icon: History },
 };
 
+export function studioPanels({
+  readOnly,
+  owned,
+  showMatches,
+}: {
+  readOnly: boolean;
+  owned: boolean;
+  showMatches: boolean;
+}): ResumeEditorTab[] {
+  const tools: ResumeEditorTab[] = ['review', 'meaning', 'tailor'];
+  if (readOnly) return owned ? [...tools, 'source'] : tools;
+  if (showMatches) tools.push('matches');
+  return ['edit', ...tools, 'prepare', 'design', 'source', 'history'];
+}
+
 /** The strip tool a panel lights up (a view lights its tool). */
 function dockToolOf(tab: ResumeEditorTab): ResumeEditorTab {
   return DOCK_PARENT[tab] ?? tab;
@@ -82,6 +98,7 @@ export function StudioDock({
   onChange,
   badges,
   overlay = false,
+  headerAction,
   children,
 }: {
   tabs: readonly ResumeEditorTab[];
@@ -91,6 +108,7 @@ export function StudioDock({
   badges?: Partial<Record<ResumeEditorTab, string | number | undefined>> | undefined;
   /** Narrow screens: the panel opens as a sheet over the page. */
   overlay?: boolean;
+  headerAction?: ReactNode;
   children: ReactNode;
 }) {
   const idPrefix = useId();
@@ -161,14 +179,22 @@ export function StudioDock({
                 {panel.label}
               </h2>
             )}
+            {headerAction}
             <button
               type="button"
-              className="rstudio-dock__close"
+              className={overlay ? 'jobs-btn-soft rstudio-dock__preview' : 'rstudio-dock__close'}
               onClick={() => onChange(null)}
-              aria-label="Close panel"
-              title="Close panel"
+              aria-label={overlay ? 'Preview résumé' : 'Close panel'}
+              title={overlay ? 'Preview résumé' : 'Close panel'}
             >
-              <X className="h-3.5 w-3.5" aria-hidden />
+              {overlay ? (
+                <>
+                  <Eye size={15} aria-hidden />
+                  Preview
+                </>
+              ) : (
+                <X className="h-3.5 w-3.5" aria-hidden />
+              )}
             </button>
           </header>
           {/* Keyed by panel: each opens at its own top, not where the last one scrolled. */}
@@ -196,7 +222,9 @@ export function StudioDock({
               aria-selected={selected}
               aria-controls={selected ? panelId : undefined}
               className="rstudio-dock__tab"
-              tabIndex={selected || (!activeTool && index === 0) ? 0 : -1}
+              tabIndex={
+                selected || (index === 0 && (!activeTool || !rail.includes(activeTool))) ? 0 : -1
+              }
               onKeyDown={(event) => onTabKeyDown(event, index)}
               onClick={() => onChange(selected ? null : tab)}
               title={`${meta.label} — ${meta.hint} (⌥${index + 1})`}

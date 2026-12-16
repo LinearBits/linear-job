@@ -45,6 +45,26 @@ const OUTLINE_SECTIONS = [
 type OutlineSection = (typeof OUTLINE_SECTIONS)[number];
 export type OutlineSectionId = OutlineSection['id'];
 
+export function ResumeSectionJump({ onSelect }: { onSelect: (id: OutlineSectionId) => void }) {
+  return (
+    <select
+      className="rstudio-dock__jump"
+      aria-label="Jump to section"
+      value=""
+      onChange={(event) => onSelect(event.target.value as OutlineSectionId)}
+    >
+      <option value="" disabled>
+        Jump to…
+      </option>
+      {OUTLINE_SECTIONS.map(({ id, label }) => (
+        <option key={id} value={id}>
+          {label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 /** Outline rows that are one page section, so they can be hidden or moved. */
 const HIDEABLE: Partial<Record<OutlineSectionId, ResumeSectionId>> = {
   summary: 'summary',

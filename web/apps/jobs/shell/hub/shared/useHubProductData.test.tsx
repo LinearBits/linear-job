@@ -1,7 +1,12 @@
 /** @vitest-environment happy-dom */
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Application } from '@jobs/shell/jobs/data/jobsApi';
+import {
+  matchJobs,
+  type Application,
+  type JobSummary,
+  type MatchMap,
+} from '@jobs/shell/jobs/data/jobsApi';
 
 vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({ useGuestMigrationRefresh: vi.fn() }));
 vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetchResult: vi.fn() }));
@@ -16,7 +21,7 @@ vi.mock('@jobs/store/guestPersistence', () => ({
   listGuestResumeSummaries: () => [],
 }));
 
-import { useHubProductData } from './useHubProductData';
+import { useHubJobMatches, useHubProductData } from './useHubProductData';
 
 describe('useHubProductData.upsertApplication', () => {
   it('ignores an answer without an application, as a pending email apply sends (W2)', () => {
@@ -37,4 +42,36 @@ describe('useHubProductData.upsertApplication', () => {
     act(() => result.current.upsertApplication({ ...row, status: 'applied' }));
     expect(result.current.applications).toEqual([{ ...row, status: 'applied' }]);
   });
+});
+
+it('uses a new server score when a previously matched role returns', () => {
+  const { result, rerender } = renderHook(
+    (jobs: JobSummary[]) => useHubJobMatches({ jobs, matchedResumeId: 'r1', needsMatch: true }),
+    { initialProps: [{ id: 'j1', matchScore: 86 }] as JobSummary[] },
+  );
+  expect(result.current.matches.j1?.score).toBe(86);
+  rerender([{ id: 'j1', matchScore: 55 }] as JobSummary[]);
+  expect(result.current.matches.j1?.score).toBe(55);
+});
+
+it('ignores a late fallback score across an empty page and a résumé change', async () => {
+  let finish!: (matches: MatchMap) => void;
+  vi.mocked(matchJobs).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { result, rerender } = renderHook(
+    ({ resumeId, jobs }: { resumeId: string; jobs: JobSummary[] }) =>
+      useHubJobMatches({ jobs, matchedResumeId: resumeId, needsMatch: true }),
+    { initialProps: { resumeId: 'first', jobs: [{ id: 'job' }] as JobSummary[] } },
+  );
+  expect(result.current.matchPending).toBe(true);
+  rerender({ resumeId: 'second', jobs: [] });
+  rerender({ resumeId: 'second', jobs: [{ id: 'job', matchScore: 73 }] as JobSummary[] });
+  await act(async () => finish({ job: { score: 99, matchedSkills: [], missingSkills: [] } }));
+  expect(result.current.matches.job?.score).toBe(73);
+  expect(result.current.matchPending).toBe(false);
+  expect(matchJobs).toHaveBeenCalledTimes(1);
 });

@@ -908,6 +908,23 @@
     position: static;
     flex-direction: column;
   }
+  .jobs-app .rstudio-dock__jump,
+  .jobs-app .rstudio-dock .rstudio-dock__preview {
+    height: 2.125rem;
+    font-size: 0.8125rem;
+    padding-inline: 0.5rem;
+  }
+  .jobs-app .rstudio-dock__jump {
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--jobs-radius-control);
+    max-width: 7rem;
+  }
+  .jobs-app .rstudio-dock__views button {
+    height: 1.875rem;
+    padding-inline: 0.5rem;
+  }
   /* Compact: one slim row of icon + label pills, badges inline. */
   .jobs-app .rstudio-dock[data-overlay] .rstudio-dock__tabs {
     flex-direction: row;

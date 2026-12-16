@@ -246,6 +246,13 @@ describe('Jobs routes', () => {
     },
   );
 
+  it('keeps the private workspace closed on a direct member visit', async () => {
+    renderAt('/private-workspace');
+    expect(await screen.findByText(/This page is unavailable/)).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Private workspace' })).toBeNull();
+    expect(screen.queryByRole('navigation', { name: 'Private workspace' })).toBeNull();
+  });
+
   it('shows a not-found page with the way back for an address with no page', async () => {
     renderAt('/nope/deeper');
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeTruthy();

@@ -64,7 +64,8 @@ export function QuickAddDialog({
   const linkRef = useRef<HTMLInputElement>(null);
   const companion = useCompanionBridge();
   const [resumes, setResumes] = useState<readonly ResumeSummary[]>(initialResumes ?? []);
-  const [resumesLoaded, setResumesLoaded] = useState(Boolean(initialResumes?.length));
+  const matchRequest = useRef(0);
+  const autoPicked = useRef(false);
   const [entryMode, setEntryMode] = useState<QuickAddEntryMode>('link');
   const [link, setLink] = useState('');
   const [title, setTitle] = useState('');
@@ -82,51 +83,88 @@ export function QuickAddDialog({
 
   useEffect(() => linkRef.current?.focus(), []);
 
+  const jobId = linearBitsJobId(link);
+  const external = jobId && entryMode === 'link' ? null : parseHttpUrl(link);
+  const loadResumes =
+    signedIn && entryMode === 'link' && Boolean(jobId || external) && !resumes.length;
+  useEffect(() => {
+    if (!loadResumes) return;
+    let live = true;
+    void listResumesResult()
+      .then((result) => {
+        if (live && result.ok) setResumes(result.data);
+      })
+      .catch(() => {
+        // Auto-pick can still populate the list from its recommendations.
+      });
+    return () => {
+      live = false;
+    };
+  }, [loadResumes]);
+
+  // A recommendation belongs to the posting that was ranked. Never let it
+  // replace a later manual choice or carry over to another job.
+  useEffect(() => {
+    ++matchRequest.current;
+    setRecommending(false);
+    setRecommendHint('');
+    autoPicked.current = false;
+    setResumeId('');
+  }, [link, entryMode]);
+
+  const cancelMatch = () => {
+    ++matchRequest.current;
+    setRecommending(false);
+    if (autoPicked.current) setResumeId('');
+    autoPicked.current = false;
+    setRecommendHint('');
+  };
+
   const loadAndMatchResumes = async () => {
     if (recommending) return;
+    const request = ++matchRequest.current;
     setRecommending(true);
     setRecommendHint('');
     try {
-      let current = resumes;
-      if (!resumesLoaded && signedIn) {
-        const listRes = await listResumesResult();
-        if (listRes.ok) {
-          current = listRes.data;
-          setResumes(current);
-          setResumesLoaded(true);
-        }
-      }
-      const res = await recommendResumes({
-        ...(jobId ? { jobId } : {}),
-        ...(title.trim() ? { title: title.trim() } : {}),
-        ...(company.trim() ? { company: company.trim() } : {}),
-        ...(description.trim() ? { description: description.trim() } : {}),
-      });
+      // Hidden fields from a previously pasted URL must not override the
+      // catalog job's own title, company or description.
+      const res = await recommendResumes(
+        jobId
+          ? { jobId }
+          : {
+              ...(title.trim() ? { title: title.trim() } : {}),
+              ...(company.trim() ? { company: company.trim() } : {}),
+              ...(description.trim() ? { description: description.trim() } : {}),
+            },
+      );
+      if (request !== matchRequest.current) return;
       const top = res.recommendations[0];
       if (top) {
-        if (!current.some((r) => r.id === top.resumeId)) {
-          setResumes(
-            res.recommendations.map((r) => ({
-              id: r.resumeId,
-              title: r.title,
-            })) as ResumeSummary[],
-          );
-          setResumesLoaded(true);
-        }
+        setResumes((current) =>
+          current.some((r) => r.id === top.resumeId)
+            ? current
+            : [
+                ...current,
+                ...res.recommendations
+                  .filter((r) => !current.some((existing) => existing.id === r.resumeId))
+                  .map((r) => ({ id: r.resumeId, title: r.title }) as ResumeSummary),
+              ],
+        );
+        autoPicked.current = true;
         setResumeId(top.resumeId);
         const rolePart = top.roleName ? ` (${top.roleName})` : '';
         const scorePart = top.score > 0 ? ` · ${top.score}% fit` : '';
         setRecommendHint(`Picked ${top.title}${rolePart}${scorePart}`);
+      } else {
+        setRecommendHint('No résumé recommendation is available for this posting.');
       }
     } catch {
-      setRecommendHint('Could not rank résumés right now.');
+      if (request === matchRequest.current) setRecommendHint('Could not rank résumés right now.');
     } finally {
-      setRecommending(false);
+      if (request === matchRequest.current) setRecommending(false);
     }
   };
 
-  const jobId = linearBitsJobId(link);
-  const external = jobId ? null : parseHttpUrl(link);
   // A manual lead has no posting for AI Apply to open.
   const visibleStages = canAIApply && entryMode === 'link' ? STAGES : STAGES.slice(0, 2);
   const aiApply = mode === 'ai_apply' && visibleStages.length === 3;
@@ -141,7 +179,7 @@ export function QuickAddDialog({
     }
   };
 
-  const manualLinkInvalid = entryMode === 'manual' && Boolean(link.trim()) && !external && !jobId;
+  const manualLinkInvalid = entryMode === 'manual' && Boolean(link.trim()) && !external;
   const missing =
     entryMode === 'manual' || (external && !jobId)
       ? [
@@ -157,13 +195,13 @@ export function QuickAddDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!ready || busy) return;
+    if (!ready || busy || recommending) return;
     setBusy(true);
     setError(null);
     const targetStatus: 'saved' | 'applied' = mode === 'applied' ? 'applied' : 'saved';
 
     if (entryMode === 'manual') {
-      const url = jobId ? link.trim() : external?.toString();
+      const url = external?.toString();
       const res = await createManualApplication({
         title: title.trim(),
         company: company.trim(),
@@ -182,7 +220,7 @@ export function QuickAddDialog({
     }
 
     const result = jobId
-      ? await onAddJob(jobId, { status: targetStatus })
+      ? await onAddJob(jobId, { status: targetStatus, ...(resumeId ? { resumeId } : {}) })
       : await onAddUrl({
           url: external!.toString(),
           title: title.trim(),
@@ -298,8 +336,8 @@ export function QuickAddDialog({
             id={`${id}-resume`}
             value={resumeId}
             onChange={(e) => {
+              cancelMatch();
               setResumeId(e.target.value);
-              setRecommendHint('');
             }}
             className={FIELD}
           >
@@ -327,12 +365,21 @@ export function QuickAddDialog({
       icon={Plus}
       onClose={onClose}
     >
-      <form onSubmit={(event) => void submit(event)} aria-label="Add an application from a link">
+      <form
+        onSubmit={(event) =>
+          void submit(event).catch(() => {
+            setBusy(false);
+            setError('Could not confirm the save. Check the tracker before trying again.');
+          })
+        }
+        aria-label="Add an application from a link"
+      >
         <div className="jobs-dialog__body grid gap-3">
           {signedIn ? (
             <EntryModeToggle
               value={entryMode}
               onChange={(next) => {
+                if (next === 'manual' && mode === 'ai_apply') setMode('saved');
                 setEntryMode(next);
                 setError(null);
               }}
@@ -408,7 +455,10 @@ export function QuickAddDialog({
                       <input
                         id={`${id}-title`}
                         value={title}
-                        onChange={(event) => setTitle(event.target.value)}
+                        onChange={(event) => {
+                          cancelMatch();
+                          setTitle(event.target.value);
+                        }}
                         placeholder="e.g. Senior Backend Engineer"
                         className={FIELD}
                       />
@@ -420,7 +470,10 @@ export function QuickAddDialog({
                       <input
                         id={`${id}-company`}
                         value={company}
-                        onChange={(event) => setCompany(event.target.value)}
+                        onChange={(event) => {
+                          cancelMatch();
+                          setCompany(event.target.value);
+                        }}
                         className={FIELD}
                       />
                     </div>
@@ -445,7 +498,10 @@ export function QuickAddDialog({
                     <textarea
                       rows={4}
                       value={description}
-                      onChange={(e) => setDescription(e.target.value)}
+                      onChange={(e) => {
+                        cancelMatch();
+                        setDescription(e.target.value);
+                      }}
                       placeholder="Paste key responsibilities and skills…"
                       className="mt-2 w-full rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
                     />
@@ -455,7 +511,9 @@ export function QuickAddDialog({
               ) : null}
             </>
           )}
-          {error ? <Notice compact badge="Not added" badgeTone="warning" title={error} /> : null}
+          {error ? (
+            <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
+          ) : null}
         </div>
         {missing.length > 0 ? (
           <p
@@ -473,7 +531,7 @@ export function QuickAddDialog({
             type="submit"
             variant="primary"
             size="sm"
-            disabled={!ready}
+            disabled={!ready || recommending}
             loading={busy}
             aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
           >

@@ -403,6 +403,55 @@ describe('useJobsCatalog', () => {
     expect(result.current.error).toBe('Network down');
   });
 
+  it('keeps the explicit URL order and page on Back even if the new search fails', async () => {
+    listJobsMock
+      .mockResolvedValueOnce(page([job('old')]))
+      .mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderCatalog();
+    await advance(0);
+    act(() => {
+      result.current.updateFilter(
+        { ...EMPTY_FILTER, query: 'Stripe', sort: 'fresh' },
+        { fromUrl: true },
+      );
+      result.current.changePage(4);
+    });
+    await advance(450);
+    expect(result.current.filter.sort).toBe('fresh');
+    expect(result.current.page).toBe(4);
+    expect(result.current.error).toBe('offline');
+    expect(result.current.jobs).toEqual([]);
+  });
+
+  it('does not fetch the same listing again for an equivalent filter', async () => {
+    listJobsMock.mockResolvedValue(page([job('one')]));
+    const { result } = renderCatalog();
+    await advance(0);
+    act(() => result.current.updateFilter({ ...EMPTY_FILTER, roles: [] }));
+    await advance(500);
+    expect(listJobsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not attach an old listing or coverage to a different résumé', async () => {
+    listJobsMock
+      .mockResolvedValueOnce({
+        ...page([{ ...job('same'), matchScore: 90 }]),
+        matchCoverage: { resumeId: 'one', scored: 1, total: 2 },
+      })
+      .mockResolvedValueOnce(page([{ ...job('same'), matchScore: 40 }]));
+    const { result, rerender } = renderWithSelection({
+      matchedResumeId: 'one',
+      matchSelectionResolved: true,
+    });
+    await advance(0);
+    expect(result.current.jobs[0]?.matchScore).toBe(90);
+    rerender({ matchedResumeId: 'two', matchSelectionResolved: true });
+    expect(result.current.jobs).toEqual([]);
+    expect(result.current.matchCoverage).toBeNull();
+    await advance(0);
+    expect(result.current.jobs[0]?.matchScore).toBe(40);
+  });
+
   it('holds the first listing until résumé selection settles, then asks once with it', async () => {
     listJobsMock.mockResolvedValue(page([job('scored')]));
     const { rerender } = renderWithSelection({

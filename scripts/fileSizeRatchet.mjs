@@ -73,7 +73,6 @@ export const FILE_SIZE_RATCHET = {
   'apps/jobs/shell/salaries/SalaryInsightsPage.tsx': 786,
   'apps/jobs/shell/salaries/components/SalaryInsightsCharts.tsx': 972,
   'apps/jobs/shell/salaries/salaryInsightsApi.ts': 699,
-  'apps/jobs/shell/settings/JobsSettingsPage.tsx': 654,
   'jobsPlatform/JobsSettingsPanel.tsx': 785,
   'jobsPlatform/JobsSourcesPanel.tsx': 760,
   'jobsPlatform/SourceYieldPanel.tsx': 713,

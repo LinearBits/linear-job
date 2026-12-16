@@ -11,6 +11,8 @@ vi.mock('@jobs/shell/hub/resume-lab/applicantKitExport', () => download);
 
 import {
   acceptParseProposal,
+  createResumeFromMapping,
+  uploadResume,
   customizeResume,
   deleteResume,
   dismissParseProposal,
@@ -31,6 +33,61 @@ import {
 describe('resume request failures in plain words', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('rejects basic, failed, or still-processing responses as unfinished imports', async () => {
+    const request = vi.spyOn(globalThis, 'fetch');
+    const file = new File(['sample'], 'resume.txt');
+    for (const partial of [
+      { parseMode: 'basic' },
+      { parseStatus: 'processing' },
+      { parseError: 'Provider refused' },
+      { mapping: null },
+    ]) {
+      request.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: 'r1',
+            parseMode: 'ai',
+            parseStatus: 'ready',
+            mapping: { summary: 'sample' },
+            ...partial,
+          }),
+          { status: 201 },
+        ),
+      );
+      await expect(uploadResume(file)).resolves.toMatchObject({
+        ok: false,
+        code: 'resume_ai_parse_failed',
+      });
+    }
+  });
+
+  it('passes through a rejected key and saves manual drafts without a multipart request', async () => {
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Connect a key', code: 'resume_ai_key_required' }), {
+          status: 403,
+        }),
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'draft' }), { status: 201 }));
+    await expect(uploadResume(new File(['sample'], 'cv.txt'))).resolves.toMatchObject({
+      ok: false,
+      code: 'resume_ai_key_required',
+    });
+    const mapping = { summary: 'Manual draft' } as ResumeMapping;
+    await expect(createResumeFromMapping({ title: 'Manual', mapping })).resolves.toMatchObject({
+      ok: true,
+      resume: { id: 'draft' },
+    });
+    expect(request).toHaveBeenLastCalledWith(
+      'https://api.example.test/api/resumes/drafts',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ title: 'Manual', mapping, isPublic: false }),
+      }),
+    );
   });
 
   it('says the server could not be reached instead of "Network error"', async () => {

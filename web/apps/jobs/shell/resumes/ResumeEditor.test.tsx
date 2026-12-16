@@ -235,6 +235,32 @@ describe('ResumeEditor live preview', () => {
     expect(screen.getByRole('tab', { name: /^Edit/ }).getAttribute('aria-selected')).toBe('false');
   });
 
+  it('opens phone drafts on editable fields and jumps by section before previewing', async ({
+    onTestFinished,
+  }) => {
+    window.innerWidth = 390;
+    const matchMedia = window.matchMedia.bind(window);
+    const phone = vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = matchMedia(query);
+      if (query === '(max-width: 1023px)') Object.defineProperty(list, 'matches', { value: true });
+      return list;
+    });
+    onTestFinished(() => phone.mockRestore());
+    const { container } = render(<ResumeEditor resume={resume} onSaved={vi.fn()} />);
+    const page = container.querySelector('.rstudio-center')!;
+    expect(page.hasAttribute('inert')).toBe(true);
+    const jump = within(dockPanel()).getByRole('combobox', { name: 'Jump to section' });
+    fireEvent.change(jump, { target: { value: 'contact' } });
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute('data-rail-section')).toBe('contact'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview résumé' }));
+    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(page.hasAttribute('inert')).toBe(false);
+    expect(screen.getByRole('button', { name: 'Export' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
   it('switches templates from Design and marks the résumé unsaved', () => {
     const { container } = render(<ResumeEditor resume={resume} onSaved={vi.fn()} />);
 
@@ -1659,6 +1685,14 @@ describe('ResumeEditor coach, history and workspace tools', () => {
       ),
     );
     expect(mockDownloadResumeExport).not.toHaveBeenCalled();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Copy as plain text/ }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Tailored for Acme.')),
+    );
   });
 
   it('turns off History restore and Update from file while a draft is on the page', () => {

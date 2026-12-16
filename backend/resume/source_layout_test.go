@@ -565,7 +565,7 @@ func TestSourceLayoutEndpointPrefersStoredOriginal(t *testing.T) {
 
 func TestUploadStartsInTheFileDesign(t *testing.T) {
 	store := newOriginalFileFakeStore()
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, store)
 	rec := serve(t, h, multipartResumeRequest(t, "cv.pdf", "application/pdf", styledResumePDF(t)))
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
@@ -580,7 +580,7 @@ func TestUploadStartsInTheFileDesign(t *testing.T) {
 	}
 
 	txtStore := newOriginalFileFakeStore()
-	h = newTestHandler(txtStore, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h = newUploadHandler(t, txtStore)
 	if rec := serve(t, h, multipartResumeRequest(t, "cv.txt", "text/plain", []byte("Jane Doe\nSummary\nEngineer"))); rec.Code != http.StatusCreated {
 		t.Fatalf("txt status = %d", rec.Code)
 	}
@@ -594,7 +594,7 @@ func TestUploadStartsInTheFileDesign(t *testing.T) {
 }
 
 func TestPreviewReturnsTheDesignBesideTheMapping(t *testing.T) {
-	h := newTestHandler(newOriginalFileFakeStore(), fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, newOriginalFileFakeStore())
 	req := multipartResumeRequest(t, "cv.pdf", "application/pdf", styledResumePDF(t))
 	req.URL.Path = "/api/resumes/preview"
 	rec := serve(t, h, req)

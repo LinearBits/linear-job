@@ -1,4 +1,3 @@
-import { PLACEHOLDER_SOURCE_FILENAME } from '@jobs/shell/resumes/data/placeholderSource';
 import {
   createApplication,
   listApplications,
@@ -7,7 +6,13 @@ import {
   type ApplicationPatch,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
-import { listResumesResult, updateResume, uploadResume } from '@jobs/shell/resumes/data/resumesApi';
+import {
+  createResumeFromMapping,
+  getResumeAiRoute,
+  listResumesResult,
+  updateResume,
+  uploadResume,
+} from '@jobs/shell/resumes/data/resumesApi';
 import { createAnswer, createCoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { upsertApplicationByUrl } from '@jobs/shell/pipeline/applications/applicationsByUrlApi';
 import { migrateSavedSearchesToAccount } from '@jobs/shell/hub/shared/savedSearchesSync';
@@ -235,35 +240,46 @@ async function migrateResumes(owner: string): Promise<{
   const migratedIds: string[] = [];
   let migrated = 0;
   let failed = 0;
+  let canParseFiles: boolean | undefined;
   for (const resume of local) {
     const file = await getGuestResumeFile(resume.id);
     let cloudId = uploaded[resume.id];
+    let createdFromMapping = false;
     if (!cloudId) {
-      const uploadFile =
-        file ??
-        new File([resume.mapping.summary || resume.title], PLACEHOLDER_SOURCE_FILENAME, {
-          type: 'text/plain',
-        });
-      const res = await uploadResume(uploadFile, {
-        title: resume.title,
-        isPublic: resume.isPublic,
-      });
-      if (!res.ok) {
+      // Keep older guest files on this device until the signed-in account has a key.
+      if (file && canParseFiles === undefined) {
+        const route = await getResumeAiRoute();
+        canParseFiles =
+          route.ok && route.data.available && ['byok', 'platform'].includes(route.data.source);
+      }
+      if (file && !canParseFiles) {
+        failed++;
+        continue;
+      }
+      const res = file
+        ? await uploadResume(file, { title: resume.title, isPublic: resume.isPublic })
+        : await createResumeFromMapping({
+            title: resume.title,
+            mapping: resume.mapping,
+            isPublic: resume.isPublic,
+          });
+      if (!res.ok || !res.resume?.id) {
         failed++;
         continue;
       }
       cloudId = res.resume.id;
-      if (cloudId) {
-        uploaded[resume.id] = cloudId;
-        saveResumeUploads({ ...others, ...uploaded });
-      }
+      createdFromMapping = !file;
+      uploaded[resume.id] = cloudId;
+      saveResumeUploads({ ...others, ...uploaded });
     }
 
-    const updated = await updateResume(cloudId, {
-      title: resume.title,
-      mapping: resume.mapping,
-      isPublic: resume.isPublic,
-    });
+    const updated =
+      createdFromMapping ||
+      (await updateResume(cloudId, {
+        title: resume.title,
+        mapping: resume.mapping,
+        isPublic: resume.isPublic,
+      }));
     if (!updated) {
       failed++;
       continue;

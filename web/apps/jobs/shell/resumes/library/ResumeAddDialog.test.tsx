@@ -21,8 +21,6 @@ describe('ResumeAddDialog', () => {
         onAdded={vi.fn()}
         onStartBlank={onStartBlank}
         onOpenSettings={vi.fn()}
-        ensureSignedIn={async () => 'u1'}
-        useLocal={false}
         atLimit={false}
       />,
     );
@@ -43,8 +41,6 @@ describe('ResumeAddDialog', () => {
         onAdded={vi.fn()}
         onStartBlank={vi.fn()}
         onOpenSettings={vi.fn()}
-        ensureSignedIn={async () => 'u1'}
-        useLocal={false}
         atLimit
       />,
     );

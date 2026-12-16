@@ -1,0 +1,290 @@
+.jobs-app .jobs-guide {
+  min-width: 0;
+  container-type: inline-size;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .jobs-guide :is(a, button, summary, select, input[type='checkbox']) {
+  cursor: pointer;
+}
+
+.jobs-app .jobs-guide :is(button, a, select, summary, [tabindex]):focus-visible,
+.jobs-app .jobs-guide .jg-find:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--jh-glow);
+}
+
+.jobs-app .jobs-guide .jg-tools,
+.jobs-app
+  .jobs-guide
+  :is(
+    .jg-fast,
+    .jg-hub,
+    .jg-strip,
+    .jg-actions,
+    .jg-setlinks,
+    .jg-links,
+    .jg-dates,
+    .jg-sources,
+    .jg-bar,
+    .jg-job-top,
+    nav
+  ) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.jobs-app .jobs-guide .jg-tools:not(:empty) {
+  margin-bottom: 12px;
+  gap: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.jobs-app .jobs-guide .jg-jump {
+  margin-left: auto;
+}
+
+.jobs-app .jobs-guide .jg-tools [aria-pressed='true'] {
+  color: var(--accent-text);
+  border-color: currentColor;
+  background: var(--jh-soft-2);
+}
+
+.jobs-app .jobs-guide :is(select, .jg-find) {
+  min-width: 0;
+  max-width: 100%;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  padding-inline: 8px;
+  color: var(--text);
+}
+
+.jobs-app .jobs-guide .jg-find {
+  display: flex;
+  align-items: center;
+  flex: 1 1 220px;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+.jobs-app .jobs-guide .jg-find input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.jobs-app .jobs-guide :is(.jg-bookmarks, .jg-content) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 16px;
+}
+
+.jobs-app .jobs-guide :is(.jg-grid, .jg-three, .jg-soloGrid, .jg-bookmarks) {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  align-items: start;
+}
+
+.jobs-app
+  .jobs-guide
+  :is(.jg-grid, .jg-three, table, .jg-actions, .jg-links, .jg-strip, .jg-sources) {
+  margin-top: 8px;
+}
+
+.jobs-app .jobs-guide :is(h2, h3, .jg-tag) {
+  font-size: 15px;
+  line-height: 1.35;
+  font-weight: 550;
+  color: var(--text);
+  margin: 4px 0 8px;
+}
+
+.jobs-app .jobs-guide :is(.jg-intro, .jg-cap, header) h2 {
+  letter-spacing: -0.02em;
+  font-size: 20px;
+}
+
+.jobs-app .jobs-guide :is(a, button:not([class*='jobs-btn'])) {
+  color: var(--accent-text);
+  font-size: 13px;
+  text-align: start;
+  text-underline-offset: 3px;
+}
+
+.jobs-app .jobs-guide :is(a, button:not([class*='jobs-btn'])):hover {
+  text-decoration: underline;
+}
+
+.jobs-app .jobs-guide a > svg {
+  display: inline-block;
+  vertical-align: -2px;
+}
+
+.jobs-app .jobs-guide :is(p, small, .jg-terms, .jg-kicker, .jg-over) {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.jobs-app .jobs-guide :is(small, .jg-terms, .jg-kicker, .jg-over, .jg-fine) {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .jobs-guide p + p {
+  margin-top: 8px;
+}
+
+.jobs-app .jobs-guide :is(strong, b, .jg-role) {
+  font-weight: 550;
+  color: var(--text);
+}
+
+.jobs-app .jobs-guide :is(section, article, details, aside, .jg-table) {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.jobs-app .jobs-guide :is(details, .jg-grid) + :is(details, .jg-table) {
+  margin-top: 8px;
+}
+
+.jobs-app .jobs-guide details > section {
+  padding: 12px 0 0;
+  border: 0;
+}
+
+.jobs-app .jobs-guide summary {
+  font-weight: 550;
+  font-size: 14px;
+}
+
+.jobs-app .jobs-guide details[open] > summary {
+  color: var(--accent-text);
+}
+
+.jobs-app .jobs-guide summary :is(small, .jg-sectionCount) {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--text-2);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .jobs-guide :is(.jg-row, .jg-item, .jg-bookmarks :is(button, a), .jg-choices > *) {
+  display: block;
+  width: 100%;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--border);
+}
+
+.jobs-app
+  .jobs-guide
+  :is(.jg-row, .jg-item, .jg-bookmarks :is(button, a), .jg-choices > *):last-child {
+  border: 0;
+  padding-bottom: 0;
+}
+
+.jobs-app .jobs-guide :is(.jg-item, .jg-row) small {
+  display: block;
+}
+
+.jobs-app .jobs-guide .jg-setchecks label {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding-block: 8px;
+  cursor: pointer;
+}
+
+.jobs-app .jobs-guide .jg-setchecks input {
+  accent-color: var(--accent-text);
+}
+
+.jobs-app .jobs-guide .jg-setchecks label:has(:checked) span {
+  text-decoration: line-through;
+}
+
+.jobs-app .jobs-guide .jg-table {
+  overflow-x: auto;
+}
+
+.jobs-app .jobs-guide table {
+  width: 100%;
+  min-width: 670px;
+  font-size: 13px;
+}
+
+.jobs-app .jobs-guide :is(td, th) {
+  text-align: start;
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.jobs-app .jobs-guide .jg-picker {
+  margin: auto;
+  padding: 0;
+  width: min(90vw, 480px);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.jobs-app .jobs-guide .jg-picker::backdrop {
+  background: rgb(0 0 0 / 45%);
+}
+
+.jobs-app .jobs-guide .jg-choices {
+  overflow-y: auto;
+  max-height: 52dvh;
+  margin-top: 12px;
+}
+
+.jobs-app .jobs-guide .jg-choices > * {
+  display: block;
+  padding: 8px;
+}
+
+.jobs-app .jobs-guide .jg-choices > :is(a, button):hover {
+  background: var(--jobs-muted-fill);
+}
+
+@container (min-width: 600px) {
+  .jobs-app .jobs-guide .jg-chunk .jg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .jobs-app .jobs-guide .jg-chunk .jg-actions {
+    margin-top: 0;
+    justify-content: flex-end;
+    flex-shrink: 0;
+    max-width: 40%;
+  }
+}
+
+@container (max-width: 480px) {
+  .jobs-app .jobs-guide .jg-find {
+    flex-basis: 100%;
+  }
+}

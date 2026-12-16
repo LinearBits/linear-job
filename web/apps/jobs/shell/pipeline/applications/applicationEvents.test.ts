@@ -123,6 +123,38 @@ describe('subscribeApplicationEvents', () => {
     expect(sent(1).headers).toEqual({ Accept: 'text/event-stream' });
   });
 
+  it('does not dispatch a blank line when CRLF straddles two network reads', async () => {
+    fetchMock.mockResolvedValue(streamed(changed(9, 'app-9').replaceAll('\n', '\r\n').split('')));
+    const got = listen();
+    await flush();
+    expect(got).toEqual([
+      expect.objectContaining({ change: expect.objectContaining({ applicationId: 'app-9' }) }),
+    ]);
+  });
+
+  it('rejoins an idle stream from cursor zero without reloading the tracker', async () => {
+    fetchMock
+      .mockResolvedValueOnce(streamed(['id: 0\n\n']))
+      .mockResolvedValue(streamed([changed(1, 'first-change')], true));
+    const got = listen();
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('lastEventId=0');
+    expect(got.map((message) => message.kind)).toEqual(['change']);
+  });
+
+  it('reloads on a server replay gap, then resumes at the new cursor', async () => {
+    fetchMock
+      .mockResolvedValueOnce(streamed(['id: 90\nevent: application.resync\ndata: {}\n\n']))
+      .mockResolvedValue(streamed([], true));
+    const got = listen();
+    await flush();
+    expect(got).toEqual([{ kind: 'resync' }]);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fetchMock.mock.calls[1]?.[0]).toContain('lastEventId=90');
+    expect(got).toHaveLength(1);
+  });
+
   it('resumes only from a numeric event id', async () => {
     fetchMock
       .mockResolvedValueOnce(

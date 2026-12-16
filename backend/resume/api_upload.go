@@ -8,9 +8,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 
 	learnresume "github.com/LinearBits/linear-bits/shared/resumekit"
 )
@@ -94,12 +95,28 @@ func parseResumeUploadForm(
 	}, true
 }
 
-// handlePreviewResume extracts text and returns a basic mapping without persisting
-// the source. Anonymous sessions are allowed so guest clients can seed local drafts.
+// A preview and a new upload use the same structured reading. Nothing is
+// written until the provider has returned a usable mapping.
 func (h *Handler) handlePreviewResume(w http.ResponseWriter, r *http.Request) {
-	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
+	h.readResumeUpload(w, r, true)
+}
+
+func (h *Handler) handleCreateResume(w http.ResponseWriter, r *http.Request) {
+	h.readResumeUpload(w, r, false)
+}
+
+func (h *Handler) readResumeUpload(w http.ResponseWriter, r *http.Request, preview bool) {
+	ctx := r.Context()
+	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
 	if code != 0 {
 		httputil.WriteErr(w, code, msg)
+		return
+	}
+	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
+		httputil.WriteErr(w, code, msg)
+		return
+	}
+	if !preview && !h.hasResumeSlot(w, r, p.ID) {
 		return
 	}
 	release, admitted := beginResumeIntake(w, r)
@@ -107,56 +124,60 @@ func (h *Handler) handlePreviewResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer release()
-	pythonAvailable := h.python != nil && h.python.Available()
-	upload, ok := parseResumeUploadForm(w, r, h.uploadCeiling(), pythonAvailable)
-	if !ok {
+	client := h.requireResumeParseClient(w, r, p)
+	if client == nil {
 		return
 	}
-	owner := ""
-	if p != nil {
-		owner = p.ID
-	}
-	if !h.admitUploadProcessing(w, r, owner, len(upload.data)) {
+	upload, ok := parseResumeUploadForm(w, r, h.uploadCeiling(), h.python != nil && h.python.Available())
+	if !ok || !h.admitUploadProcessing(w, r, p.ID, len(upload.data)) {
 		return
 	}
-	// Preview is a best-effort guest path: an unreadable file still returns 200
-	// with an empty draft rather than an error, but it now carries the same
-	// machine-readable code as the upload path so the intake UI can render one
-	// consistent set of guidance.
-	extracted, outcome := h.extractResumeText(r.Context(), upload.filename, upload.contentType, upload.data)
-	basicMapping, err := BasicMappingFromText(extracted.Text, upload.title)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "mapping failed")
-		return
-	}
-	parseError, parseErrorCode := "", ""
+	extracted, outcome := h.extractResumeText(ctx, upload.filename, upload.contentType, upload.data)
 	if outcome != nil {
-		parseError, parseErrorCode = outcome.Message, outcome.Code
+		writeResumeExtractionErr(w, *outcome)
+		return
 	}
-	body := map[string]any{
-		"title":            upload.title,
-		"originalFilename": upload.filename,
-		"contentType":      upload.contentType,
-		"mapping":          json.RawMessage(basicMapping),
-		"parseMode":        "basic",
-		"parseError":       parseError,
-		"parseErrorCode":   parseErrorCode,
+	if strings.TrimSpace(extracted.Text) == "" {
+		writeResumeExtractionErr(w, pythonExtractionErrorOutcome(&PythonServiceError{Code: "no_text"}))
+		return
 	}
-	// The file's design rides alongside, not inside, the mapping: a guest's new
-	// draft adopts it, while "update from file" keeps the résumé's own design.
-	// A file whose text could not be read has no design worth measuring, and
-	// this path is open to anonymous callers, so it is not read twice.
-	if outcome == nil {
+
+	reading, err := client.ParseResume(ctx, extracted.Text)
+	if err != nil {
+		status, message := llm.ErrorResponse(err, "Your AI provider could not parse this résumé. Check the provider and model in Settings → AI, then try again.")
+		writeResumeExtractionErr(w, extractionOutcome{status, "resume_ai_parse_failed", message})
+		return
+	}
+	mapping, ok := storableResumeMapping(reading)
+	var sections Mapping
+	if !ok || json.Unmarshal(mapping, &sections) != nil || !usableAISections(sections) {
+		writeResumeExtractionErr(w, extractionOutcome{http.StatusUnprocessableEntity, "resume_ai_empty",
+			"AI couldn’t separate the résumé sections reliably. Check the text or try another model."})
+		return
+	}
+	if preview {
+		// The editor only merges explicitly selected sections, keeping its own design.
+		sections.TemplateID = ""
+		sections.Presentation = nil
+		body := map[string]any{
+			"title": upload.title, "originalFilename": upload.filename, "contentType": upload.contentType,
+			"mapping": sections, "parseMode": "ai",
+		}
 		if layout, err := AnalyzeSourceLayout(upload.filename, upload.contentType, upload.data); err == nil && layout != nil {
 			body["sourceLayout"] = layout
 		}
+		httputil.WriteJSON(w, http.StatusOK, body)
+		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, body)
+	mapping = adoptParsedSectionTitlesOver(nil, adoptSuggestedTemplateOver(nil, mapping))
+	mapping = withUploadSourceLayout(upload.filename, upload.contentType, upload.data, mapping)
+	h.saveNewResume(w, r, p.ID, upload, extracted, mapping, "ai")
 }
 
-func (h *Handler) handleCreateResume(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
+// Studio drafts carry an already edited mapping, never an uploaded source.
+// A filename such as resume.txt is not an exemption on the upload endpoint.
+func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request) {
+	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return
@@ -165,85 +186,53 @@ func (h *Handler) handleCreateResume(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, code, msg)
 		return
 	}
-	existing, err := h.repo.ListResumes(ctx, p.ID)
+	if !h.hasResumeSlot(w, r, p.ID) {
+		return
+	}
+	body, err := httputil.DecodeJSON[struct {
+		Title    string
+		Mapping  json.RawMessage
+		IsPublic bool
+	}](w, r, maxGoExtractorFileBytes)
+	mapping, ok := storableResumeMapping(body.Mapping)
+	if err != nil || !ok {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid résumé draft")
+		return
+	}
+	title := sanitizeResumeTitle(body.Title)
+	draft := &resumeUploadForm{filename: "resume.txt", contentType: "text/plain", title: title, data: []byte(title), isPublic: body.IsPublic}
+	h.saveNewResume(w, r, p.ID, draft, extractedResume{}, sanitizeMappingSourceStyle(mapping), "basic")
+}
+
+func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner string) bool {
+	existing, err := h.repo.ListResumes(r.Context(), owner)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
+		return false
 	}
 	if len(existing) >= MaxResumesPerOwner {
 		writeResumeQuotaError(w, len(existing))
-		return
+		return false
 	}
+	return true
+}
 
-	release, admitted := beginResumeIntake(w, r)
-	if !admitted {
-		return
-	}
-	defer release()
-	canUsePython := h.python != nil && h.python.Available()
-	upload, ok := parseResumeUploadForm(w, r, h.uploadCeiling(), canUsePython)
-	if !ok {
-		return
-	}
-
-	if !h.admitUploadProcessing(w, r, p.ID, len(upload.data)) {
-		return
-	}
-	extracted, extractionOutcome := h.extractResumeText(ctx, upload.filename, upload.contentType, upload.data)
-	rawText := extracted.Text
-	var extractionErr error
-	if extractionOutcome != nil {
-		// A deterministic verdict (spoofed, encrypted, corrupt, no text) is a
-		// user-fixable problem, so reject instead of storing a source that can
-		// never be parsed and would sit in the four-resume quota forever.
-		// Oversized sources also reject on availability failure: the Go
-		// fallback can never recover them, so persisting would burn a slot.
-		if extractionOutcome.Status != http.StatusServiceUnavailable ||
-			int64(len(upload.data)) > maxGoExtractorFileBytes {
-			writeResumeExtractionErr(w, *extractionOutcome)
-			return
-		}
-		extractionErr = errors.New(extractionOutcome.Code)
-	}
-	useAI := h.aiResumeEnabled(r.Context(), p)
-	var basicMapping json.RawMessage
-	if useAI {
-		basicMapping, err = BasicMappingFromText(rawText, upload.title)
-	} else {
-		basicMapping, err = minimalSeedMapping(upload.title)
-	}
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "mapping failed")
-		return
-	}
-	basicMapping = withUploadSourceLayout(upload.filename, upload.contentType, upload.data, basicMapping)
-
-	ingestion, supportsIngestion := h.repo.(resumeIngestionStore)
-	parseStatus := "ready"
-	parseError := ""
-	if extractionErr != nil {
-		parseStatus = "failed"
-		parseError = "The source was saved, but the document reader was unavailable. Reprocess it from the editor."
-	}
-	if supportsIngestion && useAI && extractionErr == nil {
-		parseStatus = "processing"
-	} else if supportsIngestion && extractionErr == nil && !useAI {
-		parseStatus = "needs_review"
-		parseError = parseErrAIKeyRequired
-	}
-
-	chunks := BuildResumeChunks(basicMapping, rawText)
-	initialDiagnostics := basicParseDiagnostics(basicMapping, extracted.Extraction)
+func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner string, upload *resumeUploadForm, extracted extractedResume, mapping json.RawMessage, mode string) {
+	ctx := r.Context()
 	var resume *Resume
-	if supportsIngestion {
+	var err error
+	if ingestion, ok := h.repo.(resumeIngestionStore); ok {
+		var diagnostics *ResumeParseDiagnostics
+		if mode == "ai" {
+			diagnostics = laneParseDiagnostics(mode, mapping, extracted.Extraction)
+			diagnostics.Diagnostics.Ungrounded = groundMapping(mapping, extracted.Text)
+		}
 		resume, err = ingestion.CreateResumeUpload(
-			ctx, p.ID, upload.title, upload.filename, upload.contentType, upload.data, rawText, basicMapping, upload.isPublic,
-			parseStatus, "basic", parseError,
-			initialDiagnostics,
-			chunks,
+			ctx, owner, upload.title, upload.filename, upload.contentType, upload.data, extracted.Text, mapping, upload.isPublic,
+			"ready", mode, "", diagnostics, BuildResumeChunks(mapping, extracted.Text),
 		)
 	} else {
-		resume, err = h.repo.CreateResume(ctx, p.ID, upload.title, upload.filename, upload.contentType, upload.data, rawText, basicMapping, upload.isPublic)
+		resume, err = h.repo.CreateResume(ctx, owner, upload.title, upload.filename, upload.contentType, upload.data, extracted.Text, mapping, upload.isPublic)
 	}
 	if err != nil {
 		if errors.Is(err, ErrResumeLimitReached) {
@@ -261,41 +250,11 @@ func (h *Handler) handleCreateResume(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
 		return
 	}
-	h.storeOriginalFile(ctx, p.ID, resume.ID, upload.filename, upload.contentType, upload.data)
-	if supportsIngestion && extractionErr == nil && useAI {
-		job := resumeProcessingJob{
-			kind: resumeProcessSource, resumeID: resume.ID, ownerID: p.ID,
-			expectedVersion: resume.MappingVersion, rawText: rawText,
-			mapping: basicMapping, parseMode: "basic", useAI: true, initialUpload: true,
-			extraction: extracted.Extraction,
-		}
-		if !h.enqueueResumeProcessing(ingestion, job) {
-			if updated := h.finishUnqueuedResumeProcessing(ctx, ingestion, job, "needs_review",
-				"The source is safe, but processing is busy. Retry from the resume editor.", chunks); updated != nil {
-				resume = updated
-			}
-		}
+	if mode == "ai" {
+		h.storeOriginalFile(ctx, owner, resume.ID, upload.filename, upload.contentType, upload.data)
 	}
+	h.notifyMappingChanged(ctx, resume.ID, owner, mapping)
 	httputil.WriteJSON(w, http.StatusCreated, resume)
-}
-
-func minimalSeedMapping(title string) (json.RawMessage, error) {
-	name := strings.TrimSpace(title)
-	if name == "" || name == "My Resume" {
-		name = "Resume"
-	}
-	return json.Marshal(Mapping{
-		Contact: Contact{
-			Name:  name,
-			Links: []string{},
-		},
-		Skills:         []Skill{},
-		Experience:     []Experience{},
-		Projects:       []Project{},
-		Education:      []Education{},
-		Certifications: []Certification{},
-		TemplateID:     "classic",
-	})
 }
 
 func writeResumeQuotaError(w http.ResponseWriter, count int) {
@@ -334,8 +293,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 	}
 	// Refused before the daily budget is reserved: a retry that cannot run
 	// must not spend an attempt.
-	if !h.aiResumeEnabled(r.Context(), p) {
-		httputil.WriteErr(w, http.StatusForbidden, aiKeyRequiredMessage)
+	if h.requireResumeParseClient(w, r, p) == nil {
 		return
 	}
 	release, admitted := beginResumeIntake(w, r)

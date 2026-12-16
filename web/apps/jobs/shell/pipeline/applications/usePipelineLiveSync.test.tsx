@@ -15,6 +15,7 @@ vi.mock('@jobs/platform/api/platformClient', () => ({ platformFetchResult: hoist
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
   updateApplication: hoisted.updateApplication,
+  deleteApplicationResult: vi.fn().mockResolvedValue({ ok: true }),
 }));
 vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({
   useGuestMigrationRefresh: () => undefined,
@@ -37,7 +38,7 @@ vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
 }));
 
 import { usePipelineApplications } from './usePipelineApplications';
-import { alreadyShown, isNewerRow } from './usePipelineLiveSync';
+import { alreadyShown, isNewerRow, readChangedApplications } from './usePipelineLiveSync';
 
 const EARLY = '2026-12-15T09:00:00Z';
 const LATER = '2026-12-15T10:00:00Z';
@@ -51,6 +52,11 @@ const COUNTS = { tentative: 0, saved: 2, applied: 0, interviewing: 0, offer: 0 }
 /** The board lists `rows`; single reads answer from `server` (missing ids are 404). */
 function serve(rows: Application[], server: Record<string, Application>) {
   hoisted.fetchResult.mockImplementation(async (path: string) => {
+    const ids = new URL(path, 'http://localhost').searchParams.get('applicationIds');
+    if (ids) {
+      const byId = Object.fromEntries(ids.split(',').map((id) => [id, server[id] ?? null]));
+      return { ok: true, status: 200, data: { byId } };
+    }
     const single = /^\/api\/jobs\/applications\/([^?/]+)$/.exec(path);
     if (single) {
       const found = server[decodeURIComponent(single[1]!)];
@@ -123,11 +129,26 @@ describe('usePipelineApplications live sync', () => {
         'interviewing',
       ]),
     );
-    expect(
-      singleReads()
-        .map(([path]) => path)
-        .sort(),
-    ).toEqual(['/api/jobs/applications/a', '/api/jobs/applications/b']);
+    expect(singleReads()).toHaveLength(0);
+    expect(hoisted.fetchResult).toHaveBeenLastCalledWith(
+      '/api/jobs/applications?applicationIds=a,b',
+    );
+  });
+
+  it('refreshes every changed id beyond the first hundred without a request per role', async () => {
+    const ids = Array.from({ length: 235 }, (_, index) => `role-${index}`);
+    serve([], Object.fromEntries(ids.map((id) => [id, row(id, 'offer', LATER)])));
+    const found = await readChangedApplications(ids);
+    expect(found.size).toBe(ids.length);
+    expect(found.get('role-234')?.status).toBe('offer');
+    expect(hoisted.fetchResult).toHaveBeenCalledTimes(3);
+  });
+
+  it('never interprets a missing batch response as deletion', async () => {
+    hoisted.fetchResult.mockResolvedValueOnce({ ok: true, data: { applications: [] } });
+    expect((await readChangedApplications(['a', 'b'])).size).toBe(0);
+    hoisted.fetchResult.mockResolvedValueOnce({ ok: true, data: { byId: { a: null } } });
+    expect(await readChangedApplications(['a', 'b'])).toEqual(new Map([['a', null]]));
   });
 
   it('skips a change this board already shows', async () => {
@@ -149,6 +170,24 @@ describe('usePipelineApplications live sync', () => {
       expect(result.current.applications.map((app) => app.id).sort()).toEqual(['b', 'c']),
     );
     expect(result.current.total).toBe(2);
+  });
+
+  it('rejects a live snapshot that predates a confirmed local deletion', async () => {
+    const { result } = await board([row('a', 'saved')], {});
+    let finish!: (value: unknown) => void;
+    hoisted.fetchResult.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    change('a', 'applied');
+    await waitFor(() => expect(singleReads()).toHaveLength(1));
+    await act(async () => result.current.remove('a'));
+    await act(async () => finish({ ok: true, data: { application: row('a', 'applied', LATER) } }));
+    expect(result.current.applications).toHaveLength(0);
+    await waitFor(() => expect(singleReads()).toHaveLength(2));
+    expect(result.current.applications).toHaveLength(0);
   });
 
   it('leaves a row alone while this tab is still saving it', async () => {

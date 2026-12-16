@@ -281,17 +281,10 @@ func (s *originalFileFakeStore) seed(t *testing.T, files *fakeFileStore, dbBytes
 	return rows[0]
 }
 
-func freeUploader(t *testing.T) *jobcontract.Profile {
-	t.Helper()
-	// Free + no Python client → a synchronous basic draft, no background work.
-	t.Setenv("BILLING_DEV_UNLOCK", "")
-	return &jobcontract.Profile{ID: ownerID, PlanID: "free"}
-}
-
 func TestUploadKeepsOriginalInStorageAndLinksIt(t *testing.T) {
 	store := newOriginalFileFakeStore()
 	files := newFakeFileStore()
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, store)
 	h.SetFileStore(files)
 
 	data := []byte("Jane Doe\nSummary\nPlatform engineer\nSkills\nGo, PostgreSQL")
@@ -329,7 +322,7 @@ func TestUploadSurvivesStorageFailure(t *testing.T) {
 	store := newOriginalFileFakeStore()
 	files := newFakeFileStore()
 	files.uploadErr = errors.New("bucket unreachable")
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, store)
 	h.SetFileStore(files)
 
 	data := []byte("Jane Doe\nSummary\nPlatform engineer")
@@ -355,7 +348,7 @@ func TestUploadRemovesObjectItCouldNotIndex(t *testing.T) {
 	store := newOriginalFileFakeStore()
 	store.attachErr = errors.New("insert failed")
 	files := newFakeFileStore()
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, store)
 	h.SetFileStore(files)
 
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nEngineer")))
@@ -369,7 +362,7 @@ func TestUploadRemovesObjectItCouldNotIndex(t *testing.T) {
 
 func TestUploadWithoutFileStoreKeepsDatabaseOnly(t *testing.T) {
 	store := newOriginalFileFakeStore()
-	h := newTestHandler(store, fakeProfiles{}, fakeAuth{p: freeUploader(t)}, nil)
+	h := newUploadHandler(t, store)
 
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nSummary\nEngineer")))
 	if rec.Code != http.StatusCreated {

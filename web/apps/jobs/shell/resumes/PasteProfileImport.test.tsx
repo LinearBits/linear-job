@@ -4,17 +4,16 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Resume } from './data/resumesApi';
-import { uploadResume } from './data/resumesApi';
-import { createGuestResumeFromFile } from './guestUpload';
+import { getResumeAiRoute, uploadResume } from './data/resumesApi';
 import { PasteProfileImport, pastedProfileTitle } from './PasteProfileImport';
 
 vi.mock('./data/resumesApi', () => ({
   uploadResume: vi.fn(),
+  getResumeAiRoute: vi.fn(),
 }));
 
-vi.mock('./guestUpload', () => ({
-  createGuestResumeFromFile: vi.fn(),
-}));
+const auth = vi.hoisted(() => ({ userId: 'member', isAnonymous: false }));
+vi.mock('@/platform/session/authContext', () => ({ useAuthOptional: () => auth }));
 
 const importedResume = {
   id: 'local-resume-1',
@@ -33,7 +32,7 @@ const importedResume = {
   },
   isPublic: false,
   parseStatus: 'ready',
-  parseMode: 'basic',
+  parseMode: 'ai',
   createdAt: '2026-07-21T00:00:00.000Z',
   updatedAt: '2026-07-21T00:00:00.000Z',
 } satisfies Resume;
@@ -41,53 +40,38 @@ const importedResume = {
 const PROFILE_TEXT =
   'Ada Lovelace\nPlatform engineer building reliable distributed systems and developer tools.';
 
-const ensureSignedIn = vi.fn(async () => 'guest-1');
-
-function renderImport(useLocal = false, onImported = vi.fn()) {
-  render(
-    <PasteProfileImport
-      useLocal={useLocal}
-      onImported={onImported}
-      onOpenSettings={vi.fn()}
-      onClose={vi.fn()}
-      ensureSignedIn={ensureSignedIn}
-    />,
-  );
-  fireEvent.change(screen.getByRole('textbox', { name: 'Profile text to import' }), {
-    target: { value: PROFILE_TEXT },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+function renderImport() {
+  const onImported = vi.fn();
+  render(<PasteProfileImport onImported={onImported} onOpenSettings={vi.fn()} onClose={vi.fn()} />);
   return onImported;
 }
 
 describe('PasteProfileImport', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.isAnonymous = false;
+    vi.mocked(getResumeAiRoute).mockResolvedValue({
+      ok: true,
+      data: { available: true, source: 'byok', provider: 'openai', model: 'test', staff: false },
+    });
   });
 
-  it('sends guest text through anonymous preview and source persistence', async () => {
-    vi.mocked(createGuestResumeFromFile).mockResolvedValue(importedResume);
-    const onImported = renderImport(true);
-
-    await waitFor(() => expect(createGuestResumeFromFile).toHaveBeenCalledOnce());
-    const [file, options] = vi.mocked(createGuestResumeFromFile).mock.calls[0]!;
-    expect(file.name).toBe('linkedin-profile.txt');
-    expect(file.type).toBe('text/plain');
-    await expect(file.text()).resolves.toBe(PROFILE_TEXT);
-    expect(options).toEqual({ title: 'Ada Lovelace' });
-    expect(onImported).toHaveBeenCalledWith(importedResume);
+  it('requires sign-in before accepting pasted text', () => {
+    auth.isAnonymous = true;
+    renderImport();
+    expect(screen.getByRole('heading', { name: 'Sign in to import a résumé' })).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
     expect(uploadResume).not.toHaveBeenCalled();
-    // The guest preview parser needs a session cookie, so one must be minted
-    // before the on-device draft is created — otherwise the mapping is silent-empty.
-    expect(ensureSignedIn).toHaveBeenCalled();
-    expect(ensureSignedIn.mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(createGuestResumeFromFile).mock.invocationCallOrder[0]!,
-    );
+    expect(getResumeAiRoute).not.toHaveBeenCalled();
   });
 
   it('uploads signed-in pasted text without sending Python parser selections', async () => {
     vi.mocked(uploadResume).mockResolvedValue({ ok: true, resume: importedResume });
-    const onImported = renderImport(false);
+    const onImported = renderImport();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Profile text to import' }), {
+      target: { value: PROFILE_TEXT },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 
     await waitFor(() => expect(uploadResume).toHaveBeenCalledOnce());
     const [file, options] = vi.mocked(uploadResume).mock.calls[0]!;
@@ -102,9 +86,9 @@ describe('PasteProfileImport', () => {
     expect(pastedProfileTitle('x'.repeat(80))).toBe('Pasted profile');
   });
 
-  it('counts down to the minimum length before Import enables', () => {
+  it('counts down to the minimum length before Import enables', async () => {
     render(<PasteProfileImport onImported={vi.fn()} onOpenSettings={vi.fn()} onClose={vi.fn()} />);
-    expect(screen.getByText('40 more characters needed')).toBeTruthy();
+    expect(await screen.findByText('40 more characters needed')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Import' }) as HTMLButtonElement).disabled).toBe(
       true,
     );

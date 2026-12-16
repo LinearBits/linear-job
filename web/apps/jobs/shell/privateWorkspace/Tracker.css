@@ -1,0 +1,198 @@
+.jobs-app .jobs-private-tracker {
+  min-width: 0;
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.jobs-app .jobs-private-tracker :is(.jt-tools, .jt-search) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.jobs-app .jobs-private-tracker .jt-tools {
+  flex-wrap: wrap;
+  margin-block-end: 12px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.jobs-app .jobs-private-tracker .jt-tools [aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--jh-soft-2);
+  border-color: currentColor;
+}
+
+.jobs-app .jobs-private-tracker .jt-hint {
+  flex: 1 1 240px;
+}
+
+.jobs-app .jobs-private-tracker :is(small, .jt-intro) {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.jobs-app .jobs-private-tracker .jt-intro {
+  margin-block: 8px 16px;
+}
+
+.jobs-app .jobs-private-tracker :is(select, .jt-field input, textarea, .jt-search) {
+  min-height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 9px;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.jobs-app .jobs-private-tracker .jt-search {
+  flex: 1 1 200px;
+}
+
+.jobs-app .jobs-private-tracker .jt-search input {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  border: 0;
+  outline: 0;
+}
+
+.jobs-app
+  .jobs-private-tracker
+  :is(button, a, select, textarea, .jt-field input, [tabindex]):focus-visible,
+.jobs-app .jobs-private-tracker .jt-search:focus-within {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--jh-glow);
+}
+
+.jobs-app .jobs-private-tracker :is(button, select, .jt-link) {
+  cursor: pointer;
+}
+
+.jobs-app .jobs-private-tracker .jt-link {
+  color: var(--accent-text);
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+
+.jobs-app .jobs-private-tracker .jt-link svg {
+  display: inline-block;
+}
+
+.jobs-app .jobs-private-tracker :is(.jt-list, .jt-scroll, dl) {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+}
+
+.jobs-app .jobs-private-tracker .jt-list {
+  container-type: inline-size;
+}
+
+.jobs-app .jobs-private-tracker .jt-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 0.5fr) minmax(0, 1fr);
+  gap: 8px 24px;
+  align-items: start;
+  padding: 14px;
+}
+
+.jobs-app .jobs-private-tracker :is(article + article, dl > div + div, tbody tr) {
+  border-top: 1px solid var(--border);
+}
+
+.jobs-app .jobs-private-tracker .jt-list article:hover {
+  background: var(--jh-soft-2);
+}
+
+.jobs-app .jobs-private-tracker .jt-list small {
+  display: flex;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+}
+
+@container (max-width: 660px) {
+  .jobs-app .jobs-private-tracker .jt-list article {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.jobs-app .jobs-private-tracker .jt-scroll {
+  overflow: auto;
+  max-block-size: 65dvh;
+  margin-bottom: 16px;
+}
+
+.jobs-app .jobs-private-tracker table {
+  width: 100%;
+  text-align: left;
+  font-size: 13px;
+  border-collapse: collapse;
+}
+
+.jobs-app .jobs-private-tracker :is(th, td) {
+  padding: 10px 12px;
+  min-width: 104px;
+  max-width: 360px;
+  vertical-align: top;
+}
+
+.jobs-app .jobs-private-tracker th {
+  font-weight: 500;
+  text-align: start;
+}
+
+.jobs-app .jobs-private-tracker thead th {
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.jobs-app .jobs-private-tracker dl > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.jobs-app .jobs-private-tracker h3 {
+  margin: 16px 0 8px;
+  font-weight: 500;
+}
+
+.jobs-app .jobs-private-tracker .jt-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  gap: 12px;
+}
+
+.jobs-app .jobs-private-tracker .jt-form {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+}
+
+.jobs-app .jobs-private-tracker .jt-field {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  font-size: 14px;
+}
+
+.jobs-app .jobs-private-tracker [aria-invalid='true'] {
+  border-color: var(--danger, var(--accent-text));
+}
+
+.jobs-app .jobs-private-tracker .jt-page {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}

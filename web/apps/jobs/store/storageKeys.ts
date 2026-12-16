@@ -15,6 +15,8 @@ const keyPart = (part: string | number): string => {
 const k = (...parts: (string | number)[]): string => [NS, ...parts.map(keyPart)].join(':');
 
 export const STORAGE_KEYS = {
+  /** Only an encrypted envelope. The archive id is random and contains no filename. */
+  PRIVATE_TRACKER_DRAFT: (fileId: string) => k('private-tracker-v1', fileId),
   // hub
   HUB_ACTIVE_RESUME: k('hub-active-resume'),
   HUB_SAVED_SEARCHES: k('hub-saved-searches'),

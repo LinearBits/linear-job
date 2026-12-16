@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, renderHook, waitFor } from '@testing-library/react';
 import type { ApplicationMailSummary } from '@jobs/shell/pipeline/inbox/mailActionsApi';
 
 const api = vi.hoisted(() => ({ listApplicationMail: vi.fn() }));
@@ -59,6 +59,44 @@ describe('useApplicationMail', () => {
     expect(asked).toHaveLength(640);
     expect(asked).toContain('a639');
     expect(api.listApplicationMail.mock.calls.every(([batch]) => batch.length <= 100)).toBe(true);
+  });
+
+  it('keeps pending pages when more rows arrive and limits concurrent badge reads', async () => {
+    const finish: (() => void)[] = [];
+    api.listApplicationMail.mockImplementation(
+      (ids: string[]) =>
+        new Promise((resolve) => {
+          finish.push(() => resolve(ids.map((applicationId) => summary({ applicationId }))));
+        }),
+    );
+    const ids = Array.from({ length: 625 }, (_, i) => `a${i}`);
+    const { result, rerender } = renderHook(({ ids }) => useApplicationMail(ids, true), {
+      initialProps: { ids: ids.slice(0, 100) },
+    });
+    rerender({ ids });
+    expect(api.listApplicationMail.mock.calls[0]?.[1].aborted).toBe(false);
+    expect(finish).toHaveLength(3);
+    while (finish.length) await act(async () => finish.shift()!());
+    expect(result.current.size).toBe(625);
+    expect(api.listApplicationMail).toHaveBeenCalledTimes(7);
+    expect(api.listApplicationMail.mock.calls.flatMap(([batch]) => batch)).toHaveLength(625);
+  });
+
+  it('discards pending mail when private access ends', async () => {
+    let resolve!: (value: ApplicationMailSummary[]) => void;
+    api.listApplicationMail.mockImplementationOnce(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const { result, rerender } = renderHook((enabled) => useApplicationMail(['a1'], enabled), {
+      initialProps: true,
+    });
+    rerender(false);
+    expect(api.listApplicationMail.mock.calls[0]?.[1].aborted).toBe(true);
+    await act(async () => resolve([summary({})]));
+    expect(result.current.size).toBe(0);
   });
 
   it('refreshes badges on window focus and an explicit refresh revision', async () => {

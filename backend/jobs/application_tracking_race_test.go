@@ -59,6 +59,8 @@ func TestRetrackingPreservesConcurrentPipelineAdvancement(t *testing.T) {
 			p := proProfile()
 			p.ID = owner
 			h := newTestHandler(&concurrentlyAdvancedTrackingStore{repo, tc.concurrent}, fakeAuth{p: p}, nil, nil, nil, nil)
+			bus := &recordingEventBus{}
+			h.SetApplicationEventBus(bus)
 			rec := httptest.NewRecorder()
 			h.handleCreateApplication(rec, httptest.NewRequest("POST", "/applications", strings.NewReader(fmt.Sprintf(`{"jobId":%q,"status":%q}`, jobID, tc.requested))))
 			var response struct {
@@ -80,6 +82,10 @@ func TestRetrackingPreservesConcurrentPipelineAdvancement(t *testing.T) {
 				}
 			} else if len(events) != 1 || events[0].FromStatus != tc.concurrent || events[0].ToStatus != tc.want {
 				t.Fatalf("incorrect stage history: %+v", events)
+			}
+			changes := bus.changes()
+			if len(changes) != len(events) || (len(changes) > 0 && (changes[0].Status != tc.want || changes[0].ApplicationID != original.ID)) {
+				t.Fatalf("incorrect live changes: %+v", changes)
 			}
 			stored, err := repo.GetApplication(ctx, original.ID, owner)
 			if err != nil || stored.Status != tc.want {

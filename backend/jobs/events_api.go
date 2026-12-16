@@ -107,8 +107,18 @@ func (h *Handler) handleApplicationEvents(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusOK)
 	controller := http.NewResponseController(w)
 	_, _ = fmt.Fprint(w, "retry: 3000\n\n")
-	for _, event := range replay {
-		writeApplicationEvent(w, event)
+	if !r.URL.Query().Has("lastEventId") && strings.TrimSpace(r.Header.Get("Last-Event-ID")) == "" {
+		// A new board reads its own snapshot. Give even an idle connection
+		// a cursor so its first reconnect can replay from zero without a reload.
+		var cursor uint64
+		if len(replay) > 0 {
+			cursor = replay[len(replay)-1].Seq
+		}
+		_, _ = fmt.Fprintf(w, "id: %d\n\n", cursor)
+	} else {
+		for _, event := range replay {
+			writeApplicationEvent(w, event)
+		}
 	}
 	if controller.Flush() != nil {
 		return
@@ -149,6 +159,10 @@ func (h *Handler) handleApplicationEvents(w http.ResponseWriter, r *http.Request
 }
 
 func writeApplicationEvent(w http.ResponseWriter, event ApplicationEvent) {
+	if event.Resync {
+		_, _ = fmt.Fprintf(w, "id: %d\nevent: application.resync\ndata: {}\n\n", event.Seq)
+		return
+	}
 	data, err := json.Marshal(event.Change)
 	if err != nil {
 		return

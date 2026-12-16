@@ -2,10 +2,13 @@ import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, FileUp, Loader2, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { showProviderSettings } from '../data/resumeIntakeErrors';
+import { isOpenAIKeyError } from '../formatResumeAiError';
 import { previewResumeFile, type ResumeMapping } from '../data/resumesApi';
 import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resumePortableImport';
 import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
+import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 type MergeSection =
@@ -30,7 +33,9 @@ function inFile(mapping: ResumeMapping, id: MergeSection): boolean {
   switch (id) {
     case 'contact':
       return Object.values(mapping.contact ?? {}).some((value) =>
-        typeof value === 'string' ? value.trim() !== '' : Boolean(value),
+        Array.isArray(value)
+          ? value.some((link) => Boolean(link?.trim()))
+          : typeof value === 'string' && !!value.trim(),
       );
     case 'summary':
       return Boolean(mapping.summary?.trim());
@@ -52,7 +57,9 @@ export function ResumeUpdateDialog({
   currentMapping,
   initialFile = null,
   onApplyMerge,
+  onOpenSettings,
 }: {
+  onOpenSettings: () => void;
   open: boolean;
   onClose: () => void;
   currentTitle: string;
@@ -61,10 +68,16 @@ export function ResumeUpdateDialog({
   onApplyMerge: (nextMapping: ResumeMapping, note: string) => void;
 }) {
   const titleId = useId();
+  const access = useResumeImportGate(open);
+  const ready = open && access.status === 'ready';
   const inputRef = useRef<HTMLInputElement>(null);
   const { accept, extensionSentence, validate } = useResumeFormats(open);
   const [parsing, setParsing] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setErrorState] = useState<{ message: string; code?: string | undefined } | null>(
+    null,
+  );
+  const setError = (message: string, code?: string) =>
+    setErrorState(message ? { message, code } : null);
   const [dragOver, setDragOver] = useState(false);
   const [incomingName, setIncomingName] = useState('');
   const [incomingMapping, setIncomingMapping] = useState<ResumeMapping | null>(null);
@@ -83,6 +96,7 @@ export function ResumeUpdateDialog({
   const parseRun = useRef(0);
   const handleFile = useCallback(
     async (file: File) => {
+      if (!ready) return;
       const run = ++parseRun.current;
       const current = () => run === parseRun.current;
       const invalid = validate(file);
@@ -122,15 +136,20 @@ export function ResumeUpdateDialog({
         const res = await previewResumeFile(file, currentTitle);
         if (!current()) return;
         if (!res.ok) {
-          setError(res.error);
+          setError(res.error, res.code);
           return;
         }
         if (
-          res.data.parseError &&
-          !res.data.mapping?.experience?.length &&
-          !res.data.mapping?.summary
+          res.data.parseError ||
+          res.data.parseErrorCode ||
+          res.data.parseMode !== 'ai' ||
+          !res.data.mapping
         ) {
-          setError(res.data.parseError);
+          setError(
+            res.data.parseError ||
+              'AI could not read this résumé. Check your provider in Settings → AI and try again.',
+            res.data.parseErrorCode ?? 'resume_ai_parse_failed',
+          );
           return;
         }
         setIncomingMapping(res.data.mapping);
@@ -140,13 +159,13 @@ export function ResumeUpdateDialog({
         if (current()) setParsing(false);
       }
     },
-    [currentTitle, validate],
+    [currentTitle, validate, ready],
   );
 
   // Reset state cleanly when closing, and auto-parse a dropped initialFile in an effect.
   const processedInitialRef = useRef<File | null>(null);
   useEffect(() => {
-    if (!open) {
+    if (!ready) {
       parseRun.current += 1;
       processedInitialRef.current = null;
       setIncomingName('');
@@ -160,7 +179,7 @@ export function ResumeUpdateDialog({
       processedInitialRef.current = initialFile;
       void handleFile(initialFile);
     }
-  }, [handleFile, initialFile, open]);
+  }, [handleFile, initialFile, ready]);
 
   const changes = useMemo(() => {
     if (!incomingMapping) return [];
@@ -214,23 +233,8 @@ export function ResumeUpdateDialog({
     onClose();
   };
 
-  return (
-    <ResumeDialog
-      open={open}
-      onClose={onClose}
-      labelledBy={titleId}
-      className="resume-add-dialog max-w-2xl"
-    >
-      <JobsDialogHeader
-        titleId={titleId}
-        title={`Update “${currentTitle}” from a file`}
-        description="Pick the sections to take from a newer file. A snapshot is saved first."
-        icon={FileUp}
-        hue="indigo"
-        onClose={onClose}
-        closeLabel="Close update dialog"
-      />
-
+  const filePicker = (
+    <>
       <div
         className="jobs-dialog__body grid gap-3"
         onDragOver={(e) => {
@@ -298,7 +302,12 @@ export function ResumeUpdateDialog({
 
         {error ? (
           <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
-            {error}
+            {error.message}
+            {(showProviderSettings(error.code) || isOpenAIKeyError(error.message)) && (
+              <button type="button" className="ml-2 underline" onClick={onOpenSettings}>
+                Open AI settings
+              </button>
+            )}
           </p>
         ) : null}
 
@@ -353,6 +362,33 @@ export function ResumeUpdateDialog({
           </button>
         </div>
       ) : null}
+    </>
+  );
+
+  return (
+    <ResumeDialog
+      open={open}
+      onClose={onClose}
+      labelledBy={titleId}
+      className="resume-add-dialog max-w-2xl"
+    >
+      <JobsDialogHeader
+        titleId={titleId}
+        title={`Update “${currentTitle}” from a file`}
+        description="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
+        icon={FileUp}
+        hue="indigo"
+        onClose={onClose}
+        closeLabel="Close update dialog"
+      />
+
+      {ready ? (
+        filePicker
+      ) : (
+        <div className="jobs-dialog__body">
+          <ResumeImportGate access={access} onOpenSettings={onOpenSettings} compact />
+        </div>
+      )}
     </ResumeDialog>
   );
 }

@@ -38,6 +38,7 @@ const WorkSearchPage = lazy(() =>
 const JobsSettingsPage = lazy(() =>
   import('@jobs/shell/settings/JobsSettingsPage').then((m) => ({ default: m.JobsSettingsPage })),
 );
+const PrivateWorkspace = lazy(() => import('@jobs/shell/privateWorkspace/PrivateWorkspace'));
 const ConnectAppPage = lazy(() =>
   import('@jobs/shell/settings/ConnectAppPage').then((m) => ({ default: m.ConnectAppPage })),
 );
@@ -227,6 +228,7 @@ export function JobsRoutes() {
           <Route path="salaries" element={<MarketHubPage />} />
         </Route>
         <Route path="settings" element={<JobsSettingsPage />} />
+        <Route path="private-workspace" element={<PrivateWorkspace />} />
         <Route path="get-started" element={<GetStartedPage />} />
         <Route
           path="connect"

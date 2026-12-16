@@ -18,7 +18,7 @@ func (h *Handler) bearerGrant(w http.ResponseWriter, r *http.Request) (*tokenGra
 	}
 	parts := strings.Fields(r.Header.Get("Authorization"))
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || !strings.HasPrefix(parts[1], mcpTokenPrefix) {
-		unauthorized("sign in to connect LinearBits Jobs")
+		unauthorized("sign in to connect LinearBits")
 		return nil, false
 	}
 	grant, err := store.LookupAccessToken(r.Context(), hashSecret(parts[1]))
@@ -34,6 +34,7 @@ func (h *Handler) bearerGrant(w http.ResponseWriter, r *http.Request) (*tokenGra
 }
 
 func (h *Handler) handleListConnectedApps(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
 		return

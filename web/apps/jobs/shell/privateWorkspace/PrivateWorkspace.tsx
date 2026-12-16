@@ -1,0 +1,241 @@
+import { useEffect, useRef, useState } from 'react';
+import { FolderLock, LockKeyhole } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
+import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { ApiRequestError } from '@jobs/platform/api/platformClient';
+import { Guides } from './Guides';
+import { Records } from './Records';
+import { Tracker } from './Tracker';
+import { useWorkspaceIdentity } from './WorkspaceAccess';
+import { OriginalDownload, WorkspacePreview } from './WorkspacePreview';
+import { checkAccess, loadWorkspace, readText } from './workspaceApi';
+import type { WorkspaceFile, WorkspaceProps } from './workspaceTypes';
+import './workspace.css';
+
+type Target = { file: WorkspaceFile; anchor?: string };
+
+function Unavailable() {
+  return (
+    <p role="status">
+      This page is unavailable.{' '}
+      <Link className="underline" to={JOBS_PATHS.home}>
+        Return to Jobs
+      </Link>
+    </p>
+  );
+}
+
+function Content({ files }: { files: WorkspaceFile[] }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState<Target>();
+  const [preview, setPreview] = useState<Target>();
+  const home = files.find((f) => f.role === 'home');
+  const tracker = files.find((f) => f.role === 'tracker');
+  const notes = files.find((f) => f.role === 'notes');
+  const records = files.find((f) => f.role === 'records-index');
+  const guides = files.filter((f) => f.role === 'guide');
+  const file = selected?.file ?? home ?? records;
+  const showRecords = !file || file.role === 'records-index' || file.role === 'hours-calculator';
+  const openFile: WorkspaceProps['openFile'] = (target, anchor) => {
+    const destination = { file: target, ...(anchor ? { anchor } : {}) };
+    if (
+      ['home', 'guide', 'records-index', 'hours-calculator', 'tracker'].includes(target.role ?? '')
+    ) {
+      if (file?.role === 'tracker' && file.id !== target.id && !confirmLeaveUnsaved()) return;
+      setPreview(undefined);
+      setSelected(destination);
+    } else setPreview(destination);
+  };
+  const props: WorkspaceProps = { files, readText, openFile, ...selected };
+  const nav = (target: WorkspaceFile | undefined, label: string, current = target === file) =>
+    target && (
+      <button
+        type="button"
+        aria-current={current ? 'page' : undefined}
+        onClick={() => openFile(target)}
+      >
+        {label}
+      </button>
+    );
+
+  return (
+    <>
+      <div className="jw-heading">
+        <button
+          type="button"
+          className="sr-only focus:not-sr-only jobs-btn-soft"
+          onClick={() => body.current?.focus()}
+        >
+          Skip to workspace content
+        </button>
+        <FolderLock className="size-5" aria-hidden />
+        <h1>Private workspace</h1>
+        <span>{files.length.toLocaleString()} files</span>
+        {file && <OriginalDownload file={file} />}
+      </div>
+      <nav className="jw-nav" aria-label="Private workspace">
+        {nav(home, 'Start here')}
+        {nav(tracker, 'Tracker')}
+        {guides.length > 0 && (
+          <select
+            aria-label="Open a guide"
+            value={file?.role === 'guide' ? file.id : ''}
+            onChange={(event) => {
+              const match = guides.find((f) => f.id === event.target.value);
+              if (match) openFile(match);
+            }}
+          >
+            <option value="" disabled>
+              Guides &amp; leads
+            </option>
+            {guides.map((guide) => (
+              <option key={guide.id} value={guide.id}>
+                {guide.path
+                  .replace(/^\d+ /, '')
+                  .replace(/\.html$/i, '')
+                  .replaceAll('/', ' · ')}
+              </option>
+            ))}
+          </select>
+        )}
+        {nav(records, 'Personal records', showRecords)}
+        {notes && (
+          <button type="button" onClick={() => openFile(notes)}>
+            Profile notes
+          </button>
+        )}
+      </nav>
+      <div ref={body} tabIndex={-1} className="jw-body">
+        {files.length === 0 ? (
+          <p role="status">No files have been imported.</p>
+        ) : showRecords ? (
+          <Records key={file?.id + (selected?.anchor ?? '')} {...props} />
+        ) : file.role === 'tracker' ? (
+          <Tracker {...props} file={file} />
+        ) : (
+          <Guides {...props} file={file} />
+        )}
+      </div>
+      {preview && (
+        <WorkspacePreview key={preview.file.id} {...preview} close={() => setPreview(undefined)} />
+      )}
+    </>
+  );
+}
+
+function WorkspaceReader() {
+  const [attempt, setAttempt] = useState(0);
+  const [files, setFiles] = useState<WorkspaceFile[]>();
+  const [status, setStatus] = useState<'denied' | 'failed'>();
+  const [lock, setLock] = useState<'checking' | 'offline'>();
+  const [check, retryCheck] = useState(0);
+  useEffect(() => {
+    const request = new AbortController();
+    loadWorkspace(request.signal)
+      .then((list) => {
+        if (!request.signal.aborted) setFiles(list);
+      })
+      .catch((error: unknown) => {
+        if (!request.signal.aborted)
+          setStatus(
+            error instanceof ApiRequestError && [401, 403, 404].includes(error.status)
+              ? 'denied'
+              : 'failed',
+          );
+      });
+    return () => request.abort();
+  }, [attempt]);
+
+  // A tab may outlive the session that opened it. Hide the private surface
+  // while returning from the background, and drop it on revocation. A
+  // temporary network failure should not discard unsaved tracker edits.
+  useEffect(() => {
+    if (!files) return;
+    let request: AbortController | undefined;
+    function refresh(hide: boolean) {
+      request?.abort();
+      if (hide) setLock('checking');
+      if (document.visibilityState === 'hidden') return;
+      request = new AbortController();
+      const { signal } = request;
+      const deny = () => {
+        setFiles(undefined);
+        setStatus('denied');
+      };
+      checkAccess(signal)
+        .then((data) => {
+          if (signal.aborted) return;
+          if (data?.available === true) setLock(undefined);
+          else deny();
+        })
+        .catch((error: unknown) => {
+          if (signal.aborted) return;
+          if (error instanceof ApiRequestError && [401, 403, 404].includes(error.status)) deny();
+          else setLock('offline');
+        });
+    }
+    const returned = () => refresh(true);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) returned();
+    };
+    if (check || document.visibilityState === 'hidden') returned();
+    document.addEventListener('visibilitychange', returned);
+    window.addEventListener('pageshow', restore);
+    const poll = window.setInterval(() => refresh(false), 60_000);
+    return () => {
+      request?.abort();
+      document.removeEventListener('visibilitychange', returned);
+      window.removeEventListener('pageshow', restore);
+      window.clearInterval(poll);
+    };
+  }, [files, check]);
+  if (status === 'denied') return <Unavailable />;
+  if (status === 'failed')
+    return (
+      <JobsInlineError
+        message="Couldn’t open your private workspace."
+        onRetry={() => {
+          setStatus(undefined);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  if (!files)
+    return (
+      <p role="status" className="flex items-center gap-2">
+        <LockKeyhole aria-hidden className="size-4" /> Opening workspace…
+      </p>
+    );
+  return (
+    <>
+      {lock === 'checking' && <p role="status">Checking workspace access…</p>}
+      {lock === 'offline' && (
+        <JobsInlineError
+          message="Couldn’t verify access. Reconnect to reopen your workspace."
+          onRetry={() => retryCheck((n) => n + 1)}
+        />
+      )}
+      <div className="jw-content" hidden={!!lock} inert={!!lock}>
+        <Content files={files} />
+      </div>
+    </>
+  );
+}
+
+export default function PrivateWorkspace() {
+  const identity = useWorkspaceIdentity();
+  return (
+    <JobsScrollFrame width="wide">
+      <section
+        className="jobs-private ph-no-capture"
+        data-analytics-sensitive="true"
+        data-route-replay="blocked"
+      >
+        {identity ? <WorkspaceReader key={identity} /> : <Unavailable />}
+      </section>
+    </JobsScrollFrame>
+  );
+}

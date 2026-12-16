@@ -18,12 +18,34 @@ export interface IntakeErrorCopy {
 const PDF_NO_TEXT_HINT =
   'This looks like a scanned PDF. Export a version with selectable text, or paste the text instead.';
 
+export function showProviderSettings(code?: string): boolean {
+  return (
+    code === 'resume_ai_key_required' ||
+    code === 'resume_ai_unavailable' ||
+    code === 'resume_ai_parse_failed'
+  );
+}
+
 export function extractionErrorCopy(
   code: string | undefined,
   fallbackMessage?: string,
   formatId?: string,
 ): IntakeErrorCopy {
   switch (code) {
+    case 'resume_ai_key_required':
+      return {
+        title: 'Connect an AI key',
+        message: fallbackMessage ?? 'Add an LLM API key in Settings → AI to import a résumé.',
+        canRetry: false,
+      };
+    case 'resume_ai_parse_failed':
+    case 'resume_ai_unavailable':
+    case 'resume_ai_empty':
+      return {
+        title: 'AI couldn’t read this résumé',
+        message: fallbackMessage ?? 'Check your provider in Settings → AI and try again.',
+        canRetry: code !== 'resume_ai_empty',
+      };
     case 'unsupported_format':
       return {
         title: 'That file type is not supported',

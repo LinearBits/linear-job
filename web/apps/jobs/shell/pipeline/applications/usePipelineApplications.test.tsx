@@ -245,6 +245,90 @@ describe('usePipelineApplications', () => {
     expect(result.current.applications.map((row) => row.id)).toEqual(['fresh']);
   });
 
+  it('attaches the selected résumé to a catalog role using the saved row version', async () => {
+    const row = { id: 'a', status: 'saved', updatedAt: '2026-12-15T10:00:00Z' };
+    fetchResult.mockResolvedValue(page([], 0));
+    createApplicationMock.mockResolvedValue({ ok: true, data: row, created: true });
+    updateApplicationMock.mockResolvedValue({ ok: true, data: { ...row, resumeId: 'chosen' } });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      expect(await result.current.addJob('job', { resumeId: 'chosen' })).toMatchObject({
+        ok: true,
+      });
+    });
+    expect(updateApplicationMock).toHaveBeenCalledWith('a', {
+      resumeId: 'chosen',
+      expectedUpdatedAt: row.updatedAt,
+    });
+    expect(result.current.applications[0]?.resumeId).toBe('chosen');
+  });
+
+  it('reports a partial save when the selected résumé could not be attached', async () => {
+    fetchResult.mockResolvedValue(page([], 0));
+    createApplicationMock.mockResolvedValue({
+      ok: true,
+      data: { id: 'a', status: 'saved' },
+      created: true,
+    });
+    updateApplicationMock.mockResolvedValue({ ok: false, status: 400, error: 'Résumé missing.' });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {
+      expect(await result.current.addJob('job', { resumeId: 'gone' })).toMatchObject({
+        ok: false,
+        error: expect.stringContaining('Résumé missing.'),
+      });
+    });
+    expect(result.current.applications).toEqual([{ id: 'a', status: 'saved' }]);
+  });
+
+  it('ignores a pre-create snapshot that returns after Quick Add', async () => {
+    let finish!: (value: ReturnType<typeof page>) => void;
+    fetchResult
+      .mockResolvedValueOnce(page([], 0))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(page(['added'], 1));
+    createApplicationMock.mockResolvedValueOnce({
+      ok: true,
+      data: { id: 'added', status: 'saved' },
+      created: true,
+    });
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.reload());
+    await act(async () => result.current.addJob('job'));
+    await act(async () => finish(page([], 0)));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.applications.map((app) => app.id)).toEqual(['added']);
+    expect(result.current.total).toBe(1);
+  });
+
+  it('never restores a deleted linked row when an older page returns', async () => {
+    let finish!: (value: ReturnType<typeof page>) => void;
+    fetchResult.mockResolvedValueOnce(page(['first'], 3)).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const linked = page(['linked'], 3).data.applications[0];
+    deleteApplicationMock.mockResolvedValueOnce({ ok: true });
+    const { result } = renderHook(() => usePipelineApplications(true, undefined, linked));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.loadMore());
+    await act(async () => result.current.remove('linked'));
+    await act(async () => finish(page(['linked', 'other'], 3, 1)));
+    expect(result.current.applications.map((app) => app.id)).toEqual(['first', 'other']);
+    expect(result.current.total).toBe(2);
+    expect(result.current.hasMore).toBe(false);
+  });
+
   it('keeps totals stable when an older saved job is added again', async () => {
     fetchResult
       .mockResolvedValueOnce(page(['newest'], 101))

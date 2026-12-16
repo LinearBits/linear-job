@@ -74,8 +74,8 @@ var (
 
 	// DatePattern is one end of a range: a month and year ("Mar 2021",
 	// "marzo de 2021", "janv. 2021", "مارس 2021"), a numeric month
-	// ("03/2021", "03.2021") or a year.
-	DatePattern = `(?:\b(?:` + latinMonthAlt + `)\.?,?\s+(?:(?:de|del|di)\s+)?\d{4}\b|(?:` + arabicMonthAlt + `)\s+\d{4}\b|\b\d{1,2}[./]\d{4}\b|\b\d{4}\b)`
+	// ("03/2021", "03.2021", "2021-03") or a year.
+	DatePattern = `(?:\b(?:` + latinMonthAlt + `)\.?,?\s+(?:(?:de|del|di)\s+)?\d{4}\b|(?:` + arabicMonthAlt + `)\s+\d{4}\b|\b\d{1,2}[./]\d{4}\b|\b\d{4}(?:-(?:0[1-9]|1[0-2]))?\b)`
 
 	// DateRangePattern is "start – end": a dash, or a word between spaces
 	// ("to", "a", "bis", "até", "إلى"). Group 1 is what precedes the range

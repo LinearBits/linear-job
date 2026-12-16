@@ -22,7 +22,6 @@ import {
   type ResumeSummary as ResumeSummaryRecord,
 } from '@/platform/api/resumesApi';
 import { FALLBACK_RESUME_FORMAT_CATALOG, type ResumeFormatCatalog } from './resumeFormats';
-import { PLACEHOLDER_SOURCE_FILENAME } from './placeholderSource';
 
 /** Stable not-found result for guest `local-…` ids — never hit the cloud API. */
 function localIdAbsent<T>(): ResumesApiResult<T> {
@@ -313,48 +312,22 @@ export async function uploadResume(
         code: body.code,
       };
     }
-    return { ok: true, resume: body };
-  } catch (err) {
-    return { ok: false, error: caughtRequestError(err) };
-  }
-}
-
-export interface ResumePreview {
-  title: string;
-  originalFilename: string;
-  contentType: string;
-  mapping: ResumeMapping;
-  parseMode: 'basic';
-  parseError?: string;
-  /** Machine-readable failure family for `extractionErrorCopy`. */
-  parseErrorCode?: string;
-  /** The file's measured design (PDF/DOCX); a new draft adopts it, an update keeps its own. */
-  sourceLayout?: ResumeSourceLayout | null;
-}
-
-/** Stateless extract + basic mapping for guest local drafts (anonymous session OK). */
-export async function previewResumeMapping(
-  file: File,
-  opts?: { title?: string },
-): Promise<{ ok: true; preview: ResumePreview } | { ok: false; error: string }> {
-  const form = new FormData();
-  form.append('file', file);
-  if (opts?.title) form.append('title', opts.title);
-
-  try {
-    const res = await fetch(`${apiServerHttpBase()}/api/resumes/preview`, {
-      method: 'POST',
-      body: form,
-      credentials: 'include',
-    });
-    const body = (await res.json().catch(() => ({}))) as ResumePreview & { error?: string };
-    if (!res.ok) {
+    if (
+      !body?.id ||
+      body.parseError ||
+      body.parseMode !== 'ai' ||
+      body.parseStatus !== 'ready' ||
+      !body.mapping
+    ) {
       return {
         ok: false,
-        error: responseError(res.status, body, `Preview failed (${res.status})`),
+        code: 'resume_ai_parse_failed',
+        error:
+          body?.parseError ||
+          'AI could not read your résumé. Check your library before trying again.',
       };
     }
-    return { ok: true, preview: body };
+    return { ok: true, resume: body };
   } catch (err) {
     return { ok: false, error: caughtRequestError(err) };
   }
@@ -472,37 +445,24 @@ export async function customizeResume(
   return { ok: true, result: res.data };
 }
 
-/**
- * Creates a new owned résumé holding exactly `mapping`. The backend only
- * accepts multipart uploads, so this seeds a minimal text upload to mint an
- * owned record, then overwrites it with the mapping so no structure
- * (tags/weights/bullets) is lost.
- */
+/** Manual drafts and copies have structured data already. Never upload a synthetic file. */
 export async function createResumeFromMapping(source: {
   title: string;
   mapping: ResumeMapping;
+  isPublic?: boolean;
 }): Promise<{ ok: true; resume: Resume } | { ok: false; error: string }> {
-  const seedText = source.mapping.summary?.trim() || source.title || 'Résumé';
-  const placeholder = new File([seedText], PLACEHOLDER_SOURCE_FILENAME, { type: 'text/plain' });
-  const uploaded = await uploadResume(placeholder, { title: source.title, isPublic: false });
-  if (!uploaded.ok) return uploaded;
-  const updated = await updateResume(uploaded.resume.id, {
-    title: source.title,
-    mapping: source.mapping,
-    isPublic: false,
+  const result = await resumesFetch<Resume>('/api/resumes/drafts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: source.title,
+      mapping: source.mapping,
+      isPublic: source.isPublic ?? false,
+    }),
   });
-  // If the mapping overwrite fails the owned record still exists (with the seed
-  // mapping), so return it rather than orphaning it. Never advertise the seed
-  // upload's parse provenance — nothing was parsed.
-  const resume = updated ?? uploaded.resume;
-  const {
-    parseMode: _parseMode,
-    parseStatus: _parseStatus,
-    parseError: _parseError,
-    parseDiagnostics: _parseDiagnostics,
-    ...rest
-  } = resume;
-  return { ok: true, resume: rest };
+  if (!result.ok) return result;
+  if (!result.data?.id) return { ok: false, error: 'Could not confirm that the résumé was saved.' };
+  return { ok: true, resume: result.data };
 }
 
 /**

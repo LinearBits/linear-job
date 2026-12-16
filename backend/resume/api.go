@@ -182,6 +182,7 @@ func (h *Handler) Register(mux access.Router) {
 	// of their way.
 	uploads := httproute.With(mux, httproute.Timeout(httproute.UploadTimeout), httproute.MaxBody(maxResumeFileBytes+(512<<10)))
 	uploads.HandleFunc("POST /api/resumes", h.handleCreateResume)
+	mux.HandleFunc("POST /api/resumes/drafts", h.handleCreateResumeDraft)
 	uploads.HandleFunc("POST /api/resumes/preview", h.handlePreviewResume)
 	mux.HandleFunc("GET /api/resumes/formats", h.handleListResumeFormats)
 	mux.HandleFunc("GET /api/resumes/directory", h.handleResumeDirectory)

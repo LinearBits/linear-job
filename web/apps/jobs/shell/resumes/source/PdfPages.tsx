@@ -134,12 +134,16 @@ export function PdfPages({
   data,
   filename,
   onFailure,
+  initialPage,
 }: {
   data: Blob;
   filename: string;
   onFailure: (reason: PdfOpenFailure) => void;
+  /** Browse one page at a time for large source documents and links into them. */
+  initialPage?: number;
 }) {
   const columnRef = useRef<HTMLDivElement>(null);
+  const [page, setPage] = useState(initialPage ?? 1);
   const width = useColumnWidth(columnRef);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const failureRef = useRef(onFailure);
@@ -172,22 +176,47 @@ export function PdfPages({
   }, [data]);
 
   const pageCount = doc?.numPages ?? 0;
-  const shown = Math.min(pageCount, MAX_PAGES);
+  const single = initialPage !== undefined;
+  const current = Math.min(pageCount, Math.max(1, page));
+  const shown = single ? 1 : Math.min(pageCount, MAX_PAGES);
   return (
     <div ref={columnRef} className="rstudio-file__pages" aria-busy={!doc}>
       {doc ? (
         <>
+          {single && pageCount > 1 ? (
+            <div className="flex items-center justify-center gap-3 text-xs tabular-nums">
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                disabled={current <= 1}
+                onClick={() => setPage(current - 1)}
+              >
+                Previous
+              </button>
+              <span aria-live="polite">
+                {current} / {pageCount}
+              </span>
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                disabled={current >= pageCount}
+                onClick={() => setPage(current + 1)}
+              >
+                Next
+              </button>
+            </div>
+          ) : null}
           {Array.from({ length: shown }, (_, index) => (
             <PdfPageCanvas
-              key={index}
+              key={single ? current : index}
               doc={doc}
-              pageNumber={index + 1}
+              pageNumber={single ? current : index + 1}
               pageCount={pageCount}
               width={width}
               filename={filename}
             />
           ))}
-          {pageCount > shown ? (
+          {!single && pageCount > shown ? (
             <p className="rstudio-file__note">
               Showing the first {shown} of {pageCount} pages — download the file to see the rest.
             </p>

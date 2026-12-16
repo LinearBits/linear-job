@@ -195,7 +195,7 @@ func TestPublicViewerNeverSeesTheProposal(t *testing.T) {
 	}
 }
 
-func TestBackgroundParseUsesTheAIReadingAloneWhenAvailable(t *testing.T) {
+func TestUploadUsesAIReadingAndReprocessingProposesChanges(t *testing.T) {
 	pythonCalls := 0
 	parser := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/parse" {
@@ -231,9 +231,8 @@ func TestBackgroundParseUsesTheAIReadingAloneWhenAvailable(t *testing.T) {
 		t.Fatalf("status=%d body=%s", rec.Code, rec.Body.String())
 	}
 	created := decodeResume(t, rec)
-	store.waitForCompletion(t)
 	snapshot := store.snapshot()
-	if snapshot.completeCalls != 1 || snapshot.current.ParseStatus != "ready" || snapshot.current.ParseMode != "ai" {
+	if snapshot.completeCalls != 0 || snapshot.current.ParseStatus != "ready" || snapshot.current.ParseMode != "ai" {
 		t.Fatalf("initial upload: complete=%d status=%q mode=%q, want direct AI completion",
 			snapshot.completeCalls, snapshot.current.ParseStatus, snapshot.current.ParseMode)
 	}

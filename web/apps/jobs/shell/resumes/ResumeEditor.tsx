@@ -73,6 +73,7 @@ import { parseNotices, unresolvedNoticeCount } from './parseDiagnostics';
 import { ResumeEditorActionBar } from './ResumeEditorActionBar';
 import { ResumeEditorForm } from './ResumeEditorForm';
 import {
+  ResumeSectionJump,
   ResumeOutline,
   outlinePageSections,
   outlineSectionOf,
@@ -97,7 +98,7 @@ import { ResumeAIDiffModal } from './ai/ResumeAIDiffModal';
 import { ConnectAIProviderDialog } from './ai/ConnectAIProviderDialog';
 import { usePlaceholderExportGuard } from './ai/PlaceholderWarningDialog';
 import { ReviewPanel } from './studio/ReviewPanel';
-import { StudioDock, dockRailTabs } from './studio/StudioDock';
+import { StudioDock, dockRailTabs, studioPanels } from './studio/StudioDock';
 import { SourcePanel } from './source/SourcePanel';
 import {
   OriginalFileView,
@@ -321,34 +322,20 @@ export function ResumeEditor({
     if (hasFile && pageView === 'file') setPageView('edit');
   }, [hasFile, pageView, setPageView]);
 
-  // Insights, Matches and File open through Improve, Tailor and the ⋯ menu.
-  const dockTabs = useMemo<readonly ResumeEditorTab[]>(() => {
-    const available = new Set<ResumeEditorTab>(
-      readOnly
-        ? ['review', 'meaning', 'tailor', ...(owned ? (['source'] as const) : [])]
-        : [
-            'edit',
-            'review',
-            'meaning',
-            'tailor',
-            ...(showMatches ? (['matches'] as const) : []),
-            'prepare',
-            'design',
-            'source',
-            'history',
-          ],
-    );
-    return [...available];
-  }, [owned, readOnly, showMatches]);
+  const dockTabs = useMemo(
+    () => studioPanels({ readOnly, owned, showMatches }),
+    [owned, readOnly, showMatches],
+  );
   const railTabs = useMemo(() => dockRailTabs(dockTabs), [dockTabs]);
-  // The page owns the width: Edit opens on its own only on very wide screens;
-  // any other panel asked for (Tailor, Matches, Prepare) opens straight away.
+  // On phones the sheet is too small to type on. Open the fields with Preview one tap away.
   const [dock, setDock] = useState<ResumeEditorTab | null>(() => {
     if (!dockTabs.includes(initialTab)) return null;
     if (initialTab !== 'edit') return initialTab;
     // The uploaded file is on show: Edit waits until the editable version is asked for.
     if (hasFile && pageView === 'file') return null;
-    return typeof window !== 'undefined' && window.innerWidth >= 1680 ? 'edit' : null;
+    return typeof window !== 'undefined' && (window.innerWidth < 640 || window.innerWidth >= 1680)
+      ? 'edit'
+      : null;
   });
   useEffect(() => {
     onDockChange?.(dock, resume.id);
@@ -409,7 +396,11 @@ export function ResumeEditor({
   const [connectAiOpen, setConnectAiOpen] = useState(false);
   const showConnectAi = useCallback(() => setConnectAiOpen(true), []);
   const matchingId = showMatches && !readOnly && !state.isGuest ? resume.id : null;
-  const matches = useResumeMatches(matchingId, resume.updatedAt, isDirty);
+  const matches = useResumeMatches(
+    matchingId,
+    `${resume.mappingVersion ?? ''}:${resume.updatedAt}`,
+    isDirty,
+  );
   const applyVersion = useCallback(
     (next: { title: string; mapping: ResumeMapping; isPublic?: boolean | undefined }) => {
       setTitle(next.title);
@@ -881,13 +872,16 @@ export function ResumeEditor({
     toast('Snapshot saved to History.', 'good');
   }, [history, toast]);
 
-  const plainText = useDeferredValue(mapping);
-  const stats = useMemo(() => resumeStats(resumePlainText(plainText), plainText), [plainText]);
+  const statsMapping = useDeferredValue(shownMapping);
+  const stats = useMemo(
+    () => resumeStats(resumePlainText(statsMapping), statsMapping),
+    [statsMapping],
+  );
 
   const toggleReadAloud = useCallback(() => {
     if (readAloud.speaking) readAloud.stop();
-    else readAloud.speak(resumePlainText(tailor.draft?.mapping ?? mapping));
-  }, [mapping, readAloud, tailor.draft]);
+    else readAloud.speak(resumePlainText(shownMapping));
+  }, [readAloud, shownMapping]);
 
   // Scored on what the page shows, so a tailored draft and the Improve panel agree.
   const coach = useCoachSummary(shownMapping);
@@ -1312,6 +1306,7 @@ export function ResumeEditor({
         return (
           <ResumeMatchesPanel
             matches={matches}
+            skills={mapping.skills ?? []}
             onConnectAi={showConnectAi}
             onSave={flushBeforeAi}
             resumeId={resume.id}
@@ -1353,6 +1348,7 @@ export function ResumeEditor({
     >
       <ResumeEditorActionBar
         state={state}
+        shownMapping={shownMapping}
         onBack={onBack}
         backLabel={backLabel}
         switcher={switcher}
@@ -1391,8 +1387,8 @@ export function ResumeEditor({
               <ResumeMatchesButton
                 guest={state.isGuest || isLocalId(resume.id)}
                 matches={matches}
-                mapping={mapping}
-                onShowAll={() => openDock('matches')}
+                active={dock === 'matches'}
+                onClick={() => (dock === 'matches' ? changeDock(null) : openDock('matches'))}
               />
             ) : null}
           </>
@@ -1558,7 +1554,7 @@ export function ResumeEditor({
           </div>
         ) : null}
 
-        <main className="rstudio-center">
+        <main className="rstudio-center" inert={narrow && Boolean(dock) && !focusMode}>
           {showFile ? (
             <OriginalFileView resume={resume} onDownload={downloadOriginal} />
           ) : (
@@ -1603,6 +1599,11 @@ export function ResumeEditor({
             active={dock}
             onChange={changeDock}
             overlay={narrow}
+            headerAction={
+              narrow && dock === 'edit' && !tailor.draft ? (
+                <ResumeSectionJump onSelect={selectSection} />
+              ) : null
+            }
             badges={{
               review: coach.fixes || undefined,
               tailor: match !== null ? `${match}%` : undefined,
@@ -1672,7 +1673,6 @@ export function ResumeEditor({
         }
         readOnly={readOnly}
       />
-
       {shareOpen ? (
         <ResumeShareDialog resumeId={resume.id} onClose={() => setShareOpen(false)} />
       ) : null}
@@ -1715,6 +1715,7 @@ export function ResumeEditor({
       {!readOnly ? (
         <ResumeUpdateDialog
           open={updateOpen}
+          onOpenSettings={openSettings}
           onClose={() => setUpdateOpen(false)}
           currentTitle={title || resume.title}
           currentMapping={mapping}

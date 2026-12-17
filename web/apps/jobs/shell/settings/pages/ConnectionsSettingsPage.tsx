@@ -16,9 +16,9 @@ import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '../settingsPaths';
 
 const RELATED: readonly RelatedSettingsLink[] = [
   {
-    to: JOBS_PATHS.connect,
-    label: 'Connect an assistant',
-    description: 'Approve an OAuth / MCP assistant connection.',
+    to: `${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.connections)}#connected-apps`,
+    label: 'Connected AI assistants',
+    description: 'Manage OAuth / MCP assistant connections and view setup instructions.',
     icon: Bot,
   },
   {

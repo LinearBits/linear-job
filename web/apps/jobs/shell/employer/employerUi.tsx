@@ -14,7 +14,7 @@ import type {
 } from '@jobs/platform/api/employerApi';
 
 export const inputClass =
-  'min-h-9 w-full rounded-theme border border-edge bg-panel px-2.5 text-[length:var(--fs-sm)] text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-bad';
+  'min-h-9 w-full rounded-theme border border-border-control bg-field px-2.5 text-[length:var(--fs-sm)] text-foreground outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-bad';
 export const textareaClass = cn(inputClass, 'min-h-24 resize-y py-2 leading-relaxed');
 /** Toolbar-sized input: filters, saved views and inline pickers. */
 export const compactInputClass = cn(inputClass, 'min-h-8 py-1 text-xs');
@@ -77,13 +77,13 @@ export function EmployerPageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[var(--jobs-hairline)] pb-2.5">
+    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-default pb-2.5">
       <div className="min-w-0 flex-1">
-        <h2 className="truncate text-base font-semibold leading-6 tracking-[-0.015em] text-ink">
+        <h2 className="heading-subSection truncate text-foreground">
           {title}
         </h2>
         {description ? (
-          <p className="line-clamp-2 text-[length:var(--fs-xs)] leading-snug text-ink3">
+          <p className="line-clamp-2 text-[length:var(--fs-xs)] leading-snug text-foreground-lighter">
             {description}
           </p>
         ) : null}
@@ -108,17 +108,17 @@ export function EmployerPanel({
   action?: ReactNode;
 }) {
   return (
-    <section className={cn('jobs-card min-w-0', className)}>
+    <section className={cn('jobs-card min-w-0 border-border-default bg-surface-100', className)}>
       {title || action ? (
-        <div className="flex items-center gap-2 border-b border-[var(--jobs-hairline)] px-3.5 py-2.5">
+        <div className="flex items-center gap-2 border-b border-border-default px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
             {title ? (
-              <h3 className="truncate text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">
+              <h3 className="heading-default truncate text-foreground">
                 {title}
               </h3>
             ) : null}
             {description ? (
-              <p className="truncate text-[length:var(--fs-xs)] leading-4 text-ink3">
+              <p className="truncate text-[length:var(--fs-xs)] leading-4 text-foreground-lighter">
                 {description}
               </p>
             ) : null}

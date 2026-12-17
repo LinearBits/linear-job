@@ -156,7 +156,7 @@ export function AIApplyControlRail({
       <section className="ai-controls__section" aria-label="Automation controls">
         <div className="ai-controls__heading">
           <span>Engine</span>
-          <span className={cn('font-mono text-[10px]', settings.enabled ? 'text-good' : 'text-warn')}>
+          <span className={cn('font-mono text-[11px]', settings.enabled ? 'text-good' : 'text-warn')}>
             {settings.enabled ? 'ACTIVE' : 'PAUSED'}
           </span>
         </div>
@@ -353,7 +353,7 @@ export function AIApplyControlRail({
       <section className="ai-controls__section" aria-label="Pacing and credits">
         <div className="ai-controls__heading">
           <span>Pacing &amp; credits</span>
-          <span className="font-mono text-[10px] tabular-nums text-ink2">
+          <span className="font-mono text-[11px] tabular-nums text-ink2">
             {balance == null ? '—' : unlimited ? 'UNL' : `${balance} cr`}
           </span>
         </div>
@@ -392,7 +392,7 @@ export function AIApplyControlRail({
                 style={{ width: `${Math.min(100, pacingPct)}%` }}
               />
             </div>
-            <p className="font-mono text-[10px] tabular-nums text-ink3">
+            <p className="font-mono text-[11px] tabular-nums text-ink3">
               {pacing.limits.hourlyMax}/h · {pacing.limits.perSiteDailyMax}/site ·{' '}
               {pacing.limits.minGapSeconds}s gap
               {nextHoldActive ? ` · next ${formatHoldTime(nextAtMs)}` : ''}
@@ -427,7 +427,7 @@ export function AIApplyControlRail({
             title="Copy private apply email"
           >
             <AtSign className="size-3 shrink-0 text-ink3" aria-hidden />
-            <span className="min-w-0 flex-1 truncate font-mono text-[10px]">{identity.email}</span>
+            <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{identity.email}</span>
             {copiedEmail ? (
               <CheckCircle2 className="size-3 shrink-0 text-good" aria-hidden />
             ) : (
@@ -445,7 +445,7 @@ export function AIApplyControlRail({
             {readinessPct !== null ? (
               <span
                 className={cn(
-                  'font-mono text-[10px] tabular-nums',
+                  'font-mono text-[11px] tabular-nums',
                   blockersCount > 0 ? 'text-bad' : readinessPct === 100 ? 'text-good' : 'text-warn',
                 )}
               >
@@ -457,7 +457,7 @@ export function AIApplyControlRail({
             <button
               type="button"
               onClick={onOpenPreflight}
-              className="inline-flex items-center gap-0.5 text-[10px] font-medium normal-case tracking-normal text-ink2 hover:text-ink hover:underline"
+              className="inline-flex items-center gap-0.5 text-[11px] font-medium normal-case tracking-normal text-ink2 hover:text-ink hover:underline"
             >
               <ShieldCheck className="size-3" aria-hidden />
               Pre-flight
@@ -484,7 +484,7 @@ export function AIApplyControlRail({
                     <span className="block truncate text-[11px] font-medium leading-3.5 text-ink">
                       {item.label}
                     </span>
-                    <span className="block truncate text-[10px] leading-3.5 text-ink3">
+                    <span className="block truncate text-[11px] leading-3.5 text-ink3">
                       {item.detail}
                     </span>
                   </span>

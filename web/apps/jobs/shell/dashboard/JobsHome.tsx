@@ -34,7 +34,7 @@ import {
   type SetupStatus,
 } from '@jobs/shell/onboarding/onboardingApi';
 import { useCompanionStepMode } from '@jobs/shell/onboarding/companionStepMode';
-import { scopedJobsKey } from '@jobs/store/jobsAccountScope';
+import { jobsAccountScope, scopedJobsKey } from '@jobs/store/jobsAccountScope';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeBattlePlanCard } from './HomeBattlePlanCard';
@@ -171,10 +171,8 @@ const SETUP_DISMISSED_KEY = 'jobs.setupCard.dismissed';
 function readSetupDismissed(): boolean {
   try {
     const store = window.localStorage;
-    return (
-      store.getItem(scopedJobsKey(SETUP_DISMISSED_KEY)) === '1' ||
-      store.getItem(SETUP_DISMISSED_KEY) === '1'
-    );
+    if (store.getItem(scopedJobsKey(SETUP_DISMISSED_KEY)) === '1') return true;
+    return jobsAccountScope() === 'guest' && store.getItem(SETUP_DISMISSED_KEY) === '1';
   } catch {
     return false;
   }
@@ -362,7 +360,7 @@ function JobsHomeContent() {
   const cockpit = (
     <section aria-labelledby="jobs-home-your-search" className="jobs-home-section">
       <header className="jobs-home-section__head jobs-home-section__head--bar">
-        <h2 id="jobs-home-your-search" className="jobs-home-section__title">
+        <h2 id="jobs-home-your-search" className="jobs-home-section__title heading-section">
           Your search
         </h2>
         <div className="jobs-home-summary">
@@ -416,7 +414,7 @@ function JobsHomeContent() {
       {stale ? (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-[var(--jobs-hairline)] bg-panel px-3 py-2 text-[length:var(--fs-xs)] text-ink2"
+          className="flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-border-default bg-surface-100 px-3 py-2 text-[length:var(--fs-xs)] text-foreground-light"
         >
           <RefreshCw className="size-3.5 shrink-0 text-[var(--jh)]" aria-hidden />
           <span className="min-w-0 flex-1">
@@ -441,7 +439,7 @@ function JobsHomeContent() {
         {layout.visible.length > 0 ? (
           grid.order.map((id) => cards[id])
         ) : (
-          <p className="col-span-full flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-dashed border-[var(--jobs-hairline)] px-4 py-3 text-[length:var(--fs-xs)] text-ink3">
+          <p className="col-span-full flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-dashed border-border-default bg-surface-100 px-4 py-3 text-[length:var(--fs-xs)] text-foreground-lighter">
             Every Home card is hidden. Turn them back on from Customize.
             <button type="button" onClick={layout.reset} className="jobs-card__link">
               <RotateCcw className="size-3" aria-hidden />

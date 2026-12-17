@@ -76,7 +76,7 @@ export function JobSignalsCard({
     <section
       aria-label="Posting signals"
       className={cn(
-        'jobs-card grid divide-y divide-[color:var(--jobs-hairline)] p-4 [&>*+*]:pt-3 [&>*:not(:last-child)]:pb-3',
+        'jobs-card grid divide-y divide-border-muted border-border-default bg-surface-100 p-4 [&>*+*]:pt-3 [&>*:not(:last-child)]:pb-3',
         className,
       )}
     >

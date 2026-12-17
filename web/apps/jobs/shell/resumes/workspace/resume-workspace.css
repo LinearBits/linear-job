@@ -10,8 +10,8 @@
    transparent (editor bar, side card, switches). Alias them to the always-on
    base tokens for the whole résumé surface. */
 .jobs-app [data-surface='resumes'] {
-  --panel: var(--surface);
-  --panel2: var(--surface-2);
+  --panel: var(--surface-100, var(--surface));
+  --panel2: var(--surface-75, var(--surface-2));
 }
 
 /* ── Bar extras ────────────────────────────────────────────────────────── */
@@ -40,10 +40,10 @@
   min-width: 2rem;
   flex-shrink: 0;
   place-items: center;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control, var(--border));
   border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--text-3);
+  background: var(--control, var(--surface-100, var(--surface)));
+  color: var(--foreground-lighter, var(--text-3));
   transition:
     border-color 120ms ease,
     color 120ms ease,
@@ -74,9 +74,9 @@
   align-items: center;
   gap: 0.375rem 0.5rem;
   margin: 0.5rem 1rem 0;
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: calc(var(--radius) + 0.25rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   padding: 0.375rem 0.5rem;
 }
 
@@ -87,11 +87,11 @@
   flex: 1 1 12rem;
   align-items: center;
   gap: 0.375rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control, var(--border));
   border-radius: 0.4375rem;
-  background: var(--surface);
+  background: var(--field, var(--surface-100, var(--surface)));
   padding: 0 0.5rem;
-  color: var(--text-3);
+  color: var(--foreground-lighter, var(--text-3));
 }
 
 .jobs-app .resume-find__field:focus-within {
@@ -122,11 +122,11 @@
   height: 1.875rem;
   align-items: center;
   gap: 0.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control, var(--border));
   border-radius: 0.4375rem;
-  background: var(--surface);
+  background: var(--control, var(--surface-100, var(--surface)));
   padding: 0 0.5rem;
-  color: var(--text-2);
+  color: var(--foreground-light, var(--text-2));
   font-size: var(--fs-2xs, 11px);
   font-weight: 500;
 }
@@ -148,15 +148,15 @@
 }
 
 .jobs-app .resume-find__button--primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast, #fff);
+  border-color: var(--primary-solid, var(--accent));
+  background: var(--primary-solid, var(--accent));
+  color: var(--primary-solid-foreground, var(--accent-contrast));
 }
 
 .jobs-app .resume-find__button--primary:hover:not(:disabled) {
-  border-color: var(--accent);
-  color: var(--accent-contrast, #fff);
-  filter: brightness(0.96);
+  border-color: var(--primary-solid-hover, var(--accent));
+  background: var(--primary-solid-hover, var(--accent));
+  color: var(--primary-solid-foreground, var(--accent-contrast));
 }
 
 /* A field the Coach, find bar or palette just jumped to. */

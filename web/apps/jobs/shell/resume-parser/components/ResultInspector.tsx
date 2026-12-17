@@ -71,7 +71,7 @@ function ParseDiagnostics({ result }: { readonly result: ParserResult }) {
 /** The parser result's side panel: how well it parsed, and the CV template downloads use. */
 export function ResultInspector({ result }: { readonly result: ParserResult }) {
   return (
-    <div className="flex flex-col divide-y divide-edge">
+    <div className="flex flex-col divide-y divide-border-default bg-surface-100">
       <div className="p-[var(--erp-panel-pad,0.75rem)]">
         <ParseDiagnostics result={result} />
       </div>

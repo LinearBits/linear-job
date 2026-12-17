@@ -24,11 +24,11 @@
   flex-shrink: 0;
   align-items: center;
   gap: 0.375rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control, var(--border));
   border-radius: 0.5rem;
-  background: var(--panel);
+  background: var(--control, var(--surface-100, var(--panel)));
   padding: 0 0.625rem;
-  color: var(--text-2);
+  color: var(--foreground-light, var(--text-2));
   font-size: var(--fs-xs, 12px);
   font-weight: 600;
   transition:
@@ -72,9 +72,9 @@
   align-items: center;
   gap: 0.25rem 0.625rem;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-default, var(--border));
   border-radius: 0.625rem;
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   padding: 0.25rem 0.25rem 0.25rem 0.875rem;
   box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
 }
@@ -188,9 +188,9 @@
 }
 
 .jobs-app .resume-review {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-default, var(--border));
   border-radius: 8px;
-  background: var(--panel);
+  background: var(--surface-100, var(--panel));
   outline: none;
 }
 
@@ -239,7 +239,7 @@
   display: grid;
   gap: 0.375rem;
   margin: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-muted, var(--border));
   padding: 0.5rem 0.625rem 0.625rem;
   list-style: none;
 }

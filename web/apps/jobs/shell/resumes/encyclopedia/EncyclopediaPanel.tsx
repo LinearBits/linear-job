@@ -154,17 +154,17 @@ export function EncyclopediaPanel({
         <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-ink">{audit.backedSkills.length}</strong>
-            <span className="text-[10px] text-ink3">Backed</span>
+            <span className="text-[11px] text-ink3">Backed</span>
           </div>
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-warn">{audit.unbackedSkills.length}</strong>
-            <span className="text-[10px] text-ink3">Unbacked</span>
+            <span className="text-[11px] text-ink3">Unbacked</span>
           </div>
           <div className="rounded-md border border-edge bg-panel px-1.5 py-1">
             <strong className="block tabular-nums text-accent">
               {audit.implicitSkills.length}
             </strong>
-            <span className="text-[10px] text-ink3">In bullets</span>
+            <span className="text-[11px] text-ink3">In bullets</span>
           </div>
         </div>
 
@@ -182,7 +182,7 @@ export function EncyclopediaPanel({
 
         {audit.implicitSkills.length > 0 ? (
           <div className="mt-2 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
               Mentioned in bullets · missing from Skills
             </p>
             <div className="flex flex-wrap gap-1">
@@ -216,7 +216,7 @@ export function EncyclopediaPanel({
 
         {audit.unbackedSkills.length > 0 ? (
           <div className="mt-2 space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
               Listed with zero bullet evidence
             </p>
             <div className="flex flex-wrap gap-1">
@@ -255,7 +255,7 @@ export function EncyclopediaPanel({
                   >
                     {m.missingLabel}
                   </button>
-                  <span className="text-[10px] text-good">via {m.viaEntry.name}</span>
+                  <span className="text-[11px] text-good">via {m.viaEntry.name}</span>
                 </div>
                 <p className="mt-0.5 text-[11px] leading-4 text-ink3">{m.bridgeTip}</p>
               </li>
@@ -290,7 +290,7 @@ export function EncyclopediaPanel({
                           key={id}
                           type="button"
                           onClick={() => setSelectedId(id)}
-                          className="rounded border border-edge px-1.5 py-0.5 text-[10px] text-ink3 hover:text-ink"
+                          className="rounded border border-edge px-1.5 py-0.5 text-[11px] text-ink3 hover:text-ink"
                         >
                           <Layers className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
                           {def.name}
@@ -355,20 +355,20 @@ export function EncyclopediaPanel({
                     <BookOpen className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <strong className="block truncate text-[11px] text-ink">{skill.name}</strong>
-                      <span className="block truncate text-[10px] text-ink3">{skill.summary}</span>
+                      <span className="block truncate text-[11px] text-ink3">{skill.summary}</span>
                     </span>
                   </button>
                   {backed ? (
                     <button
                       type="button"
                       onClick={() => backed.samplePath && onJump?.(backed.samplePath)}
-                      className="shrink-0 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[10px] font-medium text-good"
+                      className="shrink-0 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-good"
                       title={`Backed by ${backed.bulletMentions} bullet mention(s)`}
                     >
                       {backed.bulletMentions}× proof
                     </button>
                   ) : unbacked ? (
-                    <span className="shrink-0 text-[10px] font-medium text-warn">Unbacked</span>
+                    <span className="shrink-0 text-[11px] font-medium text-warn">Unbacked</span>
                   ) : !readOnly && onAddSkills ? (
                     <button
                       type="button"

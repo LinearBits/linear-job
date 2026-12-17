@@ -41,7 +41,7 @@ export function SettingsCard({
       tabIndex={-1}
       className="min-w-0 scroll-mt-3 rounded-[var(--radius)] outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <FormCard className="flex flex-col gap-3 p-3">
+      <FormCard className="flex flex-col gap-3 border-border-default bg-surface-100 p-3">
         <PageSectionMeta>
           <div className="flex min-w-0 items-start gap-2">
             <span aria-hidden className="mt-0.5 shrink-0 text-ink3 [&_svg]:size-3.5">

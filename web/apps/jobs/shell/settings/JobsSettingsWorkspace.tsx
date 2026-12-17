@@ -73,7 +73,7 @@ function SidebarSettingsSearch({ onSearch }: { readonly onSearch: (query: string
         type="search"
         aria-label="Search all settings"
         placeholder="Search settings"
-        className={cn(INPUT_CLS, 'w-full min-w-0 pe-8')}
+        className={cn(INPUT_CLS, 'w-full min-w-0 border-border-control bg-field pe-8')}
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -271,8 +271,8 @@ export function JobsSettingsWorkspace() {
           className="@container/settings flex min-h-0 min-w-0 flex-1"
         >
           <div className="flex min-h-0 min-w-0 flex-1 flex-col @min-[58rem]/settings:flex-row">
-            <aside className="shrink-0 border-b border-edge bg-surface-75 @min-[58rem]/settings:w-56 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e @min-[58rem]/settings:border-b-0">
-              <div className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-2 @min-[58rem]/settings:flex-col @min-[58rem]/settings:items-stretch @min-[58rem]/settings:gap-2.5 @min-[58rem]/settings:py-3">
+            <aside className="shrink-0 border-b border-border-default bg-surface-75 @min-[58rem]/settings:w-56 @min-[58rem]/settings:overflow-y-auto @min-[58rem]/settings:border-e @min-[58rem]/settings:border-b-0">
+              <div className="flex flex-wrap items-center gap-2 border-b border-border-default px-3 py-2 @min-[58rem]/settings:flex-col @min-[58rem]/settings:items-stretch @min-[58rem]/settings:gap-2.5 @min-[58rem]/settings:py-3">
                 <p
                   className={cn(
                     chromeText.xs,
@@ -282,7 +282,7 @@ export function JobsSettingsWorkspace() {
                   <Settings aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                   <span className="truncate">Linear Jobs settings</span>
                   {!signedIn ? (
-                    <span className="ms-auto rounded-full bg-panel2 px-1.5 py-0.5 text-[10px] font-medium text-ink3">
+                    <span className="ms-auto rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
                       Guest
                     </span>
                   ) : null}
@@ -373,7 +373,7 @@ export function JobsSettingsWorkspace() {
             </aside>
 
             <div
-              className="flex min-h-0 min-w-0 flex-1 flex-col"
+              className="flex min-h-0 min-w-0 flex-1 flex-col bg-studio"
               onClickCapture={followContentLink}
             >
               <Outlet />

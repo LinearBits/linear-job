@@ -30,16 +30,19 @@ export function ApplyCard({
     <section
       {...(id ? { id } : {})}
       aria-labelledby={headingId}
-      className={cn('jobs-card flex min-w-0 scroll-mt-3 flex-col gap-3 p-4', className)}
+      className={cn(
+        'jobs-card flex min-w-0 scroll-mt-3 flex-col gap-3 border-border-default bg-surface-100 p-4',
+        className,
+      )}
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
-        {Icon ? <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden /> : null}
+        {Icon ? <Icon className="size-3.5 shrink-0 text-foreground-lighter" aria-hidden /> : null}
         {/* A phone wraps the hint instead of cutting it off mid-sentence. */}
         <div className="min-w-[min(100%,12rem)] flex-1">
           <h2
             id={headingId}
             title={title}
-            className="truncate text-sm font-semibold leading-5 tracking-[-0.01em] text-ink"
+            className="heading-default truncate text-foreground"
           >
             {title}
           </h2>

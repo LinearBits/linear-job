@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   Check,
   Chrome,
@@ -212,9 +213,11 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     const keepId = thisBrowserId;
     if (!keepId || impersonating || revokingOthers) return;
     if (
-      !window.confirm(
-        'Revoke every other connected browser and AI Apply worker? They stop syncing until they are connected again. This Chrome stays connected.',
-      )
+      !(await requestConfirm({
+        title: 'Revoke other connected browsers?',
+        body: 'Revoke every other connected browser and AI Apply worker? They stop syncing until they are connected again. This Chrome stays connected.',
+        confirmLabel: 'Revoke others',
+      }))
     )
       return;
     setRevokingOthers(true);
@@ -249,9 +252,11 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
 
   const revoke = async (device: ExtensionDevice) => {
     if (
-      !window.confirm(
-        `Revoke ${device.name}? That browser will stop syncing until it is connected again.`,
-      )
+      !(await requestConfirm({
+        title: `Revoke ${device.name}?`,
+        body: `Revoke ${device.name}? That browser will stop syncing until it is connected again.`,
+        confirmLabel: 'Revoke',
+      }))
     )
       return;
     setRevoking(device.id);

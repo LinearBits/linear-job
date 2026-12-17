@@ -180,7 +180,7 @@ export function AIApplyCommandHeader({
           <JobsLiveDot label={liveLabel} tone={liveError ? 'warn' : active ? 'good' : 'idle'} />
           {creditsLabel ? (
             <span
-              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-ink2 xl:inline-flex"
+              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink2 sm:inline-flex"
               title="Spendable application credits"
             >
               {creditsLabel}

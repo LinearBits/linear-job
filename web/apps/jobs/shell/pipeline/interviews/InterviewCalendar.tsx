@@ -166,7 +166,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
               role="columnheader"
               aria-label={WEEKDAY_NAMES[i]}
               title={WEEKDAY_NAMES[i]}
-              className="pb-0.5 text-center text-[10px] font-semibold uppercase tracking-wider text-ink3"
+              className="pb-0.5 text-center text-[11px] font-semibold uppercase tracking-wider text-ink3"
             >
               <span aria-hidden>{d}</span>
             </span>

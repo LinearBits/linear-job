@@ -18,7 +18,7 @@ export default defineModule({
   suite: 'kernel',
   title: 'Linear Jobs',
   description:
-    'Job search, curated companies, application pipeline, AI Apply, résumés, writing kit, and employer hiring.',
+    'Scout & Intake role capture, Company Radar, application pipeline, AI Apply, résumés, writing kit, Offer Lab, and employer hiring.',
   icon: Briefcase,
   category: 'Career',
   order: 10,
@@ -28,9 +28,9 @@ export default defineModule({
   backendModules: [],
   basePath: '/jobs',
   pages: [
-    { path: '', href: '/jobs', title: 'Jobs Hub', icon: Briefcase },
-    { path: 'search', href: '/jobs/search', title: 'Find Jobs', icon: Search },
-    { path: 'companies', href: '/jobs/companies', title: 'Companies', icon: Building },
+    { path: '', href: '/jobs', title: 'Career OS', icon: Briefcase },
+    { path: 'search', href: '/jobs/search', title: 'Scout & Intake', icon: Search },
+    { path: 'companies', href: '/jobs/companies', title: 'Company Radar', icon: Building },
     { path: 'pipeline', href: '/jobs/pipeline', title: 'Pipeline', icon: Kanban },
     {
       path: 'inbox',
@@ -63,7 +63,7 @@ export default defineModule({
     {
       path: 'market',
       href: '/jobs/market',
-      title: 'Market & Salaries',
+      title: 'Offer Lab',
       icon: LineChart,
       featureFlag: 'jobs_market',
     },

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { Link } from 'react-router-dom';
 import { ApplyCard } from '../ApplyCard';
@@ -629,16 +630,15 @@ export function CoverLettersPanel({
       toast('Cover letter updated.', 'good');
       await refresh();
     } catch (err) {
-      if (version === editRevision.current) {
-        setActionError({
-          title: 'Could not save your changes',
-          message: err instanceof Error ? err.message : 'Update failed',
-        });
-      }
+      if (version === editRevision.current)
+        reportActionError('Could not save your changes', err, 'Update failed');
     } finally {
       setSavingEdit(false);
     }
   };
+
+  const reportActionError = (title: string, err: unknown, fallback: string) =>
+    setActionError({ title, message: err instanceof Error ? err.message : fallback });
 
   const handleDuplicate = async (letter: CoverLetter) => {
     if (duplicatingId) return;
@@ -660,10 +660,7 @@ export function CoverLettersPanel({
       toast('Letter duplicated. Rename it and make your changes.', 'good');
       await refresh();
     } catch (err) {
-      setActionError({
-        title: 'Could not duplicate the cover letter',
-        message: err instanceof Error ? err.message : 'Duplicate failed',
-      });
+      reportActionError('Could not duplicate the cover letter', err, 'Duplicate failed');
     } finally {
       setDuplicatingId(null);
     }
@@ -681,10 +678,7 @@ export function CoverLettersPanel({
       setOpenLetterId((current) => (current === id ? null : current));
       await refresh();
     } catch (err) {
-      setActionError({
-        title: 'Could not delete the cover letter',
-        message: err instanceof Error ? err.message : 'Delete failed',
-      });
+      reportActionError('Could not delete the cover letter', err, 'Delete failed');
     } finally {
       deletingRef.current = false;
       setDeletingId(null);
@@ -703,16 +697,22 @@ export function CoverLettersPanel({
 
   if (loading) return <PanelLoading label="Loading cover letters" />;
 
-  const openLetter = openLetterId
-    ? letters.find((letter) => letter.id === openLetterId)
-    : undefined;
+  const openLetter = openLetterId ? letters.find((l) => l.id === openLetterId) : undefined;
   const editDirty =
     editingLetter !== undefined &&
     (editTitle !== editingLetter.title ||
       editBody !== editingLetter.body ||
       editTone !== editingLetter.tone);
-  const closeLetter = () => {
-    if (editDirty && !window.confirm('Discard your changes to this letter?')) return;
+  const closeLetter = async () => {
+    if (
+      editDirty &&
+      !(await requestConfirm({
+        title: 'Discard changes?',
+        body: 'Discard your changes to this letter?',
+        confirmLabel: 'Discard',
+      }))
+    )
+      return;
     editRevision.current += 1;
     setEditingId(null);
     setConfirmDeleteId(null);

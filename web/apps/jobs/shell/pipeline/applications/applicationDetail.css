@@ -9,8 +9,8 @@
   min-width: 0;
   margin: -1rem -1rem 0;
   padding: 0.25rem 1rem;
-  border-bottom: 1px solid var(--jobs-hairline);
-  background: var(--surface);
+  border-bottom: 1px solid var(--border-default, var(--jobs-hairline));
+  background: var(--surface-100, var(--surface));
 }
 .jobs-app .ad-tabs[data-embedded] {
   top: 0;
@@ -131,9 +131,9 @@
   container: overview / inline-size;
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: var(--jobs-radius-card);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
 }
 .jobs-app .ad-overview__top {
   display: flex;

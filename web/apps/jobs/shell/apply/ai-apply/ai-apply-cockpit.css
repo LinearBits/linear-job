@@ -5,9 +5,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: calc(var(--radius) + 0.375rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   overflow: clip;
 }
 
@@ -30,8 +30,8 @@
   flex-direction: column;
   min-inline-size: 0;
   min-block-size: 0;
-  background: color-mix(in oklab, var(--jobs-muted-fill) 32%, var(--surface));
-  border-block-end: 1px solid var(--jobs-hairline);
+  background: var(--studio, color-mix(in oklab, var(--jobs-muted-fill) 32%, var(--surface)));
+  border-block-end: 1px solid var(--border-default, var(--jobs-hairline));
 }
 
 @media (min-width: 1024px) {
@@ -47,8 +47,8 @@
   flex-direction: column;
   gap: 0.375rem;
   padding: 0.5rem 0.625rem;
-  border-block-end: 1px solid var(--jobs-hairline);
-  background: var(--surface);
+  border-block-end: 1px solid var(--border-default, var(--jobs-hairline));
+  background: var(--surface-100, var(--surface));
 }
 
 .jobs-app .ai-rail__scroll {

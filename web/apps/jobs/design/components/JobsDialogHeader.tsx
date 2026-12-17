@@ -39,14 +39,14 @@ export function JobsDialogHeader({
       <div className="min-w-0 flex-1">
         <h2
           id={titleId}
-          className="truncate text-[14px] font-semibold leading-5 tracking-[-0.01em] text-ink"
+          className="heading-default truncate text-foreground"
         >
           {title}
         </h2>
         {description ? (
           <p
             id={descriptionId}
-            className="line-clamp-2 text-[length:var(--fs-xs)] leading-[1.35] text-ink3"
+            className="line-clamp-2 text-[length:var(--fs-xs)] leading-[1.35] text-foreground-lighter"
           >
             {description}
           </p>
@@ -60,7 +60,7 @@ export function JobsDialogHeader({
           type="button"
           onClick={onClose}
           aria-label={closeLabel}
-          className="grid size-8 shrink-0 place-items-center rounded-md text-ink3 transition hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+          className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
         >
           <X className="h-4 w-4" aria-hidden />
         </button>

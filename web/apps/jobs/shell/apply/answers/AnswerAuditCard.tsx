@@ -95,7 +95,7 @@ export function AnswerAuditCard({
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12px]"
             >
               <div className="min-w-0 flex-1">
-                <span className="mr-1.5 inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink2">
+                <span className="mr-1.5 inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink2">
                   {issue.severity === 'warning' ? (
                     <AlertTriangle className="size-2.5 text-warn" aria-hidden />
                   ) : (

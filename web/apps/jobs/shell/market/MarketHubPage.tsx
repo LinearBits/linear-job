@@ -89,9 +89,9 @@ export function MarketHubPage() {
             <Scale className="size-3.5 text-accent" aria-hidden />
             Offer &amp; Comp Lab
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
+          <h2 className="text-xl font-semibold tracking-tight text-ink">
             Model total compensation &amp; compare official bands
-          </h1>
+          </h2>
           <p className="text-xs text-ink3">{STATIC_COMP_SNAPSHOT_LABEL} · 100% client-side</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

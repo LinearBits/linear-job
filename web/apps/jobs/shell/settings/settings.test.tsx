@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter, useLocation } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -1009,5 +1009,20 @@ describe('Connect an assistant', () => {
     });
     renderAt(`/connect${query.replace('3334', '59123')}`, <ConnectAppPage />);
     expect(await screen.findByRole('button', { name: 'Allow' })).toBeTruthy();
+  });
+});
+
+describe('JobsSettingsPage nested splat routing', () => {
+  it('renders nested /jobs/settings/* subpages when mounted under Route path="settings/*"', async () => {
+    render(
+      <MemoryRouter initialEntries={['/jobs/settings/connections#extension']}>
+        <Routes>
+          <Route path="/jobs">
+            <Route path="settings/*" element={<JobsSettingsPage />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { name: 'AI & connections' })).toBeTruthy();
   });
 });

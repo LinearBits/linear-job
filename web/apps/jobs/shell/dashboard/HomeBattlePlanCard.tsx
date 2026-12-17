@@ -85,14 +85,14 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
   return (
     <section
       aria-labelledby="jobs-battle-plan-title"
-      className="jobs-card grid gap-3 p-3.5 text-[length:var(--fs-xs)]"
+      className="jobs-card grid gap-3 border-border-default bg-surface-100 p-3.5 text-[length:var(--fs-xs)]"
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <CalendarCheck2 className="size-4 text-ink3" aria-hidden />
+          <CalendarCheck2 className="size-4 text-foreground-lighter" aria-hidden />
           <h3
             id="jobs-battle-plan-title"
-            className="text-[length:var(--fs-sm)] font-semibold text-ink"
+            className="heading-default text-foreground"
           >
             Today’s priorities
           </h3>
@@ -118,7 +118,7 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
       {tasks.length > 0 ? (
         <ul
           aria-label="Suggested actions"
-          className="grid divide-y divide-[var(--jobs-hairline)] border-t border-[var(--jobs-hairline)]"
+          className="grid divide-y divide-border-muted border-t border-border-default"
         >
           {tasks.slice(0, 6).map((task) => (
             <li
@@ -141,23 +141,23 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
       ) : null}
 
       {playbooks.length > 0 ? (
-        <details className="group border-t border-[var(--jobs-hairline)]">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-3 font-medium text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden">
+        <details className="group border-t border-border-default">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-3 font-medium text-foreground-light hover:text-foreground [&::-webkit-details-marker]:hidden">
             Search strategies ({playbooks.length})
-            <ChevronDown className="size-3.5 text-ink3 group-open:rotate-180" aria-hidden />
+            <ChevronDown className="size-3.5 text-foreground-lighter group-open:rotate-180" aria-hidden />
           </summary>
           <div className="grid gap-2 pt-3 sm:grid-cols-2 xl:grid-cols-3">
             {playbooks.map((pb) => (
               <article
                 key={pb.id}
-                className="flex flex-col justify-between gap-2 rounded-lg border border-edge bg-panel p-2.5"
+                className="flex flex-col justify-between gap-2 rounded-lg border border-border-default bg-surface-100 p-2.5"
               >
                 <div className="grid gap-1">
                   <div className="flex items-center justify-between gap-1.5">
                     <h4 className="font-semibold text-ink">{pb.title}</h4>
                     <span
                       className={cn(
-                        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                        'shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold',
                         pb.tag === 'Fastest'
                           ? 'bg-warn/15 text-warn'
                           : 'bg-[var(--jobs-muted-fill)] text-ink2',

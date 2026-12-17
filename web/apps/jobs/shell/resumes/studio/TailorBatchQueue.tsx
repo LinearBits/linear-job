@@ -205,7 +205,7 @@ function TailorBatchQueueBody({
         <button
           type="button"
           onClick={() => setLoadTick((n) => n + 1)}
-          className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[10px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
+          className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
         >
           Retry
         </button>
@@ -222,7 +222,7 @@ function TailorBatchQueueBody({
 
   return (
     <div className="space-y-2 text-[11px]">
-      <p className="text-[10px] text-ink3">
+      <p className="text-[11px] text-ink3">
         Pick up to {MAX_BATCH_JOBS} tracked jobs. Job #1 warms the base-résumé prefix cache; similar
         roles (≥85%) auto-reuse at 0 tokens.
       </p>
@@ -244,7 +244,7 @@ function TailorBatchQueueBody({
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">
                   {app.jobTitle || 'Untitled role'}
                 </span>
-                <span className="shrink-0 truncate text-[10px] text-ink3">{app.jobCompany}</span>
+                <span className="shrink-0 truncate text-[11px] text-ink3">{app.jobCompany}</span>
               </button>
             </li>
           );
@@ -252,7 +252,7 @@ function TailorBatchQueueBody({
       </ul>
 
       {progress ? (
-        <p className="text-[10px] font-medium text-ink2" role="status">
+        <p className="text-[11px] font-medium text-ink2" role="status">
           <Layers className="mr-1 inline h-3 w-3 text-accent" aria-hidden />
           {progress.done}/{progress.total} done
           {progress.freeHits > 0 ? ` · ${progress.freeHits} free reuse` : ''}
@@ -295,7 +295,7 @@ export function TailorBatchQueue(props: TailorBatchQueueProps) {
       defaultOpen={false}
       summary="Shared prefix"
       aside={
-        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-good">
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-good">
           <Zap className="h-2.5 w-2.5" aria-hidden />
           Shared prefix
         </span>

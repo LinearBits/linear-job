@@ -13,9 +13,9 @@
   --erp-tile-radius: var(--jobs-radius-control);
   --eh: var(--accent);
   --eh-ink: var(--accent-text);
-  --eh-soft: var(--surface);
+  --eh-soft: var(--surface-100, var(--surface));
   --eh-soft-2: var(--jh-soft-2);
-  --eh-line: var(--jh-line);
+  --eh-line: var(--border-default, var(--jh-line));
   --eh-contrast: var(--accent-contrast);
   container: erp-page / inline-size;
 }

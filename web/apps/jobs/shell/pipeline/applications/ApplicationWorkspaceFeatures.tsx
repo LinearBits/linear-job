@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { AlarmClock, Check, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -304,7 +305,14 @@ export function ApplicationDetailFeatures({
 
   const handleDeletePrep = async (note: InterviewPrepNoteRecord) => {
     if (!canWrite) return;
-    if (!window.confirm(`Delete the “${note.roundName}” debrief? This can’t be undone.`)) return;
+    if (
+      !(await requestConfirm({
+        title: 'Delete debrief?',
+        body: `Delete the “${note.roundName}” debrief? This can’t be undone.`,
+        confirmLabel: 'Delete',
+      }))
+    )
+      return;
     if (await runOnce(() => deleteInterviewPrepNote(note.id))) refresh();
   };
 

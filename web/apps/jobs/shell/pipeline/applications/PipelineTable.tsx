@@ -230,7 +230,7 @@ export function PipelineTable({
   };
 
   return (
-    <div ref={rootRef} className="jobs-card overflow-hidden">
+    <div ref={rootRef} className="jobs-card overflow-hidden border-border-default bg-surface-100">
       <div
         className="max-h-[65dvh] overflow-auto overscroll-contain"
         tabIndex={0}
@@ -242,8 +242,8 @@ export function PipelineTable({
           <caption className="sr-only">
             Tracked applications. Open a role for its full record.
           </caption>
-          <thead className="sticky top-0 z-10 bg-[var(--jobs-muted-fill)] shadow-[0_1px_0_var(--jobs-hairline)]">
-            <tr className="border-b border-[var(--jobs-hairline)] text-[length:var(--fs-xs)] font-medium text-ink3">
+          <thead className="sticky top-0 z-10 bg-surface-100 shadow-[0_1px_0_var(--border-default,var(--jobs-hairline))]">
+            <tr className="border-b border-border-default text-[length:var(--fs-xs)] font-medium text-foreground-lighter">
               {canMove ? (
                 <th className="w-9 px-3 py-2">
                   <label className="jobs-row-check">
@@ -288,7 +288,7 @@ export function PipelineTable({
               </th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[var(--jobs-hairline)] text-[length:var(--fs-xs)]">
+          <tbody className="divide-y divide-border-muted text-[length:var(--fs-xs)]">
             {sorted.map((app) => {
               const title = applicationTitle(app);
               const company = applicationCompany(app);
@@ -376,7 +376,7 @@ export function PipelineTable({
                         logoUrl={app.job?.companyLogoUrl}
                         slug={app.job?.companySlug}
                         className="h-5 w-5 rounded-md border-0"
-                        initialsClassName="text-[9px]"
+                        initialsClassName="text-[11px]"
                       />
                       <span className="min-w-0 text-ink2 [overflow-wrap:anywhere]" title={company}>
                         {company}

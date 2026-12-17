@@ -216,7 +216,7 @@ function RightRailBody({
                         {inspector.title}
                       </span>
                       {inspector.badge ? (
-                        <span className="shrink-0 rounded-full border border-edge bg-panel px-1.5 py-0.5 text-[10px] font-medium text-ink2">
+                        <span className="shrink-0 rounded-full border border-edge bg-panel px-1.5 py-0.5 text-[11px] font-medium text-ink2">
                           {inspector.badge}
                         </span>
                       ) : null}
@@ -424,7 +424,7 @@ function RightRailBody({
                             {pin.label}
                           </span>
                           {pin.badge ? (
-                            <span className="shrink-0 rounded border border-edge bg-panel px-1 py-0.5 text-[10px] text-ink3">
+                            <span className="shrink-0 rounded border border-edge bg-panel px-1 py-0.5 text-[11px] text-ink3">
                               {pin.badge}
                             </span>
                           ) : null}

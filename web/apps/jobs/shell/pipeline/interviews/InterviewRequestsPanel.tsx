@@ -112,7 +112,7 @@ function DateTile({ value }: { value: string | undefined }) {
       aria-hidden
       className="grid w-11 shrink-0 self-start overflow-hidden rounded-lg border border-[var(--jobs-hairline)] bg-panel text-center"
     >
-      <span className="border-b border-[var(--jobs-hairline)] py-0.5 text-[10px] font-medium text-ink3">
+      <span className="border-b border-[var(--jobs-hairline)] py-0.5 text-[11px] font-medium text-ink3">
         {new Intl.DateTimeFormat(undefined, { month: 'short' }).format(date)}
       </span>
       <span className="py-1 text-[17px] font-semibold leading-none tabular-nums text-ink">

@@ -62,7 +62,7 @@ export function SideSheet({
         aria-describedby={subtitle ? subtitleId : undefined}
         data-hue={hue}
         className={cn(
-          'jobs-dialog relative flex h-full w-full flex-col overflow-hidden max-sm:rounded-none max-sm:border-0',
+          'jobs-dialog relative flex h-full w-full flex-col overflow-hidden border-border-default bg-surface-100 max-sm:rounded-none max-sm:border-0',
           SHEET_WIDTH[size],
         )}
       >
@@ -95,7 +95,7 @@ export function SideSheet({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="sticky top-0 grid size-8 shrink-0 place-items-center self-start rounded-lg bg-panel text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
+              className="sticky top-0 grid size-8 shrink-0 place-items-center self-start rounded-lg bg-surface-100 text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
@@ -111,11 +111,11 @@ export function SideSheet({
             onClose={onClose}
           />
         )}
-        <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="jobs-dialog__body min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio">
           {children}
         </div>
         {footer ? (
-          <footer className="jobs-dialog__foot max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain">
+          <footer className="jobs-dialog__foot max-h-[30dvh] shrink-0 overflow-y-auto overscroll-contain border-t border-border-default bg-surface-75">
             {footer}
           </footer>
         ) : null}

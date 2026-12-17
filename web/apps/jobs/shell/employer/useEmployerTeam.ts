@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type FormEvent, type MutableRefObject } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   EMPLOYER_ROLES,
   inviteEmployerMember,
@@ -123,9 +124,11 @@ export function useEmployerTeam({
     if (
       isSelf(member) &&
       role !== 'admin' &&
-      !window.confirm(
-        `Change your own role to ${ROLE_LABELS[role]}? You lose team and company settings until an owner or admin changes it back.`,
-      )
+      !(await requestConfirm({
+        title: `Change your own role to ${ROLE_LABELS[role]}?`,
+        body: `Change your own role to ${ROLE_LABELS[role]}? You lose team and company settings until an owner or admin changes it back.`,
+        confirmLabel: 'Change role',
+      }))
     ) {
       return;
     }
@@ -150,13 +153,19 @@ export function useEmployerTeam({
     const memberLabel = member.displayName || member.email || 'this member';
     const isPending = member.status === 'pending';
     if (
-      !window.confirm(
-        isPending
+      !(await requestConfirm({
+        title: isPending
+          ? 'Revoke invitation?'
+          : isSelf(member)
+            ? `Leave ${organization.name}?`
+            : 'Remove team member?',
+        body: isPending
           ? `Revoke the pending invitation for ${memberLabel}?`
           : isSelf(member)
             ? `Leave ${organization.name}? You lose access to its roles, candidates and inbox until someone invites you again.`
             : `Remove ${memberLabel} from the organization?`,
-      )
+        confirmLabel: isPending ? 'Revoke' : isSelf(member) ? 'Leave' : 'Remove',
+      }))
     ) {
       return;
     }

@@ -45,7 +45,7 @@ export function TailorTokenHud({
             {zeroTokenHits > 0 ? ` · ${zeroTokenHits} free` : ''}
           </span>
         ) : (
-          <span className="text-[10px] text-ink3">Prefix cache + ≥85% reuse on</span>
+          <span className="text-[11px] text-ink3">Prefix cache + ≥85% reuse on</span>
         )}
       </div>
 
@@ -74,7 +74,7 @@ export function TailorTokenHud({
       </div>
 
       {lastSavings ? (
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-ink3">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-ink3">
           {lastSavings.cacheHitKind === 'similar' ? (
             <span className="font-medium text-accent">
               Auto-reused {lastSavings.similarityPercent ?? 85}% similar tailoring · 0 AI tokens
@@ -126,7 +126,7 @@ export function TailorTransferableSkills({
 
   return (
     <div className="mt-2 space-y-1 border-t border-edge pt-2">
-      <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-ink3">
+      <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-ink3">
         <BookOpen className="h-3 w-3 text-accent" aria-hidden />
         Transferable via Encyclopedia ({matches.length})
       </p>
@@ -136,7 +136,7 @@ export function TailorTransferableSkills({
             key={m.missingEntry.id}
             type="button"
             onClick={() => onInspectSkill?.(m.missingEntry.id)}
-            className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--accent)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_6%,var(--surface))] px-1.5 py-0.5 text-[10px] text-ink hover:text-accent"
+            className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--accent)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_6%,var(--surface))] px-1.5 py-0.5 text-[11px] text-ink hover:text-accent"
             title={`${m.missingLabel} ↔ ${m.viaEntry.name}: ${m.bridgeTip}`}
           >
             <Sparkles className="h-2.5 w-2.5 text-accent" aria-hidden />

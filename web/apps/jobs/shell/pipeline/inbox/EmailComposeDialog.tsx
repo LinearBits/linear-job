@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { Briefcase, CircleSlash, PenSquare, ShieldCheck } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -108,8 +109,17 @@ function ComposeForm({
   useReportUnsavedEdits(dirty);
 
   const requestClose = () => {
-    if (dirty && !window.confirm('Discard this message?')) return;
-    onClose();
+    if (!dirty) {
+      onClose();
+      return;
+    }
+    void requestConfirm({
+      title: 'Discard message?',
+      body: 'Discard this message?',
+      confirmLabel: 'Discard',
+    }).then((accepted) => {
+      if (accepted) onClose();
+    });
   };
 
   useEffect(() => {

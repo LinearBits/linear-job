@@ -7,6 +7,7 @@ import { JOBS_SCHEDULER_SUBPATH, pagePath } from '@/lib/navigation/appRoute';
  */
 export const JOBS_PATHS = {
   home: '/jobs',
+  overview: '/jobs/overview',
   search: '/jobs/search',
   pipeline: '/jobs/pipeline',
   inbox: '/jobs/pipeline/inbox',

@@ -69,22 +69,22 @@ function AIApplyWorkspace() {
   }, [viewParam, runParam]);
 
   useEffect(() => {
-    const wantView = tab === 'apply' ? null : tab;
+    const wantView = tab === 'apply' ? (stage === 'inspector' ? null : stage) : tab;
     const strayFilters =
       tab !== 'activity' && ACTIVITY_FILTER_PARAMS.some((key) => searchParams.has(key));
     if (viewParam === wantView && !strayFilters) return;
     setSearchParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        if (tab === 'apply') next.delete('view');
-        else next.set('view', tab);
+        if (wantView === null) next.delete('view');
+        else next.set('view', wantView);
         if (tab !== 'activity') for (const key of ACTIVITY_FILTER_PARAMS) next.delete(key);
         return next;
       },
       { replace: true, state: AI_APPLY_OWN_REWRITE },
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, stage]);
 
   const [applicationById, setApplicationById] = useState<Map<string, Application>>(() => new Map());
   const [runStatusFilter, setRunStatusFilter] = useState<

@@ -100,12 +100,12 @@ function CompensationBlock({
     <div
       role="group"
       aria-label={comp.ariaLabel}
-      className={cn(divided && 'mb-3 border-b border-[var(--jobs-hairline)] pb-3')}
+      className={cn(divided && 'mb-3 border-b border-border-muted pb-3')}
     >
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[length:var(--fs-xs)] font-medium text-ink3">Compensation</p>
+            <p className="heading-meta text-foreground-lighter">Compensation</p>
             <p className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
               <span className="whitespace-nowrap text-lg font-semibold tabular-nums tracking-[-0.02em] text-ink">
                 {comp.headline}

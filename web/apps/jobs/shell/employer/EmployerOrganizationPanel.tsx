@@ -184,7 +184,7 @@ export function EmployerOrganizationPanel({
           </div>
         )}
         {claimChallenge ? (
-          <div className="border-t border-[var(--jobs-hairline)] pt-3 sm:col-span-2">
+          <div className="border-t border-border-muted pt-3 sm:col-span-2">
             <p className="text-xs font-semibold text-ink">Add this DNS TXT record</p>
             <dl className="mt-2 grid gap-2 text-xs sm:grid-cols-2">
               <div>
@@ -202,7 +202,7 @@ export function EmployerOrganizationPanel({
           </div>
         ) : null}
         {canManageTeam ? (
-          <div className="flex justify-end sm:col-span-2">
+          <div className="-mx-3 -mb-3 flex justify-end border-t border-border-default bg-surface-75 px-3 py-2.5 sm:col-span-2">
             <Button
               type="submit"
               variant="primary"

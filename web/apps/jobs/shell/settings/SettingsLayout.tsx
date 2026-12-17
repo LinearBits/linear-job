@@ -71,7 +71,7 @@ export function SettingsLayout({
       <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 @4xl/settings:grid-cols-[var(--studio-rail-w,14.5rem)_minmax(0,1fr)] @4xl/settings:gap-4">
         <aside
           ref={railRef}
-          className="sticky top-0 z-10 flex min-w-0 flex-col gap-1.5 overflow-x-clip border-b border-edge bg-surface-75 p-2 @4xl/settings:rounded-[var(--radius)] @4xl/settings:border"
+          className="sticky top-0 z-10 flex min-w-0 flex-col gap-1.5 overflow-x-clip border-b border-border-default bg-surface-75 p-2 @4xl/settings:rounded-[var(--radius)] @4xl/settings:border"
         >
           <InnerSideBarFilterSearchInput
             label="Find a settings section"

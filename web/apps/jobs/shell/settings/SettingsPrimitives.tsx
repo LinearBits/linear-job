@@ -92,18 +92,18 @@ export function JobsSettingsPageShell({
     : [];
 
   return (
-    <div className="jobs-settings-body min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
+    <div className="jobs-settings-body min-h-0 flex-1 overflow-y-auto bg-studio px-4 py-4 sm:px-6 sm:py-5">
       <div className={cn('mx-auto flex w-full flex-col gap-4', wide ? 'max-w-6xl' : 'max-w-5xl')}>
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-edge pb-3.5">
+        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-default pb-3.5">
           <div className="flex min-w-0 flex-1 items-start gap-3">
             <SettingsHueIcon icon={icon} size="lg" />
             <div className="min-w-0 flex-1">
-              <p className={cn(chromeText.xs, 'font-medium text-[var(--jh-ink)]')}>{eyebrow}</p>
-              <h1 className="m-0 text-lg font-semibold leading-tight tracking-[-0.015em] text-ink">
+              <p className="heading-meta text-[var(--jh-ink)]">{eyebrow}</p>
+              <h1 className="heading-title m-0 text-foreground">
                 {title}
               </h1>
               {description ? (
-                <p className={cn(chromeText.xs, 'mt-1 max-w-2xl text-ink3')}>{description}</p>
+                <p className={cn(chromeText.xs, 'mt-1 max-w-2xl text-foreground-lighter')}>{description}</p>
               ) : null}
             </div>
           </div>
@@ -139,7 +139,7 @@ export function JobsSettingsPageShell({
 /** Horizontal jump-to-section pill bar at the top of multi-section settings pages. */
 export function SettingsSectionNav({ sections }: { readonly sections: readonly SectionJumpLink[] }) {
   return (
-    <nav aria-label="On this page" className="border-b border-edge pb-3">
+    <nav aria-label="On this page" className="border-b border-border-default pb-3">
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
         {sections.map(({ id, label }) => (
           <li key={id}>
@@ -148,7 +148,7 @@ export function SettingsSectionNav({ sections }: { readonly sections: readonly S
               className={cn(
                 chromeText.xs,
                 focusRing,
-                'inline-flex min-h-8 items-center rounded-[var(--radius)] border border-edge bg-panel px-2.5 font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink',
+                'inline-flex min-h-8 items-center rounded-[var(--radius)] border border-border-control bg-control px-2.5 font-medium text-foreground-light transition-colors hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground',
               )}
             >
               {label}
@@ -188,11 +188,11 @@ export function SettingsPanel({
       tabIndex={id ? -1 : undefined}
       aria-labelledby={titleId}
       className={cn(
-        'min-w-0 scroll-mt-6 overflow-hidden rounded-[var(--radius)] border border-edge bg-panel',
+        'min-w-0 scroll-mt-6 overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100',
         className,
       )}
     >
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-edge bg-panel2/40 px-4 py-2.5">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-default bg-surface-75 px-4 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 id={titleId} className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>

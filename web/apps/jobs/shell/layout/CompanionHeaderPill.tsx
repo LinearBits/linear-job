@@ -297,7 +297,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               {status.label}
             </p>
             {bridge.state.version ? (
-              <span className="text-[10px] tabular-nums text-ink3">v{bridge.state.version}</span>
+              <span className="text-[11px] tabular-nums text-ink3">v{bridge.state.version}</span>
             ) : null}
           </div>
           <p className="mt-0.5 text-[length:var(--fs-2xs)] leading-snug text-ink3">

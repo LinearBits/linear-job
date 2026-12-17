@@ -22,7 +22,7 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
       className={signedIn ? 'jobs-hero' : 'jobs-hero jobs-hero--visitor'}
     >
       <div className="jobs-hero__head">
-        <h1 id={titleId} className="jobs-hero__title">
+        <h1 id={titleId} className="jobs-hero__title heading-title">
           Find your next <span className="jobs-hero__brand">tech role</span>
         </h1>
         <p className="jobs-hero__sub">
@@ -38,11 +38,13 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
           e.preventDefault();
           void navigate(href);
         }}
-        className="jobs-hero-search"
+        className="jobs-hero-search bg-field border-border-default"
       >
         <label className="jobs-hero-search__field jobs-hero-search__field--what">
           <Search className="jobs-hero-search__icon" aria-hidden />
           <input
+            id="jobs-home-company-search"
+            name="q"
             type="search"
             autoComplete="off"
             placeholder="Company name or hiring platform"

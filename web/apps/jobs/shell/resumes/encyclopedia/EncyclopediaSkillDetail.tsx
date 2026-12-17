@@ -71,7 +71,7 @@ export function EncyclopediaSkillDetail({
               Add skill
             </button>
           ) : inResume ? (
-            <span className="inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[10px] font-semibold text-good">
+            <span className="inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-semibold text-good">
               <Check className="h-2.5 w-2.5" aria-hidden />
               On CV
             </span>
@@ -86,13 +86,13 @@ export function EncyclopediaSkillDetail({
       <div className="rounded-lg border border-edge bg-panel p-2.5">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-[length:var(--fs-sm)] font-semibold text-ink">{skill.name}</h3>
-          <span className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[10px] font-medium text-ink2">
+          <span className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2">
             {skill.kind}
           </span>
         </div>
         <p className="mt-1 text-[length:var(--fs-2xs)] leading-4 text-ink2">{skill.summary}</p>
         {skill.scaleProfile ? (
-          <div className="mt-2 flex flex-wrap gap-1 text-[10px] text-ink3">
+          <div className="mt-2 flex flex-wrap gap-1 text-[11px] text-ink3">
             <span className="rounded border border-edge px-1.5 py-0.5">
               Latency: {skill.scaleProfile.latencyTier}
             </span>
@@ -126,7 +126,7 @@ export function EncyclopediaSkillDetail({
         <div className="space-y-2">
           {skill.cheatSheet && skill.cheatSheet.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
                 Resume Vocabulary · click to copy
               </p>
               {skill.cheatSheet.slice(0, 6).map((cs) => (
@@ -149,7 +149,7 @@ export function EncyclopediaSkillDetail({
           ) : null}
           {skill.whenToUse && skill.whenToUse.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
                 High-signal proof angles
               </p>
               <ul className="space-y-1 text-[11px] leading-4 text-ink2">
@@ -164,7 +164,7 @@ export function EncyclopediaSkillDetail({
           ) : null}
           {skill.related && skill.related.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
                 Ecosystem graph
               </p>
               <div className="flex flex-wrap gap-1">
@@ -210,7 +210,7 @@ export function EncyclopediaSkillDetail({
           )}
           {stacks.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
                 Reference stacks using {skill.name}
               </p>
               {stacks.map((st) => (
@@ -248,7 +248,7 @@ export function EncyclopediaSkillDetail({
           ) : null}
           {skill.courseLinks && skill.courseLinks.length > 0 ? (
             <div className="space-y-1 pt-1">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-ink3">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
                 Related LinearBits courses
               </p>
               {skill.courseLinks.slice(0, 3).map((cl) => (

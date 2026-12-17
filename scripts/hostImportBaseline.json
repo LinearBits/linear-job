@@ -28,7 +28,6 @@
   "apps/jobs/shell/legal/JobsPublicPage.tsx": ["@/hooks"],
   "apps/jobs/shell/market/marketUi.tsx": ["@/components"],
   "apps/jobs/shell/market/pulse/PulseSkills.tsx": ["@/content"],
-  "apps/jobs/shell/onboarding/JobsLanding.tsx": ["@/components"],
   "apps/jobs/shell/pipeline/applications/ApplicationDetail.tsx": ["@/hooks"],
   "apps/jobs/shell/pipeline/applications/ApplicationsPage.tsx": ["@/hooks"],
   "apps/jobs/shell/pipeline/interviews/InterviewSidebar.tsx": [

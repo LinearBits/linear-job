@@ -57,12 +57,12 @@ export function SetupRail({
     <aside className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-3">
       <section
         aria-labelledby="get-started-progress"
-        className="jobs-card flex flex-col gap-2.5 p-3.5"
+        className="jobs-card flex flex-col gap-2.5 border-border-default bg-surface-100 p-3.5"
       >
         <div className="flex items-baseline justify-between gap-2">
           <h2
             id="get-started-progress"
-            className="text-[length:var(--fs-xs)] font-semibold text-ink"
+            className="heading-meta text-foreground-lighter"
           >
             Your setup
           </h2>

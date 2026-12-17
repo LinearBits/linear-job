@@ -310,7 +310,7 @@ export function AIApplyQueueRail({
                         {review.jobCompany || review.toAddress}
                       </span>
                     </button>
-                    <span className="relative z-[1] shrink-0 rounded bg-warnbg px-1.5 py-0.5 text-[10px] font-semibold text-warn">
+                    <span className="relative z-[1] shrink-0 rounded bg-warnbg px-1.5 py-0.5 text-[11px] font-semibold text-warn">
                       Review
                     </span>
                   </li>
@@ -454,7 +454,7 @@ export function AIApplyQueueRail({
                             type="button"
                             aria-label={`Review outcome for ${title}`}
                             onClick={() => onSelectRun(run)}
-                            className="rounded bg-warnbg px-1.5 py-0.5 text-[10px] font-semibold text-warn hover:brightness-95"
+                            className="rounded bg-warnbg px-1.5 py-0.5 text-[11px] font-semibold text-warn hover:brightness-95"
                           >
                             Review
                           </button>
@@ -463,7 +463,7 @@ export function AIApplyQueueRail({
                             type="button"
                             disabled={pending}
                             onClick={() => onRunAction(run, 'complete')}
-                            className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[10px] font-medium text-ink2 hover:text-ink disabled:opacity-50"
+                            className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2 hover:text-ink disabled:opacity-50"
                           >
                             I finished it
                           </button>

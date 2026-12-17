@@ -225,7 +225,7 @@ export function JobsCommandRow({
       <div className="jobs-cmd__lead">
         <div className="min-w-0">
           <div className="flex min-w-0 items-center gap-2">
-            <Heading className="jobs-cmd__title">{title}</Heading>
+            <Heading className="jobs-cmd__title heading-title">{title}</Heading>
             {status}
           </div>
           {subtitle ? <p className="jobs-cmd__subtitle">{subtitle}</p> : null}

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -756,9 +757,11 @@ function ApplicationsPageContent() {
       if (
         (status === 'rejected' || status === 'withdrawn' || status === 'no_response') &&
         targets.length > 1 &&
-        !window.confirm(
-          `Move ${roles(targets.length)} to ${label}? They leave your active pipeline.`,
-        )
+        !(await requestConfirm({
+          title: `Move ${roles(targets.length)} to ${label}?`,
+          body: `Move ${roles(targets.length)} to ${label}? They leave your active pipeline.`,
+          confirmLabel: `Move to ${label}`,
+        }))
       ) {
         return;
       }

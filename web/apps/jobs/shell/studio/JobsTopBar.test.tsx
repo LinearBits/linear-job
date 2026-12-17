@@ -97,7 +97,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     expect(container.querySelector('.jobs-topbar')!.getAttribute('data-mode')).toBe('tools');
     expect(screen.queryByRole('button', { name: 'Open Jobs navigation' })).toBeNull();
     const nav = within(screen.getByRole('navigation', { name: 'Jobs' }));
-    expect(nav.getByRole('button', { name: 'Discover' })).toBeTruthy();
+    expect(nav.getByRole('button', { name: 'Comp Lab' })).toBeTruthy();
     expect(nav.getByRole('button', { name: 'Apply' })).toBeTruthy();
     const pipeline = nav.getByRole('button', { name: 'Pipeline · Inbox · 2 new in Pipeline' });
     expect(pipeline.getAttribute('aria-current')).toBe('true');
@@ -119,13 +119,13 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
 
   it('walks an open menu and switches between the three menus with the keyboard', async () => {
     renderBar('/jobs/market/salaries');
-    const discover = screen.getByRole('button', { name: 'Discover · Salaries' });
+    const discover = screen.getByRole('button', { name: 'Comp Lab · Comp Bands' });
     discover.focus();
     fireEvent.keyDown(discover, { key: 'ArrowDown' });
-    const salary = screen.getByRole('link', { name: 'Salaries' });
+    const salary = screen.getByRole('link', { name: 'Comp Bands' });
     await waitFor(() => expect(document.activeElement).toBe(salary));
     fireEvent.keyDown(salary, { key: 'ArrowDown' });
-    const trends = screen.getByRole('link', { name: 'Trends' });
+    const trends = screen.getByRole('link', { name: 'Offer Lab' });
     expect(document.activeElement).toBe(trends);
     fireEvent.keyDown(trends, { key: 'ArrowRight' });
     const apps = screen.getByRole('link', { name: 'Applications' });
@@ -143,7 +143,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
   it('hides disabled market, inbox and interview pages and their badges and subroutes', () => {
     env.off = new Set(['jobs_market', 'jobs_inbox', 'jobs_interviews']);
     renderBar('/jobs/pipeline');
-    expect(screen.queryByRole('button', { name: /^Discover/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Comp Lab/ })).toBeNull();
     const pipeline = screen.getByRole('button', { name: 'Pipeline · Applications' });
     fireEvent.click(pipeline);
     const menu = within(screen.getByRole('dialog', { name: 'Pipeline' }));
@@ -246,8 +246,8 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     const { container } = renderBar('/jobs');
     const nav = within(screen.getByRole('navigation', { name: 'Jobs' }));
     expect(nav.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
-    expect(nav.getByRole('link', { name: 'Find jobs' }).getAttribute('href')).toBe('/jobs/search');
-    expect(nav.getByRole('link', { name: 'Companies' }).getAttribute('href')).toBe(
+    expect(nav.getByRole('link', { name: 'Scout' }).getAttribute('href')).toBe('/jobs/search');
+    expect(nav.getByRole('link', { name: 'Radar' }).getAttribute('href')).toBe(
       '/jobs/companies',
     );
     const anchor = container.querySelector('[data-tour="jobs.nav"]');
@@ -285,7 +285,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
 
   it.each([
     ['/jobs/resumes', 'Apply · Résumés', 'Résumés'],
-    ['/jobs/market', 'Discover · Trends', 'Trends'],
+    ['/jobs/market', 'Comp Lab · Offer Lab', 'Offer Lab'],
     ['/jobs/pipeline', 'Pipeline · Applications · 2 new in Pipeline', 'Applications'],
   ])('preserves focus in the %s menu while the rail changes width', async (path, name, link) => {
     renderBar(path);
@@ -348,9 +348,9 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
       within(nav)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['Home', 'Find jobs', 'Companies', 'Hiring']);
+    ).toEqual(['Home', 'Scout', 'Radar', 'Hiring']);
     expect(within(nav).getByRole('button', { name: 'Apply' })).toBeTruthy();
-    expect(within(nav).getByRole('button', { name: 'Discover' })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Comp Lab' })).toBeTruthy();
     expect(within(nav).getByRole('button', { name: /^Pipeline · Inbox/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open Jobs navigation' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /^Hiring/ }).getAttribute('href')).toBe(
@@ -421,7 +421,7 @@ describe('JobsTopBar full mode (switcher, pages and tools)', () => {
       env.phone = phone;
       env.narrow = true;
       renderBar('/jobs');
-      expect(screen.getByRole('button', { name: 'Discover' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Comp Lab' })).toBeTruthy();
       expect(screen.getByRole('button', { name: /^Pipeline/ })).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
       const trigger = screen.getByLabelText('Jobs tools');

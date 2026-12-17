@@ -5,7 +5,6 @@
   "apps/jobs/shell/apply/ai-apply/AIApplyUpsell.tsx": ["@/hooks", "@/store"],
   "apps/jobs/shell/components/LearnLink.tsx": ["@/store"],
   "apps/jobs/shell/components/ViewOnlyBanner.tsx": ["@/hooks"],
-  "apps/jobs/shell/dashboard/HomeSearchPanel.tsx": ["@/surfaces"],
   "apps/jobs/shell/dashboard/JobsHome.tsx": ["@/surfaces"],
   "apps/jobs/shell/employer/CandidateDetailDrawer.tsx": ["@/hooks"],
   "apps/jobs/shell/employer/EmployerWorkspace.tsx": ["@/surfaces"],

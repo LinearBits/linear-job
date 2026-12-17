@@ -1,3 +1,4 @@
+import './ai-apply-cockpit.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -15,8 +16,9 @@ import { ApplyErrorNotice } from '../applyUi';
 import { ApplySettingsPage } from '../ApplySettingsPage';
 import type { AIApplyRun } from './aiApplyApi';
 import { ActivityWorkbench } from './AIApplyActivity';
+import { AIApplyAnalyticsStrip } from './AIApplyAnalyticsStrip';
 import { ACTIVITY_FILTER_PARAMS, AI_APPLY_OWN_REWRITE, STATUS_COPY } from './aiApplyHelpers';
-import { AIApplyApplyTab } from './AIApplyApplyTab';
+import { AIApplyApplyTab, type CockpitStage } from './AIApplyApplyTab';
 import { AIApplyCommandHeader } from './AIApplyCommandHeader';
 import { AIApplyAutomationSection } from './AIApplyControlCard';
 import { AIApplyEmailReviews } from './AIApplyEmailReviews';
@@ -26,14 +28,9 @@ import { AIApplyRunInspector } from './AIApplyRunInspector';
 import { AIApplySetupPanel } from './AIApplySetupPanel';
 import { ATSHealthStrip } from './ATSHealthStrip';
 import { AIApplyGatedWorkspace, useEmailApplyReviews } from './AIApplySubpanels';
-import { ENGINE_TOGGLE_ID, tabFromUrl, useAIApplyData, type AIApplyTab } from './useAIApplyData';
+import { tabFromUrl, useAIApplyData, type AIApplyTab } from './useAIApplyData';
 import { useAIApplyActions } from './useAIApplyActions';
 
-/**
- * Auto-apply › AI Apply: pick jobs (or let matching pick them) and the
- * companion extension applies on the employer's site from the candidate's
- * apply address, creating site accounts with a generated password when needed.
- */
 export function AIApplyPage() {
   const { can } = useEntitlements();
   const auth = useAuthOptional();
@@ -53,18 +50,25 @@ function AIApplyWorkspace() {
   const dockInspector = Boolean(studio && roomy && studio.prefs.rightOpen);
   const viewParam = searchParams.get('view');
   const runParam = searchParams.get('run');
-  // Apply leads; `?view=deck` lands on Quick review.
   const [tab, setTab] = useState<AIApplyTab>(() => tabFromUrl(viewParam));
+  const [stage, setStage] = useState<CockpitStage>(() =>
+    viewParam === 'saved'
+      ? 'saved'
+      : viewParam === 'deck' || viewParam === 'discover'
+        ? 'discover'
+        : 'inspector',
+  );
   const tabRef = useRef(tab);
   tabRef.current = tab;
-  // A link followed while the page is open (the sidebar's AI Apply, a pinned
-  // run, the extension's Setup link) picks the tab again.
+
   useEffect(() => {
     const fromUrl = tabFromUrl(viewParam);
     if (fromUrl !== tabRef.current) setTab(fromUrl);
+    if (viewParam === 'deck' || viewParam === 'discover') setStage('discover');
+    if (viewParam === 'saved') setStage('saved');
   }, [viewParam, runParam]);
+
   useEffect(() => {
-    // Apply is the bare address; Activity's filters belong to Activity and leave the address with it.
     const wantView = tab === 'apply' ? null : tab;
     const strayFilters =
       tab !== 'activity' && ACTIVITY_FILTER_PARAMS.some((key) => searchParams.has(key));
@@ -79,23 +83,24 @@ function AIApplyWorkspace() {
       },
       { replace: true, state: AI_APPLY_OWN_REWRITE },
     );
-    // Only the tab drives this write; the URL→tab effect above handles the reverse.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
+
   const [applicationById, setApplicationById] = useState<Map<string, Application>>(() => new Map());
   const [runStatusFilter, setRunStatusFilter] = useState<
     'all' | 'queued' | 'needs_user' | 'running'
   >('all');
   const [selectedRunId, setSelectedRunId] = useState<string | null>(runParam);
-  // Every followed link picks its run again, even one whose address already
-  // names it (the candidate inspected another run since). The page's own
-  // rewrites (a tab switch) are marked and must not undo that pick.
   const location = useLocation();
   const ownRewrite =
     (location.state as typeof AI_APPLY_OWN_REWRITE | null)?.aiApplyRewrite === true;
   useEffect(() => {
-    if (runParam && !ownRewrite) setSelectedRunId(runParam);
+    if (runParam && !ownRewrite) {
+      setSelectedRunId(runParam);
+      setStage('inspector');
+    }
   }, [location.key, ownRewrite, runParam]);
+
   const handleApplicationsLoaded = useCallback((apps: Application[]) => {
     if (apps.length === 0) return;
     setApplicationById((prev) => {
@@ -104,10 +109,21 @@ function AIApplyWorkspace() {
       return next;
     });
   }, []);
+
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(min-width: 1024px)').matches
+      : true,
+  );
+  const [isWideDesktop, setIsWideDesktop] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1280px)').matches
+      : true,
+  );
+  const [controlsOpen, setControlsOpen] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1280px)').matches
       : true,
   );
   const [now, setNow] = useState(() => Date.now());
@@ -129,22 +145,28 @@ function AIApplyWorkspace() {
     loadMoreEmailReviews,
     removeEmailReview,
   } = useEmailApplyReviews(tab !== 'setup');
+
   const readySearchRef = useRef<HTMLInputElement>(null);
   const queueBuilderRef = useRef<HTMLDivElement>(null);
-  const quickReviewRef = useRef<HTMLElement>(null);
-  const runsRef = useRef<HTMLSpanElement>(null);
+  const discoveryRef = useRef<HTMLElement>(null);
   const bridge = useCompanionBridge();
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(min-width: 1024px)');
+    const mqDesk = window.matchMedia('(min-width: 1024px)');
+    const mqWide = window.matchMedia('(min-width: 1280px)');
     const sync = () => {
-      setIsDesktop(mq.matches);
-      if (mq.matches) setMobileInspectorOpen(false);
+      setIsDesktop(mqDesk.matches);
+      setIsWideDesktop(mqWide.matches);
+      if (mqDesk.matches) setMobileInspectorOpen(false);
     };
     sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    mqDesk.addEventListener('change', sync);
+    mqWide.addEventListener('change', sync);
+    return () => {
+      mqDesk.removeEventListener('change', sync);
+      mqWide.removeEventListener('change', sync);
+    };
   }, []);
 
   const {
@@ -183,8 +205,9 @@ function AIApplyWorkspace() {
     updateSettings,
     wakeExtensionRunner,
     handleRunAction,
+    handleBatchAction,
+    handlePrioritizeRun,
     handleEmailReview,
-    handleAutopick,
     handleFocusRunTab,
     handleToggleBrowserRunner,
     handleAllowConsents,
@@ -213,8 +236,6 @@ function AIApplyWorkspace() {
     [activeRuns],
   );
 
-  // The inspector always shows a run: the picked one, else the first that
-  // needs the candidate, else the live one, else the next in the queue.
   const selectedQueueRun = useMemo(() => {
     if (selectedRunId) {
       const exact = activeRuns.find((run) => run.id === selectedRunId);
@@ -258,41 +279,26 @@ function AIApplyWorkspace() {
   const handleSelectRun = useCallback(
     (run: AIApplyRun) => {
       setSelectedRunId(run.id);
-      if (!isDesktop) setMobileInspectorOpen(true);
+      if (tabRef.current === 'activity' && !isDesktop) setMobileInspectorOpen(true);
     },
     [isDesktop],
   );
 
   const focusNeedsUser = useCallback(() => {
     setTab('apply');
+    setStage('inspector');
     if (firstBlockerRun) {
       setSelectedRunId(firstBlockerRun.id);
-      if (!isDesktop) setMobileInspectorOpen(true);
     }
-  }, [firstBlockerRun, isDesktop]);
+  }, [firstBlockerRun]);
 
-  /** Apply › Add from saved jobs, with its search ready. */
-  const handleOpenQueueBuilder = useCallback(() => {
+  const chooseSaved = useCallback(() => {
     if (tabRef.current !== 'apply' && !confirmLeaveUnsaved()) return;
     setTab('apply');
-    window.requestAnimationFrame(() => {
-      queueBuilderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      readySearchRef.current?.focus({ preventScroll: true });
-    });
+    setStage('saved');
+    window.requestAnimationFrame(() => readySearchRef.current?.focus());
   }, []);
 
-  /** The runner strip's Pause / Resume, the engine's one switch on Apply. */
-  const handleOpenEngineSwitch = useCallback(() => {
-    if (tabRef.current !== 'apply' && !confirmLeaveUnsaved()) return;
-    setTab('apply');
-    window.requestAnimationFrame(() => {
-      const toggle = document.getElementById(ENGINE_TOGGLE_ID);
-      toggle?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      toggle?.focus({ preventScroll: true });
-    });
-  }, []);
-
-  /** Setup › Automation: every engine setting. */
   const handleOpenAutomation = useCallback(() => {
     if (tabRef.current !== 'setup' && !confirmLeaveUnsaved()) return;
     setTab('setup');
@@ -301,20 +307,6 @@ function AIApplyWorkspace() {
     );
   }, []);
 
-  // `?view=deck` lands on Quick review once the page has drawn (the address
-  // drops `view` for Apply before the overview arrives).
-  const deckLinkPending = useRef(viewParam === 'deck');
-  if (viewParam === 'deck') deckLinkPending.current = true;
-  const overviewReady = overview !== null;
-  useEffect(() => {
-    if (!overviewReady || !deckLinkPending.current) return;
-    deckLinkPending.current = false;
-    const frame = window.requestAnimationFrame(() =>
-      quickReviewRef.current?.scrollIntoView({ block: 'start' }),
-    );
-    return () => window.cancelAnimationFrame(frame);
-  }, [overviewReady, viewParam]);
-
   const viewProof = useCallback((run: AIApplyRun) => setProofRunId(run.id), []);
 
   const filteredQueueRuns = useMemo(() => {
@@ -322,8 +314,7 @@ function AIApplyWorkspace() {
     return activeRuns.filter((run) => run.status === runStatusFilter);
   }, [activeRuns, runStatusFilter]);
 
-  const dockRun =
-    tab === 'activity' ? selectedActivityRun : tab === 'apply' ? selectedQueueRun : null;
+  const dockRun = tab === 'activity' ? selectedActivityRun : null;
 
   useRegisterStudioInspector(
     dockInspector && overview && dockRun
@@ -341,6 +332,7 @@ function AIApplyWorkspace() {
               busy={busy}
               now={now}
               onAction={handleRunAction}
+              onPrioritize={handlePrioritizeRun}
               onFocusTab={handleFocusRunTab}
               onOpenSetup={() => setTab('setup')}
               onAccountsChanged={() => void load()}
@@ -371,13 +363,9 @@ function AIApplyWorkspace() {
     );
   }
 
-  const mobileSheetRun = tab === 'activity' ? selectedActivityRun : selectedQueueRun;
-  const needsUserCount = overview.counts.needs_user ?? 0;
-  const showQueueInspector = !dockInspector && Boolean(selectedQueueRun);
+  const mobileSheetRun = tab === 'activity' ? selectedActivityRun : null;
   const queuedCount = overview.counts.queued ?? 0;
-  const submittedCount = overview.counts.submitted ?? 0;
 
-  // Leaving Setup with unsaved preferences asks first.
   const chooseTab = (next: AIApplyTab) => {
     if (next !== tab && !confirmLeaveUnsaved()) return false;
     setTab(next);
@@ -385,7 +373,7 @@ function AIApplyWorkspace() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-2.5">
       <AIApplyCommandHeader
         overview={overview}
         cockpitRun={cockpitRun}
@@ -401,6 +389,8 @@ function AIApplyWorkspace() {
         firstBlockerRun={firstBlockerRun}
         emailReviewCount={emailReviews.length}
         emailReviewHasMore={emailReviewHasMore}
+        controlsOpen={controlsOpen}
+        onToggleControls={() => setControlsOpen((v) => !v)}
         onChooseTab={chooseTab}
         onFocusNeedsUser={focusNeedsUser}
         onSetRunStatusFilter={setRunStatusFilter}
@@ -410,7 +400,7 @@ function AIApplyWorkspace() {
         onUpdateSettings={updateSettings}
         onToggleBrowserRunner={handleToggleBrowserRunner}
         onOpenAutomation={handleOpenAutomation}
-        onAutopick={handleAutopick}
+        onChooseSaved={chooseSaved}
       />
 
       {flash ? (
@@ -434,27 +424,34 @@ function AIApplyWorkspace() {
       {tab === 'apply' ? (
         <AIApplyApplyTab
           overview={overview}
+          bridgeState={bridge.state}
           cockpitRun={cockpitRun}
           queuedCount={queuedCount}
           activeTotal={activeTotal}
-          submittedCount={submittedCount}
-          needsUserCount={needsUserCount}
           busy={busy}
           now={now}
-          quickReviewRef={quickReviewRef}
-          runsRef={runsRef}
+          stage={stage}
+          controlsOpen={controlsOpen}
+          isWideDesktop={isWideDesktop}
+          discoveryRef={discoveryRef}
           queueBuilderRef={queueBuilderRef}
           readySearchRef={readySearchRef}
           filteredQueueRuns={filteredQueueRuns}
           activeRuns={activeRuns}
-          applicationById={applicationById}
           selectedQueueRun={selectedQueueRun}
-          showQueueInspector={showQueueInspector}
           runStatusFilter={runStatusFilter}
           activeLimit={activeLimit}
           activeBusy={activeBusy}
           activeError={activeError}
           activeRequestedLimit={activeRequestedLimit}
+          emailReviews={emailReviews}
+          emailReviewHasMore={emailReviewHasMore}
+          emailReviewError={emailReviewError}
+          emailReviewMoreError={emailReviewMoreError}
+          emailReviewLoading={emailReviewLoading}
+          emailReviewLoadingMore={emailReviewLoadingMore}
+          onSetStage={setStage}
+          onCloseControlsDrawer={() => setControlsOpen(false)}
           onUpdateSettings={updateSettings}
           onToggleBrowserRunner={handleToggleBrowserRunner}
           onRunNow={() =>
@@ -463,16 +460,15 @@ function AIApplyWorkspace() {
               return 'Asked the extension to start the next application now.';
             })
           }
-          onOpenActivity={() => chooseTab('activity')}
+          onOpenPreflight={() => setPreflightOpen(true)}
           onOpenSetup={() => setTab('setup')}
-          onOpenAutomation={handleOpenAutomation}
-          onOpenQueueBuilder={handleOpenQueueBuilder}
-          onOpenEngineSwitch={handleOpenEngineSwitch}
-          onFocusNeedsUser={focusNeedsUser}
+          onOpenActivity={() => setTab('activity')}
           onSetRunStatusFilter={setRunStatusFilter}
           onSelectRun={handleSelectRun}
           onViewProof={viewProof}
           onRunAction={handleRunAction}
+          onBatchAction={handleBatchAction}
+          onPrioritizeRun={handlePrioritizeRun}
           onFocusRunTab={handleFocusRunTab}
           onReloadOverview={() => void load()}
           onAllowConsents={handleAllowConsents}
@@ -481,6 +477,9 @@ function AIApplyWorkspace() {
           onRefreshExpandedActive={refreshExpandedActive}
           onApplicationsLoaded={handleApplicationsLoaded}
           onQueueSavedJobs={queueSavedJobs}
+          onRefreshEmailReviews={() => void loadEmailReviews()}
+          onLoadMoreEmailReviews={loadMoreEmailReviews}
+          onResolveEmailReview={handleEmailReview}
         />
       ) : null}
 
@@ -491,6 +490,7 @@ function AIApplyWorkspace() {
           aria-labelledby="ai-apply-tab-activity"
           className="flex min-w-0 flex-col gap-3"
         >
+          <AIApplyAnalyticsStrip />
           <AIApplyEmailReviews
             reviews={emailReviews}
             hasMore={emailReviewHasMore}
@@ -526,6 +526,7 @@ function AIApplyWorkspace() {
                       busy={busy}
                       now={now}
                       onAction={handleRunAction}
+                      onPrioritize={handlePrioritizeRun}
                       onFocusTab={handleFocusRunTab}
                       onOpenSetup={() => setTab('setup')}
                       onAccountsChanged={() => void load()}

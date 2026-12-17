@@ -246,6 +246,7 @@ describe('EmployerWorkspace', () => {
     render(<EmployerWorkspace route="dashboard" onRouteChange={onRouteChange} />);
 
     expect(await screen.findByText('Hiring overview')).toBeTruthy();
+    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
     act(() =>
       apiMocks.notificationHandler?.({
         id: 42,
@@ -269,6 +270,7 @@ describe('EmployerWorkspace', () => {
   it('keeps activity unread until it is opened or marked read', async () => {
     render(<EmployerWorkspace route="dashboard" />);
     expect(await screen.findByText('Hiring overview')).toBeTruthy();
+    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
     act(() => {
       for (const [id, title] of [
         [51, 'First update'],
@@ -335,6 +337,7 @@ describe('EmployerWorkspace', () => {
     render(<EmployerWorkspace route="dashboard" />);
 
     expect(await screen.findByText('Hiring overview')).toBeTruthy();
+    await waitFor(() => expect(apiMocks.notificationHandler).toBeTypeOf('function'));
     act(() =>
       apiMocks.notificationHandler?.({
         id: 41,
@@ -518,18 +521,47 @@ describe('EmployerWorkspace', () => {
 
     expect(await screen.findByRole('heading', { name: 'Organization' })).toBeTruthy();
     expect(await screen.findByText('Notification preferences unavailable')).toBeTruthy();
-    const saveNotifications = screen.getByRole('button', { name: 'Save notifications' });
     expect(screen.getByRole('heading', { name: 'Team' })).toBeTruthy();
-    expect((saveNotifications as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Save notifications' })).toBeNull();
+    expect(screen.queryByLabelText('New applications email cadence')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry notifications' }));
     await waitFor(() => expect(apiMocks.getPreferences).toHaveBeenCalledTimes(2));
     expect(screen.queryByText('Notification preferences unavailable')).toBeNull();
+    const saveNotifications = await screen.findByRole('button', { name: 'Save notifications' });
     // Nothing to save until a preference changes.
     expect((saveNotifications as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(await screen.findByLabelText('New applications email cadence'), {
       target: { value: 'daily' },
     });
     expect((saveNotifications as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it('retains known preferences during a failed refresh and retries without exposing transport details', async () => {
+    apiMocks.getPreferences
+      .mockResolvedValueOnce([
+        {
+          workspace: 'employer',
+          event: '*',
+          channel: 'email',
+          cadence: 'weekly',
+          timezone: 'America/Chicago',
+          enabled: true,
+        },
+      ])
+      .mockRejectedValueOnce(new Error('Request failed (404)'));
+    render(<EmployerWorkspace route="settings" />);
+    const cadence = await screen.findByLabelText<HTMLSelectElement>(
+      'New applications email cadence',
+    );
+    expect(cadence.value).toBe('weekly');
+    act(() => apiMocks.notificationHandler?.({ polling: true }));
+    expect(await screen.findByText('Couldn’t load your notification settings.')).toBeTruthy();
+    expect(screen.getByText(/Showing the last loaded settings/)).toBeTruthy();
+    expect(cadence.value).toBe('weekly');
+    expect(cadence.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry notifications' }));
+    await waitFor(() => expect(apiMocks.getPreferences).toHaveBeenCalledTimes(3));
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('materializes an event preference when editing a wildcard email cadence', async () => {
@@ -569,6 +601,27 @@ describe('EmployerWorkspace', () => {
         }),
       ]),
     );
+  });
+
+  it('keeps a notification edit when a background request fails late', async () => {
+    render(<EmployerWorkspace route="settings" />);
+    const cadence = await screen.findByLabelText<HTMLSelectElement>(
+      'New applications email cadence',
+    );
+    let fail!: (reason: Error) => void;
+    const refresh = new Promise<never>((_, reject) => {
+      fail = reject;
+    });
+    apiMocks.getPreferences.mockReturnValueOnce(refresh);
+    act(() => apiMocks.notificationHandler?.({ polling: true }));
+    await waitFor(() => expect(apiMocks.getPreferences).toHaveBeenCalledTimes(2));
+    fireEvent.change(cadence, { target: { value: 'weekly' } });
+    await act(async () => fail(new Error('Request failed (404)')));
+    expect(cadence.value).toBe('weekly');
+    expect(screen.queryByRole('button', { name: 'Retry notifications' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Save notifications' }).hasAttribute('disabled'),
+    ).toBe(false);
   });
 
   it('preserves unsaved organization edits across a live refresh', async () => {

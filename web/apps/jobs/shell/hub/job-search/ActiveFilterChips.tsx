@@ -157,9 +157,10 @@ export function ActiveFilterChips({
       clear: () => onFilter({ ...filter, workMode: '' }),
     });
   const empTypes = selectedEmploymentTypes(filter);
+  const singleType = empTypes.length + (filter.contractTypes?.length ?? 0) === 1;
   for (const emp of empTypes) {
     chips.push({
-      key: `employment-type-${emp}`,
+      key: singleType ? 'job-type' : `employment-type-${emp}`,
       label: EMPLOYMENT_TYPE_LABELS[emp],
       clear: () =>
         onFilter({
@@ -170,7 +171,7 @@ export function ActiveFilterChips({
   }
   for (const ct of filter.contractTypes ?? []) {
     chips.push({
-      key: `contract-type-${ct}`,
+      key: singleType ? 'job-type' : `contract-type-${ct}`,
       label: CONTRACT_TYPE_LABELS[ct],
       clear: () =>
         onFilter({

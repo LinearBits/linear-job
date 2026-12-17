@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   companionBrowser,
   companionBrowserWithStores,
+  companionStoreBrowser,
   unsupportedBrowserName,
 } from './browserSupport';
 
@@ -20,6 +21,14 @@ const UA = {
 };
 
 describe('companionBrowser', () => {
+  it('distinguishes desktop Edge from Chrome for marketplace links', () => {
+    expect(companionStoreBrowser({ userAgent: UA.chromeMac })).toBe('chrome');
+    expect(companionStoreBrowser({ userAgent: UA.edgeWindows })).toBe('edge');
+    const brands = [{ brand: 'Chromium' }, { brand: 'Microsoft Edge' }];
+    expect(companionStoreBrowser({ userAgentData: { brands } })).toBe('edge');
+    expect(companionStoreBrowser({ userAgentData: { brands, mobile: true } })).toBe('mobile');
+  });
+
   it('runs the Companion in desktop Chromium browsers', () => {
     expect(companionBrowser({ userAgent: UA.chromeMac })).toBe('supported');
     expect(companionBrowser({ userAgent: UA.edgeWindows })).toBe('supported');

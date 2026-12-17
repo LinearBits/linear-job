@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -17,21 +17,17 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
-import { createGuestApplicationFromUrl } from '@jobs/store/guestPersistence/applicationsStore';
+import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import {
+  createGuestApplicationFromUrl,
+  listGuestApplications,
+} from '@jobs/store/guestPersistence/applicationsStore';
 import {
   filterRadarCompanies,
-  loadCompanyRadar,
   radarBoardUrl,
   radarProviderLabel,
-  type RadarDataset,
 } from '@jobs/lib/radar/radarIndex';
 
-/**
- * Zero-Crawl Scout & Direct Intake (`/jobs/search`):
- * Replaces the central crawled job board with instant URL/JD capture straight
- * into the user's Pipeline & AI Apply queue, paired with the 2,325-employer
- * static Company Radar and Job Companion live browser scout.
- */
 export function JobsSearchRoute() {
   const [searchParams] = useSearchParams();
   const signedIn = useSignedIn();
@@ -43,23 +39,12 @@ export function JobsSearchRoute() {
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [savedApp, setSavedApp] = useState<{ title: string; company: string } | null>(null);
+  const [savedApp, setSavedApp] = useState<{ id: string; title: string; company: string } | null>(
+    null,
+  );
 
   const [radarQuery, setRadarQuery] = useState('');
-  const [radar, setRadar] = useState<RadarDataset | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void loadCompanyRadar()
-      .then((data) => {
-        if (active) setRadar(data);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-
+  const { dataset: radar, error: radarError, retry } = useCompanyRadar();
   const quickCompanies = useMemo(() => {
     if (!radar) return [];
     return filterRadarCompanies(radar.companies, { query: radarQuery }).slice(0, 9);
@@ -67,6 +52,8 @@ export function JobsSearchRoute() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    setSavedApp(null);
     const cleanTitle = title.trim();
     const cleanCompany = company.trim();
     const cleanUrl = url.trim();
@@ -74,37 +61,55 @@ export function JobsSearchRoute() {
       setError('Enter both a role title and company name to capture this role.');
       return;
     }
+    if (cleanUrl) {
+      const parsed = URL.canParse(cleanUrl) ? new URL(cleanUrl) : null;
+      if (
+        !parsed ||
+        !['http:', 'https:'].includes(parsed.protocol) ||
+        parsed.username ||
+        parsed.password
+      ) {
+        setError('Use an http or https posting link without sign-in details.');
+        return;
+      }
+    }
     setSaving(true);
     setError('');
-    setSavedApp(null);
     try {
+      const input = {
+        title: cleanTitle,
+        company: cleanCompany,
+        status: 'saved' as const,
+        ...(cleanUrl ? { url: cleanUrl } : {}),
+        ...(location.trim() ? { location: location.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      };
+      let id: string;
       if (signedIn) {
-        const res = await createManualApplication({
-          title: cleanTitle,
-          company: cleanCompany,
-          ...(cleanUrl ? { url: cleanUrl } : {}),
-          ...(location.trim() ? { location: location.trim() } : {}),
-          ...(notes.trim() ? { notes: notes.trim() } : {}),
-          status: 'saved',
-        });
+        const res = await createManualApplication(input);
         if (!res.ok) {
-          setError(res.error || 'Could not save this role to your pipeline.');
+          setError(
+            res.status === 409
+              ? 'This posting is already in Pipeline. Your saved notes are unchanged.'
+              : res.error || 'Could not save this role. Try again.',
+          );
           return;
         }
+        id = res.data.id;
       } else {
-        createGuestApplicationFromUrl({
-          url: cleanUrl || `https://linearbits.local/captured/${Date.now()}`,
-          title: cleanTitle,
-          company: cleanCompany,
-          ...(location.trim() ? { location: location.trim() } : {}),
-          status: 'saved',
-        });
+        if (cleanUrl && listGuestApplications().some((item) => item.sourceUrl === cleanUrl)) {
+          setError('This posting is already in Pipeline. Your saved notes are unchanged.');
+          return;
+        }
+        id = createGuestApplicationFromUrl(input).id;
       }
-      setSavedApp({ title: cleanTitle, company: cleanCompany });
+      setSavedApp({ id, title: cleanTitle, company: cleanCompany });
       setTitle('');
       setUrl('');
       setLocation('');
       setNotes('');
+    } catch {
+      setError('Couldn’t confirm the save. Check Pipeline before trying again.');
     } finally {
       setSaving(false);
     }
@@ -113,19 +118,18 @@ export function JobsSearchRoute() {
   return (
     <JobsScrollFrame width="wide">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-5">
-          <div className="min-w-0 flex-1 space-y-1.5">
+        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-4 sm:p-5">
+          <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
               <Sparkles className="size-3.5 text-accent" aria-hidden />
-              Zero-Crawl Career OS
+              Direct capture
             </div>
             <h1 className="text-xl font-semibold tracking-tight text-ink">
-              Capture any role directly — zero stale job-board noise
+              Save a role to your pipeline
             </h1>
             <p className="max-w-2xl text-sm text-ink2">
-              Paste a live ATS URL or job description from anywhere on the web to track it in your
-              Pipeline, tailor a résumé, or queue it in AI Apply. Or browse live company boards with
-              Job Companion scoring tabs in real time.
+              Add a posting from any careers page or enter the role by hand. You can tailor your
+              résumé and review the application later.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -143,121 +147,144 @@ export function JobsSearchRoute() {
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <section
             aria-label="Capture role by URL or JD"
-            className="rounded-2xl border border-edge bg-panel p-5"
+            className="rounded-2xl border border-edge bg-panel p-4 sm:p-5"
           >
             <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
               <Link2 className="size-4 text-accent" aria-hidden />
-              Save a role into Pipeline &amp; AI Apply
+              Role details
             </h2>
             <p className="mt-1 text-xs text-ink3">
-              Zero central database bloat: only roles you actively choose to pursue are saved.
+              {signedIn
+                ? 'Saving keeps this role private. It won’t send an application.'
+                : 'Guest roles are stored in this browser until you sign in.'}
             </p>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 grid gap-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-medium text-ink2">
-                  Company *
-                  <input
-                    type="text"
-                    required
-                    value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="e.g. Anthropic, Stripe, Linear"
-                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-ink2">
-                  Role title *
-                  <input
-                    type="text"
-                    required
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    placeholder="e.g. Senior Backend Engineer"
-                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-medium text-ink2">
-                  Live ATS / Job URL
-                  <input
-                    type="url"
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                    placeholder="https://jobs.ashbyhq.com/..."
-                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-ink2">
-                  Location / work mode
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Remote (US) or San Francisco, CA"
-                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <label className="grid gap-1 text-xs font-medium text-ink2">
-                Job description or notes (optional)
-                <textarea
-                  rows={4}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Paste key requirements, recruiter notes, or comp range…"
-                  className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
-                />
-              </label>
-
-              {error ? (
-                <p role="alert" className="text-xs text-bad">
-                  {error}
-                </p>
-              ) : null}
-
-              {savedApp ? (
-                <div
-                  role="status"
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-good/40 bg-good/10 p-3 text-xs text-ink"
-                >
-                  <span className="inline-flex items-center gap-1.5 font-medium">
-                    <CheckCircle2 className="size-4 text-good" aria-hidden />
-                    Saved {savedApp.title} at {savedApp.company}
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link to={JOBS_PATHS.pipeline} className="font-semibold text-accent hover:underline">
-                      Open Pipeline
-                    </Link>
-                    <Link to={JOBS_PATHS.applyAI} className="font-semibold text-accent hover:underline">
-                      Queue in AI Apply
-                    </Link>
-                  </div>
+            <form
+              onChange={() => {
+                setSavedApp(null);
+                setError('');
+              }}
+              onSubmit={(e) => void handleSubmit(e)}
+              className="mt-4"
+            >
+              <fieldset disabled={saving} className="grid min-w-0 gap-3">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-medium text-ink2">
+                    Company *
+                    <input
+                      type="text"
+                      required
+                      value={company}
+                      onChange={(e) => setCompany(e.target.value)}
+                      placeholder="e.g. Anthropic, Stripe, Linear"
+                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium text-ink2">
+                    Role title *
+                    <input
+                      type="text"
+                      required
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="e.g. Senior Backend Engineer"
+                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                    />
+                  </label>
                 </div>
-              ) : null}
 
-              <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button type="submit" disabled={saving} className="jobs-btn-hue">
-                  {saving ? 'Saving…' : 'Save to Pipeline'}
-                </button>
-                <Link to={JOBS_PATHS.pipeline} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
-                  <Kanban className="size-3.5" aria-hidden />
-                  Pipeline
-                </Link>
-                <Link to={JOBS_PATHS.resumes} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
-                  <FileText className="size-3.5" aria-hidden />
-                  Tailor Résumé
-                </Link>
-              </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="grid gap-1 text-xs font-medium text-ink2">
+                    Live ATS / Job URL
+                    <input
+                      type="url"
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder="https://jobs.ashbyhq.com/..."
+                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium text-ink2">
+                    Location / work mode
+                    <input
+                      type="text"
+                      value={location}
+                      onChange={(e) => setLocation(e.target.value)}
+                      placeholder="Remote (US) or San Francisco, CA"
+                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                    />
+                  </label>
+                </div>
+
+                <label className="grid gap-1 text-xs font-medium text-ink2">
+                  Job description or notes (optional)
+                  <textarea
+                    rows={4}
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Paste key requirements, recruiter notes, or comp range…"
+                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                  />
+                </label>
+
+                {error ? (
+                  <p role="alert" className="text-xs text-bad">
+                    {error}
+                  </p>
+                ) : null}
+
+                {savedApp ? (
+                  <div
+                    role="status"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-good/40 bg-good/10 p-3 text-xs text-ink"
+                  >
+                    <span className="inline-flex items-center gap-1.5 font-medium">
+                      <CheckCircle2 className="size-4 text-good" aria-hidden />
+                      Saved {savedApp.title} at {savedApp.company}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`${JOBS_PATHS.pipeline}?app=${encodeURIComponent(savedApp.id)}`}
+                        className="font-semibold text-accent hover:underline"
+                      >
+                        Open Pipeline
+                      </Link>
+                      <Link
+                        to={`${JOBS_PATHS.applyAI}?view=saved`}
+                        className="font-semibold text-accent hover:underline"
+                      >
+                        Review in AI Apply
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <button type="submit" disabled={saving} className="jobs-btn-hue">
+                    {saving ? 'Saving…' : 'Save to Pipeline'}
+                  </button>
+                  <Link
+                    to={JOBS_PATHS.pipeline}
+                    className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+                  >
+                    <Kanban className="size-3.5" aria-hidden />
+                    Pipeline
+                  </Link>
+                  <Link
+                    to={JOBS_PATHS.resumes}
+                    className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+                  >
+                    <FileText className="size-3.5" aria-hidden />
+                    Tailor Résumé
+                  </Link>
+                </div>
+              </fieldset>
             </form>
           </section>
 
           <section
             aria-label="Quick Company Radar"
-            className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-5"
+            className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-4 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
@@ -268,7 +295,7 @@ export function JobsSearchRoute() {
                 to={JOBS_PATHS.companies}
                 className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
               >
-                All {radar ? radar.count.toLocaleString() : '2,325'}
+                {radar ? `All ${radar.count.toLocaleString()}` : 'View all'}
                 <ArrowRight className="size-3" aria-hidden />
               </Link>
             </div>
@@ -287,6 +314,20 @@ export function JobsSearchRoute() {
               />
             </label>
 
+            <div role="status" className="text-xs text-ink2 empty:hidden">
+              {radarError ? (
+                <>
+                  {radarError}{' '}
+                  <button type="button" className="underline" onClick={retry}>
+                    Try again
+                  </button>
+                </>
+              ) : !radar ? (
+                'Loading companies…'
+              ) : !quickCompanies.length ? (
+                'No matching companies. You can still save this role by hand.'
+              ) : null}
+            </div>
             <ul className="grid gap-2">
               {quickCompanies.map((item) => {
                 const boardUrl = radarBoardUrl(item);
@@ -302,7 +343,13 @@ export function JobsSearchRoute() {
                     <div className="flex shrink-0 items-center gap-1.5">
                       <button
                         type="button"
-                        onClick={() => setCompany(item.n)}
+                        aria-label={`Use ${item.n}`}
+                        disabled={saving}
+                        onClick={() => {
+                          setCompany(item.n);
+                          setSavedApp(null);
+                          setError('');
+                        }}
                         className="rounded-lg border border-edge px-2 py-1 text-[11px] text-ink2 hover:text-ink"
                       >
                         Use
@@ -310,6 +357,7 @@ export function JobsSearchRoute() {
                       {boardUrl ? (
                         <a
                           href={boardUrl}
+                          aria-label={`Open ${item.n} careers page`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-edge px-2 py-1 text-[11px] font-medium text-accent hover:bg-panel2"

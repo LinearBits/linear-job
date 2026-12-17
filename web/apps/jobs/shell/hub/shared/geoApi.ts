@@ -1,10 +1,7 @@
 /**
- * Backend-proxied geo helpers: the browser never calls a geocoding provider
- * itself (reverse lookups go to BigDataCloud, place search to Open-Meteo, both
- * through Go).
+ * Geo lookup helpers (retired backend proxy in Zero-Crawl mode; returns empty
+ * results so local location matching works with zero 404 network traffic).
  */
-
-import { platformFetch } from '@jobs/platform/api/platformClient';
 
 export interface GeoPlaceResponse {
   countryName?: string;
@@ -15,18 +12,11 @@ export interface GeoPlaceResponse {
 }
 
 export async function fetchGeoReverse(
-  latitude: number,
-  longitude: number,
-  signal?: AbortSignal,
+  _latitude: number,
+  _longitude: number,
+  _signal?: AbortSignal,
 ): Promise<GeoPlaceResponse | null> {
-  const params = new URLSearchParams({
-    latitude: String(latitude),
-    longitude: String(longitude),
-  });
-  return platformFetch<GeoPlaceResponse>(
-    `/api/jobs/geo/reverse?${params}`,
-    signal ? { signal } : {},
-  );
+  return null;
 }
 
 /** One global place from `GET /api/jobs/geo/search` (Open-Meteo field names). */
@@ -44,17 +34,10 @@ export interface GeoSearchResult {
 
 /** Places matching `name` globally (or scoped by optional `countryCode`); null when the lookup failed. */
 export async function fetchGeoSearch(
-  name: string,
-  count: number,
-  signal?: AbortSignal,
-  countryCode?: string,
+  _name: string,
+  _count: number,
+  _signal?: AbortSignal,
+  _countryCode?: string,
 ): Promise<{ results?: GeoSearchResult[] } | null> {
-  const params = new URLSearchParams({ name, count: String(count) });
-  if (countryCode && countryCode.length === 2) {
-    params.set('countryCode', countryCode.toUpperCase());
-  }
-  return platformFetch<{ results?: GeoSearchResult[] }>(
-    `/api/jobs/geo/search?${params}`,
-    signal ? { signal } : {},
-  );
+  return { results: [] };
 }

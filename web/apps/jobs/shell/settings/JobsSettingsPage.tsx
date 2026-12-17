@@ -12,6 +12,7 @@ import {
   Settings,
   Workflow,
 } from 'lucide-react';
+import { Admonition, ConfirmDialog, FormItemLayout } from '@linearbits/sdk/ui';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -23,6 +24,7 @@ import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
@@ -33,7 +35,7 @@ import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { SettingsLayout, type SettingsNavigationGroup } from './SettingsLayout';
 import { ApplyInboxSection } from './ApplyInboxSection';
 import { JobsAIKeysSection } from './JobsAIKeysSection';
-import { CompanionSettingsCard, useCompanionSettingsVisible } from './CompanionSettingsCard';
+import { CompanionSettingsCard } from './CompanionSettingsCard';
 import { DeviceDataSection } from './DeviceDataSection';
 import { WorkspacePreferencesSection } from './WorkspacePreferencesSection';
 import { useScrollToHashCard } from '../apply/ApplyCard';
@@ -48,7 +50,7 @@ import {
 } from './settingsApi';
 
 /** Plan and credits (on the account page) and the data exports, as one small section. */
-function AccountSection({ readOnly }: { readOnly: boolean }) {
+function AccountSection({ mail, billing }: { mail: boolean; billing: boolean }) {
   const files = [
     { href: applicationsExportPath('csv'), name: 'applications.csv', label: 'Applications · CSV' },
     {
@@ -57,19 +59,24 @@ function AccountSection({ readOnly }: { readOnly: boolean }) {
       label: 'Applications · JSON',
     },
     { href: '/api/jobs/mail/export', name: 'apply-inbox.csv', label: 'Apply inbox mail · CSV' },
-    // The member's mail stays private while impersonating.
-  ].filter((file) => !readOnly || file.name !== 'apply-inbox.csv');
+  ].filter((file) => mail || file.name !== 'apply-inbox.csv');
   return (
     <SettingsCard
       id="export"
       icon={<CreditCard />}
-      title="Plan and data"
-      lede="Plan, AI Apply credits and invoices live on your account page."
+      title={billing ? 'Plan and data' : 'Your data'}
+      lede={
+        mail
+          ? 'Download your applications or export your inbox as a CSV file.'
+          : 'Download your applications in CSV or JSON format.'
+      }
     >
       <div className="flex flex-wrap items-center gap-2">
-        <a href={`${pagePath('profile')}#billing`} className="jobs-btn-soft">
-          Manage plan and credits
-        </a>
+        {billing && (
+          <LearnLink href={`${pagePath('profile')}#billing`} className="jobs-btn-soft">
+            Manage plan and credits
+          </LearnLink>
+        )}
         <MoreMenu label="Download your data" icon={Download} hue="cyan" width={248}>
           {(close) =>
             files.map((file) => (
@@ -101,9 +108,18 @@ function utcHourLabel(hour: number): string {
   return `${utc} (${local} your time)`;
 }
 
-function TelegramSection({ readOnly }: { readOnly: boolean }) {
+function TelegramSection({
+  readOnly,
+  onAvailability,
+}: {
+  readOnly: boolean;
+  onAvailability: (available: boolean) => void;
+}) {
   const { push: toast } = useToast();
+  const sectionRef = useRef<HTMLElement>(null);
   const hourId = useId();
+  const summaryId = useId();
+  const [confirming, setConfirming] = useState(false);
   const [status, setStatus] = useState<TelegramStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [code, setCode] = useState<{
@@ -123,13 +139,14 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
       .then((s) => {
         if (request !== requestVersion.current) return;
         setStatus(s);
+        onAvailability(s.configured);
         setError(null);
         if (s.link.linked) setCode(null);
       })
       .catch(() => {
         if (request === requestVersion.current) setError('Could not load Telegram settings.');
       });
-  }, []);
+  }, [onAvailability]);
 
   useEffect(() => {
     void load();
@@ -179,9 +196,10 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
   return (
     <SettingsCard
       id="telegram"
+      sectionRef={sectionRef}
       icon={<MessageCircle />}
       title="Telegram"
-      lede="A daily summary, and approve matches from the chat."
+      lede="Get a daily summary and review job matches in Telegram."
     >
       {error ? (
         <JobsInlineError
@@ -196,28 +214,41 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
         <LoadingLine>Loading Telegram…</LoadingLine>
       ) : status.link.linked ? (
         <div className="flex flex-col gap-2 text-[length:var(--fs-xs)]">
-          <p className="font-medium text-ink">
-            Linked{status.botUsername ? ` to @${status.botUsername}` : ''}.
-          </p>
-          <label className="flex items-center gap-2 text-ink">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-2 font-medium text-ink">
+              <span className="jobs-dot jobs-dot--good" aria-hidden />
+              Linked{status.botUsername ? ` to @${status.botUsername}` : ''}.
+            </p>
+            <button
+              type="button"
+              className="jobs-btn-soft"
+              disabled={readOnly || busy}
+              onClick={() => setConfirming(true)}
+            >
+              Unlink Telegram
+            </button>
+          </div>
+          <FormItemLayout
+            layout="flex-row-reverse"
+            label="Send a daily summary"
+            htmlFor={summaryId}
+          >
             <input
+              id={summaryId}
               type="checkbox"
               checked={status.link.dailySummary}
               disabled={readOnly || busy}
               onChange={(e) => patch({ dailySummary: e.target.checked })}
+              className="size-4 accent-[var(--accent)]"
             />
-            Send a daily summary
-          </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor={hourId} className="text-ink2">
-              Send it at
-            </label>
+          </FormItemLayout>
+          <FormItemLayout layout="horizontal" label="Send it at" htmlFor={hourId}>
             <select
               id={hourId}
               value={status.link.summaryHour}
               disabled={readOnly || busy || !status.link.dailySummary}
               onChange={(e) => patch({ summaryHour: Number(e.target.value) })}
-              className="rounded-lg border border-edge bg-panel px-2 py-1 text-ink"
+              className="min-h-8 w-full rounded-[var(--radius)] border border-edge bg-panel px-2 py-1 text-ink pointer-coarse:min-h-11"
             >
               {HOURS.map((h) => (
                 <option key={h} value={h}>
@@ -225,23 +256,24 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
                 </option>
               ))}
             </select>
-            <button
-              type="button"
-              className="jobs-btn-danger"
-              disabled={readOnly || busy}
-              onClick={() => {
-                if (!window.confirm('Unlink Telegram? The daily summary and chat approvals stop.'))
-                  return;
-                run(async () => {
-                  await unlinkTelegram();
-                  await load();
-                  toast('Telegram is unlinked.', 'info');
-                }, 'Could not unlink. Try again.');
-              }}
-            >
-              Unlink
-            </button>
-          </div>
+          </FormItemLayout>
+          <ConfirmDialog
+            restoreFocusTo={sectionRef}
+            open={confirming && !readOnly}
+            title="Unlink Telegram?"
+            body="You’ll stop receiving daily summaries and approving matches from Telegram."
+            tone="primary"
+            confirmLabel="Unlink Telegram"
+            onClose={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false);
+              run(async () => {
+                await unlinkTelegram();
+                await load();
+                toast('Telegram is unlinked.', 'info');
+              }, 'Could not unlink. Try again.');
+            }}
+          />
         </div>
       ) : currentCode ? (
         <div className="flex flex-col gap-2 text-[length:var(--fs-xs)]">
@@ -255,7 +287,7 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
               <a
                 href={currentCode.deepLink}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="jobs-btn-hue"
               >
                 Open Telegram
@@ -310,27 +342,27 @@ function TelegramSection({ readOnly }: { readOnly: boolean }) {
   );
 }
 
-const FAQ: ReadonlyArray<{ q: string; a: string }> = [
-  {
-    q: 'What does an AI assistant see when I connect it?',
-    a: 'Choose access to Jobs, Learn, workspace titles or ERP when you connect. Act in Jobs also lets the assistant save jobs, approve or decline matches, and pause or resume matching. Review each assistant’s permissions or disconnect it in AI assistants.',
-  },
-  {
-    q: 'Does approving a match from Telegram or an assistant spend a credit?',
-    a: 'Yes, the same as approving it here: AI Apply applies for you and uses one credit.',
-  },
-  {
-    q: 'How do I stop everything at once?',
-    a: 'Pause matching in AI Apply, unlink Telegram, and disconnect each assistant here. Deleting your account erases all of it.',
-  },
-];
-
-/** The privacy questions, one tap away in the page row instead of a card of accordions. */
-function SettingsQuestions() {
+function SettingsQuestions({ telegram }: { telegram: boolean }) {
+  const questions = [
+    {
+      q: 'What can an assistant see?',
+      a: 'You choose which information to share from Jobs, Learn and ERP. Check the permissions listed under each connected assistant.',
+    },
+    {
+      q: 'What does approving a match cost?',
+      a: 'Approving a match starts an application and uses one credit.',
+    },
+    {
+      q: 'How do I stop sharing?',
+      a: telegram
+        ? 'Disconnect each assistant under AI assistants. To stop daily summaries and chat approvals, unlink Telegram too.'
+        : 'Disconnect each assistant under AI assistants to revoke its access.',
+    },
+  ];
   return (
     <FilterDropdown
       label="Questions"
-      ariaLabel="Questions about assistants, Telegram and credits"
+      ariaLabel="Questions about assistant access and credits"
       icon={HelpCircle}
       variant="quiet"
       align="end"
@@ -338,7 +370,7 @@ function SettingsQuestions() {
     >
       {() => (
         <div className="grid gap-1 p-2 text-[length:var(--fs-xs)]">
-          {FAQ.map((item) => (
+          {questions.map((item) => (
             <details key={item.q} className="group rounded-lg px-2 py-1.5 open:bg-panel2/60">
               <summary className="cursor-pointer font-medium text-ink">{item.q}</summary>
               <p className="mt-1 text-ink2">{item.a}</p>
@@ -354,7 +386,11 @@ function SettingsQuestions() {
 export function JobsSettingsPage() {
   const signedIn = useSignedIn();
   const { loading, impersonating } = useAuth();
-  const companion = useCompanionSettingsVisible();
+  const companion = useFeatureFlag('jobs_extension');
+  const connectors = useFeatureFlag('jobs_connectors');
+  const inbox = useFeatureFlag('jobs_inbox');
+  const billing = useFeatureFlag('billing');
+  const [telegram, setTelegram] = useState<boolean | null>(null);
   const aiApply = useFeatureFlag('jobs_ai_apply');
   const readOnly = Boolean(impersonating);
   useScrollToHashCard(!loading && signedIn);
@@ -368,8 +404,8 @@ export function JobsSettingsPage() {
           variant="pipeline"
           icon={<Settings className="h-6 w-6" strokeWidth={1.5} />}
           eyebrow="Settings"
-          title="Your job search, your way"
-          lede="Sign in to choose notifications, link Telegram, connect an AI assistant and download your data."
+          title="Job search settings"
+          lede="Sign in to manage your search preferences, choose notifications and download your applications."
         />
         <div className="mx-auto w-full max-w-xl px-4 pb-6">
           <DeviceDataSection />
@@ -385,10 +421,10 @@ export function JobsSettingsPage() {
         [
           'workspace-prefs',
           'Search preferences',
-          'weekly application target starred hidden companies watched skills',
+          'weekly application target starred hidden companies watched skills board defaults filters sort work mode profile',
         ],
         ['notifications', 'Notifications', 'email alerts reminders'],
-        ['mailbox', 'Apply inbox', 'mail address forwarding'],
+        ...(inbox ? [['mailbox', 'Apply inbox', 'mail address forwarding'] as const] : []),
         ...(!readOnly
           ? [
               [
@@ -403,19 +439,31 @@ export function JobsSettingsPage() {
     {
       title: 'Connections',
       sections: [
-        ['ai-keys', 'AI providers', 'key model'],
+        ['ai-keys', 'AI providers', 'key model profile account integrations'],
         ...(companion
           ? [[APPLY_CARDS.extension.id, 'Job Companion', 'browser extension'] as const]
           : []),
-        ['connected-apps', 'AI assistants', 'claude chatgpt mcp learn workspace erp permissions'],
-        ['telegram', 'Telegram', 'daily summary bot'],
+        ...(connectors
+          ? [
+              [
+                'connected-apps',
+                'AI assistants',
+                'claude chatgpt mcp learn workspace erp permissions',
+              ] as const,
+            ]
+          : []),
+        ...(connectors && telegram !== false
+          ? [['telegram', 'Telegram', 'daily summary bot'] as const]
+          : []),
       ],
     },
     {
       title: 'Account and data',
       sections: [
         ['device-data', 'This device', 'local storage privacy'],
-        ['export', 'Plan and data', 'credits invoices download export'],
+        billing
+          ? ['export', 'Plan and data', 'credits invoices billing download export']
+          : ['export', 'Your data', 'download export'],
       ],
     },
   ];
@@ -443,39 +491,50 @@ export function JobsSettingsPage() {
               <Layers className="size-3.5" aria-hidden />
               <span className="max-sm:sr-only">Role searches</span>
             </button>
-            <SettingsQuestions />
+            {connectors && <SettingsQuestions telegram={telegram === true} />}
           </>
         }
       />
       <SettingsLayout groups={groups}>
+        {readOnly && (
+          <Admonition
+            type="note"
+            title="Viewing another account"
+            description="Switch back to your account to edit settings or manage connections."
+          />
+        )}
         <WorkspacePreferencesSection readOnly={readOnly} />
         {/* Profile styles are scoped to .profile-app; this section is shared with the profile page. */}
         <section
           id="notifications"
           tabIndex={-1}
           aria-label="Notifications"
-          className="profile-app min-w-0 scroll-mt-20"
+          className="profile-app min-w-0 scroll-mt-3"
           data-hue="sky"
         >
           <JobsNotificationPreferencesSection readOnly={readOnly} compact />
         </section>
-        <ApplyInboxSection readOnly={readOnly} />
+        {inbox && <ApplyInboxSection readOnly={readOnly} />}
         {!readOnly && (
           <SettingsCard
             id="pipeline-rules"
             icon={<Workflow />}
             title="Pipeline rules"
-            lede="Choose when quiet applications close automatically."
+            lede="Choose how long to wait for a reply before closing an application."
           >
             <PipelineLifecycleForm />
           </SettingsCard>
         )}
         <JobsAIKeysSection readOnly={readOnly} />
-        <CompanionSettingsCard />
-        <ConnectedAppsSection readOnly={readOnly} />
-        <TelegramSection readOnly={readOnly} />
-        <DeviceDataSection />
-        <AccountSection readOnly={readOnly} />
+        {companion && <CompanionSettingsCard aiApply={aiApply} />}
+        {connectors && (
+          <>
+            <ConnectedAppsSection readOnly={readOnly} />
+            <TelegramSection readOnly={readOnly} onAvailability={setTelegram} />
+          </>
+        )}
+        <DeviceDataSection readOnly={readOnly} />
+        <AccountSection mail={inbox && !readOnly} billing={billing} />
       </SettingsLayout>
     </JobsScrollFrame>
   );

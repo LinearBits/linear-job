@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
-import type { ReviewCard } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 
@@ -65,6 +64,44 @@ vi.mock('./aiApplyApi', async (importOriginal) => ({
   getAIApplyRunAnswers: vi.fn().mockResolvedValue({ answers: [] }),
   ...api,
 }));
+vi.mock('./aiApplyCockpitApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./aiApplyCockpitApi')>()),
+  getAIApplyAnalytics: vi.fn().mockResolvedValue({
+    window: '30d',
+    funnel: {
+      totalRuns: 0,
+      queued: 0,
+      running: 0,
+      needsUser: 0,
+      submitted: 0,
+      failed: 0,
+      canceled: 0,
+      replies: 0,
+      interviews: 0,
+      offers: 0,
+    },
+    rates: { submitRate: 0, replyRate: 0, interviewRate: 0, offerRate: 0 },
+    estimatedMinutesSaved: 0,
+    dailyVelocity: [],
+    byAts: [],
+    topBlockers: [],
+  }),
+  getAIApplyReadiness: vi.fn().mockResolvedValue({
+    ready: true,
+    score: 100,
+    blockersCount: 0,
+    warningsCount: 0,
+    answerCount: 5,
+    unansweredCount: 0,
+    items: [],
+  }),
+  batchAIApplyRuns: vi.fn().mockResolvedValue({
+    action: 'cancel',
+    succeeded: [],
+    failed: [],
+    runs: [],
+  }),
+}));
 vi.mock('./learningApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./learningApi')>()),
   listRejectionPatterns: vi.fn().mockResolvedValue([]),
@@ -105,18 +142,6 @@ vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => {
   };
 });
 
-// The Matches view: the swipe deck, its autopilot pill, and the Declined sheet.
-const deckApi = vi.hoisted(() => ({
-  fetchReviewDeck: vi.fn(),
-  submitReviewDecision: vi.fn(),
-  undoReviewDecision: vi.fn(),
-  listDeclinedJobs: vi.fn(),
-  getAutopilotStatus: vi.fn(),
-}));
-vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@jobs/shell/hub/auto-apply/autoApplyApi')>()),
-  ...deckApi,
-}));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
 
 const bridge = vi.hoisted(() => ({
@@ -245,32 +270,17 @@ function renderRouted(entry: string) {
   );
 }
 
-function deckCard(jobId: string, title: string): ReviewCard {
-  return {
-    job: {
-      id: jobId,
-      companyId: 'c1',
-      companyName: 'Acme',
-      companySlug: 'acme',
-      source: 'greenhouse',
-      title,
-      location: 'Berlin',
-      remote: true,
-      department: 'Engineering',
-      applyUrl: 'https://example.com/apply',
-      status: 'active',
-      ghostScore: 0,
-    },
-    match: { score: 82, matchedSkills: ['go'], missingSkills: [] },
-  } as unknown as ReviewCard;
-}
-
 function renderPage(entry = '/jobs/apply/ai?view=apply') {
   return render(
     <MemoryRouter initialEntries={[entry]}>
       <AIApplyPage />
     </MemoryRouter>,
   );
+}
+
+/** Switches the Apply center stage to the Saved jobs builder. */
+async function openSavedStage() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved jobs' }));
 }
 
 beforeEach(() => {
@@ -298,11 +308,6 @@ beforeEach(() => {
   });
   api.getEmailApplyReviews.mockResolvedValue({ reviews: [], hasMore: false });
   api.resolveEmailApplyReview.mockReset();
-  deckApi.fetchReviewDeck.mockResolvedValue([]);
-  deckApi.getAutopilotStatus.mockResolvedValue(null);
-  deckApi.listDeclinedJobs.mockResolvedValue({ declined: [], total: 0 });
-  deckApi.undoReviewDecision.mockResolvedValue(undefined);
-  deckApi.submitReviewDecision.mockResolvedValue(null);
 });
 
 afterEach(() => {
@@ -411,7 +416,7 @@ describe('AIApplyPage', () => {
 
   it('keeps one labelled primary action and folds the checks into a tools menu', async () => {
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Queue best matches' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Choose saved roles' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Pre-flight/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'AI Apply tools' }));
     fireEvent.click(await screen.findByRole('button', { name: /Pre-flight check/ }));
@@ -426,9 +431,12 @@ describe('AIApplyPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Current applications' })).toBeTruthy();
     expect(selected(/Apply/)).toBe(true);
-    // Quick review leads Apply; without a résumé its deck asks for one first.
-    expect(screen.getByRole('heading', { name: 'Quick review' })).toBeTruthy();
-    expect(await screen.findByText('Add a résumé first')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Company Radar' }));
+    expect(screen.getByRole('heading', { name: 'Company Radar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All companies' }).getAttribute('href')).toBe(
+      '/jobs/companies',
+    );
+    await openSavedStage();
     expect(screen.getByRole('heading', { name: 'Add from saved jobs' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: /Setup/ }));
@@ -472,24 +480,11 @@ describe('AIApplyPage', () => {
     );
   });
 
-  it('sends the deck’s engine-paused pill to the runner strip’s Resume, not to Setup', async () => {
-    vi.mocked(listResumesResult).mockResolvedValueOnce({
-      ok: true,
-      data: [{ id: 'r1', title: 'Main', originalFilename: 'main.pdf' }],
-    } as unknown as Awaited<ReturnType<typeof listResumesResult>>);
-    api.getAIApplyOverview.mockResolvedValue(
-      overview({ settings: { enabled: false, mode: 'manual', acceptRequiredConsents: false } }),
-    );
+  it('maps older deck bookmarks to employer boards without queuing a job', async () => {
     renderRouted('/jobs/apply/ai?view=deck');
-
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Engine paused · swipe queues & resumes' }),
-    );
-    await waitFor(() => expect(screen.getByTestId('location').textContent).toBe('/jobs/apply/ai'));
-    const resume = within(screen.getByRole('region', { name: 'Live runner' })).getByRole('button', {
-      name: /Resume/,
-    });
-    await waitFor(() => expect(document.activeElement).toBe(resume));
+    expect(await screen.findByRole('heading', { name: 'Company Radar' })).toBeTruthy();
+    expect(api.autopickAIApply).not.toHaveBeenCalled();
+    expect(api.queueAIApply).not.toHaveBeenCalled();
   });
 
   it('reopens Activity with the filters in the address and drops them with the tab', async () => {
@@ -576,48 +571,10 @@ describe('AIApplyPage', () => {
     );
   });
 
-  it('deals a job undone in the Declined sheet back into the deck', async () => {
-    vi.mocked(listResumesResult).mockResolvedValueOnce({
-      ok: true,
-      data: [{ id: 'r1', title: 'Main', originalFilename: 'main.pdf' }],
-    } as unknown as Awaited<ReturnType<typeof listResumesResult>>);
-    deckApi.fetchReviewDeck
-      .mockResolvedValueOnce([deckCard('j1', 'Backend Engineer')])
-      .mockResolvedValueOnce([deckCard('j9', 'Undone Role'), deckCard('j1', 'Backend Engineer')]);
-    deckApi.listDeclinedJobs.mockResolvedValue({
-      declined: [
-        {
-          id: 9,
-          jobId: 'j9',
-          decision: 'decline',
-          createdAt: new Date().toISOString(),
-          title: 'Undone Role',
-          location: 'Berlin',
-          remote: false,
-          department: '',
-          applyUrl: '',
-          jobStatus: 'active',
-          companyName: 'Acme',
-          companySlug: 'acme',
-          companyLogoUrl: '',
-        },
-      ],
-      total: 1,
-    });
-    renderRouted('/jobs/apply/ai?view=deck');
-    expect(await screen.findByRole('article', { name: 'Backend Engineer at Acme' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'More deck actions' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Declined jobs/ }));
-    const sheet = await screen.findByRole('dialog', { name: /Declined jobs/ });
-    fireEvent.click(
-      await within(sheet).findByRole('button', { name: 'Undo decline of Undone Role at Acme' }),
-    );
-    await waitFor(() => expect(deckApi.undoReviewDecision).toHaveBeenCalledWith('j9'));
-    fireEvent.click(within(sheet).getAllByRole('button', { name: 'Close' }).at(-1)!);
-
-    expect(await screen.findByRole('article', { name: 'Undone Role at Acme' })).toBeTruthy();
-    expect(deckApi.fetchReviewDeck).toHaveBeenCalledTimes(2);
+  it('opens the saved jobs chooser from direct capture and waits for explicit selection', async () => {
+    renderRouted('/jobs/apply/ai?view=saved');
+    expect(await screen.findByRole('heading', { name: 'Add from saved jobs' })).toBeTruthy();
+    expect(api.queueAIApply).not.toHaveBeenCalled();
   });
 
   it('shows a reachable recovery path when the installed Companion stops responding', async () => {
@@ -921,6 +878,7 @@ describe('AIApplyPage', () => {
         }),
     );
     renderPage();
+    await openSavedStage();
     expect(
       await screen.findByText('Checking queued jobs before showing saved roles…'),
     ).toBeTruthy();
@@ -940,6 +898,7 @@ describe('AIApplyPage', () => {
         overview({ runs: [run({ id: 'visible-run' })], counts: { queued: 101 } }),
       );
       renderPage();
+      await openSavedStage();
       expect(
         await screen.findByText('Checking queued jobs before showing saved roles…'),
       ).toBeTruthy();
@@ -964,6 +923,7 @@ describe('AIApplyPage', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce([]);
     renderPage();
+    await openSavedStage();
     expect(
       await screen.findByText(
         'Could not check older active applications. Retry before sending saved jobs.',
@@ -993,6 +953,7 @@ describe('AIApplyPage', () => {
       offset: 0,
     });
     renderPage();
+    await openSavedStage();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role 0 at Globex' }));
     const send = screen.getByRole('button', { name: 'AI Apply (1)' }) as HTMLButtonElement;
     expect(send.disabled).toBe(false);
@@ -1014,6 +975,7 @@ describe('AIApplyPage', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     try {
       renderPage();
+      await openSavedStage();
       fireEvent.click(
         await screen.findByRole('checkbox', { name: 'Select Backend Engineer at Globex' }),
       );
@@ -1059,6 +1021,7 @@ describe('AIApplyPage', () => {
       }),
     );
     const view = renderPage();
+    await openSavedStage();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role 0 at Globex' }));
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     const saved = screen.getByRole('region', { name: 'Saved jobs' });
@@ -1279,25 +1242,12 @@ describe('AIApplyPage', () => {
     expect(within(accounts).queryByText('old-secret')).toBeNull();
   });
 
-  it('switches to automatic picking and queues the best matches', async () => {
-    api.saveAIApplySettings.mockResolvedValue({
-      enabled: true,
-      mode: 'auto',
-      acceptRequiredConsents: false,
-    });
-    api.autopickAIApply.mockResolvedValue({ matched: 4, queued: 3, sentByEmail: 1 });
-    renderPage();
-    await openEngineMenu();
-    fireEvent.click(await screen.findByRole('radio', { name: /Pick for me/ }));
-    await waitFor(() => expect(api.saveAIApplySettings).toHaveBeenCalledWith({ mode: 'auto' }));
-    const queue = screen.getByRole('button', { name: /Queue best matches/ });
-    await waitFor(() => expect(queue.hasAttribute('disabled')).toBe(false));
-    fireEvent.click(queue);
-    expect(
-      await screen.findByText(
-        /Queued 2 applications for the browser runner. Sent 1 application by email/,
-      ),
-    ).toBeTruthy();
+  it('moves from Activity to saved roles without making a queue request', async () => {
+    renderRouted('/jobs/apply/ai?view=activity');
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose saved roles' }));
+    expect(await screen.findByRole('heading', { name: 'Add from saved jobs' })).toBeTruthy();
+    expect(api.autopickAIApply).not.toHaveBeenCalled();
+    expect(api.queueAIApply).not.toHaveBeenCalled();
   });
 
   it('keeps settings and queue actions from overlapping', async () => {
@@ -1313,7 +1263,7 @@ describe('AIApplyPage', () => {
     renderPage();
     await openEngineMenu();
     fireEvent.click(await screen.findByRole('radio', { name: /Pick for me/ }));
-    const queue = screen.getByRole('button', { name: /Queue best matches/ });
+    const queue = screen.getByRole('button', { name: /Choose saved roles/ });
     const pauseChrome = screen.getByRole('button', { name: 'Pause Chrome' });
     const runNow = within(screen.getByRole('region', { name: 'Live runner' })).getByRole('button', {
       name: /Start next/,
@@ -1429,6 +1379,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     await within(ready).findByText('Backend Engineer');
     // app-1 already has a queued run; applied jobs are not offered.
@@ -1469,6 +1420,7 @@ describe('AIApplyPage', () => {
       })),
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     await within(ready).findByText('Platform Engineer 24');
     fireEvent.click(within(ready).getByRole('checkbox', { name: 'Select visible' }));
@@ -1489,6 +1441,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1505,6 +1458,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1525,6 +1479,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1544,6 +1499,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1567,6 +1523,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1590,6 +1547,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1616,6 +1574,7 @@ describe('AIApplyPage', () => {
       skipped: [{ id: 'app-saved', reason: 'already applied' }],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1659,6 +1618,7 @@ describe('AIApplyPage', () => {
       })
       .mockResolvedValueOnce({ applications: [], total: 0, limit: 100, offset: 0 });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     expect(await within(ready).findByText('Backend Engineer')).toBeTruthy();
     fireEvent.click(within(ready).getByRole('checkbox', { name: /Backend Engineer/ }));
@@ -1706,13 +1666,14 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     expect(
       within(ready).getByRole('button', { name: 'AI Apply (1)' }).hasAttribute('disabled'),
     ).toBe(false);
     expect(
-      screen.getByRole('button', { name: /Queue best matches/ }).hasAttribute('disabled'),
+      screen.getByRole('button', { name: /Choose saved roles/ }).hasAttribute('disabled'),
     ).toBe(false);
     // Paused, the strip offers Resume; the Chrome runner's switch is in the engine menu.
     expect(
@@ -1738,6 +1699,7 @@ describe('AIApplyPage', () => {
 
   it('shows hidden selections and lets the candidate clear them before queuing', async () => {
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.change(within(ready).getByRole('searchbox', { name: 'Search saved jobs' }), {
@@ -1781,6 +1743,7 @@ describe('AIApplyPage', () => {
           },
     );
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.change(within(ready).getByRole('searchbox', { name: 'Search saved jobs' }), {
@@ -1836,6 +1799,7 @@ describe('AIApplyPage', () => {
         offset: 100,
       });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('button', { name: 'Load more' }));
     expect(await within(ready).findByText('Research Engineer')).toBeTruthy();
@@ -1870,6 +1834,7 @@ describe('AIApplyPage', () => {
         offset: 0,
       });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('button', { name: 'Load more' }));
     expect(await within(ready).findByRole('button', { name: 'Refresh list' })).toBeTruthy();
@@ -1892,6 +1857,7 @@ describe('AIApplyPage', () => {
   it('shows a retry instead of an empty queue when the saved-job read fails', async () => {
     listApplicationsStrict.mockRejectedValueOnce(new Error('Unavailable'));
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     expect(
       await within(ready).findByText('Saved jobs could not be loaded. Try again.'),
@@ -2195,6 +2161,7 @@ describe('AIApplyPage', () => {
       offset: 0,
     });
     renderPage();
+    await openSavedStage();
 
     const ready = await screen.findByRole('region', { name: 'Saved jobs' });
     expect(within(ready).getByText('Staff Engineer')).toBeTruthy();

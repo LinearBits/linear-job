@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  BellRing,
+  Star,
   CalendarCheck2,
   ChevronDown,
   ChevronUp,
@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
@@ -19,8 +20,8 @@ import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/Filte
 const HOME_CARDS = [
   { id: 'pipeline', title: 'Job tracker', icon: Kanban },
   { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
-  { id: 'resume', title: 'Résumé & top matches', icon: Sparkles },
-  { id: 'alerts', title: 'Saved-search matches', icon: BellRing },
+  { id: 'resume', title: 'Résumé readiness', icon: Sparkles },
+  { id: 'alerts', title: 'Company watchlist', icon: Star },
   { id: 'learn', title: 'Get interview-ready', icon: GraduationCap },
 ] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
 
@@ -41,13 +42,27 @@ function orderHomeCards(saved: readonly string[]): HomeCardId[] {
 /** Which Home cards show, in what order, persisted in the Jobs UI prefs. */
 export function useHomeLayout() {
   const { prefs, update } = useJobsUiPrefs();
-  const order = useMemo(() => orderHomeCards(prefs.homeCardOrder), [prefs.homeCardOrder]);
+  const gate = useFeatureGate();
+  const available = useMemo(
+    () =>
+      DEFAULT_ORDER.filter((id) => {
+        if (id === 'resume') return gate(['jobs_resumes']);
+        if (id === 'interviews') return gate(['jobs_interviews']);
+        if (id === 'learn') return gate(['learn']) || gate(['interview']);
+        return true;
+      }),
+    [gate],
+  );
+  const order = useMemo(
+    () => orderHomeCards(prefs.homeCardOrder).filter((id) => available.includes(id)),
+    [prefs.homeCardOrder, available],
+  );
   const hidden = useMemo(
-    () => new Set(prefs.homeHiddenCards.filter((id) => KNOWN.has(id))),
-    [prefs.homeHiddenCards],
+    () => new Set(order.filter((id) => prefs.homeHiddenCards.includes(id))),
+    [prefs.homeHiddenCards, order],
   );
   const visible = useMemo(() => order.filter((id) => !hidden.has(id)), [order, hidden]);
-  const customized = hidden.size > 0 || order.some((id, index) => id !== DEFAULT_ORDER[index]);
+  const customized = hidden.size > 0 || order.some((id, index) => id !== available[index]);
 
   const toggle = useCallback(
     (id: HomeCardId) =>
@@ -63,14 +78,16 @@ export function useHomeLayout() {
     (id: HomeCardId, step: -1 | 1) =>
       update((prev) => {
         const next = orderHomeCards(prev.homeCardOrder);
+        const enabled = next.filter((item) => available.includes(item));
+        const other = enabled[enabled.indexOf(id) + step];
+        if (!other || !enabled.includes(id)) return prev;
         const from = next.indexOf(id);
-        const to = from + step;
-        if (from < 0 || to < 0 || to >= next.length) return prev;
-        next.splice(from, 1);
-        next.splice(to, 0, id);
+        const to = next.indexOf(other);
+        next[from] = other;
+        next[to] = id;
         return { ...prev, homeCardOrder: next };
       }),
-    [update],
+    [available, update],
   );
   const reset = useCallback(
     () => update((prev) => ({ ...prev, homeCardOrder: [], homeHiddenCards: [] })),

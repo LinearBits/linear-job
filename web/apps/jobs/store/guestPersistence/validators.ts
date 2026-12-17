@@ -140,6 +140,7 @@ export function isValidApplication(value: unknown): value is LocalApplication {
     isStringOrNull(value.resumeVariantId) &&
     isString(value.jobTitle) &&
     isString(value.jobCompany) &&
+    (value.manualEntry === undefined || value.manualEntry === true) &&
     (value.sourceUrl === undefined || isString(value.sourceUrl)) &&
     (value.capturedLocation === undefined || isString(value.capturedLocation)) &&
     isStringOrNull(value.appliedAt) &&

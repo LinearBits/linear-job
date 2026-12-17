@@ -19,12 +19,14 @@ export function StrengthRing({
   size = 34,
   stroke = 3,
   tone = 'score',
+  showValue = true,
   className,
 }: {
   score: number;
   size?: number;
   stroke?: number;
   tone?: 'score' | 'accent';
+  showValue?: boolean;
   className?: string;
 }) {
   const radius = (size - stroke * 2) / 2;
@@ -66,13 +68,15 @@ export function StrengthRing({
           strokeDashoffset={circumference * (1 - clamped / 100)}
         />
       </svg>
-      <span
-        className="absolute font-semibold tabular-nums"
-        style={{ fontSize: Math.max(9, Math.round(size * 0.3)) }}
-        aria-hidden
-      >
-        {Math.round(clamped)}
-      </span>
+      {showValue ? (
+        <span
+          className="absolute font-semibold tabular-nums"
+          style={{ fontSize: Math.max(9, Math.round(size * 0.3)) }}
+          aria-hidden
+        >
+          {Math.round(clamped)}
+        </span>
+      ) : null}
     </span>
   );
 }

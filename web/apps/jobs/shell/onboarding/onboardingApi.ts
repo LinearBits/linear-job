@@ -11,7 +11,7 @@ export interface SetupStatus {
   aiApply: boolean;
   aiApplyMode: string;
   aiApplyEntitled?: boolean;
-  /** The matching pass is on: AI Apply is on in manual mode by default, so this is the real choice. */
+  /** Existing setup key for enabling AI Apply on explicitly chosen roles. */
   matching: boolean;
   kit: boolean;
   /** Work authorization, sponsorship, phone and location are all answered. */

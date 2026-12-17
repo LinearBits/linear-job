@@ -207,6 +207,8 @@ export type HomeAction = {
 } & ({ to: string } | { href: string });
 
 export interface HomeActionInput {
+  canPractice?: boolean;
+  hasInbox?: boolean;
   stages: StageBreakdown | null;
   savedSearches: SavedSearchSummary | null;
   interviews: readonly InterviewEvent[] | null;
@@ -247,9 +249,17 @@ export function nextActions(
     actions.push({
       id: `interview-soon:${soon.id}`,
       title: `Get ready for ${soon.counterpart || soon.title}`,
-      detail: 'Warm up with a few timed problems before the interview.',
-      cta: 'Practice now',
-      href: LEARN_LINKS.practice(),
+      ...(input.canPractice === false
+        ? {
+            detail: 'Check the time and details before your interview.',
+            cta: 'View interviews',
+            to: JOBS_PATHS.interviews,
+          }
+        : {
+            detail: 'Warm up with a few timed problems before the interview.',
+            cta: 'Practice now',
+            href: LEARN_LINKS.practice(),
+          }),
     });
   }
   const needsReply = input.interviews?.find(
@@ -260,8 +270,8 @@ export function nextActions(
       id: `interview-reply:${needsReply.id}`,
       title: `Reply to ${needsReply.counterpart || 'an interview request'}`,
       detail: 'An employer is waiting on a time from you.',
-      cta: 'Open request',
-      to: inboxThreadPath(needsReply.threadId),
+      cta: input.hasInbox === false ? 'View interviews' : 'Open request',
+      to: input.hasInbox === false ? JOBS_PATHS.interviews : inboxThreadPath(needsReply.threadId),
     });
   }
   const due = (input.followUps ?? []).filter((item) => timeOr(item.followUpAt, 0) <= input.now);
@@ -287,7 +297,7 @@ export function nextActions(
           : JOBS_PATHS.pipeline,
     });
   }
-  if (input.unread > 0) {
+  if (input.hasInbox !== false && input.unread > 0) {
     actions.push({
       id: 'unread',
       title: `${input.unread} unread ${input.unread === 1 ? 'message' : 'messages'}`,
@@ -297,7 +307,7 @@ export function nextActions(
     });
   }
   const awaiting = input.awaitingReplies ?? 0;
-  if (awaiting > 0) {
+  if (input.hasInbox !== false && awaiting > 0) {
     actions.push({
       id: 'awaiting-replies',
       title: `Waiting on ${awaiting} ${awaiting === 1 ? 'reply' : 'replies'}`,

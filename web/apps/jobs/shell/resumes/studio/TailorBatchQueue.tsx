@@ -1,0 +1,249 @@
+import { useEffect, useRef, useState } from 'react';
+import { Check, Layers, Loader2, Sparkles, Zap } from 'lucide-react';
+import { useToast } from '@linearbits/shared/ui/toast';
+import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
+import type { Application } from '@jobs/lib/types/jobTypes';
+import {
+  customizeResume,
+  type ResumeVariant,
+  type TokenSavingsStats,
+} from '../data/resumesApi';
+import { StudioCard } from '../workspace/ResumeStudioPanels';
+
+const MAX_BATCH_JOBS = 5;
+
+interface TailorBatchQueueProps {
+  resumeId: string;
+  aiReady: boolean;
+  depth: 'lean' | 'full';
+  beforeAi?: (() => Promise<boolean>) | undefined;
+  onVariantSaved: (variant: ResumeVariant) => void;
+  onTokenSavings: (stats: TokenSavingsStats | undefined, cached: boolean | undefined) => void;
+  onConnectAi: () => void;
+}
+
+/** Mounted lazily only when the user opens the Batch tailor queue disclosure. */
+function TailorBatchQueueBody({
+  resumeId,
+  aiReady,
+  depth,
+  beforeAi,
+  onVariantSaved,
+  onTokenSavings,
+  onConnectAi,
+}: TailorBatchQueueProps) {
+  const { push: toast } = useToast();
+  const [apps, setApps] = useState<Application[] | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<{
+    done: number;
+    total: number;
+    freeHits: number;
+    savedTokens: number;
+  } | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    void listApplications({ limit: 30 })
+      .then((page) => {
+        if (alive) setApps(page.applications.filter((a) => Boolean(a.jobId)));
+      })
+      .catch(() => alive && setApps([]));
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const toggle = (appId: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(appId)
+        ? prev.filter((id) => id !== appId)
+        : prev.length >= MAX_BATCH_JOBS
+          ? prev
+          : [...prev, appId],
+    );
+  };
+
+  const runBatch = async () => {
+    if (running || selectedIds.length === 0) return;
+    if (!aiReady) {
+      onConnectAi();
+      return;
+    }
+    if (beforeAi && !(await beforeAi())) return;
+
+    const chosen = (apps ?? []).filter((a) => selectedIds.includes(a.id));
+    if (chosen.length === 0) return;
+
+    setRunning(true);
+    let done = 0;
+    let freeHits = 0;
+    let savedTokens = 0;
+    let savedVariants = 0;
+    let firstError = '';
+    const completedIds = new Set<string>();
+    setProgress({ done: 0, total: chosen.length, freeHits: 0, savedTokens: 0 });
+
+    try {
+      for (const app of chosen) {
+        const jobRes = await fetchJob(app.jobId);
+        const jd = jobRes.ok ? jobRes.job.description : '';
+        const label = [app.jobTitle, app.jobCompany].filter(Boolean).join(' · ') || 'Tailored role';
+        const res = await customizeResume(resumeId, {
+          focus: app.jobTitle || 'general',
+          targetRole: app.jobTitle,
+          mode: 'ai',
+          depth,
+          save: true,
+          label,
+          jobId: app.jobId,
+          jobTitle: app.jobTitle,
+          jobCompany: app.jobCompany,
+          ...(jd ? { jobDescription: jd } : {}),
+        });
+        done += 1;
+        if (res.ok) {
+          if (res.result.variant) {
+            onVariantSaved(res.result.variant);
+            savedVariants += 1;
+            completedIds.add(app.id);
+          }
+          if (res.result.cached) freeHits += 1;
+          savedTokens += res.result.tokenSavings?.savedTokens ?? 0;
+          onTokenSavings(res.result.tokenSavings, res.result.cached);
+        } else {
+          if (!firstError) firstError = res.error || 'Could not tailor résumé.';
+          if (/up to \d+ saved versions|key|credit|quota|forbidden|unavailable/i.test(res.error)) {
+            if (mountedRef.current) {
+              setProgress({ done, total: chosen.length, freeHits, savedTokens });
+            }
+            break;
+          }
+        }
+        if (mountedRef.current) {
+          setProgress({ done, total: chosen.length, freeHits, savedTokens });
+        }
+      }
+      if (savedVariants === 0 && firstError) {
+        toast(firstError, 'bad');
+      } else {
+        toast(
+          `Batch tailored ${savedVariants}/${chosen.length} variants${
+            freeHits > 0 ? ` (${freeHits} free cache reuse)` : ''
+          }${firstError ? ` — ${firstError}` : ''}.`,
+          firstError ? 'info' : 'good',
+        );
+      }
+      if (mountedRef.current && completedIds.size > 0) {
+        setSelectedIds((prev) => prev.filter((id) => !completedIds.has(id)));
+      }
+    } finally {
+      if (mountedRef.current) setRunning(false);
+    }
+  };
+
+  if (apps === null) {
+    return <p className="text-[11px] text-ink3">Loading tracked jobs…</p>;
+  }
+  if (apps.length === 0) {
+    return (
+      <p className="text-[11px] text-ink3">
+        Save roles in Job Search to batch-tailor this résumé while reusing its warm prompt cache.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-2 text-[11px]">
+      <p className="text-[10px] text-ink3">
+        Pick up to {MAX_BATCH_JOBS} tracked jobs. Job #1 warms the base-résumé prefix cache; similar
+        roles (≥85%) auto-reuse at 0 tokens.
+      </p>
+      <ul className="max-h-36 space-y-1 overflow-y-auto pr-0.5">
+        {apps.slice(0, 12).map((app) => {
+          const checked = selectedIds.includes(app.id);
+          return (
+            <li key={app.id}>
+              <button
+                type="button"
+                aria-pressed={checked}
+                disabled={running}
+                onClick={() => toggle(app.id)}
+                className="flex w-full items-center gap-1.5 rounded border border-edge bg-panel px-2 py-1 text-left transition hover:bg-[var(--jobs-muted-fill)]"
+              >
+                <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-edge bg-surface">
+                  {checked ? <Check className="h-2.5 w-2.5 text-accent" aria-hidden /> : null}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-medium text-ink">
+                  {app.jobTitle || 'Untitled role'}
+                </span>
+                <span className="shrink-0 truncate text-[10px] text-ink3">{app.jobCompany}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {progress ? (
+        <p className="text-[10px] font-medium text-ink2" role="status">
+          <Layers className="mr-1 inline h-3 w-3 text-accent" aria-hidden />
+          {progress.done}/{progress.total} done
+          {progress.freeHits > 0 ? ` · ${progress.freeHits} free reuse` : ''}
+          {progress.savedTokens > 0 ? ` · ${progress.savedTokens} tok saved` : ''}
+        </p>
+      ) : null}
+
+      <button
+        type="button"
+        disabled={running || selectedIds.length === 0}
+        onClick={() => void runBatch()}
+        className="jobs-btn-hue rstudio-mini w-full justify-center"
+      >
+        {running ? (
+          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+        ) : (
+          <Sparkles className="h-3 w-3" aria-hidden />
+        )}
+        {running
+          ? `Tailoring ${progress?.done ?? 0}/${selectedIds.length}…`
+          : `Tailor & save ${selectedIds.length || ''} ${
+              selectedIds.length === 1 ? 'variant' : 'variants'
+            } (${depth})`}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Multi-Job Rapid Tailor Queue: select up to 5 tracked pipeline jobs and
+ * sequentially generate & save tailored variants against the SAME base résumé,
+ * warming the provider prompt prefix cache on job #1 and auto-reusing >=85%
+ * similar tailorings at 0 tokens.
+ */
+export function TailorBatchQueue(props: TailorBatchQueueProps) {
+  return (
+    <StudioCard
+      title="Batch tailor queue"
+      collapsible
+      defaultOpen={false}
+      summary="Shared prefix"
+      aside={
+        <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-good">
+          <Zap className="h-2.5 w-2.5" aria-hidden />
+          Shared prefix
+        </span>
+      }
+    >
+      <TailorBatchQueueBody {...props} />
+    </StudioCard>
+  );
+}

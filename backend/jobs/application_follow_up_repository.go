@@ -1,0 +1,46 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var errFollowUpApplicationMissing = errors.New("application not found")
+
+// Completion closes the current reminder without pretending the user contacted
+// an employer. Only confirmed outreach starts a new no-response interval.
+func (r *Repository) FinishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
+	tx, err := r.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `
+update linear_job.jobtrace_applications
+   set next_follow_up_at = case when next_follow_up_at > now() + interval '24 hours' then next_follow_up_at else $3 end,
+       snoozed_until = null,
+       pipeline_activity_at = case when $4::bool then now() else pipeline_activity_at end,
+       updated_at = now()
+ where id = $1::uuid and profile_id = $2::uuid`, appID, profileID, optTimestamptz(nextAt), outreach)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return errFollowUpApplicationMissing
+	}
+	if _, err := tx.Exec(ctx, `
+update linear_job.jobtrace_application_events
+   set completed_at = now()
+ where profile_id = $1::uuid and application_id = $2::uuid
+   and kind = 'reminder' and completed_at is null and due_at <= now() + interval '24 hours'`, profileID, appID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `
+insert into linear_job.jobtrace_application_events (application_id, profile_id, kind, note, completed_at)
+values ($1::uuid, $2::uuid, case when $4::bool then 'outreach' else 'note' end, $3,
+        case when $4::bool then null else now() end)`, appID, profileID, note, outreach); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

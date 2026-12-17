@@ -120,7 +120,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               <PageIcon className="jobs-nav-icon jobs-topbar-page-icon" aria-hidden />
               <span className="jobs-nav-label">{pageLabel}</span>
               <span className="jobs-topbar-drawer-group">
-                {workspace ? shortLabel(workspace) : 'Jobs'}
+                {workspace?.id === 'home' ? pageLabel : workspace ? shortLabel(workspace) : 'Jobs'}
               </span>
               <ChevronDown className="size-3.5 shrink-0" aria-hidden />
             </button>

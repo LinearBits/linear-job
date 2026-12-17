@@ -125,12 +125,13 @@ export function LocationAutocomplete({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
-      if (open) {
-        event.preventDefault();
-        setOpen(false);
-        setHighlight(-1);
-      }
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
+      setHighlight(-1);
+      if (value) onChange('');
+      else event.currentTarget.blur();
       return;
     }
 
@@ -178,8 +179,8 @@ export function LocationAutocomplete({
         aria-label={ariaLabel}
         aria-autocomplete="list"
         aria-expanded={showList}
-        aria-controls={listboxId}
-        aria-activedescendant={activeOptionId}
+        aria-controls={showList ? listboxId : undefined}
+        aria-activedescendant={showList ? activeOptionId : undefined}
         onChange={(event) => {
           setSuggestions([]);
           setHighlight(-1);

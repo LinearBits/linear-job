@@ -6,10 +6,9 @@ import { BriefcaseBusiness, CheckCircle2, FileText, Loader2, Rocket, Sparkles } 
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { JOBS_PATHS, LEARN_LINKS } from '@jobs/jobsPaths';
 import {
-  submitCareerLaunchpad,
-  type CareerLaunchpadResponse,
-} from '@jobs/shell/jobs/data/featuresApi';
-import { getEnrichmentSummary } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+  getEnrichmentSummary,
+  saveApplyPreferences,
+} from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
   getCachedCandidateEnrichment,
   type ResumeEnrichmentMetadata,
@@ -48,11 +47,6 @@ function mapSeniorityToLaunchpadLevel(seniority?: string): string | null {
   }
 }
 
-/**
- * Day-1 Unified Career & Prep Launchpad Wizard (#20).
- * Captures target roles, compensation floor, skills & weekly cadence in one pass
- * and returns live catalog matches, salary benchmark, skill gaps & curated Learn roadmap.
- */
 export function CareerLaunchpadWizard({
   onApplied,
   enrichment,
@@ -90,7 +84,13 @@ export function CareerLaunchpadWizard({
   const [prefilling, setPrefilling] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<CareerLaunchpadResponse | null>(null);
+  const [result, setResult] = useState<{
+    titles: string[];
+    focus: string;
+    days: number;
+    daily: number;
+    skills: string[];
+  } | null>(null);
   const changedDuringPrefill = useRef(new Set<string>());
 
   const applyEnrichmentMetadata = (meta: ResumeEnrichmentMetadata) => {
@@ -128,7 +128,7 @@ export function CareerLaunchpadWizard({
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (submitting) return;
+    if (submitting || auth?.impersonating) return;
     const targetRoles = rolesInput
       .split(',')
       .map((s) => s.trim())
@@ -143,23 +143,32 @@ export function CareerLaunchpadWizard({
     }
     setSubmitting(true);
     setError(null);
-    const res = await submitCareerLaunchpad({
-      targetRoles,
-      targetTrack: track,
-      experienceLevel,
-      workMode,
-      minSalary,
-      skills,
-      weeklyStudyGoal,
-      dailyApplyGoal,
-    });
-    setSubmitting(false);
-    if (!res.ok || !res.data) {
-      setError('Could not build your plan. Try again.');
-      return;
+    setResult(null);
+    try {
+      const saved = await saveApplyPreferences({
+        titles: targetRoles,
+        experienceLevels:
+          experienceLevel === 'mid_senior'
+            ? ['mid', 'senior']
+            : experienceLevel === 'staff'
+              ? ['staff', 'principal']
+              : ['junior'],
+        remotePref: workMode,
+        ...(minSalary > 0 ? { minSalary, salaryCurrency: 'USD' } : {}),
+      });
+      setResult({
+        titles: saved.titles,
+        focus: TRACKS.find((t) => t.id === track)?.label ?? track,
+        days: weeklyStudyGoal,
+        daily: dailyApplyGoal,
+        skills,
+      });
+      onApplied?.();
+    } catch {
+      setError('Could not save your targets. Your plan is still here. Try again.');
+    } finally {
+      setSubmitting(false);
     }
-    setResult(res.data);
-    onApplied?.();
   };
 
   return (
@@ -171,7 +180,8 @@ export function CareerLaunchpadWizard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {bare ? (
           <p className="text-[length:var(--fs-xs)] text-ink3">
-            Matching roles, market pay, skill gaps and a practice plan.
+            Save your target titles, level, work mode and any pay floor you enter. Your practice and
+            application goals are for this plan only.
           </p>
         ) : (
           <div className="flex items-center gap-2">
@@ -209,6 +219,7 @@ export function CareerLaunchpadWizard({
       <form
         onSubmit={(e) => void handleSubmit(e)}
         onChange={(e) => {
+          setResult(null);
           // React 19 types a form's change target as the form; it is the control.
           const { name } = e.target as EventTarget & { name?: unknown };
           if (typeof name === 'string') changedDuringPrefill.current.add(name);
@@ -339,7 +350,11 @@ export function CareerLaunchpadWizard({
         ) : null}
 
         <div className="flex justify-end">
-          <button type="submit" disabled={submitting} className="jobs-btn-hue">
+          <button
+            type="submit"
+            disabled={submitting || !!auth?.impersonating}
+            className="jobs-btn-hue"
+          >
             {submitting ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
             ) : (
@@ -358,64 +373,30 @@ export function CareerLaunchpadWizard({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-good">
               <CheckCircle2 className="size-4" aria-hidden />
-              Plan ready · {result.marketSnapshot.matchingJobs} live match
-              {result.marketSnapshot.matchingJobs === 1 ? '' : 'es'}
+              Targets saved · {result.titles.join(', ')}
             </span>
-            {result.marketSnapshot.medianSalary ? (
-              <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2.5 py-0.5 text-[11px] font-medium text-ink">
-                Market median: ${Math.round(result.marketSnapshot.medianSalary / 1000)}k{' '}
-                {result.marketSnapshot.salaryCurrency || 'USD'} ({result.marketSnapshot.sampleSize}{' '}
-                samples)
-              </span>
-            ) : null}
           </div>
-
-          {result.marketSnapshot.missingSkills.length > 0 ? (
-            <p className="text-ink2">
-              <strong className="text-ink">Top market skills to sharpen:</strong>{' '}
-              {result.marketSnapshot.missingSkills.slice(0, 6).join(', ')}
-            </p>
-          ) : null}
-
-          {result.marketSnapshot.topMarketSkills.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-semibold text-ink">In-demand market skills:</span>
-              {result.marketSnapshot.topMarketSkills.slice(0, 6).map((item) => (
-                <span
-                  key={item.skill}
-                  className={
-                    item.haveSkill
-                      ? 'rounded-full bg-good/15 px-2 py-0.5 text-[11px] font-medium text-good'
-                      : 'rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] text-ink2'
-                  }
-                >
-                  {item.skill} ({item.jobCount})
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          {result.studyPlan.problems.length > 0 ? (
-            <div className="grid gap-1.5">
-              <p className="font-semibold text-ink">Practice plan · {result.studyPlan.title}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {result.studyPlan.problems.map((prob) => (
-                  <LearnLink
-                    key={prob.problemId}
-                    href={prob.path || `${LEARN_LINKS.practice()}/${prob.problemId}`}
-                    className="jobs-btn-soft h-7 px-2 text-[11px]"
-                  >
-                    {prob.title} →
-                  </LearnLink>
-                ))}
-              </div>
-            </div>
-          ) : null}
-
+          <ol className="grid list-decimal gap-2 pl-4 text-ink2">
+            <li>
+              Pin companies that hire for {result.titles[0]}. Check each careers page and save the
+              posting link and requirements.
+            </li>
+            <li>
+              Prepare up to {result.daily} {result.daily === 1 ? 'application' : 'applications'} a
+              day. Tailor your résumé to the requirements and review it before applying.
+            </li>
+            <li>
+              Practise {result.focus} on {result.days} {result.days === 1 ? 'day' : 'days'} this
+              week.
+              {result.skills.length
+                ? ` Prepare a project example using ${result.skills.slice(0, 3).join(', ')}.`
+                : ''}
+            </li>
+          </ol>
           <div className="flex flex-wrap gap-2">
-            <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
+            <Link to={JOBS_PATHS.companies} className="jobs-btn-hue">
               <BriefcaseBusiness className="size-3.5" aria-hidden />
-              Explore all matches
+              Open Company Radar
             </Link>
             <LearnLink href={LEARN_LINKS.practice()} className="jobs-btn-soft">
               Start practising in Learn

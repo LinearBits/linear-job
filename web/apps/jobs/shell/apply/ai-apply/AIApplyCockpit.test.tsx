@@ -1,0 +1,239 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
+import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
+import { AIApplyAnalyticsStrip } from './AIApplyAnalyticsStrip';
+import { AIApplyControlRail } from './AIApplyControlRail';
+import { AIApplyQueueRail } from './AIApplyQueueRail';
+import * as cockpitApi from './aiApplyCockpitApi';
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function makeRun(overrides: Partial<AIApplyRun> = {}): AIApplyRun {
+  return {
+    id: 'run-1',
+    applicationId: 'app-1',
+    origin: 'manual',
+    channel: 'browser',
+    status: 'queued',
+    atsProvider: 'greenhouse',
+    siteKey: 'acme.greenhouse.io',
+    applyUrl: 'https://boards.greenhouse.io/acme/jobs/1',
+    attempts: 0,
+    maxAttempts: 3,
+    steps: [],
+    creditCharged: false,
+    queuedAt: '2026-12-16T18:00:00Z',
+    updatedAt: '2026-12-16T18:00:00Z',
+    jobTitle: 'Staff Engineer',
+    jobCompany: 'Acme',
+    ...overrides,
+  };
+}
+
+function makeOverview(overrides: Partial<AIApplyOverview> = {}): AIApplyOverview {
+  return {
+    settings: {
+      enabled: true,
+      mode: 'hybrid',
+      acceptRequiredConsents: false,
+      autoThreshold: 80,
+      reviewQueueCap: 15,
+      autoTailor: true,
+      dailyLimit: 20,
+      reapplyCooldownDays: 30,
+      reviewBeforeSubmit: true,
+    },
+    identity: {
+      email: 'alex@careers.linearbits.com',
+      username: 'alex99',
+      inboxStatus: 'active',
+      secretsReady: true,
+    },
+    runner: { connected: true, extensionVersion: '1.4.0' },
+    accounts: [],
+    runs: [],
+    counts: { queued: 2, needs_user: 1, submitted: 5 },
+    credits: { balance: 42, monthly: 200 },
+    entitled: true,
+    accountSites: [],
+    aiAvailable: true,
+    readiness: {
+      ready: false,
+      score: 75,
+      blockersCount: 1,
+      warningsCount: 1,
+      answerCount: 4,
+      unansweredCount: 2,
+      items: [
+        { id: 'resume', label: 'Primary résumé', status: 'ok', detail: 'Uploaded' },
+        { id: 'credits', label: 'Credits', status: 'ok', detail: '42 credits ready' },
+        { id: 'companion', label: 'Job Companion', status: 'blocker', detail: 'Not connected' },
+        { id: 'ai', label: 'AI drafting', status: 'blocker', detail: 'Add an AI key in Settings' },
+        { id: 'answers', label: 'Answer library', status: 'warn', detail: '2 unanswered prompts' },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+const CONNECTED_BRIDGE: CompanionBridgeState = {
+  installed: true,
+  connected: true,
+  extensionVersion: '1.4.0',
+  aiApplyEnabled: true,
+  aiApplyBusy: false,
+  aiApplyActiveRun: null,
+};
+
+describe('AIApplyQueueRail', () => {
+  it('supports batch checkbox selection, prioritization, cancellation, and search filtering', () => {
+    const runA = makeRun({ id: 'r-a', jobTitle: 'Backend Engineer', jobCompany: 'Stripe', status: 'queued' });
+    const runB = makeRun({ id: 'r-b', jobTitle: 'Platform Engineer', jobCompany: 'Linear', status: 'needs_user', reason: 'captcha' });
+    const onBatchAction = vi.fn();
+    const onToggleCheck = vi.fn();
+    const onSelectAllChecked = vi.fn();
+    const onClearChecked = vi.fn();
+    const onPrioritizeRun = vi.fn();
+
+    render(
+      <AIApplyQueueRail
+        runs={[runA, runB]}
+        allActiveCount={2}
+        activeTotal={2}
+        emailReviews={[]}
+        selectedRunId="r-a"
+        selectedEmailReviewId={null}
+        filter="all"
+        busy={null}
+        now={Date.parse('2026-12-16T18:05:00Z')}
+        activeLimit={100}
+        activeBusy={false}
+        activeError=""
+        maxVisibleActive={300}
+        activePageSize={50}
+        checkedIds={new Set(['r-a', 'r-b'])}
+        onToggleCheck={onToggleCheck}
+        onSelectAllChecked={onSelectAllChecked}
+        onClearChecked={onClearChecked}
+        onBatchAction={onBatchAction}
+        onPrioritizeRun={onPrioritizeRun}
+        onSetFilter={vi.fn()}
+        onSelectRun={vi.fn()}
+        onSelectEmailReview={vi.fn()}
+        onRunAction={vi.fn()}
+        onViewProof={vi.fn()}
+        onOpenDiscover={vi.fn()}
+        onOpenSaved={vi.fn()}
+        onLoadMore={vi.fn()}
+        onRetryActive={vi.fn()}
+      />,
+    );
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Bulk queue actions' });
+    expect(within(toolbar).getByText('2 sel')).toBeTruthy();
+
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Top' }));
+    expect(onBatchAction).toHaveBeenCalledWith('prioritize', ['r-a', 'r-b']);
+
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Cancel' }));
+    expect(onBatchAction).toHaveBeenCalledWith('cancel', ['r-a', 'r-b']);
+
+    fireEvent.click(within(toolbar).getByRole('button', { name: 'Clear' }));
+    expect(onClearChecked).toHaveBeenCalledTimes(1);
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Filter queue' }), {
+      target: { value: 'Stripe' },
+    });
+    expect(screen.getByText('Backend Engineer')).toBeTruthy();
+    expect(screen.queryByText('Platform Engineer')).toBeNull();
+  });
+});
+
+describe('AIApplyControlRail', () => {
+  it('renders everyday automation controls, guardrails, and merges live companion readiness', () => {
+    const onSettings = vi.fn();
+    const onToggleBrowserRunner = vi.fn();
+    render(
+      <MemoryRouter>
+        <AIApplyControlRail
+          overview={makeOverview()}
+          bridgeState={CONNECTED_BRIDGE}
+          busy={false}
+          onSettings={onSettings}
+          onToggleBrowserRunner={onToggleBrowserRunner}
+          onOpenPreflight={vi.fn()}
+          onOpenSetup={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('alex@careers.linearbits.com')).toBeTruthy();
+    expect(screen.getByText('Add an AI key in Settings')).toBeTruthy();
+    // Live bridge state upgrades server-reported companion blocker to ok.
+    expect(screen.getByText('Connected & runner on')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+    expect(onSettings).toHaveBeenCalledWith({ mode: 'auto' });
+
+    fireEvent.click(screen.getByRole('switch', { name: /Review answers before Submit/i }));
+    expect(onSettings).toHaveBeenCalledWith({ reviewBeforeSubmit: false });
+
+    fireEvent.click(screen.getByRole('switch', { name: /Tailor my résumé for every application/i }));
+    expect(onSettings).toHaveBeenCalledWith({ autoTailor: false });
+  });
+});
+
+describe('AIApplyAnalyticsStrip', () => {
+  it('loads conversion funnel metrics and switches windows cleanly', async () => {
+    const spy = vi.spyOn(cockpitApi, 'getAIApplyAnalytics').mockResolvedValue({
+      window: '30d',
+      funnel: {
+        totalRuns: 20,
+        queued: 2,
+        running: 0,
+        needsUser: 1,
+        submitted: 15,
+        failed: 2,
+        canceled: 0,
+        replies: 4,
+        interviews: 2,
+        offers: 1,
+      },
+      rates: { submitRate: 88, replyRate: 27, interviewRate: 13, offerRate: 7 },
+      avgSubmitSeconds: 65,
+      estimatedMinutesSaved: 180,
+      dailyVelocity: [{ date: '2026-12-16', submitted: 5, failed: 0, needsUser: 0, queued: 1 }],
+      byAts: [
+        {
+          atsProvider: 'greenhouse',
+          label: 'Greenhouse',
+          total: 10,
+          submitted: 9,
+          failed: 1,
+          needsUser: 0,
+          successRate: 90,
+        },
+      ],
+      topBlockers: [{ reason: 'captcha', label: 'CAPTCHA', count: 2 }],
+    });
+
+    render(<AIApplyAnalyticsStrip />);
+    expect(await screen.findByText('88% pass')).toBeTruthy();
+    expect(screen.getByText('15')).toBeTruthy();
+    expect(screen.getByText(/Greenhouse/)).toBeTruthy();
+    expect(screen.getByText(/3\.0h/)).toBeTruthy();
+    expect(screen.getByText('Top blockers')).toBeTruthy();
+    expect(screen.getByText('CAPTCHA')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('7d', expect.any(AbortSignal)));
+  });
+});

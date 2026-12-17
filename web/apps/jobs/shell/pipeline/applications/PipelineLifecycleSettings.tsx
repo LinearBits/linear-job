@@ -1,108 +1,148 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Settings2 } from 'lucide-react';
-import { Button } from '@linearbits/shared/ui/formControls';
+import { Button, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
 type Policy = { autoClose: boolean; noResponseDays: number };
 
+const POLICY_PATH = '/api/jobs/pipeline/policy';
+
 export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }) {
   const { push } = useToast();
+  const inbox = useFeatureFlag('jobs_inbox');
+  const ids = useId();
   const [policy, setPolicy] = useState<Policy | null>(null);
-  const [days, setDays] = useState('60');
-  const [error, setError] = useState('');
+  const [days, setDays] = useState('');
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    void platformFetchResult<Policy>('/api/jobs/pipeline/policy', {
+    void platformFetchResult<Policy>(POLICY_PATH, {
       signal: controller.signal,
-    }).then((result) => {
-      if (controller.signal.aborted) return;
-      if (!result.ok || !result.data) {
-        setError(result.ok ? 'Settings are unavailable.' : result.error);
-      } else {
-        setPolicy(result.data);
-        setDays(String(result.data.noResponseDays));
-      }
-    });
-    return () => {
-      controller.abort();
-    };
-  }, []);
+    })
+      .then((result) => {
+        if (controller.signal.aborted) return;
+        if (!result.ok || !result.data) {
+          setFailed(true);
+        } else {
+          setPolicy(result.data);
+          setDays(String(result.data.noResponseDays));
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed(true);
+      });
+    return () => controller.abort();
+  }, [attempt]);
+
+  if (!policy) {
+    return (
+      <div className={popover ? 'p-3' : undefined}>
+        {failed ? (
+          <JobsInlineError
+            message="Could not load your pipeline rules."
+            onRetry={() => {
+              setFailed(false);
+              setAttempt((previous) => previous + 1);
+            }}
+          />
+        ) : (
+          <p role="status" className="text-xs text-ink3">
+            Loading pipeline rules…
+          </p>
+        )}
+      </div>
+    );
+  }
+
   const validDays = Number(days);
   const valid = Number.isInteger(validDays) && validDays >= 14 && validDays <= 365;
   const save = async () => {
-    if (!policy || !valid || saving) return;
+    if (!valid || saving) return;
     setSaving(true);
-    setError('');
-    const result = await platformFetchResult<Policy>('/api/jobs/pipeline/policy', {
+    setFailed(false);
+    const result = await platformFetchResult<Policy>(POLICY_PATH, {
       method: 'PUT',
       body: JSON.stringify({ ...policy, noResponseDays: validDays }),
     });
     setSaving(false);
-    if (!result.ok) setError(result.error);
+    if (!result.ok) setFailed(true);
     else push('Pipeline rules saved.', 'good');
   };
 
   return (
     <form
-      className={popover ? 'grid gap-2.5 p-3 text-sm' : 'grid gap-2.5 text-sm'}
+      className={popover ? 'grid gap-3 p-3 text-xs' : 'grid gap-3 text-xs'}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
       }}
     >
-      {popover ? <p className="font-medium text-ink">Keep the pipeline current</p> : null}
-      {error ? (
-        <p role="alert" className="text-bad">
-          {error}
-        </p>
-      ) : null}
-      {!policy && !error ? <p role="status">Loading settings…</p> : null}
-      <label className="flex items-start gap-2 text-ink2">
+      {popover && <p className="font-medium text-ink">Pipeline rules</p>}
+      <FormItemLayout
+        layout="flex-row-reverse"
+        label="Close inactive applications automatically"
+        htmlFor={`${ids}-auto`}
+        description="Move inactive applications to No response. Upcoming interviews, reminders and active applications in AI Apply keep them open."
+      >
         <input
+          id={`${ids}-auto`}
           type="checkbox"
-          checked={policy?.autoClose ?? false}
-          disabled={!policy || saving}
-          onChange={(event) =>
-            setPolicy((current) =>
-              current ? { ...current, autoClose: event.target.checked } : current,
-            )
-          }
+          checked={policy.autoClose}
+          disabled={saving}
+          className="size-4 accent-[var(--accent)]"
+          onChange={(event) => setPolicy({ ...policy, autoClose: event.target.checked })}
         />
-        Close silent Applied and Interviewing entries automatically
-      </label>
-      <label className="grid gap-1 text-ink2">
-        Days without meaningful activity
+      </FormItemLayout>
+      <FormItemLayout
+        layout={popover ? 'vertical' : 'horizontal'}
+        label="Days without meaningful activity"
+        htmlFor={`${ids}-days`}
+        description="Applied roles use this limit. Interviewing roles use half, with a minimum of 14 days."
+      >
         <input
-          className="h-9 rounded-lg border border-edge bg-panel px-3 text-ink"
+          id={`${ids}-days`}
+          className="min-h-8 w-full rounded-[var(--radius)] border border-edge bg-panel px-2 py-1 text-ink pointer-coarse:min-h-11"
           type="number"
           min={14}
           max={365}
           step={1}
           value={days}
-          disabled={!policy || saving}
+          disabled={saving}
+          required
+          aria-invalid={!valid}
+          aria-describedby={valid ? undefined : `${ids}-error`}
           onChange={(event) => setDays(event.target.value)}
         />
-      </label>
-      <p
-        className="text-xs leading-relaxed text-ink3"
-        title="Checked hourly. Interviewing entries close after half the days (at least 14). Notes and automated acknowledgements do not reset the clock; reminders and pending interviews hold an entry open."
-      >
-        Default 60. Applied roles close as “No response” after this many quiet days; interviewing
-        roles after half.
-      </p>
-      <Button type="submit" size="sm" disabled={!policy || !valid || saving}>
-        {saving ? 'Saving…' : 'Save rules'}
-      </Button>
-      <div className="border-t border-edge pt-3 text-xs leading-relaxed text-ink2">
-        Forward a recruiter’s email to your Apply Inbox and the role lands in Saved for review.{' '}
-        <Link className="text-accent underline underline-offset-2" to={JOBS_PATHS.inbox}>
-          Find your address
-        </Link>
+        {!valid && (
+          <p id={`${ids}-error`} className="mt-1 text-xs text-bad">
+            Enter a whole number from 14 to 365.
+          </p>
+        )}
+      </FormItemLayout>
+      {failed && (
+        <JobsInlineError message="Could not save your pipeline rules. Try saving again." />
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-edge pt-3">
+        {inbox && (
+          <p className="min-w-[min(100%,11rem)] flex-1 leading-relaxed text-ink3">
+            Forward a recruiter’s email to your{' '}
+            <Link className="text-ink2 underline underline-offset-2" to={JOBS_PATHS.inbox}>
+              Apply inbox
+            </Link>{' '}
+            to save the role for review.
+          </p>
+        )}
+        <Button type="submit" size="sm" loading={saving} disabled={!valid || saving}>
+          {saving ? 'Saving…' : 'Save rules'}
+        </Button>
       </div>
     </form>
   );

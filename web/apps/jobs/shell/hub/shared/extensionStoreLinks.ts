@@ -10,7 +10,7 @@ import {
 import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
 import { useJobsSiteConfig } from '@jobs/hooks/useJobsSiteConfig';
 import {
-  companionBrowser,
+  companionStoreBrowser,
   companionBrowserWithStores,
   type CompanionBrowser,
 } from './browserSupport';
@@ -71,15 +71,26 @@ export function useCompanionBrowser(): CompanionBrowser {
   return companionBrowserWithStores(useExtensionStoreLinks());
 }
 
-/** This browser's own listing when published, else the first one. */
+/** Edge also accepts extensions from the Chrome Web Store. */
 export function storeLinkForThisBrowser(
   links: readonly ExtensionStoreLink[],
+  browser = companionStoreBrowser(),
 ): ExtensionStoreLink | undefined {
-  const kind = companionBrowser();
-  return links.find((link) => link.label.toLowerCase() === kind) ?? links[0];
+  if (browser === 'mobile') return undefined;
+  return (
+    links.find((link) => link.label === EXTENSION_STORE_LABELS[browser]) ??
+    (browser === 'edge' ? links.find((link) => link.label === 'Chrome') : undefined)
+  );
 }
 
-/** The first published listing under the live site config. */
-export function usePrimaryExtensionStoreHref(): string | undefined {
-  return useExtensionStoreLinks()[0]?.href;
+const MARKETPLACE_NAMES = {
+  Chrome: 'Chrome Web Store',
+  Edge: 'Microsoft Edge Add-ons',
+  Firefox: 'Firefox Add-ons',
+  Safari: 'Mac App Store',
+} satisfies Record<ExtensionStoreLabel, string>;
+
+export function useExtensionStoreListing() {
+  const link = storeLinkForThisBrowser(useExtensionStoreLinks());
+  return link && { href: link.href, name: MARKETPLACE_NAMES[link.label] };
 }

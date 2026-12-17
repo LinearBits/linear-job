@@ -105,7 +105,9 @@ export function radarBoardUrl(company: RadarCompany): string {
       if (slash > 0) {
         const host = token.slice(0, slash);
         const site = token.slice(slash + 1);
-        const wdHost = host.includes('.') ? `${host}.myworkdayjobs.com` : `${host}.wd1.myworkdayjobs.com`;
+        const wdHost = host.includes('.')
+          ? `${host}.myworkdayjobs.com`
+          : `${host}.wd1.myworkdayjobs.com`;
         return `https://${wdHost}/${site}`;
       }
       return `https://${token}.myworkdayjobs.com/`;
@@ -161,29 +163,31 @@ export function filterRadarCompanies(
   });
 }
 
-export function loadRadarWatchlist(): string[] {
-  if (typeof window === 'undefined' || !window.localStorage) return [];
+export function normalizeRadarWatchlist(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const keys = value
+    .filter((s): s is string => typeof s === 'string')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return Array.from(new Set(keys)).slice(0, RADAR_WATCHLIST_LIMIT);
+}
+
+export function loadRadarWatchlist(key = RADAR_WATCHLIST_KEY): string[] {
+  if (typeof window === 'undefined') return [];
   try {
-    const raw = window.localStorage.getItem(RADAR_WATCHLIST_KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-      .slice(0, RADAR_WATCHLIST_LIMIT);
+    return normalizeRadarWatchlist(JSON.parse(raw));
   } catch {
     return [];
   }
 }
 
-export function saveRadarWatchlist(slugs: readonly string[]): string[] {
-  const clean = Array.from(new Set(slugs.map((s) => s.trim()).filter(Boolean))).slice(
-    0,
-    RADAR_WATCHLIST_LIMIT,
-  );
-  if (typeof window !== 'undefined' && window.localStorage) {
+export function saveRadarWatchlist(slugs: readonly string[], key = RADAR_WATCHLIST_KEY): string[] {
+  const clean = normalizeRadarWatchlist(slugs);
+  if (typeof window !== 'undefined') {
     try {
-      window.localStorage.setItem(RADAR_WATCHLIST_KEY, JSON.stringify(clean));
+      window.localStorage.setItem(key, JSON.stringify(clean));
     } catch {
       // Ignore storage quota errors in private browsing.
     }
@@ -194,14 +198,24 @@ export function saveRadarWatchlist(slugs: readonly string[]): string[] {
 export function toggleRadarWatchlist(
   current: readonly string[],
   slug: string,
+  key = RADAR_WATCHLIST_KEY,
 ): { next: string[]; capped: boolean } {
   const trimmed = slug.trim();
   if (!trimmed) return { next: [...current], capped: false };
   if (current.includes(trimmed)) {
-    return { next: saveRadarWatchlist(current.filter((s) => s !== trimmed)), capped: false };
+    return {
+      next: saveRadarWatchlist(
+        current.filter((s) => s !== trimmed),
+        key,
+      ),
+      capped: false,
+    };
   }
   if (current.length >= RADAR_WATCHLIST_LIMIT) {
     return { next: [...current], capped: true };
   }
-  return { next: saveRadarWatchlist([...current, trimmed]), capped: false };
+  return {
+    next: saveRadarWatchlist([...current, trimmed], key),
+    capped: false,
+  };
 }

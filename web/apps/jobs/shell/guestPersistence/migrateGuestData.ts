@@ -1,5 +1,6 @@
 import {
   createApplication,
+  createManualApplication,
   listApplications,
   updateApplication,
   type Application,
@@ -172,7 +173,21 @@ async function migrateApplications(
     let created = false;
     // A link captured from another careers site has no catalog job: save it by
     // its URL. Demo fixtures have neither and stay local.
-    if (isLocalId(app.jobId)) {
+    if (isLocalId(app.jobId) && app.manualEntry && !app.sourceUrl) {
+      const captured = await createManualApplication({
+        title: app.jobTitle,
+        company: app.jobCompany,
+        status: app.status,
+        notes: app.notes,
+        ...(app.capturedLocation ? { location: app.capturedLocation } : {}),
+      });
+      if (!captured.ok) {
+        failed++;
+        continue;
+      }
+      server = captured.data;
+      created = true;
+    } else if (isLocalId(app.jobId)) {
       if (!app.sourceUrl) continue;
       const captured = await upsertApplicationByUrl({
         url: app.sourceUrl,

@@ -1,50 +1,87 @@
-import type { MutableRefObject, RefObject } from 'react';
-import { ArrowDown, Loader2 } from 'lucide-react';
+import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
+import { Link } from 'react-router-dom';
+import { BookOpen, Bookmark, Layers, Sparkles } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
-import { APPLY_BTN_SOFT } from '../applyUi';
-import type { AIApplyOverview, AIApplyRun, AIApplySettingsPatch } from './aiApplyApi';
-import { RunsCard, RunsSplit } from './AIApplyActivity';
-import { AIApplyAnswerNudge, AIApplyModeBanner } from './AIApplyGuidance';
+import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { useAnswerRequests } from '../answers/useAnswerRequests';
+import { APPLY_BTN_PRIMARY, APPLY_BTN_SECONDARY } from '../applyUi';
+import type {
+  AIApplyOverview,
+  AIApplyRun,
+  AIApplySettingsPatch,
+  EmailApplyReview,
+} from './aiApplyApi';
+import type { AIApplyBatchAction } from './aiApplyCockpitApi';
+import { AIApplyControlRail } from './AIApplyControlRail';
+import { AIApplyEmailReviews } from './AIApplyEmailReviews';
 import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
-import { AIApplyOverviewTiles } from './AIApplyOverviewTiles';
+import { AIApplyQueueRail, type QueueFilter } from './AIApplyQueueRail';
 import { AIApplyReadyCard } from './AIApplyReadyCard';
 import { AIApplyRunInspector } from './AIApplyRunInspector';
-import { MatchDeckPanel } from './AIApplySubpanels';
+import { HomeDiscover } from '@jobs/shell/dashboard/HomeDiscover';
+import { useHomeDiscover } from '@jobs/shell/dashboard/useHomeDiscover';
+
+function DiscoveryPanel() {
+  const data = useHomeDiscover();
+  return (
+    <div className="grid min-w-0 gap-3">
+      <nav aria-label="Role capture" className="flex flex-wrap gap-2">
+        <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
+          Save a role
+        </Link>
+        <Link to="/jobs/connect" className="jobs-btn-soft">
+          Job Companion
+        </Link>
+      </nav>
+      <HomeDiscover data={data} />
+    </div>
+  );
+}
+
 import { ACTIVE_PAGE_SIZE, ENGINE_TOGGLE_ID, MAX_VISIBLE_ACTIVE } from './useAIApplyData';
+
+export type CockpitStage = 'inspector' | 'discover' | 'saved';
 
 interface AIApplyApplyTabProps {
   overview: AIApplyOverview;
+  bridgeState: CompanionBridgeState;
   cockpitRun: AIApplyRun | null;
   queuedCount: number;
   activeTotal: number;
-  submittedCount: number;
-  needsUserCount: number;
   busy: string | null;
   now: number;
-  quickReviewRef: RefObject<HTMLElement | null>;
-  runsRef: RefObject<HTMLSpanElement | null>;
+  stage: CockpitStage;
+  controlsOpen: boolean;
+  isWideDesktop: boolean;
+  discoveryRef: RefObject<HTMLElement | null>;
   queueBuilderRef: RefObject<HTMLDivElement | null>;
   readySearchRef: RefObject<HTMLInputElement | null>;
   filteredQueueRuns: AIApplyRun[];
   activeRuns: AIApplyRun[];
-  applicationById: Map<string, Application>;
   selectedQueueRun: AIApplyRun | null;
-  showQueueInspector: boolean;
-  runStatusFilter: 'all' | 'queued' | 'needs_user' | 'running';
+  runStatusFilter: QueueFilter;
   activeLimit: number;
   activeBusy: boolean;
   activeError: string;
   activeRequestedLimit: MutableRefObject<number>;
+  emailReviews: EmailApplyReview[];
+  emailReviewHasMore: boolean;
+  emailReviewError: string;
+  emailReviewMoreError: string;
+  emailReviewLoading: boolean;
+  emailReviewLoadingMore: boolean;
+  onSetStage: (stage: CockpitStage) => void;
+  onCloseControlsDrawer: () => void;
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
   onRunNow: () => void;
-  onOpenActivity: () => void;
+  onOpenPreflight: () => void;
   onOpenSetup: () => void;
-  onOpenAutomation: () => void;
-  onOpenQueueBuilder: () => void;
-  onOpenEngineSwitch: () => void;
-  onFocusNeedsUser: () => void;
-  onSetRunStatusFilter: (status: 'all' | 'queued' | 'needs_user' | 'running') => void;
+  onOpenActivity: () => void;
+  onSetRunStatusFilter: (status: QueueFilter) => void;
   onSelectRun: (run: AIApplyRun) => void;
   onViewProof: (run: AIApplyRun) => void;
   onRunAction: (
@@ -52,6 +89,8 @@ interface AIApplyApplyTabProps {
     action: 'cancel' | 'retry' | 'complete',
     confirm?: boolean,
   ) => void;
+  onBatchAction: (action: AIApplyBatchAction, runIds: string[]) => Promise<boolean>;
+  onPrioritizeRun: (run: AIApplyRun) => void;
   onFocusRunTab: (run: AIApplyRun) => Promise<void>;
   onReloadOverview: () => void;
   onAllowConsents: (run: AIApplyRun) => void;
@@ -62,45 +101,63 @@ interface AIApplyApplyTabProps {
   onQueueSavedJobs: (
     applicationIds: string[],
   ) => Promise<{ queuedRuns: Pick<AIApplyRun, 'id' | 'applicationId'>[]; staleIds: string[] }>;
+  onRefreshEmailReviews: () => void;
+  onLoadMoreEmailReviews: () => Promise<boolean>;
+  onResolveEmailReview: (
+    id: string,
+    resolution: 'confirmed_sent' | 'confirmed_not_sent',
+    note: string,
+  ) => Promise<boolean>;
 }
 
-/** Primary Apply tab: live cockpit, Quick review deck, active queue split, and saved jobs queue. */
+/**
+ * Unified single-screen split workbench for AI Apply:
+ * Left rail (Queue + pinned Needs you + batch controls),
+ * Center stage (Inspector / Company Radar / Saved jobs + docked live event stream),
+ * Right rail / drawer (Engine controls, guardrails, pacing, live readiness).
+ */
 export function AIApplyApplyTab({
   overview,
+  bridgeState,
   cockpitRun,
   queuedCount,
   activeTotal,
-  submittedCount,
-  needsUserCount,
   busy,
   now,
-  quickReviewRef,
-  runsRef,
+  stage,
+  controlsOpen,
+  isWideDesktop,
+  discoveryRef,
   queueBuilderRef,
   readySearchRef,
   filteredQueueRuns,
   activeRuns,
-  applicationById,
   selectedQueueRun,
-  showQueueInspector,
   runStatusFilter,
   activeLimit,
   activeBusy,
   activeError,
   activeRequestedLimit,
+  emailReviews,
+  emailReviewHasMore,
+  emailReviewError,
+  emailReviewMoreError,
+  emailReviewLoading,
+  emailReviewLoadingMore,
+  onSetStage,
+  onCloseControlsDrawer,
   onUpdateSettings,
   onToggleBrowserRunner,
   onRunNow,
-  onOpenActivity,
+  onOpenPreflight,
   onOpenSetup,
-  onOpenAutomation,
-  onOpenQueueBuilder,
-  onOpenEngineSwitch,
-  onFocusNeedsUser,
+  onOpenActivity,
   onSetRunStatusFilter,
   onSelectRun,
   onViewProof,
   onRunAction,
+  onBatchAction,
+  onPrioritizeRun,
   onFocusRunTab,
   onReloadOverview,
   onAllowConsents,
@@ -109,216 +166,375 @@ export function AIApplyApplyTab({
   onRefreshExpandedActive,
   onApplicationsLoaded,
   onQueueSavedJobs,
+  onRefreshEmailReviews,
+  onLoadMoreEmailReviews,
+  onResolveEmailReview,
 }: AIApplyApplyTabProps) {
+  const [checkedIds, setCheckedIds] = useState<Set<string>>(() => new Set());
+  const [selectedEmailReviewId, setSelectedEmailReviewId] = useState<string | null>(null);
+  const { total: unansweredCount } = useAnswerRequests();
+
+  // Prune selections for runs that left the active queue.
+  useEffect(() => {
+    const activeIds = new Set(activeRuns.map((r) => r.id));
+    setCheckedIds((prev) => {
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (activeIds.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [activeRuns]);
+
+  useEffect(() => {
+    if (selectedEmailReviewId && !emailReviews.some((r) => r.id === selectedEmailReviewId)) {
+      setSelectedEmailReviewId(null);
+    }
+  }, [emailReviews, selectedEmailReviewId]);
+
+  // Power-user keyboard triage: J/K move across queue, X toggles batch checkbox, D switches to Company Radar.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], dialog[open]')) return;
+      const target = event.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable ||
+          target.closest('[role="dialog"], [role="menu"]'))
+      ) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'd') {
+        event.preventDefault();
+        onSetStage(stage === 'discover' ? 'inspector' : 'discover');
+        return;
+      }
+      if (stage !== 'inspector' || filteredQueueRuns.length === 0) return;
+      if (key === 'j' || key === 'k') {
+        event.preventDefault();
+        const idx = selectedQueueRun
+          ? filteredQueueRuns.findIndex((r) => r.id === selectedQueueRun.id)
+          : -1;
+        const delta = key === 'j' ? 1 : -1;
+        const nextIndex =
+          idx === -1 ? 0 : (idx + delta + filteredQueueRuns.length) % filteredQueueRuns.length;
+        const nextRun = filteredQueueRuns[nextIndex];
+        if (nextRun) {
+          setSelectedEmailReviewId(null);
+          onSelectRun(nextRun);
+        }
+      } else if (key === 'x' && selectedQueueRun) {
+        event.preventDefault();
+        setCheckedIds((prev) => {
+          const next = new Set(prev);
+          if (next.has(selectedQueueRun.id)) next.delete(selectedQueueRun.id);
+          else next.add(selectedQueueRun.id);
+          return next;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [filteredQueueRuns, onSelectRun, onSetStage, selectedQueueRun, stage]);
+
+  const handleToggleCheck = (id: string) => {
+    setCheckedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const handleBulkRunAction = (action: AIApplyBatchAction, ids: string[]) => {
+    void onBatchAction(action, ids).then((ok) => {
+      if (ok) setCheckedIds(new Set());
+    });
+  };
+
+  const handlePickRun = (run: AIApplyRun) => {
+    setSelectedEmailReviewId(null);
+    onSetStage('inspector');
+    onSelectRun(run);
+  };
+
+  const handlePickEmailReview = (review: EmailApplyReview) => {
+    setSelectedEmailReviewId(review.id);
+    onSetStage('inspector');
+  };
+
+  const showInlineControls = controlsOpen && isWideDesktop;
+  const showDrawerControls = controlsOpen && !isWideDesktop;
+
+  const controlsNode = (
+    <AIApplyControlRail
+      overview={overview}
+      bridgeState={bridgeState}
+      busy={busy !== null}
+      onSettings={onUpdateSettings}
+      onToggleBrowserRunner={onToggleBrowserRunner}
+      onOpenPreflight={onOpenPreflight}
+      onOpenSetup={onOpenSetup}
+      className={showDrawerControls ? '!max-h-none !border-l-0' : undefined}
+    />
+  );
+
+  const stageTabs: { id: CockpitStage; label: string; icon: typeof Layers }[] = [
+    { id: 'inspector', label: 'Inspector', icon: Layers },
+    { id: 'discover', label: 'Company Radar', icon: Sparkles },
+    { id: 'saved', label: 'Saved jobs', icon: Bookmark },
+  ];
+
   return (
     <div
       id="ai-apply-panel-apply"
       role="tabpanel"
       aria-labelledby="ai-apply-tab-apply"
-      className="flex min-w-0 flex-col gap-3"
+      className="min-w-0"
     >
-      <div className="jobs-ai-overview">
-        <AIApplyLiveCockpit
-          activeRun={cockpitRun}
-          queuedCount={queuedCount}
-          isEngineActive={overview.settings.enabled}
-          mode={overview.settings.mode}
-          onToggleEngine={(enabled) => onUpdateSettings({ enabled })}
-          onEnableRunner={() => onToggleBrowserRunner(true)}
-          onRunNow={onRunNow}
-          toggleId={ENGINE_TOGGLE_ID}
-          busy={busy !== null}
-        />
-        <AIApplyOverviewTiles
-          overview={overview}
+      <div className="ai-cockpit" data-controls-open={showInlineControls ? 'true' : 'false'}>
+        <AIApplyQueueRail
+          runs={filteredQueueRuns}
+          allActiveCount={activeRuns.length}
           activeTotal={activeTotal}
-          onOpenSubmitted={onOpenActivity}
-          onOpenInProgress={() => {
-            onSetRunStatusFilter('all');
-            if (needsUserCount > 0) onFocusNeedsUser();
-            runsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          emailReviews={emailReviews}
+          selectedRunId={selectedQueueRun?.id ?? null}
+          selectedEmailReviewId={selectedEmailReviewId}
+          filter={runStatusFilter}
+          busy={busy}
+          now={now}
+          activeLimit={activeLimit}
+          activeBusy={activeBusy}
+          activeError={activeError}
+          maxVisibleActive={MAX_VISIBLE_ACTIVE}
+          activePageSize={ACTIVE_PAGE_SIZE}
+          checkedIds={checkedIds}
+          onToggleCheck={handleToggleCheck}
+          onSelectAllChecked={(ids) => setCheckedIds(new Set(ids))}
+          onClearChecked={() => setCheckedIds(new Set())}
+          onBatchAction={handleBulkRunAction}
+          onPrioritizeRun={onPrioritizeRun}
+          onSetFilter={onSetRunStatusFilter}
+          onSelectRun={handlePickRun}
+          onSelectEmailReview={handlePickEmailReview}
+          onRunAction={onRunAction}
+          onViewProof={onViewProof}
+          onOpenDiscover={() => onSetStage('discover')}
+          hasHistory={overview.runs.length > 0}
+          onOpenActivity={onOpenActivity}
+          onOpenSaved={() => {
+            onSetStage('saved');
+            window.requestAnimationFrame(() =>
+              readySearchRef.current?.focus({ preventScroll: true }),
+            );
           }}
+          onLoadMore={(limit) => void onRefreshExpandedActive(limit)}
+          onRetryActive={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
         />
-      </div>
-      <AIApplyModeBanner
-        settings={overview.settings}
-        submitted={submittedCount}
-        onOpenActivity={onOpenActivity}
-        onOpenSetup={onOpenAutomation}
-      />
-      <AIApplyAnswerNudge />
 
-      <section
-        ref={quickReviewRef}
-        aria-labelledby="ai-apply-quick-review"
-        className="jobs-card flex min-w-0 scroll-mt-3 flex-col gap-3 p-3 sm:p-4"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <h2
-            id="ai-apply-quick-review"
-            className="text-[length:var(--fs-sm)] font-semibold tracking-[-0.01em] text-ink"
-          >
-            Quick review
-          </h2>
-          <p className="hidden text-[12px] text-ink3 sm:block">
-            Apply with → · decline with ← · skip with S
-          </p>
-        </div>
-        <MatchDeckPanel
-          engineOn={overview.settings.enabled}
-          onApplied={() => {
-            void onWakeRunner();
-            onReloadOverview();
-          }}
-          onOpenSetup={onOpenSetup}
-          onOpenEngineSwitch={onOpenEngineSwitch}
-        />
-      </section>
+        <div className="ai-stage">
+          <div className="ai-stage__bar">
+            <div
+              role="group"
+              aria-label="Workspace canvas"
+              className="inline-flex items-center gap-0.5 rounded-md bg-[var(--jobs-muted-fill)] p-0.5"
+            >
+              {stageTabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={stage === id}
+                  onClick={() => onSetStage(id)}
+                  className={cn(
+                    'inline-flex h-6 items-center gap-1 rounded px-2 text-[11px] font-medium transition-colors',
+                    stage === id ? 'bg-panel text-ink shadow-sm' : 'text-ink3 hover:text-ink',
+                  )}
+                >
+                  <Icon className="size-3" aria-hidden />
+                  {label}
+                </button>
+              ))}
+            </div>
 
-      {/* Where "In progress" scrolls to; the list's own frame keeps its layout. */}
-      <span ref={runsRef} aria-hidden className="-mb-3 block scroll-mt-3" />
-      <RunsSplit
-        list={
-          <>
-            <RunsCard
-              runs={filteredQueueRuns}
-              applicationById={applicationById}
-              busy={busy}
-              showStartGuide={overview.runs.length === 0}
-              title="Current applications"
-              showTitle
-              selectedRunId={selectedQueueRun?.id ?? null}
-              onSelectRun={onSelectRun}
-              onViewProof={onViewProof}
-              headerActions={
-                <>
-                  {runStatusFilter !== 'all' ? (
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              {unansweredCount > 0 ? (
+                <Link
+                  to={APPLY_CARDS.answers.to}
+                  className="inline-flex items-center gap-1 rounded bg-warnbg px-2 py-0.5 font-medium text-warn hover:underline"
+                >
+                  <BookOpen className="size-3" aria-hidden />
+                  {unansweredCount} unanswered {unansweredCount === 1 ? 'question' : 'questions'}
+                </Link>
+              ) : null}
+              <span className="hidden font-mono text-[10px] text-ink3 sm:inline">
+                {stage === 'discover'
+                  ? 'Open a careers page to check openings'
+                  : stage === 'saved'
+                    ? 'Batch queue up to 25 roles'
+                    : selectedQueueRun
+                      ? `Run ${selectedQueueRun.id.slice(0, 8)}`
+                      : 'Ready'}
+              </span>
+            </div>
+          </div>
+
+          <div className="ai-stage__body">
+            {stage === 'inspector' ? (
+              selectedEmailReviewId ? (
+                <div className="p-3">
+                  <AIApplyEmailReviews
+                    reviews={emailReviews}
+                    hasMore={emailReviewHasMore}
+                    error={emailReviewError}
+                    moreError={emailReviewMoreError}
+                    busy={busy}
+                    refreshing={emailReviewLoading}
+                    loadingMore={emailReviewLoadingMore}
+                    onRefresh={onRefreshEmailReviews}
+                    onLoadMore={onLoadMoreEmailReviews}
+                    onResolve={onResolveEmailReview}
+                  />
+                </div>
+              ) : selectedQueueRun ? (
+                <AIApplyRunInspector
+                  run={selectedQueueRun}
+                  accounts={overview.accounts}
+                  busy={busy}
+                  now={now}
+                  onAction={onRunAction}
+                  onPrioritize={onPrioritizeRun}
+                  onFocusTab={onFocusRunTab}
+                  onOpenSetup={onOpenSetup}
+                  onAccountsChanged={onReloadOverview}
+                  onAnswerSaved={onAnswerSaved}
+                  onViewProof={onViewProof}
+                  onAllowConsents={onAllowConsents}
+                  onRunApproved={() => void onWakeRunner()}
+                />
+              ) : (
+                <div className="flex flex-col items-start gap-3 p-5">
+                  <div>
+                    <h3 className="text-[13px] font-semibold text-ink">
+                      {overview.runs.length === 0
+                        ? 'No applications queued yet'
+                        : 'No active runs waiting right now'}
+                    </h3>
+                    <p className="mt-1 text-[12px] text-ink3">
+                      Find an opening on Company Radar or choose a saved role to review.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      className={APPLY_BTN_SOFT}
-                      onClick={() => onSetRunStatusFilter('all')}
+                      className={APPLY_BTN_PRIMARY}
+                      onClick={() => onSetStage('discover')}
                     >
-                      Show all ({activeRuns.length})
+                      <Sparkles className="size-3.5" aria-hidden />
+                      Open Company Radar
                     </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
-                    onClick={onOpenQueueBuilder}
-                  >
-                    Add jobs
-                    <ArrowDown className="size-3.5" aria-hidden />
-                  </button>
-                </>
-              }
-              emptyContent={
-                runStatusFilter !== 'all' && activeRuns.length > 0 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-[length:var(--fs-xs)] text-ink3">
-                    <span>No active runs match this filter.</span>
                     <button
                       type="button"
-                      className={APPLY_BTN_SOFT}
-                      onClick={() => onSetRunStatusFilter('all')}
+                      className={APPLY_BTN_SECONDARY}
+                      onClick={() => onSetStage('saved')}
                     >
-                      Show all ({activeRuns.length})
+                      <Bookmark className="size-3.5" aria-hidden />
+                      Add from saved jobs
                     </button>
                   </div>
-                ) : overview.runs.length > 0 ? (
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-3 text-[length:var(--fs-xs)] text-ink3">
-                    <span>No applications need attention right now.</span>
-                    <button type="button" className={APPLY_BTN_SOFT} onClick={onOpenActivity}>
-                      View activity
-                    </button>
-                  </div>
-                ) : undefined
-              }
-              onAction={onRunAction}
-            />
-            {activeTotal > activeRuns.length || activeLimit > 100 || activeError ? (
-              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--jobs-hairline)] px-3 py-2 text-[12px] text-ink3">
-                <span className="min-w-0 flex-1">
-                  Showing {activeRuns.length} of {activeTotal} active applications.
-                  {activeLimit > 100 ? ' Older items refresh every 45 seconds.' : ''}
-                </span>
-                {activeError ? (
-                  <span role="alert" className="text-bad">
-                    {activeError}
-                  </span>
-                ) : null}
-                {activeError ? (
-                  <button
-                    type="button"
-                    className={APPLY_BTN_SOFT}
-                    disabled={activeBusy}
-                    onClick={() => void onRefreshExpandedActive(activeRequestedLimit.current)}
+                  <nav
+                    aria-label="Get started with AI Apply"
+                    className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] font-medium text-ink2"
                   >
-                    Retry
-                  </button>
-                ) : activeTotal > activeRuns.length && activeLimit < MAX_VISIBLE_ACTIVE ? (
-                  <button
-                    type="button"
-                    className={APPLY_BTN_SOFT}
-                    aria-label="Load 50 more active applications"
-                    disabled={activeBusy}
-                    onClick={() =>
-                      void onRefreshExpandedActive(
-                        Math.min(activeLimit + ACTIVE_PAGE_SIZE, MAX_VISIBLE_ACTIVE),
-                      )
-                    }
-                  >
-                    {activeBusy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-                    Load 50 more
-                  </button>
-                ) : null}
-              </div>
+                    <Link to={APPLY_CARDS.extension.to} className="hover:text-ink hover:underline">
+                      Set up extension
+                    </Link>
+                    <Link to={JOBS_PATHS.search} className="hover:text-ink hover:underline">
+                      Find jobs
+                    </Link>
+                    <Link to={APPLY_CARDS.answers.to} className="hover:text-ink hover:underline">
+                      Sample answers
+                    </Link>
+                    <Link
+                      to={JOBS_PATHS.applyCoverLetters}
+                      className="hover:text-ink hover:underline"
+                    >
+                      Sample letters
+                    </Link>
+                  </nav>
+                </div>
+              )
             ) : null}
-          </>
-        }
-        inspector={
-          showQueueInspector && selectedQueueRun ? (
-            <AIApplyRunInspector
-              run={selectedQueueRun}
-              accounts={overview.accounts}
-              busy={busy}
-              now={now}
-              onAction={onRunAction}
-              onFocusTab={onFocusRunTab}
-              onOpenSetup={onOpenSetup}
-              onAccountsChanged={onReloadOverview}
-              onAnswerSaved={onAnswerSaved}
-              onViewProof={onViewProof}
-              onAllowConsents={onAllowConsents}
-              onRunApproved={() => void onWakeRunner()}
-            />
-          ) : null
-        }
-      />
 
-      <section
-        ref={queueBuilderRef}
-        aria-labelledby="ai-apply-add-saved"
-        className="jobs-card flex min-w-0 scroll-mt-3 flex-col gap-2.5 p-3"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-          <h2
-            id="ai-apply-add-saved"
-            className="text-[length:var(--fs-xs)] font-semibold tracking-[-0.01em] text-ink"
-          >
-            Add from saved jobs
-          </h2>
-          <p className="text-[12px] text-ink3">Jobs you saved go straight to the queue.</p>
+            {stage === 'discover' ? (
+              <section
+                ref={discoveryRef}
+                aria-label="Find companies"
+                className="min-w-0 p-3 sm:p-4"
+              >
+                <DiscoveryPanel />
+              </section>
+            ) : null}
+
+            {stage === 'saved' ? (
+              <section
+                ref={queueBuilderRef}
+                aria-labelledby="ai-apply-add-saved"
+                className="flex min-w-0 flex-col gap-2.5 p-3 sm:p-4"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h2 id="ai-apply-add-saved" className="text-[13px] font-semibold text-ink">
+                    Add from saved jobs
+                  </h2>
+                  <p className="text-[11px] text-ink3">
+                    Select the roles you want to queue. Saving a role alone sends nothing.
+                  </p>
+                </div>
+                <AIApplyReadyCard
+                  openRuns={overview.runs}
+                  openRunCount={activeTotal}
+                  submittedTotal={overview.counts.submitted ?? 0}
+                  busy={busy !== null}
+                  enabled={overview.settings.enabled}
+                  searchInputRef={readySearchRef}
+                  onApplicationsLoaded={onApplicationsLoaded}
+                  onQueue={onQueueSavedJobs}
+                />
+              </section>
+            ) : null}
+          </div>
+
+          <AIApplyLiveCockpit
+            activeRun={cockpitRun}
+            queuedCount={queuedCount}
+            isEngineActive={overview.settings.enabled}
+            mode={overview.settings.mode}
+            onToggleEngine={(enabled) => onUpdateSettings({ enabled })}
+            onEnableRunner={() => onToggleBrowserRunner(true)}
+            onRunNow={onRunNow}
+            toggleId={ENGINE_TOGGLE_ID}
+            busy={busy !== null}
+          />
         </div>
-        <AIApplyReadyCard
-          openRuns={overview.runs}
-          openRunCount={activeTotal}
-          submittedTotal={overview.counts.submitted ?? 0}
-          busy={busy !== null}
-          enabled={overview.settings.enabled}
-          searchInputRef={readySearchRef}
-          onApplicationsLoaded={onApplicationsLoaded}
-          onQueue={onQueueSavedJobs}
-        />
-      </section>
+
+        {showInlineControls ? controlsNode : null}
+      </div>
+
+      {showDrawerControls ? (
+        <SideSheet
+          title="AI Apply controls"
+          subtitle="Mode, guardrails, pacing and readiness"
+          onClose={onCloseControlsDrawer}
+        >
+          {controlsNode}
+        </SideSheet>
+      ) : null}
     </div>
   );
 }

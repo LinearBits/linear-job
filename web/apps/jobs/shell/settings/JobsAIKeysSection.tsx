@@ -11,6 +11,11 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { ConfirmDialog } from '@linearbits/sdk/ui';
+import { pagePath } from '@/lib/navigation/appRoute';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
@@ -34,7 +39,7 @@ import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffS
 import { SettingsCard } from './SettingsCard';
 import { preferredAIProvider, useAIProviderStatus } from './useAIProviderStatus';
 
-const FEATURE_ROUTES: ReadonlyArray<{ key: string; label: string; hint: string }> = [
+const FEATURE_ROUTES = [
   { key: 'resume', label: 'Résumé AI', hint: 'Tailoring, bullet rewrites & parsing' },
   {
     key: 'writing',
@@ -42,15 +47,21 @@ const FEATURE_ROUTES: ReadonlyArray<{ key: string; label: string; hint: string }
     hint: 'Cover letters, answers & interview prep',
   },
   { key: 'apply', label: 'AI Apply', hint: 'Form filling & screening questions' },
-];
+] as const;
 
 export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   const { push: toast } = useToast();
+  const enabled = {
+    resume: useFeatureFlag('jobs_resumes'),
+    writing: useFeatureFlag('jobs_writing_kit'),
+    apply: useFeatureFlag('jobs_ai_apply'),
+  };
+  const routes = FEATURE_ROUTES.filter(({ key }) => enabled[key]);
   const ids = useId().replace(/:/g, '');
   const access = usePersonalizationAccess({
     source: 'jobs-settings-ai-keys',
     title: 'Sign in to connect your AI provider',
-    lede: 'Bring your own AI keys to power résumé parsing, tailoring, cover letters, AI Apply, and mock interviews.',
+    lede: 'Connect an API key for the AI tools in your LinearBits account.',
   });
   const locked = Boolean(access.needsSignIn);
 
@@ -70,6 +81,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   const [verifiedAt, setVerifiedAt] = useState<Partial<Record<AIProviderId, string>>>({});
   const [confirmDelete, setConfirmDelete] = useState<AIProviderId | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
   const keyRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState<string | null>(null);
 
@@ -137,6 +149,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     }
     setStatus(res.data);
     setApiKey('');
+    setShowKey(false);
     setNote(null);
     setVerifiedAt((prev) => ({ ...prev, [target.id]: new Date().toLocaleTimeString() }));
     toast(`${target.label} connected and set as active.`, 'good');
@@ -152,7 +165,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     }
     setApiKey(key);
     if (validateKeyFormatHint(providerId, key)) return;
-    setNote(`Key found — verifying with ${AI_PROVIDER_KEY_GUIDES[providerId].appName}…`);
+    setNote(`Verifying key with ${AI_PROVIDER_KEY_GUIDES[providerId].appName}…`);
     void connectKey(key, providerId);
   };
 
@@ -162,6 +175,10 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   });
 
   const selectProvider = (id: AIProviderId, openPortal = false) => {
+    if (id !== selected.id) {
+      setApiKey('');
+      setShowKey(false);
+    }
     setPicked(true);
     setSelectedId(id);
     setModelEdited(false);
@@ -260,40 +277,38 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     setRouteSaving(true);
     const res = await updateAIFeatureRoutes(currentRoutes).finally(() => setRouteSaving(false));
     if (!res.ok) {
-      toast(humanizeRequestError(res, 'Could not save feature routing.'), 'bad');
+      toast(humanizeRequestError(res, 'Could not save your provider preference.'), 'bad');
       return;
     }
     setStatus(res.data);
-    toast('Feature AI routing updated.', 'info');
+    toast('AI provider preference saved.', 'info');
   };
 
   return (
     <SettingsCard
       id="ai-keys"
+      sectionRef={sectionRef}
       title="AI providers"
       icon={<KeyRound />}
-      lede="Your own key powers résumé, writing and AI Apply tools."
+      lede="Your LinearBits account shares these keys across Jobs and Learn."
       action={
-        configuredProviders.length > 0 ? (
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-[length:var(--fs-2xs)] font-semibold text-good">
-            <CheckCircle2 className="size-3" aria-hidden />
-            {configuredProviders.length} connected
-          </span>
-        ) : null
+        <>
+          {configuredProviders.length > 0 ? (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-[length:var(--fs-2xs)] font-semibold text-good">
+              <CheckCircle2 className="size-3" aria-hidden />
+              {configuredProviders.length} connected
+            </span>
+          ) : null}
+          <LearnLink href={`${pagePath('profile')}#integrations`} className="jobs-btn-soft">
+            Account integrations
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </LearnLink>
+        </>
       }
     >
       {!loading && loadFailed ? (
-        <p
-          role="alert"
-          className="flex flex-wrap items-center gap-2 text-[length:var(--fs-xs)] text-bad"
-        >
-          Could not load your AI providers.
-          <button type="button" className="jobs-btn-soft" onClick={() => void load()}>
-            Retry
-          </button>
-        </p>
-      ) : null}
-      {loading ? (
+        <JobsInlineError message="Could not load your AI providers." onRetry={() => void load()} />
+      ) : loading ? (
         <div
           role="status"
           className="flex items-center gap-2 py-3 text-[length:var(--fs-xs)] text-ink3"
@@ -325,7 +340,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                 <button
                   key={entry.id}
                   type="button"
-                  disabled={off}
+                  disabled={off || saving || (readOnly && !saved)}
                   aria-pressed={current}
                   onClick={() => selectProvider(entry.id, !saved && !readOnly && !locked)}
                   title={saved ? `${entry.label} is ${state}` : `Open ${appName} to create a key`}
@@ -360,7 +375,9 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
 
           {!picked && !selectedSaved ? (
             <p className="text-[length:var(--fs-2xs)] text-ink3">
-              Pick one: its key page opens, and a key you copy there connects on its own.
+              {readOnly
+                ? 'No providers connected.'
+                : 'Choose a provider to open its key page. Copy a key there to connect it automatically when you return.'}
             </p>
           ) : (
             <div className="flex flex-col gap-2 rounded-md border border-edge bg-panel2/30 p-2.5">
@@ -406,40 +423,33 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                       ) : null}
                       Verify
                     </button>
-                    {confirmDelete === selected.id ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={readOnly || saving}
-                          className="jobs-btn-danger"
-                          onClick={() => void handleDisconnect(selected.id)}
-                        >
-                          Remove
-                        </button>
-                        <button
-                          type="button"
-                          className="jobs-btn-soft"
-                          onClick={() => setConfirmDelete(null)}
-                        >
-                          Cancel
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={readOnly || saving}
-                        className="jobs-btn-soft"
-                        aria-label={`Remove ${selected.label} key`}
-                        onClick={() => setConfirmDelete(selected.id)}
-                      >
-                        <Trash2 className="size-3" aria-hidden />
-                      </button>
-                    )}
+
+                    <button
+                      type="button"
+                      disabled={readOnly || saving}
+                      className="jobs-btn-soft"
+                      aria-label={`Remove ${selected.label} key`}
+                      onClick={() => setConfirmDelete(selected.id)}
+                    >
+                      <Trash2 className="size-3" aria-hidden />
+                      Remove
+                    </button>
+                    <ConfirmDialog
+                      restoreFocusTo={sectionRef}
+                      open={confirmDelete === selected.id && !readOnly}
+                      title={`Remove ${selected.label} key?`}
+                      body="Jobs and Learn will lose access to this saved key. You can add it again from your account."
+                      confirmLabel="Remove key"
+                      busy={saving}
+                      busyLabel="Removing…"
+                      onConfirm={() => void handleDisconnect(selected.id)}
+                      onClose={() => setConfirmDelete(null)}
+                    />
                   </div>
                 </div>
               ) : null}
 
-              {!disabledSet.has(selected.id) ? (
+              {!readOnly && !disabledSet.has(selected.id) ? (
                 <ProviderKeyHandoffSteps
                   provider={selected.id}
                   label={selected.label}
@@ -540,14 +550,14 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
             </div>
           )}
 
-          {configuredProviders.length > 0 ? (
+          {configuredProviders.length > 0 && routes.length > 0 ? (
             <div className="rounded-md border border-edge bg-panel2/40 p-2.5">
               <p className="mb-1.5 flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
                 <Sparkles className="size-3.5 text-ink2" aria-hidden />
                 Which key each tool uses
               </p>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-2">
-                {FEATURE_ROUTES.map((feat) => {
+                {routes.map((feat) => {
                   // A route to a provider whose key was removed falls back to the active key.
                   const routed = status?.ai?.routes?.[feat.key]?.provider ?? '';
                   const current = configuredProviders.some((p) => p.id === routed) ? routed : '';

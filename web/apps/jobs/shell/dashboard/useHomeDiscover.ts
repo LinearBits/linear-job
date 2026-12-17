@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
+import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
-import type { JobStats } from '@jobs/lib/types/jobTypes';
-import type { DirectoryCompany } from '@jobs/shell/companies/companyDirectoryApi';
-import { loadCompanyRadar, loadRadarWatchlist } from '@jobs/lib/radar/radarIndex';
 
 /**
  * One tile per role: kept as a pure helper for callers & tests.
@@ -24,86 +23,24 @@ export function distinctRoles(jobs: readonly JobSummary[], limit: number): JobSu
   return out;
 }
 
-const TOP_COMPANIES = 8;
-const NO_MATCHES: Readonly<Record<string, number>> = {};
-const NO_SAVED: ReadonlySet<string> = new Set();
-
-type DiscoverSlot<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error' };
-
-export interface HomeDiscoverData {
-  stats: JobStats | null;
-  newest: DiscoverSlot<JobSummary[]>;
-  companies: DiscoverSlot<{ items: DirectoryCompany[]; total: number }>;
-  matches: Readonly<Record<string, number>>;
-  savedJobIds: ReadonlySet<string>;
-  saveRole: ((job: JobSummary) => Promise<string | null>) | null;
-  retry: () => void;
-}
-
-/**
- * Zero-Crawl Home discovery hook: reads the static 2,325-employer Company Radar
- * bundle client-side (zero central catalog requests or 404s).
- */
-export function useHomeDiscover(_opts: {
-  resumeId?: string | null;
-  onSaved?: () => void;
-} = {}): HomeDiscoverData {
+export function useHomeDiscover() {
+  const { dataset, error, retry } = useCompanyRadar();
   const { prefs } = useJobsUiPrefs();
+  const pinned = useRadarWatchlist().pins.join('\n');
   const hiddenKey = prefs.hiddenCompanies.join('\n');
-  const [attempt, setAttempt] = useState(0);
-  const [stats, setStats] = useState<JobStats | null>(null);
-  const [companies, setCompanies] = useState<HomeDiscoverData['companies']>({
-    status: 'loading',
-  });
-
-  useEffect(() => {
-    let live = true;
-    const hidden = new Set(hiddenKey ? hiddenKey.split('\n') : []);
-    const watched = new Set(loadRadarWatchlist());
-    void loadCompanyRadar()
-      .then((dataset) => {
-        if (!live) return;
-        const prioritized = [
-          ...dataset.companies.filter((c) => watched.has(c.s)),
-          ...dataset.companies.filter((c) => !watched.has(c.s)),
-        ]
-          .filter((c) => !hidden.has(c.n.trim().toLowerCase()))
-          .slice(0, TOP_COMPANIES)
-          .map<DirectoryCompany>((c) => ({
-            id: c.s,
-            name: c.n,
-            slug: c.s,
-            logoUrl: '',
-            openRoles: 0,
-            newRoles7d: 0,
-            topRoles: [],
-            remoteShare: 0,
-            hasProfile: false,
-          }));
-        setStats({
-          newToday: 0,
-          updatedToday: 0,
-          activeTotal: dataset.count,
-          highGhost: 0,
-        });
-        setCompanies({ status: 'ready', data: { items: prioritized, total: dataset.count } });
-      })
-      .catch(() => {
-        if (live) setCompanies({ status: 'error' });
-      });
-    return () => {
-      live = false;
+  const groups = useMemo(() => {
+    const hidden = new Set(hiddenKey.split('\n').map((name) => name.trim().toLowerCase()));
+    const companies = dataset?.companies.filter((c) => !hidden.has(c.n.trim().toLowerCase())) ?? [];
+    const pins = new Set(pinned.split('\n'));
+    const watching = companies.filter((c) => pins.has(c.s));
+    const others = companies.filter((c) => !pins.has(c.s));
+    return {
+      watching,
+      companies,
+      featured: [...watching, ...others].slice(0, 8),
     };
-  }, [attempt, hiddenKey]);
-
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return {
-    stats,
-    newest: { status: 'ready', data: [] },
-    companies,
-    matches: NO_MATCHES,
-    savedJobIds: NO_SAVED,
-    saveRole: null,
-    retry,
-  };
+  }, [dataset, pinned, hiddenKey]);
+  return { ...groups, total: dataset?.count, error, retry };
 }
+
+export type HomeDiscoverData = ReturnType<typeof useHomeDiscover>;

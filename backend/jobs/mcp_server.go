@@ -141,6 +141,7 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 		Description: "Pause or resume the daily matching pass after confirmation.",
 		InputSchema: mcp.Input(mcp.Fields{"running": mcp.Bool("True resumes matching. False pauses it.")}, "running"),
 	}, mcpSetAutopilot, ai)
+	h.mcpExtendedTools(ctx, p, add)
 	if h.mcpProvider != nil {
 		tools = append(tools, h.mcpProvider(ctx, p)...)
 	}

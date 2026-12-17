@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // SprintTask is one prioritized action in the candidate's Daily Battle Plan.
@@ -29,7 +29,7 @@ type SprintTask struct {
 // FastHirePlaybook is an actionable strategy card wired to real filters/tools.
 type FastHirePlaybook struct {
 	ID          string   `json:"id"`
-	Tag         string   `json:"tag"` // "Fastest" | "Contract" | "Part-time" | "Bypass ATS" | "High Yield"
+	Tag         string   `json:"tag"` // "Discovery" | "Contract" | "Part-time" | "Networking" | "Outreach"
 	Title       string   `json:"title"`
 	WhyItWorks  string   `json:"whyItWorks"`
 	Steps       []string `json:"steps"`
@@ -247,7 +247,7 @@ func buildDailyBattlePlan(
 			Priority:    1,
 			Category:    "outreach",
 			Title:       fmt.Sprintf("Message hiring managers on %d uncontacted role%s", stats.NeedsContactCount, pluralS(stats.NeedsContactCount)),
-			Detail:      "Applications paired with a direct hiring-manager or recruiter DM convert 3-4x faster than portal-only applies.",
+			Detail:      "Reach out when you have a relevant contact. Mention the role and one example of your work.",
 			Count:       stats.NeedsContactCount,
 			ActionLabel: "Open Tracker",
 			ActionPath:  "/jobs/pipeline?status=applied",
@@ -257,11 +257,11 @@ func buildDailyBattlePlan(
 		ID:          "fresh-24h-apply",
 		Priority:    2,
 		Category:    "apply",
-		Title:       fmt.Sprintf("Apply to %d fresh (<24h) role%s today", dailyTarget, pluralS(dailyTarget)),
-		Detail:      fmt.Sprintf("%d of %d applied this week (%d left to hit weekly target). First-day applicants get reviewed before pools fill.", stats.AppliedThisWeek, weeklyGoal, remaining),
+		Title:       fmt.Sprintf("Review %d new role%s today", dailyTarget, pluralS(dailyTarget)),
+		Detail:      fmt.Sprintf("%d of %d applications sent this week (%d to go). Check employer sites for openings that fit your goals.", stats.AppliedThisWeek, weeklyGoal, remaining),
 		Count:       max(0, dailyTarget-stats.AppliedToday),
-		ActionLabel: "Browse <24h Roles",
-		ActionPath:  "/jobs/search?postedWithinDays=1&sort=fresh",
+		ActionLabel: "Open Company Radar",
+		ActionPath:  "/jobs/companies",
 		Completed:   stats.AppliedToday >= dailyTarget,
 	})
 	if stats.StaleSavedCount > 0 {
@@ -270,7 +270,7 @@ func buildDailyBattlePlan(
 			Priority:    2,
 			Category:    "triage",
 			Title:       fmt.Sprintf("Apply or archive %d saved role%s older than 3 days", stats.StaleSavedCount, pluralS(stats.StaleSavedCount)),
-			Detail:      "Saved jobs lose early-applicant momentum fast. Queue them for apply or clear them out.",
+			Detail:      "Check that each role is still open and decide whether to apply.",
 			Count:       stats.StaleSavedCount,
 			ActionLabel: "Review Saved",
 			ActionPath:  "/jobs/pipeline?status=saved",
@@ -285,50 +285,50 @@ func buildDailyBattlePlan(
 	playbooks := []FastHirePlaybook{
 		{
 			ID:         "early-24h-sprint",
-			Tag:        "Fastest",
-			Title:      "First-24-Hour Early Applicant Sprint",
-			WhyItWorks: "Recruiters review the first 25-40 qualified applicants first. Filtering to roles posted in the last 24 hours dramatically cuts ATS competition.",
+			Tag:        "Discovery",
+			Title:      "Check new openings at target employers",
+			WhyItWorks: "A short watchlist makes it easier to spot changes on the employer’s own careers page.",
 			Steps: []string{
-				"Filter Find Jobs to Past 24 hours + your active tracks.",
-				"Apply to the top 3-5 roles immediately using your best-matched résumé variant.",
+				"Open Company Radar and pin the companies you want to follow.",
+				"Check their careers pages and save relevant roles with the posting link.",
 				"Set a 3-day follow-up reminder on every P1 role right as you apply.",
 			},
-			ActionLabel: "Open <24h Fresh Roles",
-			ActionPath:  "/jobs/search?postedWithinDays=1&sort=fresh",
+			ActionLabel: "Open Company Radar",
+			ActionPath:  "/jobs/companies",
 			JobTypes:    []string{"full_time", "contract", "part_time"},
 		},
 		{
 			ID:         "contract-fast-lane",
 			Tag:        "Contract",
-			Title:      "Contract, W2 & C2C Fast-Lane",
-			WhyItWorks: "Contract and contract-to-hire roles often close in 5-14 days with 1-2 interviews instead of 5-round full-time loops.",
+			Title:      "Compare contract terms",
+			WhyItWorks: "Rates can be difficult to compare until you know the hours, duration and employment terms.",
 			Steps: []string{
-				"Target Contract + Temporary roles and set your target hourly rate ($/hr).",
+				"Look for contract roles on employer sites. Save the rate and contract duration with each posting.",
 				"Lead outreach with exact stack match, time-zone overlap, and immediate start date.",
-				"Clip staffing recruiters into Network CRM as 'Staffing agency' to get repeat reqs.",
+				"Keep recruiter contact details with the role for follow-up.",
 			},
-			ActionLabel: "Search Contract & Gig",
-			ActionPath:  "/jobs/search?employmentType=contract,temporary&sort=fresh",
+			ActionLabel: "Save a contract role",
+			ActionPath:  "/jobs/search",
 			JobTypes:    []string{"contract", "temporary"},
 		},
 		{
 			ID:         "part-time-fractional",
 			Tag:        "Part-time",
-			Title:      "Part-Time, Fractional & Consulting Runway",
+			Title:      "Find a part-time project",
 			WhyItWorks: "Part-time and fractional roles build immediate income and recent production proof while your full-time loops progress.",
 			Steps: []string{
-				"Filter for Part-time and Fractional / Freelance roles.",
+				"Look for part-time or freelance jobs on an employer’s careers page.",
 				"Pitch a concrete 15-25 hr/wk deliverable scope (shipping a feature, fixing reliability, or clearing backlog).",
 				"Propose a 2-week paid trial milestone to remove hiring risk.",
 			},
-			ActionLabel: "Search Part-Time & Freelance",
-			ActionPath:  "/jobs/search?employmentType=part_time,contract&sort=fresh",
+			ActionLabel: "Browse companies",
+			ActionPath:  "/jobs/companies",
 			JobTypes:    []string{"part_time", "contract"},
 		},
 		{
 			ID:         "linkedin-hiring-posts",
-			Tag:        "Bypass ATS",
-			Title:      "LinkedIn Hiring-Post Sniping + Companion Clip",
+			Tag:        "Networking",
+			Title:      "Find hiring posts on LinkedIn",
 			WhyItWorks: "Hiring managers and founders frequently post openings in their LinkedIn feed days before—or instead of—an ATS portal.",
 			Steps: []string{
 				"Open the pre-built 24h LinkedIn hiring-post search for your top skills.",
@@ -341,23 +341,23 @@ func buildDailyBattlePlan(
 		},
 		{
 			ID:         "direct-email-blitz",
-			Tag:        "High Yield",
-			Title:      "Direct Email & Founder Inbox Blitz",
-			WhyItWorks: "Roles with direct apply emails skip automated ATS filters and land straight in a human inbox.",
+			Tag:        "Outreach",
+			Title:      "Apply by email when invited",
+			WhyItWorks: "Some employers request a résumé by email and specify a subject line or attachment format.",
 			Steps: []string{
-				"Filter Find Jobs by Application Channel -> Apply by email.",
+				"Verify the email and instructions on the official posting and save them with the role.",
 				"Send a concise email from your LinearBits Apply Inbox with your tailored résumé attached.",
 				"Follow up in 4 business days inside the synced Follow-Up Queue.",
 			},
-			ActionLabel: "Find Email-Apply Roles",
-			ActionPath:  "/jobs/search?applicationChannel=email&sort=fresh",
+			ActionLabel: "Save posting details",
+			ActionPath:  "/jobs/search",
 			JobTypes:    []string{"full_time", "contract", "part_time"},
 		},
 		{
 			ID:         "warm-referral-multiplier",
 			Tag:        "High Yield",
-			Title:      "Warm Referral & Alumni Multiplier",
-			WhyItWorks: "Referred candidates are interviewed at 4-5x the rate of cold portal applicants.",
+			Title:      "Ask a colleague for an introduction",
+			WhyItWorks: "A colleague who knows your work can explain how it relates to a particular opening.",
 			Steps: []string{
 				"Open Network CRM to see companies you applied to with 0 contacts yet.",
 				"Use each role's 'Land This Fast' Playbook to find alumni or team engineers.",

@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, Check, Copy, Video } from 'lucide-react';
+import { ArrowUpRight, CalendarClock, Check, Copy, Video } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
 import { createInterviewSession, deleteInterviewSession } from '@/platform/api/interviewApi';
-import { listEventTypes, type CalendlyEventType } from '@/platform/api/calendlyApi';
 import { publicBookingUrl } from '@/surfaces/career/calendly/calendlyUi';
 import { useFeatureGate } from '@/shell/config/FeatureGate';
 import { buildInterviewInviteUrl } from '@/store/navigation/shareState';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { useBookingLinks } from '@jobs/shell/pipeline/interviews/useBookingLinks';
+import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
 import { localTimezone } from '@jobs/lib/format';
 import {
   createEmployerInterview,
@@ -50,6 +51,7 @@ export function InterviewRoomScheduler({
 }) {
   const gate = useFeatureGate();
   const roomAvailable = gate(['interview']);
+  const schedulingAvailable = useSchedulingAvailable();
   const timezone = useMemo(() => localTimezone(), []);
   const [start, setStart] = useState(() => defaultInterviewTimes().start);
   const [end, setEnd] = useState(() => defaultInterviewTimes().end);
@@ -290,7 +292,13 @@ export function InterviewRoomScheduler({
           {where === 'room' ? 'Create room and notify' : 'Schedule and notify'}
         </Button>
       </div>
-      <BookingLinkOffer organizationName={organization.name} jobTitle={applicant.jobTitle} />
+      {roomAvailable && schedulingAvailable && gate(['jobs_interviews']) ? (
+        <BookingLinkOffer
+          organizationName={organization.name}
+          jobTitle={applicant.jobTitle}
+          jobId={applicant.jobId}
+        />
+      ) : null}
     </div>
   );
 }
@@ -299,54 +307,80 @@ export function InterviewRoomScheduler({
 function BookingLinkOffer({
   organizationName,
   jobTitle,
+  jobId,
 }: {
   organizationName: string;
   jobTitle: string;
+  jobId: string;
 }) {
-  const gate = useFeatureGate();
-  const schedulingOpen = gate(['interview']);
-  const [links, setLinks] = useState<CalendlyEventType[] | null>(null);
+  const { state, retry } = useBookingLinks();
   const { copiedKey: copiedId, copy } = useKeyedCopyFeedback<string>();
   const [copyFailed, setCopyFailed] = useState(false);
+  const [copying, setCopying] = useState(false);
 
-  useEffect(() => {
-    if (!schedulingOpen) return;
-    let alive = true;
-    void listEventTypes().then((types) => {
-      if (!alive) return;
-      setLinks(
-        (types ?? []).filter(
-          (type) => type.status === 'active' && type.linkEnabled && type.kind === 'interview',
-        ),
-      );
-    });
-    return () => {
-      alive = false;
-    };
-  }, [schedulingOpen]);
-
-  if (!schedulingOpen || links === null) return null;
+  if (state.status === 'loading') {
+    return (
+      <p role="status" className="text-xs text-ink3">
+        Loading booking links…
+      </p>
+    );
+  }
+  if (state.status === 'error') {
+    return (
+      <InlineAlert
+        action={
+          <Button variant="quiet" size="xs" onClick={retry}>
+            Retry
+          </Button>
+        }
+      >
+        Couldn’t load your booking links.
+      </InlineAlert>
+    );
+  }
+  const links = state.links.filter(
+    (type) =>
+      type.kind === 'interview' &&
+      !type.applicationId &&
+      (!type.jobCompany || type.jobCompany === organizationName) &&
+      (type.jobId ? type.jobId === jobId : !type.jobTitle || type.jobTitle === jobTitle),
+  );
   const preferred =
-    links.find(
-      (type) =>
-        type.jobTitle === jobTitle && (!type.jobCompany || type.jobCompany === organizationName),
-    ) ?? links[0];
+    links.find((type) => type.jobId === jobId) ??
+    links.find((type) => type.jobTitle === jobTitle) ??
+    links[0];
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-theme border border-dashed border-edge p-2.5 text-[length:var(--fs-xs)] text-ink3">
-      <CalendarClock className="size-3.5 shrink-0" aria-hidden />
+    <div className="grid min-w-0 gap-2 border-t border-edge pt-3 text-xs text-ink2 [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="flex items-center gap-1.5 font-medium text-ink">
+          <CalendarClock className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          Let the candidate choose a time
+        </h4>
+        <Button asChild size="xs" variant="quiet">
+          <Link to={JOBS_PATHS.scheduler} target="_blank" rel="noopener noreferrer">
+            Open Scheduler
+            <ArrowUpRight className="size-3.5" aria-hidden />
+          </Link>
+        </Button>
+      </div>
       {preferred ? (
-        <>
-          <span className="min-w-0 flex-1">
-            Or let the candidate pick a time with your booking link “{preferred.title}”.
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="min-w-0 flex-1 basis-40">
+            Share your booking link “{preferred.title}” with the candidate.
           </span>
           <Button
             size="xs"
-            onClick={() => {
+            loading={copying}
+            onClick={async () => {
               setCopyFailed(false);
-              void copy(preferred.id, publicBookingUrl(preferred.publicToken)).then((ok) =>
-                setCopyFailed(!ok),
-              );
+              setCopying(true);
+              const copied = await copy(
+                preferred.id,
+                publicBookingUrl(preferred.publicToken),
+              ).catch(() => false);
+              setCopyFailed(!copied);
+              setCopying(false);
             }}
           >
             {copiedId === preferred.id ? (
@@ -361,15 +395,16 @@ function BookingLinkOffer({
               Could not copy the booking link. Open it in the Scheduler to share it.
             </span>
           ) : null}
-        </>
+        </div>
       ) : (
-        <span className="min-w-0 flex-1">
-          Want candidates to pick a time?{' '}
-          <Link to={JOBS_PATHS.scheduler} className="font-medium text-accent hover:underline">
-            Create an interview booking link in the Scheduler
-          </Link>
-          .
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 basis-40">
+            Create or enable an interview booking link for this role in Scheduler.
+          </p>
+          <Button size="xs" onClick={retry}>
+            Refresh links
+          </Button>
+        </div>
       )}
     </div>
   );

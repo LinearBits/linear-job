@@ -1,17 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { Loader2, Settings2 } from 'lucide-react';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { cn } from '@/lib/utils/cn';
-import {
-  MAX_SIGNATURE_LENGTH,
-  getMailForwarding,
-  getMailSignature,
-  saveMailForwarding,
-  saveMailSignature,
-  type MailForwarding,
-} from './mailActionsApi';
+import { MAX_SIGNATURE_LENGTH, getMailSignature, saveMailSignature } from './mailActionsApi';
 import { MailPopover } from './MailPopover';
 import { UNDO_SECONDS_CHOICES, getUndoSeconds, setUndoSeconds } from './mailOutbox';
-import { mailLabelText } from './mailUi';
+import { MailForwardingFields } from './MailForwardingMenu';
 
 const SECTION =
   'grid gap-1.5 border-t border-[var(--jobs-hairline)] px-1.5 pt-2.5 first:border-t-0 first:pt-1';
@@ -56,10 +50,8 @@ export function MailSettingsMenu({
 
 function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: string) => void }) {
   const ids = useId();
-  const [forwarding, setForwarding] = useState<MailForwarding | null>(null);
-  const [labels, setLabels] = useState<string[]>([]);
-  const [forwardError, setForwardError] = useState<string | null>(null);
-  const [savingForward, setSavingForward] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [signature, setSignature] = useState<string | null>(null);
   const [savedSignature, setSavedSignature] = useState('');
   const [signatureState, setSignatureState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
@@ -69,16 +61,6 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
 
   useEffect(() => {
     const ctrl = new AbortController();
-    getMailForwarding(ctrl.signal)
-      .then((out) => {
-        if (ctrl.signal.aborted) return;
-        setForwarding(out.forwarding);
-        setLabels(out.labels);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setForwardError(err instanceof Error ? err.message : 'Could not load forwarding');
-      });
     getMailSignature(ctrl.signal)
       .then((value) => {
         if (ctrl.signal.aborted) return;
@@ -86,25 +68,10 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
         setSavedSignature(value);
       })
       .catch(() => {
-        if (!ctrl.signal.aborted) setSignature('');
+        if (!ctrl.signal.aborted) setLoadFailed(true);
       });
     return () => ctrl.abort();
-  }, []);
-
-  const saveForward = async (next: MailForwarding) => {
-    const previous = forwarding;
-    setForwarding(next);
-    setSavingForward(true);
-    setForwardError(null);
-    try {
-      setForwarding(await saveMailForwarding(next));
-    } catch (err) {
-      setForwarding(previous);
-      setForwardError(err instanceof Error ? err.message : 'Could not save');
-    } finally {
-      setSavingForward(false);
-    }
-  };
+  }, [attempt]);
 
   const saveSignature = async () => {
     if (signature === null) return;
@@ -127,7 +94,15 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
           Signature
         </h3>
         <p className={HINT}>Added to new mail and replies. You can edit it in each draft.</p>
-        {signature === null ? (
+        {loadFailed ? (
+          <JobsInlineError
+            message="Could not load your signature."
+            onRetry={() => {
+              setLoadFailed(false);
+              setAttempt((current) => current + 1);
+            }}
+          />
+        ) : signature === null ? (
           <p className="flex items-center gap-1.5 text-[11.5px] text-ink3">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…
           </p>
@@ -137,6 +112,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
               Signature
             </label>
             <textarea
+              disabled={signatureState === 'saving'}
               id={`${ids}-sig-input`}
               value={signature}
               maxLength={MAX_SIGNATURE_LENGTH}
@@ -156,7 +132,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
                 {signatureState === 'saved'
                   ? 'Saved'
                   : signatureState === 'error'
-                    ? 'Could not save'
+                    ? 'Could not save. Try again.'
                     : `${signature.length}/${MAX_SIGNATURE_LENGTH}`}
               </span>
               <span className="sr-only" role="status">
@@ -208,66 +184,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
           Forward to your personal inbox
         </h3>
         <p className={HINT}>Choose which mail also reaches the email on your account.</p>
-        {!forwarding ? (
-          forwardError ? (
-            <p role="alert" className="text-[11.5px] text-bad">
-              {forwardError}
-            </p>
-          ) : (
-            <p className="flex items-center gap-1.5 text-[11.5px] text-ink3">
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…
-            </p>
-          )
-        ) : (
-          <fieldset className="grid gap-1" disabled={savingForward}>
-            <legend className="sr-only">Categories to forward</legend>
-            <label className="flex items-center gap-2 text-[12.5px] font-medium text-ink">
-              <input
-                type="checkbox"
-                checked={forwarding.forwardAll}
-                onChange={(e) =>
-                  void saveForward({
-                    forwardAll: e.target.checked,
-                    labels: e.target.checked
-                      ? forwarding.labels
-                      : forwarding.labels.length
-                        ? forwarding.labels
-                        : ['interview', 'offer'],
-                  })
-                }
-              />
-              Forward everything
-            </label>
-            <div className="ml-1 grid grid-cols-2 gap-x-2 gap-y-1 border-l border-[var(--jobs-hairline)] pl-3">
-              {labels.map((label) => (
-                <label
-                  key={label}
-                  className="flex items-center gap-1.5 text-[12px] text-ink2 has-[:disabled]:opacity-50"
-                >
-                  <input
-                    type="checkbox"
-                    disabled={forwarding.forwardAll}
-                    checked={forwarding.forwardAll || forwarding.labels.includes(label)}
-                    onChange={(e) =>
-                      void saveForward({
-                        forwardAll: false,
-                        labels: e.target.checked
-                          ? [...forwarding.labels, label]
-                          : forwarding.labels.filter((l) => l !== label),
-                      })
-                    }
-                  />
-                  <span className="truncate">{mailLabelText(label)}</span>
-                </label>
-              ))}
-            </div>
-            {forwardError ? (
-              <p role="alert" className="text-[11.5px] text-bad">
-                {forwardError}
-              </p>
-            ) : null}
-          </fieldset>
-        )}
+        <MailForwardingFields />
       </section>
     </div>
   );

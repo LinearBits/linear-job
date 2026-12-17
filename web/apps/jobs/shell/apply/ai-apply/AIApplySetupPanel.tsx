@@ -21,7 +21,6 @@ import { copyToClipboard, errorText, siteAccountStatusLabel, timeAgo } from './a
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { AIApplySecretValue } from './AIApplySecretValue';
 import { RejectionPatternsCard } from './RejectionPatternsCard';
-import { BlockedMutesCard } from './AIApplyBlockedMutesCard';
 import { SettingsBlock, SettingsRow, SettingsSection } from './AIApplySettingsUI';
 
 const AIApplyProvidersCard = lazy(() =>
@@ -111,10 +110,9 @@ export function AIApplySetupPanel({
           <SettingsSection
             id="skip-rules"
             title="Skip rules"
-            help="AI Apply and Autopick skip or score down jobs that match these. Declines teach it; you can add your own."
+            help="Review recurring reasons for declining a role. Add or remove patterns as your preferences change."
           >
             <RejectionPatternsCard />
-            <BlockedMutesCard onChanged={onReload} />
           </SettingsSection>
           {reliability}
         </div>

@@ -12,11 +12,6 @@ import (
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
-// TestNewJobsFeaturesDatabaseIntegration exercises the migration-392 schema,
-// sqlc queries, and HTTP handlers end-to-end against a real PostgreSQL DB:
-// global country facets, bookmarks, mutes, company watches, timeline/reminders/
-// nudges, offers, interview prep notes, CSV export, skill gap, company
-// suggestions, and global market trends.
 func TestNewJobsFeaturesDatabaseIntegration(t *testing.T) {
 	db := openJobsIntegrationDatabase(t)
 	t.Cleanup(db.Close)
@@ -89,53 +84,22 @@ values ($1::uuid, $2::uuid, $3::uuid, 'interviewing', 'Staff Distributed Systems
 		return res
 	}
 
-	// 1. Global Country Facets + Trends
-	if res := do(http.MethodGet, "/api/jobs/facets/countries?status=active", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"Canada"`) {
-		t.Fatalf("countries facet failed: %d %s", res.Code, res.Body.String())
-	}
-	if res := do(http.MethodGet, "/api/jobs/market/trends?days=14", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"risingSkills"`) {
-		t.Fatalf("market trends failed: %d %s", res.Code, res.Body.String())
-	}
-
-	// 2. Bookmarks
-	if res := do(http.MethodPost, "/api/jobs/bookmarks", `{"jobId":"`+jobID+`","collection":"Dream","priority":3,"note":"Great stack"}`); res.Code != http.StatusOK {
-		t.Fatalf("bookmark create failed: %d %s", res.Code, res.Body.String())
-	}
-	if res := do(http.MethodGet, "/api/jobs/bookmarks?collection=Dream", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"Great stack"`) {
-		t.Fatalf("bookmark list failed: %d %s", res.Code, res.Body.String())
-	}
-
-	// 3. Mutes & Watchlist
-	if res := do(http.MethodPost, "/api/jobs/mutes", `{"kind":"keyword","targetValue":"blockchain","reason":"not aligned"}`); res.Code != http.StatusOK {
-		t.Fatalf("mute create failed: %d %s", res.Code, res.Body.String())
-	}
-	if res := do(http.MethodGet, "/api/jobs/mutes", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"blockchain"`) {
-		t.Fatalf("mute list failed: %d %s", res.Code, res.Body.String())
-	}
-	if res := do(http.MethodPost, "/api/jobs/company-watches", `{"companyId":"`+companyID+`","roleCategories":["backend"],"remoteOnly":true}`); res.Code != http.StatusOK {
-		t.Fatalf("watch create failed: %d %s", res.Code, res.Body.String())
-	}
-	if res := do(http.MethodGet, "/api/jobs/company-watches", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"Linear TestCo"`) {
-		t.Fatalf("watch list failed: %d %s", res.Code, res.Body.String())
-	}
-
-	// 4. Job Intelligence endpoints
 	for _, path := range []string{
-		"/api/jobs/jobs/" + jobID + "/sources",
-		"/api/jobs/jobs/" + jobID + "/signals",
-		"/api/jobs/jobs/" + jobID + "/sponsorship",
-		"/api/jobs/jobs/" + jobID + "/similar",
-		"/api/jobs/comp/benchmark?roleCategory=backend&currency=USD&offered=235000",
+		"/api/jobs/facets/countries?status=active", "/api/jobs/market/trends?days=14",
+		"/api/jobs/bookmarks", "/api/jobs/mutes", "/api/jobs/company-watches",
+		"/api/jobs/jobs/" + jobID + "/sources", "/api/jobs/jobs/" + jobID + "/signals",
+		"/api/jobs/jobs/" + jobID + "/sponsorship", "/api/jobs/jobs/" + jobID + "/similar",
+		"/api/jobs/comp/benchmark?roleCategory=backend",
 	} {
-		if res := do(http.MethodGet, path, ""); res.Code != http.StatusOK {
-			t.Fatalf("%s failed: %d %s", path, res.Code, res.Body.String())
+		if res := do(http.MethodGet, path, ""); res.Code != http.StatusNotFound {
+			t.Fatalf("retired catalog route %s returned %d", path, res.Code)
 		}
 	}
-	if res := do(http.MethodPost, "/api/jobs/jobs/"+jobID+"/skill-gap", `{}`); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"readinessPct"`) {
-		t.Fatalf("skill-gap failed: %d %s", res.Code, res.Body.String())
+	for _, path := range []string{"/api/jobs/bookmarks", "/api/jobs/mutes", "/api/jobs/company-watches", "/api/jobs/jobs/" + jobID + "/skill-gap", "/api/jobs/companies/suggest"} {
+		if res := do(http.MethodPost, path, "{}"); res.Code != http.StatusNotFound {
+			t.Fatalf("retired catalog write %s returned %d", path, res.Code)
+		}
 	}
-
-	// 5. Pipeline Timeline, Reminders, Nudges, Offers, Prep, Funnel & CSV Export
 	if res := do(http.MethodPost, "/api/jobs/applications/"+appID+"/timeline", `{"kind":"note","note":"Intro chat done"}`); res.Code != http.StatusCreated {
 		t.Fatalf("timeline post failed: %d %s", res.Code, res.Body.String())
 	}
@@ -168,10 +132,5 @@ values ($1::uuid, $2::uuid, $3::uuid, 'interviewing', 'Staff Distributed Systems
 	}
 	if res := do(http.MethodGet, "/api/jobs/applications/export?format=csv", ""); res.Code != http.StatusOK || !strings.Contains(res.Body.String(), "Linear TestCo") {
 		t.Fatalf("csv export failed: %d %s", res.Code, res.Body.String())
-	}
-
-	// 6. Company suggestions
-	if res := do(http.MethodPost, "/api/jobs/companies/suggest", `{"companyName":"Anthropic","careersUrl":"https://boards.greenhouse.io/anthropic","verifyLive":false}`); res.Code != http.StatusCreated || !strings.Contains(res.Body.String(), `"greenhouse"`) {
-		t.Fatalf("company suggest failed: %d %s", res.Code, res.Body.String())
 	}
 }

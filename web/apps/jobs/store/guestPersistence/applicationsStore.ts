@@ -163,7 +163,8 @@ export function createGuestApplicationByJobId(
  * to Applied.
  */
 export function createGuestApplicationFromUrl(input: {
-  url: string;
+  url?: string;
+  notes?: string;
   title: string;
   company: string;
   location?: string;
@@ -172,7 +173,8 @@ export function createGuestApplicationFromUrl(input: {
   appliedAt?: string;
 }): LocalApplication {
   const status = input.status ?? 'saved';
-  const existing = listGuestApplications().find((a) => a.sourceUrl === input.url);
+  const url = input.url?.trim();
+  const existing = url && listGuestApplications().find((a) => a.sourceUrl === url);
   if (existing) {
     return existing.status === 'saved' && status === 'applied'
       ? promoteGuestApplication(existing, status, input.appliedAt)
@@ -183,12 +185,12 @@ export function createGuestApplicationFromUrl(input: {
     id: createLocalId(),
     jobId: createLocalId(),
     status,
-    notes: '',
+    notes: input.notes?.trim() ?? '',
     resumeId: null,
     resumeVariantId: null,
     jobTitle: input.title.trim(),
     jobCompany: input.company.trim(),
-    sourceUrl: input.url,
+    ...(url ? { sourceUrl: url } : { manualEntry: true as const }),
     ...(input.location?.trim() ? { capturedLocation: input.location.trim() } : {}),
     appliedAt: status === 'applied' ? appliedTime(input.appliedAt, ts) : null,
     createdAt: ts,

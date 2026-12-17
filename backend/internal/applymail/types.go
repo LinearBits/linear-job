@@ -77,6 +77,10 @@ type EmailMessage struct {
 	// SenderVerified: the receiving server authenticated the inbound sender
 	// (see SenderVerified); false for outbound rows.
 	SenderVerified bool `json:"senderVerified"`
+	// DeliveryStatus and DeliveryError carry outbound webhook delivery telemetry
+	// (e.g. "bounced", "complained", "delayed") recorded on raw_payload.
+	DeliveryStatus string `json:"deliveryStatus,omitempty"`
+	DeliveryError  string `json:"deliveryError,omitempty"`
 }
 
 // EmailForward is one leased personal-email delivery. The message body is read

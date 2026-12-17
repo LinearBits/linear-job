@@ -6,7 +6,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // mcpPage returns an offset the caller can use. The board and tracker both
@@ -32,37 +32,17 @@ func jobBrief(j JobSummary) map[string]any {
 	if j.PostedAt != nil {
 		out["postedAt"] = j.PostedAt.Format(time.RFC3339)
 	}
+	if !j.LastSeenAt.IsZero() {
+		out["lastSeenAt"] = j.LastSeenAt.Format(time.RFC3339)
+	}
 	return out
 }
 
-func mcpSearchJobs(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
+func mcpSearchJobs(_ context.Context, _ *Handler, _ *jobcontract.Profile, args map[string]any) (any, error) {
 	offset, limit := argInt(args, "offset", 0, 0, maxListOffset), argInt(args, "limit", 10, 1, 20)
-	f := JobFilter{
-		Q:                argString(args, "query"),
-		Location:         argString(args, "location"),
-		Country:          normalizeGlobalCountry(argString(args, "country")),
-		Company:          argString(args, "company"),
-		PostedWithinDays: int32(argInt(args, "postedWithinDays", 0, 1, 30)),
-		Status:           "active",
-		Sort:             firstNonBlank(argString(args, "sort"), "fresh"),
-		MutedBy:          p.ID,
-		Limit:            int32(limit),
-		Offset:           int32(offset),
-		CountOnly:        true,
-	}
-	f.ApplyableOnly, _ = args["canApplyOnly"].(bool)
-	if remote, _ := args["remote"].(bool); remote {
-		f.Remote = "true"
-	}
-	page, err := h.repo.ListJobs(ctx, f)
-	if err != nil {
-		return nil, err
-	}
-	jobs := make([]map[string]any, 0, len(page.Jobs))
-	for _, j := range page.Jobs {
-		jobs = append(jobs, jobBrief(j))
-	}
-	return mcpPage("jobs", jobs, page.Total, offset, limit), nil
+	out := mcpPage("jobs", []map[string]any{}, 0, offset, limit)
+	out["note"] = "The central crawled job board has been retired. Use Company Radar / Job Companion or list_applications to inspect your tracked roles."
+	return out, nil
 }
 
 func mcpGetJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
@@ -87,7 +67,7 @@ func mcpGetJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args map
 		return nil, mcpUserError{"No such job."}
 	}
 	out := jobBrief(job.JobSummary)
-	out["excerpt"] = ingest.Excerpt(job.Description)
+	out["excerpt"] = jobparse.Excerpt(job.Description)
 	out["skills"] = clampSlice(job.Skills, 20, 80)
 	out["riskFlags"] = clampSlice(job.RiskFlags, 10, 80)
 	if url := safeApplyURL(job.LinkOutURL); url != "" {
@@ -95,11 +75,6 @@ func mcpGetJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args map
 	}
 	if job.Sponsorship != nil {
 		out["sponsorship"] = *job.Sponsorship
-	}
-	if h.mcpEnabled(ctx, jobcontract.FlagJobsMarket) {
-		if benchmark := h.jobSalaryBenchmark(ctx, job); benchmark != nil {
-			out["salaryBenchmark"] = benchmark
-		}
 	}
 	return out, nil
 }

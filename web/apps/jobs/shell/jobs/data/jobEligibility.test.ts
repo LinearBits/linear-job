@@ -50,6 +50,20 @@ describe('job application eligibility', () => {
       ).canApply,
     ).toBe(false);
   });
+  it('rechecks a cached evergreen decision against both deadlines', () => {
+    const job = {
+      status: 'active',
+      firstSeenAt: date(45),
+      lastSeenAt: date(2),
+      applicationEligibility: { category: 'evergreen', canApply: true, reason: 'Confirmed' },
+    } as const;
+    expect(jobEligibility(job, now)).toMatchObject({ category: 'evergreen', canApply: true });
+    expect(jobEligibility(job, now + 1)).toMatchObject({ category: 'old', canApply: false });
+    expect(jobEligibility({ ...job, postedAt: date(90) }, now)).toMatchObject({
+      category: 'very_old',
+      canApply: false,
+    });
+  });
   it('blocks closed listings even when newly posted', () => {
     expect(
       jobEligibility({ status: 'gone', postedAt: date(0), firstSeenAt: date(0) }, now),
@@ -59,5 +73,40 @@ describe('job application eligibility', () => {
     expect(
       jobEligibility({ status: 'unverified', postedAt: date(0), firstSeenAt: date(0) }, now),
     ).toMatchObject({ category: 'unverified', canApply: false, label: 'Unverified' });
+  });
+  it('keeps 30–89 day active evergreen postings applyable when confirmed within 48h', () => {
+    expect(
+      jobEligibility(
+        {
+          status: 'active',
+          postedAt: date(45),
+          firstSeenAt: date(45),
+          lastSeenAt: date(0.5),
+        },
+        now,
+      ),
+    ).toMatchObject({ category: 'evergreen', canApply: true, label: 'Evergreen · confirmed active' });
+    expect(
+      jobEligibility(
+        {
+          status: 'active',
+          postedAt: date(45),
+          firstSeenAt: date(45),
+          lastSeenAt: date(3),
+        },
+        now,
+      ).canApply,
+    ).toBe(false);
+    expect(
+      jobEligibility(
+        {
+          status: 'active',
+          postedAt: date(95),
+          firstSeenAt: date(95),
+          lastSeenAt: date(0.5),
+        },
+        now,
+      ).canApply,
+    ).toBe(false);
   });
 });

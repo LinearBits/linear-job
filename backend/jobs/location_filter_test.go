@@ -77,6 +77,15 @@ func TestLocationFilterPattern(t *testing.T) {
 		{in: "Northern Ireland", matches: []string{"Belfast, Northern Ireland"}, rejects: []string{"Reston, Northern Virginia"}},
 		{in: "Cape Town, Western Cape, South Africa", matches: []string{"Cape Town, South Africa", "Cape Town"}, rejects: []string{"Cape Town ‖ United States"}},
 		{in: "nyc metro", matches: []string{"Jersey City, NJ", "Hoboken", "New York, NY"}, rejects: []string{"Newark, DE"}},
+		{in: "São Paulo", matches: []string{"Sao Paulo, Brazil", "São Paulo, SP"}, rejects: []string{"Rio de Janeiro"}},
+		{in: "Wroclaw", matches: []string{"Wrocław, Poland", "Wroclaw"}, rejects: []string{"Krakow"}},
+		{in: "Bucuresti", matches: []string{"Bucharest, Romania", "București"}, rejects: []string{"Cluj-Napoca"}},
+		{in: "Taipei", matches: []string{"Taipei City, Taiwan", "New Taipei", "Taipei"}, rejects: []string{"Kaohsiung"}},
+		{in: "Kuala Lumpur", matches: []string{"KL, Malaysia", "Kuala Lumpur"}, rejects: []string{"Penang"}},
+		{in: "Seoul", matches: []string{"Seoul Special City, South Korea", "Seoul"}, rejects: []string{"Busan"}},
+		{in: "Hong Kong", matches: []string{"Hong Kong SAR", "Hong Kong"}, rejects: []string{"Macau"}},
+		{in: "Tokyo", matches: []string{"Tokyo-to, Japan", "Tokyo"}, rejects: []string{"Osaka"}},
+		{in: "Brno", matches: []string{"Brno, Czechia", "Brünn"}, rejects: []string{"Prague"}},
 	}
 	for _, tc := range cases {
 		got := locationFilterPattern(tc.in)
@@ -101,14 +110,6 @@ func TestLocationFilterPattern(t *testing.T) {
 			if re.MatchString(s) {
 				t.Errorf("%q (pattern %q) should not match %q", tc.in, got, s)
 			}
-		}
-	}
-}
-
-func TestClampBookmarkPriorityMatchesColumnCheck(t *testing.T) {
-	for in, want := range map[int]int{-2: 0, 0: 0, 2: 2, 3: 3, 4: 3, 9: 3} {
-		if got := clampBookmarkPriority(in); got != want {
-			t.Errorf("clampBookmarkPriority(%d) = %d, want %d", in, got, want)
 		}
 	}
 }

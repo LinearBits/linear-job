@@ -1,5 +1,15 @@
 import { useEffect, useId } from 'react';
-import { Bot, Check, CheckCircle2, Crown, Loader2, LogIn, Sparkles, UserRound } from 'lucide-react';
+import {
+  Bot,
+  Check,
+  CheckCircle2,
+  Crown,
+  Loader2,
+  LogIn,
+  Sparkles,
+  Terminal,
+  UserRound,
+} from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { planDisplayName } from '@/platform';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -16,48 +26,53 @@ import { APPLY_BTN_PRIMARY, APPLY_CHIP } from '../applyUi';
 const FEATURE = 'auto_apply' as const;
 
 const POINTS = [
-  'Queues roles that match your preferences and default résumé',
-  'Fills and submits on employer sites from your apply address',
-  'You approve each match, and every run keeps a receipt',
+  'Single-screen mission cockpit with live ATS stream & batch queue triage',
+  'Fills and submits on Greenhouse, Lever, Workday & Ashby from your apply address',
+  'Review-before-Submit guardrails, proof screenshots, and conversion funnel metrics',
 ] as const;
 
-/** An example queue, labelled as one: what the workspace looks like once it runs. */
+/** An example cockpit queue, clearly labelled as one. */
 const EXAMPLE_RUNS = [
   { title: 'Platform Engineer', company: 'Northwind', site: 'Greenhouse', state: 'done' },
   { title: 'Backend Engineer', company: 'Contoso', site: 'Workday', state: 'running' },
   { title: 'Staff SRE', company: 'Fabrikam', site: 'Lever', state: 'you' },
 ] as const;
 
+const EXAMPLE_LOG = [
+  { time: '+0.4s', tag: 'OPEN', text: 'Detected Workday multi-step form (Contoso)', tone: 'text-ink2' },
+  { time: '+2.1s', tag: 'FILL', text: 'Filled 11 profile fields · attached tailored résumé', tone: 'text-ink2' },
+  { time: '+3.8s', tag: '2FA', text: 'Resolved verification code from apply inbox', tone: 'text-ink' },
+  { time: '+5.2s', tag: 'PROOF', text: 'Receipt + screenshot saved (GH-CONF-8412)', tone: 'text-good' },
+] as const;
+
 function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) {
   if (state === 'done') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-good">
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-good">
         <CheckCircle2 className="size-3" aria-hidden />
-        Submitted
+        SENT
       </span>
     );
   }
   if (state === 'running') {
     return (
-      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink2">
+      <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-ink">
         <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden />
-        Filling form
+        3/5 FILL
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warn">
+    <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-warn">
       <UserRound className="size-3" aria-hidden />
-      Needs you
+      REVIEW
     </span>
   );
 }
 
 /**
- * The AI Apply wall for an account without the plan: one compact card with
- * what it does, one action, and an example queue clearly marked as an example.
- * Mirrors ProductPlanGate's plan states (checking, unconfirmed, guest) without
- * its full-page hero.
+ * The AI Apply wall for an account without the plan: compact power-user card
+ * with what it does, one CTA, and an example cockpit preview clearly marked as an example.
  */
 export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) {
   const headingId = useId();
@@ -105,7 +120,7 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
   return (
     <section
       aria-labelledby={headingId}
-      className="grid gap-4 rounded-xl border border-[var(--jobs-hairline)] bg-panel p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] md:p-5"
+      className="grid gap-4 rounded-xl border border-[var(--jobs-hairline)] bg-panel p-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:p-5"
     >
       <div className="flex min-w-0 flex-col items-start gap-3">
         <span className={cn(APPLY_CHIP, 'text-ink2')}>
@@ -152,25 +167,24 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
           </>
         ) : null}
       </div>
+
       <figure
-        className="m-0 flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--jobs-hairline)] bg-panel2/50 p-3"
-        aria-label="Example AI Apply queue"
+        className="m-0 flex min-w-0 flex-col overflow-hidden rounded-lg border border-[var(--jobs-hairline)] bg-panel2/40"
+        aria-label="Example AI Apply cockpit"
       >
-        <figcaption className="flex items-center justify-between gap-2 text-[11px] text-ink3">
+        <figcaption className="flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[11px] text-ink3">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink2">
             <Bot className="size-3.5" aria-hidden />
-            AI Apply queue
+            AI Apply cockpit
           </span>
-          <span>Example</span>
+          <span className="font-mono text-[10px]">EXAMPLE</span>
         </figcaption>
-        <ul className="flex flex-col divide-y divide-[var(--jobs-hairline)] rounded-md border border-[var(--jobs-hairline)] bg-panel">
+        <ul className="flex flex-col divide-y divide-[var(--jobs-hairline)] bg-panel">
           {EXAMPLE_RUNS.map((run) => (
-            <li key={run.title} className="flex items-center gap-2 px-2.5 py-2">
+            <li key={run.title} className="flex items-center gap-2 px-2.5 py-1.5">
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-xs)] font-medium text-ink">
-                  {run.title}
-                </span>
-                <span className="block truncate text-[11px] text-ink3">
+                <span className="block truncate text-[12px] font-medium text-ink">{run.title}</span>
+                <span className="block truncate text-[10px] text-ink3">
                   {run.company} · {run.site}
                 </span>
               </span>
@@ -178,6 +192,19 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
             </li>
           ))}
         </ul>
+        <div className="border-t border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-2 font-mono text-[10px] leading-4">
+          <div className="mb-1 flex items-center gap-1 text-ink3">
+            <Terminal className="size-3" aria-hidden />
+            <span>LIVE EVENT STREAM</span>
+          </div>
+          {EXAMPLE_LOG.map((line) => (
+            <div key={line.time} className="flex items-baseline gap-1.5 truncate">
+              <span className="shrink-0 tabular-nums text-ink3">{line.time}</span>
+              <span className="shrink-0 font-semibold text-ink2">[{line.tag}]</span>
+              <span className={cn('truncate', line.tone)}>{line.text}</span>
+            </div>
+          ))}
+        </div>
       </figure>
     </section>
   );

@@ -558,6 +558,8 @@ function ApplyControl({ job, onOpen }: { job: JobSummary; onOpen: (id: string) =
       type="button"
       onClick={() => onOpen(job.id)}
       aria-label={`Apply for ${job.title}`}
+      title={eligibility.reason || undefined}
+      data-eligibility={eligibility.category}
       className={APPLY_CLASS}
     >
       Apply
@@ -1076,6 +1078,9 @@ export const JobCard = memo(function JobCard({
               >
                 {freshDot ? <span className="jobs-dot jobs-dot--good" aria-hidden /> : null}
                 {posted}
+                {jobEligibility(job).category === 'evergreen' ? (
+                  <span className="text-ink3">· Verified active</span>
+                ) : null}
               </span>,
             ]}
           />

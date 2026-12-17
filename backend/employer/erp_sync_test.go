@@ -128,3 +128,12 @@ func TestERPSyncWatermarkMovesPastATimestampSharedByAFullBatch(t *testing.T) {
 		t.Fatalf("next pass starts at %v, want after the shared timestamp %v", next, shared)
 	}
 }
+
+func TestRecordSyncFailureSummarizesFirstErrorAndClampsLength(t *testing.T) {
+	var report ERPSyncReport
+	recordSyncFailure(&report, errors.New("  first\n\n  error message  "))
+	recordSyncFailure(&report, errors.New("second error should not overwrite first"))
+	if report.Failed != 2 || report.LastErrorSummary != "first error message" {
+		t.Fatalf("report = %+v", report)
+	}
+}

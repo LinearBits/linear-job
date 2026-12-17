@@ -9,7 +9,7 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -582,7 +582,7 @@ func applicationFromRow(row postgres.GetJobtraceApplicationRow) Application {
 		ATSProvider:         row.AtsProvider,
 		ExternalJobID:       row.ExternalJobID,
 		CapturedLocation:    row.CapturedLocation,
-		CapturedDescription: ingest.NormalizeDescription(row.CapturedDescription),
+		CapturedDescription: jobparse.NormalizeDescription(row.CapturedDescription),
 		JobTitle:            row.JobTitle,
 		JobCompany:          row.JobCompany,
 		CreatedAt:           database.PgTimestamptzTime(row.CreatedAt),

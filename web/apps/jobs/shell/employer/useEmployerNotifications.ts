@@ -58,8 +58,13 @@ export function useEmployerNotifications({
       setPreferencesChanged(false);
       preferencesLoadedRef.current = true;
     } catch (nextError) {
-      if (requestId === preferencesRequestRef.current) {
-        setPreferencesLoadError(compactError(nextError));
+      if (
+        requestId === preferencesRequestRef.current &&
+        editRevision === preferencesEditRevisionRef.current
+      ) {
+        setPreferencesLoadError(
+          compactError(nextError, 'Couldn’t load your notification settings.'),
+        );
       }
     } finally {
       if (requestId === preferencesRequestRef.current) {
@@ -185,7 +190,7 @@ export function useEmployerNotifications({
     try {
       const saved = await putEmployerNotificationPreferences(organizationId, preferences);
       if (editRevision === preferencesEditRevisionRef.current) {
-        setPreferences(saved);
+        setPreferences(saved.length ? saved : preferences);
         preferencesDirtyRef.current = false;
         setPreferencesChanged(false);
         setSuccess('Notification preferences saved.');
@@ -195,7 +200,7 @@ export function useEmployerNotifications({
       }
       syncSettingsDirty();
     } catch (nextError) {
-      setError(compactError(nextError));
+      setError(compactError(nextError, 'Couldn’t save your notification settings. Try again.'));
     } finally {
       setSaving('');
     }

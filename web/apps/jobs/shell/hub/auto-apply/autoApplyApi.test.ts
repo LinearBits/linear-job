@@ -16,6 +16,7 @@ import {
   getFirstPartyMessageThread,
   listFirstPartyMessageThreads,
   listInbox,
+  listInterviewEvents,
   normalizeApplyPreferences,
   pageAnswers,
   pageCoverLetters,
@@ -24,6 +25,22 @@ import {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+it('reports missing interview data as unavailable and accepts an empty schedule', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: async () => ({ interviewEvents: [] }),
+      }),
+  );
+  await expect(listInterviewEvents()).rejects.toThrow('Interview requests are unavailable');
+  await expect(listInterviewEvents()).resolves.toEqual([]);
 });
 
 it('requests a bounded cover-letter page with server search', async () => {

@@ -1,7 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Building2, Check, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { ArrowUpRight, Building2, Check, RefreshCw } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { Skeleton } from '@linearbits/design/components';
+import {
+  DialogFooter,
+  DialogHeader,
+  DialogSection,
+  SectionedDialog,
+} from '@linearbits/design/ui/SectionedDialog';
+import { Chip, Skeleton } from '@linearbits/design/components';
+import { pagePath } from '@/lib/navigation/appRoute';
 import { plural } from '@/lib/utils/plural';
 import type { EmployerOrganization } from '@jobs/platform/api/employerApi';
 import {
@@ -12,7 +19,13 @@ import {
   type EmployerErpLinkState,
   type ErpSyncReport,
 } from '@jobs/platform/api/employerErpLinkApi';
-import { EmployerPanel, InlineAlert, formatEmployerTimestamp, inputClass } from './employerUi';
+import {
+  EmployerPanel,
+  InlineAlert,
+  employerErrorMessage,
+  formatEmployerTimestamp,
+  inputClass,
+} from './employerUi';
 
 /** Statuses that mean "no ERP link here": an older server, or no such route. */
 const QUIET_STATUSES = new Set([403, 404, 405, 501]);
@@ -25,9 +38,8 @@ function choiceKey(tenantId: string, companyId: string): string {
   return `${tenantId}\u0000${companyId}`;
 }
 
-function sentence(message: string): string {
-  const trimmed = message.trim();
-  if (!trimmed) return trimmed;
+function sentence(message: string, fallback: string): string {
+  const trimmed = employerErrorMessage(message, fallback);
   const capital = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
@@ -36,15 +48,19 @@ function linkError(status: number, error: string): string {
   if (status === 503) return ERP_UNAVAILABLE;
   if (status === 409) return 'Turn on Applicant Tracking in that ERP workspace first.';
   if (status === 403) {
-    return sentence(error) || 'You need to administer that ERP company to link it.';
+    return sentence(error, 'You need to administer that ERP company to link it.');
   }
-  return sentence(error) || 'The ERP link did not save.';
+  return sentence(error, 'Couldn’t update the ERP connection. Try again.');
 }
 
 function syncError(status: number, error: string): string {
   if (status === 503) return ERP_UNAVAILABLE;
-  if (status === 409) return 'Link an ERP workspace first.';
-  return sentence(error) || 'The sync did not finish.';
+  if (status === 409 && /in progress/i.test(error))
+    return 'A sync is already in progress. Try again when it finishes.';
+  if (status === 409)
+    return 'The workspace link changed. Refresh this page to check the connection.';
+  if (status === 429) return 'A sync just finished. Wait 15 seconds before trying again.';
+  return sentence(error, 'Couldn’t sync with ERP. Try again.');
 }
 
 function reportText(report: ErpSyncReport): string {
@@ -53,6 +69,11 @@ function reportText(report: ErpSyncReport): string {
     `${report.applications} ${plural(report.applications, 'applicant')}`,
   ];
   if (report.hired > 0) parts.push(`${report.hired} ${plural(report.hired, 'hire')} brought back`);
+  if ((report.skippedClosedHires ?? 0) > 0) {
+    parts.push(
+      `${report.skippedClosedHires} ${plural(report.skippedClosedHires ?? 0, 'closed hire')} kept as closed`,
+    );
+  }
   return `Synced ${parts.join(', ')}.`;
 }
 
@@ -62,6 +83,15 @@ function reportText(report: ErpSyncReport): string {
  * hires made in the ERP come back. Not drawn where the ERP is not served.
  */
 export function EmployerErpLinkCard({ organization }: { organization: EmployerOrganization }) {
+  return (
+    <ErpConnection
+      key={`${organization.id}:${organization.currentUserRole}`}
+      organization={organization}
+    />
+  );
+}
+
+function ErpConnection({ organization }: { organization: EmployerOrganization }) {
   const selectId = useId();
   const hintId = useId();
   const [state, setState] = useState<EmployerErpLinkState | null>(null);
@@ -75,7 +105,8 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
   // Moving or removing a live link asks first; the first link does not.
   const [confirming, setConfirming] = useState<'link' | 'unlink' | null>(null);
   const confirmTitleId = useId();
-  const confirmRef = useRef<HTMLButtonElement>(null);
+  const confirmDescriptionId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   const role = organization.currentUserRole;
   const canSync = role === 'owner' || role === 'admin' || role === 'recruiter';
@@ -85,49 +116,45 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
     const res = await getEmployerErpLink(organization.id);
     if (!res.ok) {
       if (QUIET_STATUSES.has(res.status)) setHidden(true);
-      else setLoadError(sentence(res.error) || 'The ERP link could not load.');
+      else setLoadError(sentence(res.error, 'Couldn’t load the ERP connection.'));
       return;
     }
     setHidden(false);
     setState(res.data);
     const link = res.data.link;
-    const firstEnabled = res.data.companies.find((c) => c.recruitmentEnabled);
-    setChoice(
-      link
-        ? choiceKey(link.tenantId, link.companyId)
-        : firstEnabled
-          ? choiceKey(firstEnabled.tenantId, firstEnabled.companyId)
-          : '',
+    const initial = res.data.companies.find((c) =>
+      link ? c.tenantId === link.tenantId && c.companyId === link.companyId : c.recruitmentEnabled,
     );
+    setChoice(initial ? choiceKey(initial.tenantId, initial.companyId) : '');
   }, [organization.id]);
 
   useEffect(() => {
-    setState(null);
-    setReport(null);
-    setError('');
-    setNotice('');
-    setConfirming(null);
     void load();
   }, [load]);
 
-  useEffect(() => {
-    if (confirming) confirmRef.current?.focus();
-  }, [confirming]);
-
-  const companies = useMemo(() => state?.companies ?? [], [state]);
+  const companies = state?.companies ?? [];
   const selected = companies.find((c) => choiceKey(c.tenantId, c.companyId) === choice) ?? null;
   const link = state?.link ?? null;
   const linkedKey = link ? choiceKey(link.tenantId, link.companyId) : '';
+  const linkedCompany =
+    link && companies.find((c) => c.tenantId === link.tenantId && c.companyId === link.companyId);
+  const trackingOff = linkedCompany?.recruitmentEnabled === false;
+  const workspaceUrl =
+    link && linkedCompany && state?.canManage && state.emailVerified
+      ? `${pagePath('erp')}?${new URLSearchParams({ tenant: link.tenantId, company: link.companyId })}`
+      : null;
 
   if (hidden || (state && !state.available)) return null;
 
   const run = async (action: Exclude<Action, ''>) => {
+    if (busy) return;
     setBusy(action);
     setError('');
     setNotice('');
+    setReport(null);
     try {
       if (action === 'link') {
-        if (!selected) return;
+        if (!selected?.recruitmentEnabled) return;
         const res = await putEmployerErpLink(organization.id, {
           tenantId: selected.tenantId,
           companyId: selected.companyId,
@@ -148,10 +175,7 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
               }
             : current,
         );
-        setReport(null);
-        setNotice(
-          `Linked to ${selected.tenantName} · ${selected.companyName}. Roles and applicants sync there now.`,
-        );
+        setNotice(`Connected to ${selected.companyName}. The first sync will run automatically.`);
       } else if (action === 'unlink') {
         const res = await deleteEmployerErpLink(organization.id);
         if (!res.ok) {
@@ -161,7 +185,6 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
         setState((current) => (current ? { ...current, link: null } : current));
         const firstEnabled = companies.find((c) => c.recruitmentEnabled);
         setChoice(firstEnabled ? choiceKey(firstEnabled.tenantId, firstEnabled.companyId) : '');
-        setReport(null);
         setNotice('Unlinked. Records already in the ERP stay there.');
       } else {
         const res = await syncEmployerErpLink(organization.id);
@@ -171,11 +194,8 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
         }
         setReport(res.data);
         if (res.data.failed === 0) {
-          setState((current) =>
-            current?.link
-              ? { ...current, link: { ...current.link, lastSyncedAt: new Date().toISOString() } }
-              : current,
-          );
+          const refreshed = await getEmployerErpLink(organization.id);
+          if (refreshed.ok) setState(refreshed.data);
         }
       }
     } finally {
@@ -184,13 +204,23 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
   };
 
   const disabledChoices = companies.some((c) => !c.recruitmentEnabled);
+  const showWarning = trackingOff || Boolean(report?.failed);
+  const needsRefresh = link
+    ? !linkedCompany || trackingOff
+    : !companies.some((c) => c.recruitmentEnabled);
 
   return (
     <EmployerPanel
       title="ERP workspace"
-      description="Mirror roles and applicants into a Linear ERP company."
+      action={
+        state && (
+          <Chip tone={showWarning ? 'warn' : link ? 'good' : 'muted'}>
+            {showWarning ? 'Needs attention' : link ? 'Linked' : 'Not linked'}
+          </Chip>
+        )
+      }
     >
-      <div className="grid gap-3 p-3">
+      <div className="grid min-w-0 gap-3 p-3.5 text-xs text-ink2 [overflow-wrap:anywhere]">
         {!state ? (
           loadError ? (
             <InlineAlert
@@ -209,68 +239,88 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
           )
         ) : (
           <>
-            <div className="flex flex-wrap items-start gap-2" data-testid="erp-link-status">
-              <Building2 className="mt-0.5 size-4 shrink-0 text-ink3" aria-hidden />
+            <div className="grid min-w-0 gap-2" data-testid="erp-link-status">
               {link ? (
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium text-ink">
-                    Linked to {link.tenantName || 'an ERP workspace'}
-                    {link.companyName ? ` · ${link.companyName}` : ''}
-                  </p>
-                  <p className="text-xs text-ink3">
-                    {link.lastSyncedAt
-                      ? `Last synced ${formatEmployerTimestamp(link.lastSyncedAt)}`
-                      : 'Not synced yet'}
-                  </p>
+                <div className="flex min-w-0 items-start gap-2">
+                  <Building2 className="mt-0.5 size-4 shrink-0 text-ink3" aria-hidden />
+                  <div className="grid min-w-0 gap-0.5">
+                    <p className="text-[13px] font-medium text-ink">
+                      Linked to {link.tenantName || 'an ERP workspace'}
+                      {link.companyName ? ` · ${link.companyName}` : ''}
+                    </p>
+                    <p className="text-ink3">
+                      {link.lastSyncedAt
+                        ? `Last synced ${formatEmployerTimestamp(link.lastSyncedAt)}`
+                        : 'Not synced yet'}
+                    </p>
+                  </div>
                 </div>
+              ) : null}
+              {trackingOff ? (
+                <InlineAlert tone="warn">
+                  <span id={hintId}>
+                    Turn on Applicant Tracking in your linked ERP workspace to sync applicants.
+                  </span>
+                </InlineAlert>
               ) : (
-                <p className="min-w-0 flex-1 text-xs text-ink3">
-                  Not linked. Link a company to see this team&apos;s roles and applicants in its
-                  Applicant Tracking.
+                <p className="leading-5">
+                  {link
+                    ? 'Jobs sends roles and applicants to Applicant Tracking.'
+                    : 'Link a company to send roles and applicants to Applicant Tracking.'}{' '}
+                  Hires in ERP update candidate stages here.
                 </p>
               )}
-              {link && canSync ? (
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  loading={busy === 'sync'}
-                  disabled={busy !== '' && busy !== 'sync'}
-                  onClick={() => void run('sync')}
-                >
-                  <RefreshCw className="size-3.5" aria-hidden />
-                  Sync now
-                </Button>
+              {link && (workspaceUrl || canSync) ? (
+                <div className="flex flex-wrap gap-2">
+                  {workspaceUrl ? (
+                    <Button asChild variant="ghost" size="xs">
+                      <a href={workspaceUrl} target="_blank" rel="noopener noreferrer">
+                        Open ERP workspace
+                        <ArrowUpRight className="size-3.5" aria-hidden />
+                      </a>
+                    </Button>
+                  ) : null}
+                  {canSync ? (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      loading={busy === 'sync'}
+                      disabled={busy !== '' && busy !== 'sync'}
+                      onClick={() => void run('sync')}
+                    >
+                      <RefreshCw className="size-3.5" aria-hidden />
+                      Sync now
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
-
             {state.canManage ? (
-              !state.emailVerified ? (
-                <p className="text-xs text-ink3">
-                  Verify your email address to link an ERP workspace you administer.
-                </p>
-              ) : companies.length === 0 ? (
-                <p className="text-xs text-ink3">
-                  You don&apos;t administer an ERP company yet. An ERP workspace admin can link one
-                  here.
-                </p>
-              ) : (
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                  <div className="grid gap-1">
-                    <label htmlFor={selectId} className="text-xs font-medium text-ink2">
+              <div className="grid min-w-0 gap-2 border-t border-[var(--jobs-hairline)] pt-3">
+                {!state.emailVerified ? (
+                  <p>Verify your email address to link an ERP workspace you administer.</p>
+                ) : companies.length === 0 ? (
+                  <p>
+                    No companies available. Check that your verified email has admin access in ERP.
+                  </p>
+                ) : (
+                  <>
+                    <label htmlFor={selectId} className="font-medium text-ink">
                       ERP company
                     </label>
                     <select
                       id={selectId}
                       className={inputClass}
-                      value={choice}
+                      value={selected ? choice : ''}
                       disabled={busy !== ''}
                       aria-describedby={disabledChoices ? hintId : undefined}
                       onChange={(event) => {
                         setChoice(event.target.value);
-                        setConfirming(null);
+                        setError('');
+                        setNotice('');
                       }}
                     >
-                      {!choice ? <option value="">Choose a company…</option> : null}
+                      {!selected ? <option value="">Choose a company…</option> : null}
                       {companies.map((c) => (
                         <option
                           key={choiceKey(c.tenantId, c.companyId)}
@@ -283,72 +333,114 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
                         </option>
                       ))}
                     </select>
-                    {disabledChoices ? (
-                      <p id={hintId} className="text-[length:var(--fs-xs)] text-ink3">
-                        Turn on Applicant Tracking in that workspace to link a greyed-out company.
+                    {disabledChoices && !trackingOff ? (
+                      <p id={hintId} className="text-ink3">
+                        Turn on Applicant Tracking in that workspace to select a disabled company.
                       </p>
                     ) : null}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      variant="primary"
-                      loading={busy === 'link'}
-                      disabled={
-                        !selected ||
-                        !selected.recruitmentEnabled ||
-                        choice === linkedKey ||
-                        (busy !== '' && busy !== 'link')
-                      }
-                      onClick={() => (link ? setConfirming('link') : void run('link'))}
-                    >
-                      {link ? 'Change' : 'Link'}
-                    </Button>
+                  </>
+                )}
+                {link || state.emailVerified ? (
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    {state.emailVerified && needsRefresh ? (
+                      <Button
+                        size="xs"
+                        variant="quiet"
+                        disabled={Boolean(busy)}
+                        onClick={() => {
+                          setState(null);
+                          setReport(null);
+                          setError('');
+                          setNotice('');
+                          void load();
+                        }}
+                      >
+                        Refresh companies
+                      </Button>
+                    ) : null}
                     {link ? (
                       <Button
-                        variant="danger"
+                        variant="quiet"
+                        size="xs"
                         loading={busy === 'unlink'}
                         disabled={busy !== '' && busy !== 'unlink'}
-                        onClick={() => setConfirming('unlink')}
+                        onClick={(event) => {
+                          triggerRef.current = event.currentTarget;
+                          setConfirming('unlink');
+                        }}
                       >
                         Unlink
                       </Button>
                     ) : null}
+                    {state.emailVerified && companies.length > 0 ? (
+                      <Button
+                        variant="primary"
+                        size="xs"
+                        loading={busy === 'link'}
+                        disabled={
+                          !selected?.recruitmentEnabled ||
+                          choice === linkedKey ||
+                          (busy !== '' && busy !== 'link')
+                        }
+                        onClick={(event) => {
+                          if (!link) return void run('link');
+                          triggerRef.current = event.currentTarget;
+                          setConfirming('link');
+                        }}
+                      >
+                        {link ? 'Change' : 'Link'}
+                      </Button>
+                    ) : null}
                   </div>
-                </div>
-              )
+                ) : null}
+              </div>
             ) : link ? null : (
-              <p className="text-xs text-ink3">An owner or admin of this team can link one.</p>
+              <p className="text-ink3">Ask a team owner or admin to link a company.</p>
             )}
 
             {confirming ? (
-              <div
+              <SectionedDialog
+                open
+                size="small"
                 role="alertdialog"
-                aria-labelledby={confirmTitleId}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setConfirming(null);
-                }}
-                className="flex flex-wrap items-center gap-2 rounded-theme border border-warn/40 bg-panel px-3 py-2"
+                labelledBy={confirmTitleId}
+                describedBy={confirmDescriptionId}
+                restoreFocusTo={triggerRef}
+                onClose={() => setConfirming(null)}
               >
-                <p id={confirmTitleId} className="min-w-0 flex-1 basis-56 text-xs text-ink2">
-                  {confirming === 'unlink'
-                    ? 'Unlink this ERP workspace? Roles and applicants stop syncing; records already in the ERP stay there.'
-                    : `Link ${selected?.tenantName} · ${selected?.companyName} instead? Roles and applicants sync there from now on; records already in ${link?.companyName || 'the current company'} stay there.`}
-                </p>
-                <Button
-                  ref={confirmRef}
-                  size="xs"
-                  variant="danger"
-                  onClick={() => {
-                    setConfirming(null);
-                    void run(confirming);
-                  }}
+                <DialogHeader
+                  id={confirmTitleId}
+                  title={
+                    confirming === 'unlink'
+                      ? 'Unlink this ERP workspace?'
+                      : `Link ${selected?.tenantName} · ${selected?.companyName} instead?`
+                  }
+                  className="[overflow-wrap:anywhere]"
+                />
+                <DialogSection
+                  id={confirmDescriptionId}
+                  className="text-sm text-ink2 [overflow-wrap:anywhere]"
                 >
-                  {confirming === 'unlink' ? 'Unlink workspace' : 'Change link'}
-                </Button>
-                <Button size="xs" variant="quiet" onClick={() => setConfirming(null)}>
-                  Cancel
-                </Button>
-              </div>
+                  {confirming === 'unlink'
+                    ? 'Roles and applicants will stop syncing. Records already in ERP stay there.'
+                    : `Future updates will go to ${selected?.companyName}. Records already in ${link?.companyName || 'the current company'} stay there.`}
+                </DialogSection>
+                <DialogFooter>
+                  <Button size="sm" variant="quiet" onClick={() => setConfirming(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setConfirming(null);
+                      void run(confirming);
+                    }}
+                  >
+                    {confirming === 'unlink' ? 'Unlink workspace' : 'Change link'}
+                  </Button>
+                </DialogFooter>
+              </SectionedDialog>
             ) : null}
             {error ? <InlineAlert>{error}</InlineAlert> : null}
             {notice ? (
@@ -360,11 +452,13 @@ export function EmployerErpLinkCard({ organization }: { organization: EmployerOr
             {report ? (
               <p role="status" className="text-xs text-ink2" data-testid="erp-sync-report">
                 {reportText(report)}
+                {report.morePending ? ' More records remain for the next batch.' : ''}
                 {report.failed > 0 ? (
                   <span className="text-warn">
                     {' '}
-                    {report.failed} {plural(report.failed, 'record')} did not sync; the next
+                    {report.failed} {plural(report.failed, 'record')} did not sync. The next
                     automatic sync retries {report.failed === 1 ? 'it' : 'them'}.
+                    {report.lastErrorSummary ? ` (${report.lastErrorSummary})` : ''}
                   </span>
                 ) : null}
               </p>

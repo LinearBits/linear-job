@@ -12,21 +12,15 @@ import {
 import {
   Check,
   Copy,
-  Eye,
   FileScan,
   FileUp,
-  Highlighter,
   History,
   Languages,
   Link2,
   Loader2,
   Sparkles,
-  SpellCheck,
-  Timer,
   Volume2,
   VolumeX,
-  Wand2,
-  Zap,
 } from 'lucide-react';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { ResumeShareDialog } from './share/ResumeShareDialog';
@@ -63,12 +57,13 @@ import { ResumeExportDialog } from './export/ResumeExportDialog';
 import { estimateResumePages } from './customize/resumeEditorInsights';
 import { ResumeHistoryPanel } from './history/ResumeHistoryPanel';
 import { useResumeHistory } from './history/useResumeHistory';
-import { ResumeMatchesButton } from './intel/ResumeMatchesButton';
 import { parseStatusLabel, parseStatusTone } from './library/resumeSummary';
 import { ResumeUpdateDialog } from './library/ResumeUpdateDialog';
 import { useResumeMatches } from './matches/useResumeMatches';
 import { ResumeMatchesPanel } from './matches/ResumeMatchesPanel';
 import { MeaningPanel } from './meaning/MeaningPanel';
+import { EncyclopediaPanel } from './encyclopedia/EncyclopediaPanel';
+import { useCanvasBulletRewrite, useStudioExtraCommands } from './studio/useResumeStudioHelpers';
 import { parseNotices, unresolvedNoticeCount } from './parseDiagnostics';
 import { ResumeEditorActionBar } from './ResumeEditorActionBar';
 import { ResumeEditorForm } from './ResumeEditorForm';
@@ -86,7 +81,6 @@ import { FindReplaceBar } from './workspace/FindReplaceBar';
 import {
   ResumeCommandPalette,
   ResumeShortcutSheet,
-  type ResumeCommand,
 } from './workspace/ResumeCommandPalette';
 import { ResumePopover } from './workspace/ResumePopover';
 import { ResumeDesignPanel } from './workspace/ResumeStudioPanels';
@@ -112,7 +106,7 @@ import {
   useParseProposalReview,
 } from './proposal/ParseProposalReview';
 import { ORIGINAL_TEMPLATE_ID, restoreOriginalLook, withTemplate } from './source/originalTemplate';
-import { StudioStrength, VariantSwitcher } from './studio/StudioSignals';
+import { StudioStrength, TargetJobPill, VariantSwitcher } from './studio/StudioSignals';
 import {
   StageLensControls,
   StageZoomControls,
@@ -123,7 +117,12 @@ import {
 import { StudioStatusBar } from './studio/StudioStatusBar';
 import { TailorPanel } from './studio/TailorPanel';
 import { resumeStats, tighterPresentation } from './studio/resumeFixers';
-import { keywordCoverage } from './studio/targetJob';
+import { keywordCoverage, targetLabel } from './studio/targetJob';
+import {
+  applyStudioDensity,
+  readStudioDensity,
+  useStudioOutlineTelemetry,
+} from './studio/studioDensity';
 import {
   useAutosave,
   useReadAloud,
@@ -135,6 +134,7 @@ import { useTargetJob } from './studio/useTargetJob';
 import { ResumeEditorAlert } from './ResumeEditorAlert';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import './studio/studio.css';
+import './studio/studio-compact.css';
 
 const PrepareWithLinearBitsPanel = lazy(() =>
   import('./prepare/PrepareWithLinearBits').then((module) => ({
@@ -341,6 +341,12 @@ export function ResumeEditor({
     onDockChange?.(dock, resume.id);
   }, [dock, onDockChange, resume.id]);
   const [focusMode, setFocusMode] = useState(false);
+  const [railPinNonce, setRailPinNonce] = useState(0);
+  const [encSkillId, setEncSkillId] = useState<string | null>(null);
+  const lastOpenDockRef = useRef<ResumeEditorTab>('edit');
+  useEffect(() => {
+    if (dock) lastOpenDockRef.current = dock;
+  }, [dock]);
   // The page's view (the status bar's lenses and zoom).
   const [lens, setLens] = useState<StageLens | null>(null);
   const [pageBreaks, setPageBreaks] = useState(true);
@@ -883,127 +889,65 @@ export function ResumeEditor({
     else readAloud.speak(resumePlainText(shownMapping));
   }, [readAloud, shownMapping]);
 
-  // Scored on what the page shows, so a tailored draft and the Improve panel agree.
   const coach = useCoachSummary(shownMapping);
-
-  const extraCommands = useMemo<ResumeCommand[]>(() => {
-    const out: ResumeCommand[] = [];
-    if (!readOnly) {
-      out.push(
-        {
-          id: 'tailor-rules',
-          group: 'Tailor',
-          label: 'Instant reorder for the target job',
-          icon: Zap,
-          keywords: 'tailor reorder keywords',
-          disabled: !target.isSet && !target.target.focus,
-          run: () => {
-            tailor.runRules();
-          },
-        },
-        {
-          id: 'tailor-ai',
-          group: 'Tailor',
-          label: 'Tailor with AI',
-          icon: Sparkles,
-          keywords: 'tailor ai rewrite job',
-          disabled: !target.isSet || !tailor.canSaveVariants,
-          run: () => {
-            if (aiRoute?.available) void tailor.runAi();
-            else showConnectAi();
-          },
-        },
-        {
-          id: 'shrink',
-          group: 'Page',
-          label: 'Shrink to fit',
-          icon: Highlighter,
-          keywords: 'one page fit spacing margins',
-          disabled: pages <= pageTarget + 0.02,
-          run: shrinkToFit,
-        },
-        {
-          id: 'autosave',
-          group: 'Résumé',
-          label: autosave ? 'Turn autosave off' : 'Turn autosave on',
-          icon: Timer,
-          keywords: 'save automatic',
-          run: () => setAutosave(!autosave),
-        },
-        {
-          id: 'next-fix',
-          group: 'Review',
-          label: 'Go to the next fix',
-          icon: Wand2,
-          keywords: 'coach issue problem next review',
-          disabled: coach.fixes === 0,
-          run: nextFix,
-        },
-        {
-          id: 'show-all-sections',
-          group: 'Page',
-          label: 'Show every hidden section',
-          icon: Eye,
-          keywords: 'unhide sections visible',
-          disabled: (shownMapping.presentation?.hiddenSections?.length ?? 0) === 0,
-          run: showAllSections,
-        },
-        {
-          id: 'spellcheck',
-          group: 'Page',
-          label: spellcheck ? 'Hide spelling marks' : 'Show spelling marks',
-          icon: SpellCheck,
-          keywords: 'spell check typo underline',
-          run: () => setSpellcheck(!spellcheck),
-        },
-      );
-    }
-    if (readAloud.supported) {
-      out.push({
-        id: 'read-aloud',
-        group: 'Page',
-        label: readAloud.speaking ? 'Stop reading aloud' : 'Read the résumé aloud',
-        icon: readAloud.speaking ? VolumeX : Volume2,
-        keywords: 'speech listen voice proofread',
-        run: toggleReadAloud,
-      });
-    }
-    return out;
-  }, [
-    aiRoute?.available,
-    autosave,
-    coach.fixes,
-    nextFix,
-    setSpellcheck,
-    showAllSections,
-    shownMapping.presentation?.hiddenSections?.length,
-    spellcheck,
-    pageTarget,
-    pages,
-    readAloud.speaking,
-    readAloud.supported,
+  const { spaceBudget, encAudit, encCatalog } = useStudioOutlineTelemetry(shownMapping);
+  const openEncyclopediaSkill = useCallback(
+    (skillId: string) => {
+      setEncSkillId(skillId);
+      openDock('encyclopedia');
+    },
+    [openDock],
+  );
+  const handleCanvasRewriteBullet = useCanvasBulletRewrite({
+    resumeId: resume.id,
     readOnly,
-    setAutosave,
+    aiRoute,
+    shownMapping,
+    target,
+    flushBeforeAi,
     showConnectAi,
-    shrinkToFit,
+    editShown,
+    toast,
+  });
+
+  const extraCommands = useStudioExtraCommands({
+    readOnly,
+    target,
     tailor,
-    target.isSet,
-    target.target.focus,
+    aiRoute,
+    showConnectAi,
+    pages,
+    pageTarget,
+    shrinkToFit,
+    autosave,
+    setAutosave,
+    coachFixes: coach.fixes,
+    nextFix,
+    shownMapping,
+    showAllSections,
+    aliasCount: encAudit.aliasNormalizations.length,
+    encCatalog,
+    editShown,
+    toast,
+    spellcheck,
+    setSpellcheck,
+    readAloud,
     toggleReadAloud,
-  ]);
+    toggleLeftRail: () => setRailPinNonce((n) => n + 1),
+    toggleRightDock: () => changeDock(dock ? null : lastOpenDockRef.current),
+  });
 
   const exportGuard = usePlaceholderExportGuard(mapping);
-  /** PDF, Word or storage: the saved résumé, or the saved variant on the page. */
-  const serverExport = (format: ServerExportFormat, stem?: string): Promise<void> | void => {
-    if (draftExport?.exportVariant) return draftExport.exportVariant(format);
-    if (draftExport) {
-      toast(draftExport.blockedReason, 'info');
-      return;
+  const serverExport = (format: ServerExportFormat, opts?: { stem?: string; redactContact?: boolean; storageFormat?: 'docx' | 'pdf' }): Promise<void> | void => {
+    if (draftExport?.exportVariant) return draftExport.exportVariant(format, opts);
+    if (draftExport) { toast(draftExport.blockedReason, 'info'); return; }
+    if (format === 'storage') {
+      return state.handleStorageExport(
+        opts?.storageFormat,
+        opts?.redactContact !== undefined ? { redactContact: opts.redactContact } : undefined,
+      );
     }
-    if (format === 'storage') return state.handleStorageExport();
-    exportGuard.guard(
-      () => void (format === 'pdf' ? state.handleExport(stem) : state.handleExportDocx(stem)),
-    );
+    exportGuard.guard(() => void (format === 'pdf' ? state.handleExport(opts?.stem, opts) : state.handleExportDocx(opts?.stem, opts)));
   };
 
   const commands = useResumeCommands({
@@ -1047,6 +991,8 @@ export function ResumeEditor({
       const next = railTabs[index];
       if (next) openDock(next);
     },
+    toggleLeftRail: () => setRailPinNonce((n) => n + 1),
+    toggleRightDock: () => changeDock(dock ? null : lastOpenDockRef.current),
     help: requestStudioShortcuts ? undefined : () => setShortcutsOpen(true),
   });
 
@@ -1221,6 +1167,7 @@ export function ResumeEditor({
       case 'tailor':
         return (
           <TailorPanel
+            resumeId={resume.id}
             mapping={shownMapping}
             readOnly={readOnly}
             isGuest={state.isGuest}
@@ -1229,6 +1176,21 @@ export function ResumeEditor({
             aiRoute={aiRoute}
             onAddSkills={addSkills}
             onConnectAi={showConnectAi}
+            onInspectSkill={openEncyclopediaSkill}
+            beforeAi={flushBeforeAi}
+          />
+        );
+      case 'encyclopedia':
+        return (
+          <EncyclopediaPanel
+            key={encSkillId ?? 'browse'}
+            mapping={shownMapping}
+            readOnly={readOnly}
+            missingTargetKeywords={shownTarget.coverage.missing}
+            onAddSkills={readOnly ? undefined : addSkills}
+            onChangeMapping={readOnly ? undefined : editShown}
+            onJump={jumpToField}
+            initialSkillId={encSkillId}
           />
         );
       case 'review':
@@ -1239,11 +1201,9 @@ export function ResumeEditor({
             setMapping={editShown}
             onJump={jumpToField}
             onAddSkills={readOnly ? undefined : addSkills}
-            onAiFixFinding={
-              // AI rewrites the saved résumé, not the draft on the page.
-              readOnly || draftOpen ? undefined : (finding) => void handleAiFixFinding(finding)
-            }
+            onAiFixFinding={readOnly || draftOpen ? undefined : (finding) => void handleAiFixFinding(finding)}
             onToast={(message) => toast(message, 'good')}
+            onOpenEncyclopedia={() => openDock('encyclopedia')}
             ai={aiTools}
             pages={pages}
             pageTarget={pageTarget}
@@ -1377,20 +1337,20 @@ export function ResumeEditor({
             {!readOnly && (
               <StudioStrength mapping={shownMapping} onOpen={() => openDock('review')} />
             )}
+            {target.isSet ? (
+              <TargetJobPill
+                label={targetLabel(target.target)}
+                matchScore={match}
+                active={dock === 'tailor' || dock === 'matches'}
+                onOpen={() => openDock('tailor')}
+              />
+            ) : null}
             <VariantSwitcher
               variants={tailor.variants}
               draft={tailor.draft}
               onOpen={tailor.openVariant}
               onBase={tailor.closeDraft}
             />
-            {showMatches && !readOnly ? (
-              <ResumeMatchesButton
-                guest={state.isGuest || isLocalId(resume.id)}
-                matches={matches}
-                active={dock === 'matches'}
-                onClick={() => (dock === 'matches' ? changeDock(null) : openDock('matches'))}
-              />
-            ) : null}
           </>
         }
         guardExport={exportGuard.guard}
@@ -1550,6 +1510,10 @@ export function ResumeEditor({
               canMove={canMoveSection}
               onCopy={copySection}
               onShowAll={readOnly ? undefined : showAllSections}
+              pinToggleNonce={railPinNonce}
+              spaceBudget={spaceBudget}
+              unbackedSkillCount={encAudit.unbackedSkills.length}
+              onOpenEncyclopedia={() => openDock('encyclopedia')}
             />
           </div>
         ) : null}
@@ -1572,9 +1536,18 @@ export function ResumeEditor({
               onApplyDraft={tailor.applyDraft}
               onSaveDraft={() => void tailor.saveDraft()}
               onDiscardDraft={tailor.closeDraft}
+              onRegenerateFresh={() =>
+                void tailor.runAi(
+                  true,
+                  false,
+                  tailor.draft?.tokenSavings?.tailorDepth === 'full' ? 'full' : 'lean',
+                )
+              }
               onAddSkill={readOnly ? undefined : (skill) => addSkills([skill])}
               onOpenPanel={(panel) => openDock(panel === 'review' ? 'review' : 'design')}
               onOpenMeaning={() => openDock('meaning')}
+              onOpenEncyclopediaSkill={openEncyclopediaSkill}
+              onAiRewriteBullet={readOnly || state.isGuest ? undefined : (req) => void handleCanvasRewriteBullet(req)}
               onOpenFind={openFind}
               onSelectSection={(section) => setSelectedSection(outlineOfSection(section))}
               onPagesChange={setPages}
@@ -1607,6 +1580,8 @@ export function ResumeEditor({
             badges={{
               review: coach.fixes || undefined,
               tailor: match !== null ? `${match}%` : undefined,
+              encyclopedia:
+                encAudit.implicitSkills.length + encAudit.unbackedSkills.length || undefined,
               history: history.snapshots.length || undefined,
             }}
           >
@@ -1621,6 +1596,19 @@ export function ResumeEditor({
         pageTarget={pageTarget}
         onShrinkToFit={readOnly || tailor.draft || showFile ? undefined : shrinkToFit}
         shrinking={shrinking}
+        density={readStudioDensity(shownMapping.presentation)}
+        onDensityChange={
+          readOnly || showFile
+            ? undefined
+            : (preset) =>
+                editShown((m) => ({
+                  ...m,
+                  presentation: applyStudioDensity(m.presentation, preset),
+                }))
+        }
+        savedTokensTotal={tailor.tokenLedger.totalSaved}
+        lastCacheHit={Boolean(tailor.draft?.cached)}
+        onOpenTokenBreakdown={() => openDock('tailor')}
         lenses={
           showFile ? null : (
             <StageLensControls
@@ -1697,9 +1685,9 @@ export function ResumeEditor({
         exportingDocx={state.exportingDocx}
         storageExporting={state.storageExporting}
         onSave={state.save}
-        onExportPdf={(stem) => serverExport('pdf', stem)}
-        onExportDocx={(stem) => serverExport('docx', stem)}
-        onExportStorage={() => serverExport('storage')}
+        onExportPdf={(stem, opts) => serverExport('pdf', { stem, ...opts })}
+        onExportDocx={(stem, opts) => serverExport('docx', { stem, ...opts })}
+        onExportStorage={(storageFormat, opts) => serverExport('storage', { storageFormat, ...opts })}
         serverExportBlocked={draftExport?.blockedReason}
         onOpenShare={
           !readOnly && !state.isGuest && !isLocalId(resume.id)

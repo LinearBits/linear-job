@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   setupFlag: true,
+  learn: true,
+  missingItem: false,
   scheduling: true,
   profile: {} as Record<string, unknown>,
   eventTypes: [] as unknown[] | null,
@@ -12,17 +14,21 @@ const state = vi.hoisted(() => ({
 const nav = vi.hoisted(() => ({ openProblem: vi.fn(), enterLearn: vi.fn() }));
 const openInterviewSetup = vi.hoisted(() => vi.fn());
 const listEventTypes = vi.hoisted(() => vi.fn());
+const copyText = vi.hoisted(() => vi.fn());
 const nextItem = vi.hoisted(() => ({ id: 'two-sum' as string | null }));
 
 vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureGate: () => (keys: readonly string[]) =>
-    keys.includes('interview_setup') ? state.setupFlag : true,
+    (!keys.includes('interview_setup') || state.setupFlag) &&
+    (!keys.includes('learn') || state.learn),
 }));
 vi.mock('@/store/persistence/learnProfile', () => ({
   useDeviceLearnProfile: () => ({ profile: state.profile }),
 }));
 vi.mock('@/store/persistence/progress', () => ({ useProgressStats: () => ({}) }));
-vi.mock('@/content/catalogStore', () => ({ useLiveCatalog: () => ({ getItem: () => ({}) }) }));
+vi.mock('@/content/catalogStore', () => ({
+  useLiveCatalog: () => ({ getItem: () => (state.missingItem ? undefined : {}) }),
+}));
 vi.mock('@/store/workspace', () => ({ useWorkspaceNavigation: () => nav }));
 vi.mock('@/surfaces/learning/learn/interview-setup/interviewSetupStore', () => ({
   openInterviewSetup,
@@ -35,9 +41,11 @@ vi.mock('@/surfaces/learning/learn/dashboard/learningInsights', () => ({
   normalizeLearningProfile: (profile: unknown) => profile,
 }));
 vi.mock('@/surfaces/learning/learn/plans/data/companyPlanTemplates', () => ({
-  nextCompanyTemplateItemId: () => nextItem.id,
+  nextCompanyTemplateItemId: (_company: string, skip: (id: string) => boolean) =>
+    nextItem.id && !skip(nextItem.id) ? nextItem.id : null,
 }));
 vi.mock('@/platform/api/calendlyApi', () => ({ listEventTypes }));
+vi.mock('@/platform/clipboard', () => ({ copyText }));
 vi.mock('../useSchedulingAvailable', () => ({ useSchedulingAvailable: () => state.scheduling }));
 const bridge = vi.hoisted(() => ({ next: null as unknown, adopt: vi.fn() }));
 vi.mock('./learnInterviewBridge', () => ({
@@ -59,6 +67,8 @@ function renderSidebar() {
 
 beforeEach(() => {
   state.setupFlag = true;
+  state.learn = true;
+  state.missingItem = false;
   state.scheduling = true;
   state.profile = {};
   nextItem.id = 'two-sum';
@@ -67,6 +77,7 @@ beforeEach(() => {
   openInterviewSetup.mockReset();
   listEventTypes.mockReset();
   listEventTypes.mockResolvedValue([]);
+  copyText.mockReset().mockResolvedValue(true);
   bridge.next = null;
   bridge.adopt.mockReset();
 });
@@ -86,8 +97,28 @@ describe('InterviewSidebar', () => {
     bridge.next = next;
     renderSidebar();
     expect(screen.getByRole('note').textContent).toContain('Google');
+    expect(screen.getByRole('note').textContent).toContain('Use this company and date');
+    expect(screen.getByRole('note').querySelector('time')?.dateTime).toBe(next.startsAt);
+    expect(screen.queryByRole('button', { name: 'Set your interview' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Set manually' }));
+    expect(openInterviewSetup).toHaveBeenCalledOnce();
+    expect(bridge.adopt).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Prepare for this interview' }));
     expect(bridge.adopt).toHaveBeenCalledWith(next);
+  });
+
+  it('makes it clear when only the date will change in Learn', () => {
+    bridge.next = {
+      day: '2026-11-20',
+      startsAt: '2026-11-20T15:00:00',
+      title: 'Final round',
+      learnCompanyId: null,
+    };
+    state.profile = { targetCompanyId: 'google' };
+    renderSidebar();
+    expect(screen.getByRole('note').textContent).toContain('Your practice company stays the same.');
+    expect(screen.getByText('Google · 11 days')).toBeTruthy();
+    expect(bridge.adopt).not.toHaveBeenCalled();
   });
 
   it('stays quiet once Learn already has that interview', () => {
@@ -103,40 +134,104 @@ describe('InterviewSidebar', () => {
     expect(openInterviewSetup).toHaveBeenCalledWith({ source: 'chip' });
   });
 
-  it('shows the interview and opens its next problem, or Learn when the plan is done', () => {
+  it('shows the interview and opens its next problem', () => {
     state.profile = { targetCompanyId: 'google' };
     renderSidebar();
     expect(screen.getByText('Google · 11 days')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Practice the next problem/ }));
     expect(nav.openProblem).toHaveBeenCalledWith('two-sum');
 
-    nextItem.id = null;
-    fireEvent.click(screen.getByRole('button', { name: /Practice the next problem/ }));
-    expect(nav.enterLearn).toHaveBeenCalledOnce();
-
     fireEvent.click(screen.getByRole('button', { name: 'Change your interview' }));
     expect(openInterviewSetup).toHaveBeenCalledOnce();
   });
 
-  it('hides the interview controls while interview setup is switched off', () => {
-    state.setupFlag = false;
+  it.each(['complete', 'unavailable'])('opens Learn for a %s company plan', (reason) => {
+    state.profile = { targetCompanyId: 'google' };
+    if (reason === 'complete') nextItem.id = null;
+    else state.missingItem = true;
     renderSidebar();
-    expect(screen.queryByText('Your interview')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Learn' }));
+    expect(nav.enterLearn).toHaveBeenCalledOnce();
+    expect(nav.openProblem).not.toHaveBeenCalled();
+  });
+
+  it.each(['setupFlag', 'learn'] as const)('hides prep when %s is switched off', (flag) => {
+    state[flag] = false;
+    renderSidebar();
+    expect(screen.queryByText('Practice in Learn')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Set your interview' })).toBeNull();
   });
 
   it('lists live booking links with a copy button', async () => {
     listEventTypes.mockResolvedValue([
-      { id: 'e1', title: 'Tech screen', durationMinutes: 45, linkEnabled: true, publicToken: 't' },
-      { id: 'e2', title: 'Hidden', durationMinutes: 30, linkEnabled: false, publicToken: 'u' },
+      {
+        id: 'e1',
+        title: 'Tech screen',
+        durationMinutes: 45,
+        linkEnabled: true,
+        publicToken: 't',
+        status: 'active',
+      },
+      {
+        id: 'e2',
+        title: 'Hidden',
+        durationMinutes: 30,
+        linkEnabled: false,
+        publicToken: 'u',
+        status: 'active',
+      },
+      {
+        id: 'e3',
+        title: 'Old role',
+        durationMinutes: 30,
+        linkEnabled: true,
+        publicToken: 'old',
+        status: 'archived',
+      },
+      {
+        id: 'e4',
+        title: 'Missing token',
+        durationMinutes: 30,
+        linkEnabled: true,
+        publicToken: '',
+        status: 'active',
+      },
     ]);
     renderSidebar();
     expect(await screen.findByText('Tech screen')).toBeTruthy();
     expect(screen.queryByText('Hidden')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Copy Tech screen link' })).toBeTruthy();
+    expect(screen.queryByText('Old role')).toBeNull();
+    expect(screen.queryByText('Missing token')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy Tech screen link' }));
+    expect(await screen.findByRole('button', { name: 'Tech screen link copied' })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Scheduler/ }).getAttribute('href')).toBe(
       '/jobs/pipeline/scheduler',
     );
+    expect(screen.getByRole('link', { name: 'Availability' }).getAttribute('href')).toBe(
+      '/jobs/pipeline/scheduler#availability',
+    );
+    expect(screen.getByRole('link', { name: 'Bookings' }).getAttribute('href')).toBe(
+      '/jobs/pipeline/scheduler#bookings',
+    );
+  });
+
+  it('provides the booking URL for manual copy when clipboard access fails', async () => {
+    listEventTypes.mockResolvedValue([
+      {
+        id: 'e1',
+        title: 'Tech screen',
+        durationMinutes: 45,
+        linkEnabled: true,
+        publicToken: 'abc',
+        status: 'active',
+      },
+    ]);
+    copyText.mockResolvedValueOnce(false);
+    renderSidebar();
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy Tech screen link' }));
+    const field = await screen.findByRole('textbox', { name: /Couldn’t copy/ });
+    expect((field as HTMLInputElement).value).toMatch(/\/book\/abc$/);
+    expect(field.hasAttribute('readonly')).toBe(true);
   });
 
   it('says when booking links fail to load and retries', async () => {
@@ -144,7 +239,7 @@ describe('InterviewSidebar', () => {
     renderSidebar();
     expect(await screen.findByText('Couldn’t load your booking links.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText(/No booking links yet/)).toBeTruthy();
+    expect(await screen.findByText(/No active booking links/)).toBeTruthy();
     expect(listEventTypes).toHaveBeenCalledTimes(2);
   });
 
@@ -152,7 +247,7 @@ describe('InterviewSidebar', () => {
     state.setupFlag = false;
     state.scheduling = false;
     renderSidebar();
-    expect(screen.queryByRole('complementary', { name: 'Interview prep' })).toBeNull();
+    expect(screen.queryByRole('complementary')).toBeNull();
   });
 
   it('leaves booking links out while scheduling is closed', () => {

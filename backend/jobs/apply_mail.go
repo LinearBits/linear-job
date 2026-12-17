@@ -200,6 +200,9 @@ func (h *Handler) handleReplyMailThread(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
 		return
 	}
+	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, replyTo) {
+		return
+	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
 	if !ok {
 		return
@@ -390,6 +393,9 @@ func (h *Handler) handleSendMail(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "apply inbox provider health is unavailable")
 		return
 	}
+	if h.rejectSuppressedBounceRecipient(w, ctx, p.ID, toClean) {
+		return
+	}
 	mailSlot, ok := h.allowOutboundMail(w, ctx, p.ID)
 	if !ok {
 		return
@@ -507,6 +513,27 @@ func (h *Handler) allowOutboundMail(w http.ResponseWriter, ctx context.Context, 
 		return usageSlot{}, false
 	}
 	return usageSlot{}, true
+}
+
+type bounceSuppressionStore interface {
+	IsSuppressedBounceRecipient(ctx context.Context, profileID, addr string) (bool, error)
+}
+
+func (h *Handler) rejectSuppressedBounceRecipient(w http.ResponseWriter, ctx context.Context, profileID, addr string) bool {
+	store, ok := h.repo.(bounceSuppressionStore)
+	if !ok {
+		return false
+	}
+	suppressed, err := store.IsSuppressedBounceRecipient(ctx, profileID, addr)
+	if err != nil {
+		slog.Warn("jobs: bounce suppression lookup failed", "error", err)
+		return false
+	}
+	if suppressed {
+		httputil.WriteErr(w, http.StatusConflict, "recipient previously bounced or marked spam")
+		return true
+	}
+	return false
 }
 
 // isApplyInboxAddress reports whether addr is one of our inbound apply

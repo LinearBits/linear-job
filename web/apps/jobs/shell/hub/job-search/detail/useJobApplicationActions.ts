@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { track } from '@/lib/analytics/track';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useEntitlements } from '@/hooks/useEntitlements';
@@ -108,6 +109,7 @@ export function useJobApplicationActions({
   const companion = useCompanionBridge();
   const { can } = useEntitlements();
   const hasAutoApply = can('auto_apply');
+  const aiApplyEnabled = useFeatureFlag('jobs_ai_apply');
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'job-drawer');
 
@@ -387,6 +389,7 @@ export function useJobApplicationActions({
   };
 
   const handleAIApply = async () => {
+    if (!aiApplyEnabled || firstPartyJob) return;
     if (!job || !jobEligibility(job).canApply || application?.status !== 'saved') return;
     if (!canWrite || guestSave || !application || applying || applyInFlight.current) return;
     if (!hasAutoApply) {
@@ -624,7 +627,7 @@ export function useJobApplicationActions({
     handleTailor,
     handleBuildKit,
     handleAssistedApply,
-    handleAIApply,
+    handleAIApply: aiApplyEnabled ? handleAIApply : undefined,
     emailApply,
     handleFirstPartyApply,
   };

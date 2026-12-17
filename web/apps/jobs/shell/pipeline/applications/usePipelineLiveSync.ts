@@ -41,12 +41,30 @@ export async function readChangedApplications(
   return found;
 }
 
+/**
+ * Compares two ISO-8601 timestamps to nanosecond precision so updates landing in
+ * the same millisecond are still ordered unambiguously.
+ */
+function compareIsoInstant(a: string, b: string): number {
+  const msA = Date.parse(a);
+  const msB = Date.parse(b);
+  if (Number.isNaN(msA) || Number.isNaN(msB)) return NaN;
+  if (msA !== msB) return msA > msB ? 1 : -1;
+  const frac = (iso: string) => {
+    const match = /\.(\d+)/.exec(iso);
+    return (match?.[1] ?? '').slice(0, 9).padEnd(9, '0');
+  };
+  const fracA = frac(a);
+  const fracB = frac(b);
+  if (fracA === fracB) return 0;
+  return fracA > fracB ? 1 : -1;
+}
+
 /** True when `row` is a newer save than `current` (the server's `updatedAt`). */
 export function isNewerRow(row: Application, current: Application): boolean {
-  const next = Date.parse(row.updatedAt);
-  const known = Date.parse(current.updatedAt);
-  if (Number.isNaN(next) || Number.isNaN(known)) return row.updatedAt !== current.updatedAt;
-  return next > known;
+  const cmp = compareIsoInstant(row.updatedAt, current.updatedAt);
+  if (Number.isNaN(cmp)) return row.updatedAt !== current.updatedAt;
+  return cmp > 0;
 }
 
 /** Merge a burst in one pass over the board, preserving existing row order. */
@@ -85,9 +103,8 @@ export function mergeChangedApplications(
 /** The board already shows this change (a write this tab made, echoed back). */
 export function alreadyShown(change: ApplicationChange, current: Application | undefined): boolean {
   if (!current || current.status !== change.status) return false;
-  const at = Date.parse(change.updatedAt);
-  const known = Date.parse(current.updatedAt);
-  return !Number.isNaN(at) && !Number.isNaN(known) && known >= at;
+  const cmp = compareIsoInstant(change.updatedAt, current.updatedAt);
+  return !Number.isNaN(cmp) && cmp <= 0;
 }
 
 /**
@@ -161,12 +178,25 @@ export function usePipelineLiveSync({
       }
     });
     const stopCompanion = onCompanionApplicationsChanged(queue);
+    let lastVisibleRefresh = Date.now();
+    const REFRESH_STALE_MS = 15_000;
+    const onResume = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastVisibleRefresh < REFRESH_STALE_MS || latest.current.loading) return;
+      lastVisibleRefresh = now;
+      latest.current.reload();
+    };
+    document?.addEventListener?.('visibilitychange', onResume);
+    window?.addEventListener?.('focus', onResume);
     return () => {
       live = false;
       queueRef.current = null;
       deferred.current.clear();
       stopEvents();
       stopCompanion();
+      document?.removeEventListener?.('visibilitychange', onResume);
+      window?.removeEventListener?.('focus', onResume);
       if (timer) clearTimeout(timer);
     };
   }, [signedIn]);

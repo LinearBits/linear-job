@@ -85,3 +85,16 @@ func (r *Repository) ResumeVariantMappingForOwner(ctx context.Context, variantID
 	}
 	return exp.Mapping, true, nil
 }
+
+// ResumeVariantParentID returns the parent resume_id of an owner-scoped
+// tailored variant so extension callers can verify resume↔variant pairing.
+func (r *Repository) ResumeVariantParentID(ctx context.Context, variantID, ownerID string) (string, bool, error) {
+	exp, err := r.GetResumeVariantExport(ctx, variantID, ownerID)
+	if err != nil {
+		return "", false, err
+	}
+	if exp == nil {
+		return "", false, nil
+	}
+	return exp.ResumeID, true, nil
+}

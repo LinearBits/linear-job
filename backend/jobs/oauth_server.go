@@ -393,7 +393,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	if client == nil || !containsExact(client.RedirectURIs, body.RedirectURI) {
+	if client == nil || !matchesRegisteredRedirectURI(client.RedirectURIs, body.RedirectURI) {
 		// Never redirect to an unregistered address.
 		httputil.WriteErr(w, http.StatusBadRequest, "unknown app or redirect address")
 		return
@@ -470,36 +470,9 @@ func (h *Handler) issueTokens(ctx context.Context, store oauthStore, clientID, p
 
 // handleOAuthToken trades a code (with its PKCE verifier) or a refresh token
 // for a new access token. Form-encoded, per RFC 6749.
-// oauthEndpointLimit bounds unauthenticated token/revoke bursts per client IP.
-var oauthEndpointLimit = struct {
-	sync.Mutex
-	seen map[string][]time.Time
-}{seen: map[string][]time.Time{}}
-
-func allowOAuthEndpoint(bucket, key string, limit int, window time.Duration, now time.Time) bool {
-	oauthEndpointLimit.Lock()
-	defer oauthEndpointLimit.Unlock()
-	if len(oauthEndpointLimit.seen) > 5000 {
-		oauthEndpointLimit.seen = map[string][]time.Time{}
-	}
-	mapKey := bucket + ":" + key
-	recent := oauthEndpointLimit.seen[mapKey][:0]
-	for _, at := range oauthEndpointLimit.seen[mapKey] {
-		if now.Sub(at) < window {
-			recent = append(recent, at)
-		}
-	}
-	if len(recent) >= limit {
-		oauthEndpointLimit.seen[mapKey] = recent
-		return false
-	}
-	oauthEndpointLimit.seen[mapKey] = append(recent, now)
-	return true
-}
-
 func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	if !allowOAuthEndpoint("token", clientip.LimitKey(r), 60, time.Minute, time.Now()) {
+	if !allowOAuthEndpoint("token_ip", clientip.LimitKey(r), 240, time.Minute, time.Now()) {
 		oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many token requests; try later")
 		return
 	}
@@ -520,6 +493,10 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	clientID := r.PostForm.Get("client_id")
+	if !allowOAuthEndpoint("token", oauthClientRateLimitKey(r, clientID), 60, time.Minute, time.Now()) {
+		oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many token requests for this client; try later")
+		return
+	}
 	switch r.PostForm.Get("grant_type") {
 	case "authorization_code":
 		gotClient, profileID, redirectURI, challenge, scope, found, err := store.TakeOAuthCode(ctx, hashSecret(r.PostForm.Get("code")))
@@ -529,7 +506,7 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 		}
 		if !found || gotClient != clientID || redirectURI != r.PostForm.Get("redirect_uri") ||
 			!pkceMatches(r.PostForm.Get("code_verifier"), challenge) {
-			oauthError(w, http.StatusBadRequest, "invalid_grant", "the code is unknown, used, expired, or does not match")
+			oauthError(w, http.StatusBadRequest, "invalid_grant", "the authorization code is unknown, used, expired, or does not match redirect_uri/code_verifier; restart authorization in your assistant")
 			return
 		}
 		tokens, err := h.issueTokens(ctx, store, clientID, profileID, scope)
@@ -558,7 +535,7 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if !rotated {
-			oauthError(w, http.StatusBadRequest, "invalid_grant", "the refresh token is unknown, used, expired or revoked")
+			oauthError(w, http.StatusBadRequest, "invalid_grant", "the refresh token is unknown, used, expired, or revoked; reconnect LinearBits in your assistant settings")
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -572,13 +549,17 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 // handleOAuthRevoke revokes the app behind an access or refresh token. It
 // always answers 200, per RFC 7009.
 func (h *Handler) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
-	if !allowOAuthEndpoint("revoke", clientip.LimitKey(r), 60, time.Minute, time.Now()) {
+	if !allowOAuthEndpoint("revoke_ip", clientip.LimitKey(r), 240, time.Minute, time.Now()) {
 		oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many revocation requests; try later")
 		return
 	}
 	store, ok := h.oauth()
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	if ok && r.ParseForm() == nil {
+		if !allowOAuthEndpoint("revoke", oauthClientRateLimitKey(r, r.PostForm.Get("client_id")), 60, time.Minute, time.Now()) {
+			oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many revocation requests; try later")
+			return
+		}
 		token := r.PostForm.Get("token")
 		if grant, err := store.LookupAccessToken(r.Context(), hashSecret(token)); err == nil && grant != nil {
 			_, _ = store.RevokeConnectedApp(r.Context(), grant.ProfileID, grant.ClientID)

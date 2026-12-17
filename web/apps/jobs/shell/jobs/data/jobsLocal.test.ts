@@ -21,7 +21,8 @@ describe('local jobs catalog filtering', () => {
         .map((row) => row.id),
     );
     try {
-      job.firstSeenAt = new Date(Date.now() - 61 * 86_400_000).toISOString();
+      // Exceeds the 90-day live-confirmed evergreen ceiling, flagging the role ineligible.
+      job.firstSeenAt = new Date(Date.now() - 91 * 86_400_000).toISOString();
       for (const [index, sort] of sorts.entries()) {
         const page = localJobsPage({ sort });
         expect(page.jobs.at(-1)?.id).toBe(job.id);

@@ -1,4 +1,4 @@
-.PHONY: test-feeds backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+.PHONY: backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
 
 GO ?= go
 
@@ -10,9 +10,6 @@ backend-arch:
 
 backend-test:
 	GOWORK=off $(GO) -C backend test -short ./... -count=1
-
-test-feeds:
-	bash scripts/test-feeds.sh
 
 backend-build:
 	GOWORK=off $(GO) -C backend build ./...

@@ -29,6 +29,13 @@ export const INTERVIEW_PAD_KEY = 'jobs.interviewPrepPad.v1';
 let scope = GUEST;
 /** False while auth has not answered and no account is known: reads only, no writes. */
 let writable = true;
+let verified = false;
+let impersonating = false;
+
+export function jobsPreferenceAccess() {
+  if (impersonating || !writable) return 'readonly';
+  return verified ? 'account' : 'local';
+}
 
 /** `userId` for a signed-in account, 'guest' otherwise. */
 export function jobsAccountScope(): string {
@@ -68,6 +75,8 @@ export interface JobsAuthState {
  * and with none known nothing is written.
  */
 export function setJobsAccountScope(auth: JobsAuthState): string {
+  impersonating = Boolean(auth.impersonating);
+  verified = false;
   if (auth.configured && (auth.loading || auth.authUnavailable)) {
     const hint = readSignedInOwner()?.trim() || null;
     scope = hint ?? GUEST;
@@ -75,6 +84,7 @@ export function setJobsAccountScope(auth: JobsAuthState): string {
     return scope;
   }
   const account = auth.configured && !auth.isAnonymous && auth.userId ? auth.userId : null;
+  verified = Boolean(account);
   scope = account ?? GUEST;
   writable = true;
   return scope;
@@ -84,4 +94,6 @@ export function setJobsAccountScope(auth: JobsAuthState): string {
 export function resetJobsAccountScopeForTests(): void {
   scope = GUEST;
   writable = true;
+  verified = false;
+  impersonating = false;
 }

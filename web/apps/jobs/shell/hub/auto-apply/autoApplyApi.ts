@@ -480,7 +480,9 @@ export async function getApplyPreferences(): Promise<ApplyPreferences> {
   });
 }
 
-export async function saveApplyPreferences(prefs: ApplyPreferences): Promise<ApplyPreferences> {
+export async function saveApplyPreferences(
+  prefs: Partial<ApplyPreferences>,
+): Promise<ApplyPreferences> {
   return withActiveRole(async (path) => {
     const res = await request<{ preferences: ApplyPreferences }>(
       path('/api/jobs/apply-preferences'),
@@ -813,7 +815,7 @@ export async function listInterviewEvents(includeClosed = false): Promise<Interv
   const res = await request<{ interviewEvents: InterviewEvent[] }>(
     `/api/jobs/interview-events${suffix}`,
   );
-  if (!res) throw new Error('Interview requests are unavailable');
+  if (!Array.isArray(res?.interviewEvents)) throw new Error('Interview requests are unavailable');
   return res.interviewEvents;
 }
 

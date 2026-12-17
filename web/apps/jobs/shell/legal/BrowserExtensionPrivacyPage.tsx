@@ -11,7 +11,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { usePrimaryExtensionStoreHref } from '@jobs/shell/hub/shared/extensionStoreLinks';
+import { useExtensionStoreListing } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import { APPLY_CARDS, jobsHref } from '@jobs/jobsPaths';
 import {
   extensionButtonClass,
@@ -71,7 +71,7 @@ const CONTENTS = [
 ];
 
 export function BrowserExtensionPrivacyPage() {
-  const storeHref = usePrimaryExtensionStoreHref();
+  const store = useExtensionStoreListing();
   return (
     <ExtensionPublicPage
       titleId="browser-extension-privacy-title"
@@ -148,9 +148,9 @@ export function BrowserExtensionPrivacyPage() {
           , or manage them yourself below.
         </p>
         <div className="flex flex-wrap gap-2 pt-2">
-          {storeHref && (
-            <a href={storeHref} target="_blank" rel="noreferrer" className={extensionButtonClass}>
-              Chrome Web Store
+          {store && (
+            <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
+              {store.name}
               <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden />
             </a>
           )}

@@ -13,10 +13,12 @@ interface BrowserHints {
   userAgentData?: { mobile?: boolean; brands?: { brand: string }[] } | undefined;
 }
 
-export function companionBrowser(hints?: BrowserHints): CompanionBrowser {
+type StoreBrowser = 'chrome' | 'edge' | 'firefox' | 'safari' | 'mobile';
+
+export function companionStoreBrowser(hints?: BrowserHints): StoreBrowser {
   const nav: BrowserHints | undefined =
     hints ?? (typeof navigator === 'undefined' ? undefined : (navigator as BrowserHints));
-  if (!nav) return 'supported';
+  if (!nav) return 'chrome';
   const ua = nav.userAgent ?? '';
   const ipadAsMac = nav.platform === 'MacIntel' && (nav.maxTouchPoints ?? 0) > 1;
   if (
@@ -27,12 +29,16 @@ export function companionBrowser(hints?: BrowserHints): CompanionBrowser {
     return 'mobile';
   }
   const brands = nav.userAgentData?.brands?.map((entry) => entry.brand) ?? [];
-  if (brands.some((brand) => /Chromium|Google Chrome|Microsoft Edge/i.test(brand))) {
-    return 'supported';
-  }
+  if (brands.some((brand) => /Microsoft Edge/i.test(brand)) || /Edg\//.test(ua)) return 'edge';
+  if (brands.some((brand) => /Chromium|Google Chrome/i.test(brand))) return 'chrome';
   if (/Firefox\/|FxiOS\//.test(ua)) return 'firefox';
-  if (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\//.test(ua)) return 'safari';
-  return 'supported';
+  if (/Safari\//.test(ua) && !/Chrome\/|Chromium\/|OPR\//.test(ua)) return 'safari';
+  return 'chrome';
+}
+
+export function companionBrowser(hints?: BrowserHints): CompanionBrowser {
+  const browser = companionStoreBrowser(hints);
+  return browser === 'chrome' || browser === 'edge' ? 'supported' : browser;
 }
 
 /**

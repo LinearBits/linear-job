@@ -25,9 +25,19 @@ const permissions = [
       'Browse courses, articles and study plans. See your enrollment progress and active credentials.',
   },
   {
+    scope: 'learn:write',
+    label: 'Write Learn',
+    detail: 'Create study plans and bookmark or unbookmark problems. Requires Read Learn.',
+  },
+  {
     scope: 'workspace:read',
     label: 'Search workspace titles',
     detail: 'Find your canvases, rooms, interviews, bookings and support tickets by title.',
+  },
+  {
+    scope: 'workspace:write',
+    label: 'Write Workspace',
+    detail: 'Create study canvases and append notes to canvases. Requires Search workspace titles.',
   },
   {
     scope: 'erp:read',
@@ -47,6 +57,8 @@ export function permissionSummary(scopes: string[]): string {
 export function permissionChoices(scope: string, supported = ['jobs:read', 'jobs:write']) {
   const requested = new Set(scope.trim().split(/\s+/).filter(Boolean));
   if (requested.has('jobs:write')) requested.add('jobs:read');
+  if (requested.has('learn:write')) requested.add('learn:read');
+  if (requested.has('workspace:write')) requested.add('workspace:read');
   const known = permissions.filter((p) =>
     requested.size ? requested.has(p.scope) : p.scope.endsWith(':read'),
   );
@@ -54,7 +66,10 @@ export function permissionChoices(scope: string, supported = ['jobs:read', 'jobs
   // Discovery can advertise more scopes than this account can use.
   const choices = known.filter(
     (p) =>
-      supported.includes(p.scope) && (p.scope !== 'jobs:write' || supported.includes('jobs:read')),
+      supported.includes(p.scope) &&
+      (p.scope !== 'jobs:write' || supported.includes('jobs:read')) &&
+      (p.scope !== 'learn:write' || supported.includes('learn:read')) &&
+      (p.scope !== 'workspace:write' || supported.includes('workspace:read')),
   );
   if (!choices.length) return null;
   const unavailable = requested.size ? known.filter((p) => !choices.includes(p)) : [];

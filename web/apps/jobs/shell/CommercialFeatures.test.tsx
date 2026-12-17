@@ -15,7 +15,12 @@ const apiMocks = vi.hoisted(() => ({
   auditSavedAnswers: vi.fn(),
   getWeeklyCareerReport: vi.fn(),
   listInterviewLoops: vi.fn(),
-  submitCareerLaunchpad: vi.fn(),
+}));
+
+const saveTargets = vi.hoisted(() => vi.fn());
+vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/shell/hub/auto-apply/autoApplyApi')>()),
+  saveApplyPreferences: saveTargets,
 }));
 
 const shareMocks = vi.hoisted(() => ({
@@ -395,38 +400,10 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     expect(screen.getByText('Design LRU Cache')).toBeTruthy();
   });
 
-  it('#20 submits Day-1 CareerLaunchpadWizard and renders matching jobs & study plan', async () => {
-    apiMocks.submitCareerLaunchpad.mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: {
-        marketSnapshot: {
-          matchingJobs: 8,
-          sampleSize: 12,
-          medianSalary: 185000,
-          salaryCurrency: 'USD',
-          topMarketSkills: [{ skill: 'Go', jobCount: 10, haveSkill: true }],
-          missingSkills: ['Kubernetes'],
-          hasPrimaryResume: false,
-        },
-        studyPlan: {
-          trackKey: 'backend',
-          title: 'Backend Systems Day-1 Plan',
-          weeklyStudyGoalDays: 5,
-          topics: ['Caching', 'Scheduling'],
-          problems: [
-            {
-              problemId: 'prep-design-lru-cache',
-              title: 'Design LRU Cache',
-              category: 'Design',
-              path: '/learn/problems/prep-design-lru-cache',
-            },
-          ],
-        },
-        nextSteps: ['Practice LRU Cache'],
-      },
-    });
-
+  it('saves only selected targeting fields, preserves the draft on failure and links to Radar', async () => {
+    saveTargets
+      .mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ titles: ['Backend Engineer'] });
     render(
       <MemoryRouter>
         <CareerLaunchpadWizard />
@@ -437,9 +414,17 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Build my plan/i }));
 
-    expect(await screen.findByText(/Market median: \$185k USD/)).toBeTruthy();
-    expect(screen.getByText(/8 live matches/)).toBeTruthy();
-    expect(screen.getByText(/Kubernetes/)).toBeTruthy();
-    expect(screen.getByText(/Design LRU Cache/)).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Could not save/);
+    fireEvent.click(screen.getByRole('button', { name: /Build my plan/i }));
+    expect(await screen.findByText(/Targets saved · Backend Engineer/)).toBeTruthy();
+    expect(saveTargets).toHaveBeenLastCalledWith({
+      titles: ['Backend Engineer'],
+      experienceLevels: ['mid', 'senior'],
+      remotePref: 'remote',
+    });
+    expect(screen.getByRole('link', { name: 'Open Company Radar' }).getAttribute('href')).toBe(
+      '/jobs/companies',
+    );
+    expect(screen.queryByText(/live matches/)).toBeNull();
   });
 });

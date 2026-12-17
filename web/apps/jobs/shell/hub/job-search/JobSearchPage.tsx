@@ -3,6 +3,7 @@ import { Keyboard } from 'lucide-react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { track } from '@/lib/analytics/track';
 import { useAuth } from '@/platform/session/authContext';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -47,6 +48,7 @@ import {
 import { SavedSearchesPanel } from '../shared/SavedSearchesPanel';
 import { notifyCreditsChanged } from '../shared/creditsSignal';
 import { EMPTY_JOBS_FILTER, JobsBoard, type JobsFilterState } from './JobsBoard';
+import { aiApplyEligible } from './JobCardMoreMenu';
 import {
   jobsFilterToSearchParams,
   resolveInitialJobsFilter,
@@ -121,8 +123,8 @@ export function JobSearchPage({
   const [aiQueuedAppIds, setAiQueuedAppIds] = useState<Set<string>>(() => new Set());
   const [aiApplyingJobId, setAiApplyingJobId] = useState<string | null>(null);
   const hasAutoApply = can('auto_apply');
-  const aiApplyEnabledForUser = signedIn && canWrite && hasAutoApply;
-  const canTriggerAIApply = signedIn && canWrite;
+  const canTriggerAIApply = useFeatureFlag('jobs_ai_apply') && signedIn && canWrite;
+  const aiApplyEnabledForUser = canTriggerAIApply && hasAutoApply;
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'job-search');
 
@@ -492,12 +494,13 @@ export function JobSearchPage({
   const handleQuickAIApply = useCallback(
     async (job: JobSummary) => {
       if (!canTriggerAIApply || aiApplyingJobId) return;
+      const existing = applicationsByJobRef.current.get(job.id);
+      if (!aiApplyEligible(job, existing ?? null)) return;
       if (!hasAutoApply) {
         if (aiApplyUpgradeAvailable) startAIApplyUpgrade();
         else toast('AI Apply is a Pro feature. Upgrade to Pro to automate applications.', 'info');
         return;
       }
-      const existing = applicationsByJobRef.current.get(job.id);
       setAiApplyingJobId(job.id);
       try {
         const res = await dispatchAIApply({
@@ -900,7 +903,7 @@ export function JobSearchPage({
         </Suspense>
       )}
 
-      {isAnonymous && <LocalSaveNotice feature="Jobs" floating />}
+      {isAnonymous && applications.length > 0 && <LocalSaveNotice feature="Jobs" floating />}
     </div>
   );
 }

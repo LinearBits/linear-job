@@ -227,8 +227,8 @@ func (h *Handler) handleNegotiationPlan(w http.ResponseWriter, r *http.Request) 
 		cur = "USD"
 	}
 	loadMarket := func(offered int) CompBenchmarkDTO {
-		if pipeStore, ok := h.pipelineStore(); ok {
-			benchmark, err := h.loadCompBenchmark(ctx, pipeStore, strings.TrimSpace(body.RoleCategory), normalizeGlobalCountry(body.Country), strings.TrimSpace(body.Seniority), cur, offered)
+		if benchStore, ok := h.repo.(salaryBenchmarkStore); ok {
+			benchmark, err := benchStore.QuerySalaryBenchmarks(ctx, strings.TrimSpace(body.RoleCategory), normalizeGlobalCountry(body.Country), strings.TrimSpace(body.Seniority), cur, offered)
 			if err == nil {
 				return benchmark
 			}

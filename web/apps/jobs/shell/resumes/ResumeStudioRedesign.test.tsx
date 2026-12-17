@@ -194,7 +194,7 @@ describe('Résumé Studio Redesign components', () => {
     expect(screen.getByText(/ada@example\.com/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hide contact details' }));
     expect(screen.queryByText(/ada@example\.com/)).toBeNull();
-    expect(screen.getAllByText('Keeps your contact details')).toHaveLength(2);
+    expect(screen.getAllByText('Redacts your contact details')).toHaveLength(2);
   });
 
   it('ResumeExportDialog exports PDF under the chosen filename, and not at all when the save fails', async () => {
@@ -225,9 +225,11 @@ describe('Résumé Studio Redesign components', () => {
     fireEvent.change(screen.getByLabelText('Export filename'), {
       target: { value: 'Ada Peña — Stripe' },
     });
-    expect(screen.getByText('Saves as Ada-Peña-Stripe.pdf')).toBeTruthy();
+    expect(screen.getByText('Saves as Ada-Peña-Stripe.pdf / .docx')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Selectable PDF/ }));
-    await waitFor(() => expect(onExportPdf).toHaveBeenCalledWith('Ada-Peña-Stripe'));
+    await waitFor(() =>
+      expect(onExportPdf).toHaveBeenCalledWith('Ada-Peña-Stripe', { redactContact: false }),
+    );
 
     onExportPdf.mockClear();
     rerender(

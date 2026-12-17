@@ -7,7 +7,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/roles"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log/slog"
@@ -168,7 +168,7 @@ func (r *Repository) attachExtensionBatchNotes(ctx context.Context, pid pgtype.U
 var extSlugNonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
 
 func extensionCompanySlug(companyName string) string {
-	key := ingest.CompanyNormalizedKey(companyName)
+	key := jobparse.CompanyNormalizedKey(companyName)
 	slug := extSlugNonAlnumRe.ReplaceAllString(strings.ToLower(key), "-")
 	slug = strings.Trim(slug, "-")
 	if slug == "" {
@@ -221,12 +221,12 @@ where id = $1::uuid and profile_id = $2::uuid`, appUID, pid).Scan(&currentJobID,
 	}
 	companyName = strings.TrimSpace(firstNonEmpty(input.Company, appCompany, companyName))
 	location := strings.TrimSpace(firstNonEmpty(input.Location, appLocation))
-	desc := strings.TrimSpace(ingest.NormalizeDescription(firstNonEmpty(input.Description, appDesc)))
-	canonApplyURL := ingest.CanonicalizeApplyURL(firstNonEmpty(input.CanonicalURL, input.SourceURL))
+	desc := strings.TrimSpace(jobparse.NormalizeDescription(firstNonEmpty(input.Description, appDesc)))
+	canonApplyURL := jobparse.CanonicalizeApplyURL(firstNonEmpty(input.CanonicalURL, input.SourceURL))
 
-	isRemote := ingest.InferRemote(location) || ingest.InferRemote(title)
-	compKey := ingest.CompanyNormalizedKey(companyName)
-	dedupeFP := ingest.BuildDedupeFingerprint(compKey, title, location, isRemote)
+	isRemote := jobparse.InferRemote(location) || jobparse.InferRemote(title)
+	compKey := jobparse.CompanyNormalizedKey(companyName)
+	dedupeFP := jobparse.BuildDedupeFingerprint(compKey, title, location, isRemote)
 
 	// If already linked, refresh owner-scoped metadata when richer capture details arrive.
 	if currentJobID.Valid {
@@ -248,12 +248,7 @@ where id = $1::uuid and owner_profile_id = $8::uuid`, currentJobID, title, locat
 		return
 	}
 
-	// Step 0: the Companion already matched this page to a catalog posting.
-	if input.CatalogJobID != "" && r.linkApplicationCatalogJob(ctx, pid, appUID, input.CatalogJobID) {
-		return
-	}
-
-	// Step 1: automatically link only an unambiguous exact posting URL.
+	// Step 1: automatically link only an unambiguous exact posting URL owned by this user or direct employer.
 	if canonApplyURL != "" {
 		var matchedID string
 		merr := r.db.Pool().QueryRow(ctx, `
@@ -308,16 +303,16 @@ returning id`, companyName, compSlug).Scan(&compID); err != nil {
 		skills = []string{}
 	}
 	roleCat := string(roles.Classify(title, ""))
-	workMode := ingest.DeriveWorkMode("", isRemote, location, title, desc)
-	empType := ingest.DeriveEmploymentType("", title, desc)
-	seniority := ingest.DeriveSeniority(title, "")
-	spons, sponsDetails := ingest.ExtractSponsorshipDetails(title, desc, nil)
+	workMode := jobparse.DeriveWorkMode("", isRemote, location, title, desc)
+	empType := jobparse.DeriveEmploymentType("", title, desc)
+	seniority := jobparse.DeriveSeniority(title, "")
+	spons, sponsDetails := jobparse.ExtractSponsorshipDetails(title, desc, nil)
 	restrictions := policyrules.RequirementCodes(title + "\n" + desc)
 	if restrictions == nil {
 		restrictions = []string{}
 	}
 	applyURL := firstNonEmpty(input.CanonicalURL, input.SourceURL)
-	srcPrio := ingest.SourcePriority("extension")
+	srcPrio := jobparse.SourcePriority("extension")
 
 	var jobID pgtype.UUID
 	if err := tx.QueryRow(ctx, `
@@ -362,10 +357,10 @@ returning id`,
 	if err := q.UpsertJobSourceSighting(ctx, postgres.UpsertJobSourceSightingParams{
 		CanonicalJobID: jobID,
 		SourceJobID:    jobID,
-		Source:         ingest.SanitizeText(sightingSource),
-		CompanyName:    ingest.SanitizeText(companyName),
+		Source:         jobparse.SanitizeText(sightingSource),
+		CompanyName:    jobparse.SanitizeText(companyName),
 		ExternalID:     extID,
-		ApplyUrl:       ingest.SanitizeText(applyURL),
+		ApplyUrl:       jobparse.SanitizeText(applyURL),
 	}); err != nil {
 		slog.Warn("jobs: extension job source sighting upsert failed", "error", err)
 		return

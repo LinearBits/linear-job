@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // usStates maps a lower-case US state (or DC) name to its postal code.
@@ -150,89 +150,6 @@ var singleTokenCountryAliases = map[string]string{
 	"czech republic":           "Czechia",
 }
 
-// cityAliasGroups lists names boards use interchangeably for one city, so a
-// pick of either spelling finds both ("Bengaluru" ↔ "Bangalore").
-var cityAliasGroups = [][]string{
-	{"new york", "new york city", "nyc"},
-	{"san francisco", "sf"},
-	{"bengaluru", "bangalore"},
-	{"mumbai", "bombay"},
-	{"chennai", "madras"},
-	{"kolkata", "calcutta"},
-	{"gurugram", "gurgaon"},
-	{"new delhi", "delhi"},
-	{"munich", "münchen", "muenchen"},
-	{"cologne", "köln", "koeln"},
-	{"nuremberg", "nürnberg", "nuernberg"},
-	{"dusseldorf", "duesseldorf"},
-	{"zurich", "zuerich"},
-	{"geneva", "genève", "genf"},
-	{"vienna", "wien"},
-	{"prague", "praha"},
-	{"warsaw", "warszawa"},
-	{"krakow", "cracow"},
-	{"lisbon", "lisboa"},
-	{"milan", "milano"},
-	{"rome", "roma"},
-	{"turin", "torino"},
-	{"naples", "napoli"},
-	{"copenhagen", "københavn", "kobenhavn"},
-	{"gothenburg", "göteborg", "goteborg"},
-	{"the hague", "den haag"},
-	{"mexico city", "ciudad de méxico", "cdmx"},
-	{"ho chi minh city", "saigon", "hcmc"},
-	{"tel aviv", "tel aviv-yafo"},
-}
-
-var cityAliasIndex = func() map[string][]string {
-	out := map[string][]string{}
-	for _, group := range cityAliasGroups {
-		for _, name := range group {
-			out[foldAccents(name)] = group
-		}
-	}
-	return out
-}()
-
-// accentClasses widens a base letter to its accented forms, so "Zurich"
-// matches "Zürich" and "Montréal" matches "Montreal".
-var accentClasses = map[rune]string{
-	'a': "[aáàâäãåā]", 'e': "[eéèêëē]", 'i': "[iíìîïī]", 'o': "[oóòôöõøō]",
-	'u': "[uúùûüū]", 'c': "[cç]", 'n': "[nñ]",
-}
-
-var accentBase = func() map[rune]rune {
-	out := map[rune]rune{}
-	for base, class := range accentClasses {
-		for _, r := range strings.Trim(class, "[]") {
-			if r != base {
-				out[r] = base
-			}
-		}
-	}
-	return out
-}()
-
-func foldAccents(s string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(s) {
-		if base, ok := accentBase[r]; ok {
-			r = base
-		}
-		b.WriteRune(r)
-	}
-	return b.String()
-}
-
-// placeTokenAliases makes common abbreviations interchangeable inside a place
-// name ("St. Louis" ↔ "Saint Louis", "Ft. Worth" ↔ "Fort Worth").
-var placeTokenAliases = map[string]string{
-	"st": `(?:st\.?|saint)`, "st.": `(?:st\.?|saint)`, "saint": `(?:st\.?|saint)`,
-	"ste": `(?:ste\.?|sainte)`, "ste.": `(?:ste\.?|sainte)`, "sainte": `(?:ste\.?|sainte)`,
-	"ft": `(?:fort|ft\.?)`, "ft.": `(?:fort|ft\.?)`, "fort": `(?:fort|ft\.?)`,
-	"mt": `(?:mount|mt\.?)`, "mt.": `(?:mount|mt\.?)`, "mount": `(?:mount|mt\.?)`,
-}
-
 // placeTerm turns one place name into a regex body: spaces and hyphens are
 // interchangeable, vowels match their accented forms, dots and apostrophes
 // are optional, and everything else is literal.
@@ -311,7 +228,7 @@ func resolveCountryName(raw string) string {
 	if c, ok := singleTokenCountryAliases[key]; ok {
 		return c
 	}
-	if c := ingest.ResolveCountry(raw); c != "" && strings.EqualFold(c, key) {
+	if c := jobparse.ResolveCountry(raw); c != "" && strings.EqualFold(c, key) {
 		return c
 	}
 	return ""
@@ -510,7 +427,7 @@ func singleSegmentContext(text string) (pattern, country string, isCountryExact 
 	if first := []rune(text)[0]; unicode.IsLetter(first) || unicode.IsDigit(first) {
 		body = `\m(?:` + body + `)`
 	}
-	return body, ingest.ResolveCountry(text), false
+	return body, jobparse.ResolveCountry(text), false
 }
 
 // placeNamePrefixes start multi-word place names; a trailing state or
@@ -547,7 +464,7 @@ func multiSegmentContext(text string) (pattern, country string, isCountryExact b
 		country = resolveCountryName(parts[i])
 	}
 	if country == "" {
-		country = ingest.ResolveCountry(text)
+		country = jobparse.ResolveCountry(text)
 	}
 	// "Cape Town, Western Cape, South Africa": the autocomplete writes the
 	// country last even when the alias tables do not know it.

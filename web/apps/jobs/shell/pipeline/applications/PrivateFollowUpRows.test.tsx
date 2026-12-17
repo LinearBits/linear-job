@@ -232,4 +232,27 @@ describe('private reminders in the follow-up queue', () => {
     expect(firstRow().getByText('Check schedule')).toBeTruthy();
     expect(screen.queryByDisplayValue('Secret note')).toBeNull();
   });
+
+  it('shows overdue day counts and reopened history notices accurately', async () => {
+    const withReopened: PrivateItem[] = [
+      ...items,
+      {
+        row: 12,
+        company: 'Acme Co',
+        title: 'Staff Engineer',
+        stage: 'Waiting',
+        due: '2026-12-17',
+        timing: 'upcoming',
+        priority: '',
+        contact: '',
+        nextStep: 'Follow up',
+        history: [{ kind: 'reopen', on: '2026-12-15', due: '2026-12-17' }],
+      },
+    ];
+    api.usePrivateFollowUps.mockReturnValue({ ...workspace, items: withReopened });
+    render(dialog);
+    await waitFor(() => expect(firstRow().getByText(/Overdue \(6d\)/)).toBeTruthy());
+    fireEvent.click(tab(/^Private 6$/));
+    expect(screen.getByText(/Reopened · 2026-12-15/)).toBeTruthy();
+  });
 });

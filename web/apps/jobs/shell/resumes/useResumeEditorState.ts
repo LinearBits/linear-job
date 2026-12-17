@@ -8,6 +8,7 @@ import { stableMappingJson } from './history/resumeHistory';
 import { useAiResumeAccess } from './useAiResumeAccess';
 import { mappingForSave, RESUME_PROCESS_POLL_MS } from './resumeEditorHelpers';
 import { useResumeExports } from './useResumeExports';
+import { useResumeVaultSync } from './useResumeVaultSync';
 import { createResumeMappingMutators } from './useResumeMappingMutators';
 
 const PARSE_NOTICE_KEY = 'jobs.resume.parseNoticeDismissed.v1';
@@ -503,6 +504,12 @@ export function useResumeEditorState({
     focusTarget?.focus({ preventScroll: true });
   }, []);
 
+  const { syncingVault, syncVaultNotice, handleSyncToVault } = useResumeVaultSync(
+    resume.id,
+    readOnly,
+    isGuest,
+  );
+
   return {
     resume,
     readOnly,
@@ -558,6 +565,9 @@ export function useResumeEditorState({
     handleExport,
     handleExportDocx,
     handleStorageExport,
+    syncingVault,
+    syncVaultNotice,
+    handleSyncToVault,
     ...mutators,
     focusParseField,
     aiAccess,

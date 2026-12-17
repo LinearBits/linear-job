@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, CalendarRange, Info, type LucideIcon } from 'lucide-react';
 import { Tooltip } from '@linearbits/design/components';
 import { companyLogoUrl } from '@/components/shared/CompanyAvatar';
-import { companyLogoSrc } from '@jobs/shell/hub/shared/hubUi';
+import { CompanyAvatar, companyLogoSrc } from '@jobs/shell/hub/shared/hubUi';
 import { cn } from '@/lib/utils/cn';
 import {
   DropdownHeader,
@@ -328,20 +328,15 @@ export function CompanyLogo({
     );
   }
   return (
-    <span
-      aria-hidden
-      className={cn(
-        box,
-        'grid shrink-0 place-items-center rounded-lg border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] font-semibold text-ink2',
+    <CompanyAvatar
+      name={name}
+      className={cn(box, size === 'xs' ? 'rounded-md' : 'rounded-lg')}
+      initialsClassName={
         size === 'xs'
-          ? 'rounded-md text-[length:var(--fs-2xs,0.625rem)]'
-          : size === 'lg'
-            ? 'text-[15px]'
-            : 'text-[length:var(--fs-sm,0.8125rem)]',
-      )}
-    >
-      {name.trim().charAt(0).toUpperCase() || '?'}
-    </span>
+          ? 'text-[length:var(--fs-2xs,0.625rem)]'
+          : 'text-[length:var(--fs-sm,0.8125rem)]'
+      }
+    />
   );
 }
 

@@ -11,7 +11,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 type rolePlaybookRequest struct {
@@ -113,10 +113,10 @@ func (h *Handler) serveRoleFastTrackPlaybook(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if req.EmploymentType == "" {
-		req.EmploymentType = ingest.DeriveEmploymentType("", req.Title, req.Description)
+		req.EmploymentType = jobparse.DeriveEmploymentType("", req.Title, req.Description)
 	}
 	if req.ContractType == "" {
-		req.ContractType = ingest.DeriveContractType("", req.Title, req.Description)
+		req.ContractType = jobparse.DeriveContractType("", req.Title, req.Description)
 	}
 
 	senderName := strings.TrimSpace(displayName)

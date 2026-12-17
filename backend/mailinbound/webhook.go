@@ -68,6 +68,12 @@ type InboundStore interface {
 	CreateInboundNotification(ctx context.Context, profileID, kind, title, body string, jobID, applicationID *string) error
 }
 
+// outboundDeliveryTelemetryStore is optionally implemented by InboundStore
+// backends to persist bounce/complaint/delay statuses onto outbound messages.
+type outboundDeliveryTelemetryStore interface {
+	RecordOutboundEmailDeliveryStatus(ctx context.Context, providerEmailID, status, reason string, recipients []string) error
+}
+
 // Handler receives Resend email.received webhooks.
 type Handler struct {
 	mail               *sharedmail.Service
@@ -163,6 +169,10 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		To          []string `json:"to"`
 		ReceivedFor []string `json:"received_for"`
 		Subject     string   `json:"subject"`
+		Reason      string   `json:"reason"`
+		Bounce      struct {
+			Message string `json:"message"`
+		} `json:"bounce"`
 	}
 	_ = json.Unmarshal(envelope.Data, &data)
 	data.EmailID = pgtext.Text(data.EmailID)
@@ -198,6 +208,15 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if eventType != "" && eventType != "email.received" {
+		if deliveryStatus, defaultReason := outboundDeliveryEvent(eventType); deliveryStatus != "" {
+			reason := strings.TrimSpace(firstNonEmpty(data.Bounce.Message, data.Reason, defaultReason))
+			if store, ok := h.repo.(outboundDeliveryTelemetryStore); ok && strings.TrimSpace(data.EmailID) != "" {
+				if recErr := store.RecordOutboundEmailDeliveryStatus(r.Context(), data.EmailID, deliveryStatus, reason, data.To); recErr != nil {
+					slog.Warn("mailinbound: record delivery telemetry failed", "eventType", eventType, "emailId", data.EmailID, "error", recErr)
+					telemetry.Failure(r.Context(), "webhook.outbound_delivery", recErr, "eventType", eventType)
+				}
+			}
+		}
 		h.commitAndOK(r.Context(), w, dedupeID, eventType)
 		return
 	}
@@ -548,33 +567,4 @@ func (h *Handler) deliverInbound(ctx context.Context, profile *applymail.InboxPr
 		slog.Warn("mailinbound: notification failed", "error", err)
 	}
 	return 0, "", nil
-}
-
-func (h *Handler) commitAndOK(ctx context.Context, w http.ResponseWriter, eventID, eventType string) {
-	if _, err := h.recordWebhookEvent(ctx, eventID, eventType); err != nil {
-		telemetry.Failure(ctx, "webhook.inbound_mail", err, "stage", "idempotency_commit", "eventType", eventType)
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "webhook processing failed")
-		return
-	}
-	telemetry.Event(
-		ctx, "webhook.inbound_mail",
-		"outcome", "success",
-		"eventType", eventType,
-		"duplicate", false,
-	)
-	w.WriteHeader(http.StatusOK)
-}
-
-// forwardIfWanted settles the personal-email copy the insert trigger queued
-// for the account email: released when the candidate forwards this category
-// (everything, unless they narrowed it), dropped otherwise. Idempotent, so a
-// redelivery may call it again.
-func (h *Handler) forwardIfWanted(ctx context.Context, profile *applymail.InboxProfile, messageID int64, label, subject string) {
-	if h.repo == nil || profile == nil {
-		return
-	}
-	forward := !ownPersonalCopy(subject) && h.repo.ShouldForwardLabel(ctx, profile.ProfileID, label)
-	if err := h.repo.SettleEmailForward(ctx, messageID, profile.ProfileID, forward); err != nil {
-		slog.Warn("mailinbound: forward settle failed", "message", messageID, "profile", profile.ProfileID, "error", err)
-	}
 }

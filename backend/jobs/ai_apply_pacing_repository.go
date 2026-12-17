@@ -125,43 +125,6 @@ where site_key = $1`, siteKey)
 	return tag.RowsAffected() > 0, err
 }
 
-// StrikeAIApplySite rests a site that showed a bot check or a rate limit. A
-// strike within a day of the last one doubles the rest, up to the maximum.
-// It returns when the site may be visited again.
-func (r *Repository) StrikeAIApplySite(ctx context.Context, siteKey, reason string, policy AIApplySitePolicy) (time.Time, error) {
-	if siteKey == "" {
-		return time.Time{}, nil
-	}
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return time.Time{}, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	var strikes int
-	err = tx.QueryRow(ctx, `
-insert into linear_job.jobtrace_ai_apply_site_pacing (site_key, strikes, last_strike_at)
-values ($1, 1, now())
-on conflict (site_key) do update set
-  strikes = case when linear_job.jobtrace_ai_apply_site_pacing.last_strike_at < now() - interval '24 hours'
-                   or linear_job.jobtrace_ai_apply_site_pacing.last_strike_at is null then 1
-                 else least(linear_job.jobtrace_ai_apply_site_pacing.strikes + 1, 20) end,
-  last_strike_at = now()
-returning strikes`, siteKey).Scan(&strikes)
-	if err != nil {
-		return time.Time{}, err
-	}
-	var until time.Time
-	if err := tx.QueryRow(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing
-set cooldown_until = greatest(coalesce(cooldown_until, now()), now() + make_interval(mins => $2)),
-    cooldown_reason = $3, updated_at = now()
-where site_key = $1
-returning cooldown_until`, siteKey, cooldownMinutes(policy, strikes), clampLen(reason, 40)).Scan(&until); err != nil {
-		return time.Time{}, err
-	}
-	return until, tx.Commit(ctx)
-}
-
 // aiApplyBlockedRetries is how many times a run that met a rate-limit or
 // block page goes back to the queue before it fails.
 const aiApplyBlockedRetries = 3
@@ -186,18 +149,6 @@ where r.profile_id = $1 and r.id = $2::uuid and r.status = 'running'
 		return nil, err
 	}
 	return r.GetAIApplyRun(ctx, profileID, runID)
-}
-
-// EaseAIApplySite takes one strike off a site after a clean submission.
-func (r *Repository) EaseAIApplySite(ctx context.Context, siteKey string) error {
-	if siteKey == "" {
-		return nil
-	}
-	_, err := r.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_ai_apply_site_pacing
-set strikes = strikes - 1, updated_at = now()
-where site_key = $1 and strikes > 0`, siteKey)
-	return err
 }
 
 // AIApplyUsageSummary reads the candidate's starts over the last 24 hours.

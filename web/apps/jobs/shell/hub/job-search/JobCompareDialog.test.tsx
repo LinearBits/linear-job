@@ -20,9 +20,9 @@ function job(id: string, title: string, applyUrl: string): JobSummary {
     applyUrl,
     status: 'active',
     ghostScore: 12,
-    firstSeenAt: '2026-07-01T00:00:00Z',
-    lastSeenAt: '2026-07-08T00:00:00Z',
-    lastChangedAt: '2026-07-08T00:00:00Z',
+    firstSeenAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+    lastSeenAt: new Date().toISOString(),
+    lastChangedAt: new Date().toISOString(),
     companyLogoUrl: '',
   };
 }

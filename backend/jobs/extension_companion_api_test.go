@@ -674,3 +674,134 @@ func TestExtensionCoverLetterIgnoresAnotherMembersPrivateJob(t *testing.T) {
 		}
 	}
 }
+
+type parentCheckedResumeLookup struct {
+	*fakeExtensionResumeLookup
+	parentByVariant map[string]string
+}
+
+func (p *parentCheckedResumeLookup) ResumeVariantParentID(_ context.Context, variantID, _ string) (string, bool, error) {
+	id, ok := p.parentByVariant[variantID]
+	return id, ok, nil
+}
+
+func TestExtensionVariantParentValidationAndLegacyUrlsBatchStatus(t *testing.T) {
+	t.Parallel()
+	const token = "ljx_variant-parent"
+	resumeA := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"
+	resumeB := "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa2"
+	variantB := "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"
+
+	store := &extensionCompanionTestStore{
+		extensionTestStore: extensionTestStore{
+			authTokenHash: extensionTokenHash(token),
+			captureRecord: &ExtensionCaptureRecord{
+				ApplicationID: "33333333-3333-3333-3333-333333333333",
+				CanonicalURL:  "https://boards.greenhouse.io/acme/jobs/77",
+				ATSProvider:   "greenhouse",
+			},
+			application: &Application{
+				ID:           "33333333-3333-3333-3333-333333333333",
+				Status:       "saved",
+				JobTitle:     "Go Engineer",
+				JobCompany:   "Acme",
+				CanonicalURL: "https://boards.greenhouse.io/acme/jobs/77",
+				Notes:        "Ask about Go runtime",
+				Tags:         []string{"remote"},
+			},
+			applicantProfile: ApplicantProfile{
+				ProfileID: proProfile().ID,
+				Extra: json.RawMessage(`{
+					"activeResumeId": "` + resumeA + `",
+					"activeResumeVariantId": "` + variantB + `"
+				}`),
+			},
+		},
+		apps: []Application{
+			{
+				ID:           "33333333-3333-3333-3333-333333333333",
+				Status:       "saved",
+				JobTitle:     "Go Engineer",
+				JobCompany:   "Acme",
+				CanonicalURL: "https://boards.greenhouse.io/acme/jobs/77",
+				Notes:        "Ask about Go runtime",
+				Tags:         []string{"remote"},
+			},
+		},
+	}
+	resumes := &parentCheckedResumeLookup{
+		fakeExtensionResumeLookup: &fakeExtensionResumeLookup{
+			resumeID: resumeA,
+			mapping:  json.RawMessage(`{"skills":[{"name":"Go"}]}`),
+		},
+		parentByVariant: map[string]string{variantB: resumeB},
+	}
+	h := newTestHandler(store, fakeAuth{p: proProfile()}, resumes, nil, nil, nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	// 1. Cross-resume active variant is dropped rather than mixed across resumes.
+	prefRes, prefVar, found, err := h.preferredExtensionResumeSelection(context.Background(), proProfile().ID)
+	if err != nil || !found || prefRes != resumeA || prefVar != "" {
+		t.Fatalf("preferred selection = (%q, %q, %v, %v), want (%q, \"\", true, nil)", prefRes, prefVar, found, err, resumeA)
+	}
+
+	// 2. Setting active resume rejects a variant belonging to a different resume.
+	putReq := httptest.NewRequest(http.MethodPut, "/api/extension/v1/resumes/active",
+		strings.NewReader(`{"resumeId":"`+resumeA+`","variantId":"`+variantB+`"}`))
+	putReq.Header.Set("Authorization", "Bearer "+token)
+	putRec := httptest.NewRecorder()
+	mux.ServeHTTP(putRec, putReq)
+	if putRec.Code != http.StatusBadRequest {
+		t.Fatalf("mismatched variant status = %d, want 400; body=%s", putRec.Code, putRec.Body.String())
+	}
+
+	// 3. Resolving only variantId recovers parent resumeID.
+	resolvedID, _, resolvedOK, rerr := h.resolveExtensionResumeMapping(context.Background(), proProfile().ID, "", variantB)
+	if rerr != nil || !resolvedOK || resolvedID != resumeB {
+		t.Fatalf("resolved variant parent = (%q, %v, %v), want %q", resolvedID, resolvedOK, rerr, resumeB)
+	}
+
+	// 4. Legacy {urls:[...]} batch-status request also matches tracked apps.
+	batchReq := httptest.NewRequest(http.MethodPost, "/api/extension/v1/applications/batch-status",
+		strings.NewReader(`{"urls":["https://boards.greenhouse.io/acme/jobs/77?utm_source=feed"]}`))
+	batchReq.Header.Set("Authorization", "Bearer "+token)
+	batchRec := httptest.NewRecorder()
+	mux.ServeHTTP(batchRec, batchReq)
+	if batchRec.Code != http.StatusOK || !strings.Contains(batchRec.Body.String(), `"status":"saved"`) {
+		t.Fatalf("batch-status = %d %s", batchRec.Code, batchRec.Body.String())
+	}
+}
+
+func TestExtensionSuggestAnswerMatchesOptionsForSelectFields(t *testing.T) {
+	t.Parallel()
+	const token = "ljx_suggest-select"
+	yes := true
+	store := &extensionCompanionTestStore{
+		extensionTestStore: extensionTestStore{
+			authTokenHash: extensionTokenHash(token),
+			applicantProfile: ApplicantProfile{
+				ProfileID:           proProfile().ID,
+				FullName:            "Alex Rivera",
+				Email:               "alex@example.com",
+				WorkAuthorized:      &yes,
+				AuthorizedCountries: []string{"US"},
+			},
+		},
+	}
+	mux := extensionTestMux(store)
+	req := httptest.NewRequest(http.MethodPost, "/api/extension/v1/answers/suggest", strings.NewReader(`{
+		"question":"Are you legally authorized to work in the United States?",
+		"type":"select",
+		"options":["Yes, I am authorized","No, I require sponsorship"]
+	}`))
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if !strings.Contains(rec.Body.String(), `"answer":"Yes, I am authorized"`) && !strings.Contains(rec.Body.String(), `"answer":"Yes"`) {
+		t.Fatalf("unexpected suggest answer body: %s", rec.Body.String())
+	}
+}

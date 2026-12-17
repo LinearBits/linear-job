@@ -74,10 +74,13 @@ export function ResumeExportDialog({
   exportingDocx: boolean;
   storageExporting: boolean;
   onSave: () => Promise<unknown>;
-  /** Given the export filename (no extension). */
-  onExportPdf: (fileStem: string) => Promise<void> | void;
-  onExportDocx: (fileStem: string) => Promise<void> | void;
-  onExportStorage: () => Promise<void> | void;
+  /** Given the export filename (no extension) and optional redaction flag. */
+  onExportPdf: (fileStem: string, options?: { redactContact?: boolean }) => Promise<void> | void;
+  onExportDocx: (fileStem: string, options?: { redactContact?: boolean }) => Promise<void> | void;
+  onExportStorage: (
+    format: 'docx' | 'pdf',
+    options?: { redactContact?: boolean },
+  ) => Promise<void> | void;
   onOpenShare?: (() => void) | undefined;
   onOpenTranslate?: (() => void) | undefined;
   /**
@@ -91,6 +94,7 @@ export function ResumeExportDialog({
   const { push: toast } = useToast();
   const [customStem, setCustomStem] = useState(() => resumeFileStem(title));
   const [redactContact, setRedactContact] = useState(false);
+  const [storageFormat, setStorageFormat] = useState<'docx' | 'pdf'>('docx');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savingAndExporting, setSavingAndExporting] = useState(false);
   const [redactedPdfBusy, setRedactedPdfBusy] = useState(false);
@@ -285,7 +289,7 @@ export function ResumeExportDialog({
               className="h-8 w-full rounded-lg border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink"
             />
             <p id={`${stemId}-hint`} className="mt-1 text-[length:var(--fs-2xs)] text-ink3">
-              Saves as {stem}.pdf
+              Saves as {stem}.pdf / .docx
             </p>
           </div>
 
@@ -328,7 +332,7 @@ export function ResumeExportDialog({
               type="button"
               disabled={exporting || savingAndExporting || Boolean(serverExportBlocked)}
               title={serverExportBlocked}
-              onClick={() => void ensureSavedThen(() => onExportPdf(stem))}
+              onClick={() => void ensureSavedThen(() => onExportPdf(stem, { redactContact }))}
               className="rstudio-export-tile rstudio-export-tile--primary"
             >
               {exporting || savingAndExporting ? (
@@ -339,7 +343,7 @@ export function ResumeExportDialog({
               <span>
                 <strong>Selectable PDF</strong>
                 <small>
-                  {redactContact ? 'Keeps your contact details' : 'Print-ready, ATS-parseable'}
+                  {redactContact ? 'Redacts your contact details' : 'Print-ready, ATS-parseable'}
                 </small>
               </span>
             </button>
@@ -349,7 +353,7 @@ export function ResumeExportDialog({
                 type="button"
                 disabled={exportingDocx || savingAndExporting || Boolean(serverExportBlocked)}
                 title={serverExportBlocked}
-                onClick={() => void ensureSavedThen(() => onExportDocx(stem))}
+                onClick={() => void ensureSavedThen(() => onExportDocx(stem, { redactContact }))}
                 className="rstudio-export-tile"
               >
                 {exportingDocx ? (
@@ -360,13 +364,13 @@ export function ResumeExportDialog({
                 <span>
                   <strong>Word (DOCX)</strong>
                   <small>
-                    {redactContact ? 'Keeps your contact details' : 'Best for recruiter edits'}
+                    {redactContact ? 'Redacts your contact details' : 'Best for recruiter edits'}
                   </small>
                 </span>
               </button>
             ) : null}
 
-            {redactContact ? (
+            {isGuest && redactContact ? (
               <button
                 type="button"
                 disabled={redactedPdfBusy}
@@ -498,23 +502,50 @@ export function ResumeExportDialog({
               </button>
 
               {!isGuest && !readOnly ? (
-                <button
-                  type="button"
-                  disabled={storageExporting || savingAndExporting || Boolean(serverExportBlocked)}
-                  title={serverExportBlocked}
-                  onClick={() => void ensureSavedThen(onExportStorage)}
-                  className="rstudio-export-tile rstudio-export-tile--row"
-                >
-                  {storageExporting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  ) : (
-                    <CloudUpload className="h-4 w-4" aria-hidden />
-                  )}
-                  <span>
-                    <strong>Save to storage</strong>
-                    <small>Word copy to your connected storage</small>
-                  </span>
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={storageExporting || savingAndExporting || Boolean(serverExportBlocked)}
+                    title={serverExportBlocked}
+                    onClick={() =>
+                      void ensureSavedThen(() =>
+                        onExportStorage(storageFormat, { redactContact }),
+                      )
+                    }
+                    className="rstudio-export-tile rstudio-export-tile--row flex-1"
+                  >
+                    {storageExporting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : (
+                      <CloudUpload className="h-4 w-4" aria-hidden />
+                    )}
+                    <span>
+                      <strong>Save to storage ({storageFormat.toUpperCase()})</strong>
+                      <small>
+                        {redactContact
+                          ? `Redacted ${storageFormat.toUpperCase()} to connected storage`
+                          : `${storageFormat.toUpperCase()} copy to your connected storage`}
+                      </small>
+                    </span>
+                  </button>
+                  <div className="inline-flex rounded-lg border border-edge bg-panel p-0.5 text-[11px]" role="group" aria-label="Storage format">
+                    {(['docx', 'pdf'] as const).map((fmt) => (
+                      <button
+                        key={fmt}
+                        type="button"
+                        aria-pressed={storageFormat === fmt}
+                        onClick={() => setStorageFormat(fmt)}
+                        className={
+                          storageFormat === fmt
+                            ? 'rounded-md bg-[var(--accent)] px-2 py-1 font-medium text-white'
+                            : 'rounded-md px-2 py-1 text-ink3 hover:text-ink'
+                        }
+                      >
+                        {fmt.toUpperCase()}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               ) : null}
             </div>
           </div>

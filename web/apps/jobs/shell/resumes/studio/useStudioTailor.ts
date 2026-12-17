@@ -15,8 +15,19 @@ import {
 import { onResumeVariantSaved } from '../data/resumeVariantSaved';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { reorderMappingForFocus } from '../customize/reorder';
-import { reorderForKeywords, targetLabel } from './targetJob';
+import { targetLabel, reorderForKeywords } from './targetJob';
 import type { TargetJobState } from './useTargetJob';
+import {
+  readResumeTokenSavings,
+  recordResumeTokenSavings,
+  type ResumeTokenSavingsLedger,
+} from './tokenSavingsStore';
+
+export interface ServerExportOptions {
+  stem?: string | undefined;
+  redactContact?: boolean | undefined;
+  storageFormat?: 'docx' | 'pdf' | undefined;
+}
 
 /** A tailored version previewed on the page before it is applied or kept. */
 export interface TailorDraft {
@@ -72,6 +83,18 @@ export function useStudioTailor({
   const [busy, setBusy] = useState<'rules' | 'ai' | 'save' | null>(null);
   const [exporting, setExporting] = useState<string | null>(null);
   const [hostedDrafts, setHostedDrafts] = useState<HostedDraftAllowance | null>(null);
+  const [tokenLedger, setTokenLedger] = useState<ResumeTokenSavingsLedger>(() =>
+    readResumeTokenSavings(resumeId),
+  );
+  useEffect(() => {
+    setTokenLedger(readResumeTokenSavings(resumeId));
+  }, [resumeId]);
+  const recordSavings = useCallback(
+    (stats: TokenSavingsStats | undefined, cached: boolean | undefined) => {
+      setTokenLedger(recordResumeTokenSavings(resumeId, stats, cached));
+    },
+    [resumeId],
+  );
   const aiInFlight = useRef(false);
   const activeResume = useRef(resumeId);
   activeResume.current = resumeId;
@@ -144,16 +167,16 @@ export function useStudioTailor({
     setDraft({ mapping: next, label, origin: 'rules', session: nextSession() });
   }, [confirmDropDraft, label, mapping, target.keywords, target.target.focus, target.target.role]);
 
-  /** AI tailoring on the server: only the retrieved vector chunks are sent. */
+  /** AI tailoring on the server: distilled JD + resume-first prefix cache + >=85% similarity reuse. */
   const runAi = useCallback(
-    async (fresh = false, hosted = false) => {
+    async (fresh = false, hosted = false, depth: 'lean' | 'full' = 'lean') => {
       const jobDescription = target.target.description.trim();
       if (
         !canSaveVariants ||
         busy ||
         aiInFlight.current ||
         (hosted && !jobDescription) ||
-        !confirmDropDraft()
+        (!fresh && !confirmDropDraft())
       )
         return;
       aiInFlight.current = true;
@@ -167,6 +190,8 @@ export function useStudioTailor({
             target.target.focus || target.keywords[0]?.label || target.target.role || 'general',
           targetRole: target.target.role,
           mode: 'ai',
+          depth,
+          label,
           ...(jobDescription ? { jobDescription } : {}),
           ...(fresh ? { fresh: true } : {}),
           ...(hosted ? { hosted: true } : {}),
@@ -178,10 +203,12 @@ export function useStudioTailor({
           return;
         }
         if (res.result.hostedDrafts) setHostedDrafts(res.result.hostedDrafts);
+        recordSavings(res.result.tokenSavings, res.result.cached);
         // The draft on the page may have been edited or swapped while this ran.
         const now = draftRef.current;
         if (
           now !== before &&
+          !fresh &&
           isPrecious(now) &&
           !window.confirm(
             'The AI draft is ready. Replace the draft you changed while it ran? Running it again is free: the answer is cached.',
@@ -201,6 +228,10 @@ export function useStudioTailor({
           cached: res.result.cached,
           session: nextSession(),
         });
+      } catch (err) {
+        if (activeResume.current === resumeId) {
+          toast(err instanceof Error && err.message ? err.message : 'Could not tailor résumé.', 'bad');
+        }
       } finally {
         aiInFlight.current = false;
         setBusy(null);
@@ -214,6 +245,7 @@ export function useStudioTailor({
       label,
       mapping,
       onAiNotConfigured,
+      recordSavings,
       resumeId,
       target,
       toast,
@@ -332,22 +364,31 @@ export function useStudioTailor({
   );
 
   const exportVariant = useCallback(
-    async (variant: ResumeVariant, format: 'docx' | 'pdf' | 'storage') => {
+    async (
+      variant: ResumeVariant,
+      format: 'docx' | 'pdf' | 'storage',
+      options?: ServerExportOptions,
+    ) => {
       if (exporting) return;
       setExporting(`${variant.id}:${format}`);
       try {
         if (format === 'storage') {
-          const res = await exportResumeVariantToStorage(resumeId, variant.id, 'docx');
+          const storageFormat = options?.storageFormat ?? 'docx';
+          const res = await exportResumeVariantToStorage(resumeId, variant.id, storageFormat, {
+            ...(options?.redactContact ? { redactContact: true } : {}),
+          });
           if (!res.ok) toast(res.error || 'Storage export failed.', 'bad');
           else toast(`${res.data.filename} saved to your storage.`, 'good');
           return;
         }
         const suffix = variant.label.trim() || variant.targetRole.trim() || variant.focus.trim();
+        const fileName = options?.stem || (suffix ? `${title}-${suffix}` : title);
         const res = await downloadResumeVariantExport(
           resumeId,
           variant.id,
           format,
-          suffix ? `${title}-${suffix}` : title,
+          fileName,
+          ...(options?.redactContact ? [{ redact: true }] : []),
         );
         if (!res.ok) toast(res.error || `${format.toUpperCase()} export failed.`, 'bad');
         else track('jobs_resume_export', { signed_in: 'yes' });
@@ -371,6 +412,9 @@ export function useStudioTailor({
     runRules,
     runAi,
     hostedDrafts,
+    tokenLedger,
+    recordSavings,
+    addVariant,
     editDraft,
     applyDraft,
     discardDraft,

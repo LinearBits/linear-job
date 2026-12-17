@@ -6,8 +6,9 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { Building2, EyeOff, FilterX, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import { Building2, EyeOff, FilterX, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { ROLE_VISUALS } from '@jobs/design/roleVisuals';
 import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
@@ -191,6 +192,8 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
     },
     allFiltersRef,
   ) {
+    const hasInbox = useFeatureFlag('jobs_inbox');
+    const phone = useMediaQuery('(max-width: 639px)');
     const set = (patch: Partial<JobsFilterState>) => onFilter({ ...filter, ...patch });
     // The More filters pill opens the full sheet, so the sheet hands focus back
     // to it; Clear all unmounts itself and lands there too instead of <body>.
@@ -205,11 +208,12 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
       [allFiltersRef],
     );
     useLayoutEffect(() => {
+      if (phone) return;
       setAllFiltersButton(
         moreWrapRef.current?.querySelector<HTMLButtonElement>('button[aria-haspopup]') ?? null,
       );
       return () => setAllFiltersButton(null);
-    }, [setAllFiltersButton]);
+    }, [setAllFiltersButton, phone]);
 
     // ── Role ────────────────────────────────────────────────────────────────
     const selectedRoles = new Set(filter.roles);
@@ -304,10 +308,6 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
       (activeContractTypes.length > 0 ? 1 : 0);
     const moreCount = Math.max(0, activeCount - shownOnPills);
 
-    // Tablet and up: count, sort and view end the pill row (filling a wrapped
-    // line); phones scroll the pills, so these get a row of their own.
-    const inline = useMediaQuery('(min-width: 640px)');
-
     const results = (
       <>
         <span
@@ -364,7 +364,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
           role="toolbar"
           aria-label="Job filters"
           onKeyDown={onToolbarKeyDown}
-          className="jobs-filter-scroll -mx-3 flex min-w-0 items-center gap-1.5 overflow-x-auto px-3 pb-0.5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&::-webkit-scrollbar]:hidden"
+          className="flex min-w-0 flex-wrap items-center gap-1.5"
         >
           <FilterDropdown
             label="Role"
@@ -727,6 +727,30 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
             </FilterDropdown>
           </span>
 
+          <FilterDropdown
+            label={phone ? 'Quick' : 'Quick searches'}
+            ariaLabel="Quick searches"
+            icon={phone ? undefined : Search}
+            width={320}
+          >
+            {(close) => (
+              <div className="flex flex-col gap-px p-1.5">
+                <DropdownHeader title="Quick searches" />
+                {QUICK_SEARCH_PRESETS.filter(
+                  (preset) => hasInbox || preset.patch.applicationChannel !== 'email',
+                ).map((preset) => (
+                  <MenuItem
+                    key={preset.id}
+                    icon={Search}
+                    label={preset.label}
+                    hint={preset.hint}
+                    onClick={() => set(preset.patch)}
+                    close={close}
+                  />
+                ))}
+              </div>
+            )}
+          </FilterDropdown>
           {activeCount > 0 && (
             <button
               type="button"
@@ -740,33 +764,25 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
               Clear all
             </button>
           )}
-          {inline ? (
-            <div className="ml-auto flex shrink-0 items-center gap-1 pl-1">{results}</div>
-          ) : null}
+          {!phone && (
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-1">{results}</div>
+          )}
         </div>
-
-        {inline ? null : (
-          <div className="flex flex-wrap items-center justify-end gap-1">{results}</div>
-        )}
-
-        <div
-          role="group"
-          aria-label="Quick search presets"
-          className="flex flex-wrap items-center gap-1.5"
-        >
-          <span className="text-[length:var(--fs-2xs)] font-medium text-ink3">Quick tracks:</span>
-          {QUICK_SEARCH_PRESETS.map((preset) => (
+        {phone && (
+          <div className="flex flex-wrap items-center justify-end gap-1">
             <button
-              key={preset.id}
               type="button"
-              title={preset.hint}
-              onClick={() => set(preset.patch)}
-              className="inline-flex h-6 items-center rounded-full border border-edge/80 bg-panel px-2.5 text-[length:var(--fs-2xs)] font-medium text-ink2 transition-colors hover:border-[var(--jh-line)] hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+              className="jobs-btn-soft mr-auto"
+              ref={setAllFiltersButton}
+              aria-haspopup="dialog"
+              onClick={onOpenAllFilters}
             >
-              {preset.label}
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              All filters
             </button>
-          ))}
-        </div>
+            {results}
+          </div>
+        )}
       </div>
     );
   },

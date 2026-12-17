@@ -5,7 +5,6 @@ import (
 	"errors"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
@@ -33,15 +32,13 @@ where profile_id = $1`, pid).Scan(&out.TrackedApplications, &out.Interviewing, &
 	return out, err
 }
 
-// dashboardMetricsQuery reads tracked boards, visible active jobs, pipeline
-// rows, and minutes since the freshest poll of a poll-enabled board.
+// dashboardMetricsQuery counts direct employer organizations, published direct
+// postings, and member pipeline applications (crawled catalog polling retired).
 const dashboardMetricsQuery = `
 select
-  (select count(*) from linear_job.jobtrace_companies)::int,
-  (` + jobs.CountVisibleJobsSQL + `)::int,
-  (select count(*) from linear_job.jobtrace_applications)::int,
-  (select extract(epoch from (now() - max(last_polled_at))) / 60
-   from linear_job.jobtrace_companies where poll_enabled)::float8`
+  (select count(*) from linear_job.employer_organizations)::int,
+  (select count(*) from linear_job.employer_job_postings where status = 'published')::int,
+  (select count(*) from linear_job.jobtrace_applications)::int`
 
 // DashboardMetrics is the Jobs share of the admin dashboard KPIs.
 func (h *Hub) DashboardMetrics(ctx context.Context) (jobcontract.DashboardMetrics, error) {
@@ -50,7 +47,7 @@ func (h *Hub) DashboardMetrics(ctx context.Context) (jobcontract.DashboardMetric
 		return out, errNoDatabase
 	}
 	err := h.db.Pool().QueryRow(ctx, dashboardMetricsQuery).Scan(
-		&out.Companies, &out.ActiveJobs, &out.Applications, &out.PollStaleMinutes,
+		&out.Companies, &out.ActiveJobs, &out.Applications,
 	)
 	return out, err
 }

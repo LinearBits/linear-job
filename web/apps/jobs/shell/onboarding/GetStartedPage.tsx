@@ -31,11 +31,7 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import {
-  getApplyPreferences,
-  saveApplyPreferences,
-  setAutopilot,
-} from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { getApplyPreferences, saveApplyPreferences } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { saveAIApplySettings } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { NewKitDialog } from '@jobs/shell/apply/kits/NewKitDialog';
 import { APPLY_INPUT, APPLY_LABEL } from '@jobs/shell/apply/applyUi';
@@ -278,43 +274,12 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
   );
 }
 
-const AI_MODES = [
-  {
-    id: 'manual',
-    label: 'I pick each job',
-    hint: 'Matches wait for you; nothing is sent until you approve it.',
-  },
-  {
-    id: 'hybrid',
-    label: 'Strong matches go on their own',
-    hint: 'Top matches are sent for you; the rest wait for review.',
-  },
-  {
-    id: 'auto',
-    label: 'Apply for me',
-    hint: 'Every match above your floor is sent, within your daily cap.',
-  },
-] as const;
-
 const PRO_ADDS = [
   'AI Apply sends up to 200 applications a month on Greenhouse, Lever, Ashby and Workday, with a check before each one.',
   '20 hosted résumé and cover-letter drafts a month. Your own AI key stays free.',
-  '50 saved searches with faster alerts (10 on Free).',
 ] as const;
 
-function AIApplyStep({
-  current,
-  entitled = true,
-  onSaved,
-}: {
-  current: string;
-  entitled?: boolean;
-  onSaved: () => void;
-}) {
-  const name = useId();
-  const [mode, setMode] = useState<(typeof AI_MODES)[number]['id']>(
-    current === 'auto' || current === 'hybrid' ? current : 'manual',
-  );
+function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; plan: boolean } | null>(null);
   // An impersonating admin never turns on sending for the member.
@@ -331,8 +296,8 @@ function AIApplyStep({
     return (
       <div className="flex flex-col gap-2.5 text-[length:var(--fs-xs)]">
         <p className="text-ink2">
-          Matching and AI Apply are part of <strong className="text-ink">LinearBits Pro</strong>.
-          You can still upload résumés, build manual kits, and track applications free.
+          AI Apply is part of <strong className="text-ink">LinearBits Pro</strong>. You can still
+          upload résumés, build manual kits, and track applications free.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {upgradeAvailable ? (
@@ -374,16 +339,14 @@ function AIApplyStep({
     setBusy(true);
     setError(null);
     try {
-      await saveAIApplySettings({ enabled: true, mode });
-      // Automatic and hybrid modes switch matching on themselves.
-      if (mode === 'manual') await setAutopilot('resume');
+      await saveAIApplySettings({ enabled: true, mode: 'manual' });
       onSaved();
     } catch (err) {
       const status = err instanceof ApiRequestError ? err.status : 0;
       setError(
         status === 402 || status === 403
           ? {
-              text: 'Matching and sending applications for you need a plan with AI Apply.',
+              text: 'You need a plan with AI Apply to send applications.',
               plan: true,
             }
           : { text: 'Could not save. Try again.', plan: false },
@@ -395,31 +358,10 @@ function AIApplyStep({
 
   return (
     <div className="flex flex-col gap-3">
-      <fieldset className="flex flex-col gap-2">
-        <legend className="sr-only">How AI Apply works for you</legend>
-        {AI_MODES.map((option) => (
-          <label
-            key={option.id}
-            className={cn(
-              'flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-[length:var(--fs-xs)]',
-              mode === option.id ? 'border-[var(--jh-line)] bg-[var(--jh-soft)]' : 'border-edge',
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={option.id}
-              checked={mode === option.id}
-              onChange={() => setMode(option.id)}
-              className="mt-0.5"
-            />
-            <span>
-              <span className="block font-medium text-ink">{option.label}</span>
-              <span className="block text-ink3">{option.hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <p className="text-ink2">
+        Choose saved roles in AI Apply and review them before you queue them. Turning it on won’t
+        send an application.
+      </p>
       {error ? (
         <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
           {error.text}{' '}
@@ -439,7 +381,7 @@ function AIApplyStep({
           onClick={() => void save()}
         >
           {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          Turn on matching
+          Enable AI Apply
         </button>
       </div>
     </div>
@@ -450,7 +392,7 @@ function AIApplyStep({
  * `/jobs/get-started`: résumé, targets, the form basics, AI Apply, the Job
  * Companion and a first kit, in order.
  */
-export function GetStartedPage() {
+export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}) {
   const signedIn = useSignedIn();
   const { loading } = useAuth();
   const companionMode = useCompanionStepMode();
@@ -478,6 +420,9 @@ export function GetStartedPage() {
   }
   if (error && !status) {
     // The page frame and title stay; only the steps could not load.
+    if (embedded) {
+      return <JobsInlineError message="Could not load your setup steps." onRetry={refresh} />;
+    }
     return (
       <JobsScrollFrame innerClassName="max-w-6xl">
         <JobsCommandRow title="Get started" hue="teal" headingLevel={1} />
@@ -509,14 +454,8 @@ export function GetStartedPage() {
   });
   const missingEssentials = (status.vaultMissing ?? []).map((key) => ESSENTIAL_LABELS[key]);
 
-  return (
-    <JobsScrollFrame innerClassName="max-w-6xl">
-      <JobsCommandRow
-        title="Get started"
-        hue="teal"
-        headingLevel={1}
-        subtitle={`${done} of ${total} done`}
-      />
+  const content = (
+    <>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-3">
           {error ? (
@@ -531,7 +470,7 @@ export function GetStartedPage() {
               summary={
                 status.resume
                   ? 'Your résumé is in.'
-                  : 'Upload or write one; matching and applications start from it.'
+                  : 'Upload a résumé or write one to use when you apply.'
               }
             >
               <Link to={JOBS_PATHS.resumes} className="jobs-btn-hue self-start">
@@ -545,7 +484,7 @@ export function GetStartedPage() {
               summary={
                 status.preferences
                   ? 'Your target titles are set.'
-                  : 'Titles and places decide which jobs match.'
+                  : 'Set your target job titles and locations.'
               }
             >
               <TargetsForm onSaved={refresh} />
@@ -567,18 +506,14 @@ export function GetStartedPage() {
             <Step
               {...stepProps('matching')}
               icon={<Sparkles className="size-3.5" />}
-              title="Start getting matches"
+              title="Set up AI Apply"
               summary={
                 status.matching
-                  ? 'Matching is on. New matches arrive in AI Apply.'
-                  : 'Turn on matching and decide how much AI Apply does on its own. Change it any time.'
+                  ? 'AI Apply is ready for roles you choose.'
+                  : 'Review saved roles before adding them to the queue.'
               }
             >
-              <AIApplyStep
-                current={status.aiApplyMode}
-                entitled={status.aiApplyEntitled !== false}
-                onSaved={refresh}
-              />
+              <AIApplyStep entitled={status.aiApplyEntitled !== false} onSaved={refresh} />
             </Step>
             {companionMode === 'hidden' ? null : (
               <Step
@@ -629,10 +564,10 @@ export function GetStartedPage() {
               className="jobs-card flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-[length:var(--fs-xs)]"
             >
               <span className="min-w-0 flex-1 font-medium text-ink">
-                You're all set. Matches arrive in AI Apply.
+                You're all set. Save your first role from Company Radar.
               </span>
-              <Link to={JOBS_PATHS.applyAI} className="jobs-btn-hue">
-                Review matches
+              <Link to={JOBS_PATHS.companies} className="jobs-btn-hue">
+                Open Company Radar
               </Link>
             </div>
           ) : null}
@@ -641,7 +576,7 @@ export function GetStartedPage() {
               <Rocket className="size-3.5 text-ink3" aria-hidden />
               <span className="min-w-0 flex-1">Plan your first week</span>
               <span className="text-[length:var(--fs-xs)] font-normal text-ink3 max-sm:hidden">
-                Optional · market pay, skill gaps, practice
+                Optional · targets and practice goals
               </span>
               <ChevronDown
                 className="size-3.5 shrink-0 text-ink3 transition-transform group-open:rotate-180"
@@ -671,6 +606,20 @@ export function GetStartedPage() {
           }}
         />
       ) : null}
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <JobsScrollFrame innerClassName="max-w-6xl">
+      <JobsCommandRow
+        title="Get started"
+        hue="teal"
+        headingLevel={1}
+        subtitle={`${done} of ${total} done`}
+      />
+      {content}
     </JobsScrollFrame>
   );
 }

@@ -32,6 +32,7 @@ import {
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { JobsModuleFlag } from '@jobs/lib/jobsModules';
+import { JOBS_SETTINGS_NAV_SUBROUTES } from './jobsSettingsNav';
 
 /**
  * The one map of Jobs navigation. The header, the phone drawer, the page bar,
@@ -109,17 +110,19 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
       },
       {
         id: 'search',
-        label: 'Find jobs',
-        subtitle: 'Every open tech role',
-        keywords: 'search board jobs filter',
+        label: 'Scout & Intake',
+        short: 'Scout',
+        subtitle: 'Capture any live job URL or JD into Pipeline & AI Apply',
+        keywords: 'search scout intake url paste capture jobs',
         to: JOBS_PATHS.search,
         icon: Search,
       },
       {
         id: 'companies',
-        label: 'Companies',
-        subtitle: 'Employers hiring now',
-        keywords: 'employers directory',
+        label: 'Company Radar',
+        short: 'Radar',
+        subtitle: '2,325 tech employers — open live ATS boards',
+        keywords: 'employers directory radar companies watchlist',
         to: JOBS_PATHS.companies,
         icon: Building2,
       },
@@ -127,16 +130,16 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
   },
   {
     id: 'discover',
-    label: 'Discover',
+    label: 'Comp Lab',
     icon: Compass,
     hue: 'sky',
     pages: [
       {
         id: 'market',
         flag: 'jobs_market',
-        label: 'Trends',
-        subtitle: 'See which roles and skills are in demand',
-        keywords: 'market pulse hiring skills',
+        label: 'Offer Lab',
+        subtitle: 'Model total comp & compare offers client-side',
+        keywords: 'offer calculator total comp equity market',
         to: JOBS_PATHS.market,
         icon: Activity,
         end: true,
@@ -144,9 +147,9 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
       {
         id: 'salaries',
         flag: 'jobs_market',
-        label: 'Salaries',
-        subtitle: 'Compare pay by role and location',
-        keywords: 'compensation pay ranges market',
+        label: 'Comp Bands',
+        subtitle: 'Official reference pay bands by role and level',
+        keywords: 'compensation pay ranges salaries benchmarks',
         to: JOBS_PATHS.salaries,
         icon: Banknote,
       },
@@ -323,11 +326,12 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
   {
     id: 'settings',
     label: 'Settings',
-    subtitle: 'Notifications, inbox, assistants & your data',
-    keywords: 'notifications inbox assistants telegram export data account',
+    subtitle: 'Search, matching, pipeline, inbox, AI providers, display & data',
+    keywords: 'settings preferences notifications inbox assistants telegram export data account',
     to: JOBS_PATHS.settings,
     icon: Settings,
-    requiresAuth: true,
+    subrouteLabel: 'Settings sections',
+    subroutes: JOBS_SETTINGS_NAV_SUBROUTES,
   },
   {
     id: 'get-started',
@@ -452,7 +456,15 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
   }
   const utility = JOBS_UTILITY_PAGES.find((page) => matchesPath(pathname, page.to));
   if (utility) {
-    return { workspace: null, page: utility, leaf: null, icon: utility.icon, hue: 'teal' };
+    const leaf =
+      utility.subroutes?.find((sub) => matchesPath(pathname, sub.path)) ?? null;
+    return {
+      workspace: null,
+      page: utility,
+      leaf,
+      icon: leaf?.icon ?? utility.icon,
+      hue: 'teal',
+    };
   }
   return { workspace: null, page: null, leaf: null, icon: House, hue: 'teal' };
 }
@@ -523,12 +535,23 @@ export const JOBS_DESTINATIONS: readonly JobsDestination[] = [
       return [own, ...subs];
     }),
   ),
-  ...JOBS_UTILITY_PAGES.map((page) => ({
-    id: page.id,
-    ...(page.flag ? { flag: page.flag } : {}),
-    label: page.label,
-    icon: page.icon,
-    to: page.to,
-    keywords: [page.label, page.keywords].filter(Boolean).join(' ').toLowerCase(),
-  })),
+  ...JOBS_UTILITY_PAGES.flatMap((page): JobsDestination[] => {
+    const own: JobsDestination = {
+      id: page.id,
+      ...(page.flag ? { flag: page.flag } : {}),
+      label: page.label,
+      icon: page.icon,
+      to: page.to,
+      keywords: [page.label, page.keywords].filter(Boolean).join(' ').toLowerCase(),
+    };
+    const subs: JobsDestination[] = (page.subroutes ?? []).map((sub) => ({
+      id: `${page.id}:${sub.label.toLowerCase().replace(/\s+/g, '-')}`,
+      ...(page.flag ? { flag: page.flag } : {}),
+      label: `${page.label} · ${sub.label}`,
+      icon: sub.icon,
+      to: sub.path,
+      keywords: [page.label, sub.label, sub.keywords].filter(Boolean).join(' ').toLowerCase(),
+    }));
+    return [own, ...subs];
+  }),
 ];

@@ -73,8 +73,8 @@ func TestATSScoreSemanticSkippedForGuest(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if got.SemanticSkipped != "sign_in_required" {
-		t.Fatalf("semanticSkipped = %q, want sign_in_required", got.SemanticSkipped)
+	if got.SemanticSkipped != "client_side_only" {
+		t.Fatalf("semanticSkipped = %q, want client_side_only", got.SemanticSkipped)
 	}
 }
 

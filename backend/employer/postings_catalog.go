@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-job/internal/postingtext"
 	"github.com/LinearBits/linear-job/internal/roles"
 	"github.com/jackc/pgx/v5"
 )
@@ -174,7 +175,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		now := time.Now().UTC()
 		postedAt = &now
 	}
-	applyURL := p.ApplyURL
+	applyURL, canonicalApplyURL, compMin, compMax, compCurrency, compUnit := employerCatalogFields(*p)
 	applyEmail := ""
 	if p.ApplicationRoute == "email" {
 		applyEmail = p.ApplyEmail
@@ -184,15 +185,15 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 	err = tx.QueryRow(ctx, `
 		insert into linear_job.jobtrace_jobs(
 		  company_id, external_id, title, location, remote, department,
-		  apply_url, apply_email, content_hash, status, description, hidden,
+		  apply_url, canonical_apply_url, apply_email, content_hash, status, description, hidden,
 		  posted_at, skills, role, work_mode, employment_type, seniority,
-		  salary_min, salary_max, salary_currency, sponsorship, benefits,
-		  industry, company_size, application_channel, screening_questions,
-		  role_category, first_seen_at, last_seen_at, last_changed_at, disappeared_at
+		  salary_min, salary_max, salary_currency, comp_min, comp_max, comp_currency, comp_unit,
+		  sponsorship, benefits, industry, company_size, application_channel, screening_questions,
+		  role_category, is_canonical, canonical_job_id, first_seen_at, last_seen_at, last_changed_at, disappeared_at
 		) values (
-		  $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, 'active', $10, false,
-		  $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-		  $22, $23, $24, $25::jsonb, $26, now(), now(), now(), null
+		  $1::uuid, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'active', $11, false,
+		  $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24,
+		  $25, $26, $27, $28, $29, $30::jsonb, $31, true, null, now(), now(), now(), null
 		)
 		on conflict (company_id, external_id) do update set
 		  title=excluded.title,
@@ -200,6 +201,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  remote=excluded.remote,
 		  department=excluded.department,
 		  apply_url=excluded.apply_url,
+		  canonical_apply_url=excluded.canonical_apply_url,
 		  apply_email=excluded.apply_email,
 		  content_hash=excluded.content_hash,
 		  status='active',
@@ -214,6 +216,10 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  salary_min=excluded.salary_min,
 		  salary_max=excluded.salary_max,
 		  salary_currency=excluded.salary_currency,
+		  comp_min=excluded.comp_min,
+		  comp_max=excluded.comp_max,
+		  comp_currency=excluded.comp_currency,
+		  comp_unit=excluded.comp_unit,
 		  sponsorship=excluded.sponsorship,
 		  benefits=excluded.benefits,
 		  industry=excluded.industry,
@@ -221,6 +227,8 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  application_channel=excluded.application_channel,
 		  screening_questions=excluded.screening_questions,
 		  role_category=excluded.role_category,
+		  is_canonical=true,
+		  canonical_job_id=null,
 		  last_seen_at=now(),
 		  last_changed_at=case
 		    when linear_job.jobtrace_jobs.content_hash is distinct from excluded.content_hash
@@ -232,10 +240,10 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 		  disappeared_at=null
 		returning id::text`,
 		companyID, "employer:"+p.ID, p.Title, p.Location, p.WorkMode == "remote",
-		p.Department, applyURL, applyEmail, contentHash, p.Description,
+		p.Department, applyURL, canonicalApplyURL, applyEmail, contentHash, p.Description,
 		postedAt, p.Skills, classifiedRole, p.WorkMode, p.EmploymentType, p.Seniority,
-		p.SalaryMin, p.SalaryMax, p.SalaryCurrency, p.Sponsorship, p.Benefits,
-		p.Industry, p.CompanySize, p.ApplicationRoute, p.ScreeningQuestions,
+		p.SalaryMin, p.SalaryMax, p.SalaryCurrency, compMin, compMax, compCurrency, compUnit,
+		p.Sponsorship, p.Benefits, p.Industry, p.CompanySize, p.ApplicationRoute, p.ScreeningQuestions,
 		classifiedRole,
 	).Scan(&jobID)
 	if err != nil {
@@ -244,7 +252,7 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 	if p.ApplicationRoute == "internal" {
 		applyURL = InternalApplyPath(jobID)
 		if _, err := tx.Exec(ctx, `
-			update linear_job.jobtrace_jobs set apply_url=$2 where id=$1::uuid`,
+			update linear_job.jobtrace_jobs set apply_url=$2, canonical_apply_url=$2 where id=$1::uuid`,
 			jobID, applyURL); err != nil {
 			return err
 		}
@@ -263,4 +271,18 @@ func projectPostingTx(ctx context.Context, tx pgx.Tx, p *Posting, active bool) e
 // applications on LinearBits: the Jobs search page opened on that job.
 func InternalApplyPath(jobID string) string {
 	return "/jobs/search?job=" + url.QueryEscape(jobID)
+}
+
+func employerCatalogFields(p Posting) (applyURL, canonicalApplyURL string, compMin, compMax *int, compCurrency, compUnit string) {
+	applyURL = strings.TrimSpace(p.ApplyURL)
+	if applyURL != "" && p.ApplicationRoute != "internal" {
+		canonicalApplyURL = postingtext.CanonicalizeApplyURL(applyURL)
+	}
+	if p.SalaryMin != nil || p.SalaryMax != nil {
+		compMin = p.SalaryMin
+		compMax = p.SalaryMax
+		compCurrency = strings.TrimSpace(p.SalaryCurrency)
+		compUnit = "year"
+	}
+	return applyURL, canonicalApplyURL, compMin, compMax, compCurrency, compUnit
 }

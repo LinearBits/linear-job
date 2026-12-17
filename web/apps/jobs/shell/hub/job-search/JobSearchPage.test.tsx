@@ -10,6 +10,9 @@ import {
   within,
 } from '@testing-library/react';
 import { MemoryRouter, useNavigate, useSearchParams } from 'react-router-dom';
+import * as features from '@/platform/config/useSiteConfigFeatures';
+import * as skillSpans from '@jobs/shell/jobs/data/skillSpans';
+import { getAIApplyOpenApplications } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { JobsRightRail } from '@jobs/shell/studio/JobsRightRail';
 import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
@@ -95,6 +98,7 @@ vi.mock('@tanstack/react-virtual', () => ({
         size: estimateSize(index),
       })),
     measureElement: () => {},
+    scrollToIndex: vi.fn(),
   }),
 }));
 
@@ -616,6 +620,127 @@ describe('JobSearchPage', () => {
         }) as unknown as MediaQueryList,
     );
   }
+
+  it('applies server and elapsed-age blocks in preview, preserving full posting access', async () => {
+    mockDesktop();
+    const role = job('j1', 'Backend Engineer', 'Acme');
+    mockListJobs.mockResolvedValue({
+      jobs: [
+        {
+          ...role,
+          firstSeenAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+          lastSeenAt: new Date(Date.now() - 29 * 86_400_000).toISOString(),
+          postedAt: new Date().toISOString(),
+        },
+        {
+          ...role,
+          id: 'j2',
+          title: 'Platform Engineer',
+          applicationEligibility: {
+            category: 'current',
+            canApply: false,
+            reason: 'Unavailable at source.',
+          },
+        },
+        {
+          ...job('j3', 'Frontend Engineer', 'Globex'),
+          firstSeenAt: new Date(Date.now() - 35 * 86_400_000).toISOString(),
+          applicationEligibility: {
+            category: 'evergreen',
+            canApply: true,
+            reason: 'Recently confirmed by the employer.',
+          },
+        },
+      ],
+      total: 3,
+      limit: 30,
+      offset: 0,
+    });
+    renderSearch();
+    const preview = within(await screen.findByRole('complementary', { name: 'Quick job preview' }));
+    for (const reason of [/New applications are disabled/, /Unavailable at source/]) {
+      expect(preview.getByText(reason)).toBeTruthy();
+      expect(preview.queryByRole('link', { name: /^Open original posting/ })).toBeNull();
+      expect(preview.queryByRole('button', { name: /^AI Apply/ })).toBeNull();
+      expect(preview.getByRole('button', { name: 'Full posting' })).toBeTruthy();
+      fireEvent.click(preview.getByRole('button', { name: 'Next preview role' }));
+    }
+    expect(preview.getByRole('link', { name: /^Open original posting/ }).getAttribute('href')).toBe(
+      'https://example.com/j3',
+    );
+    expect(preview.getByRole('button', { name: 'AI Apply' })).toBeTruthy();
+    expect(preview.getByText('Evergreen · confirmed active')).toBeTruthy();
+    expect(preview.getByText('Unknown')).toBeTruthy();
+    expect(preview.getByText(/estimate from posting activity/)).toBeTruthy();
+    expect(preview.queryByText(/% risk/)).toBeNull();
+  });
+
+  it('respects hidden preview signals and disabled AI Apply across the board', async ({
+    onTestFinished,
+  }) => {
+    mockDesktop();
+    onTestFinished(() => resetJobSearchPrefs());
+    vi.spyOn(features, 'useFeatureFlag').mockImplementation((name) => name !== 'jobs_ai_apply');
+    updateJobSearchPrefs({
+      signals: { match: false, freshness: false, salary: false, ghostRisk: false },
+    });
+    mockListJobs.mockResolvedValue({
+      jobs: [
+        {
+          ...job('j1', 'Backend Engineer', 'Acme'),
+          matchScore: 91,
+          salaryMin: 130000,
+          salaryCurrency: 'USD',
+        },
+      ],
+      total: 1,
+      limit: 30,
+      offset: 0,
+    });
+    renderSearch();
+    const preview = within(await screen.findByRole('complementary', { name: 'Quick job preview' }));
+    expect(preview.queryByText(/^(Ghost signal|Pay|Posted|91%)$/)).toBeNull();
+    expect(preview.queryByRole('button', { name: /^AI Apply/ })).toBeNull();
+    expect(getAIApplyOpenApplications).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions for Backend Engineer' }));
+    expect(screen.queryByRole('button', { name: /^AI Apply/ })).toBeNull();
+  });
+
+  it.each([true, false])(
+    'links only live skills in the preview (Tech Prep enabled: %s)',
+    async (enabled) => {
+      mockDesktop();
+      vi.spyOn(features, 'useFeatureFlag').mockImplementation((name) => name !== 'tech' || enabled);
+      vi.spyOn(skillSpans, 'skillEntryFor').mockImplementation((name) =>
+        name === 'Java'
+          ? {
+              id: 'java',
+              name: 'Java',
+              kind: 'language',
+              categoryIds: ['language'],
+              aliases: [],
+              summary: 'JVM language.',
+              reviewPoints: [],
+            }
+          : null,
+      );
+      mockListJobs.mockResolvedValue({
+        jobs: [job('j1', 'Java and Go Engineer', 'Acme')],
+        total: 1,
+        limit: 30,
+        offset: 0,
+      });
+      renderSearch();
+      const preview = within(
+        await screen.findByRole('complementary', { name: 'Quick job preview' }),
+      );
+      expect(preview.getByText('Java')).toBeTruthy();
+      expect(
+        preview.queryByRole('link', { name: 'Review Java in Tech Prep' })?.getAttribute('href'),
+      ).toBe(enabled ? '/learn/tech/java' : undefined);
+      expect(preview.queryByRole('link', { name: 'Review Go in Tech Prep' })).toBeNull();
+    },
+  );
 
   it('uses the open inline inspector for exactly one preview on a wide desktop', async () => {
     mockDesktop(true);
@@ -1261,6 +1386,7 @@ describe('JobSearchPage', () => {
         {
           ...job('j1', 'Backend Engineer', 'Acme'),
           firstSeenAt: new Date(Date.now() - days * 86_400_000).toISOString(),
+          lastSeenAt: new Date(Date.now() - (days - 1) * 86_400_000).toISOString(),
         },
       ],
       total: 1,

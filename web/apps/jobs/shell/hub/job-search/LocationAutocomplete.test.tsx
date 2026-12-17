@@ -25,6 +25,20 @@ describe('LocationAutocomplete', () => {
     vi.useRealTimers();
   });
 
+  it('clears the selected location before leaving the field on Escape', () => {
+    const onChange = vi.fn();
+    const props = { onChange, onSelectPlace: vi.fn() };
+    const view = render(<LocationAutocomplete value="Austin" {...props} />);
+    const input = screen.getByRole('combobox', { name: 'Filter by location' });
+    input.focus();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(onChange).toHaveBeenCalledWith('');
+    expect(document.activeElement).toBe(input);
+    view.rerender(<LocationAutocomplete value="" {...props} />);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+  });
+
   it('shows suggestions after typing and selects a place', async () => {
     mockSearchLocations.mockResolvedValue([
       {

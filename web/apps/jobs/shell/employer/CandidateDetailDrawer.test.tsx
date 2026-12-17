@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
   listEventTypes: vi.fn(),
   copyText: vi.fn(),
   track: vi.fn(),
-  gate: { interview: true },
+  gate: { interview: true, scheduling: true },
 }));
 
 vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => ({
@@ -30,6 +30,9 @@ vi.mock('@/platform/api/interviewApi', () => ({
   deleteInterviewSession: api.deleteInterviewSession,
 }));
 vi.mock('@/platform/api/calendlyApi', () => ({ listEventTypes: api.listEventTypes }));
+vi.mock('@jobs/shell/pipeline/useSchedulingAvailable', () => ({
+  useSchedulingAvailable: () => api.gate.scheduling,
+}));
 vi.mock('@/surfaces/career/calendly/calendlyUi', () => ({
   publicBookingUrl: (token: string) => `https://linearbits.test/book/${token}`,
 }));
@@ -92,6 +95,7 @@ describe('CandidateDetailDrawer', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     api.gate.interview = true;
+    api.gate.scheduling = true;
     api.getApplicant.mockResolvedValue(applicant);
     api.listNotes.mockResolvedValue([]);
     api.listInterviews.mockResolvedValue([]);
@@ -196,6 +200,54 @@ describe('CandidateDetailDrawer', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
     expect(await screen.findByText(/your booking link “Backend loop”/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Copy booking link/ })).toBeTruthy();
+  });
+
+  it('never offers an unrelated role, application, company or inactive link', async () => {
+    const type = {
+      id: 'et-1',
+      title: 'Unrelated',
+      publicToken: 'tok',
+      linkEnabled: true,
+      status: 'active',
+      kind: 'interview',
+    };
+    api.listEventTypes.mockResolvedValue([
+      { ...type, jobCompany: 'Other Corp' },
+      { ...type, applicationId: 'someone-else' },
+      { ...type, jobId: 'job-2', jobTitle: applicant.jobTitle },
+      { ...type, jobTitle: 'Different role' },
+      { ...type, status: 'archived' },
+      { ...type, publicToken: '' },
+    ]);
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    const scheduler = await screen.findByRole('link', { name: 'Open Scheduler' });
+    expect(scheduler.getAttribute('href')).toBe('/jobs/pipeline/scheduler');
+    expect(scheduler.getAttribute('target')).toBe('_blank');
+    expect(screen.queryByRole('button', { name: /Copy booking link/ })).toBeNull();
+  });
+
+  it('keeps scheduling links out of the interview room flow when access is closed', async () => {
+    api.gate.scheduling = false;
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    expect(screen.getByRole('button', { name: 'Create room and notify' })).toBeTruthy();
+    expect(api.listEventTypes).not.toHaveBeenCalled();
+    expect(screen.queryByRole('link', { name: 'Open Scheduler' })).toBeNull();
+  });
+
+  it('offers a retry after a booking request fails and copies the exact role link', async () => {
+    const type = { title: 'Interview', linkEnabled: true, status: 'active', kind: 'interview' };
+    api.listEventTypes.mockResolvedValueOnce(null).mockResolvedValue([
+      { ...type, id: 'generic', publicToken: 'general' },
+      { ...type, id: 'role', publicToken: 'specific', jobId: applicant.jobId },
+    ]);
+    renderDrawer();
+    fireEvent.click(await screen.findByRole('button', { name: 'Schedule interview' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy booking link' }));
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeTruthy();
+    expect(api.copyText).toHaveBeenCalledWith('https://linearbits.test/book/specific');
   });
 
   it('says why a room could not be created and keeps the form', async () => {

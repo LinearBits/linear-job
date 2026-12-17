@@ -1,8 +1,7 @@
-// Clients for the public entity-intel endpoints backing the interactive
-// resume preview's hover popovers. Null on any failure — the cards degrade
-// to what the résumé and the Tech Encyclopedia already say instead of erroring.
-
-import { platformFetch } from '@jobs/platform/api/platformClient';
+// Entity-intel types kept for interactive résumé hover popovers.
+// In Zero-Crawl Career OS, server-side crawled job-board intel endpoints are
+// retired; these functions return null immediately so hover cards render Tech
+// Encyclopedia data without firing 404 requests.
 
 interface IntelCompany {
   id: string;
@@ -65,20 +64,6 @@ export interface TitleIntel {
   sampleJobs: IntelSampleJob[];
 }
 
-interface SkillIntelEnvelope {
-  generatedAt: string;
-  country: string;
-  currency: string;
-  intel: SkillIntel;
-}
-
-interface TitleIntelEnvelope {
-  generatedAt: string;
-  country: string;
-  currency: string;
-  intel: TitleIntel;
-}
-
 export interface ResumeIntelBatch {
   generatedAt: string;
   country: string;
@@ -87,33 +72,19 @@ export interface ResumeIntelBatch {
   titles: Record<string, TitleIntel>;
 }
 
-export async function getSkillIntel(skill: string, country = ''): Promise<SkillIntel | null> {
-  const s = skill.trim();
-  if (!s) return null;
-  const params = new URLSearchParams({ skill: s });
-  if (country) params.set('country', country);
-  const res = await platformFetch<SkillIntelEnvelope>(`/api/jobs/skill-intel?${params}`);
-  return res?.intel ?? null;
+export async function getSkillIntel(_skill: string, _country = ''): Promise<SkillIntel | null> {
+  return null;
 }
 
-export async function getTitleIntel(title: string, country = ''): Promise<TitleIntel | null> {
-  const t = title.trim();
-  if (!t) return null;
-  const params = new URLSearchParams({ title: t });
-  if (country) params.set('country', country);
-  const res = await platformFetch<TitleIntelEnvelope>(`/api/jobs/title-intel?${params}`);
-  return res?.intel ?? null;
+export async function getTitleIntel(_title: string, _country = ''): Promise<TitleIntel | null> {
+  return null;
 }
 
-/** One roundtrip for every entity on a resume; maps are keyed by the raw request strings. */
+/** One roundtrip for every entity on a resume; null in zero-crawl mode. */
 export async function batchResumeIntel(
-  skills: string[],
-  titles: string[],
-  country = '',
+  _skills: string[],
+  _titles: string[],
+  _country = '',
 ): Promise<ResumeIntelBatch | null> {
-  if (skills.length === 0 && titles.length === 0) return null;
-  return platformFetch<ResumeIntelBatch>('/api/jobs/resume-intel', {
-    method: 'POST',
-    body: JSON.stringify({ skills, titles, country }),
-  });
+  return null;
 }

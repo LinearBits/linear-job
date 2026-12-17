@@ -237,7 +237,11 @@ export function JobDetailHeader({
               <span
                 className={cn(
                   'jobs-dot',
-                  eligibility.canApply ? 'jobs-dot--warn' : 'jobs-dot--bad',
+                  eligibility.category === 'evergreen'
+                    ? 'jobs-dot--good'
+                    : eligibility.canApply
+                      ? 'jobs-dot--warn'
+                      : 'jobs-dot--bad',
                 )}
                 aria-hidden
               />

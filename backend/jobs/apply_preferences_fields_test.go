@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"slices"
@@ -8,10 +9,24 @@ import (
 	"testing"
 )
 
+type prefsOnlyStore struct {
+	Store
+	prefs ApplyPreferences
+}
+
+func (s *prefsOnlyStore) GetApplyPreferences(_ context.Context, _ string) (ApplyPreferences, error) {
+	return s.prefs, nil
+}
+
+func (s *prefsOnlyStore) UpsertApplyPreferences(_ context.Context, _ string, in ApplyPreferences) (ApplyPreferences, error) {
+	s.prefs = in
+	return in, nil
+}
+
 func TestPutPreferencesKeepsFieldsItDidNotSend(t *testing.T) {
 	const pid = "88888888-8888-8888-8888-888888888888"
 	minSalary := 150000
-	store := &autopilotPrefsStore{prefs: ApplyPreferences{
+	store := &prefsOnlyStore{prefs: ApplyPreferences{
 		Titles: []string{"Staff Engineer"}, RemotePref: "remote", MatchFloor: 75, DailyCap: 5,
 		Sources: []string{"greenhouse"}, MinSalary: &minSalary, SalaryCurrency: "EUR", WeeklyGoal: 20,
 		LocationPrefs: []LocationPref{{Name: "Berlin"}}, Locations: []string{"Berlin"},

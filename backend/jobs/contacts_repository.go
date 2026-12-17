@@ -417,6 +417,10 @@ func (r *Repository) DetachContact(ctx context.Context, profileID, applicationID
 }
 
 func (r *Repository) CreateContactTouch(ctx context.Context, in ContactTouchInput) (*ContactTouch, error) {
+	return createContactTouch(ctx, r.db.Q, in)
+}
+
+func createContactTouch(ctx context.Context, queries *postgres.Queries, in ContactTouchInput) (*ContactTouch, error) {
 	pid, err := database.ParseUUID(in.ProfileID)
 	if err != nil {
 		return nil, err
@@ -429,7 +433,7 @@ func (r *Repository) CreateContactTouch(ctx context.Context, in ContactTouchInpu
 	if err != nil {
 		return nil, err
 	}
-	row, err := r.db.Q.CreateContactTouch(ctx, postgres.CreateContactTouchParams{
+	row, err := queries.CreateContactTouch(ctx, postgres.CreateContactTouchParams{
 		ProfileID:     pid,
 		ContactID:     cid,
 		ApplicationID: application,

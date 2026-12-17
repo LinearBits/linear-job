@@ -1,22 +1,17 @@
 import { useState } from 'react';
 import { HardDrive, Loader2 } from 'lucide-react';
+import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { clearJobsDeviceData } from '@jobs/shell/guestPersistence/clearJobsDeviceData';
 import { SettingsCard } from './SettingsCard';
 
 /** Clears what Jobs keeps in this browser outside any account (shared computers). */
-export function DeviceDataSection() {
+export function DeviceDataSection({ readOnly = false }: { readOnly?: boolean }) {
+  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
 
   const clear = async () => {
-    if (busy) return;
-    if (
-      !window.confirm(
-        'Clear Jobs data on this device? Tracked jobs, résumés, letters, answers and saved searches kept in this browser are deleted. Anything already saved to an account stays there.',
-      )
-    ) {
-      return;
-    }
+    if (busy || readOnly) return;
     setBusy(true);
     setStatus(null);
     try {
@@ -24,36 +19,51 @@ export function DeviceDataSection() {
       setStatus(
         filesCleared
           ? 'Jobs data on this device is cleared.'
-          : 'Cleared. Some résumé files are still held by another open Jobs tab; close it and clear again.',
+          : 'Some résumé files are still in another open Jobs tab. Close it and clear again.',
       );
+    } catch {
+      setStatus('Could not clear Jobs data. Close other Jobs tabs and try again.');
     } finally {
       setBusy(false);
+      setConfirming(false);
     }
   };
 
   return (
-    <SettingsCard
-      id="device-data"
-      icon={<HardDrive />}
-      title="This device"
-      lede="Work saved in this browser without an account, including what an earlier sign-in left here."
-      action={
-        <button
-          type="button"
-          className="jobs-btn-danger"
-          disabled={busy}
-          onClick={() => void clear()}
-        >
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
-          Clear Jobs data on this device
-        </button>
-      }
-    >
-      {status ? (
-        <p role="status" className="text-[length:var(--fs-xs)] text-ink2">
-          {status}
-        </p>
-      ) : null}
-    </SettingsCard>
+    <>
+      <SettingsCard
+        id="device-data"
+        icon={<HardDrive />}
+        title="This device"
+        lede="Remove local drafts and searches from this browser. Your account data stays intact."
+        action={
+          <button
+            type="button"
+            className="jobs-btn-danger"
+            disabled={readOnly || busy}
+            onClick={() => setConfirming(true)}
+          >
+            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            Clear Jobs data on this device
+          </button>
+        }
+      >
+        {status ? (
+          <p role="status" className="text-[length:var(--fs-xs)] text-ink2">
+            {status}
+          </p>
+        ) : null}
+      </SettingsCard>
+      <ConfirmDialog
+        open={confirming && !readOnly}
+        title="Clear Jobs data on this device?"
+        body="This permanently deletes tracked jobs, résumés, letters, answers and saved searches stored in this browser. Anything saved to your account stays there."
+        confirmLabel="Clear device data"
+        busyLabel="Clearing…"
+        busy={busy}
+        onConfirm={() => void clear()}
+        onClose={() => setConfirming(false)}
+      />
+    </>
   );
 }

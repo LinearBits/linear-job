@@ -13,6 +13,7 @@ import {
   JOBS_SETTINGS_KEY,
   mergeJobsSettings,
   removeJobsSavedSearches,
+  setRadarPin,
 } from './jobsSettingsApi';
 
 const LEARN_BLOB = { theme: 'dark', learnProfile: { role: 'backend' } };
@@ -32,14 +33,24 @@ describe('jobsSettingsApi', () => {
     platformFetchResult.mockResolvedValueOnce({
       ok: true,
       status: 200,
-      data: { ...LEARN_BLOB, savedSearches: ['other'], jobs: { savedSearches: [{ id: 's1' }] } },
+      data: {
+        ...LEARN_BLOB,
+        savedSearches: ['other'],
+        jobs: { savedSearches: [{ id: 's1' }] },
+      },
     });
 
-    await expect(getJobsSettings()).resolves.toEqual({ savedSearches: [{ id: 's1' }] });
+    await expect(getJobsSettings()).resolves.toEqual({
+      savedSearches: [{ id: 's1' }],
+    });
   });
 
   it('treats a missing or malformed namespace as empty settings', async () => {
-    platformFetchResult.mockResolvedValueOnce({ ok: true, status: 200, data: LEARN_BLOB });
+    platformFetchResult.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      data: LEARN_BLOB,
+    });
     await expect(getJobsSettings()).resolves.toEqual({});
 
     invalidateUserSettingsCache();
@@ -52,7 +63,11 @@ describe('jobsSettingsApi', () => {
   });
 
   it('returns null when the blob cannot be read', async () => {
-    platformFetchResult.mockResolvedValueOnce({ ok: false, status: 500, error: 'boom' });
+    platformFetchResult.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      error: 'boom',
+    });
 
     await expect(getJobsSettings()).resolves.toBeNull();
   });
@@ -62,12 +77,18 @@ describe('jobsSettingsApi', () => {
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        data: { ...LEARN_BLOB, jobs: { savedSearches: [{ id: 'old' }], other: true } },
+        data: {
+          ...LEARN_BLOB,
+          jobs: { savedSearches: [{ id: 'old' }], other: true },
+        },
       })
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        data: { ...LEARN_BLOB, jobs: { savedSearches: [{ id: 'new' }], other: true } },
+        data: {
+          ...LEARN_BLOB,
+          jobs: { savedSearches: [{ id: 'new' }], other: true },
+        },
       });
 
     await expect(mergeJobsSettings({ savedSearches: [{ id: 'new' }] })).resolves.toEqual({
@@ -77,7 +98,9 @@ describe('jobsSettingsApi', () => {
     const init = platformFetchResult.mock.calls[1]?.[1] as RequestInit;
     expect(init.method).toBe('PUT');
     expect(Object.keys(putBody(1) as object)).toEqual([JOBS_SETTINGS_KEY]);
-    expect(putBody(1)).toEqual({ jobs: { savedSearches: [{ id: 'new' }], other: true } });
+    expect(putBody(1)).toEqual({
+      jobs: { savedSearches: [{ id: 'new' }], other: true },
+    });
   });
 
   it('drops presets that became account saved searches and keeps the rest', async () => {
@@ -85,17 +108,29 @@ describe('jobsSettingsApi', () => {
       ok: true,
       status: 200,
       data: init?.method
-        ? { ...LEARN_BLOB, ...(JSON.parse(String(init.body)) as Record<string, unknown>) }
-        : { ...LEARN_BLOB, jobs: { savedSearches: [{ id: 'a' }, { id: 'b' }], other: true } },
+        ? {
+            ...LEARN_BLOB,
+            ...(JSON.parse(String(init.body)) as Record<string, unknown>),
+          }
+        : {
+            ...LEARN_BLOB,
+            jobs: { savedSearches: [{ id: 'a' }, { id: 'b' }], other: true },
+          },
     }));
 
     await expect(removeJobsSavedSearches(new Set(['a']))).resolves.toBe(true);
 
-    expect(putBody(1)).toEqual({ jobs: { savedSearches: [{ id: 'b' }], other: true } });
+    expect(putBody(1)).toEqual({
+      jobs: { savedSearches: [{ id: 'b' }], other: true },
+    });
   });
 
   it('aborts the write when the current namespace cannot be read', async () => {
-    platformFetchResult.mockResolvedValueOnce({ ok: false, status: 503, error: 'down' });
+    platformFetchResult.mockResolvedValueOnce({
+      ok: false,
+      status: 503,
+      error: 'down',
+    });
 
     await expect(mergeJobsSettings({ savedSearches: [] })).resolves.toBeNull();
     expect(platformFetchResult).toHaveBeenCalledTimes(1);
@@ -105,7 +140,10 @@ describe('jobsSettingsApi', () => {
     let stored: Record<string, unknown> = { ...LEARN_BLOB };
     platformFetchResult.mockImplementation(async (_path: string, init?: RequestInit) => {
       if (init?.method === 'PUT') {
-        stored = { ...stored, ...(JSON.parse(String(init.body)) as Record<string, unknown>) };
+        stored = {
+          ...stored,
+          ...(JSON.parse(String(init.body)) as Record<string, unknown>),
+        };
       }
       return { ok: true, status: 200, data: stored };
     });
@@ -119,6 +157,72 @@ describe('jobsSettingsApi', () => {
       ([, init]) => (init as RequestInit | undefined)?.method ?? 'GET',
     );
     expect(methods).toEqual(['GET', 'PUT', 'GET', 'PUT']);
-    expect(stored).toEqual({ ...LEARN_BLOB, jobs: { savedSearches: [{ id: 'b' }] } });
+    expect(stored).toEqual({
+      ...LEARN_BLOB,
+      jobs: { savedSearches: [{ id: 'b' }] },
+    });
+  });
+});
+
+describe('Radar watchlist sync', () => {
+  afterEach(() => {
+    platformFetchResult.mockReset();
+    invalidateUserSettingsCache();
+  });
+
+  it('replays one pin on a revision conflict without dropping other devices or jobs settings', async () => {
+    const read = (revision: number, radarWatchlist: string[]) => ({
+      ok: true,
+      status: 200,
+      data: {
+        settingsRevisions: { jobs: revision },
+        jobs: { radarWatchlist, savedSearches: [{ id: 'saved' }], other: true },
+      },
+    });
+    platformFetchResult
+      .mockResolvedValueOnce(read(1, ['stripe']))
+      .mockResolvedValueOnce({ ok: false, status: 409 })
+      .mockResolvedValueOnce(read(2, ['stripe', 'linear']))
+      .mockResolvedValueOnce(read(3, ['stripe', 'linear', 'anthropic']));
+    await expect(setRadarPin('anthropic', true, ['stale'])).resolves.toEqual([
+      'stripe',
+      'linear',
+      'anthropic',
+    ]);
+    expect(putBody(3)).toMatchObject({
+      jobs: {
+        radarWatchlist: ['stripe', 'linear', 'anthropic'],
+        savedSearches: [{ id: 'saved' }],
+        other: true,
+      },
+    });
+  });
+
+  it('keeps an intentional empty list authoritative and treats unpin as idempotent', async () => {
+    platformFetchResult.mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { jobs: { radarWatchlist: [] } },
+    });
+    await expect(setRadarPin('stripe', false, ['stripe', 'linear'])).resolves.toEqual([]);
+    expect(putBody(1)).toMatchObject({ jobs: { radarWatchlist: [] } });
+  });
+
+  it('migrates the signed-in device list on the first edit only', async () => {
+    platformFetchResult
+      .mockResolvedValueOnce({ ok: true, status: 200, data: { jobs: {} } })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        data: { jobs: { radarWatchlist: ['stripe', 'linear'] } },
+      });
+    await setRadarPin('linear', true, ['stripe', 'stripe']);
+    expect(putBody(1)).toEqual({ jobs: { radarWatchlist: ['stripe', 'linear'] } });
+  });
+
+  it('does not send an update after a failed settings read', async () => {
+    platformFetchResult.mockResolvedValueOnce({ ok: false, status: 503 });
+    await expect(setRadarPin('linear', true, [])).resolves.toBeNull();
+    expect(platformFetchResult).toHaveBeenCalledTimes(1);
   });
 });

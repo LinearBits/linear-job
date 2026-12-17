@@ -97,17 +97,8 @@ func TestSearchRolesSplitPreferencesAndTagApplications(t *testing.T) {
 		t.Fatalf("target titles = %v", titles)
 	}
 
-	// The autopilot pass runs the main search first, then the role; paused
-	// roles sit out.
-	turns := h.autopilotRoles(ctx, profileID, shared, "latest")
-	if len(turns) != 2 || !turns[0].role.IsDefault || turns[1].prefs.MatchFloor != 55 {
-		t.Fatalf("turns = %+v", turns)
-	}
 	if rec = call(http.MethodPatch, "/api/jobs/roles/"+data.ID, `{"paused":true,"name":"Data platform"}`); rec.Code != http.StatusOK {
 		t.Fatalf("pause = %d %s", rec.Code, rec.Body)
-	}
-	if turns = h.autopilotRoles(ctx, profileID, shared, "latest"); len(turns) != 1 {
-		t.Fatalf("paused role still runs: %+v", turns)
 	}
 
 	// An application found by the role is filed under it, once.

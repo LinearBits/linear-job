@@ -139,19 +139,22 @@ export function MailThreadsPanel({
     if (!shell) return;
     const measure = () => {
       const top = shell.getBoundingClientRect().top;
+      const scroller = shell.closest('.jobs-scroll-frame');
       const canvas = shell.closest('.jobs-studio-canvas');
-      const bottom = Math.min(
-        window.innerHeight,
-        canvas ? canvas.getBoundingClientRect().bottom : window.innerHeight,
-      );
-      const height = Math.max(480, Math.round(bottom - top - 12));
+      const bounds = (scroller ?? canvas)?.getBoundingClientRect();
+      const bottom = Math.min(window.innerHeight, bounds ? bounds.bottom : window.innerHeight);
+      const inner = scroller?.firstElementChild;
+      const parsedPad = inner ? parseFloat(getComputedStyle(inner).paddingBottom) : NaN;
+      const padBottom = Number.isFinite(parsedPad) ? Math.ceil(parsedPad) : 16;
+      const height = Math.max(480, Math.floor(bottom - top - padBottom));
       shell.style.setProperty('--mx-shell-h', `${height}px`);
     };
     measure();
     window.addEventListener('resize', measure);
-    const canvas = shell.closest('.jobs-studio-canvas') ?? shell;
+    const observed =
+      shell.closest('.jobs-scroll-frame') ?? shell.closest('.jobs-studio-canvas') ?? shell;
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
-    observer?.observe(canvas);
+    observer?.observe(observed);
     return () => {
       window.removeEventListener('resize', measure);
       observer?.disconnect();

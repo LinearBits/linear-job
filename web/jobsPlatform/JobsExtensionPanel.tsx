@@ -57,6 +57,7 @@ export function JobsExtensionPanel({
   const { toast } = useToast();
   const scope: TokenScope = searchParams.get('status') === 'all' ? 'all' : 'active';
   const profileId = searchParams.get('profile') ?? '';
+  const query = searchParams.get('q') ?? '';
   const page = pageFromParams(searchParams);
   const request = useLatestRequest();
   const [nonce, setNonce] = useState(0);
@@ -92,19 +93,28 @@ export function JobsExtensionPanel({
   // The id only reaches the URL (and the server) once it is a whole UUID.
   const [draftProfile, setDraftProfile] = useState(profileId);
   useEffect(() => setDraftProfile(profileId), [profileId]);
+  const [draftQuery, setDraftQuery] = useState(query);
+  useEffect(() => setDraftQuery(query), [query]);
   const draft = draftProfile.trim();
+  const trimmedQuery = draftQuery.trim();
   const draftIncomplete = draft !== '' && !PROFILE_ID_RE.test(draft);
   useEffect(() => {
     if (draft === profileId || draftIncomplete) return;
     const timer = setTimeout(() => updateParams({ profile: draft || null }), 250);
     return () => clearTimeout(timer);
   }, [draft, draftIncomplete, profileId, updateParams]);
+  useEffect(() => {
+    if (trimmedQuery === query) return;
+    const timer = setTimeout(() => updateParams({ q: trimmedQuery || null }), 250);
+    return () => clearTimeout(timer);
+  }, [query, trimmedQuery, updateParams]);
 
   useEffect(() => {
     const id = request.begin();
     setList((current) => ({ ...current, loading: true }));
     void listExtensionTokens({
       profileId,
+      ...(query ? { q: query } : {}),
       active: scope === 'active',
       limit: PAGE_SIZE,
       offset: page * PAGE_SIZE,
@@ -123,7 +133,7 @@ export function JobsExtensionPanel({
           : { ...current, loading: false, error: res.error },
       );
     });
-  }, [nonce, page, profileId, reload, request, scope]);
+  }, [nonce, page, profileId, query, reload, request, scope]);
 
   const columns = useMemo<AdminColumn<ExtensionToken>[]>(
     () => [
@@ -220,6 +230,14 @@ export function JobsExtensionPanel({
         />
         <input
           type="search"
+          aria-label="Search keys"
+          placeholder="Search email, key name, or prefix"
+          value={draftQuery}
+          onChange={(event) => setDraftQuery(event.target.value)}
+          className={cn(inputCls, 'min-h-8 w-64 max-w-full flex-none')}
+        />
+        <input
+          type="search"
           aria-label="Profile id"
           placeholder="Filter by profile id"
           value={draftProfile}
@@ -233,13 +251,14 @@ export function JobsExtensionPanel({
             Enter a full profile id
           </span>
         ) : null}
-        {profileId || draftProfile ? (
+        {profileId || draftProfile || query || draftQuery ? (
           <button
             type="button"
             className={btnCls}
             onClick={() => {
               setDraftProfile('');
-              updateParams({ profile: null });
+              setDraftQuery('');
+              updateParams({ profile: null, q: null });
             }}
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />

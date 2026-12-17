@@ -65,6 +65,38 @@ export function denialUrl(redirectUri: string, state: string): string {
   return url.toString();
 }
 
+/** RFC 8252 §7.3 loopback dynamic-port matching alongside exact URI matching. */
+export function redirectUriMatches(registered: readonly string[], requested: string): boolean {
+  if (registered.includes(requested)) return true;
+  let req: URL;
+  try {
+    req = new URL(requested);
+  } catch {
+    return false;
+  }
+  const host = req.hostname;
+  const loopback = host === '127.0.0.1' || host === 'localhost' || host === '[::1]';
+  if (req.protocol !== 'http:' || !loopback || req.username || req.password || req.hash) {
+    return false;
+  }
+  return registered.some((candidate) => {
+    try {
+      const reg = new URL(candidate);
+      return (
+        reg.protocol === 'http:' &&
+        reg.hostname === host &&
+        reg.pathname === req.pathname &&
+        reg.search === req.search &&
+        !reg.username &&
+        !reg.password &&
+        !reg.hash
+      );
+    } catch {
+      return false;
+    }
+  });
+}
+
 function hostOf(uri: string): string {
   try {
     const url = new URL(uri);
@@ -153,8 +185,12 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const submitting = useRef(false);
   const [selected, setSelected] = useState(() => {
-    const scopes = new Set((request.scope.trim() || 'jobs:read').split(/\s+/));
-    if (scopes.delete('jobs:write')) scopes.add('jobs:read');
+    const scopes = new Set((request.scope.trim() || 'jobs:read').split(/\s+/).filter(Boolean));
+    for (const writeScope of ['jobs:write', 'learn:write', 'workspace:write'] as const) {
+      if (scopes.delete(writeScope)) {
+        scopes.add(writeScope.replace(/:write$/, ':read'));
+      }
+    }
     return scopes;
   });
 
@@ -165,7 +201,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
         if (!alive) return;
         if (
           info.client_id !== request.clientId ||
-          !info.redirect_uris.includes(request.redirectUri)
+          !redirectUriMatches(info.redirect_uris, request.redirectUri)
         ) {
           setProblem('This request does not match the app’s registration, so it was stopped.');
           return;
@@ -214,10 +250,14 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
     const next = new Set(selected);
     if (checked) {
       next.add(scope);
-      if (scope === 'jobs:write') next.add('jobs:read');
+      if (scope.endsWith(':write')) {
+        next.add(scope.replace(/:write$/, ':read'));
+      }
     } else {
       next.delete(scope);
-      if (scope === 'jobs:read') next.delete('jobs:write');
+      if (scope.endsWith(':read')) {
+        next.delete(scope.replace(/:read$/, ':write'));
+      }
     }
     setSelected(next);
   };
@@ -251,7 +291,15 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
           <Bot className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
+            {client.client_kind === 'cimd' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="size-3" aria-hidden />
+                Verified metadata
+              </span>
+            ) : null}
+          </div>
           <h1
             id="connect-title"
             className="text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]"

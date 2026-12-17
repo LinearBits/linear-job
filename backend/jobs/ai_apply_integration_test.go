@@ -863,18 +863,15 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 	}
 
 	// Explicit AI Apply actions auto-enable AI Apply even when previously paused,
-	// so users are never blocked by a separate toggle when queuing or running autopick.
+	// so users are never blocked by a separate toggle when queuing a selected role.
 	if code, out, _ := call("PUT", "/api/jobs/ai-apply/settings", "", map[string]any{"enabled": false, "mode": "manual", "acceptRequiredConsents": true}); code != 200 {
 		t.Fatalf("settings %d %v", code, out)
 	}
-	if code, out, _ := call("POST", "/api/jobs/ai-apply/autopick", "", nil); code != http.StatusOK {
-		t.Fatalf("autopick from paused returned %d (%v), want 200 (auto-enabled)", code, out)
+	if code, _, _ := call("POST", "/api/jobs/ai-apply/autopick", "", nil); code != http.StatusNotFound {
+		t.Fatalf("retired autopick returned %d", code)
 	}
-	if s, err := repo.GetAIApplySettings(ctx, profileID); err != nil || !s.Enabled {
-		t.Fatalf("autopick did not auto-enable AI Apply: %+v %v", s, err)
-	}
-	if code, out, _ := call("PUT", "/api/jobs/ai-apply/settings", "", map[string]any{"enabled": false}); code != 200 {
-		t.Fatalf("re-pause AI Apply %d %v", code, out)
+	if s, err := repo.GetAIApplySettings(ctx, profileID); err != nil || s.Enabled {
+		t.Fatalf("retired autopick changed paused AI Apply: %+v %v", s, err)
 	}
 	if code, _, _ := call("GET", "/api/jobs/ai-apply/site-password", "", nil); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
 		t.Fatalf("the shared default password endpoint is retired, got %d", code)
@@ -922,9 +919,6 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		again["queued"].([]any)[0].(map[string]any)["id"] != runID ||
 		again["newlyQueued"] != float64(0) {
 		t.Fatalf("requeue %v", again)
-	}
-	if got := h.queueAutoMatchPicks(ctx, profileID, []autopilotPick{{AppID: run["applicationId"].(string), Score: -1}}, true); got.Queued != 0 || got.AlreadyOpen != 1 {
-		t.Fatalf("automatic matching counted an existing run as newly queued: %+v", got)
 	}
 	if restored, ok, err := repo.AdjustCredits(ctx, profileID, availableCredits, "ai_apply_test", "duplicate-restore", 0); err != nil || !ok || restored != availableCredits {
 		t.Fatalf("restore credits %d %t %v", restored, ok, err)

@@ -5,6 +5,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application, JobSummary } from '@jobs/lib/types/jobTypes';
+import { SiteConfigContext, useSiteConfig } from '@/platform/config/siteConfigContext';
+
+vi.mock('@jobs/shell/pipeline/useSchedulingAvailable', () => ({
+  useSchedulingAvailable: () => true,
+}));
 
 const toastPush = vi.hoisted(() => vi.fn());
 vi.mock('@linearbits/shared/ui/toast', async (importOriginal) => ({
@@ -60,10 +65,6 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   fetchApplicationsPage: vi.fn(),
   listApplicationsStrict: vi.fn(),
   listFollowUps: vi.fn(),
-  listSavedSearchesStrict: vi.fn(),
-  getMatchCount: vi.fn(),
-  listResumeMatches: vi.fn(),
-  suggestJobSearch: vi.fn(),
   updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true, data: { weeklyGoal: 2 } }),
 }));
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({ listInterviewEvents: vi.fn() }));
@@ -78,12 +79,11 @@ const discover = vi.hoisted(() => ({
 vi.mock('./useHomeDiscover', () => ({
   useHomeDiscover: () =>
     discover.value ?? {
-      stats: null,
-      newest: { status: 'ready', data: [] },
-      companies: { status: 'ready', data: { items: [], total: 0 } },
-      matches: {},
-      savedJobIds: new Set<string>(),
-      saveRole: null,
+      companies: [{ n: 'Acme Robotics', s: 'acme-robotics', p: 'greenhouse', t: 'acme' }],
+      total: 1,
+      watching: [],
+      featured: [],
+      error: '',
       retry: () => {},
     },
 }));
@@ -94,12 +94,8 @@ vi.mock('@jobs/shell/hub/job-search/nearbyLocation', async (importOriginal) => (
 
 import {
   fetchApplicationsPage,
-  getMatchCount,
   listApplicationsStrict,
   listFollowUps,
-  listResumeMatches,
-  listSavedSearchesStrict,
-  suggestJobSearch,
   updateWeeklyGoal,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -127,6 +123,17 @@ function homeTree() {
 
 function renderHome() {
   return render(homeTree());
+}
+
+function HomeWithFlags({ flags }: { flags: Record<string, boolean> }) {
+  const context = useSiteConfig();
+  return (
+    <SiteConfigContext.Provider
+      value={{ ...context, config: { ...context.config, featureFlags: flags } }}
+    >
+      {homeTree()}
+    </SiteConfigContext.Provider>
+  );
 }
 
 /** Opens the "Needs attention" pill and returns its popover. */
@@ -181,24 +188,6 @@ beforeEach(() => {
     offset: 0,
   });
   vi.mocked(listFollowUps).mockResolvedValue([]);
-  vi.mocked(listSavedSearchesStrict).mockResolvedValue([
-    {
-      id: 's1',
-      name: 'Remote Go',
-      filter: {},
-      matchFloor: 0,
-      channels: [],
-      cadence: 'daily',
-      timezone: 'UTC',
-      dailyCap: 10,
-      cursorAt: '',
-      active: true,
-      hitCount: 4,
-      lastAlertAt: new Date().toISOString(),
-      createdAt: '',
-      updatedAt: '',
-    },
-  ]);
   vi.mocked(listInterviewEvents).mockResolvedValue([
     {
       id: 'i1',
@@ -226,13 +215,6 @@ beforeEach(() => {
       },
     ],
   });
-  vi.mocked(getMatchCount).mockResolvedValue({ resumeId: 'r1', minScore: 65, count: 12 });
-  vi.mocked(listResumeMatches).mockResolvedValue({
-    resumeId: 'r1',
-    scoring: 'ready',
-    matches: [{ job: roleJob, match: { score: 91, matchedSkills: [], missingSkills: [] } }],
-  });
-  vi.mocked(suggestJobSearch).mockResolvedValue([]);
   vi.mocked(getMailCounts).mockReset().mockResolvedValue(EMPTY_MAIL_COUNTS);
 });
 
@@ -293,19 +275,48 @@ describe('JobsHome', () => {
     expect(activeLabel.previousElementSibling?.textContent).toBe('0');
   });
 
-  it('shows the next steps, pipeline, alerts, interviews, and résumé fit', async () => {
+  it('hides unavailable destinations and skips disabled workspace requests', async () => {
+    render(
+      <HomeWithFlags
+        flags={{
+          learn: false,
+          interview: false,
+          jobs_resumes: false,
+          jobs_inbox: false,
+          jobs_interviews: false,
+        }}
+      />,
+    );
+    expect(await screen.findByRole('region', { name: 'Job tracker' })).toBeTruthy();
+    expect(listResumesResult).not.toHaveBeenCalled();
+    expect(listInterviewEvents).not.toHaveBeenCalled();
+    expect(getMailCounts).not.toHaveBeenCalled();
+    expect(screen.queryByText('Get interview-ready')).toBeNull();
+    const menu = openCustomize();
+    expect(within(menu).queryByText('Upcoming interviews')).toBeNull();
+    expect(within(menu).queryByText('Résumé readiness')).toBeNull();
+    expect(within(menu).queryByText('Get interview-ready')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'My résumés' })).toBeNull();
+    expect(screen.queryByText('Top matches')).toBeNull();
+  });
+
+  it('keeps interviews accessible in Jobs when only interview rooms are available for prep', async () => {
+    render(<HomeWithFlags flags={{ learn: false, interview: true, jobs_interviews: true }} />);
+    const view = await screen.findByRole('link', { name: 'View Platform onsite' });
+    expect(view.getAttribute('href')).toBe('/jobs/pipeline/interviews');
+    expect(screen.queryByText('Practice problems')).toBeNull();
+    expect(screen.queryByText('Certifications')).toBeNull();
+    expect(screen.getByRole('link', { name: /Interview rooms/ })).toBeTruthy();
+  });
+
+  it('shows the next steps, pipeline, interviews, and résumé readiness', async () => {
     renderHome();
-    const next = await openNeedsAttention(/^Needs attention: 3 items$/);
-    expect(within(next).getAllByRole('link')).toHaveLength(3);
+    const next = await openNeedsAttention(/^Needs attention: 2 items$/);
+    expect(within(next).getAllByRole('link')).toHaveLength(2);
     expect(within(next).getByText('2 unread messages')).toBeTruthy();
 
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
-
-    const alerts = screen.getByRole('region', { name: 'Saved-search matches' });
-    expect(
-      (await within(alerts).findByRole('link', { name: /Remote Go/ })).getAttribute('href'),
-    ).toBe('/jobs/search?savedSearch=s1');
 
     const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
     expect(await within(interviews).findByText('Platform onsite')).toBeTruthy();
@@ -315,14 +326,8 @@ describe('JobsHome', () => {
         .getAttribute('href'),
     ).toBe('/learn/problems');
 
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText('12')).toBeTruthy();
-    expect(within(resume).getByRole('img', { name: 'Machine learning' })).toBeTruthy();
-    expect(
-      within(resume)
-        .getByRole('link', { name: /Senior Go Engineer/ })
-        .getAttribute('href'),
-    ).toBe('/jobs/search?job=j9');
+    const resume = screen.getByRole('region', { name: 'Résumé readiness' });
+    expect(await within(resume).findByText('Backend CV')).toBeTruthy();
   });
 
   it('removes a past interview and its preparation action when the tab becomes visible', async () => {
@@ -423,25 +428,21 @@ describe('JobsHome', () => {
   });
 
   it('keeps a failing card honest without blanking the others', async () => {
-    vi.mocked(listSavedSearchesStrict).mockRejectedValue(new Error('offline'));
+    vi.mocked(listInterviewEvents).mockRejectedValue(new Error('offline'));
     renderHome();
-    const alerts = screen.getByRole('region', { name: 'Saved-search matches' });
-    expect(await within(alerts).findByText(/Couldn’t load this right now/)).toBeTruthy();
+    const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
+    expect(await within(interviews).findByText(/Couldn’t load this right now/)).toBeTruthy();
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
   });
 
-  it('shows fast cards while résumé matching is still loading', async () => {
+  it('shows fast cards while résumé loading is still in flight', async () => {
     vi.mocked(listResumesResult).mockReturnValueOnce(new Promise(() => {}));
     renderHome();
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
+    const resume = screen.getByRole('region', { name: 'Résumé readiness' });
     expect(within(resume).getByLabelText('Loading')).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Saved-search matches' })).getByText('Remote Go'),
-    ).toBeTruthy();
-    // Tracker, alerts, and interviews have settled, so the pill shows its count.
     expect(
       await screen.findByRole('button', { name: /^Needs attention: \d+ items?$/ }),
     ).toBeTruthy();
@@ -470,15 +471,14 @@ describe('JobsHome', () => {
     const view = renderHome();
     // One sign-in card; no counters, no Customize, no empty cards.
     const card = screen.getByRole('region', { name: 'Track jobs across devices' });
-    const shortcuts = screen.getByRole('navigation', { name: 'Explore by role' });
-    expect(within(shortcuts).getByRole('link', { name: 'Backend' }).getAttribute('href')).toBe(
-      '/jobs/search?role=backend',
+    expect(screen.getByRole('link', { name: 'My watchlist' }).getAttribute('href')).toBe(
+      '/jobs/companies?watchlist=1',
     );
     fireEvent.click(within(card).getByRole('button', { name: /Sign in/ }));
     expect(openAuthDialog).toHaveBeenCalledWith({ source: 'jobs-home-hero' });
     expect(screen.queryByRole('group', { name: 'Job search summary' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Customize Home/ })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Saved-search matches' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Company watchlist' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Job tracker' })).toBeNull();
     view.unmount();
 
@@ -571,61 +571,28 @@ describe('JobsHome', () => {
     expect(within(pipeline).queryByText('Applications per week')).toBeNull();
   });
 
-  it('counts strong fits from the Strong fit verdict floor, the same as Insights', async () => {
+  it('pairs a ready résumé with direct capture', async () => {
     renderHome();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText(`at ${STRONG_FIT_SCORE}%+`)).toBeTruthy();
-    expect(getMatchCount).toHaveBeenCalledWith('r1', STRONG_FIT_SCORE);
-    expect(STRONG_FIT_SCORE).toBe(65);
-  });
-
-  it('says so when a scored résumé has no strong matches yet', async () => {
-    vi.mocked(listResumeMatches).mockResolvedValue({
-      resumeId: 'r1',
-      scoring: 'ready',
-      matches: [],
-    });
-    renderHome();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText('No strong matches yet')).toBeTruthy();
+    const resume = screen.getByRole('region', { name: 'Résumé readiness' });
+    expect(await within(resume).findByText('Ready to tailor')).toBeTruthy();
     expect(
       within(resume)
-        .getByRole('link', { name: /Browse roles/ })
+        .getByRole('link', { name: /Save a role/ })
         .getAttribute('href'),
     ).toBe('/jobs/search');
   });
 
-  it('says the matches did not load instead of "Scoring roles"', async () => {
-    vi.mocked(listResumeMatches).mockResolvedValue(null);
+  it('searches employers and keeps punctuation in the directory URL', () => {
     renderHome();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText('Matches did not load')).toBeTruthy();
-    expect(within(resume).queryByText('Scoring roles')).toBeNull();
-    expect(within(resume).getByRole('button', { name: 'Try again' })).toBeTruthy();
-  });
-
-  it('searches with the typed role, remote, and goes straight to a picked company', async () => {
-    renderHome();
-    const box = screen.getByRole('combobox', { name: 'Role, stack, or company' });
-    fireEvent.change(box, { target: { value: 'platform engineer' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Search jobs' }));
-    expect(screen.getByTestId('where').textContent).toBe(
-      '/jobs/search?q=platform+engineer&remote=true',
+    const box = screen.getByRole('searchbox', { name: 'Search employers' });
+    fireEvent.change(box, { target: { value: 'Acme' } });
+    expect(screen.getByRole('link', { name: 'Acme Robotics' }).getAttribute('href')).toBe(
+      '/jobs/companies?q=Acme+Robotics',
     );
-  });
-
-  it('applies an exact company filter when a company suggestion is picked', async () => {
-    vi.mocked(suggestJobSearch).mockResolvedValue([
-      { kind: 'company', label: 'Acme Robotics', companySlug: 'acme-robotics' },
-    ]);
-    renderHome();
-    const box = screen.getByRole('combobox', { name: 'Role, stack, or company' });
-    fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'acme' } });
-    const option = await screen.findByRole('option', { name: /Acme Robotics/ });
-    fireEvent.pointerDown(option);
-    expect(screen.getByTestId('where').textContent).toBe('/jobs/search?company=acme-robotics');
+    fireEvent.change(box, { target: { value: 'Able & Co' } });
+    expect(screen.getByText('No matching companies')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search companies' }));
+    expect(screen.getByTestId('where').textContent).toBe('/jobs/companies?q=Able+%26+Co');
   });
 
   it('sums up the search in linked pills on the search card', async () => {
@@ -643,50 +610,33 @@ describe('JobsHome', () => {
 
   it('dismisses a next step and restores it from the same popover', async () => {
     renderHome();
-    const next = await openNeedsAttention(/^Needs attention: 3 items$/);
+    const next = await openNeedsAttention(/^Needs attention: 2 items$/);
     fireEvent.click(within(next).getByRole('button', { name: 'Dismiss 2 unread messages' }));
-    expect(within(next).getAllByRole('link')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Needs attention: 2 items' }).textContent).toContain(
-      '2 to do',
+    expect(within(next).getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Needs attention: 1 item' }).textContent).toContain(
+      '1 to do',
     );
     fireEvent.click(within(next).getByRole('button', { name: 'Restore 1 dismissed' }));
-    expect(within(next).getAllByRole('link')).toHaveLength(3);
+    expect(within(next).getAllByRole('link')).toHaveLength(2);
   });
 
-  it('folds quick searches, every tech role, and recent searches into one Browse dropdown', () => {
-    localStorage.setItem(
-      'linearbits:jobs:ui-prefs:v1',
-      JSON.stringify({
-        recentSearches: [{ query: 'rust', location: '', remote: true, savedAt: '' }],
-      }),
-    );
+  it('opens capture and the pinned company list directly', () => {
     renderHome();
-    expect(screen.queryByRole('link', { name: 'QA & test' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Browse quick searches and roles' }));
-    const browse = screen.getByRole('dialog', { name: 'Browse' });
-    expect(within(browse).getByRole('link', { name: 'Remote only' }).getAttribute('href')).toBe(
-      '/jobs/search?remote=true',
+    const hero = screen.getByRole('region', { name: 'Find your next tech role' });
+    expect(within(hero).getByRole('link', { name: 'Save a role' }).getAttribute('href')).toBe(
+      '/jobs/search',
     );
-    expect(within(browse).getByRole('link', { name: 'QA & test' }).getAttribute('href')).toBe(
-      '/jobs/search?role=qa',
+    expect(within(hero).getByRole('link', { name: 'My watchlist' }).getAttribute('href')).toBe(
+      '/jobs/companies?watchlist=1',
     );
-    expect(
-      within(within(browse).getByRole('group', { name: 'Recent searches' }))
-        .getByRole('link', { name: 'rust · Remote' })
-        .getAttribute('href'),
-    ).toBe('/jobs/search?q=rust&remote=true');
-    fireEvent.click(within(browse).getByRole('button', { name: 'Clear recent searches' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Browse quick searches and roles' }));
-    expect(screen.queryByRole('group', { name: 'Recent searches' })).toBeNull();
   });
 
-  it('caps the summary pills and folds the rest into a +N popover', async () => {
+  it('renders live summary pills for active applications, weekly goal, and interviews', async () => {
     renderHome();
     const summary = await screen.findByRole('group', { name: 'Job search summary' });
     await within(summary).findByRole('link', { name: /^5\s*active$/ });
-    expect(within(summary).queryByRole('link', { name: /strong fits$/ })).toBeNull();
-    fireEvent.click(within(summary).getByRole('button', { name: '2 more: Job search summary' }));
-    expect(screen.getByRole('link', { name: /strong fits$/ })).toBeTruthy();
+    expect(within(summary).getByRole('link', { name: /^0\s*applied in 7 days$/ })).toBeTruthy();
+    expect(within(summary).getByRole('link', { name: /^1\s*interview$/ })).toBeTruthy();
   });
 
   it('hides, reorders, and resets Home cards from Customize, and remembers it', async () => {
@@ -742,118 +692,27 @@ describe('JobsHome', () => {
     ).toBe(true);
   });
 
-  it('opens on a search hero with the board size, then the newest roles and top companies', async () => {
-    const retry = vi.fn();
-    const saveRole = vi.fn().mockResolvedValue(null);
-    discover.value = {
-      stats: { activeTotal: 12035, newToday: 412, updatedToday: 0, highGhost: 0 },
-      newest: {
-        status: 'ready',
-        data: [
-          {
-            ...roleJob,
-            companySlug: 'acme',
-            companyLogoUrl: '',
-            location: 'Austin, TX',
-            remote: false,
-            firstSeenAt: new Date().toISOString(),
-            postedAt: new Date().toISOString(),
-          } as JobSummary,
-        ],
-      },
-      companies: {
-        status: 'ready',
-        data: {
-          total: 2012,
-          items: [
-            {
-              id: 'c1',
-              slug: 'acme',
-              name: 'Acme',
-              logoUrl: '',
-              openRoles: 42,
-              newRoles7d: 5,
-              topRoles: [],
-              remoteShare: 0.5,
-              hasProfile: false,
-            },
-          ],
-        },
-      },
-      matches: { j9: 92 },
-      savedJobIds: new Set<string>(),
-      saveRole,
-      retry,
-    };
+  it('labels the directory count as employers without advertising job counts or freshness', () => {
     renderHome();
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Find your next tech role' }),
-    ).toBeTruthy();
-    expect(screen.getByText('12,035 open tech roles · 412 new today')).toBeTruthy();
-
-    const newest = screen.getByRole('region', { name: 'New on the board' });
-    const role = within(newest).getByRole('link', { name: /Senior Go Engineer/ });
-    expect(role.getAttribute('href')).toBe('/jobs/search?job=j9');
-    const tile = within(newest).getByRole('article', { name: 'Senior Go Engineer' });
-    expect(tile.textContent).toContain('New today');
-    expect(tile.textContent).toContain('92% match');
-    fireEvent.click(within(tile).getByRole('button', { name: 'Save Senior Go Engineer at Acme' }));
-    await waitFor(() =>
-      expect(saveRole).toHaveBeenCalledWith(expect.objectContaining({ id: 'j9' })),
-    );
-    expect(
-      within(newest)
-        .getByRole('link', { name: /All jobs/ })
-        .getAttribute('href'),
-    ).toBe('/jobs/search');
-
-    const companies = screen.getByRole('region', { name: 'Companies hiring now' });
-    expect(within(companies).getByText('2,012 companies hiring')).toBeTruthy();
-    expect(within(companies).getByRole('link', { name: /^Acme/ }).getAttribute('href')).toBe(
-      '/jobs/search?company=acme',
-    );
-    expect(
-      within(companies)
-        .getByRole('link', { name: /All companies/ })
-        .getAttribute('href'),
-    ).toBe('/jobs/companies');
+    expect(screen.getByText('Explore 1 employer on Company Radar.')).toBeTruthy();
+    expect(screen.queryByText(/open tech role|new today/i)).toBeNull();
+    expect(screen.queryByRole('region', { name: 'New on the board' })).toBeNull();
   });
 
-  it('offers one retry when both catalog requests fail', () => {
+  it('shows one recovery action when the directory is unavailable and keeps capture usable', () => {
     const retry = vi.fn();
     discover.value = {
-      stats: null,
-      newest: { status: 'error' },
-      companies: { status: 'error' },
-      matches: {},
-      savedJobIds: new Set<string>(),
-      saveRole: null,
+      total: undefined,
+      watching: [],
+      featured: [],
+      companies: [],
+      error: 'Company Radar couldn’t load.',
       retry,
     };
-    auth.isAnonymous = true;
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(retry).toHaveBeenCalledOnce();
-    expect(screen.getByRole('search', { name: 'Search jobs' })).toBeTruthy();
-  });
-
-  it('offers a retry when a discovery row fails, without hiding the other', () => {
-    const retry = vi.fn();
-    discover.value = {
-      stats: null,
-      newest: { status: 'error' },
-      companies: { status: 'loading' },
-      matches: {},
-      savedJobIds: new Set<string>(),
-      saveRole: null,
-      retry,
-    };
-    renderHome();
-    const newest = screen.getByRole('region', { name: 'New on the board' });
-    fireEvent.click(within(newest).getByRole('button', { name: 'Try again' }));
-    expect(retry).toHaveBeenCalledOnce();
-    const companies = screen.getByRole('region', { name: 'Companies hiring now' });
-    expect(within(companies).getByRole('list', { name: 'Loading companies' })).toBeTruthy();
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('link', { name: 'Save a role' })).toBeTruthy();
   });
 
   it('puts a member’s own search first and the sign-in card first for visitors', () => {
@@ -863,89 +722,41 @@ describe('JobsHome', () => {
         .map((region) => region.getAttribute('aria-labelledby'))
         .filter((id) => id?.startsWith('jobs-home-') && !id.startsWith('jobs-home-role-'));
     renderHome();
-    expect(order()).toEqual(['jobs-home-your-search', 'jobs-home-newest', 'jobs-home-companies']);
+    expect(order()).toEqual(['jobs-home-your-search', 'jobs-home-companies']);
     cleanup();
     auth.isAnonymous = true;
     renderHome();
-    expect(order()).toEqual(['jobs-home-visitor', 'jobs-home-newest', 'jobs-home-companies']);
+    expect(order()).toEqual(['jobs-home-visitor', 'jobs-home-companies']);
   });
 
-  it('shows only the search and what is hiring until the session is known', () => {
+  it('shows the directory without personal data until the session is known', () => {
     auth.loading = true;
     renderHome();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Find your next tech role' }),
     ).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'New on the board' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Company Radar' })).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Make this search yours' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Your search' })).toBeNull();
   });
 
-  it('shows a saved role as Saved, linking to the tracker', () => {
+  it('uses the same watchlist in the card and the search panel', () => {
+    const company = { n: 'Acme & Co', s: 'acme', p: 'greenhouse', t: 'acme' };
     discover.value = {
-      stats: null,
-      newest: {
-        status: 'ready',
-        data: [{ ...roleJob, companySlug: 'acme', location: '', remote: true } as JobSummary],
-      },
-      companies: { status: 'ready', data: { items: [], total: 0 } },
-      matches: {},
-      savedJobIds: new Set(['j9']),
-      saveRole: vi.fn(),
-      retry: () => {},
+      total: 2325,
+      watching: [company],
+      featured: [company],
+      companies: [company],
+      error: '',
+      retry: vi.fn(),
     };
     renderHome();
-    const tile = screen.getByRole('article', { name: 'Senior Go Engineer' });
-    expect(
-      within(tile)
-        .getByRole('link', { name: 'Senior Go Engineer is saved. Open your tracker' })
-        .getAttribute('href'),
-    ).toBe('/jobs/pipeline');
-    expect(within(tile).queryByRole('button', { name: /^Save / })).toBeNull();
-  });
-
-  it('keeps the latest searches one click away under the bar', () => {
-    localStorage.setItem(
-      'linearbits:jobs:ui-prefs:v1',
-      JSON.stringify({
-        recentSearches: [{ query: 'go', location: 'Austin, TX', remote: false, savedAt: '' }],
-      }),
+    const card = screen.getByRole('region', { name: 'Company watchlist' });
+    expect(within(card).getByRole('link', { name: 'Acme & Co' }).getAttribute('href')).toBe(
+      '/jobs/companies?q=Acme+%26+Co&watchlist=1',
     );
-    renderHome();
-    const again = screen.getByRole('list', { name: 'Search again' });
-    expect(within(again).getByRole('link', { name: 'go · Austin, TX' }).getAttribute('href')).toBe(
-      '/jobs/search?q=go&location=Austin%2C+TX',
-    );
-  });
-
-  it.each([
-    {
-      stats: { activeTotal: 1, newToday: Number.NaN, updatedToday: 0, highGhost: 0 },
-      subline: '1 open tech role',
-    },
-    {
-      stats: {
-        activeTotal: 12,
-        newToday: 3,
-        updatedToday: 0,
-        highGhost: 0,
-        preview: true as const,
-      },
-      subline: '12 sample tech roles',
-    },
-  ])('shows $subline without an invalid or sample freshness count', ({ stats, subline }) => {
-    discover.value = {
-      stats,
-      newest: { status: 'ready', data: [] },
-      companies: { status: 'ready', data: { items: [], total: 0 } },
-      matches: {},
-      savedJobIds: new Set<string>(),
-      saveRole: null,
-      retry: () => {},
-    };
-    renderHome();
-    expect(screen.getByText(subline)).toBeTruthy();
-    expect(screen.queryByText(/new today/)).toBeNull();
+    expect(screen.getByRole('link', { name: 'My watchlist (1)' })).toBeTruthy();
+    expect(screen.getByText('Explore 2,325 employers on Company Radar.')).toBeTruthy();
   });
 
   it('stops the weekly goal steppers at their bounds', async () => {

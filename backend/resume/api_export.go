@@ -18,6 +18,11 @@ import (
 // text). Access mirrors handleGetResume: owner or public, with owner PII redacted
 // for non-owner viewers. Only DOCX is supported today; the raster PDF stays a
 // client-side "visual snapshot".
+func wantsRedact(r *http.Request) bool {
+	v := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("redact")))
+	return v == "1" || v == "true" || v == "yes"
+}
+
 func (h *Handler) handleExportResume(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
@@ -44,7 +49,7 @@ func (h *Handler) handleExportResume(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mapping := resume.Mapping
-	if resume.OwnerProfileID != p.ID {
+	if resume.OwnerProfileID != p.ID || wantsRedact(r) {
 		mapping = redactContactForPublic(mapping)
 	}
 	data, contentType, err := renderResumeDocument(mapping, format)
@@ -70,7 +75,7 @@ func (h *Handler) handleExportResumeToStorage(w http.ResponseWriter, r *http.Req
 		httputil.WriteErr(w, code, msg)
 		return
 	}
-	format, ok := storageExportFormat(w, r)
+	format, redactContact, ok := storageExportOptions(w, r)
 	if !ok {
 		return
 	}
@@ -83,7 +88,11 @@ func (h *Handler) handleExportResumeToStorage(w http.ResponseWriter, r *http.Req
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
-	data, contentType, err := renderResumeDocument(resume.Mapping, format)
+	mapping := resume.Mapping
+	if redactContact {
+		mapping = redactContactForPublic(mapping)
+	}
+	data, contentType, err := renderResumeDocument(mapping, format)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
 		return
@@ -123,6 +132,11 @@ func (h *Handler) handleExportVariant(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
+	if wantsRedact(r) {
+		variantCopy := *variant
+		variantCopy.Mapping = redactContactForPublic(variantCopy.Mapping)
+		variant = &variantCopy
+	}
 	data, contentType, err := renderVariantDocument(variant, format)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
@@ -146,7 +160,7 @@ func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Re
 		httputil.WriteErr(w, code, msg)
 		return
 	}
-	format, ok := storageExportFormat(w, r)
+	format, redactContact, ok := storageExportOptions(w, r)
 	if !ok {
 		return
 	}
@@ -159,6 +173,11 @@ func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Re
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
+	if redactContact {
+		variantCopy := *variant
+		variantCopy.Mapping = redactContactForPublic(variantCopy.Mapping)
+		variant = &variantCopy
+	}
 	data, contentType, err := renderVariantDocument(variant, format)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, format+" export failed")
@@ -167,22 +186,23 @@ func (h *Handler) handleExportVariantToStorage(w http.ResponseWriter, r *http.Re
 	h.writeStorageExport(w, r, p.ID, variantExportFilename(variant, format), contentType, data)
 }
 
-func storageExportFormat(w http.ResponseWriter, r *http.Request) (string, bool) {
+func storageExportOptions(w http.ResponseWriter, r *http.Request) (string, bool, bool) {
 	var body struct {
-		Format string `json:"format"`
+		Format        string `json:"format"`
+		RedactContact bool   `json:"redactContact"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxStorageExportRequestBytes))
 	decoder.DisallowUnknownFields()
 	err := decoder.Decode(&body)
 	if err != nil && !errors.Is(err, io.EOF) {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
-		return "", false
+		return "", false, false
 	}
 	if err == nil {
 		var trailing any
 		if trailingErr := decoder.Decode(&trailing); !errors.Is(trailingErr, io.EOF) {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
-			return "", false
+			return "", false, false
 		}
 	}
 	format := strings.ToLower(strings.TrimSpace(body.Format))
@@ -191,9 +211,9 @@ func storageExportFormat(w http.ResponseWriter, r *http.Request) (string, bool) 
 	}
 	if format != "docx" && format != "pdf" {
 		httputil.WriteErr(w, http.StatusBadRequest, "unsupported format (docx or pdf)")
-		return "", false
+		return "", false, false
 	}
-	return format, true
+	return format, body.RedactContact, true
 }
 
 func (h *Handler) writeStorageExport(w http.ResponseWriter, r *http.Request, profileID, filename, contentType string, data []byte) {

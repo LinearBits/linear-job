@@ -3,13 +3,11 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   BadgeCheck,
-  Bookmark,
   Briefcase,
   BriefcaseBusiness,
   Building2,
   CircleCheck,
   Clock3,
-  EyeOff,
   FileText,
   Inbox,
   Info,
@@ -18,17 +16,13 @@ import {
   Plug,
   Rocket,
   Send,
-  ShieldCheck,
   Sparkles,
   Users,
-  Zap,
 } from 'lucide-react';
 import { profileCanAccessModule } from '@linearbits/shared/permissions';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   useAuth,
-  AdminTable,
-  type AdminColumn,
   consoleChrome,
   btnCls,
   ErrorRetry,
@@ -36,22 +30,8 @@ import {
   InfoButton,
   StatCard,
 } from './host';
-import {
-  fetchAutoApplyStats,
-  type AutoApplyStats,
-  type JobsKpis,
-  type WorkerLoop,
-} from './jobsAdminApi';
-import {
-  attentionItems,
-  formatInterval,
-  pollFreshness,
-  pollIntervalMinutes,
-  tabHref,
-  type AttentionItem,
-} from './jobsHealth';
-import { Badge, When } from './jobsUi';
-import { ROLE_CATEGORIES, roleLabel } from './jobsVocabulary';
+import { fetchAutoApplyStats, type AutoApplyStats } from './jobsAdminApi';
+import { attentionItems, tabHref, type AttentionItem } from './jobsHealth';
 import type { JobsHealth } from './useJobsHealth';
 import { countLabel } from '@/lib/utils/plural';
 
@@ -98,15 +78,7 @@ function Section({
   );
 }
 
-function AttentionList({
-  items,
-  onPoll,
-  polling,
-}: {
-  items: readonly AttentionItem[];
-  onPoll: () => void;
-  polling: boolean;
-}) {
+function AttentionList({ items }: { items: readonly AttentionItem[] }) {
   if (items.length === 0) {
     return (
       <p
@@ -114,8 +86,8 @@ function AttentionList({
         className="flex items-center gap-2 rounded-lg border border-[color:color-mix(in_srgb,var(--good)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--good)_8%,transparent)] px-3 py-2 text-xs text-ink2"
       >
         <CircleCheck className="h-4 w-4 shrink-0 text-good" aria-hidden="true" />
-        All clear: no stale catalog poll, failed board, blocked mail, or employer verification
-        request.
+        All clear: no blocked mail, unresolved email applications, or employer verification
+        requests.
       </p>
     );
   }
@@ -140,12 +112,7 @@ function AttentionList({
               </p>
               <p className="text-[11px] leading-4 text-ink3">{item.detail}</p>
             </div>
-            {item.action?.kind === 'poll' ? (
-              <button type="button" className={btnCls} onClick={onPoll} disabled={polling}>
-                <Zap className="h-3.5 w-3.5" aria-hidden="true" />
-                {polling ? 'Starting…' : 'Poll now'}
-              </button>
-            ) : item.action?.kind === 'tab' ? (
+            {item.action?.kind === 'tab' ? (
               <Link to={tabHref(item.action.tab, item.action.params)} className={btnCls}>
                 {item.action.label}
               </Link>
@@ -157,93 +124,7 @@ function AttentionList({
   );
 }
 
-function RoleBars({ byRole, unclassified }: { byRole: JobsKpis['byRole']; unclassified: number }) {
-  const rows = ROLE_CATEGORIES.map((category) => ({ category, count: byRole[category] ?? 0 }));
-  const max = Math.max(1, ...rows.map((row) => row.count));
-  const total = rows.reduce((sum, row) => sum + row.count, 0);
-  return (
-    <div className="rounded-xl border border-edge p-2.5">
-      <ul aria-label="Live roles by category" className="grid gap-x-6 gap-y-1 sm:grid-cols-2">
-        {rows.map((row) => (
-          <li key={row.category} className="flex min-w-0 items-center gap-2 text-xs">
-            <a
-              href={`/jobs/search?role=${row.category}`}
-              target="_blank"
-              rel="noreferrer"
-              className="w-28 shrink-0 truncate text-ink2 hover:text-accent hover:underline"
-              title={`Open ${roleLabel(row.category)} roles on the board`}
-            >
-              {roleLabel(row.category)}
-            </a>
-            <span
-              className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-panel2"
-              aria-hidden="true"
-            >
-              <span
-                className="block h-full rounded-full bg-accent"
-                style={{ width: `${Math.round((row.count / max) * 100)}%` }}
-              />
-            </span>
-            <span className="w-12 shrink-0 text-right tabular-nums text-ink">
-              {row.count.toLocaleString()}
-            </span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-[11px] text-ink3">
-        {total.toLocaleString()} classified live {total === 1 ? 'role' : 'roles'}
-        {unclassified > 0 ? ` · ${unclassified.toLocaleString()} not classified yet` : ''}. Each
-        name opens the board filtered to it.
-      </p>
-    </div>
-  );
-}
-
-const WORKER_COLUMNS: AdminColumn<WorkerLoop>[] = [
-  {
-    id: 'label',
-    header: 'Loop',
-    sortValue: (row) => row.label,
-    cell: (row) => <span className="font-semibold text-ink">{row.label}</span>,
-  },
-  {
-    id: 'state',
-    header: 'State',
-    cell: (row) =>
-      row.running ? <Badge tone="info">Running</Badge> : <Badge tone="neutral">Idle</Badge>,
-  },
-  {
-    id: 'last',
-    header: 'Last finished',
-    sortValue: (row) => row.lastRunAt ?? '',
-    cell: (row) => <When iso={row.lastRunAt} empty="Not yet" />,
-  },
-  {
-    id: 'runs',
-    header: 'Runs',
-    align: 'right',
-    sortValue: (row) => row.runs,
-    cell: (row) => <span className="tabular-nums">{row.runs.toLocaleString()}</span>,
-  },
-  {
-    id: 'interval',
-    header: 'Schedule',
-    hideBelow: 'sm',
-    cell: (row) => <span className="text-ink2">{formatInterval(row.intervalSec)}</span>,
-  },
-];
-
-export function JobsOverviewPanel({
-  health,
-  reload,
-  onPoll,
-  polling,
-}: {
-  health: JobsHealth;
-  reload: number;
-  onPoll: () => void;
-  polling: boolean;
-}) {
+export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; reload: number }) {
   const { profile } = useAuth();
   const canOpenRevenue = profileCanAccessModule(profile, 'billing', 'view');
   const [autoApply, setAutoApply] = useState<AutoApplyStats | null>(null);
@@ -258,8 +139,8 @@ export function JobsOverviewPanel({
     };
   }, [reload]);
 
-  const { kpis, loops } = health;
-  const items = useMemo(() => (kpis ? attentionItems(kpis, loops) : []), [kpis, loops]);
+  const { kpis } = health;
+  const items = useMemo(() => (kpis ? attentionItems(kpis) : []), [kpis]);
 
   if (!kpis) {
     return (
@@ -273,8 +154,7 @@ export function JobsOverviewPanel({
     );
   }
 
-  const { catalog, candidates, employers, credits, outbox } = kpis;
-  const freshness = pollFreshness(catalog.pollStaleMinutes, pollIntervalMinutes(loops));
+  const { candidates, employers, credits, outbox } = kpis;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-3" aria-busy={health.loading}>
@@ -291,90 +171,14 @@ export function JobsOverviewPanel({
           note: `Figures as of ${new Date(kpis.generatedAt).toLocaleTimeString()}; Refresh re-reads them.`,
         }}
       >
-        <AttentionList items={items} onPoll={onPoll} polling={polling} />
-      </Section>
-
-      <Section
-        title="Catalog"
-        info={{
-          summary:
-            'The job board Learn serves at /jobs: tech roles only, ingested from curated ATS boards and aggregator feeds.',
-          note: 'Hidden postings never reach search, alerts, salaries or company pages.',
-        }}
-      >
-        <div className={STAT_GRID}>
-          <StatCard
-            label="Live tech roles"
-            value={catalog.visibleJobs.toLocaleString()}
-            sub={`${catalog.newJobs24h.toLocaleString()} first seen in the last 24 h`}
-            icon={Briefcase}
-            info={{
-              summary:
-                'Active postings visible on the board: open, classified as a tech role, not hidden.',
-            }}
-          />
-          <StatCard
-            label="Last board poll"
-            value={freshness.label}
-            sub={`${catalog.pollEnabledBoards.toLocaleString()} of ${catalog.boards.toLocaleString()} boards polling`}
-            icon={Clock3}
-            tone={freshness.tone === 'warn' ? 'warn' : 'good'}
-            alarm={freshness.tone === 'bad'}
-            ring={{
-              value: catalog.pollEnabledBoards,
-              max: Math.max(1, catalog.boards),
-              label: 'Boards polling',
-            }}
-            to={tabHref('sources')}
-            info={{
-              summary:
-                'Time since the most recent poll of any poll-enabled board. Late after 1.5 scheduled sweeps, stale after 3.',
-              note: 'A board with polling off keeps its roles but stops refreshing them.',
-            }}
-          />
-          <StatCard
-            label="Hidden: not a tech role"
-            value={catalog.hiddenNotIT.toLocaleString()}
-            sub="Filed by the role classifier"
-            icon={EyeOff}
-            tone="info"
-            to={tabHref('moderation')}
-            info={{
-              summary:
-                'Postings the IT-only sweep hid because the title and department read as outside technology.',
-              note: 'Restore the ones it got wrong from the moderation queue.',
-            }}
-          />
-          <StatCard
-            label="Operator decisions"
-            value={(catalog.hiddenByOperator + catalog.keptByOperator).toLocaleString()}
-            sub={`${catalog.hiddenByOperator.toLocaleString()} hidden · ${catalog.keptByOperator.toLocaleString()} kept`}
-            icon={ShieldCheck}
-            tone="neutral"
-            to={tabHref('moderation', { reason: 'all' })}
-            info={{
-              summary:
-                'Postings an operator hid or restored by hand. The sweep and ingest never override these decisions.',
-            }}
-          />
-        </div>
-      </Section>
-
-      <Section
-        title="Live roles by category"
-        info={{
-          summary:
-            'Live tech roles per role category, in the board’s chip order. These are the counts the board’s role filter shows with no other filter set.',
-        }}
-      >
-        <RoleBars byRole={kpis.byRole} unclassified={catalog.unclassified} />
+        <AttentionList items={items} />
       </Section>
 
       <Section
         title="Members"
         info={{
           summary:
-            'What job seekers do with Jobs: tracked applications, résumés, alerts and the browser extension.',
+            'What job seekers track in Career OS: personal pipeline applications, résumés, and Job Companion browser extensions.',
         }}
       >
         <div className={STAT_GRID}>
@@ -389,13 +193,6 @@ export function JobsOverviewPanel({
             label="Résumés"
             value={candidates.resumes.toLocaleString()}
             icon={FileText}
-            tone="info"
-          />
-          <StatCard
-            label="Saved searches"
-            value={candidates.savedSearches.toLocaleString()}
-            sub="Each can send job-match alerts"
-            icon={Bookmark}
             tone="info"
           />
           <StatCard
@@ -415,7 +212,7 @@ export function JobsOverviewPanel({
 
       <Section
         title="Employers"
-        info={{ summary: 'Companies that post roles to the board themselves through Hiring.' }}
+        info={{ summary: 'Companies that publish direct postings and challenges through Hiring.' }}
       >
         <div className={STAT_GRID}>
           <StatCard
@@ -454,11 +251,11 @@ export function JobsOverviewPanel({
       </Section>
 
       <Section
-        title="Jobs credits & auto-apply"
+        title="Jobs credits & AI Apply"
         info={{
           summary:
-            'Jobs application credits pay for applications LinearBits sends for a member (one per email or assisted application). They are not Learn tokens.',
-          note: 'A member’s balance and ledger are adjusted in Revenue → the subscriber → Jobs credits, or from any member link in this module.',
+            'Jobs application credits pay for assisted applications LinearBits sends for a member. They are not Learn tokens.',
+          note: 'A member’s balance and ledger are adjusted in Revenue → the subscriber → Jobs credits.',
         }}
         actions={
           canOpenRevenue ? (
@@ -490,21 +287,17 @@ export function JobsOverviewPanel({
             sub={
               autoApply
                 ? `${countLabel(autoApply.profilesWithCredits, 'member')} holding credits`
-                : 'Auto-apply stats unavailable'
+                : 'AI Apply stats unavailable'
             }
             icon={Rocket}
             tone="info"
           />
           <StatCard
-            label="Autopilot on"
-            value={autoApply ? autoApply.autopilotEnabledProfiles.toLocaleString() : '—'}
-            sub={autoApply ? `${countLabel(autoApply.kitsReady, 'kit')} ready to send` : undefined}
+            label="Apply kits ready"
+            value={autoApply ? autoApply.kitsReady.toLocaleString() : '—'}
+            sub="Tailored résumé + cover letter + answers"
             icon={Users}
             tone="neutral"
-            info={{
-              summary:
-                'Members who turned on auto-apply, and application kits (résumé + cover letter + answers) ready for it.',
-            }}
           />
         </div>
       </Section>
@@ -553,37 +346,6 @@ export function JobsOverviewPanel({
             to={tabHref('outbox', { kind: 'email_apply' })}
           />
         </div>
-      </Section>
-
-      <Section
-        title="Background workers"
-        info={{
-          summary:
-            'The poll loops running in this API process: curated boards (ATS), saved-search fast lane, aggregators, logos, enrichment.',
-          note: 'Loop state lives in memory, so it resets when the API restarts.',
-        }}
-      >
-        {loops === null ? (
-          <p className="text-xs text-ink3">Worker status could not be read.</p>
-        ) : (
-          <div className="overflow-hidden rounded-lg border border-edge">
-            <AdminTable
-              label="Background workers"
-              rows={loops}
-              columns={WORKER_COLUMNS}
-              rowKey={(row) => row.label}
-              defaultSort={{ id: 'label', direction: 'asc' }}
-              focusable={false}
-              detail={false}
-              minWidth="24rem"
-              empty={
-                <div className={consoleChrome.empty}>
-                  No poll loop is registered in this API process.
-                </div>
-              }
-            />
-          </div>
-        )}
       </Section>
     </div>
   );

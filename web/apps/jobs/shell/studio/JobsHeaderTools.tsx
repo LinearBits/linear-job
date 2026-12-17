@@ -97,8 +97,8 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
                 label="Jobs settings"
                 hint={
                   signedIn
-                    ? 'Notifications, inbox, assistants, Telegram, export'
-                    : 'Sign in to change notifications, inbox and more'
+                    ? 'Search, matching, pipeline, inbox, AI, display & data'
+                    : 'Board defaults, display preferences & device data'
                 }
                 to={JOBS_PATHS.settings}
                 close={close}

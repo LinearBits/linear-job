@@ -55,11 +55,13 @@ insert into linear_job.resumes (owner_profile_id, title, deleted_at) values
 }
 
 // The admin dashboard counts tracked boards and visible active jobs.
-func TestDashboardMetricsCountBoardsAndVisibleJobs(t *testing.T) {
+func TestDashboardMetricsCountDirectEmployersAndPublishedRoles(t *testing.T) {
 	e := newHubEnv(t)
 	const company = "f2000000-0000-4000-8000-0000000000c1"
 	const owner = "f2000000-0000-4000-8000-0000000000c2"
 	cleanup := func() {
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.employer_job_postings where organization_id = $1::uuid`, company)
+		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.employer_organizations where id = $1::uuid`, company)
 		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_jobs where company_id = $1::uuid`, company)
 		_, _ = e.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id = $1::uuid`, company)
 		_, _ = e.db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, owner)
@@ -85,8 +87,18 @@ values ($1::uuid, 'Metrics Co', 'metrics-co-test', 'manual', '')`, company); err
   ($1::uuid, 'private', 'Captured role', false, true, $2::uuid)`, company, owner); err != nil {
 		t.Fatal(err)
 	}
+	if legacy, err := hub.DashboardMetrics(e.ctx); err != nil || legacy.Companies != before.Companies || legacy.ActiveJobs != before.ActiveJobs {
+		t.Fatalf("retired catalog affected employer metrics: %+v (%v)", legacy, err)
+	}
+	if _, err := e.db.Exec(e.ctx, `insert into linear_job.employer_organizations(id,created_by_profile_id,name,slug) values ($1,$2,'Test Employer','metrics-test-direct')`, company, owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.db.Exec(e.ctx, `insert into linear_job.employer_job_postings(organization_id,created_by_profile_id,status)
+        select $1,$2,s from unnest(array['published','draft','paused','closed']) s`, company, owner); err != nil {
+		t.Fatal(err)
+	}
 	after, err := hub.DashboardMetrics(e.ctx)
 	if err != nil || after.Companies != before.Companies+1 || after.ActiveJobs != before.ActiveJobs+1 {
-		t.Fatalf("metrics before %+v after %+v (%v), want one more board and one more visible job (no hidden, duplicate or private row)", before, after, err)
+		t.Fatalf("metrics before %+v after %+v (%v), want one more employer and one published job", before, after, err)
 	}
 }

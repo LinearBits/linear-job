@@ -235,14 +235,16 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 		return
 	}
 	var body struct {
-		Question       string `json:"question"`
-		JobTitle       string `json:"jobTitle"`
-		Title          string `json:"title"`
-		Company        string `json:"company"`
-		JobDescription string `json:"jobDescription"`
-		Description    string `json:"description"`
-		ResumeID       string `json:"resumeId"`
-		VariantID      string `json:"variantId"`
+		Question       string   `json:"question"`
+		Type           string   `json:"type"`
+		Options        []string `json:"options"`
+		JobTitle       string   `json:"jobTitle"`
+		Title          string   `json:"title"`
+		Company        string   `json:"company"`
+		JobDescription string   `json:"jobDescription"`
+		Description    string   `json:"description"`
+		ResumeID       string   `json:"resumeId"`
+		VariantID      string   `json:"variantId"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -256,9 +258,28 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 	company := clampLen(strings.TrimSpace(body.Company), maxTitleLen)
 	jd := clampChars(firstNonBlank(body.JobDescription, body.Description), maxJDChars)
 
-	questionField := aiQuestion{Label: question, Type: "text"}
+	cleanOpts := make([]string, 0, min(len(body.Options), 30))
+	for _, opt := range body.Options {
+		if len(cleanOpts) >= 30 {
+			break
+		}
+		if trimmed := clampLen(strings.TrimSpace(opt), 160); trimmed != "" {
+			cleanOpts = append(cleanOpts, trimmed)
+		}
+	}
+	fieldType := strings.ToLower(strings.TrimSpace(body.Type))
+	switch fieldType {
+	case "select", "radio", "checkbox", "checkbox-group", "listbox", "textarea", "text":
+	default:
+		fieldType = "text"
+	}
+
+	questionField := aiQuestion{Label: question, Type: fieldType, Options: cleanOpts}
 	if saved, err := h.repo.ListAnswers(ctx, profileID); err == nil {
 		if answer, ok := answerFromLibrary(questionField, saved); ok {
+			if matchedOpt := matchSuggestedOption(cleanOpts, answer); matchedOpt != "" {
+				answer = matchedOpt
+			}
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{
 				"answer": answer,
 				"source": "library",
@@ -268,6 +289,9 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 	}
 	vault, _ := h.repo.GetApplicantProfile(ctx, profileID)
 	if answer, ok := answerFromProfile(questionField, vault, ""); ok {
+		if matchedOpt := matchSuggestedOption(cleanOpts, answer); matchedOpt != "" {
+			answer = matchedOpt
+		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"answer": answer, "source": "profile"})
 		return
 	}
@@ -285,9 +309,17 @@ func (h *Handler) handleExtensionSuggestAnswer(w http.ResponseWriter, r *http.Re
 			if !ok {
 				return
 			}
-			if draft, aerr := jobai.AnswerScreeningQuestion(ctx, ai, question, title, company, jd, resumeSummary); aerr == nil && strings.TrimSpace(draft) != "" && !hasUnresolvedTemplateFields(draft) {
+			aiQuestionText := question
+			if len(cleanOpts) > 0 {
+				aiQuestionText += "\nValid options (choose the best exact option label): " + strings.Join(cleanOpts, " | ")
+			}
+			if draft, aerr := jobai.AnswerScreeningQuestion(ctx, ai, aiQuestionText, title, company, jd, resumeSummary); aerr == nil && strings.TrimSpace(draft) != "" && !hasUnresolvedTemplateFields(draft) {
+				trimmedDraft := strings.TrimSpace(draft)
+				if matchedOpt := matchSuggestedOption(cleanOpts, trimmedDraft); matchedOpt != "" {
+					trimmedDraft = matchedOpt
+				}
 				httputil.WriteJSON(w, http.StatusOK, map[string]any{
-					"answer": strings.TrimSpace(draft),
+					"answer": trimmedDraft,
 					"source": "ai",
 				})
 				return
@@ -329,6 +361,25 @@ func vaultAwareAnswerDraft(question, title, company, jd string, mapping json.Raw
 		return fmt.Sprintf("I am interested in %s at %s. My résumé lists %s, which I would be glad to discuss in relation to this work.", opportunity, org, strings.Join(skills, ", "))
 	}
 	return fallbackAnswerDraft(question, JobMatchData{Title: title, CompanyName: company})
+}
+
+func matchSuggestedOption(options []string, draft string) string {
+	if len(options) == 0 || strings.TrimSpace(draft) == "" {
+		return ""
+	}
+	norm := strings.ToLower(strings.TrimSpace(draft))
+	for _, opt := range options {
+		if strings.ToLower(strings.TrimSpace(opt)) == norm {
+			return opt
+		}
+	}
+	for _, opt := range options {
+		oNorm := strings.ToLower(strings.TrimSpace(opt))
+		if strings.HasPrefix(oNorm, norm+" ") || strings.HasPrefix(norm, oNorm+" ") {
+			return opt
+		}
+	}
+	return ""
 }
 
 // handleExtensionCreateAnswer saves a newly drafted screening Q&A pair directly

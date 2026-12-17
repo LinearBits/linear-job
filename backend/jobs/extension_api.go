@@ -15,7 +15,7 @@ import (
 
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 )
@@ -218,7 +218,31 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 		}
 	}
 	h.enrichExtensionBootstrap(r.Context(), profileID, planTimezone(r), resp)
+	if payload, merr := json.Marshal(resp); merr == nil {
+		etag := `W/"` + hashSecret(string(payload))[:16] + `"`
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Cache-Control", "private, no-cache")
+		w.Header().Set("Vary", "Authorization")
+		if ifNoneMatchMatches(r.Header.Get("If-None-Match"), etag) {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
+}
+
+func ifNoneMatchMatches(header, etag string) bool {
+	if header == "" || etag == "" {
+		return false
+	}
+	norm := strings.TrimPrefix(strings.TrimSpace(etag), "W/")
+	for _, part := range strings.Split(header, ",") {
+		cand := strings.TrimSpace(part)
+		if cand == "*" || strings.TrimPrefix(cand, "W/") == norm {
+			return true
+		}
+	}
+	return false
 }
 
 func applicantProfileForApplication(profile ApplicantProfile) ApplicantProfile {
@@ -344,7 +368,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	body.Title = clampLen(strings.TrimSpace(body.Title), maxTitleLen)
 	body.Company = clampLen(strings.TrimSpace(body.Company), maxTitleLen)
 	body.Location = clampLen(strings.TrimSpace(body.Location), maxShortFieldLen)
-	body.Description = clampLen(ingest.NormalizeDescription(body.Description), maxCoverLetterLen)
+	body.Description = clampLen(jobparse.NormalizeDescription(body.Description), maxCoverLetterLen)
 	body.ClientEventID = strings.TrimSpace(body.ClientEventID)
 	if len(body.ClientEventID) > 120 {
 		httputil.WriteErr(w, http.StatusBadRequest, "clientEventId is too long")
@@ -552,8 +576,8 @@ func extensionDetection(raw json.RawMessage) (json.RawMessage, bool) {
 // nothing about the tenant, so the employer apply link supplies it there;
 // otherwise the page URL does, as before.
 func extensionIdentityTenant(pageURL, applyURL, atsProvider string) string {
-	if applyURL != "" && catalogATSProvider(atsProvider) && extensionJobBoardHost(pageURL) {
-		if ref, ok := ingest.ParseATSBoardURL(applyURL); ok && ref.Provider == atsProvider {
+	if applyURL != "" && jobparse.IsATSProvider(atsProvider) && extensionJobBoardHost(pageURL) {
+		if ref, ok := jobparse.ParseATSBoardURL(applyURL); ok && ref.Provider == atsProvider {
 			if tenant := extensionATSTenant(applyURL, atsProvider); tenant != "" {
 				return tenant
 			}

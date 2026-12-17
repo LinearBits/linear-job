@@ -1,27 +1,24 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLatestRequest } from './host';
-import { fetchJobsKpis, fetchWorkerStatus, type JobsKpis, type WorkerLoop } from './jobsAdminApi';
+import { fetchJobsKpis, type JobsKpis } from './jobsAdminApi';
 
 export type JobsHealth = {
   kpis: JobsKpis | null;
-  /** Null when the worker status could not be read (not the same as no loops). */
-  loops: WorkerLoop[] | null;
   loading: boolean;
   error: string;
-  /** Re-reads both without the page-level reload, after a panel changes a count. */
+  /** Re-reads KPIs without the page-level reload, after a panel changes a count. */
   refresh: () => void;
 };
 
 /**
- * The KPI payload and the poll loops, read together: the overview renders them
- * and the module header turns them into tab badges, so one read serves both.
+ * Reads Jobs platform KPIs once so the overview and module header tab badges
+ * stay in sync without duplicate fetches.
  */
 export function useJobsHealth(reload: number): JobsHealth {
   const request = useLatestRequest();
   const [nonce, setNonce] = useState(0);
   const [state, setState] = useState<Omit<JobsHealth, 'refresh'>>({
     kpis: null,
-    loops: null,
     loading: true,
     error: '',
   });
@@ -29,11 +26,10 @@ export function useJobsHealth(reload: number): JobsHealth {
   useEffect(() => {
     const id = request.begin();
     setState((current) => ({ ...current, loading: true }));
-    void Promise.all([fetchJobsKpis(), fetchWorkerStatus()]).then(([kpis, loops]) => {
+    void fetchJobsKpis().then((kpis) => {
       if (!request.isLatest(id)) return;
       setState((current) => ({
         kpis: kpis.ok ? kpis.data : current.kpis,
-        loops: loops.ok ? loops.data : null,
         loading: false,
         error: kpis.ok ? '' : kpis.error,
       }));

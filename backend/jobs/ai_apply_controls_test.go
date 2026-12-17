@@ -108,25 +108,6 @@ func TestApplyActionsRecordConsentWhenAIApplyIsOnByDefault(t *testing.T) {
 	}
 }
 
-type reviewDeckConsentStore struct{ *settingsConsentStore }
-
-func (s *reviewDeckConsentStore) RecordReviewDecision(context.Context, string, string, string, string) error {
-	return nil
-}
-
-func TestReviewDeckApprovalIntoAIApplyRecordsConsentWhenOnByDefault(t *testing.T) {
-	store := &reviewDeckConsentStore{&settingsConsentStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{},
-		aiSettings: defaultAIApplySettings(), jobMatchData: []JobMatchData{{ID: "11111111-1111-4111-8111-111111111111", Title: "Engineer"}}}}}
-	p := proProfile()
-	h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
-	rec := httptest.NewRecorder()
-	h.handleReviewDecision(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/review/decision",
-		strings.NewReader(`{"jobId":"11111111-1111-4111-8111-111111111111","decision":"apply","queueAiApply":true}`)))
-	if rec.Code != http.StatusOK || len(store.consents) != 1 || store.consents[0] != aiApplyTermsVersion+"/"+aiApplyConsentSelf {
-		t.Fatalf("approve = %d (%s) consents=%v, want the member's consent", rec.Code, rec.Body.String(), store.consents)
-	}
-}
-
 func TestReviewBeforeSubmitIsOnByDefaultAndCanBeTurnedOff(t *testing.T) {
 	if !defaultAIApplySettings().ReviewBeforeSubmit {
 		t.Fatal("review before submit is off by default")
@@ -138,19 +119,6 @@ func TestReviewBeforeSubmitIsOnByDefaultAndCanBeTurnedOff(t *testing.T) {
 	}
 	if code, saved := putAIApplySettings(t, store, `{"mode":"hybrid"}`); code != http.StatusOK || saved.ReviewBeforeSubmit {
 		t.Fatalf("a save without the field changed it: %d %+v", code, saved)
-	}
-}
-
-// B18: switching to auto writes only autopilotEnabled, so a preferences save
-// in flight is not overwritten with a stale copy.
-func TestAutoModeTurnsRecommendationsOnWithATargetedWrite(t *testing.T) {
-	store := &settingsConsentStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{},
-		aiSettings: AIApplySettings{Enabled: true, Mode: "manual"}}}
-	if code, _ := putAIApplySettings(t, store, `{"mode":"auto"}`); code != http.StatusOK {
-		t.Fatalf("auto = %d", code)
-	}
-	if len(store.patched) != 1 || strings.Join(store.patched[0], ",") != "autopilotEnabled" || store.prefUpserts != 0 {
-		t.Fatalf("patched=%v upserts=%d, want one autopilotEnabled patch", store.patched, store.prefUpserts)
 	}
 }
 

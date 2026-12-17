@@ -105,6 +105,8 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 			slog.Warn("jobs: AI Apply usage summary failed", "profile", p.ID, "error", err)
 		}
 	}
+	aiAvailable := h.aiApplyAIClient(ctx, p) != nil
+	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, availableBalance, aiAvailable)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"pacing":       pacing,
 		"settings":     settings,
@@ -119,7 +121,8 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		"accountSites": accountATSList(),
 		// Whether AI can draft answers right now; without it runs use saved
 		// answers and templates and pause on the rest.
-		"aiAvailable": h.aiApplyAIClient(ctx, p) != nil,
+		"aiAvailable": aiAvailable,
+		"readiness":   readiness,
 	})
 }
 
@@ -225,23 +228,6 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings save failed")
 		return
-	}
-	// Automatic or hybrid mode rides the matching pass, which only scans profiles with
-	// recommendations on — switching to auto or hybrid turns them on. Only that
-	// field is written, so a preferences save in flight is not undone.
-	if (saved.Mode == "auto" || saved.Mode == "hybrid") && saved.Enabled {
-		prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-		if err == nil && !prefs.AutopilotEnabled {
-			if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: true}, []string{"autopilotEnabled"}); err != nil {
-				slog.Warn("jobs: AI Apply could not enable recommendations", "profile", p.ID, "error", err)
-			} else {
-				if runStore, ok := h.repo.(autopilotRunStore); ok {
-					if perr := runStore.SetAutopilotRunPaused(ctx, p.ID, false); perr != nil {
-						slog.Warn("jobs: AI Apply could not clear autopilot pause", "profile", p.ID, "error", perr)
-					}
-				}
-			}
-		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"settings": saved})
 }

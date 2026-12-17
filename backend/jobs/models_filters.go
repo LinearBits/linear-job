@@ -50,16 +50,6 @@ type SearchSuggestions struct {
 	Suggestions []SearchSuggestion `json:"suggestions"`
 }
 
-// MatchCount is the "Job Matches Found" tile: how many active jobs a résumé
-// scores at or above MinScore across the whole board, not just a loaded page.
-type MatchCount struct {
-	ResumeID string `json:"resumeId"`
-	MinScore int    `json:"minScore"`
-	Count    int    `json:"count"`
-	// Coverage is "scored N of M": how much of the catalog the count covers.
-	Coverage *MatchCoverage `json:"coverage,omitempty"`
-}
-
 // ApplicationsPage is a paginated list of pipeline applications.
 type ApplicationsPage struct {
 	Applications []Application `json:"applications"`

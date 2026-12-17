@@ -268,16 +268,32 @@ export function ResumeEditorActionBar({
     },
   });
   if (!readOnly && !isGuest) {
-    exportItems.push({
-      id: 'storage',
-      label: storageExporting ? 'Saving to storage…' : 'Save to storage',
-      description: 'A DOCX copy in your connected storage',
-      icon: CloudUpload,
-      disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
-      title:
-        draftBlocked ?? (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
-      onSelect: exportVariant ? () => exportVariant('storage') : () => void handleStorageExport(),
-    });
+    exportItems.push(
+      {
+        id: 'storage',
+        label: storageExporting ? 'Saving to storage…' : 'Save DOCX to storage',
+        description: 'A Word copy in your connected storage',
+        icon: CloudUpload,
+        disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
+        title:
+          draftBlocked ?? (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
+        onSelect: exportVariant
+          ? () => exportVariant('storage', { storageFormat: 'docx' })
+          : () => void handleStorageExport('docx'),
+      },
+      {
+        id: 'storage-pdf',
+        label: storageExporting ? 'Saving to storage…' : 'Save PDF to storage',
+        description: 'A PDF copy in your connected storage',
+        icon: CloudUpload,
+        disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
+        title:
+          draftBlocked ?? (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
+        onSelect: exportVariant
+          ? () => exportVariant('storage', { storageFormat: 'pdf' })
+          : () => void handleStorageExport('pdf'),
+      },
+    );
   }
 
   return (

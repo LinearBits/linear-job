@@ -7,7 +7,6 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 // maxATSScoreBody bounds the request body: a résumé mapping (JSON) plus a pasted
@@ -26,8 +25,7 @@ const maxJDChars = 24000
 // billable AI call — the score is a free, instant surface inside the résumé
 // builder ("paste a JD → get a score → see missing keywords").
 func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
-	p, ok := h.requireSession(w, r)
-	if !ok {
+	if _, ok := h.requireSession(w, r); !ok {
 		return
 	}
 
@@ -69,37 +67,9 @@ func (h *Handler) handleATSScore(w http.ResponseWriter, r *http.Request) {
 		Description: jd,
 	}, 0).Result()
 
-	// Optional semantic layer: Pro/BYOK only, best-effort, purely additive. Any
-	// failure leaves the deterministic result untouched and surfaces why via
-	// semanticSkipped so the UI does not imply embeddings ran.
 	if body.Semantic {
-		if p == nil || p.IsAnonymous {
-			result.SemanticSkipped = "sign_in_required"
-		} else {
-			ai, err := h.resolveAIFeatureClient(r.Context(), p.ID, FeatureResume, ModeBackground)
-			switch {
-			case err != nil || ai == nil || !ai.Enabled():
-				if !h.hasEntitlement(r.Context(), p, entitlement.FlagAIResume) {
-					result.SemanticSkipped = "entitlement_required"
-				} else {
-					result.SemanticSkipped = "ai_unavailable"
-				}
-			case !ai.IsPersonal() && !h.hasEntitlement(r.Context(), p, entitlement.FlagAIResume):
-				result.SemanticSkipped = "entitlement_required"
-			default:
-				covered, serr := semanticallyCoveredSkills(
-					r.Context(), ai, resumePhrasesForSemantic(body.Mapping), result.MissingSkills,
-				)
-				if serr != nil {
-					result.SemanticSkipped = "embeddings_failed"
-				} else if len(covered) > 0 {
-					result = blendSemantic(result, covered)
-					result.ScorerVersion = scorerLexiconSemanticV1
-				}
-			}
-		}
+		result.SemanticSkipped = "client_side_only"
 	}
-	result.SemanticMatches = computeLocalSemanticBulletMatches(body.Mapping, result)
 
 	httputil.WriteJSON(w, http.StatusOK, result)
 }

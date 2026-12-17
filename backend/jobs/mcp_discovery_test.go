@@ -7,46 +7,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/eligibility"
 )
 
-func TestMCPSearchJobsScopesFiltersAndPages(t *testing.T) {
-	job := JobSummary{
-		ID: testJobID, Status: "active", FirstSeenAt: time.Now().Add(-31 * 24 * time.Hour),
-		ApplyURL: "https://careers.example/role",
-	}
-	store := &fakeFeatureStore{jobsPage: JobsPage{Jobs: []JobSummary{job}, Total: 25000}}
-	h := &Handler{repo: store}
-	out, err := mcpSearchJobs(t.Context(), h, proProfile(), map[string]any{
-		"query": " Go ", "country": "US", "location": "Chicago", "company": "Example",
-		"remote": true, "sort": "relevance", "postedWithinDays": 7.0, "offset": 2.0, "limit": 1.0,
-	})
+func TestMCPSearchJobsReportsZeroCrawlRetirement(t *testing.T) {
+	h := &Handler{}
+	out, err := mcpSearchJobs(t.Context(), h, proProfile(), map[string]any{"query": "go", "limit": 5.0})
 	if err != nil {
 		t.Fatal(err)
-	}
-	f := store.jobFilters[0]
-	if f.MutedBy != testProfileID || !f.CountOnly || f.Status != "active" || f.Q != "Go" ||
-		f.Country != "United States" || f.Location != "Chicago" || f.Company != "Example" ||
-		f.Remote != "true" || f.Sort != "relevance" || f.PostedWithinDays != 7 || f.Offset != 2 || f.Limit != 1 {
-		t.Fatalf("wrong catalog filters: %+v", f)
 	}
 	page := out.(map[string]any)
-	row := page["jobs"].([]map[string]any)[0]
-	if page["nextOffset"] != 3 || row["applicationEligibility"].(eligibility.Result).CanApply ||
-		row["applyUrl"] != job.ApplyURL || row["postedAt"] != nil {
-		t.Fatalf("unexpected page or posting dates: %+v", page)
-	}
-	out, err = mcpSearchJobs(t.Context(), h, proProfile(), map[string]any{
-		"offset": float64(maxListOffset), "canApplyOnly": true, "remote": false,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f = store.jobFilters[1]
-	if f.Remote != "" || f.Sort != "fresh" || f.Limit != 10 || !f.ApplyableOnly ||
-		out.(map[string]any)["nextOffset"] != nil {
-		t.Fatalf("unexpected defaults or unreachable next page: %+v %+v", f, out)
+	if page["total"] != int64(0) || len(page["jobs"].([]map[string]any)) != 0 || page["note"] == "" {
+		t.Fatalf("unexpected zero-crawl search response: %+v", page)
 	}
 }
 
@@ -73,7 +45,7 @@ func TestMCPGetJobEnforcesRequestedAndCanonicalOwner(t *testing.T) {
 	checkHidden()
 }
 
-func TestMCPGetJobBoundsDetailAndGatesMarketData(t *testing.T) {
+func TestMCPGetJobBoundsDetail(t *testing.T) {
 	now := time.Now()
 	store := &fakeFeatureStore{
 		jobDetail: &JobDetail{
@@ -85,21 +57,18 @@ func TestMCPGetJobBoundsDetailAndGatesMarketData(t *testing.T) {
 			LinkOut: true, LinkOutURL: "https://jobs.example/one", ContentHash: "private hash",
 			Skills: make([]string, 25), RiskFlags: []string{"user_reported"},
 		},
-		salaryBenchmark: CompBenchmarkDTO{SampleSize: minSalaryInsightSamples, P50: 100000},
 	}
-	for _, market := range []bool{false, true} {
-		h := &Handler{repo: store, mcpFlags: jobcontract.StaticGate{jobcontract.FlagJobsMarket: market}}
-		out, err := mcpGetJob(t.Context(), h, proProfile(), map[string]any{"jobId": testJobID})
-		if err != nil {
-			t.Fatal(err)
-		}
-		job := out.(map[string]any)
-		body, err := json.Marshal(job)
-		if err != nil || strings.Contains(string(body), "private") || strings.Contains(string(body), testProfileID) ||
-			job["sourceUrl"] != store.jobDetail.LinkOutURL || len(job["skills"].([]string)) != 20 ||
-			(job["salaryBenchmark"] != nil) != market || !job["applicationEligibility"].(eligibility.Result).CanApply {
-			t.Fatalf("unexpected detail for market=%t: %s %v", market, body, err)
-		}
+	h := &Handler{repo: store}
+	out, err := mcpGetJob(t.Context(), h, proProfile(), map[string]any{"jobId": testJobID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := out.(map[string]any)
+	body, err := json.Marshal(job)
+	if err != nil || strings.Contains(string(body), "private") || strings.Contains(string(body), testProfileID) ||
+		job["sourceUrl"] != store.jobDetail.LinkOutURL || len(job["skills"].([]string)) != 20 ||
+		!job["applicationEligibility"].(eligibility.Result).CanApply {
+		t.Fatalf("unexpected detail: %s %v", body, err)
 	}
 }
 
@@ -177,5 +146,17 @@ func TestMCPPipelineSummaryReusesCadenceWithoutMailOrNotes(t *testing.T) {
 	items = out.(map[string]any)["followUps"].([]map[string]any)
 	if len(items) != 2 || items[1]["applicationId"] != "stale" {
 		t.Fatalf("unexpected order or snoozed follow-up returned: %+v", items)
+	}
+}
+
+func TestMCPAppBriefIncludesFollowUpTimestamp(t *testing.T) {
+	seenAt := time.Date(2026, 12, 16, 8, 30, 0, 0, time.UTC)
+	followUpAt := seenAt.Add(48 * time.Hour)
+	brief := appBrief(Application{
+		ID: testAppID, JobTitle: "Staff Engineer", JobCompany: "LinearBits", Status: "applied",
+		CreatedAt: seenAt, NextFollowUpAt: &followUpAt,
+	})
+	if brief["nextFollowUpAt"] != followUpAt.Format(time.RFC3339) {
+		t.Fatalf("nextFollowUpAt = %v, want %s", brief["nextFollowUpAt"], followUpAt.Format(time.RFC3339))
 	}
 }

@@ -260,6 +260,7 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusConflict, "this run is no longer running")
 		return
 	}
+	h.PublishApplicationChange(r.Context(), profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"leaseExpiresAt": updated.LeaseExpiresAt})
 }
 

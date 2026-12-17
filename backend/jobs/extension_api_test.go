@@ -664,3 +664,37 @@ func TestExtensionCaptureStoresPostgresSafeText(t *testing.T) {
 		}
 	}
 }
+
+func TestExtensionBootstrapETagSupports304(t *testing.T) {
+	t.Parallel()
+	const token = "ljx_etag-token"
+	store := &extensionTestStore{
+		authTokenHash: extensionTokenHash(token),
+		applicantProfile: ApplicantProfile{
+			ProfileID: proProfile().ID,
+			FullName:  "Sam Rivera",
+			Email:     "sam@example.com",
+		},
+	}
+	mux := extensionTestMux(store)
+	req1 := httptest.NewRequest(http.MethodGet, "/api/extension/v1/bootstrap", nil)
+	req1.Header.Set("Authorization", "Bearer "+token)
+	res1 := httptest.NewRecorder()
+	mux.ServeHTTP(res1, req1)
+	if res1.Code != http.StatusOK {
+		t.Fatalf("initial status = %d", res1.Code)
+	}
+	etag := res1.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("expected ETag header on bootstrap response")
+	}
+
+	req2 := httptest.NewRequest(http.MethodGet, "/api/extension/v1/bootstrap", nil)
+	req2.Header.Set("Authorization", "Bearer "+token)
+	req2.Header.Set("If-None-Match", etag)
+	res2 := httptest.NewRecorder()
+	mux.ServeHTTP(res2, req2)
+	if res2.Code != http.StatusNotModified {
+		t.Fatalf("conditional status = %d, want 304", res2.Code)
+	}
+}

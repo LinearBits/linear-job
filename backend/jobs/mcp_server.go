@@ -46,6 +46,9 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 			t.Annotations = mcp.ReadOnly()
 		}
 		t.Run = func(ctx context.Context, args map[string]any) (any, error) {
+			if p == nil {
+				return nil, mcp.UserError("Sign in required.")
+			}
 			out, err := run(ctx, h, p, args)
 			var userErr mcpUserError
 			if errors.As(err, &userErr) {
@@ -68,6 +71,7 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 			"country":          mcp.Text("Country filter.", maxBoardTextRunes),
 			"remote":           mcp.Bool("Restrict results to remote jobs."),
 			"canApplyOnly":     mcp.Bool("Exclude postings outside the application window."),
+			"applyableOnly":    mcp.Bool("Alias for canApplyOnly: exclude postings outside the application window."),
 			"postedWithinDays": mcp.Integer(1, 30),
 			"sort":             mcp.Choice("fresh", "posted", "relevance", "salary"),
 			"limit":            mcp.Integer(1, 20), "offset": mcp.Integer(0, maxListOffset),
@@ -140,6 +144,7 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 		Description: "Pause or resume the daily matching pass after confirmation.",
 		InputSchema: mcp.Input(mcp.Fields{"running": mcp.Bool("True resumes matching. False pauses it.")}, "running"),
 	}, mcpSetAutopilot, ai)
+	h.mcpExtendedTools(ctx, p, add)
 	if h.mcpProvider != nil {
 		tools = append(tools, h.mcpProvider(ctx, p)...)
 	}
@@ -163,19 +168,21 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
+	contrib := h.MCPContribution(ctx, p)
+	prompts := contrib.Prompts
+	if h.mcpProvider != nil {
+		prompts = append(slices.Clone(prompts), mcp.Prompt{
+			Name: "continue_learning", Title: "Choose the next lesson", Description: "Find a short study session that builds on recent coursework.",
+			Requires: []string{"get_learning_progress", "search_learning"},
+			Text:     "Review my course progress and find a relevant lesson or problem. Give me one 25-minute study session with a link and a self-check question. Ask about my goals if there is no history.",
+		})
+	}
 	server := mcp.Server{
-		Scopes: grant.Scopes, Tools: h.mcpTools(ctx, p),
-		Prompts: []mcp.Prompt{
-			{Name: "plan_job_search", Title: "Plan today's job search", Description: "Review the pipeline and prioritize follow-ups.",
-				Requires: []string{"get_pipeline_summary", "get_application"},
-				Text:     "Review my pipeline counts and follow-up suggestions. Check the top applications and give me three prioritized next steps with dates and reasons. Draft only. Do not send messages or change anything."},
-			{Name: "prepare_for_role", Title: "Prepare for a role", Description: "Turn a job's requirements into a study plan using LinearBits Learn.",
-				Requires: []string{"get_job", "search_jobs", "search_learning", "get_learning_progress"},
-				Text:     "Ask which job I want to prepare for if unclear. Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records."},
-			{Name: "continue_learning", Title: "Choose the next lesson", Description: "Find a short study session that builds on recent coursework.",
-				Requires: []string{"get_learning_progress", "search_learning"},
-				Text:     "Review my course progress and find a relevant lesson or problem. Give me one 25-minute study session with a link and a self-check question. Ask about my goals if there is no history."},
-		},
+		Scopes:            grant.Scopes,
+		Tools:             contrib.Tools,
+		Resources:         contrib.Resources,
+		ResourceTemplates: contrib.ResourceTemplates,
+		Prompts:           prompts,
 	}
 	server.ServeHTTP(w, r)
 }
@@ -187,6 +194,9 @@ func appBrief(a Application) map[string]any {
 	}
 	if a.AppliedAt != nil {
 		out["appliedAt"] = a.AppliedAt.Format(time.RFC3339)
+	}
+	if a.NextFollowUpAt != nil {
+		out["nextFollowUpAt"] = a.NextFollowUpAt.Format(time.RFC3339)
 	}
 	return out
 }
@@ -466,20 +476,13 @@ func mcpSetAutopilot(ctx context.Context, h *Handler, p *jobcontract.Profile, ar
 	return map[string]any{"running": running}, nil
 }
 
-// setAutopilot pauses or resumes the matching pass, as the web buttons do.
+// setAutopilot keeps legacy MCP callers informed that board autopilot is retired.
 func (h *Handler) setAutopilot(ctx context.Context, p *jobcontract.Profile, running bool) error {
 	if running {
-		if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-			return mcpUserError{msg}
-		}
+		return mcpUserError{"Job-board autopilot has been retired. Queue saved or captured roles with Assisted AI Apply instead."}
 	}
-	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: running}, []string{"autopilotEnabled"}); err != nil {
+	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"}); err != nil {
 		return err
-	}
-	if store, ok := h.repo.(autopilotRunStore); ok {
-		if err := store.SetAutopilotRunPaused(ctx, p.ID, !running); err != nil {
-			return err
-		}
 	}
 	return nil
 }

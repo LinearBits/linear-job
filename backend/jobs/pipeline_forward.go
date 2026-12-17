@@ -8,7 +8,7 @@ import (
 
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 type ForwardedApplication = applymail.ForwardedApplication
@@ -22,7 +22,7 @@ func (r *Repository) ImportForwardedApplication(ctx context.Context, profileID, 
 	if _, err = tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended($1,0))`, profileID+"|forwarded-application"); err != nil {
 		return "", err
 	}
-	canonicalURL := ingest.CanonicalizeApplyURL(candidate.URL)
+	canonicalURL := jobparse.CanonicalizeApplyURL(candidate.URL)
 	catalogID := forwardedCatalogJobID(candidate.URL)
 	var id string
 	err = tx.QueryRow(ctx, `select application_id::text from linear_job.jobtrace_forwarded_applications where profile_id=$1::uuid and fingerprint=$2`, profileID, candidate.Fingerprint).Scan(&id)

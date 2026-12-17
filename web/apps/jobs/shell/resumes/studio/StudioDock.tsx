@@ -1,5 +1,16 @@
-import { useId, type KeyboardEvent, type ReactNode } from 'react';
 import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import {
+  BookOpen,
   Brain,
   Eye,
   FileScan,
@@ -15,12 +26,13 @@ import {
 } from 'lucide-react';
 import type { ResumeEditorTab } from '../workspace/resumeWorkspaceTypes';
 
-/** The tools on the strip, top to bottom (⌥1…⌥6 follow this order). */
+/** The 7 tools on the 40px icon-only strip, top to bottom (⌥1…⌥7 follow this order). */
 const DOCK_ORDER: readonly ResumeEditorTab[] = [
   'edit',
   'review',
   'tailor',
   'prepare',
+  'encyclopedia',
   'design',
   'history',
 ];
@@ -53,13 +65,36 @@ const DOCK_PANELS: Record<
   edit: { label: 'Edit', hint: 'Every field, section by section', icon: PencilLine },
   review: { label: 'Improve', hint: 'Score, AI polish, fixes and insights', icon: Wand2 },
   meaning: { label: 'Insights', hint: 'Seniority, implicit skills and subtext', icon: Brain },
-  tailor: { label: 'Tailor', hint: 'Aim it at a job: match, keywords, variants', icon: Sparkles },
+  tailor: { label: 'Tailor', hint: 'Aim it at a job: match, keywords, token-saving AI & variants', icon: Sparkles },
+  encyclopedia: {
+    label: 'Encyclopedia',
+    hint: '160 tech skills, proof audit, comparisons & reference stacks',
+    icon: BookOpen,
+  },
   matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: Target },
   prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCap },
   design: { label: 'Design', hint: 'Template, page fit, colour and type', icon: Palette },
   source: { label: 'File', hint: 'How we read your upload', icon: FileScan },
   history: { label: 'History', hint: 'Snapshots to restore or compare', icon: History },
 };
+
+const DOCK_WIDTH_KEY = 'jobs.resume.dockWidth.v1';
+const DOCK_WIDTH_MIN = 280;
+const DOCK_WIDTH_MAX = 440;
+const DOCK_WIDTH_DEFAULT = 324;
+
+function clampDockWidth(px: number): number {
+  return Math.min(DOCK_WIDTH_MAX, Math.max(DOCK_WIDTH_MIN, Math.round(px)));
+}
+
+function readDockWidth(): number {
+  try {
+    const raw = Number(window.localStorage.getItem(DOCK_WIDTH_KEY));
+    return Number.isFinite(raw) && raw >= DOCK_WIDTH_MIN ? clampDockWidth(raw) : DOCK_WIDTH_DEFAULT;
+  } catch {
+    return DOCK_WIDTH_DEFAULT;
+  }
+}
 
 export function studioPanels({
   readOnly,
@@ -70,7 +105,7 @@ export function studioPanels({
   owned: boolean;
   showMatches: boolean;
 }): ResumeEditorTab[] {
-  const tools: ResumeEditorTab[] = ['review', 'meaning', 'tailor'];
+  const tools: ResumeEditorTab[] = ['review', 'meaning', 'tailor', 'encyclopedia'];
   if (readOnly) return owned ? [...tools, 'source'] : tools;
   if (showMatches) tools.push('matches');
   return ['edit', ...tools, 'prepare', 'design', 'source', 'history'];
@@ -87,10 +122,9 @@ export function dockRailTabs(tabs: readonly ResumeEditorTab[]): ResumeEditorTab[
 }
 
 /**
- * The studio's right edge: an icon strip of tools and, when one is open, its
- * panel beside the page. Closing the panel gives the page the width back.
- * `tabs` lists every panel on offer; only strip tools get an icon, the rest
- * open as views inside their tool's panel (or from elsewhere, like File).
+ * The studio's right edge: an ultra-compact 40px icon-only rail of 7 tools
+ * and, when one is open, a sleek drag-resizable inspector beside the page.
+ * Closing the panel (`]`) gives the page the width back.
  */
 export function StudioDock({
   tabs,
@@ -118,6 +152,52 @@ export function StudioDock({
   const views = activeTool
     ? (DOCK_VIEWS[activeTool] ?? []).filter((view) => tabs.includes(view))
     : [];
+
+  const [panelWidth, setPanelWidth] = useState<number>(readDockWidth);
+  const [resizing, setResizing] = useState(false);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  const persistWidth = useCallback((next: number) => {
+    const clamped = clampDockWidth(next);
+    setPanelWidth(clamped);
+    try {
+      window.localStorage.setItem(DOCK_WIDTH_KEY, String(clamped));
+    } catch {
+      // Kept for this visit only.
+    }
+  }, []);
+
+  const onResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (overlay) return;
+    event.preventDefault();
+    dragRef.current = { startX: event.clientX, startWidth: panelWidth };
+    setResizing(true);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const onResizePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const delta = dragRef.current.startX - event.clientX;
+    setPanelWidth(clampDockWidth(dragRef.current.startWidth + delta));
+  };
+
+  const onResizePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    const delta = dragRef.current.startX - event.clientX;
+    persistWidth(dragRef.current.startWidth + delta);
+    dragRef.current = null;
+    setResizing(false);
+  };
+
+  useEffect(() => {
+    if (!resizing) return;
+    const stop = () => {
+      dragRef.current = null;
+      setResizing(false);
+    };
+    window.addEventListener('pointercancel', stop);
+    return () => window.removeEventListener('pointercancel', stop);
+  }, [resizing]);
 
   // Roving tabs: arrows / Home / End move between tools and open the one reached.
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -148,6 +228,10 @@ export function StudioDock({
       className="rstudio-dock"
       data-open={active ? '' : undefined}
       data-overlay={overlay ? '' : undefined}
+      data-resizing={resizing ? '' : undefined}
+      style={
+        !overlay ? ({ ['--rstudio-dock-w' as string]: `${panelWidth}px` } as CSSProperties) : undefined
+      }
       aria-label="Studio tools"
     >
       {active && panel ? (
@@ -159,6 +243,35 @@ export function StudioDock({
             ? { 'aria-labelledby': `${idPrefix}-tab-${activeTool}` }
             : { 'aria-label': panel.label })}
         >
+          {!overlay ? (
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize studio panel"
+              aria-valuemin={DOCK_WIDTH_MIN}
+              aria-valuemax={DOCK_WIDTH_MAX}
+              aria-valuenow={panelWidth}
+              tabIndex={0}
+              title="Drag to resize · Double-click to reset"
+              className="rstudio-dock__resizer"
+              onPointerDown={onResizePointerDown}
+              onPointerMove={onResizePointerMove}
+              onPointerUp={onResizePointerUp}
+              onDoubleClick={() => persistWidth(DOCK_WIDTH_DEFAULT)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowLeft') {
+                  e.preventDefault();
+                  persistWidth(panelWidth + 20);
+                } else if (e.key === 'ArrowRight') {
+                  e.preventDefault();
+                  persistWidth(panelWidth - 20);
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  persistWidth(DOCK_WIDTH_DEFAULT);
+                }
+              }}
+            />
+          ) : null}
           <header className="rstudio-dock__head">
             {views.length > 1 ? (
               <div className="rstudio-dock__views" role="group" aria-label={`${panel.label} views`}>
@@ -185,11 +298,11 @@ export function StudioDock({
               className={overlay ? 'jobs-btn-soft rstudio-dock__preview' : 'rstudio-dock__close'}
               onClick={() => onChange(null)}
               aria-label={overlay ? 'Preview résumé' : 'Close panel'}
-              title={overlay ? 'Preview résumé' : 'Close panel'}
+              title={overlay ? 'Preview résumé' : 'Close panel (])'}
             >
               {overlay ? (
                 <>
-                  <Eye size={15} aria-hidden />
+                  <Eye size={14} aria-hidden />
                   Preview
                 </>
               ) : (
@@ -220,7 +333,6 @@ export function StudioDock({
               role="tab"
               id={`${idPrefix}-tab-${tab}`}
               aria-selected={selected}
-              aria-controls={selected ? panelId : undefined}
               className="rstudio-dock__tab"
               tabIndex={
                 selected || (index === 0 && (!activeTool || !rail.includes(activeTool))) ? 0 : -1

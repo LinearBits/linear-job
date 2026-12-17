@@ -98,6 +98,9 @@ export const DELIVERY_LABELS: Record<string, string> = {
   sent: 'Sent',
   received: 'Delivered',
   delivered: 'Delivered',
+  delayed: 'Delivery delayed',
+  bounced: 'Bounced',
+  complained: 'Marked spam · suppressed',
   failed: 'Failed',
 };
 

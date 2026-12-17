@@ -7,6 +7,7 @@ import type { LocalApplication, LocalResume } from '@jobs/store/guestPersistence
 
 const mockListApplications = vi.fn();
 const mockCreateApplication = vi.fn();
+const mockCreateManual = vi.fn();
 const mockUpdateApplication = vi.fn();
 const mockListGuestApplications = vi.fn();
 const mockDeleteGuestApplication = vi.fn();
@@ -23,6 +24,7 @@ const mockDeleteGuestResumeFile = vi.fn();
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   listApplications: (...args: unknown[]) => mockListApplications(...args),
+  createManualApplication: (...args: unknown[]) => mockCreateManual(...args),
   createApplication: (...args: unknown[]) => mockCreateApplication(...args),
   updateApplication: (...args: unknown[]) => mockUpdateApplication(...args),
 }));
@@ -549,6 +551,33 @@ describe('migrateGuestData — local job ids', () => {
     expect(result.applications).toBe(0);
   });
 
+  it('moves a manually captured role with no posting URL without uploading demo rows', async () => {
+    const app = guestApp('g1', 'local-job-1', {
+      manualEntry: true,
+      capturedLocation: 'Denver',
+      status: 'saved',
+      notes: 'Flexible schedule',
+    });
+    mockListGuestApplications.mockReturnValue([app, guestApp('demo', 'local-demo-1')]);
+    mockListApplications.mockResolvedValue({ applications: [], total: 0, limit: 100, offset: 0 });
+    mockCreateManual.mockResolvedValue({
+      ok: true,
+      data: { ...serverApp('manual'), status: 'saved', notes: app.notes },
+    });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
+    expect(mockCreateManual).toHaveBeenCalledTimes(1);
+    expect(mockCreateManual).toHaveBeenCalledWith({
+      company: app.jobCompany,
+      title: app.jobTitle,
+      status: 'saved',
+      notes: app.notes,
+      location: 'Denver',
+    });
+    expect(mockDeleteGuestApplication).toHaveBeenCalledWith('g1');
+    expect(mockDeleteGuestApplication).not.toHaveBeenCalledWith('demo');
+    expect(result.applications).toBe(1);
+  });
+
   it('saves a link captured from another site by its URL and drops the local copy', async () => {
     mockListGuestApplications.mockReturnValue([
       guestApp('g1', 'local-job-1', {
@@ -718,5 +747,37 @@ describe('migrateGuestData — library text limits', () => {
     expect(buildMigrationMessage(result)).toBe(
       'Saved 1 cover letter to your account. 1 cover letter couldn’t be saved yet and stays on this device. 1 answer couldn’t be saved yet and stays on this device.',
     );
+  });
+
+  it('preserves richer server-parsed mapping after uploading an unparsed guest file', async () => {
+    const sparseGuest = guestResume('g1');
+    sparseGuest.mapping.summary = '';
+    sparseGuest.mapping.contact.email = '';
+    mockListGuestResumes.mockReturnValue([sparseGuest]);
+    mockGetGuestResume.mockReturnValue(sparseGuest);
+    mockGetGuestResumeFile.mockResolvedValue(
+      new File(['pdf'], 'cv.pdf', { type: 'application/pdf' }),
+    );
+    mockUploadResume.mockResolvedValue({
+      ok: true,
+      resume: {
+        id: 'cloud-1',
+        parseStatus: 'ready',
+        mapping: {
+          ...sparseGuest.mapping,
+          summary: 'Staff backend engineer extracted by server parser',
+          skills: [{ name: 'Go', category: 'backend', tags: ['go'], weight: 1 }],
+        },
+      },
+    });
+    mockUpdateResume.mockResolvedValue({ id: 'cloud-1' });
+    mockDeleteGuestResumeFile.mockResolvedValue(true);
+
+    const result = await migrateGuestData({ canResumes: true, userId: 'profile-a' });
+    expect(result.resumes).toBe(1);
+    expect(mockUpdateResume).toHaveBeenCalledWith('cloud-1', {
+      title: sparseGuest.title,
+      isPublic: sparseGuest.isPublic,
+    });
   });
 });

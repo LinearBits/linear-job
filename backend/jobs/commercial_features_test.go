@@ -34,18 +34,14 @@ type commercialTestStore struct {
 	atsCooldownErr   error
 	atsAllSites      []bool
 	answers          []Answer
-	savedSearches    []SavedSearch
-	webhookURL       string
 	prefs            ApplyPreferences
 	weeklyReport     WeeklyCareerReport
 	interviewEvents  []InterviewEvent
 	prepExtras       map[string]interviewPrepExtrasRow
 	warmContacts     []extensionWarmContact
-	catalogMatch     CatalogMatch
 	extTokenHash     string
 	openRun          *AIApplyRun
 	reservedRuns     []AIApplyRunInput
-	jobMatchData     []JobMatchData
 	applicantProfile *ApplicantProfile
 }
 
@@ -242,59 +238,12 @@ func (s *commercialTestStore) QuerySiteCooldowns(_ context.Context, _ string, al
 func (s *commercialTestStore) ListAnswers(context.Context, string) ([]Answer, error) {
 	return s.answers, nil
 }
-func (s *commercialTestStore) ListSavedSearches(context.Context, string) ([]SavedSearch, error) {
-	return s.savedSearches, nil
-}
-func (s *commercialTestStore) CreateSavedSearch(context.Context, SavedSearchInput) (SavedSearch, error) {
-	return SavedSearch{}, nil
-}
-func (s *commercialTestStore) GetSavedSearch(_ context.Context, id, _ string) (*SavedSearch, error) {
-	for i := range s.savedSearches {
-		if s.savedSearches[i].ID == id {
-			return &s.savedSearches[i], nil
-		}
-	}
-	return nil, nil
-}
-func (s *commercialTestStore) UpdateSavedSearch(context.Context, SavedSearchInput) (*SavedSearch, error) {
-	return nil, nil
-}
-func (s *commercialTestStore) DeleteSavedSearch(context.Context, string, string) (bool, error) {
-	return true, nil
-}
-func (s *commercialTestStore) CountSavedSearches(context.Context, string) (int, error) {
-	return len(s.savedSearches), nil
-}
-func (s *commercialTestStore) ListDueSavedSearches(context.Context, string, int) ([]SavedSearch, error) {
-	return nil, nil
-}
-func (s *commercialTestStore) InsertSavedSearchHit(context.Context, string, string, *int) (bool, error) {
-	return false, nil
-}
-func (s *commercialTestStore) CountSavedSearchHitsSince(context.Context, string, time.Time) (int, error) {
-	return 0, nil
-}
-func (s *commercialTestStore) MarkSavedSearchAlerted(context.Context, string, time.Time, string) error {
-	return nil
-}
-func (s *commercialTestStore) ListActiveSavedSearchCompanies(context.Context) ([]string, error) {
-	return nil, nil
-}
-func (s *commercialTestStore) ListActiveSavedSearchResumes(context.Context) ([]string, error) {
-	return nil, nil
-}
-func (s *commercialTestStore) GetSavedSearchWebhook(context.Context, string) (string, error) {
-	return s.webhookURL, nil
-}
 func (s *commercialTestStore) GetApplyPreferences(context.Context, string) (ApplyPreferences, error) {
 	return s.prefs, nil
 }
 func (s *commercialTestStore) UpsertApplyPreferences(_ context.Context, _ string, in ApplyPreferences) (ApplyPreferences, error) {
 	s.prefs = in
 	return in, nil
-}
-func (s *commercialTestStore) ListJobsForMatch(context.Context, []string) ([]JobMatchData, error) {
-	return s.jobMatchData, nil
 }
 func (s *commercialTestStore) QueryWeeklyCareerReport(_ context.Context, _ string, since, now time.Time, days int) (WeeklyCareerReport, error) {
 	r := s.weeklyReport
@@ -339,9 +288,6 @@ func (s *commercialTestStore) AuthenticateExtensionToken(_ context.Context, hash
 		return proProfile().ID, legacyExtensionScopes, true, nil
 	}
 	return "", nil, false, nil
-}
-func (s *commercialTestStore) MatchCatalogJob(context.Context, string, CatalogMatchInput) (CatalogMatch, error) {
-	return s.catalogMatch, nil
 }
 func (s *commercialTestStore) ListWarmContactsAtCompany(context.Context, string, string, int) ([]extensionWarmContact, int, error) {
 	return s.warmContacts, len(s.warmContacts), nil
@@ -438,10 +384,8 @@ func TestCommercialReapplyCooldownMailActionsAndAnswers(t *testing.T) {
 			{ID: "ans-2", Category: "salary", Question: "Target base", Answer: "$195,000", UpdatedAt: now},
 			{ID: "ans-3", Category: "custom", Question: "Why us", Answer: "I admire [[Company Name]]", UpdatedAt: now},
 		},
-		atsProviders:  []ATSProviderHealth{{ATSProvider: "greenhouse", TotalRuns: 10, SubmittedRuns: 9, SuccessRate: 90}},
-		savedSearches: []SavedSearch{{ID: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1", Name: "Go Remote"}},
+		atsProviders: []ATSProviderHealth{{ATSProvider: "greenhouse", TotalRuns: 10, SubmittedRuns: 9, SuccessRate: 90}},
 	}
-	store.jobsPage = JobsPage{Jobs: []JobSummary{{ID: "j1", Title: "Senior Go Engineer", CompanyName: "Acme"}}, Total: 1}
 	mux := commercialMux(store)
 
 	// #2 Re-apply conflict check detects overlapping company+role on different board job ID
@@ -517,18 +461,11 @@ func TestCommercialReapplyCooldownMailActionsAndAnswers(t *testing.T) {
 		!strings.Contains(ansRec.Body.String(), `"stale"`) {
 		t.Fatalf("answer audit = %d: %s", ansRec.Code, ansRec.Body.String())
 	}
-
-	// #10 Saved search webhook dry-run preview
-	whRec := doJSONReq(t, mux, http.MethodPost, "/api/jobs/saved-searches/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeee1/test-webhook", `{"dryRun":true,"format":"slack"}`)
-	if whRec.Code != http.StatusOK || !strings.Contains(whRec.Body.String(), `"previewOnly":true`) {
-		t.Fatalf("webhook preview = %d: %s", whRec.Code, whRec.Body.String())
-	}
 }
 
-func TestCommercialOffersLoopsLaunchpadReportsAndExtensionFit(t *testing.T) {
+func TestCommercialOffersLoopsReportsAndExtensionFit(t *testing.T) {
 	t.Parallel()
 	appID := "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa3"
-	salMin, salMax := 175000, 210000
 	store := &commercialTestStore{
 		fakeFeatureStore: &fakeFeatureStore{
 			appByID: &Application{ID: appID, JobID: "job-1", JobTitle: "Senior Platform Engineer", JobCompany: "LinearCorp", Status: "interviewing"},
@@ -538,24 +475,8 @@ func TestCommercialOffersLoopsLaunchpadReportsAndExtensionFit(t *testing.T) {
 			offers: []JobOfferDTO{
 				{ID: "offer-1", ApplicationID: appID, CompanyName: "LinearCorp", RoleTitle: "Senior Platform Engineer", BaseSalary: 180000, EquityVestYears: 4},
 			},
-			salaryBenchmark: CompBenchmarkDTO{SampleSize: 6, P50: 192500, P75: 215000, P90: 230000},
-			jobsPage: JobsPage{
-				Jobs: []JobSummary{{
-					ID: "job-1", Title: "Senior Platform Engineer", CompanyName: "LinearCorp", Country: "US",
-					Status: "active", Remote: true, FirstSeenAt: time.Now(), SalaryMin: &salMin, SalaryMax: &salMax, SalaryCurrency: "USD",
-				}},
-				Total: 1,
-			},
-		},
-		jobMatchData: []JobMatchData{
-			{ID: "job-1", Title: "Senior Platform Engineer", CompanyName: "LinearCorp", Description: "Need Go, PostgreSQL, Kubernetes, Terraform"},
 		},
 		extTokenHash: extensionTokenHash("ljx_test_fit"),
-		catalogMatch: CatalogMatch{
-			Matched:    true,
-			Confidence: "exact",
-			Job:        &CatalogMatchJob{ID: "job-1", Title: "Senior Platform Engineer", Company: "LinearCorp"},
-		},
 		warmContacts: []extensionWarmContact{{ID: "c1", FullName: "Alex Rivera", Relationship: "referral"}},
 		weeklyReport: WeeklyCareerReport{
 			Pipeline: WeeklyPipelineSnapshot{AppliedInWin: 6, Interviewing: 1},
@@ -593,7 +514,7 @@ func TestCommercialOffersLoopsLaunchpadReportsAndExtensionFit(t *testing.T) {
 		t.Fatalf("interview loops = %d: %s", loopRec.Code, loopRec.Body.String())
 	}
 
-	// #11 Weekly career report JSON & Markdown
+	// #11 Weekly career report JSON & CSV
 	repJSON := doJSONReq(t, mux, http.MethodGet, "/api/jobs/reports/weekly?days=7", "")
 	if repJSON.Code != http.StatusOK || !strings.Contains(repJSON.Body.String(), `"problemsSolvedWindow":9`) {
 		t.Fatalf("weekly report json = %d: %s", repJSON.Code, repJSON.Body.String())
@@ -601,14 +522,6 @@ func TestCommercialOffersLoopsLaunchpadReportsAndExtensionFit(t *testing.T) {
 	repCSV := doJSONReq(t, mux, http.MethodGet, "/api/jobs/reports/weekly?days=7&format=csv", "")
 	if repCSV.Code != http.StatusOK || !strings.Contains(repCSV.Header().Get("Content-Type"), "text/csv") {
 		t.Fatalf("weekly report csv = %d: %s", repCSV.Code, repCSV.Body.String())
-	}
-
-	// #20 Career Launchpad wizard
-	padRec := doJSONReq(t, mux, http.MethodPost, "/api/jobs/launchpad", `{
-		"targetRoles":["Senior Platform Engineer"],"targetTrack":"systems","workMode":"remote","country":"US","minSalary":170000,"skills":["Go"]
-	}`)
-	if padRec.Code != http.StatusOK || !strings.Contains(padRec.Body.String(), `"matchingJobs":1`) || len(store.prefs.Titles) != 1 {
-		t.Fatalf("launchpad = %d: %s", padRec.Code, padRec.Body.String())
 	}
 
 	// #9 Extension rich job-fit
@@ -634,14 +547,6 @@ func TestCommercialOffersLoopsLaunchpadReportsAndExtensionFit(t *testing.T) {
 	}
 }
 
-func TestLaunchpadRejectsForeignResumeBeforeSavingPreferences(t *testing.T) {
-	store := &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}
-	rec := doJSONReq(t, commercialMux(store), http.MethodPost, "/api/jobs/launchpad", `{"targetRoles":["Engineer"],"resumeId":"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaab"}`)
-	if rec.Code != http.StatusNotFound || len(store.prefs.Titles) != 0 {
-		t.Fatalf("foreign resume accepted or preferences mutated: %d %s", rec.Code, rec.Body.String())
-	}
-}
-
 func TestNegotiationDraftDoesNotInventCompetingOffer(t *testing.T) {
 	store := &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}
 	rec := doJSONReq(t, commercialMux(store), http.MethodPost, "/api/jobs/offers/negotiation-plan", `{"baseSalary":180000}`)
@@ -664,20 +569,5 @@ func TestInterviewChecklistFailureIsNotAcknowledged(t *testing.T) {
 	err := h.updateInterviewPrepExtras(context.Background(), proProfile().ID, note, true, []PrepChecklistItem{{ID: "one", Label: "Prepare", Done: true}}, nil, false, false, nil)
 	if err == nil || len(note.PrepChecklist) != 0 {
 		t.Fatalf("failed save acknowledged: note=%+v err=%v", note, err)
-	}
-}
-
-// A pause saved while the pass was matching (from any server) stops the
-// pass from queueing its picks; the candidate's own "queue these" still runs.
-func TestPausedAutopilotQueuesNoPicks(t *testing.T) {
-	store := &commercialTestStore{
-		fakeFeatureStore: &fakeFeatureStore{},
-		aiSettings:       AIApplySettings{Enabled: true, Mode: "auto"},
-		prefs:            ApplyPreferences{AutopilotEnabled: false},
-	}
-	h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
-	picks := []autopilotPick{{AppID: "77777777-7777-4777-8777-777777777777", Score: 90}}
-	if got := h.queueAutoMatchPicks(context.Background(), testProfileID, picks, false); len(store.reservedRuns) != 0 {
-		t.Fatalf("paused autopilot queued %d runs (%+v)", len(store.reservedRuns), got)
 	}
 }

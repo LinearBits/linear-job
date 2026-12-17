@@ -135,13 +135,13 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 
 	var jobStatus string
 	var postedAt *time.Time
-	var firstSeenAt time.Time
-	if err := tx.QueryRow(ctx, `select status, posted_at, first_seen_at
+	var firstSeenAt, lastSeenAt time.Time
+	if err := tx.QueryRow(ctx, `select status, posted_at, first_seen_at, last_seen_at
 		from linear_job.jobtrace_jobs where id=$1::uuid for share`, target.CatalogJobID).
-		Scan(&jobStatus, &postedAt, &firstSeenAt); err != nil {
+		Scan(&jobStatus, &postedAt, &firstSeenAt, &lastSeenAt); err != nil {
 		return ApplyResult{}, wrapNotFound(err)
 	}
-	if result := eligibility.Evaluate(jobStatus, postedAt, firstSeenAt, time.Now()); !result.CanApply {
+	if result := eligibility.EvaluateWithLastSeen(jobStatus, postedAt, firstSeenAt, lastSeenAt, time.Now()); !result.CanApply {
 		return ApplyResult{}, fmt.Errorf("%w: %s", ErrJobNotAccepting, result.Reason)
 	}
 

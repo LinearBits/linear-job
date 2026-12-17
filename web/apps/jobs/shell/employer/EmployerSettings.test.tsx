@@ -68,6 +68,21 @@ describe('EmployerSettings team invitations', () => {
   });
   afterEach(cleanup);
 
+  it('hides unknown notification choices until a retry loads real settings', async () => {
+    api.preferences.mockRejectedValueOnce(new EmployerApiError('Request failed (404)', 404));
+    renderSettings();
+    expect(await screen.findByText('Couldn’t load your notification settings.')).toBeTruthy();
+    expect(screen.queryByText(/Request failed|404/)).toBeNull();
+    expect(screen.queryByLabelText('New applications email cadence')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save notifications' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry notifications' }));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>('New applications by email')).checked,
+    ).toBe(true);
+    expect(screen.queryByText('Couldn’t load your notification settings.')).toBeNull();
+    expect(api.preferences).toHaveBeenCalledTimes(2);
+  });
+
   it('says the invitation was emailed', async () => {
     api.invite.mockResolvedValue({
       member: { ...pending, id: 'm-new', email: 'lin@acme.test' },

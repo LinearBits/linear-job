@@ -55,7 +55,11 @@ import {
 } from './applyPreferencesModel';
 
 /** AI Apply preferences — targeting for the match deck. */
-export function ApplyPreferencesPanel() {
+export function ApplyPreferencesPanel({
+  onDirtyChange,
+}: {
+  onDirtyChange?: (dirty: boolean) => void;
+} = {}) {
   const signedIn = useSignedIn();
   const [prefs, setPrefs] = useState<ApplyPreferences | null>(null);
   const [loading, setLoading] = useState(true);
@@ -159,6 +163,10 @@ export function ApplyPreferencesPanel() {
   }, [savedAt]);
 
   useReportUnsavedEdits(dirty);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
   // Guard against a reload/close silently discarding unsaved edits.
   useEffect(() => {
     if (!dirty) return;

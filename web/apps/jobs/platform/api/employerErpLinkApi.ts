@@ -37,6 +37,9 @@ export interface ErpSyncReport {
   readonly applications: number;
   readonly hired: number;
   readonly failed: number;
+  readonly skippedClosedHires?: number;
+  readonly lastErrorSummary?: string;
+  readonly morePending?: boolean;
 }
 
 type Row = Record<string, unknown>;
@@ -132,6 +135,9 @@ export async function syncEmployerErpLink(
   const res = await apiRequest<unknown>(linkPath(organizationId, '/sync'), { method: 'POST' });
   if (!res.ok) return res;
   const report = record(record(res.data)?.['report']);
+  const skippedClosedHires = count(report?.['skippedClosedHires']);
+  const lastErrorSummary = text(report?.['lastErrorSummary']);
+  const morePending = report?.['morePending'] === true;
   return {
     ok: true,
     data: {
@@ -139,6 +145,9 @@ export async function syncEmployerErpLink(
       applications: count(report?.['applications']),
       hired: count(report?.['hired']),
       failed: count(report?.['failed']),
+      ...(skippedClosedHires > 0 ? { skippedClosedHires } : {}),
+      ...(lastErrorSummary ? { lastErrorSummary } : {}),
+      ...(morePending ? { morePending: true } : {}),
     },
   };
 }

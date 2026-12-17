@@ -63,8 +63,8 @@ describe('Jobs Studio components', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       ['Home', '/jobs'],
-      ['Find jobs', '/jobs/search'],
-      ['Companies', '/jobs/companies'],
+      ['Scout', '/jobs/search'],
+      ['Radar', '/jobs/companies'],
       ['Hiring', '/jobs/employer'],
     ]);
     const apply = within(spaces).getByRole('button', { name: 'Apply' });
@@ -101,19 +101,19 @@ describe('Jobs Studio components', () => {
     }
   });
 
-  it('follows the route and marks exactly one Discover destination', () => {
+  it('follows the route and marks exactly one Comp Lab destination', () => {
     renderTopBar('/jobs/market/salaries');
-    const discover = screen.getByRole('button', { name: 'Discover · Salaries' });
+    const discover = screen.getByRole('button', { name: 'Comp Lab · Comp Bands' });
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
-    const pages = screen.getByRole('dialog', { name: 'Discover' });
+    const pages = screen.getByRole('dialog', { name: 'Comp Lab' });
     expect(
       within(pages)
         .getAllByRole('link')
         .map((link) => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
     ).toEqual([
-      ['Trends', null],
-      ['Salaries', 'page'],
+      ['Offer Lab', null],
+      ['Comp Bands', 'page'],
     ]);
   });
 
@@ -202,7 +202,7 @@ describe('Jobs Studio components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
     const menu = screen.getByRole('dialog', { name: 'Workspace menu' });
-    expect(within(menu).getByText('Sign in to change notifications, inbox and more')).toBeTruthy();
+    expect(within(menu).getByText('Board defaults, display preferences & device data')).toBeTruthy();
   });
 
   it('has no Pinned menu in the header; saved pins show in the dock', () => {
@@ -217,8 +217,8 @@ describe('Jobs Studio components', () => {
     expect(screen.queryByRole('button', { name: /^Pinned/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Pinned & notes/i }));
     expect(screen.getByText('(2)').parentElement?.textContent).toBe('Pinned (2)');
-    expect(screen.getAllByText('Find jobs')).toHaveLength(2);
-    expect(screen.getAllByText('Companies')).toHaveLength(2);
+    expect(screen.getAllByText('Scout')).toHaveLength(2);
+    expect(screen.getAllByText('Radar')).toHaveLength(2);
   });
 
   it('opens the current drawer group and reveals the others on demand', () => {
@@ -234,7 +234,7 @@ describe('Jobs Studio components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
     expect(within(pages).getByRole('button', { name: 'Home', expanded: true })).toBeTruthy();
-    for (const name of ['Discover', /^Pipeline/, 'Apply']) {
+    for (const name of ['Comp Lab', /^Pipeline/, 'Apply']) {
       const trigger = within(pages).getByRole('button', { name, expanded: false });
       fireEvent.click(trigger);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -273,10 +273,10 @@ describe('Jobs Studio components', () => {
         .getAllByRole('list')
         .map((list) => list.getAttribute('aria-label'))
         .filter(Boolean),
-    ).toEqual(['Home', 'Discover', 'Pipeline', 'Apply', 'Pinned']);
+    ).toEqual(['Home', 'Comp Lab', 'Pipeline', 'Apply', 'Pinned']);
     const applications = within(pages).getByRole('link', { name: /^Applications/ });
     expect(within(applications).getByRole('img', { name: '4 active applications' })).toBeTruthy();
-    const [findJobs] = within(pages).getAllByRole('link', { name: /^Find jobs/ });
+    const [findJobs] = within(pages).getAllByRole('link', { name: /^Scout/ });
     expect(findJobs!.getAttribute('aria-current')).toBe('page');
 
     fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));

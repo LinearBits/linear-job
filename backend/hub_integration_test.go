@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-job/access/accesstest"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/privacy"
-	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -220,8 +220,12 @@ func TestAccountExportCoversJobsData(t *testing.T) {
 	admin := e.member(t, "6b000000-0000-4000-8000-000000000003", jobcontract.RoleAdmin)
 	mux := e.mux(fakeAuth{p: admin}, preview)
 
-	if res := call(mux, http.MethodPost, "/api/jobs/saved-searches", `{"name":"Remote Go","filter":{"q":"golang"}}`, ""); res.Code != http.StatusCreated {
-		t.Fatalf("saved search: %d %s", res.Code, res.Body.String())
+	if res := call(mux, http.MethodPost, "/api/jobs/saved-searches", `{"name":"Remote Go"}`, ""); res.Code != http.StatusNotFound {
+		t.Fatalf("retired catalog saved search returned %d", res.Code)
+	}
+	// Existing saved searches must still be exportable and erasable.
+	if _, err := e.db.Exec(e.ctx, `insert into linear_job.jobtrace_saved_searches(profile_id,name) values ($1,'Remote Go')`, admin.ID); err != nil {
+		t.Fatal(err)
 	}
 	if res := call(mux, http.MethodPost, "/api/jobs/contacts", `{"fullName":"Ada Recruiter","email":"ada@example.com"}`, ""); res.Code != http.StatusCreated {
 		t.Fatalf("contact: %d %s", res.Code, res.Body.String())

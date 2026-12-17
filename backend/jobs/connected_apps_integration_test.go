@@ -198,6 +198,21 @@ func TestConnectedAppsOAuthAndMCP(t *testing.T) {
 		t.Fatalf("token after replay = %d", rec.Code)
 	}
 
+	// Concurrent refresh before the newly minted access token is used returns
+	// invalid_grant without revoking the fresh sibling session.
+	concurrent := exchange(codeFrom(authorize(verifier, "jobs:read", redirect, "S256")), verifier)
+	var baseConcurrent, rotatedConcurrent issuedTokens
+	_ = json.Unmarshal(concurrent.Body.Bytes(), &baseConcurrent)
+	if rec = refresh(baseConcurrent.RefreshToken); rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &rotatedConcurrent) != nil {
+		t.Fatalf("concurrent base refresh = %d %s", rec.Code, rec.Body)
+	}
+	if rec = refresh(baseConcurrent.RefreshToken); rec.Code != http.StatusBadRequest {
+		t.Fatalf("concurrent race retry = %d, want 400", rec.Code)
+	}
+	if rec = mcp(rotatedConcurrent.AccessToken, `{"jsonrpc":"2.0","id":81,"method":"ping"}`); rec.Code != http.StatusOK {
+		t.Fatalf("fresh sibling after concurrent retry = %d, want 200", rec.Code)
+	}
+
 	// The settings page lists and disconnects the app.
 	fresh := exchange(codeFrom(authorize(verifier, "", redirect, "S256")), verifier)
 	var again issuedTokens

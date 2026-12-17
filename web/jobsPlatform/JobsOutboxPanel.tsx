@@ -23,6 +23,7 @@ import {
 } from './jobsAdminApi';
 import { ResolveEmailApplyDialog } from './ResolveEmailApplyDialog';
 import {
+  Badge,
   FILTER_BAR_CLASS,
   FOOTER_CLASS,
   lastPageIfPastEnd,
@@ -61,6 +62,11 @@ export function JobsOutboxPanel({
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
   const kind = parseOutboxKind(searchParams.get('kind'));
+  const rawState = searchParams.get('state') ?? '';
+  const stateFilter =
+    kind === 'notification' && (rawState === 'dead_lettered' || rawState === 'suppressed')
+      ? rawState
+      : '';
   const page = pageFromParams(searchParams);
   const request = useLatestRequest();
   const [nonce, setNonce] = useState(0);
@@ -92,7 +98,12 @@ export function JobsOutboxPanel({
   useEffect(() => {
     const id = request.begin();
     setList((current) => ({ ...current, loading: true }));
-    void listOutbox({ kind, limit: PAGE_SIZE, offset: page * PAGE_SIZE }).then((res) => {
+    void listOutbox({
+      kind,
+      ...(stateFilter ? { state: stateFilter } : {}),
+      limit: PAGE_SIZE,
+      offset: page * PAGE_SIZE,
+    }).then((res) => {
       if (!request.isLatest(id)) return;
       const last = res.ok
         ? lastPageIfPastEnd(page, res.data.items.length, res.data.total, PAGE_SIZE)
@@ -107,7 +118,7 @@ export function JobsOutboxPanel({
           : { ...current, loading: false, error: res.error },
       );
     });
-  }, [kind, nonce, page, reload, request]);
+  }, [kind, nonce, page, reload, request, stateFilter]);
 
   const afterChange = useCallback(() => {
     setNonce((n) => n + 1);
@@ -159,6 +170,30 @@ export function JobsOutboxPanel({
         ),
       },
       {
+        id: 'state',
+        header: 'State',
+        hideBelow: 'sm',
+        cell: (row) => (
+          <Badge
+            tone={
+              row.state === 'suppressed'
+                ? 'warn'
+                : row.state === 'dead_lettered'
+                  ? 'bad'
+                  : 'neutral'
+            }
+          >
+            {row.state === 'suppressed'
+              ? 'Suppressed'
+              : row.state === 'dead_lettered'
+                ? 'Dead-lettered'
+                : row.state === 'needs_review'
+                  ? 'Needs review'
+                  : 'Retrying'}
+          </Badge>
+        ),
+      },
+      {
         id: 'attempts',
         header: 'Attempts',
         align: 'right',
@@ -194,6 +229,13 @@ export function JobsOutboxPanel({
               <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
               Resolve
             </button>
+          ) : row.state === 'suppressed' ? (
+            <span
+              className="text-[11px] text-ink3"
+              title="Recipient bounced or marked spam; retry is blocked while suppressed"
+            >
+              Blocked
+            </span>
           ) : (
             <button
               type="button"
@@ -221,7 +263,9 @@ export function JobsOutboxPanel({
           id="jobs-outbox-kind"
           label="Mail queue"
           value={kind}
-          onValueChange={(next) => updateParams({ kind: next === 'notification' ? null : next })}
+          onValueChange={(next) =>
+            updateParams({ kind: next === 'notification' ? null : next, state: null })
+          }
           tabs={OUTBOX_KINDS.map((id) => {
             const count = badgeFor(id, outbox);
             return {
@@ -232,6 +276,27 @@ export function JobsOutboxPanel({
             };
           })}
         />
+        {kind === 'notification' ? (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="State filter">
+            {(
+              [
+                ['', 'All'],
+                ['dead_lettered', 'Dead-lettered'],
+                ['suppressed', 'Suppressed'],
+              ] as const
+            ).map(([val, label]) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={stateFilter === val}
+                className={btnCls}
+                onClick={() => updateParams({ state: val || null })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       <p className="shrink-0 border-b border-[color:color-mix(in_srgb,var(--border)_60%,transparent)] px-3 py-1.5 text-[11px] leading-4 text-ink3">
         {info.summary}

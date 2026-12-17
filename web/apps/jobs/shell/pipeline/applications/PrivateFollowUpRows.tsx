@@ -55,16 +55,15 @@ export function PrivateFollowUpRows({
     setLastRow(row);
     setNotice('');
     const saved = await workspace.act(row, action);
-    if (saved)
-      setNotice(
-        {
-          done: 'Reminder completed.',
-          snooze: 'Reminder snoozed for three days.',
-          outreach: 'Outreach logged. Your next review is in five days.',
-          schedule: 'Reminder saved.',
-          close: 'Application closed.',
-        }[action.kind],
-      );
+    const notices: Record<string, string> = {
+      done: 'Reminder completed.',
+      snooze: 'Reminder snoozed for three days.',
+      outreach: 'Outreach logged. Your next review is in five days.',
+      schedule: 'Reminder saved.',
+      close: 'Application closed.',
+      reopen: 'Application reopened.',
+    };
+    if (saved) setNotice(notices[action.kind] ?? 'Reminder updated.');
     return saved;
   }
   const failure = workspace.error && (
@@ -202,6 +201,9 @@ function PrivateRow({
           className={item.timing === 'overdue' ? 'font-medium text-bad' : 'font-medium text-ink2'}
         >
           {timing[item.timing]}
+          {item.timing === 'overdue' && item.overdueDays && item.overdueDays > 0
+            ? ` (${item.overdueDays}d)`
+            : ''}
           {item.due && (
             <>
               {' '}

@@ -524,7 +524,7 @@ export function JobDetailDrawer({
                   {notice && (
                     <JobDetailNotice
                       notice={notice}
-                      applyUrl={job?.applyUrl}
+                      applyUrl={actions.canOpenPosting ? job?.applyUrl : undefined}
                       assistedApplyDisabled={
                         !actions.canOpenPosting ||
                         !actions.canSubmitKit ||
@@ -664,7 +664,7 @@ export function JobDetailDrawer({
                             detectedAts={detectedAts}
                             onBuildKit={() => void actions.handleBuildKit()}
                             onFirstPartyApply={() => void actions.handleFirstPartyApply()}
-                            onAIApply={() => void actions.handleAIApply()}
+                            onAIApply={actions.handleAIApply}
                             onAssistedApply={() => void actions.handleAssistedApply()}
                             onEmailApply={actions.emailApply.request}
                             emailConfirmOpen={actions.emailApply.confirming}

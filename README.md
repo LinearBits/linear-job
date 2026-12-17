@@ -1,6 +1,6 @@
 # ![Linear Jobs](docs/showcase/cover.svg)
 
-**Choose a role and see what it pays.** Compare salary ranges and the number of postings behind each estimate. Open matching jobs, then keep the résumé and interview history for each application together.
+**Zero-Crawl Career OS & Browser-Native Scout.** Open live ATS boards directly from the static 2,325-employer Company Radar, capture roles via URL/JD or Job Companion, model total compensation in the Offer & Comp Lab, and run Assisted AI Apply, Résumé Studio, Apply Inbox, and interview prep in one workspace.
 
 [**Compare salaries**](https://linearbits.com/jobs/market/salaries) · [Features](#features) · [First contribution](#first-contribution) · [Run locally](#host-contract-and-workspace-dependencies)
 
@@ -13,10 +13,10 @@
 
 ## Features
 
-- <img src="docs/showcase/search.svg" width="22" height="22" alt=""> **Find a role.** Filter technical jobs by location, remote options and contract type. Review source and eligibility details.
-- <img src="docs/showcase/file.svg" width="22" height="22" alt=""> **Prepare an application.** Parse a résumé, edit a tailored version and keep cover letters and reusable templates in the Writing Kit.
-- <img src="docs/showcase/briefcase.svg" width="22" height="22" alt=""> **Stay organized.** Follow applications, inbox updates, interviews and contacts in the pipeline.
-- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Compare the market.** Explore employers, pay ranges and the evidence behind each estimate.
+- <img src="docs/showcase/search.svg" width="22" height="22" alt=""> **Scout & capture roles directly.** Pin target companies on the client-side Company Radar (2,325 tech employers), open live ATS boards, or paste any job URL/JD into your pipeline.
+- <img src="docs/showcase/file.svg" width="22" height="22" alt=""> **Prepare & submit applications.** Parse a résumé, tailor versions, keep cover letters and reusable templates in the Writing Kit, and queue saved roles with Assisted AI Apply.
+- <img src="docs/showcase/briefcase.svg" width="22" height="22" alt=""> **Stay organized.** Follow applications, Apply Inbox updates, interviews, offers, and contacts in the pipeline.
+- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Model offers & pay bands.** Compare total compensation (base, bonus, equity, PTO) against static quarterly BLS/H-1B official reference bands with zero crawling cost.
 
 <a href="docs/showcase/workflow.svg">
   <picture>
@@ -79,7 +79,7 @@ For an empty local catalog, set `VITE_JOBS_DEMO_DATA=1` in the host development 
 
 ## Overview
 
-Standalone sibling suite repository for LinearBits Jobs, Résumés Studio, AI Apply, Writing Kit, Market & Salaries, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay.
+Standalone sibling suite repository for LinearBits Career OS — Company Radar, Direct URL/JD Intake, Résumé Studio, Assisted AI Apply, Apply Inbox, Writing Kit, Offer & Comp Lab, Work Search Log, and Employer Hiring — cleanly decoupled from the core `linear-bits` platform and injected back into the enterprise application via a minimal Go contract and Vite/TypeScript overlay. Zero central job-board crawling or embedding pipelines run on the server.
 
 ## Release and deployment
 
@@ -91,7 +91,7 @@ Check the license map at the exact revision you use. The web app, admin console 
 | --- | --- |
 | `docs/ARCHITECTURE.md` | Canonical Jobs design reference: eligibility rules, ingest, résumés, AI Apply, Telegram, MCP/OAuth and the Jobs design system |
 | `backend/` | Standalone Go module (`github.com/LinearBits/linear-job`) implementing `github.com/LinearBits/linear-bits/shared/jobcontract.Runtime` and self-registering via `jobcontract.RegisterProvider` in `init()`. |
-| `backend/db/sqlc/queries/` | sqlc query definitions (`jobtrace*.sql`, `company_registry.sql`, `resumes.sql`) compiled against the canonical migrations in `../linear-bits/backend/db/migrations/` into `backend/internal/jobdb/postgres/`. Every query needs a production caller: `scripts/check-sqlc-unused.mjs` (`make sqlc-unused`, part of `make arch`) fails on one that has none. |
+| `backend/db/sqlc/queries/` | sqlc query definitions (`jobtrace*.sql`, `resumes.sql`) compiled against the canonical migrations in `../linear-bits/backend/db/migrations/` into `backend/internal/jobdb/postgres/`. Every query needs a production caller: `scripts/check-sqlc-unused.mjs` (`make sqlc-unused`, part of `make arch`) fails on one that has none. |
 | `web/apps/jobs/` | Sealed Jobs React/Vite surface (`@jobs/*`, entrypoint `JobsApp.tsx` and `shell/legal/JobsPublicPage.tsx`). |
 | `web/jobsPlatform/` | Jobs operator admin console (`@jobs-platform/*`, entrypoint `JobsPlatformConsole.tsx`), rendered inside the host Admin console via `JobsAdminHostProvider`. |
 | `web/modules/career/career-jobs/` | `@linearbits/sdk` module manifest (`module.ts`) discovered automatically by `linear-bits/web`. |

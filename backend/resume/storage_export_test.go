@@ -155,3 +155,22 @@ func TestStorageExportMapsAuthorizationAndTransientFailures(t *testing.T) {
 		})
 	}
 }
+
+func TestResumeExportSupportsRedactQueryAndStorageRedactOption(t *testing.T) {
+	store := &storageExportStore{fakeStore: &fakeStore{resume: newPublicResume(fullMapping(t))}}
+	profiles := &storageExportProfiles{result: profile.StorageUploadResult{
+		Provider: "google_drive", Filename: "Jane_Resume.docx", ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+		Size: 20, RemoteID: "file-2", Path: "Jane_Resume.docx", UploadedAt: time.Now().UTC(),
+	}}
+	handler := newTestHandler(store, profiles, fakeAuth{p: paidProfile(ownerID)}, nil)
+
+	dl := serve(t, handler, httptest.NewRequest(http.MethodGet, "/api/resumes/r1/export?format=docx&redact=1", nil))
+	if dl.Code != http.StatusOK || len(dl.Body.Bytes()) == 0 {
+		t.Fatalf("redacted docx status=%d body=%s", dl.Code, dl.Body.String())
+	}
+
+	post := serve(t, handler, httptest.NewRequest(http.MethodPost, "/api/resumes/r1/export-to-storage", strings.NewReader(`{"format":"docx","redactContact":true}`)))
+	if post.Code != http.StatusCreated || profiles.calls != 1 {
+		t.Fatalf("redacted storage status=%d calls=%d body=%s", post.Code, profiles.calls, post.Body.String())
+	}
+}

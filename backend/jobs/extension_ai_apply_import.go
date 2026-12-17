@@ -10,7 +10,7 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
@@ -165,7 +165,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	body.Title = clampLen(strings.TrimSpace(body.Title), maxTitleLen)
 	body.Company = clampLen(strings.TrimSpace(body.Company), maxTitleLen)
 	body.Location = clampLen(strings.TrimSpace(body.Location), maxShortFieldLen)
-	body.Description = clampLen(ingest.NormalizeDescription(body.Description), maxCoverLetterLen)
+	body.Description = clampLen(jobparse.NormalizeDescription(body.Description), maxCoverLetterLen)
 	body.ClientEventID = clampLen(strings.TrimSpace(body.ClientEventID), 120)
 	body.ExternalJobID = clampLen(strings.TrimSpace(body.ExternalJobID), maxShortFieldLen)
 	body.ATS = normalizeExtensionATS(body.ATS)

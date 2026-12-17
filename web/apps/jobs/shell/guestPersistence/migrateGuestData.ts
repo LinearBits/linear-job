@@ -1,5 +1,6 @@
 import {
   createApplication,
+  createManualApplication,
   listApplications,
   updateApplication,
   type Application,
@@ -52,6 +53,7 @@ import {
   listGuestAnswers,
 } from '@jobs/store/guestPersistence/answersStore';
 import { isLocalId } from '@/store/guestPersistence/localId';
+import { shouldPreserveServerParsedMapping } from './migrateGuestResumeHelpers';
 import type {
   LocalApplication,
   LocalResume,
@@ -171,7 +173,21 @@ async function migrateApplications(
     let created = false;
     // A link captured from another careers site has no catalog job: save it by
     // its URL. Demo fixtures have neither and stay local.
-    if (isLocalId(app.jobId)) {
+    if (isLocalId(app.jobId) && app.manualEntry && !app.sourceUrl) {
+      const captured = await createManualApplication({
+        title: app.jobTitle,
+        company: app.jobCompany,
+        status: app.status,
+        notes: app.notes,
+        ...(app.capturedLocation ? { location: app.capturedLocation } : {}),
+      });
+      if (!captured.ok) {
+        failed++;
+        continue;
+      }
+      server = captured.data;
+      created = true;
+    } else if (isLocalId(app.jobId)) {
       if (!app.sourceUrl) continue;
       const captured = await upsertApplicationByUrl({
         url: app.sourceUrl,
@@ -245,6 +261,7 @@ async function migrateResumes(owner: string): Promise<{
     const file = await getGuestResumeFile(resume.id);
     let cloudId = uploaded[resume.id];
     let createdFromMapping = false;
+    let serverResume: { mapping?: unknown; parseStatus?: string | undefined } | undefined;
     if (!cloudId) {
       // Keep older guest files on this device until the signed-in account has a key.
       if (file && canParseFiles === undefined) {
@@ -267,17 +284,21 @@ async function migrateResumes(owner: string): Promise<{
         failed++;
         continue;
       }
+      if (file) serverResume = res.resume;
       cloudId = res.resume.id;
       createdFromMapping = !file;
       uploaded[resume.id] = cloudId;
       saveResumeUploads({ ...others, ...uploaded });
     }
 
+    const preserveServerMapping = Boolean(
+      serverResume && shouldPreserveServerParsedMapping(resume.mapping, serverResume),
+    );
     const updated =
       createdFromMapping ||
       (await updateResume(cloudId, {
         title: resume.title,
-        mapping: resume.mapping,
+        ...(preserveServerMapping ? {} : { mapping: resume.mapping }),
         isPublic: resume.isPublic,
       }));
     if (!updated) {

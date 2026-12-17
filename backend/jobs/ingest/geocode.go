@@ -45,13 +45,33 @@ var errGeocodeRateLimited = errors.New("open-meteo geocode rate limited")
 var errGeocoderDisabled = errors.New("geocoder disabled")
 
 var (
+	geocodeHTTPMu      sync.RWMutex
 	geocodeHTTPClient  = &http.Client{Timeout: geocodeHTTPTimeout}
 	geocodeMu          sync.Mutex
 	geocodeLastCall    time.Time
 	geocodePausedUntil time.Time
 	geocodeSem         = make(chan struct{}, geocodeConcurrency)
+	geocodeWG          sync.WaitGroup
 	remoteLocationRE   = regexp.MustCompile(`(?i)^\s*remote(\s|$|[—\-–,:(])`)
 )
+
+func getGeocodeHTTPClient() *http.Client {
+	geocodeHTTPMu.RLock()
+	defer geocodeHTTPMu.RUnlock()
+	return geocodeHTTPClient
+}
+
+func swapGeocodeHTTPClient(next *http.Client) *http.Client {
+	geocodeHTTPMu.Lock()
+	defer geocodeHTTPMu.Unlock()
+	prev := geocodeHTTPClient
+	geocodeHTTPClient = next
+	return prev
+}
+
+func waitScheduledGeocodes() {
+	geocodeWG.Wait()
+}
 
 type openMeteoSearchResponse struct {
 	Results []struct {
@@ -198,7 +218,7 @@ func searchOpenMeteo(ctx context.Context, target geoTarget) ([]geoCandidate, err
 	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", "LinearPad-JobGeocode/1.0 (+https://linearbits.com)")
 
-	res, err := geocodeHTTPClient.Do(req)
+	res, err := getGeocodeHTTPClient().Do(req)
 	if err != nil {
 		return nil, RedactURLError(err)
 	}
@@ -299,8 +319,12 @@ func scheduleGeocode(ctx context.Context, db *database.DB, jobID, location strin
 	default:
 		return
 	}
+	geocodeWG.Add(1)
 	safe.Go(parent, "ingest.geocode_job", func(ctx context.Context) {
-		defer func() { <-geocodeSem }()
+		defer func() {
+			<-geocodeSem
+			geocodeWG.Done()
+		}()
 		gctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 		defer cancel()
 		if err := geocodeOneJob(gctx, db, jid, loc, rem); err != nil {

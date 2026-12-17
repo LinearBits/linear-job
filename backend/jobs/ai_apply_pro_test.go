@@ -179,6 +179,10 @@ func (s *proGateStore) ListRunAnswers(context.Context, string, string) ([]RunAns
 	return nil, nil
 }
 
+func (s *proGateStore) ListAnswerRequests(context.Context, string, int, ...string) ([]AnswerRequest, error) {
+	return nil, nil
+}
+
 type personalAIStore struct {
 	p *profile.Profile
 }

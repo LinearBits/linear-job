@@ -44,19 +44,9 @@ func TestGeocodeQueryStripsRemotePrefix(t *testing.T) {
 }
 
 func TestGeocodeRateLimitPausesWithoutVerdict(t *testing.T) {
-	prevClient := geocodeHTTPClient
-	geocodeMu.Lock()
-	prevPause, prevLast := geocodePausedUntil, geocodeLastCall
-	geocodePausedUntil, geocodeLastCall = time.Time{}, time.Time{}
-	geocodeMu.Unlock()
-	t.Cleanup(func() {
-		geocodeHTTPClient = prevClient
-		geocodeMu.Lock()
-		geocodePausedUntil, geocodeLastCall = prevPause, prevLast
-		geocodeMu.Unlock()
-	})
+	waitScheduledGeocodes()
 	calls := 0
-	geocodeHTTPClient = &http.Client{Transport: fixtureRoundTripper(func(r *http.Request) (*http.Response, error) {
+	prevClient := swapGeocodeHTTPClient(&http.Client{Transport: fixtureRoundTripper(func(r *http.Request) (*http.Response, error) {
 		calls++
 		return &http.Response{
 			StatusCode: http.StatusTooManyRequests,
@@ -64,7 +54,18 @@ func TestGeocodeRateLimitPausesWithoutVerdict(t *testing.T) {
 			Body:       io.NopCloser(strings.NewReader("")),
 			Request:    r,
 		}, nil
-	})}
+	})})
+	geocodeMu.Lock()
+	prevPause, prevLast := geocodePausedUntil, geocodeLastCall
+	geocodePausedUntil, geocodeLastCall = time.Time{}, time.Time{}
+	geocodeMu.Unlock()
+	t.Cleanup(func() {
+		waitScheduledGeocodes()
+		swapGeocodeHTTPClient(prevClient)
+		geocodeMu.Lock()
+		geocodePausedUntil, geocodeLastCall = prevPause, prevLast
+		geocodeMu.Unlock()
+	})
 
 	target := geoTarget{City: "Ratelimitville", CountryCode: "US"}
 	if _, err := searchOpenMeteo(context.Background(), target); !errors.Is(err, errGeocodeRateLimited) {

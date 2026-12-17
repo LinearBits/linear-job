@@ -14,9 +14,9 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	geocodeHTTPClient = &http.Client{Transport: fixtureRoundTripper(func(*http.Request) (*http.Response, error) {
+	swapGeocodeHTTPClient(&http.Client{Transport: fixtureRoundTripper(func(*http.Request) (*http.Response, error) {
 		return nil, errors.New("integration tests disable external geocoding")
-	})}
+	})})
 	os.Exit(m.Run())
 }
 

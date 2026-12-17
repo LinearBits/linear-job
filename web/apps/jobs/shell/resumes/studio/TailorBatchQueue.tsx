@@ -3,6 +3,7 @@ import { Check, Layers, Loader2, Sparkles, Zap } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
+import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import {
   customizeResume,
   type ResumeVariant,
@@ -34,6 +35,8 @@ function TailorBatchQueueBody({
 }: TailorBatchQueueProps) {
   const { push: toast } = useToast();
   const [apps, setApps] = useState<Application[] | null>(null);
+  const [loadError, setLoadError] = useState('');
+  const [loadTick, setLoadTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{
@@ -43,6 +46,8 @@ function TailorBatchQueueBody({
     savedTokens: number;
   } | null>(null);
   const mountedRef = useRef(true);
+  const activeResumeRef = useRef(resumeId);
+  activeResumeRef.current = resumeId;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -52,16 +57,27 @@ function TailorBatchQueueBody({
   }, []);
 
   useEffect(() => {
+    setSelectedIds([]);
+    setProgress(null);
+  }, [resumeId]);
+
+  useEffect(() => {
     let alive = true;
+    setLoadError('');
+    setApps(null);
     void listApplications({ limit: 30 })
       .then((page) => {
         if (alive) setApps(page.applications.filter((a) => Boolean(a.jobId)));
       })
-      .catch(() => alive && setApps([]));
+      .catch((err) => {
+        if (!alive) return;
+        setApps([]);
+        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load tracked jobs.');
+      });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [resumeId, loadTick]);
 
   const toggle = (appId: string) => {
     setSelectedIds((prev) =>
@@ -84,6 +100,9 @@ function TailorBatchQueueBody({
     const chosen = (apps ?? []).filter((a) => selectedIds.includes(a.id));
     if (chosen.length === 0) return;
 
+    const batchResumeId = resumeId;
+    const isStale = () => !mountedRef.current || activeResumeRef.current !== batchResumeId;
+
     setRunning(true);
     let done = 0;
     let freeHits = 0;
@@ -95,10 +114,26 @@ function TailorBatchQueueBody({
 
     try {
       for (const app of chosen) {
+        if (isStale()) return;
         const jobRes = await fetchJob(app.jobId);
-        const jd = jobRes.ok ? jobRes.job.description : '';
+        if (isStale()) return;
+        if (!jobRes.ok) {
+          done += 1;
+          if (!firstError) {
+            firstError =
+              jobRes.reason === 'not_found'
+                ? `Posting for ${app.jobTitle || 'tracked role'} was not found.`
+                : 'Could not load job description — check your connection and try again.';
+          }
+          setProgress({ done, total: chosen.length, freeHits, savedTokens });
+          if (jobRes.reason === 'network' || jobRes.reason === 'server') {
+            break;
+          }
+          continue;
+        }
+        const jd = jobRes.job.description;
         const label = [app.jobTitle, app.jobCompany].filter(Boolean).join(' · ') || 'Tailored role';
-        const res = await customizeResume(resumeId, {
+        const res = await customizeResume(batchResumeId, {
           focus: app.jobTitle || 'general',
           targetRole: app.jobTitle,
           mode: 'ai',
@@ -110,6 +145,7 @@ function TailorBatchQueueBody({
           jobCompany: app.jobCompany,
           ...(jd ? { jobDescription: jd } : {}),
         });
+        if (isStale()) return;
         done += 1;
         if (res.ok) {
           if (res.result.variant) {
@@ -121,18 +157,21 @@ function TailorBatchQueueBody({
           savedTokens += res.result.tokenSavings?.savedTokens ?? 0;
           onTokenSavings(res.result.tokenSavings, res.result.cached);
         } else {
-          if (!firstError) firstError = res.error || 'Could not tailor résumé.';
+          const formatted = formatResumeAiError(res.error);
+          if (!firstError) firstError = formatted || 'Could not tailor résumé.';
+          if (isOpenAIKeyError(res.error)) {
+            setProgress({ done, total: chosen.length, freeHits, savedTokens });
+            onConnectAi();
+            break;
+          }
           if (/up to \d+ saved versions|key|credit|quota|forbidden|unavailable/i.test(res.error)) {
-            if (mountedRef.current) {
-              setProgress({ done, total: chosen.length, freeHits, savedTokens });
-            }
+            setProgress({ done, total: chosen.length, freeHits, savedTokens });
             break;
           }
         }
-        if (mountedRef.current) {
-          setProgress({ done, total: chosen.length, freeHits, savedTokens });
-        }
+        setProgress({ done, total: chosen.length, freeHits, savedTokens });
       }
+      if (isStale()) return;
       if (savedVariants === 0 && firstError) {
         toast(firstError, 'bad');
       } else {
@@ -143,8 +182,13 @@ function TailorBatchQueueBody({
           firstError ? 'info' : 'good',
         );
       }
-      if (mountedRef.current && completedIds.size > 0) {
+      if (completedIds.size > 0) {
         setSelectedIds((prev) => prev.filter((id) => !completedIds.has(id)));
+      }
+    } catch (err) {
+      if (!isStale()) {
+        const msg = err instanceof Error && err.message ? err.message : 'Batch tailoring failed.';
+        toast(msg, 'bad');
       }
     } finally {
       if (mountedRef.current) setRunning(false);
@@ -153,6 +197,20 @@ function TailorBatchQueueBody({
 
   if (apps === null) {
     return <p className="text-[11px] text-ink3">Loading tracked jobs…</p>;
+  }
+  if (loadError) {
+    return (
+      <div role="alert" className="flex items-center justify-between gap-2 text-[11px] text-bad">
+        <span>{loadError}</span>
+        <button
+          type="button"
+          onClick={() => setLoadTick((n) => n + 1)}
+          className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[10px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
+        >
+          Retry
+        </button>
+      </div>
+    );
   }
   if (apps.length === 0) {
     return (

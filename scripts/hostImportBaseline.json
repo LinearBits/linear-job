@@ -61,7 +61,6 @@
   "apps/jobs/shell/resumes/useAiResumeAccess.ts": ["@/store"],
   "apps/jobs/shell/salaries/components/SalaryInsightsCharts.tsx": ["@/components"],
   "apps/jobs/shell/settings/JobsAIKeysSection.tsx": ["@/components", "@/hooks"],
-  "apps/jobs/shell/settings/JobsSettingsPage.tsx": ["@/surfaces"],
   "apps/jobs/shell/studio/JobsHeaderTools.tsx": ["@/surfaces"],
   "apps/jobs/shell/studio/JobsTopBar.tsx": ["@/surfaces"],
   "apps/jobs/store/guestPersistence/answersStore.ts": ["@/store"],

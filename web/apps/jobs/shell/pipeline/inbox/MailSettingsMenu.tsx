@@ -1,7 +1,9 @@
 import { useEffect, useId, useState } from 'react';
-import { Loader2, Settings2 } from 'lucide-react';
+import { Link, useInRouterContext } from 'react-router-dom';
+import { ArrowUpRight, Loader2, Settings2 } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { cn } from '@/lib/utils/cn';
+import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import { MAX_SIGNATURE_LENGTH, getMailSignature, saveMailSignature } from './mailActionsApi';
 import { MailPopover } from './MailPopover';
 import { UNDO_SECONDS_CHOICES, getUndoSeconds, setUndoSeconds } from './mailOutbox';
@@ -49,6 +51,7 @@ export function MailSettingsMenu({
 }
 
 function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: string) => void }) {
+  const inRouter = useInRouterContext();
   const ids = useId();
   const [attempt, setAttempt] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -186,6 +189,26 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
         <p className={HINT}>Choose which mail also reaches the email on your account.</p>
         <MailForwardingFields />
       </section>
+
+      <div className="border-t border-[var(--jobs-hairline)] px-1.5 pt-2">
+        {inRouter ? (
+          <Link
+            to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#inbox-signature`}
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Open full pipeline &amp; inbox settings
+            <ArrowUpRight className="size-3" aria-hidden />
+          </Link>
+        ) : (
+          <a
+            href={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#inbox-signature`}
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
+          >
+            Open full pipeline &amp; inbox settings
+            <ArrowUpRight className="size-3" aria-hidden />
+          </a>
+        )}
+      </div>
     </div>
   );
 }

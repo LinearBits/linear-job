@@ -4,6 +4,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/shell/ToastProvider';
+import * as jobsApi from '@jobs/shell/jobs/data/jobsApi';
+import * as resumesApi from '../data/resumesApi';
 import type { ResumeMapping } from '../data/resumesApi';
 import { EncyclopediaPanel } from '../encyclopedia/EncyclopediaPanel';
 import { BulletBoosterStrip } from '../customize/BulletBoosterStrip';
@@ -14,6 +16,7 @@ import { StudioDock, studioPanels } from './StudioDock';
 import { StudioStrength } from './StudioSignals';
 import { StudioStage } from './StudioStage';
 import { StudioStatusBar } from './StudioStatusBar';
+import { TailorBatchQueue } from './TailorBatchQueue';
 import { TailorTokenHud } from './TailorTokenHud';
 
 vi.mock('@/platform/session/authContext', () => ({
@@ -51,6 +54,7 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
   });
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
   });
 
   it('StudioDock exposes 7 tools including Encyclopedia and persists keyboard-resized width', () => {
@@ -300,5 +304,112 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
     } finally {
       window.removeEventListener('keydown', bubbleListener);
     }
+  });
+
+  it('TailorBatchQueue surfaces tracked-job load errors with Retry and skips blind tailoring when fetchJob fails', async () => {
+    const listSpy = vi
+      .spyOn(jobsApi, 'listApplications')
+      .mockRejectedValueOnce(new Error('Applications service offline'))
+      .mockResolvedValue({
+        applications: [
+          {
+            id: 'app-1',
+            jobId: 'job-1',
+            jobTitle: 'Backend Engineer',
+            jobCompany: 'Stripe',
+            status: 'saved',
+          } as jobsApi.Application,
+          {
+            id: 'app-2',
+            jobId: 'job-2',
+            jobTitle: 'Platform Engineer',
+            jobCompany: 'Datadog',
+            status: 'saved',
+          } as jobsApi.Application,
+        ],
+        total: 2,
+      });
+    const fetchSpy = vi
+      .spyOn(jobsApi, 'fetchJob')
+      .mockResolvedValueOnce({ ok: false, reason: 'network' })
+      .mockResolvedValue({
+        ok: true,
+        job: { id: 'job-2', description: 'Build distributed Go services' } as jobsApi.JobDetail,
+      });
+    const customizeSpy = vi.spyOn(resumesApi, 'customizeResume').mockResolvedValue({
+      ok: true,
+      result: {
+        resumeId: 'res-1',
+        focus: 'Platform Engineer',
+        targetRole: 'Platform Engineer',
+        mode: 'ai',
+        mapping: SAMPLE,
+        cached: true,
+        tokenSavings: {
+          totalResumeTokens: 1200,
+          sentChunkTokens: 0,
+          savedTokens: 1500,
+          savedPercent: 100,
+          totalChunks: 4,
+          selectedChunks: 2,
+          embeddedChunks: 4,
+          embeddingModel: 'text-embedding-3-small',
+          vectorMode: 'lean_delta',
+          scope: 'tailor_lean',
+          matchedPaths: [],
+          cacheHitKind: 'similar',
+          similarityPercent: 92,
+        },
+        variant: {
+          id: 'var-2',
+          resumeId: 'res-1',
+          label: 'Platform Engineer · Datadog',
+          focus: 'Platform Engineer',
+          targetRole: 'Platform Engineer',
+          mode: 'ai',
+          mapping: SAMPLE,
+          createdAt: '2026-12-17T00:00:00Z',
+        },
+      },
+    });
+    const onVariantSaved = vi.fn();
+    const onTokenSavings = vi.fn();
+
+    render(
+      <ToastProvider>
+        <TailorBatchQueue
+          resumeId="res-1"
+          aiReady
+          depth="lean"
+          onVariantSaved={onVariantSaved}
+          onTokenSavings={onTokenSavings}
+          onConnectAi={vi.fn()}
+        />
+      </ToastProvider>,
+    );
+
+    // Open collapsible card.
+    fireEvent.click(screen.getByRole('button', { name: /Batch tailor queue/i }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Applications service offline');
+
+    // Retry recovers cleanly.
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(listSpy).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('Backend Engineer')).toBeTruthy();
+
+    // Select job-1 and click Tailor & save -> fetchJob fails with network error, so customizeResume must NOT run blind.
+    fireEvent.click(screen.getByRole('button', { name: /Backend Engineer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tailor & save 1 variant/i }));
+    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('job-1'));
+    expect(customizeSpy).not.toHaveBeenCalled();
+
+    // Deselect job-1, select job-2 -> tailor succeeds and credits savings + variant.
+    fireEvent.click(screen.getByRole('button', { name: /Backend Engineer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Platform Engineer/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Tailor & save 1 variant/i }));
+    await waitFor(() => expect(customizeSpy).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onVariantSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'var-2' })));
+    expect(onTokenSavings).toHaveBeenCalledWith(expect.objectContaining({ savedTokens: 1500 }), true);
   });
 });

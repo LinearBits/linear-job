@@ -202,7 +202,7 @@ describe('Jobs Studio components', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
     const menu = screen.getByRole('dialog', { name: 'Workspace menu' });
-    expect(within(menu).getByText('Sign in to change notifications, inbox and more')).toBeTruthy();
+    expect(within(menu).getByText('Board defaults, display preferences & device data')).toBeTruthy();
   });
 
   it('has no Pinned menu in the header; saved pins show in the dock', () => {

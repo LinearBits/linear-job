@@ -228,6 +228,10 @@ export function useStudioTailor({
           cached: res.result.cached,
           session: nextSession(),
         });
+      } catch (err) {
+        if (activeResume.current === resumeId) {
+          toast(err instanceof Error && err.message ? err.message : 'Could not tailor résumé.', 'bad');
+        }
       } finally {
         aiInFlight.current = false;
         setBusy(null);

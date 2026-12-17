@@ -392,7 +392,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
  * `/jobs/get-started`: résumé, targets, the form basics, AI Apply, the Job
  * Companion and a first kit, in order.
  */
-export function GetStartedPage() {
+export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}) {
   const signedIn = useSignedIn();
   const { loading } = useAuth();
   const companionMode = useCompanionStepMode();
@@ -420,6 +420,9 @@ export function GetStartedPage() {
   }
   if (error && !status) {
     // The page frame and title stay; only the steps could not load.
+    if (embedded) {
+      return <JobsInlineError message="Could not load your setup steps." onRetry={refresh} />;
+    }
     return (
       <JobsScrollFrame innerClassName="max-w-6xl">
         <JobsCommandRow title="Get started" hue="teal" headingLevel={1} />
@@ -451,14 +454,8 @@ export function GetStartedPage() {
   });
   const missingEssentials = (status.vaultMissing ?? []).map((key) => ESSENTIAL_LABELS[key]);
 
-  return (
-    <JobsScrollFrame innerClassName="max-w-6xl">
-      <JobsCommandRow
-        title="Get started"
-        hue="teal"
-        headingLevel={1}
-        subtitle={`${done} of ${total} done`}
-      />
+  const content = (
+    <>
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <div className="flex min-w-0 flex-col gap-3">
           {error ? (
@@ -609,6 +606,20 @@ export function GetStartedPage() {
           }}
         />
       ) : null}
+    </>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <JobsScrollFrame innerClassName="max-w-6xl">
+      <JobsCommandRow
+        title="Get started"
+        hue="teal"
+        headingLevel={1}
+        subtitle={`${done} of ${total} done`}
+      />
+      {content}
     </JobsScrollFrame>
   );
 }

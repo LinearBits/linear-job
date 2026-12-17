@@ -522,6 +522,7 @@ export function TailorPanel({
 
       {!readOnly && !isGuest && tailor.canSaveVariants ? (
         <TailorBatchQueue
+          key={resumeId}
           resumeId={resumeId}
           aiReady={aiReady}
           depth={depth === 'full' ? 'full' : 'lean'}

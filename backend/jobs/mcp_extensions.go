@@ -183,7 +183,7 @@ func (h *Handler) mcpResourceTemplates(_ context.Context, p *jobcontract.Profile
 				return &mcp.ResourceContents{URI: uri, MIMEType: "application/json", Text: string(raw)}, nil
 			},
 			Complete: func(rCtx context.Context, argName, val string) ([]string, error) {
-				if p == nil || argName != "id" {
+				if p == nil || argName != "id" || h.repo == nil {
 					return []string{}, nil
 				}
 				page, err := h.repo.ListApplications(rCtx, p.ID, 10, 0, "", val)
@@ -231,11 +231,15 @@ func (h *Handler) mcpPrompts() []mcp.Prompt {
 				{Name: "tone", Description: "Optional tone (concise, warm, direct).", Required: false},
 			},
 			Render: func(_ context.Context, args map[string]string) (string, error) {
+				appID := strings.TrimSpace(args["applicationId"])
+				if appID == "" {
+					return "", mcp.UserError("Provide an application ID.")
+				}
 				tone := strings.TrimSpace(args["tone"])
 				if tone == "" {
 					tone = "concise and professional"
 				}
-				return "Inspect application " + args["applicationId"] + " with get_application (and get_job if jobId is present). Draft a " + tone + " follow-up message referencing my status and timeline. Draft only — do not send messages or modify records.", nil
+				return "Inspect application " + appID + " with get_application (and get_job if jobId is present). Draft a " + tone + " follow-up message referencing my status and timeline. Draft only — do not send messages or modify records.", nil
 			},
 		},
 	}
@@ -289,7 +293,7 @@ func mcpGetResume(ctx context.Context, h *Handler, p *jobcontract.Profile, args 
 		return nil, mcpUserError{"No such résumé."}
 	}
 	var mapped map[string]any
-	if json.Unmarshal(raw, &mapped) != nil {
+	if json.Unmarshal(raw, &mapped) != nil || mapped == nil {
 		return nil, mcpUserError{"Unable to read résumé structure."}
 	}
 	// Redact contact email/phone/address from MCP output while preserving headline/skills/experience/education.
@@ -302,6 +306,9 @@ func mcpGetResume(ctx context.Context, h *Handler, p *jobcontract.Profile, args 
 }
 
 func mcpListCoverLetters(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
+	if h.repo == nil {
+		return map[string]any{"coverLetters": []map[string]any{}}, nil
+	}
 	limit := argInt(args, "limit", 10, 1, 25)
 	rows, err := h.repo.PageCoverLetters(ctx, p.ID, "", limit, 0)
 	if err != nil {
@@ -322,6 +329,9 @@ func mcpListCoverLetters(ctx context.Context, h *Handler, p *jobcontract.Profile
 }
 
 func mcpListAnswers(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
+	if h.repo == nil {
+		return map[string]any{"answers": []map[string]any{}}, nil
+	}
 	limit := argInt(args, "limit", 10, 1, 25)
 	page, err := h.repo.PageAnswers(ctx, p.ID, "", "", limit, 0, nil)
 	if err != nil {
@@ -341,6 +351,9 @@ func mcpListAnswers(ctx context.Context, h *Handler, p *jobcontract.Profile, arg
 }
 
 func mcpUpdateApplicationNote(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
+	if h.repo == nil {
+		return nil, mcpUserError{"Application tracker is unavailable."}
+	}
 	id := argString(args, "applicationId")
 	if _, err := database.ParseUUID(id); err != nil {
 		return nil, mcpUserError{"Give an application id from list_applications."}

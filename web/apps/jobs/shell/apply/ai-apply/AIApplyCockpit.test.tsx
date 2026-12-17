@@ -236,4 +236,89 @@ describe('AIApplyAnalyticsStrip', () => {
     fireEvent.click(screen.getByRole('button', { name: '7d' }));
     await waitFor(() => expect(spy).toHaveBeenCalledWith('7d', expect.any(AbortSignal)));
   });
+
+  it('keeps the window switcher mounted on empty windows so the user is not trapped', async () => {
+    const emptyAnalytics: cockpitApi.AIApplyAnalytics = {
+      window: '7d',
+      funnel: {
+        totalRuns: 0,
+        queued: 0,
+        running: 0,
+        needsUser: 0,
+        submitted: 0,
+        failed: 0,
+        canceled: 0,
+        replies: 0,
+        interviews: 0,
+        offers: 0,
+      },
+      rates: { submitRate: 0, replyRate: 0, interviewRate: 0, offerRate: 0 },
+      estimatedMinutesSaved: 0,
+      dailyVelocity: [],
+      byAts: [],
+      topBlockers: [],
+    };
+    const populatedAnalytics: cockpitApi.AIApplyAnalytics = {
+      ...emptyAnalytics,
+      window: '30d',
+      funnel: { ...emptyAnalytics.funnel, totalRuns: 10, submitted: 9, failed: 1 },
+      rates: { submitRate: 90, replyRate: 0, interviewRate: 0, offerRate: 0 },
+      estimatedMinutesSaved: 72,
+    };
+
+    const spy = vi
+      .spyOn(cockpitApi, 'getAIApplyAnalytics')
+      .mockResolvedValueOnce(populatedAnalytics)
+      .mockResolvedValueOnce(emptyAnalytics)
+      .mockResolvedValueOnce(populatedAnalytics);
+
+    render(<AIApplyAnalyticsStrip />);
+    expect(await screen.findByText('90% pass')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '7d' }));
+    expect(
+      await screen.findByText(/No AI Apply runs in this window yet/i),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: '30d' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: '30d' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3));
+    expect(await screen.findByText('90% pass')).toBeTruthy();
+  });
+
+  it('renders an inline error alert with a Retry action when analytics fail to load', async () => {
+    const okAnalytics: cockpitApi.AIApplyAnalytics = {
+      window: '30d',
+      funnel: {
+        totalRuns: 5,
+        queued: 1,
+        running: 0,
+        needsUser: 0,
+        submitted: 4,
+        failed: 0,
+        canceled: 0,
+        replies: 1,
+        interviews: 0,
+        offers: 0,
+      },
+      rates: { submitRate: 100, replyRate: 25, interviewRate: 0, offerRate: 0 },
+      estimatedMinutesSaved: 32,
+      dailyVelocity: [],
+      byAts: [],
+      topBlockers: [],
+    };
+    const spy = vi
+      .spyOn(cockpitApi, 'getAIApplyAnalytics')
+      .mockRejectedValueOnce(new Error('Analytics timeout'))
+      .mockResolvedValueOnce(okAnalytics);
+
+    render(<AIApplyAnalyticsStrip />);
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Analytics timeout');
+    expect(screen.getByRole('button', { name: '7d' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    expect(await screen.findByText('100% pass')).toBeTruthy();
+  });
 });

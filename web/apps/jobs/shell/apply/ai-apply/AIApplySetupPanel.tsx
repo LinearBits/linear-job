@@ -4,6 +4,7 @@ import { CheckCircle2, Copy, Loader2, Plus, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { SettingsLayout, type SettingsNavigationGroup } from '@jobs/shell/settings/SettingsLayout';
+import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import { useScrollToHashCard } from '../ApplyCard';
 import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_ICON_BTN, APPLY_INPUT } from '../applyUi';
 import {
@@ -83,6 +84,7 @@ export function AIApplySetupPanel({
 
   return (
     <SettingsLayout groups={groups} wide>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-1.5 text-[length:var(--fs-xs)]"><span className="text-ink2">Synced with Jobs Settings.</span><Link to={jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.aiApply)} className="font-medium text-[var(--jh-ink)] underline">Open in Jobs Settings</Link></div>
       <div className="grid w-full min-w-0 items-start gap-6 pb-6 2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           {automation}
@@ -124,7 +126,7 @@ export function AIApplySetupPanel({
 /** The server refuses shorter (or common) shared portal passwords. */
 const SHARED_PASSWORD_MIN = 12;
 
-function IdentityCard({
+export function IdentityCard({
   overview,
   onChanged,
 }: {

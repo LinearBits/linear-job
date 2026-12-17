@@ -21,7 +21,13 @@ func (r *Repository) QueryAIApplyAnalytics(ctx context.Context, profileID string
 	if err != nil {
 		return nil, err
 	}
-	out := emptyAIApplyAnalytics("30d")
+	windowName := "all"
+	if windowDays == 7 {
+		windowName = "7d"
+	} else if windowDays == 30 {
+		windowName = "30d"
+	}
+	out := emptyAIApplyAnalytics(windowName)
 
 	var avgSec pgtype.Float8
 	err = r.db.Pool().QueryRow(ctx, `
@@ -140,6 +146,7 @@ select
   )
 from linear_job.jobtrace_ai_apply_runs
 where profile_id = $1
+  and channel = 'browser'
   and ($2 = 0 or queued_at >= now() - make_interval(days => $2))
   and status in ('submitted', 'failed', 'needs_user')
 group by 1

@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { Link, MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({
@@ -23,6 +23,8 @@ vi.mock('@/platform/config/useSiteConfigFeatures', async (load) => {
     ...features,
     useFeatureFlag: (key: Parameters<typeof features.useFeatureFlag>[0]) =>
       features.useFeatureFlag(key) && !disabled.has(key),
+    useFeatureGate: () => (flags: readonly string[]) =>
+      flags.every((flag) => !disabled.has(flag)),
   };
 });
 const listDevices = vi.hoisted(() => vi.fn().mockResolvedValue([]));
@@ -43,25 +45,81 @@ vi.mock('@jobs/platform/api/platformClient', async (importOriginal) => {
   };
 });
 vi.mock('@/platform/session/authContext', () => ({
-  useAuth: () => ({ loading: false, impersonating: auth.impersonating }),
-  useAuthOptional: () => ({ profile: { email: 'me@example.com' } }),
+  useAuth: () => ({
+    loading: false,
+    impersonating: auth.impersonating,
+    userId: 'u-1',
+    isAnonymous: false,
+    configured: true,
+  }),
+  useAuthOptional: () => ({ profile: { id: 'u-1', email: 'me@example.com' }, userId: 'u-1' }),
 }));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
-const goalApi = vi.hoisted(() => ({ updateWeeklyGoal: vi.fn() }));
+const goalApi = vi.hoisted(() => ({ updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true }) }));
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
   updateWeeklyGoal: goalApi.updateWeeklyGoal,
 }));
 vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
-vi.mock('@/surfaces/account/profile/JobsNotificationPreferencesSection', () => ({
-  JobsNotificationPreferencesSection: () => <div>Notification preferences</div>,
-}));
+vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/shell/jobsSettingsSeam')>();
+  return {
+    ...actual,
+    JobSearchPreferencesSection: () => <div data-testid="job-board-defaults">Board preferences</div>,
+    JobsNotificationPreferencesSection: () => <div>Notification preferences</div>,
+    useEntitlements: () => ({ can: () => true }),
+  };
+});
 vi.mock('@jobs/shell/pipeline/inbox/MailForwardingMenu', () => ({
   MailForwardingMenu: () => <button type="button">Forwarding</button>,
+  MailForwardingFields: () => <div>Forwarding fields</div>,
 }));
+vi.mock('@jobs/shell/pipeline/inbox/mailActionsApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jobs/shell/pipeline/inbox/mailActionsApi')>();
+  return {
+    ...actual,
+    getMailSignature: vi.fn(async () => ''),
+    saveMailSignature: vi.fn(async (sig: string) => sig),
+  };
+});
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getApplyInboxHealth: vi.fn(async () => ({ address: 'sam@careers.linearbits.com' })),
+  getApplyPreferences: vi.fn(async () => ({
+    titles: [],
+    locations: [],
+    locationPrefs: [],
+    radiusKm: 50,
+    remotePref: 'any',
+    experienceLevels: [],
+    jobTypes: [],
+    contractTypes: [],
+    industries: [],
+    excludedCompanies: [],
+    sources: [],
+    minSalary: null,
+    minHourlyRate: null,
+    salaryCurrency: 'USD',
+    matchFloor: 60,
+    dailyCap: 10,
+    weeklyGoal: 5,
+    autopilotEnabled: false,
+  })),
 }));
+vi.mock('@jobs/shell/onboarding/onboardingApi', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@jobs/shell/onboarding/onboardingApi')>();
+  return {
+    ...actual,
+    getSetupStatus: vi.fn(async () => ({
+      resume: false,
+      preferences: false,
+      applyInbox: false,
+      aiApply: false,
+      aiApplyMode: 'manual',
+      matching: false,
+      kit: false,
+    })),
+  };
+});
 const integrationsApi = vi.hoisted(() => ({
   getProfileIntegrations: vi.fn(),
   getIntegrationCatalog: vi.fn(),
@@ -89,13 +147,24 @@ import { JobsSettingsPage } from './JobsSettingsPage';
 import { SettingsLayout } from './SettingsLayout';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
+function LocationProbe() {
+  const loc = useLocation();
+  return <output data-testid="loc">{`${loc.pathname}${loc.search}${loc.hash}`}</output>;
+}
+
 function renderAt(path: string, ui: React.ReactElement) {
-  return render(<MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>);
+  return render(
+    <MemoryRouter initialEntries={[path]}>
+      <LocationProbe />
+      {ui}
+    </MemoryRouter>,
+  );
 }
 
 describe('Jobs settings', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.clear();
     disabled.clear();
     auth.impersonating = false;
     pipelinePolicy.mockResolvedValue({ ok: true, data: { autoClose: true, noResponseDays: 60 } });
@@ -140,17 +209,16 @@ describe('Jobs settings', () => {
         forwarding: true,
       },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/pipeline', <JobsSettingsPage />);
     expect(await screen.findByText(/Your apply inbox is not ready/)).toBeTruthy();
     expect(screen.getByLabelText('Your apply address')).toBeTruthy();
   });
 
   it('distinguishes a failed health check from an unallocated address, and retries it', async () => {
     vi.mocked(getApplyInboxHealth).mockRejectedValueOnce(new Error('offline'));
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings#mailbox', <JobsSettingsPage />);
     const failure = await screen.findByText(/Could not check your apply inbox/);
     expect(screen.queryByText(/Your apply address appears once/)).toBeNull();
-    // A Retry in place, not "reload the page".
     const card = failure.closest('section')!;
     fireEvent.click(within(card).getByRole('button', { name: 'Retry' }));
     expect(((await screen.findByLabelText('Your apply address')) as HTMLInputElement).value).toBe(
@@ -171,7 +239,7 @@ describe('Jobs settings', () => {
         forwarding: true,
       },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/pipeline', <JobsSettingsPage />);
     const link = await screen.findByRole('link', { name: 'Contact support' });
     expect(link.getAttribute('href')).toMatch(/^mailto:support@linearbits\.com/);
   });
@@ -188,14 +256,14 @@ describe('Jobs settings', () => {
         forwarding: false,
       },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/pipeline', <JobsSettingsPage />);
     expect(await screen.findByText(/Your apply address appears once/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Contact support' })).toBeNull();
   });
 
   it('retries connected assistants that failed to load', async () => {
     api.listConnectedApps.mockRejectedValueOnce(new Error('down'));
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const alert = await screen.findByText('Could not load your connected assistants.');
     fireEvent.click(
       within(alert.closest('[role="alert"]')!).getByRole('button', { name: 'Retry' }),
@@ -205,7 +273,7 @@ describe('Jobs settings', () => {
   });
 
   it('lists connected assistants with the server address and disconnects one', async () => {
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings#connected-apps', <JobsSettingsPage />);
     expect(((await screen.findByLabelText('MCP server address')) as HTMLInputElement).value).toBe(
       'https://linearbits.com/api/mcp',
     );
@@ -228,9 +296,6 @@ describe('Jobs settings', () => {
     expect(api.disconnectApp).toHaveBeenCalledWith('lbc_1');
     await waitFor(() => expect(document.activeElement?.id).toBe('connected-apps'));
     expect(screen.getByText('No assistants connected yet.')).toBeTruthy();
-    expect(((await screen.findByLabelText('Your apply address')) as HTMLInputElement).value).toBe(
-      'sam@careers.linearbits.com',
-    );
   });
 
   it('lists only the permissions each assistant actually holds', async () => {
@@ -240,7 +305,7 @@ describe('Jobs settings', () => {
         { clientId: 'b', clientName: 'Work', scopes: ['workspace:read', 'erp:read'] },
       ],
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const list = within(await screen.findByRole('list', { name: 'Connected assistants' }));
     expect(list.getByText('Read Learn')).toBeTruthy();
     expect(list.getByText('Search workspace titles · Read ERP')).toBeTruthy();
@@ -255,7 +320,7 @@ describe('Jobs settings', () => {
     });
     const tab = { location: { href: '' }, close: vi.fn() };
     const openSpy = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window);
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/notifications', <JobsSettingsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Link Telegram' }));
     const open = await screen.findByRole('link', { name: 'Open Telegram' });
     expect(openSpy).toHaveBeenCalledWith('', 'linearbits_telegram');
@@ -288,9 +353,8 @@ describe('Jobs settings', () => {
         expiresAt: new Date(Date.now() + 900_000).toISOString(),
       });
     try {
-      renderAt('/jobs/settings', <JobsSettingsPage />);
+      renderAt('/jobs/settings/notifications', <JobsSettingsPage />);
       fireEvent.click(await screen.findByRole('button', { name: 'Link Telegram' }));
-      // The label flips when the code lands; `busy` clears a microtask later.
       const again = await screen.findByRole('button', { name: 'Get a new code' });
       await waitFor(() => expect(again).toHaveProperty('disabled', false));
       fireEvent.click(again);
@@ -322,7 +386,7 @@ describe('Jobs settings', () => {
       expiresAt: new Date(Date.now() + 900_000).toISOString(),
     });
     try {
-      renderAt('/jobs/settings', <JobsSettingsPage />);
+      renderAt('/jobs/settings/notifications', <JobsSettingsPage />);
       fireEvent.click(await screen.findByRole('button', { name: 'Link Telegram' }));
       const refresh = await screen.findByRole('button', { name: 'I’ve linked it' });
       fireEvent.click(refresh);
@@ -341,7 +405,7 @@ describe('Jobs settings', () => {
       .mockReturnValue({ focus: vi.fn() } as unknown as Window);
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     fireEvent.click(await screen.findByRole('button', { name: /Add to Claude/ }));
     expect(openSpy).toHaveBeenCalledWith(
       'https://claude.ai/settings/connectors',
@@ -354,7 +418,7 @@ describe('Jobs settings', () => {
   it('provides a settings link when the connector popup is blocked', async () => {
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
     try {
-      renderAt('/jobs/settings', <JobsSettingsPage />);
+      renderAt('/jobs/settings/connections', <JobsSettingsPage />);
       fireEvent.click(await screen.findByRole('button', { name: /Add to Claude/ }));
       expect(screen.getByRole('link', { name: 'Open Claude settings' }).getAttribute('href')).toBe(
         'https://claude.ai/settings/connectors',
@@ -379,7 +443,7 @@ describe('Jobs settings', () => {
         }),
     );
     try {
-      renderAt('/jobs/settings', <JobsSettingsPage />);
+      renderAt('/jobs/settings/connections', <JobsSettingsPage />);
       const first = await screen.findByRole<HTMLButtonElement>('button', {
         name: 'Disconnect Assistant A',
       });
@@ -410,7 +474,7 @@ describe('Jobs settings', () => {
       ok: true,
       data: { openai: { configured: false }, ai: { activeProvider: 'groq', providers: [] } },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const group = await screen.findByRole('group', { name: 'AI providers' });
     fireEvent.click(within(group).getByRole('button', { name: /Groq/ }));
     expect(openSpy).toHaveBeenCalledWith('https://console.groq.com/keys', 'linearbits_ai_key_groq');
@@ -424,22 +488,30 @@ describe('Jobs settings', () => {
     openSpy.mockRestore();
   });
 
-  it('offers the exports as downloads', async () => {
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    // The three exports sit in one "Download your data" menu.
-    fireEvent.click(await screen.findByRole('button', { name: /Download your data/ }));
-    const mail = await screen.findByRole('link', { name: /Apply inbox mail · CSV/ });
-    expect(mail.getAttribute('href')).toMatch(/\/api\/jobs\/mail\/export$/);
-    expect(mail.getAttribute('download')).toBe('apply-inbox.csv');
+  it('offers the exports as direct downloads on Privacy & data', async () => {
+    renderAt('/jobs/settings/data', <JobsSettingsPage />);
+    const exportSection = within(await screen.findByRole('region', { name: 'Download your data' }));
+    const links = exportSection.getAllByRole('link', { name: 'Download' });
+    const mail = links.find((a) => a.getAttribute('download') === 'apply-inbox.csv');
+    expect(mail).toBeTruthy();
+    expect(mail?.getAttribute('href')).toMatch(/\/api\/jobs\/mail\/export$/);
   });
 
   it('keeps the member’s mail export and forwarding out of an impersonated session', async () => {
     auth.impersonating = true;
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    fireEvent.click(await screen.findByRole('button', { name: /Download your data/ }));
-    expect(await screen.findByRole('link', { name: /Applications · CSV/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Apply inbox mail/ })).toBeNull();
+    renderAt('/jobs/settings/data', <JobsSettingsPage />);
+    const exportSection = within(await screen.findByRole('region', { name: 'Download your data' }));
+    const downloads = exportSection
+      .getAllByRole('link', { name: 'Download' })
+      .map((a) => a.getAttribute('download'));
+    expect(downloads).toContain('applications.csv');
+    expect(downloads).not.toContain('apply-inbox.csv');
+
+    cleanup();
+    renderAt('/jobs/settings/pipeline', <JobsSettingsPage />);
+    await screen.findByLabelText('Your apply address');
     expect(screen.queryByRole('button', { name: 'Forwarding' })).toBeNull();
+    expect(screen.queryByText('Forwarding fields')).toBeNull();
   });
 
   it('opens OpenAI create-key tab, auto-detects key prefix, and connects a key', async () => {
@@ -464,8 +536,7 @@ describe('Jobs settings', () => {
         },
       },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    // The hand-off stays folded until a provider is picked; its tile opens the key page.
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const group = await screen.findByRole('group', { name: 'AI providers' });
     expect(screen.queryByRole('button', { name: /^Open OpenAI Platform/i })).toBeNull();
     fireEvent.click(within(group).getByRole('button', { name: /OpenAI/ }));
@@ -507,7 +578,7 @@ describe('Jobs settings', () => {
       ok: true,
       data: { openai: { configured: false }, ai: { providers: [] } },
     });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const remove = await screen.findByRole('button', { name: 'Remove OpenAI key' });
     expect(screen.queryByLabelText('AI Apply provider')).toBeNull();
     fireEvent.click(remove);
@@ -531,7 +602,7 @@ describe('Jobs settings', () => {
     };
     integrationsApi.getProfileIntegrations.mockResolvedValue({ ok: true, data: connected });
     integrationsApi.updateAIFeatureRoutes.mockResolvedValue({ ok: true, data: connected });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const select = await screen.findByLabelText('AI Apply provider');
     fireEvent.change(select, { target: { value: 'anthropic' } });
     await waitFor(() =>
@@ -541,75 +612,56 @@ describe('Jobs settings', () => {
     );
   });
 
-  it('opens board defaults, billing and Companion setup at their owning destinations', async () => {
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    const link = (name: string) => screen.getByRole('link', { name }).getAttribute('href');
-    expect(link('Board preferences')).toBe('/profile#jobs');
-    expect(link('Manage plan and credits')).toBe('/profile#billing');
-    expect(link('Account integrations')).toBe('/profile#integrations');
-    expect(link('Companion setup')).toBe('/jobs/apply/ai?view=setup#extension');
-    expect(await screen.findByRole('link', { name: 'Telegram' })).toBeTruthy();
-  });
-
-  it('keeps Companion pairing in Settings when AI Apply is paused', async () => {
+  it('redirects legacy ?companion=pair#extension links into AI & connections and loads paired devices', async () => {
     disabled.add('jobs_ai_apply');
     renderAt('/jobs/settings?companion=pair#extension', <JobsSettingsPage />);
-    const link = screen.getByRole('link', { name: 'Job Companion' });
-    expect(link.getAttribute('href')).toBe('/jobs/settings?companion=pair#extension');
-    expect(link.getAttribute('aria-current')).toBe('location');
-    expect(screen.queryByRole('link', { name: 'Companion setup' })).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByTestId('loc').textContent).toBe(
+        '/jobs/settings/connections?companion=pair#extension',
+      ),
+    );
     await waitFor(() => expect(listDevices).toHaveBeenCalledOnce());
   });
 
-  it('omits paused integrations, related API calls and exports', async () => {
+  it('omits paused integrations, related API calls, and exports', async () => {
     for (const flag of ['jobs_inbox', 'jobs_connectors', 'jobs_extension', 'billing']) {
       disabled.add(flag);
     }
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     await screen.findByRole('group', { name: 'AI providers' });
-    for (const name of [
-      'Apply inbox',
-      'AI assistants',
-      'Telegram',
-      'Job Companion',
-      'Manage plan and credits',
-    ]) {
-      expect(screen.queryByRole('link', { name })).toBeNull();
-    }
+    expect(screen.queryByRole('region', { name: 'Job Companion' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'AI assistants' })).toBeNull();
     expect(api.listConnectedApps).not.toHaveBeenCalled();
     expect(listDevices).not.toHaveBeenCalled();
     expect(api.getTelegram).not.toHaveBeenCalled();
     expect(getApplyInboxHealth).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: /Download your data/ }));
-    expect(await screen.findByRole('link', { name: /Applications · CSV/ })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Apply inbox mail/ })).toBeNull();
+
+    cleanup();
+    renderAt('/jobs/settings/data', <JobsSettingsPage />);
+    expect(screen.queryByRole('link', { name: /Manage plan and credits/ })).toBeNull();
+    const exportSection = within(await screen.findByRole('region', { name: 'Download your data' }));
+    const downloads = exportSection
+      .getAllByRole('link', { name: 'Download' })
+      .map((a) => a.getAttribute('download'));
+    expect(downloads).toContain('applications.csv');
+    expect(downloads).not.toContain('apply-inbox.csv');
   });
 
-  it('keeps failed Telegram settings reachable for a retry', async () => {
+  it('keeps failed Telegram settings reachable via legacy #telegram redirect for a retry', async () => {
     api.getTelegram.mockRejectedValueOnce(new Error('offline'));
     renderAt('/jobs/settings#telegram', <JobsSettingsPage />);
-    const card = within(screen.getByRole('region', { name: 'Telegram' }));
-    expect(await card.findByText('Could not load Telegram settings.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Telegram' }).getAttribute('aria-current')).toBe(
-      'location',
+    await waitFor(() =>
+      expect(screen.getByTestId('loc').textContent).toBe('/jobs/settings/notifications#telegram'),
     );
+    const card = within(await screen.findByRole('region', { name: 'Telegram' }));
+    expect(await card.findByText('Could not load Telegram settings.')).toBeTruthy();
     fireEvent.click(card.getByRole('button', { name: 'Retry' }));
     expect(await card.findByRole('button', { name: 'Link Telegram' })).toBeTruthy();
   });
 
-  it('reveals the active section in a clipped navigation strip', async () => {
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    const section = within(nav).getByRole('link', { name: 'AI assistants' });
-    vi.spyOn(nav, 'getBoundingClientRect').mockReturnValue(new DOMRect(12, 0, 296, 40));
-    vi.spyOn(section, 'getBoundingClientRect').mockReturnValue(new DOMRect(430, 0, 80, 40));
-    fireEvent.click(section);
-    await waitFor(() => expect(nav.scrollLeft).toBe(202));
-  });
-
-  it('keeps the section list in sync when no Telegram bot is configured', async () => {
+  it('hides Telegram section when no Telegram bot is configured', async () => {
     api.getTelegram.mockResolvedValueOnce({ configured: false, link: { linked: false } });
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/notifications', <JobsSettingsPage />);
     await waitFor(() => expect(document.getElementById('telegram')).toBeNull());
     expect(screen.queryByRole('link', { name: 'Telegram' })).toBeNull();
   });
@@ -620,7 +672,7 @@ describe('Jobs settings', () => {
       link: { linked: true, dailySummary: false, summaryHour: 8 },
     });
     api.unlinkTelegram.mockResolvedValueOnce(undefined);
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings/notifications', <JobsSettingsPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Unlink Telegram' }));
     const dialog = screen.getByRole('alertdialog', { name: 'Unlink Telegram?' });
     expect(api.unlinkTelegram).not.toHaveBeenCalled();
@@ -629,62 +681,20 @@ describe('Jobs settings', () => {
     expect(api.unlinkTelegram).toHaveBeenCalledTimes(1);
   });
 
-  it('clears section search, then blurs on Escape and opens the first result on Enter', async () => {
-    renderAt('/jobs/settings', <JobsSettingsPage />);
-    const input = screen.getByRole<HTMLInputElement>('searchbox', {
-      name: 'Find a settings section',
-    });
-    input.focus();
-    fireEvent.change(input, { target: { value: 'wrong search' } });
-    expect(screen.getByText('No matching sections.')).toBeTruthy();
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(input.value).toBe('');
-    expect(document.activeElement).toBe(input);
-    fireEvent.keyDown(input, { key: 'Escape' });
-    expect(document.activeElement).not.toBe(input);
-    input.focus();
-    fireEvent.change(input, { target: { value: 'chatgpt' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(document.activeElement?.id).toBe('connected-apps');
-    expect(await screen.findByRole('list', { name: 'Connected assistants' })).toBeTruthy();
-  });
-
-  it('navigates to visible settings sections without losing the workspace URL', async () => {
-    renderAt('/jobs/settings?from=setup#notifications', <JobsSettingsPage />);
-    const nav = screen.getByRole('navigation', { name: 'Settings sections' });
-    for (const link of within(nav).getAllByRole('link')) {
-      expect(document.getElementById((link as HTMLAnchorElement).hash.slice(1))).toBeTruthy();
-    }
-    const notifications = within(nav).getByRole('link', { name: 'Notifications' });
-    expect(notifications.getAttribute('aria-current')).toBe('location');
-    const prefs = within(nav).getByRole('link', { name: 'Search preferences' });
-    expect(prefs.getAttribute('href')).toBe('/jobs/settings?from=setup#workspace-prefs');
-    fireEvent.click(prefs);
-    await waitFor(() => expect(prefs.getAttribute('aria-current')).toBe('location'));
-    expect(notifications.hasAttribute('aria-current')).toBe(false);
-    expect(document.activeElement?.id).toBe('workspace-prefs');
-  });
-
-  it('finds grouped settings by their terms while keeping settings forms mounted', async () => {
-    renderAt('/jobs/settings?from=setup', <JobsSettingsPage />);
-    const nav = within(screen.getByRole('navigation', { name: 'Settings sections' }));
-    const search = screen.getByRole('searchbox', { name: 'Find a settings section' });
-    const workspace = await screen.findByTestId('settings-workspace-prefs');
-    expect(nav.getByRole('group', { name: 'Connections' })).toBeTruthy();
-    fireEvent.change(search, { target: { value: 'mcp chatgpt' } });
-    expect(nav.getAllByRole('link').map((link) => link.textContent)).toEqual(['AI assistants']);
-    expect(screen.getByTestId('settings-workspace-prefs')).toBe(workspace);
-    fireEvent.click(nav.getByRole('link', { name: 'AI assistants' }));
-    expect(document.activeElement?.id).toBe('connected-apps');
-  });
-
   it('keeps pipeline controls hidden until saved rules load, then allows retry without losing edits', async () => {
     const failure = { ok: false, status: 404, error: 'Request failed (404)' };
-    pipelinePolicy.mockResolvedValueOnce(failure);
+    let resolveInitial!: (value: typeof failure) => void;
+    pipelinePolicy.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveInitial = resolve;
+        }),
+    );
     renderAt('/jobs/settings#pipeline-rules', <JobsSettingsPage />);
-    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
+    const card = within(await screen.findByRole('region', { name: 'Pipeline rules' }));
     expect(card.getByRole('status').textContent).toMatch(/Loading pipeline rules/);
     expect(card.queryByRole('spinbutton')).toBeNull();
+    await act(async () => resolveInitial(failure));
     expect(await card.findByText('Could not load your pipeline rules.')).toBeTruthy();
     expect(card.queryByText(/404/)).toBeNull();
     expect(card.queryByRole('checkbox')).toBeNull();
@@ -709,46 +719,22 @@ describe('Jobs settings', () => {
   it('keeps unverified AI keys hidden until a successful retry', async () => {
     integrationsApi.getProfileIntegrations.mockResolvedValueOnce({ ok: false, status: 503 });
     renderAt('/jobs/settings#ai-keys', <JobsSettingsPage />);
-    const card = within(screen.getByRole('region', { name: 'AI providers' }));
+    const card = within(await screen.findByRole('region', { name: 'AI providers' }));
     expect(await card.findByText('Could not load your AI providers.')).toBeTruthy();
     expect(card.queryByRole('group', { name: 'AI providers' })).toBeNull();
     fireEvent.click(card.getByRole('button', { name: 'Retry' }));
     expect(await card.findByRole('group', { name: 'AI providers' })).toBeTruthy();
   });
 
-  it('finds and saves Pipeline rules from General settings', async () => {
-    renderAt('/jobs/settings?from=setup', <JobsSettingsPage />);
-    const input = screen.getByRole('searchbox', { name: 'Find a settings section' });
-    fireEvent.change(input, { target: { value: 'quiet days' } });
-    const link = screen.getByRole('link', { name: 'Pipeline rules' });
-    expect(link.getAttribute('href')).toBe('/jobs/settings?from=setup#pipeline-rules');
-    fireEvent.click(link);
-    expect(document.activeElement?.id).toBe('pipeline-rules');
-    const card = within(screen.getByRole('region', { name: 'Pipeline rules' }));
-    const days = await card.findByRole<HTMLInputElement>('spinbutton', {
-      name: 'Days without meaningful activity',
-    });
-    await waitFor(() => expect(days.disabled).toBe(false));
-    fireEvent.change(days, { target: { value: '45' } });
-    fireEvent.click(card.getByRole('button', { name: 'Save rules' }));
-    await waitFor(() =>
-      expect(pipelinePolicy).toHaveBeenCalledWith('/api/jobs/pipeline/policy', {
-        method: 'PUT',
-        body: JSON.stringify({ autoClose: true, noResponseDays: 45 }),
-      }),
-    );
-  });
-
   it('keeps Pipeline rules out of impersonated Settings sessions', async () => {
     auth.impersonating = true;
-    renderAt('/jobs/settings#pipeline-rules', <JobsSettingsPage />);
-    await screen.findByTestId('settings-workspace-prefs');
-    expect(screen.queryByRole('link', { name: 'Pipeline rules' })).toBeNull();
+    renderAt('/jobs/settings/pipeline', <JobsSettingsPage />);
+    expect(await screen.findByText(/Pipeline rules and private Apply inbox controls/)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Pipeline rules' })).toBeNull();
     expect(pipelinePolicy).not.toHaveBeenCalled();
   });
 
-  it('updates the anchor offset when the sticky section rail changes height', () => {
+  it('updates the anchor offset when the sticky section rail changes height in SettingsLayout', () => {
     let height = 105;
     let resize = () => {};
     const disconnect = vi.fn();
@@ -790,12 +776,17 @@ describe('Jobs settings', () => {
     }
   });
 
-  it('updates weekly application target and unhides hidden companies in workspace preferences', async () => {
+  it('updates weekly application target and unhides hidden companies on Search & board', async () => {
     window.localStorage.setItem(
       'linearbits:jobs:ui-prefs:v1',
       JSON.stringify({ hiddenCompanies: ['globex', 'initech'], weeklyGoal: 7 }),
     );
-    renderAt('/jobs/settings', <JobsSettingsPage />);
+    renderAt('/jobs/settings#workspace-prefs', <JobsSettingsPage />);
+    await waitFor(() =>
+      expect(screen.getByTestId('loc').textContent).toBe('/jobs/settings/search#workspace-prefs'),
+    );
+    expect(screen.getByTestId('job-board-defaults')).toBeTruthy();
+
     const card = await screen.findByTestId('settings-workspace-prefs');
     const goalSelect = within(card).getByLabelText(
       'Weekly application target',
@@ -805,9 +796,9 @@ describe('Jobs settings', () => {
     expect(goalSelect.value).toBe('15');
     expect(goalApi.updateWeeklyGoal).toHaveBeenCalledWith(15);
 
-    const unhideBtn = within(card).getByRole('button', { name: 'Unhide all companies (2)' });
+    const unhideBtn = screen.getByRole('button', { name: 'Unhide all companies (2)' });
     fireEvent.click(unhideBtn);
-    expect(within(card).queryByRole('button', { name: /Unhide all companies/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unhide all companies/ })).toBeNull();
     window.localStorage.removeItem('linearbits:jobs:ui-prefs:v1');
   });
 });

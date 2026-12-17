@@ -8,15 +8,26 @@ import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
+import { SettingsSaveBar } from '@jobs/shell/settings/SettingsPrimitives';
+import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 
 type Policy = { autoClose: boolean; noResponseDays: number };
 
 const POLICY_PATH = '/api/jobs/pipeline/policy';
 
-export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }) {
+export function PipelineLifecycleForm({
+  popover = false,
+  useSaveBar = false,
+  onDirtyChange,
+}: {
+  popover?: boolean;
+  useSaveBar?: boolean;
+  onDirtyChange?: (dirty: boolean) => void;
+}) {
   const { push } = useToast();
   const inbox = useFeatureFlag('jobs_inbox');
   const ids = useId();
+  const [baseline, setBaseline] = useState<Policy | null>(null);
   const [policy, setPolicy] = useState<Policy | null>(null);
   const [days, setDays] = useState('');
   const [failed, setFailed] = useState(false);
@@ -32,6 +43,7 @@ export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }
         if (!result.ok || !result.data) {
           setFailed(true);
         } else {
+          setBaseline(result.data);
           setPolicy(result.data);
           setDays(String(result.data.noResponseDays));
         }
@@ -41,6 +53,16 @@ export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }
       });
     return () => controller.abort();
   }, [attempt]);
+
+  const dirty = Boolean(
+    policy &&
+      baseline &&
+      (policy.autoClose !== baseline.autoClose || days !== String(baseline.noResponseDays)),
+  );
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
 
   if (!policy) {
     return (
@@ -68,13 +90,21 @@ export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }
     if (!valid || saving) return;
     setSaving(true);
     setFailed(false);
+    const nextPolicy: Policy = { ...policy, noResponseDays: validDays };
     const result = await platformFetchResult<Policy>(POLICY_PATH, {
       method: 'PUT',
-      body: JSON.stringify({ ...policy, noResponseDays: validDays }),
+      body: JSON.stringify(nextPolicy),
     });
     setSaving(false);
-    if (!result.ok) setFailed(true);
-    else push('Pipeline rules saved.', 'good');
+    if (!result.ok) {
+      setFailed(true);
+    } else {
+      const saved = result.data ?? nextPolicy;
+      setBaseline(saved);
+      setPolicy(saved);
+      setDays(String(saved.noResponseDays));
+      push('Pipeline rules saved.', 'good');
+    }
   };
 
   return (
@@ -130,20 +160,42 @@ export function PipelineLifecycleForm({ popover = false }: { popover?: boolean }
       {failed && (
         <JobsInlineError message="Could not save your pipeline rules. Try saving again." />
       )}
-      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-edge pt-3">
-        {inbox && (
-          <p className="min-w-[min(100%,11rem)] flex-1 leading-relaxed text-ink3">
-            Forward a recruiter’s email to your{' '}
-            <Link className="text-ink2 underline underline-offset-2" to={JOBS_PATHS.inbox}>
-              Apply inbox
-            </Link>{' '}
-            to save the role for review.
-          </p>
-        )}
-        <Button type="submit" size="sm" loading={saving} disabled={!valid || saving}>
-          {saving ? 'Saving…' : 'Save rules'}
-        </Button>
-      </div>
+      {useSaveBar ? (
+        <SettingsSaveBar
+          dirty={dirty}
+          saving={saving}
+          disabled={!valid}
+          saveLabel="Save rules"
+          onDiscard={() => {
+            if (!baseline) return;
+            setPolicy(baseline);
+            setDays(String(baseline.noResponseDays));
+            setFailed(false);
+          }}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-edge pt-3">
+          {popover ? (
+            <Link
+              to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#pipeline-rules`}
+              className="min-w-[min(100%,9rem)] flex-1 text-ink2 underline underline-offset-2 hover:text-ink"
+            >
+              All pipeline settings
+            </Link>
+          ) : inbox ? (
+            <p className="min-w-[min(100%,11rem)] flex-1 leading-relaxed text-ink3">
+              Forward a recruiter’s email to your{' '}
+              <Link className="text-ink2 underline underline-offset-2" to={JOBS_PATHS.inbox}>
+                Apply inbox
+              </Link>{' '}
+              to save the role for review.
+            </p>
+          ) : null}
+          <Button type="submit" size="sm" loading={saving} disabled={!valid || saving}>
+            {saving ? 'Saving…' : 'Save rules'}
+          </Button>
+        </div>
+      )}
     </form>
   );
 }

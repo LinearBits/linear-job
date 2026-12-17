@@ -17,7 +17,7 @@ import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
 /** Home's cards in their default order; ids are what the prefs persist. */
-const HOME_CARDS = [
+export const HOME_CARDS = [
   { id: 'pipeline', title: 'Job tracker', icon: Kanban },
   { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
   { id: 'resume', title: 'Résumé readiness', icon: Sparkles },

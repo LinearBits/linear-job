@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BarChart3, Clock, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { errorText } from './aiApplyHelpers';
 import {
   getAIApplyAnalytics,
   type AIApplyAnalytics,
@@ -32,28 +33,49 @@ function formatSavedTime(minutes: number): string {
  * Compact Bloomberg-lite conversion funnel, velocity sparkline, and ATS pass-rate
  * breakdown rendered above Activity history.
  */
-export function AIApplyAnalyticsStrip() {
+interface AIApplyAnalyticsStripProps {
+  /** True when the caller knows runs or reviews exist even if the default window is empty. */
+  hasActivity?: boolean;
+  /** Bumped by the parent when run counts change so open analytics stay current. */
+  refreshKey?: string | number;
+}
+
+export function AIApplyAnalyticsStrip({
+  hasActivity = false,
+  refreshKey = 0,
+}: AIApplyAnalyticsStripProps = {}) {
   const [windowId, setWindowId] = useState<AIApplyAnalyticsWindow>('30d');
   const [data, setData] = useState<AIApplyAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [retryCount, setRetryCount] = useState(0);
+  const [hasLoadedRuns, setHasLoadedRuns] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
+    setError('');
     void getAIApplyAnalytics(windowId, controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted) setData(res);
+        if (controller.signal.aborted) return;
+        setData(res);
+        if (res.funnel.totalRuns > 0) setHasLoadedRuns(true);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setData(null);
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setData(null);
+        setError(errorText(err, 'Could not load AI Apply analytics.'));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [windowId]);
+  }, [windowId, retryCount, refreshKey]);
 
-  if (!loading && (!data || data.funnel.totalRuns === 0)) {
+  const isEmpty = !loading && !error && data !== null && data.funnel.totalRuns === 0;
+  // Hide the strip only on an untouched default 30d window with no known activity anywhere;
+  // keep it mounted after a window switch or error so the user can change ranges or retry.
+  if (isEmpty && windowId === '30d' && !hasLoadedRuns && !hasActivity) {
     return null;
   }
 
@@ -70,6 +92,9 @@ export function AIApplyAnalyticsStrip() {
           <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
             Conversion &amp; velocity
           </h2>
+          {loading && data ? (
+            <Loader2 className="size-3 animate-spin text-ink3" aria-label="Refreshing analytics" />
+          ) : null}
           {data && data.estimatedMinutesSaved > 0 ? (
             <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-ink3">
               <Clock className="size-3" aria-hidden />~{formatSavedTime(data.estimatedMinutesSaved)}{' '}
@@ -104,6 +129,24 @@ export function AIApplyAnalyticsStrip() {
         <div className="flex h-12 items-center justify-center text-ink3">
           <Loader2 className="size-4 animate-spin" aria-label="Loading analytics" />
         </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-bad/30 bg-badbg/40 px-3 py-2 text-[12px] text-bad"
+        >
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={() => setRetryCount((n) => n + 1)}
+            className="rounded border border-bad/30 bg-panel px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
+          >
+            Retry
+          </button>
+        </div>
+      ) : data && data.funnel.totalRuns === 0 ? (
+        <p className="rounded-md bg-[var(--jobs-muted-fill)] px-3 py-2 text-[12px] text-ink2">
+          No AI Apply runs in this window yet. Switch ranges above to inspect earlier activity.
+        </p>
       ) : data ? (
         <>
           <div className="ai-funnel-grid" role="list" aria-label="Application funnel">

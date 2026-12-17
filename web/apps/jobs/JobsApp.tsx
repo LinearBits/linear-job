@@ -227,7 +227,7 @@ export function JobsRoutes() {
           <Route index element={<MarketHubPage />} />
           <Route path="salaries" element={<MarketHubPage />} />
         </Route>
-        <Route path="settings" element={<JobsSettingsPage />} />
+        <Route path="settings/*" element={<JobsSettingsPage />} />
         <Route path="private-workspace" element={<PrivateWorkspace />} />
         <Route path="get-started" element={<GetStartedPage />} />
         <Route

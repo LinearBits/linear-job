@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from
 import { Building2, Loader2, Search, Sparkles, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
-import { suggestJobSearch, type JobSearchSuggestion } from '@jobs/shell/jobs/data/jobsApi';
+import { filterRadarCompanies, loadCompanyRadar } from '@jobs/lib/radar/radarIndex';
+import type { JobSearchSuggestion } from '@jobs/shell/jobs/data/jobsApi';
 
 const MIN_QUERY_LEN = 2;
 const DEBOUNCE_MS = 200;
@@ -69,20 +70,29 @@ export function JobSearchTypeahead({
       setSettledFor(null);
       return;
     }
-    const controller = new AbortController();
-    void suggestJobSearch(query, { limit: 8, signal: controller.signal })
-      .then((rows) => {
-        if (controller.signal.aborted) return;
+    let live = true;
+    void loadCompanyRadar()
+      .then((dataset) => {
+        if (!live) return;
+        const rows: JobSearchSuggestion[] = filterRadarCompanies(dataset.companies, { query })
+          .slice(0, 8)
+          .map((c) => ({
+            kind: 'company',
+            label: c.n,
+            companySlug: c.s,
+          }));
         setSuggestions(rows);
         setHighlight(-1);
         setSettledFor(query);
       })
       .catch(() => {
-        if (controller.signal.aborted) return;
+        if (!live) return;
         setSuggestions([]);
         setSettledFor(query);
       });
-    return () => controller.abort();
+    return () => {
+      live = false;
+    };
   }, [picked, query]);
 
   useEffect(() => {

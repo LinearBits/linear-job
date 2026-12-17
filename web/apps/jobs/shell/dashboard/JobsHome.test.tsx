@@ -579,16 +579,13 @@ describe('JobsHome', () => {
   });
 
   it('applies an exact company filter when a company suggestion is picked', async () => {
-    vi.mocked(suggestJobSearch).mockResolvedValue([
-      { kind: 'company', label: 'Acme Robotics', companySlug: 'acme-robotics' },
-    ]);
     renderHome();
     const box = screen.getByRole('combobox', { name: 'Role, stack, or company' });
     fireEvent.focus(box);
-    fireEvent.change(box, { target: { value: 'acme' } });
-    const option = await screen.findByRole('option', { name: /Acme Robotics/ });
+    fireEvent.change(box, { target: { value: 'anthropic' } });
+    const option = await screen.findByRole('option', { name: /Anthropic/ });
     fireEvent.pointerDown(option);
-    expect(screen.getByTestId('where').textContent).toBe('/jobs/search?company=acme-robotics');
+    expect(screen.getByTestId('where').textContent).toBe('/jobs/search?company=anthropic');
   });
 
   it('sums up the search in linked pills on the search card', async () => {

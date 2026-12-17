@@ -1,5 +1,7 @@
 import type { MutableRefObject, RefObject } from 'react';
-import { ArrowDown, Loader2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowDown, Link2, Loader2, Plug, Radar } from 'lucide-react';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { APPLY_BTN_SOFT } from '../applyUi';
 import type { AIApplyOverview, AIApplyRun, AIApplySettingsPatch } from './aiApplyApi';
@@ -9,7 +11,6 @@ import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
 import { AIApplyOverviewTiles } from './AIApplyOverviewTiles';
 import { AIApplyReadyCard } from './AIApplyReadyCard';
 import { AIApplyRunInspector } from './AIApplyRunInspector';
-import { MatchDeckPanel } from './AIApplySubpanels';
 import { ACTIVE_PAGE_SIZE, ENGINE_TOGGLE_ID, MAX_VISIBLE_ACTIVE } from './useAIApplyData';
 
 interface AIApplyApplyTabProps {
@@ -95,7 +96,7 @@ export function AIApplyApplyTab({
   onOpenSetup,
   onOpenAutomation,
   onOpenQueueBuilder,
-  onOpenEngineSwitch,
+  onOpenEngineSwitch: _onOpenEngineSwitch,
   onFocusNeedsUser,
   onSetRunStatusFilter,
   onSelectRun,
@@ -150,29 +151,35 @@ export function AIApplyApplyTab({
 
       <section
         ref={quickReviewRef}
-        aria-labelledby="ai-apply-quick-review"
-        className="jobs-card flex min-w-0 scroll-mt-3 flex-col gap-3 p-3 sm:p-4"
+        aria-labelledby="ai-apply-quick-capture"
+        className="jobs-card flex min-w-0 scroll-mt-3 flex-wrap items-center justify-between gap-3 p-3 sm:p-4"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <h2
-            id="ai-apply-quick-review"
+            id="ai-apply-quick-capture"
             className="text-[length:var(--fs-sm)] font-semibold tracking-[-0.01em] text-ink"
           >
-            Quick review
+            Capture live roles for AI Apply
           </h2>
-          <p className="hidden text-[12px] text-ink3 sm:block">
-            Apply with → · decline with ← · skip with S
+          <p className="text-[12px] text-ink3">
+            Paste any live ATS URL or browse 2,325 employers on Company Radar — saved roles appear
+            below ready to queue.
           </p>
         </div>
-        <MatchDeckPanel
-          engineOn={overview.settings.enabled}
-          onApplied={() => {
-            void onWakeRunner();
-            onReloadOverview();
-          }}
-          onOpenSetup={onOpenSetup}
-          onOpenEngineSwitch={onOpenEngineSwitch}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to={JOBS_PATHS.search} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+            <Link2 className="size-3.5" aria-hidden />
+            Paste URL / JD
+          </Link>
+          <Link to={JOBS_PATHS.companies} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+            <Radar className="size-3.5" aria-hidden />
+            Company Radar
+          </Link>
+          <Link to="/jobs/connect" className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+            <Plug className="size-3.5" aria-hidden />
+            Job Companion
+          </Link>
+        </div>
       </section>
 
       {/* Where "In progress" scrolls to; the list's own frame keeps its layout. */}

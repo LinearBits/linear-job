@@ -5,7 +5,6 @@ import {
   Clock,
   Eye,
   KeyRound,
-  Loader2,
   Mail,
   Play,
   Send,
@@ -54,7 +53,7 @@ interface AIApplyCommandHeaderProps {
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenAutomation: () => void;
-  onAutopick: () => void;
+  onOpenQueueBuilder: () => void;
 }
 
 /** Top command bar with live status dot, folded filter pills, tab switcher, and engine controls. */
@@ -82,7 +81,7 @@ export function AIApplyCommandHeader({
   onUpdateSettings,
   onToggleBrowserRunner,
   onOpenAutomation,
-  onAutopick,
+  onOpenQueueBuilder,
 }: AIApplyCommandHeaderProps) {
   const needsUserCount = overview.counts.needs_user ?? 0;
   const queuedCount = overview.counts.queued ?? 0;
@@ -241,16 +240,11 @@ export function AIApplyCommandHeader({
             type="button"
             className="jobs-btn-hue"
             disabled={busy !== null}
-            onClick={onAutopick}
-            title="Queue your best matches now"
+            onClick={onOpenQueueBuilder}
+            title="Pick saved or captured roles to queue in AI Apply"
           >
-            {busy === 'autopick' ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            ) : (
-              <Sparkles className="size-3.5" aria-hidden />
-            )}
-            {/* The page's one primary action keeps its words; phones fold it to the icon. */}
-            <span className="max-sm:sr-only">Queue best matches</span>
+            <Sparkles className="size-3.5" aria-hidden />
+            <span className="max-sm:sr-only">Queue saved jobs</span>
           </button>
         </>
       }

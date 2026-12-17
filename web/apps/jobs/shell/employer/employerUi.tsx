@@ -475,6 +475,17 @@ const SERVER_MESSAGES: Record<string, string> = {
   'invalid json': 'Something went wrong sending that. Reload the page and try again.',
 };
 
+export function employerErrorMessage(message: string, fallback: string): string {
+  const trimmed = message.trim();
+  if (!trimmed) return fallback;
+  const lower = trimmed.toLowerCase();
+  if (lower === 'failed to fetch' || lower.includes('networkerror') || lower.includes('load failed')) {
+    return 'Check your internet connection and try again.';
+  }
+  if (/^request failed(\s*\(\d+\))?$/i.test(trimmed)) return fallback;
+  return SERVER_MESSAGES[lower] ?? trimmed;
+}
+
 export function compactError(error: unknown): string {
   if (!(error instanceof Error)) return 'Something went wrong. Please try again.';
   const message = error.message.trim();

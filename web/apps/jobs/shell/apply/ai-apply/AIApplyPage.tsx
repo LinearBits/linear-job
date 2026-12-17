@@ -184,7 +184,6 @@ function AIApplyWorkspace() {
     wakeExtensionRunner,
     handleRunAction,
     handleEmailReview,
-    handleAutopick,
     handleFocusRunTab,
     handleToggleBrowserRunner,
     handleAllowConsents,
@@ -410,7 +409,7 @@ function AIApplyWorkspace() {
         onUpdateSettings={updateSettings}
         onToggleBrowserRunner={handleToggleBrowserRunner}
         onOpenAutomation={handleOpenAutomation}
-        onAutopick={handleAutopick}
+        onOpenQueueBuilder={handleOpenQueueBuilder}
       />
 
       {flash ? (

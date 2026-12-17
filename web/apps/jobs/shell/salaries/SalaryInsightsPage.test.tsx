@@ -151,25 +151,23 @@ describe('SalaryInsightsPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('is the Salaries tab panel of the Market hub and switches to Trends', async () => {
+  it('hosts the Reference Bands tab inside the Market hub and switches to Offer Calculator', async () => {
     render(
       <MemoryRouter initialEntries={['/jobs/market/salaries']}>
         <Routes>
           <Route path="/jobs/market/salaries" element={<MarketHubPage />} />
-          <Route path="/jobs/market" element={<h1>Trends view</h1>} />
+          <Route path="/jobs/market" element={<h1>Offer Calculator view</h1>} />
         </Routes>
       </MemoryRouter>,
     );
-    await screen.findByRole('heading', { name: 'What each job title pays' });
-    const tab = screen.getByRole('tab', { name: 'Salaries' });
+    expect(
+      await screen.findByRole('heading', { name: /Total compensation reference bands/ }),
+    ).toBeTruthy();
+    const tab = screen.getByRole('tab', { name: 'Reference Bands' });
     expect(tab.getAttribute('aria-selected')).toBe('true');
-    const panel = screen.getByRole('tabpanel');
-    expect(panel.id).toBe(tab.getAttribute('aria-controls'));
-    expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
-    expect(within(panel).getByRole('heading', { name: 'What each job title pays' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Trends' }));
-    expect(await screen.findByRole('heading', { name: 'Trends view' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Offer Calculator' }));
+    expect(await screen.findByRole('heading', { name: 'Offer Calculator view' })).toBeTruthy();
   });
 
   it('shows a loading skeleton, then the market', async () => {

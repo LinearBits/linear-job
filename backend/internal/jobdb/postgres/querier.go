@@ -17,17 +17,11 @@ type Querier interface {
 	// Owner-guarded: both the application and the contact must belong to the profile.
 	AttachContactToApplication(ctx context.Context, arg AttachContactToApplicationParams) (bool, error)
 	BeginResumeProcessing(ctx context.Context, arg BeginResumeProcessingParams) (int64, error)
-	ClaimCompanyEnrichmentBatch(ctx context.Context, arg ClaimCompanyEnrichmentBatchParams) ([]CompanyEnrichmentQueue, error)
 	ClaimJobtraceEmailForward(ctx context.Context, arg ClaimJobtraceEmailForwardParams) (ClaimJobtraceEmailForwardRow, error)
 	ClaimJobtraceInterviewReminder(ctx context.Context, arg ClaimJobtraceInterviewReminderParams) (string, error)
-	ClaimPrioritySavedSearchCheck(ctx context.Context, arg ClaimPrioritySavedSearchCheckParams) (int64, error)
-	ClearJobtraceJobPostingComp(ctx context.Context, id pgtype.UUID) error
 	CompleteApplicationReminder(ctx context.Context, arg CompleteApplicationReminderParams) (int64, error)
-	CompleteCompanyEnrichment(ctx context.Context, arg CompleteCompanyEnrichmentParams) error
 	CompleteJobtraceInterviewReminder(ctx context.Context, arg CompleteJobtraceInterviewReminderParams) (int64, error)
 	CompleteResumeProcessing(ctx context.Context, arg CompleteResumeProcessingParams) (int64, error)
-	// Active jobs across every board linked to this canonical employer.
-	CountActiveJobsForCanonical(ctx context.Context, companyID pgtype.UUID) (int32, error)
 	CountContacts(ctx context.Context, arg CountContactsParams) (int32, error)
 	CountJobtraceApplications(ctx context.Context, arg CountJobtraceApplicationsParams) (int64, error)
 	CountJobtraceApplicationsSearch(ctx context.Context, arg CountJobtraceApplicationsSearchParams) (int64, error)
@@ -41,37 +35,10 @@ type Querier interface {
 	// provider accepted the message. Applications created before the outbox migration
 	// have no operation row, so their historical applied_at remains the fallback.
 	CountJobtraceEmailAppliesInWindow(ctx context.Context, arg CountJobtraceEmailAppliesInWindowParams) (int32, error)
-	// Filters must stay identical to ListJobtraceJobs or the page total disagrees
-	// with the rows. $10/$11 are the resume + score floor, $12 the skills filter,
-	// $13/$14/$15 nearby lat/lng/radius_km.
-	// $16 is the canonical global country scope ('' = all).
-	// $17-$28 are structured product filters; $29/$30 are exclusions.
-	// $31 is the role-category filter ('{}' = all).
-	// $32 is the viewer profile whose jobtrace_mutes hide jobs ('' = none).
-	// $33 is viewer_profile_id for personal extension-clipped rows ('' = public only).
-	// $34 is include_remote; $35 location_country; $36 location_country_exact.
-	// $37 is q's canonical skill token ('' = none). Named args match ListJobtraceJobs.
-	CountJobtraceJobs(ctx context.Context, arg CountJobtraceJobsParams) (int64, error)
-	// "Scored N of M": active canonical jobs the résumé's owner can see, and how
-	// many of them have a stored score for it.
-	CountJobtraceMatchCoverage(ctx context.Context, arg CountJobtraceMatchCoverageParams) (CountJobtraceMatchCoverageRow, error)
-	// The "Job Matches Found: N" tile. Counts every scored job at or above the
-	// floor across the whole board, not just the loaded page — which is the point
-	// of persisting the score. Hidden and gone jobs are excluded so the tile
-	// counts jobs the user could actually still apply to.
-	CountJobtraceMatchScoresAtOrAbove(ctx context.Context, arg CountJobtraceMatchScoresAtOrAboveParams) (int64, error)
-	// Any stored score for the résumé against an active visible job. Used by
-	// GET /api/jobs/matches to decide scoring=pending vs ready.
-	CountJobtraceMatchScoresForResume(ctx context.Context, dollar_1 pgtype.UUID) (int64, error)
 	CountJobtraceUnreadNotifications(ctx context.Context, dollar_1 pgtype.UUID) (CountJobtraceUnreadNotificationsRow, error)
 	CountJobtraceWorkSearchActivities(ctx context.Context, profileID pgtype.UUID) (int32, error)
 	// Live résumés only: a deleted one waiting out its restore window takes no slot.
 	CountResumesForOwner(ctx context.Context, ownerProfileID pgtype.UUID) (int32, error)
-	// Rolling daily-cap accounting per search.
-	CountSavedSearchHitsSince(ctx context.Context, arg CountSavedSearchHitsSinceParams) (int64, error)
-	CountSavedSearchesForProfile(ctx context.Context, profileID pgtype.UUID) (int64, error)
-	// Company Suggestions
-	CreateCompanySuggestion(ctx context.Context, arg CreateCompanySuggestionParams) (CreateCompanySuggestionRow, error)
 	// Contacts CRM lite: contacts attached to applications, plus a touch log with
 	// due follow-ups. Projections cast to concrete types so sqlc never emits
 	// interface{} for coalesced/nullable columns.
@@ -85,26 +52,12 @@ type Querier interface {
 	CreateResume(ctx context.Context, arg CreateResumeParams) (CreateResumeRow, error)
 	CreateResumeSnapshot(ctx context.Context, arg CreateResumeSnapshotParams) (CreateResumeSnapshotRow, error)
 	CreateResumeVariant(ctx context.Context, arg CreateResumeVariantParams) (CreateResumeVariantRow, error)
-	// Saved search subscriptions and their per-(search, job) alert ledger.
-	// The projection is kept identical across Create/Get/Update so the repository
-	// can reuse one row->domain converter; List adds an aggregate hit count.
-	// quiet_start/quiet_end are plain nullable hour-of-day ints (null = never mutes).
-	CreateSavedSearch(ctx context.Context, arg CreateSavedSearchParams) (CreateSavedSearchRow, error)
-	DeleteCompanyWatch(ctx context.Context, arg DeleteCompanyWatchParams) (int64, error)
 	DeleteContact(ctx context.Context, arg DeleteContactParams) (int64, error)
-	DeleteDedupeExclusion(ctx context.Context, arg DeleteDedupeExclusionParams) error
 	DeleteInterviewPrepNote(ctx context.Context, arg DeleteInterviewPrepNoteParams) (int64, error)
-	DeleteJobBookmark(ctx context.Context, arg DeleteJobBookmarkParams) (int64, error)
-	DeleteJobMute(ctx context.Context, arg DeleteJobMuteParams) (int64, error)
 	DeleteJobOffer(ctx context.Context, arg DeleteJobOfferParams) (int64, error)
 	DeleteJobtraceAnswer(ctx context.Context, arg DeleteJobtraceAnswerParams) (int64, error)
 	DeleteJobtraceApplication(ctx context.Context, arg DeleteJobtraceApplicationParams) (int64, error)
-	DeleteJobtraceCompany(ctx context.Context, dollar_1 pgtype.UUID) (int64, error)
 	DeleteJobtraceCoverLetter(ctx context.Context, arg DeleteJobtraceCoverLetterParams) (int64, error)
-	// Invalidation. A score describes the resume text it was computed from, so
-	// every path that changes a resume's mapping must call this; the rows are
-	// recomputed on next scoring. Resume deletion is already handled by the FK.
-	DeleteJobtraceMatchScoresByResume(ctx context.Context, dollar_1 pgtype.UUID) (int64, error)
 	// Undo: dropping the row returns the job to the Quick Review feed. Owner-scoped,
 	// and :execrows so the caller can tell "undone" from "was never decided".
 	DeleteJobtraceReviewDecision(ctx context.Context, arg DeleteJobtraceReviewDecisionParams) (int64, error)
@@ -112,74 +65,19 @@ type Querier interface {
 	DeleteResumeChunks(ctx context.Context, resumeID pgtype.UUID) error
 	DeleteResumeSnapshot(ctx context.Context, arg DeleteResumeSnapshotParams) (int64, error)
 	DeleteResumeVariant(ctx context.Context, arg DeleteResumeVariantParams) (int64, error)
-	DeleteSavedSearch(ctx context.Context, arg DeleteSavedSearchParams) (int64, error)
 	DetachContactFromApplication(ctx context.Context, arg DetachContactFromApplicationParams) (int64, error)
-	DetachJobFromCanonical(ctx context.Context, childID pgtype.UUID) error
-	// An existing row only takes the better priority. A done or skipped source runs
-	// again only when that priority rises; a failed one keeps its retry backoff
-	// (status failed, next_attempt_at) so repeat enqueues cannot hammer it.
-	EnqueueCompanyEnrichment(ctx context.Context, arg EnqueueCompanyEnrichmentParams) error
 	EnsureJobtraceApplicantProfileRow(ctx context.Context, profileID pgtype.UUID) error
 	// Seeds a first balance once, with its initial_grant ledger row, so the
 	// ledger adds up to the balance from the start.
 	EnsureJobtraceCreditBalance(ctx context.Context, arg EnsureJobtraceCreditBalanceParams) error
-	FacetCountJobtraceApplicationChannels(ctx context.Context, arg FacetCountJobtraceApplicationChannelsParams) ([]FacetCountJobtraceApplicationChannelsRow, error)
-	FacetCountJobtraceBenefits(ctx context.Context, arg FacetCountJobtraceBenefitsParams) ([]FacetCountJobtraceBenefitsRow, error)
-	FacetCountJobtraceCompanySizes(ctx context.Context, arg FacetCountJobtraceCompanySizesParams) ([]FacetCountJobtraceCompanySizesRow, error)
-	FacetCountJobtraceContractTypes(ctx context.Context, arg FacetCountJobtraceContractTypesParams) ([]FacetCountJobtraceContractTypesRow, error)
-	FacetCountJobtraceCountries(ctx context.Context, dollar_1 string) ([]FacetCountJobtraceCountriesRow, error)
-	FacetCountJobtraceDepartments(ctx context.Context, arg FacetCountJobtraceDepartmentsParams) ([]FacetCountJobtraceDepartmentsRow, error)
-	FacetCountJobtraceEmploymentTypes(ctx context.Context, arg FacetCountJobtraceEmploymentTypesParams) ([]FacetCountJobtraceEmploymentTypesRow, error)
-	FacetCountJobtraceIndustries(ctx context.Context, arg FacetCountJobtraceIndustriesParams) ([]FacetCountJobtraceIndustriesRow, error)
-	// Disclosed vs undisclosed pay under every filter but pay_disclosed.
-	FacetCountJobtracePayTransparency(ctx context.Context, arg FacetCountJobtracePayTransparencyParams) ([]FacetCountJobtracePayTransparencyRow, error)
-	// Role chips: callers clear $31 so every category stays switchable; the
-	// unclassified and non-tech buckets are never counted.
-	FacetCountJobtraceRoleCategories(ctx context.Context, arg FacetCountJobtraceRoleCategoriesParams) ([]FacetCountJobtraceRoleCategoriesRow, error)
-	FacetCountJobtraceSalaryCurrencies(ctx context.Context, arg FacetCountJobtraceSalaryCurrenciesParams) ([]FacetCountJobtraceSalaryCurrenciesRow, error)
-	FacetCountJobtraceSeniorities(ctx context.Context, arg FacetCountJobtraceSenioritiesParams) ([]FacetCountJobtraceSenioritiesRow, error)
-	// Facet value counts for the jobs hub filter sidebar.
-	// Params match CountJobtraceJobs. Callers clear the dimension being counted
-	// (disjunctive faceting) so selected options remain switchable.
-	// Filters must stay identical to CountJobtraceJobs / ListJobtraceJobs.
-	FacetCountJobtraceSources(ctx context.Context, arg FacetCountJobtraceSourcesParams) ([]FacetCountJobtraceSourcesRow, error)
-	FacetCountJobtraceWorkModes(ctx context.Context, arg FacetCountJobtraceWorkModesParams) ([]FacetCountJobtraceWorkModesRow, error)
-	FailCompanyEnrichment(ctx context.Context, arg FailCompanyEnrichmentParams) error
-	// Canonical deduplication, source provenance, and 20-feature Jobs queries.
-	FindCanonicalDuplicateCandidate(ctx context.Context, arg FindCanonicalDuplicateCandidateParams) (FindCanonicalDuplicateCandidateRow, error)
 	// Dedupe key: same lower(email) or same LinkedIn URL for this profile.
 	FindContactByEmailOrLinkedIn(ctx context.Context, arg FindContactByEmailOrLinkedInParams) (FindContactByEmailOrLinkedInRow, error)
-	FindJobtraceCompanyByProviderToken(ctx context.Context, arg FindJobtraceCompanyByProviderTokenParams) (FindJobtraceCompanyByProviderTokenRow, error)
-	FindReplacementCanonicalSibling(ctx context.Context, goneID pgtype.UUID) (string, error)
-	GetCompanyByDomain(ctx context.Context, domain string) (Company, error)
-	// Canonical employer registry (linear_job.companies) + enrichment queue.
-	// jobtrace_companies is one row per ATS board; companies is one row per employer.
-	GetCompanyByID(ctx context.Context, dollar_1 pgtype.UUID) (Company, error)
-	GetCompanyByNormalizedName(ctx context.Context, normalizedName string) (Company, error)
-	GetCompanyIDByIdentifier(ctx context.Context, arg GetCompanyIDByIdentifierParams) (pgtype.UUID, error)
-	// Public profile for popover: board id → canonical employer (+ active jobs on this board).
-	GetCompanyProfileByBoardID(ctx context.Context, boardID pgtype.UUID) (GetCompanyProfileByBoardIDRow, error)
-	// Same profile shape, keyed by board slug or canonical slug (first board match).
-	GetCompanyProfileBySlug(ctx context.Context, slug string) (GetCompanyProfileBySlugRow, error)
-	GetCompanySuggestionByID(ctx context.Context, id pgtype.UUID) (GetCompanySuggestionByIDRow, error)
 	GetContact(ctx context.Context, arg GetContactParams) (GetContactRow, error)
 	GetJobtraceAnswerLibraryStats(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceAnswerLibraryStatsRow, error)
 	GetJobtraceApplicantProfile(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceApplicantProfileRow, error)
 	GetJobtraceApplication(ctx context.Context, arg GetJobtraceApplicationParams) (GetJobtraceApplicationRow, error)
 	GetJobtraceApplicationIDByJob(ctx context.Context, arg GetJobtraceApplicationIDByJobParams) (string, error)
 	GetJobtraceApplyPreferences(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceApplyPreferencesRow, error)
-	// Board row + one recent apply URL for domain resolution.
-	GetJobtraceBoardForResolve(ctx context.Context, boardID pgtype.UUID) (GetJobtraceBoardForResolveRow, error)
-	GetJobtraceCompanyByID(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceCompanyByIDRow, error)
-	GetJobtraceCompanyBySlug(ctx context.Context, slug string) (GetJobtraceCompanyBySlugRow, error)
-	GetJobtraceCompanyConditionalCache(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceCompanyConditionalCacheRow, error)
-	// Single-company variant of ListJobtraceCompaniesNeedingLogo (no "needs a logo"
-	// predicate), backing the admin on-demand enrich-logo action. The guarded
-	// SetJobtraceCompanyLogo still refuses to overwrite a real logo, so fetching a
-	// company that already has one is a harmless no-op.
-	GetJobtraceCompanyForLogo(ctx context.Context, id pgtype.UUID) (GetJobtraceCompanyForLogoRow, error)
-	// Reads a company's cached logo image for the public serve endpoint.
-	GetJobtraceCompanyLogoBytes(ctx context.Context, companyID pgtype.UUID) (GetJobtraceCompanyLogoBytesRow, error)
 	GetJobtraceCoverLetter(ctx context.Context, arg GetJobtraceCoverLetterParams) (GetJobtraceCoverLetterRow, error)
 	GetJobtraceCreditBalance(ctx context.Context, dollar_1 pgtype.UUID) (int32, error)
 	GetJobtraceEmailForwardPayload(ctx context.Context, arg GetJobtraceEmailForwardPayloadParams) (GetJobtraceEmailForwardPayloadRow, error)
@@ -206,64 +104,24 @@ type Querier interface {
 	// export needs to name the download. Without this, an export of a variant silently
 	// ships the untailored parent. Owner-scoped.
 	GetResumeVariantForExport(ctx context.Context, arg GetResumeVariantForExportParams) (GetResumeVariantForExportRow, error)
-	GetSavedSearch(ctx context.Context, arg GetSavedSearchParams) (GetSavedSearchRow, error)
-	GetSavedSearchByFeedToken(ctx context.Context, feedToken string) (GetSavedSearchByFeedTokenRow, error)
 	ImportJobtraceWorkSearchActivities(ctx context.Context, arg ImportJobtraceWorkSearchActivitiesParams) ([]string, error)
-	// Application Events & Follow-Up Reminders
 	InsertApplicationEvent(ctx context.Context, arg InsertApplicationEventParams) (InsertApplicationEventRow, error)
-	InsertCompany(ctx context.Context, arg InsertCompanyParams) (Company, error)
-	InsertCompanyEvent(ctx context.Context, arg InsertCompanyEventParams) error
-	InsertCompanyRevision(ctx context.Context, arg InsertCompanyRevisionParams) error
-	InsertCuratedJobtraceCompany(ctx context.Context, arg InsertCuratedJobtraceCompanyParams) (string, error)
 	InsertJobtraceAnswer(ctx context.Context, arg InsertJobtraceAnswerParams) (InsertJobtraceAnswerRow, error)
 	InsertJobtraceApplication(ctx context.Context, arg InsertJobtraceApplicationParams) (string, error)
 	InsertJobtraceCoverLetter(ctx context.Context, arg InsertJobtraceCoverLetterParams) (InsertJobtraceCoverLetterRow, error)
 	InsertJobtraceCreditLedger(ctx context.Context, arg InsertJobtraceCreditLedgerParams) error
 	InsertJobtraceEmailMessage(ctx context.Context, arg InsertJobtraceEmailMessageParams) (InsertJobtraceEmailMessageRow, error)
 	InsertJobtraceEmailThread(ctx context.Context, arg InsertJobtraceEmailThreadParams) (InsertJobtraceEmailThreadRow, error)
-	InsertJobtraceEvents(ctx context.Context, arg InsertJobtraceEventsParams) error
 	InsertJobtraceNotification(ctx context.Context, arg InsertJobtraceNotificationParams) (InsertJobtraceNotificationRow, error)
-	InsertJobtraceObservations(ctx context.Context, arg InsertJobtraceObservationsParams) error
 	// Returns no row when the member already has this client_id: the one-time
 	// upload of a device's log keeps whatever the account already holds.
 	InsertJobtraceWorkSearchActivity(ctx context.Context, arg InsertJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error)
-	InsertPrioritySavedSearchHit(ctx context.Context, arg InsertPrioritySavedSearchHitParams) (int64, error)
-	// Dedupe first: only a newly inserted row (return value 1) is notifiable.
-	InsertSavedSearchHit(ctx context.Context, arg InsertSavedSearchHitParams) (int64, error)
-	// Ingest Health Telemetry
-	InsertSourceHealthLog(ctx context.Context, arg InsertSourceHealthLogParams) error
-	JobClustersConflict(ctx context.Context, arg JobClustersConflictParams) (bool, error)
 	// Per-status totals over the whole pipeline. The tiles/tabs/badges used to be
 	// counted client-side over the first page, so anything past the page limit was
 	// invisible to them; this counts every row.
 	JobtraceApplicationStats(ctx context.Context, profileID pgtype.UUID) (JobtraceApplicationStatsRow, error)
-	// Board totals for the public hero: the same open, shared, de-duplicated roles
-	// the board lists and counts (a role carried by three feeds is one role, and a
-	// member's private extension clip is nobody else's). "New today" means posted
-	// in the last 24 hours, what Posted: Last 24h lists; a month-old posting first
-	// crawled today is not new to a seeker.
-	JobtraceStats(ctx context.Context) (JobtraceStatsRow, error)
 	LatestResumeIDForOwner(ctx context.Context, ownerProfileID pgtype.UUID) (string, error)
-	// Résumés scored on ingest: those an active saved search uses, the newest
-	// résumé of each profile with autopilot on, and those used on the board in
-	// the last 14 days. Deleted résumés never qualify.
-	ListActiveFitResumes(ctx context.Context, rowLimit int32) ([]ListActiveFitResumesRow, error)
-	// Résumé scoring candidates: active canonical jobs, newest first seen first, so
-	// a capped pass reaches new jobs before old ones and never spends the cap on
-	// duplicates. Hidden/gone rows are never candidates; a member's private
-	// extension clip is one only for its owner (the résumé's). With unscored_for
-	// set, jobs that résumé already has a score for are skipped, so repeated
-	// passes walk the whole catalog instead of rescoring the same newest rows.
-	ListActiveJobtraceJobsForMatch(ctx context.Context, arg ListActiveJobtraceJobsForMatchParams) ([]ListActiveJobtraceJobsForMatchRow, error)
-	// Fast-lane input: companies explicitly targeted by an active saved search.
-	ListActiveSavedSearchCompanies(ctx context.Context) ([]string, error)
-	// Résumés referenced by active saved searches — the set to score on ingest so
-	// the dispatcher rarely scores inline.
-	ListActiveSavedSearchResumes(ctx context.Context) ([]string, error)
 	ListApplicationEvents(ctx context.Context, arg ListApplicationEventsParams) ([]ListApplicationEventsRow, error)
-	ListCompanySuggestionsAdmin(ctx context.Context, arg ListCompanySuggestionsAdminParams) ([]ListCompanySuggestionsAdminRow, error)
-	ListCompanySuggestionsForProfile(ctx context.Context, profileID pgtype.UUID) ([]ListCompanySuggestionsForProfileRow, error)
-	ListCompanyWatches(ctx context.Context, profileID pgtype.UUID) ([]ListCompanyWatchesRow, error)
 	ListContactTouches(ctx context.Context, arg ListContactTouchesParams) ([]ListContactTouchesRow, error)
 	// Optional filter by company and/or application.
 	ListContacts(ctx context.Context, arg ListContactsParams) ([]ListContactsRow, error)
@@ -277,34 +135,8 @@ type Querier interface {
 	ListDueApplicationReminders(ctx context.Context, profileID pgtype.UUID) ([]ListDueApplicationRemindersRow, error)
 	// Due and overdue follow-ups, joined to the contact for the inbox/pipeline badge.
 	ListDueFollowUps(ctx context.Context, arg ListDueFollowUpsParams) ([]ListDueFollowUpsRow, error)
-	// Every active, alerting search; the dispatcher decides cadence due-ness in Go
-	// against last_alert_at so one 5-minute tick serves instant/hourly/daily.
-	// Keyset-paginated by id, capped per tick so the query stays bounded as the
-	// active-search set grows: the caller resumes from the last id it saw, cycling
-	// back to the start once a pass returns fewer than the cap. Ordering by id
-	// rather than a due-ness-linked column (last_alert_at, updated_at) is
-	// deliberate — those only advance for rows the dispatcher actually finds due,
-	// so not-yet-due rows would otherwise pile up at the front and crowd out due
-	// ones every tick; a plain id sweep gives every search an equal, bounded-
-	// latency turn regardless of cadence.
-	ListDueSavedSearches(ctx context.Context, arg ListDueSavedSearchesParams) ([]ListDueSavedSearchesRow, error)
-	ListDuplicateJobClusters(ctx context.Context, rowLimit int32) ([]ListDuplicateJobClustersRow, error)
-	// The DB-configurable aggregator poll order: enabled aggregator sources only,
-	// highest priority (lowest number) first.
-	ListEnabledAggregatorSources(ctx context.Context) ([]ListEnabledAggregatorSourcesRow, error)
-	// Fast-lane poll set: poll-enabled ATS boards targeted by an active saved
-	// search, watched by a user, or never polled yet. Auto-created aggregator
-	// companies are excluded because they have no per-company board endpoint.
-	// Least recently tried first so a capped batch rotates through every board;
-	// failures move only last_attempted_at, so ordering on last_polled_at alone
-	// let failing boards hog the batch.
-	ListFastLaneCompanies(ctx context.Context) ([]ListFastLaneCompaniesRow, error)
-	ListFxRates(ctx context.Context) ([]ListFxRatesRow, error)
 	ListInterviewPrepNotes(ctx context.Context, arg ListInterviewPrepNotesParams) ([]ListInterviewPrepNotesRow, error)
-	ListJobBookmarks(ctx context.Context, arg ListJobBookmarksParams) ([]ListJobBookmarksRow, error)
-	ListJobMutes(ctx context.Context, profileID pgtype.UUID) ([]ListJobMutesRow, error)
 	ListJobOffers(ctx context.Context, profileID pgtype.UUID) ([]ListJobOffersRow, error)
-	ListJobSourceSightings(ctx context.Context, canonicalJobID pgtype.UUID) ([]ListJobSourceSightingsRow, error)
 	ListJobtraceAnswers(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceAnswersRow, error)
 	ListJobtraceApplications(ctx context.Context, arg ListJobtraceApplicationsParams) ([]ListJobtraceApplicationsRow, error)
 	// Profiles with recommendation-queue refresh enabled. The worker only saves
@@ -316,31 +148,6 @@ type Querier interface {
 	// There's no processing-touched timestamp on this row to self-cursor by (unlike
 	// the poll loop's last_polled_at), so the sweep uses the primary key instead.
 	ListJobtraceAutopilotProfiles(ctx context.Context, arg ListJobtraceAutopilotProfilesParams) ([]ListJobtraceAutopilotProfilesRow, error)
-	ListJobtraceBoardsByCanonicalID(ctx context.Context, companyID pgtype.UUID) ([]ListJobtraceBoardsByCanonicalIDRow, error)
-	// Boards with active jobs that still lack a canonical employer link.
-	ListJobtraceBoardsNeedingResolve(ctx context.Context, batchLimit int32) ([]ListJobtraceBoardsNeedingResolveRow, error)
-	ListJobtraceCompanies(ctx context.Context) ([]ListJobtraceCompaniesRow, error)
-	// Excludes auto_created companies: aggregator-sourced companies must never
-	// enter this per-company polling loop, since FetchBoard has no dispatch case
-	// for them (there is no per-company endpoint to poll for an aggregator
-	// source — see the RunAggregatorPoll path instead).
-	// Capped and ordered stalest first so one pass stays bounded as poll-enabled
-	// companies grow (a full scan plus top-N sort: milliseconds at a few thousand
-	// boards; the greatest() order cannot use jobtrace_companies_poll_idx). This is self-cursoring: processing a company touches
-	// last_polled_at (TouchJobtraceCompanyPolled), so it sinks to the back and the
-	// next tick's batch naturally covers the next-stalest companies — no separate
-	// resume cursor needed. A board whose fetch keeps failing never reaches that
-	// touch, so the order also counts the last attempt (recordPollHealth stamps
-	// last_attempted_at either way): a dead board sinks behind the batch instead of
-	// holding a front slot forever. Boards on an ATS provider an operator switched
-	// off (jobtrace_source_config kind 'ats') are left out, so they cannot fill
-	// the batch with rows the loop would only skip.
-	ListJobtraceCompaniesForPoll(ctx context.Context, limit int32) ([]ListJobtraceCompaniesForPollRow, error)
-	// The logo-enrichment loop's work queue: companies whose logo is still empty or
-	// only a low-confidence guess/fallback, and whose retry backoff (if any) has
-	// elapsed. sample_apply_url is one recent posting's apply URL, used to derive a
-	// real company domain when the row carries none.
-	ListJobtraceCompaniesNeedingLogo(ctx context.Context, limit int32) ([]ListJobtraceCompaniesNeedingLogoRow, error)
 	ListJobtraceCoverLetters(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceCoverLettersRow, error)
 	ListJobtraceCreditLedger(ctx context.Context, dollar_1 pgtype.UUID) ([]JobtraceCreditLedger, error)
 	// The decline list, so a decline can be reviewed and undone instead of being
@@ -349,40 +156,7 @@ type Querier interface {
 	ListJobtraceEmailMessages(ctx context.Context, arg ListJobtraceEmailMessagesParams) ([]ListJobtraceEmailMessagesRow, error)
 	ListJobtraceEvents(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceEventsRow, error)
 	ListJobtraceInterviewEvents(ctx context.Context, arg ListJobtraceInterviewEventsParams) ([]ListJobtraceInterviewEventsRow, error)
-	// $3 remote filter: '' = all, 'true' = remote only, 'false' = on-site only.
-	// $8 is a bounded age window in days (0 = all). $9 is a ghost-risk band.
-	// $13 is the resume whose persisted scores decorate and (with $14) filter the
-	// board; '' = no resume, which leaves match_score null on every row. $14 is a
-	// score floor (0 = no floor) and $15 a skills filter ('{}' = all), both of
-	// which the old client-side versions could only apply to the loaded page.
-	// $16/$17/$18 are nearby origin lat/lng and radius_km (radius <= 0 disables
-	// geo filter). When radius is set, geocoded roles must fall inside the circle
-	// and ungeocoded roles may still match free-text location ($6). Remote roles
-	// outside the circle stay only when the searcher asked for remote ($3/$20).
-	// $19 is the canonical global country scope ('' = all).
-	// $20-$31 are structured product filters; $32/$33 are exclusions.
-	// $34 is the role-category filter ('{}' = all).
-	// $35 is the viewer profile whose jobtrace_mutes hide jobs ('' = none).
-	// $36 is viewer_profile_id for personal extension-clipped rows ('' = public only).
-	// $37 is include_remote for location/radius queries; $38 location_country; $39 location_country_exact.
-	// seen_after/seen_after_id are internal saved-search scan cursors; callers skip aggregates.
-	// $40 is q's canonical skill token ('' = none): a skill alias ("golang" → "go") and the
-	// symbol check that keeps "C#" from turning into a one-letter text search.
-	// q_synonyms is a websearch query of q's title synonyms ('' = none). $26 sponsorship
-	// 'not_false' keeps unknown and sponsoring roles plus roles in sponsorship_ok_countries.
-	// exclude_clearance, pay_disclosed and applyable_only are on/off filters. after_key is
-	// the keyset cursor: the previous page's last sort_key ('{}' = first page).
-	// dismissed holds the viewer's structured dismiss reasons ($35) for the ranked
-	// sorts; each one is a soft penalty on similar postings (board_dismiss_reasons.go).
-	// k is the row's sort key: one ascending tuple for every sort, so keyset
-	// paging ($after_key) and order by read the same values.
-	ListJobtraceJobs(ctx context.Context, arg ListJobtraceJobsParams) ([]ListJobtraceJobsRow, error)
 	ListJobtraceJobsByIDs(ctx context.Context, arg ListJobtraceJobsByIDsParams) ([]ListJobtraceJobsByIDsRow, error)
-	ListJobtraceJobsForPoll(ctx context.Context, arg ListJobtraceJobsForPollParams) ([]ListJobtraceJobsForPollRow, error)
-	ListJobtraceJobsNeedingGeocode(ctx context.Context, limit int32) ([]ListJobtraceJobsNeedingGeocodeRow, error)
-	// The stored vector (cosine) part of a résumé's blended scores for jobs, so a
-	// request-time fit of a catalog job blends exactly like the board did.
-	ListJobtraceMatchVectorScores(ctx context.Context, arg ListJobtraceMatchVectorScoresParams) ([]ListJobtraceMatchVectorScoresRow, error)
 	ListJobtraceNotifications(ctx context.Context, arg ListJobtraceNotificationsParams) ([]ListJobtraceNotificationsRow, error)
 	// All job ids a profile has already decided on OR already tracks — used to
 	// exclude them from the Quick Review feed. A skip whose snooze_until has passed
@@ -390,10 +164,8 @@ type Querier interface {
 	// A null snooze_until still hides the row forever (apply/decline always mean
 	// that, and pre-049 skips were backfilled null).
 	ListJobtraceReviewedJobIDs(ctx context.Context, dollar_1 pgtype.UUID) ([]string, error)
-	ListJobtraceSourceConfig(ctx context.Context) ([]ListJobtraceSourceConfigRow, error)
 	ListJobtraceWorkSearchActivities(ctx context.Context, arg ListJobtraceWorkSearchActivitiesParams) ([]LinearJobJobtraceWorkSearchActivity, error)
 	ListJobtraceWorkSearchActivityClientIDs(ctx context.Context, profileID pgtype.UUID) ([]string, error)
-	ListPrioritySavedSearchChecks(ctx context.Context, arg ListPrioritySavedSearchChecksParams) ([]ListPrioritySavedSearchChecksRow, error)
 	ListPublicResumeDirectory(ctx context.Context) ([]ListPublicResumeDirectoryRow, error)
 	ListResumeChunks(ctx context.Context, resumeID pgtype.UUID) ([]ListResumeChunksRow, error)
 	// Room for every kept snapshot: maxAutoSnapshotsPerResume autos plus
@@ -402,18 +174,9 @@ type Querier interface {
 	ListResumeSnapshots(ctx context.Context, arg ListResumeSnapshotsParams) ([]ListResumeSnapshotsRow, error)
 	ListResumeSummaries(ctx context.Context, ownerProfileID pgtype.UUID) ([]ListResumeSummariesRow, error)
 	ListResumeVariants(ctx context.Context, arg ListResumeVariantsParams) ([]ListResumeVariantsRow, error)
-	ListSameEmployerCanonicalJobs(ctx context.Context, arg ListSameEmployerCanonicalJobsParams) ([]ListSameEmployerCanonicalJobsRow, error)
-	// List with a per-search alert count for the panel's "unseen"/history badge.
-	ListSavedSearches(ctx context.Context, profileID pgtype.UUID) ([]ListSavedSearchesRow, error)
-	ListSimilarJobtraceJobs(ctx context.Context, arg ListSimilarJobtraceJobsParams) ([]ListSimilarJobtraceJobsRow, error)
-	ListSourceHealthSummary(ctx context.Context) ([]ListSourceHealthSummaryRow, error)
 	ListStaleApplicationsForNudge(ctx context.Context, arg ListStaleApplicationsForNudgeParams) ([]ListStaleApplicationsForNudgeRow, error)
 	ListStaleJobtraceInterviewActions(ctx context.Context, arg ListStaleJobtraceInterviewActionsParams) ([]ListStaleJobtraceInterviewActionsRow, error)
-	// Catalog-ranked matches for ResumeLab: persisted hybrid scores joined to the
-	// job summary shape the board already uses.
-	ListTopJobtraceMatchesForResume(ctx context.Context, arg ListTopJobtraceMatchesForResumeParams) ([]ListTopJobtraceMatchesForResumeRow, error)
 	ListUpcomingJobtraceInterviewEvents(ctx context.Context, arg ListUpcomingJobtraceInterviewEventsParams) ([]ListUpcomingJobtraceInterviewEventsRow, error)
-	LockAutomaticJobMerge(ctx context.Context, arg LockAutomaticJobMergeParams) ([]string, error)
 	// Row-locks the credit balance so a per-cycle grant serializes against any
 	// concurrent grant for the same profile (the monthly-grant idempotency gate).
 	LockJobtraceCreditBalance(ctx context.Context, dollar_1 pgtype.UUID) (int32, error)
@@ -425,31 +188,15 @@ type Querier interface {
 	LockJobtraceWorkSearchActivities(ctx context.Context, profileID string) error
 	MarkAllJobtraceEmailMessagesRead(ctx context.Context, profileID pgtype.UUID) (int64, error)
 	MarkAllJobtraceNotificationsRead(ctx context.Context, dollar_1 pgtype.UUID) (int64, error)
-	// Records a failed enrichment attempt and schedules the next try (growing
-	// backoff). Never touches logo_url/logo_source, so a miss can't blank a logo.
-	MarkJobtraceCompanyLogoFailed(ctx context.Context, arg MarkJobtraceCompanyLogoFailedParams) error
 	MarkJobtraceEmailForwardDelivered(ctx context.Context, arg MarkJobtraceEmailForwardDeliveredParams) (int64, error)
 	// Inbound-only, matching CountJobtraceEmailUnread: the rowcount is what the
 	// client subtracts from the unread badge, so flipping the user's own outbound
 	// messages here would over-decrement it.
 	MarkJobtraceEmailThreadRead(ctx context.Context, arg MarkJobtraceEmailThreadReadParams) (int64, error)
-	MarkJobtraceJobGone(ctx context.Context, dollar_1 pgtype.UUID) error
 	MarkJobtraceNotificationRead(ctx context.Context, arg MarkJobtraceNotificationReadParams) (int64, error)
-	// Advance the cadence clock and the watermark. greatest() keeps cursor_at
-	// monotonic so a held/empty pass never rewinds it.
-	MarkSavedSearchAlerted(ctx context.Context, arg MarkSavedSearchAlertedParams) error
-	// The surviving posting takes the earlier first sighting and posting date
-	// only from a copy of the same posting (the same canonical apply URL) or a
-	// source at least as trusted, so a merge never restarts its age clock, and
-	// an old aggregator copy never ages a live employer posting. link_out
-	// travels with whichever description wins; work_restrictions keeps both
-	// rows'.
-	MergeJobRichFieldsToCanonical(ctx context.Context, arg MergeJobRichFieldsToCanonicalParams) error
 	PageJobtraceAnswers(ctx context.Context, arg PageJobtraceAnswersParams) ([]PageJobtraceAnswersRow, error)
 	PageJobtraceCoverLetters(ctx context.Context, arg PageJobtraceCoverLettersParams) ([]PageJobtraceCoverLettersRow, error)
 	PruneAutoResumeSnapshots(ctx context.Context, arg PruneAutoResumeSnapshotsParams) error
-	RecordJobtraceSourceFailure(ctx context.Context, arg RecordJobtraceSourceFailureParams) (int64, error)
-	RecordJobtraceSourceSuccess(ctx context.Context, arg RecordJobtraceSourceSuccessParams) (int64, error)
 	// updated_at is the durable processing lease timestamp. Active jobs are bounded
 	// to nine minutes; anything older than the caller's cutoff cannot still own a
 	// live worker and is made retryable without changing its mapping/version.
@@ -458,9 +205,6 @@ type Querier interface {
 	// Undo for "mark handled" / "dismiss": back to scheduled when the event has a
 	// time, else back to awaiting the candidate's reply. Open events are untouched.
 	ReopenJobtraceInterviewEvent(ctx context.Context, arg ReopenJobtraceInterviewEventParams) (ReopenJobtraceInterviewEventRow, error)
-	// A single explicit merge and a full expiry pass both supply old/winner pairs.
-	// Keep only the surviving alert ledger entry so the daily cap counts a delivery once.
-	RepointJobIdentity(ctx context.Context, arg RepointJobIdentityParams) error
 	RescheduleJobtraceEmailForward(ctx context.Context, arg RescheduleJobtraceEmailForwardParams) (int64, error)
 	ResendWebhookEventExists(ctx context.Context, eventID string) (bool, error)
 	ResolveCanonicalJobID(ctx context.Context, jobID pgtype.UUID) (string, error)
@@ -473,38 +217,16 @@ type Querier interface {
 	// Clears applied_at too, so a later re-apply stamps a fresh timestamp and the
 	// per-day send-cap window stays accurate.
 	RevertJobtraceApplicationApply(ctx context.Context, arg RevertJobtraceApplicationApplyParams) (int64, error)
-	ReviewCompanySuggestion(ctx context.Context, arg ReviewCompanySuggestionParams) (ReviewCompanySuggestionRow, error)
-	// The structured dismiss reason of a job mute (board_dismiss_reasons.go).
-	SetJobMuteReasonCode(ctx context.Context, arg SetJobMuteReasonCodeParams) (int64, error)
 	// Rebuilding a kit without a cover letter preserves any previously-linked one:
 	// coalesce keeps the existing cover_letter_id when the arg is null instead of
 	// silently unlinking it.
 	SetJobtraceApplicationKit(ctx context.Context, arg SetJobtraceApplicationKitParams) (string, error)
 	// Apply-by-email inbox, threads, and Resend webhook idempotency.
 	SetJobtraceApplyInbox(ctx context.Context, arg SetJobtraceApplyInboxParams) (SetJobtraceApplyInboxRow, error)
-	SetJobtraceCompanyCanonicalID(ctx context.Context, arg SetJobtraceCompanyCanonicalIDParams) error
-	// Persists a resolved company domain and clears the retry gate so the very next
-	// enrichment pass can fetch a logo against the freshly-known domain.
-	SetJobtraceCompanyDomain(ctx context.Context, arg SetJobtraceCompanyDomainParams) error
-	// Guarded logo write: only ever upgrades a row still in the "needs a logo" set
-	// (empty or guess/fallback), so it never blanks or downgrades a real logo.
-	SetJobtraceCompanyLogo(ctx context.Context, arg SetJobtraceCompanyLogoParams) (int64, error)
 	// Owner-scoped so a caller cannot label another profile's mail.
 	SetJobtraceEmailMessageLabel(ctx context.Context, arg SetJobtraceEmailMessageLabelParams) (int64, error)
 	SetJobtraceInterviewEventStatus(ctx context.Context, arg SetJobtraceInterviewEventStatusParams) (SetJobtraceInterviewEventStatusRow, error)
 	SetJobtraceJobApplyEmail(ctx context.Context, arg SetJobtraceJobApplyEmailParams) error
-	// Disclosed pay range on a job. Comp is only ever written from a real posting or
-	// extension capture (comp_source), never a model estimate; an absent range keeps
-	// comp_source empty and renders as absent.
-	SetJobtraceJobComp(ctx context.Context, arg SetJobtraceJobCompParams) error
-	SetJobtraceJobEmbedding(ctx context.Context, arg SetJobtraceJobEmbeddingParams) error
-	// Terminal write for forward-geocode results (ok / failed / skipped).
-	SetJobtraceJobGeocode(ctx context.Context, arg SetJobtraceJobGeocodeParams) error
-	SetJobtraceSourceCap(ctx context.Context, arg SetJobtraceSourceCapParams) (int64, error)
-	SetJobtraceSourceEnabled(ctx context.Context, arg SetJobtraceSourceEnabledParams) (int64, error)
-	SetJobtraceSourcePollInterval(ctx context.Context, arg SetJobtraceSourcePollIntervalParams) (int64, error)
-	SetJobtraceSourcePriority(ctx context.Context, arg SetJobtraceSourcePriorityParams) (int64, error)
-	SkipCompanyEnrichment(ctx context.Context, arg SkipCompanyEnrichmentParams) error
 	// Deleting moves a résumé out of every read path but keeps the row, file and
 	// history for the restore window. updated_at is left alone: it is the
 	// processing lease clock and the library's "edited" order after a restore.
@@ -514,88 +236,28 @@ type Querier interface {
 	// advanced in the pipeline) rather than re-charging a credit or resetting a
 	// later status back to 'applied'. The RETURNING id present ⇔ this call won the claim.
 	SubmitJobtraceApplication(ctx context.Context, arg SubmitJobtraceApplicationParams) (string, error)
-	// Typeahead for the hero search box. $1 is the raw text typed so far (trimmed
-	// and at least 2 chars — the caller rejects shorter) and $2 caps each bucket;
-	// the caller dedupes the merged list and trims it to the requested size.
-	// Companies match on a word boundary so "eng" cannot surface every name that
-	// merely contains it, while titles match anywhere ("engineer" must find
-	// "Senior Engineer"). Only the visible active catalog can be suggested, so a
-	// pick always lands on results.
-	SuggestJobtraceSearch(ctx context.Context, arg SuggestJobtraceSearchParams) ([]SuggestJobtraceSearchRow, error)
 	// Total monthly-grant credits already applied for one canonical calendar cycle (keyed by
 	// ref_id = the period). Lets a grant top up incrementally: the first grant of a
 	// period adds the full allotment, a mid-cycle upgrade adds only the difference,
 	// and a re-delivered event / downgrade adds nothing. Purchased packs live under
 	// a different reason, so they never suppress the recurring grant.
 	SumJobtraceMonthlyGrantForPeriod(ctx context.Context, arg SumJobtraceMonthlyGrantForPeriodParams) (int32, error)
-	TouchJobtraceCompanyPolled(ctx context.Context, dollar_1 pgtype.UUID) error
 	TouchJobtraceEmailThread(ctx context.Context, id pgtype.UUID) error
-	// Marks a résumé as used on the board; at most one write an hour per résumé.
-	TouchJobtraceFitResumeActivity(ctx context.Context, arg TouchJobtraceFitResumeActivityParams) error
 	TryInsertResendWebhookEvent(ctx context.Context, arg TryInsertResendWebhookEventParams) (int64, error)
-	UpdateCompanyGoldenRecord(ctx context.Context, arg UpdateCompanyGoldenRecordParams) (Company, error)
 	UpdateContact(ctx context.Context, arg UpdateContactParams) (UpdateContactRow, error)
 	UpdateInterviewPrepNote(ctx context.Context, arg UpdateInterviewPrepNoteParams) (UpdateInterviewPrepNoteRow, error)
 	UpdateJobOffer(ctx context.Context, arg UpdateJobOfferParams) (UpdateJobOfferRow, error)
 	UpdateJobtraceAnswer(ctx context.Context, arg UpdateJobtraceAnswerParams) (UpdateJobtraceAnswerRow, error)
 	UpdateJobtraceApplication(ctx context.Context, arg UpdateJobtraceApplicationParams) (string, error)
-	// An operator edit; every field is optional and an omitted one keeps its value.
-	UpdateJobtraceCompany(ctx context.Context, arg UpdateJobtraceCompanyParams) (int64, error)
 	UpdateJobtraceCoverLetter(ctx context.Context, arg UpdateJobtraceCoverLetterParams) (UpdateJobtraceCoverLetterRow, error)
-	UpdateJobtraceJobChanged(ctx context.Context, arg UpdateJobtraceJobChangedParams) error
-	UpdateJobtraceJobGhostScores(ctx context.Context, arg UpdateJobtraceJobGhostScoresParams) error
 	UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error)
 	UpdateResume(ctx context.Context, arg UpdateResumeParams) (int64, error)
 	UpdateResumeSnapshotMeta(ctx context.Context, arg UpdateResumeSnapshotMetaParams) (UpdateResumeSnapshotMetaRow, error)
-	// Full-row update; the handler fetches, overlays the PATCH, and writes the
-	// merged result so partial semantics live in Go rather than in SQL coalesces.
-	UpdateSavedSearch(ctx context.Context, arg UpdateSavedSearchParams) (UpdateSavedSearchRow, error)
-	// Saved Search Feed Token / Webhook
-	// keep_existing leaves a live token alone so a webhook-only save doesn't
-	// break subscribers' feed URLs; an explicit rotate or disable replaces it.
-	UpdateSavedSearchFeedSettings(ctx context.Context, arg UpdateSavedSearchFeedSettingsParams) (UpdateSavedSearchFeedSettingsRow, error)
-	UpsertCompanyIdentifier(ctx context.Context, arg UpsertCompanyIdentifierParams) error
-	UpsertCompanySourceRecord(ctx context.Context, arg UpsertCompanySourceRecordParams) error
-	// Company Watchlist
-	UpsertCompanyWatch(ctx context.Context, arg UpsertCompanyWatchParams) (UpsertCompanyWatchRow, error)
-	UpsertFxRate(ctx context.Context, arg UpsertFxRateParams) error
-	// Bookmarks CRUD
-	UpsertJobBookmark(ctx context.Context, arg UpsertJobBookmarkParams) (UpsertJobBookmarkRow, error)
-	// Mutes CRUD
-	UpsertJobMute(ctx context.Context, arg UpsertJobMuteParams) (UpsertJobMuteRow, error)
+	// Canonical deduplication, source provenance, and 20-feature Jobs queries.
 	UpsertJobSourceSighting(ctx context.Context, arg UpsertJobSourceSightingParams) error
 	UpsertJobtraceApplicantProfile(ctx context.Context, arg UpsertJobtraceApplicantProfileParams) (UpsertJobtraceApplicantProfileRow, error)
 	UpsertJobtraceApplyPreferences(ctx context.Context, arg UpsertJobtraceApplyPreferencesParams) (UpsertJobtraceApplyPreferencesRow, error)
-	// poll_enabled/auto_created move monotonically so a poll re-sighting (false/true)
-	// is a no-op that never stomps a manual pause, while an admin curated upsert
-	// (true/false) force-enables polling and promotes an auto-created row to curated.
-	// logo_url only ever upgrades from empty so a feed omitting it once doesn't blank
-	// a known logo. logo_source is stamped 'feed' when a feed logo first lands on a
-	// row that had none, so the enrichment loop can tell an aggregator-supplied logo
-	// apart from a guessed/derived one; it's left untouched once set (never blanked).
-	UpsertJobtraceCompany(ctx context.Context, arg UpsertJobtraceCompanyParams) (UpsertJobtraceCompanyRow, error)
-	// Caches a company's validated logo image bytes so the board serves the image
-	// from our own /api/jobs/companies/{id}/logo endpoint instead of hotlinking the
-	// third-party provider. Re-running replaces the cached bytes in place.
-	UpsertJobtraceCompanyLogoBytes(ctx context.Context, arg UpsertJobtraceCompanyLogoBytesParams) error
 	UpsertJobtraceInterviewEvent(ctx context.Context, arg UpsertJobtraceInterviewEventParams) (UpsertJobtraceInterviewEventRow, error)
-	// content_hash is intentionally NOT updated here; UpdateJobtraceJobChanged handles
-	// that alongside setting last_changed_at so we get an accurate change timestamp.
-	// description updates silently (no event) and only ever upgrades from empty so a
-	// feed that stops returning content doesn't blank a previously captured one.
-	// posted_at ($10) and skills ($11) follow that same only-upgrade rule: a null
-	// posted_at means the feed didn't report one this cycle, which must not erase a
-	// date an earlier cycle did report. posted_at is never synthesised from a crawl
-	// timestamp — null stays null (see migration 053) — and it never moves later:
-	// a relative label ("posted today") re-read on every fetch, or a feed that
-	// re-stamps its rows, would otherwise walk it forward past first_seen_at and
-	// float stale roles to the top of "Newest". role_category ($12) is the
-	// roles.Classify verdict for the title and department being written.
-	UpsertJobtraceJob(ctx context.Context, arg UpsertJobtraceJobParams) (UpsertJobtraceJobRow, error)
-	// Re-scoring the same (resume, job) pair overwrites in place; scored_at moves
-	// so callers can tell a fresh row from one carried over from an earlier run.
-	// A lexicon-only write (vector_score 0) never overwrites a blended row.
-	UpsertJobtraceMatchScore(ctx context.Context, arg UpsertJobtraceMatchScoreParams) error
 	UpsertJobtraceReviewDecision(ctx context.Context, arg UpsertJobtraceReviewDecisionParams) (UpsertJobtraceReviewDecisionRow, error)
 }
 

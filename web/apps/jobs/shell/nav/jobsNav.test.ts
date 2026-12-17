@@ -17,7 +17,7 @@ describe('JOBS_WORKSPACES', () => {
       JOBS_WORKSPACES.map((workspace) => [workspace.label, workspace.pages.map((page) => page.to)]),
     ).toEqual([
       ['Home', ['/jobs', '/jobs/search', '/jobs/companies']],
-      ['Discover', ['/jobs/market', '/jobs/market/salaries']],
+      ['Comp Lab', ['/jobs/market', '/jobs/market/salaries']],
       [
         'Pipeline',
         [
@@ -106,12 +106,12 @@ describe('resolveJobsRoute', () => {
 describe('jobsPageTitle', () => {
   it.each([
     ['/jobs', 'Jobs'],
-    ['/jobs/search', 'Find jobs · Jobs'],
-    ['/jobs/companies', 'Companies · Jobs'],
+    ['/jobs/search', 'Scout & Intake · Jobs'],
+    ['/jobs/companies', 'Company Radar · Jobs'],
     ['/jobs/pipeline', 'Applications · Pipeline · Jobs'],
     ['/jobs/pipeline/inbox', 'Inbox · Pipeline · Jobs'],
     ['/jobs/pipeline/scheduler', 'Scheduler · Pipeline · Jobs'],
-    ['/jobs/market/salaries', 'Salaries · Discover · Jobs'],
+    ['/jobs/market/salaries', 'Comp Bands · Comp Lab · Jobs'],
     ['/jobs/apply/profile', 'Writing Kit · Apply Kit · Jobs'],
     ['/jobs/apply/cover-letters', 'Cover letters · Apply Kit · Jobs'],
     ['/jobs/settings', 'Settings · Jobs'],
@@ -138,7 +138,7 @@ describe('JOBS_DESTINATIONS', () => {
     const labels = Object.fromEntries(JOBS_DESTINATIONS.map((place) => [place.to, place.label]));
     expect(labels).toMatchObject({
       '/jobs': 'Home · For you',
-      '/jobs/market/salaries': 'Discover · Salaries',
+      '/jobs/market/salaries': 'Comp Lab · Comp Bands',
       '/jobs/pipeline/inbox': 'Pipeline · Inbox',
       '/jobs/pipeline/scheduler': 'Interviews · Scheduler',
       '/jobs/apply/kits': 'Writing Kit · Application kits',

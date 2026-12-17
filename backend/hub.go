@@ -6,16 +6,11 @@ package jobhub
 
 import (
 	"context"
-	"log/slog"
 	"net/http"
-	"runtime/debug"
-	"sync"
-	"time"
 
 	"github.com/LinearBits/linear-job/employer"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/jobs"
-	"github.com/LinearBits/linear-job/jobs/ingest"
 	"github.com/LinearBits/linear-job/mailinbound"
 	"github.com/LinearBits/linear-job/notify"
 	"github.com/LinearBits/linear-job/resume"
@@ -23,8 +18,6 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
-	"github.com/LinearBits/linear-bits/shared/padml"
-	"github.com/LinearBits/linear-bits/shared/safe"
 )
 
 // Aliases keep existing tests and callers ergonomic while satisfying jobcontract.Runtime directly.
@@ -43,7 +36,6 @@ type Hub struct {
 	profiles  jobcontract.ProfileStore
 	db        *database.DB
 	ai        *resumeopenai.Client
-	embedding jobs.Embedder
 	mail      *mail.Service
 	cfg       Config
 
@@ -63,7 +55,6 @@ func New(deps Deps, cfg Config) *Hub {
 	}
 	jobsRepo := jobs.NewRepository(db)
 	resumeRepo := resume.NewRepository(db)
-	ml := padml.New(padml.ConfigFromEnv())
 
 	var hubAuth jobcontract.HubAuthenticator
 	if deps.Auth != nil {
@@ -76,8 +67,6 @@ func New(deps Deps, cfg Config) *Hub {
 
 	jobsHandler := jobs.NewHandler(jobsRepo, deps.Auth, resumeRepo, deps.Profiles, deps.AI, deps.Mail)
 	jobsHandler.SetEntitlementEngine(deps.Entitlements)
-	jobsHandler.SetPadML(jobs.PadRoles{Client: ml})
-	jobsHandler.SetPriorityAlertSources(cfg.PriorityAlertSources)
 	jobsHandler.SetApplicationEventBus(jobs.NewApplicationEventBus())
 	jobsHandler.RequireExtensionVersion(jobs.MinExtensionVersionFromEnv())
 	if deps.TechSkills != nil {
@@ -96,14 +85,9 @@ func New(deps Deps, cfg Config) *Hub {
 		jobsHandler.SetHostedCoverLetterPilot(resumeHandler)
 	}
 	resumeHandler.SetPythonParserClient(resume.NewPythonParserClientFromEnv())
-	resumeHandler.SetMappingChangedHook(jobsHandler.OnResumeMappingChanged)
 	if deps.TechSkills != nil {
 		resumeHandler.SetSkillPrepProvider(deps.TechSkills)
 	}
-
-	ingest.SetITOnly(cfg.ITOnly)
-	ingest.SetIngestEnabled(cfg.IngestEnabled)
-	ingest.SetPadMLClient(ml)
 
 	employerRepo := employer.NewRepository(db)
 	employerRepo.SetResumeSource(resumeRepo)
@@ -115,7 +99,6 @@ func New(deps Deps, cfg Config) *Hub {
 		profiles:  deps.Profiles,
 		db:        db,
 		ai:        deps.AI,
-		embedding: deps.AI,
 		mail:      deps.Mail,
 		cfg:       cfg,
 		jobsRepo:  jobsRepo,
@@ -195,12 +178,9 @@ func (h *Hub) OwnsJob(ctx context.Context, ownerID, jobID string) (bool, error) 
 	return LinkOwnership{DB: h.db}.OwnsJob(ctx, ownerID, jobID)
 }
 
-func (h *Hub) SetEmbeddingClient(embedding jobcontract.Embedder) {
-	if h != nil && embedding != nil && embedding.Enabled() {
-		h.embedding = embedding
-		h.jobs.SetEmbeddingClient(embedding)
-	}
-}
+// SetEmbeddingClient satisfies jobcontract.Runtime; server-side catalog
+// embeddings have been retired in favor of client-side fit scoring.
+func (h *Hub) SetEmbeddingClient(_ jobcontract.Embedder) {}
 
 // SetFeatureGate wires the release-flag gate.
 func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
@@ -276,20 +256,16 @@ func (h *Hub) HostedResumeDraftUsage(ctx context.Context, p *jobcontract.Profile
 	return h.resumes.HostedDraftUsage(ctx, p)
 }
 
-// Workers lists the Jobs background loops.
+// Workers lists the lean, user-driven Jobs background loops.
+// Zero-crawl Career OS: no ATS/feed polling, catalog embeddings, ingest scoring,
+// job-board autopilot, salary snapshot recompute, or crawled-catalog alert loops.
 func (h *Hub) Workers() []Worker {
 	if h == nil || h.db == nil {
 		return nil
 	}
 	workers := []Worker{
-		{Name: "jobs-it-sweep", Run: func(ctx context.Context) { ingest.RunITSweepWorker(ctx, h.db, h.active) }},
-		{Name: "jobs-normalize", Run: func(ctx context.Context) { ingest.RunNormalizeWorker(ctx, h.db, h.active) }},
 		{Name: "jobs-admin-tasks", Run: func(ctx context.Context) { h.jobs.AwaitBackgroundTasks(ctx) }},
 		{Name: "jobs-pipeline-lifecycle", Run: func(ctx context.Context) { h.jobs.RunPipelineLifecycleWorker(ctx, h.active) }},
-		{Name: "jobs-salary-snapshots", Run: func(ctx context.Context) {
-			h.jobs.RunSalaryInsightsRefresher(ctx, h.moduleActive(jobcontract.FlagJobsMarket))
-		}},
-		{Name: "jobs-alerts", Run: func(ctx context.Context) { jobs.StartAlertsWorker(ctx, h.jobs, h.active) }},
 		{Name: "jobs-email-apply", Run: func(ctx context.Context) { h.jobs.RunEmailApplyWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
 		{Name: "jobs-ai-apply-sweep", Run: func(ctx context.Context) { h.jobs.RunAIApplySweepWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
 		{Name: "jobs-apply-identity", Run: func(ctx context.Context) {
@@ -310,62 +286,10 @@ func (h *Hub) Workers() []Worker {
 			h.employer.ERPSync().RunReconcileWorker(ctx, h.moduleActive(jobcontract.FlagJobsHiring))
 		}},
 	}
-	if len(jobs.NormalizePriorityAlertSources(h.cfg.PriorityAlertSources)) > 0 {
-		workers = append(workers, Worker{Name: "jobs-priority-alerts", Run: func(ctx context.Context) {
-			jobs.StartPriorityAlertsWorker(ctx, h.jobs, h.active)
-		}})
-	}
 	if h.mail != nil && h.mail.Available() {
 		if outbox := notify.NewWorker(h.db.Pool(), h.mail); outbox != nil {
 			workers = append(workers, Worker{Name: "jobs-notification-email", Run: func(ctx context.Context) { outbox.Run(ctx, h.active) }})
 		}
 	}
-	if h.cfg.IngestEnabled {
-		workers = append(workers, Worker{Name: "jobs-ingest-leader", Run: func(ctx context.Context) {
-			runAsLeader(ctx, h.db.Pool(), ingestLeaderLockKey, leaderRetryInterval, h.runIngestLoops)
-		}})
-	}
 	return workers
-}
-
-func (h *Hub) runIngestLoops(ctx context.Context) {
-	var wg sync.WaitGroup
-	for _, loop := range []struct {
-		name string
-		run  func(context.Context)
-	}{
-		{"jobs-ingest", func(ctx context.Context) { ingest.RunWorker(ctx, h.db, h.active) }},
-		{"jobs-embedding", func(ctx context.Context) { jobs.StartEmbeddingWorker(ctx, h.jobsRepo, h.embedding, h.active) }},
-		{"jobs-fit-ingest", func(ctx context.Context) { jobs.StartIngestScoringWorker(ctx, h.jobs, h.active) }},
-		{"jobs-autopilot", func(ctx context.Context) {
-			jobs.StartAutopilotWorker(ctx, h.jobs, h.moduleActive(jobcontract.FlagJobsAiApply))
-		}},
-	} {
-		loop := loop
-		safe.GoWG(ctx, &wg, "jobhub.ingest."+loop.name, func(ctx context.Context) {
-			runLoopRecovering(ctx, loop.name, loop.run, time.Minute)
-		})
-	}
-	wg.Wait()
-}
-
-func runLoopRecovering(ctx context.Context, name string, loop func(context.Context), pause time.Duration) {
-	for {
-		panicked := func() (panicked bool) {
-			defer func() {
-				if rec := recover(); rec != nil {
-					panicked = true
-					slog.Error("jobs: background loop panicked; restarting", "loop", name, "panic", rec, "stack", string(debug.Stack()))
-				}
-			}()
-			loop(ctx)
-			return false
-		}()
-		if !panicked || ctx.Err() != nil {
-			return
-		}
-		if err := safe.SleepContext(ctx, pause); err != nil {
-			return
-		}
-	}
 }

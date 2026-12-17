@@ -7,39 +7,6 @@ import (
 	"time"
 )
 
-func TestBoardTypeAndHourlyFilters(t *testing.T) {
-	emp, ok := parseEmploymentTypeList("contract, part_time", "contract")
-	if !ok || emp != "contract,part_time" {
-		t.Fatalf("parseEmploymentTypeList = %q, %v", emp, ok)
-	}
-	if _, ok := parseEmploymentTypeList("bogus", ""); ok {
-		t.Fatalf("expected bogus employmentType to fail")
-	}
-
-	cts, ok := parseContractTypeList("w2,c2c", "contract_to_hire")
-	if !ok || len(cts) != 3 || cts[0] != "w2" || cts[1] != "c2c" || cts[2] != "contract_to_hire" {
-		t.Fatalf("parseContractTypeList = %v, %v", cts, ok)
-	}
-	if _, ok := parseContractTypeList("invalid", ""); ok {
-		t.Fatalf("expected invalid contractType to fail")
-	}
-
-	minSal, maxSal := applyHourlyBounds(75, 110, "hour")
-	if minSal != 75*2080 || maxSal != 110*2080 {
-		t.Fatalf("applyHourlyBounds = %d, %d", minSal, maxSal)
-	}
-
-	raw := json.RawMessage(`{"employmentTypes":["contract","part_time"],"contractTypes":["w2","1099"],"payPeriod":"hour","salaryMin":80}`)
-	_, sf, err := normalizeSavedFilter(raw)
-	if err != nil {
-		t.Fatalf("normalizeSavedFilter err = %v", err)
-	}
-	jf := sf.toJobFilter("", 0, 20)
-	if jf.EmploymentType != "contract,part_time" || len(jf.ContractTypes) != 2 || jf.SalaryMin != 80*2080 {
-		t.Fatalf("toJobFilter unexpected: emp=%q cts=%v min=%d", jf.EmploymentType, jf.ContractTypes, jf.SalaryMin)
-	}
-}
-
 func TestApplyLeadPatchPayload(t *testing.T) {
 	raw := `{
 		"priority": "high",

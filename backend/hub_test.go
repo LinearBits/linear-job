@@ -43,10 +43,10 @@ func newTestHub(t *testing.T, auth Authenticator, flags jobcontract.StaticGate) 
 	return mux
 }
 
-// Geo search answers 400 to a request with no name without leaving the
-// process, so reaching it proves the guard let the request through.
-func serveGeoSearch(mux *http.ServeMux) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/api/jobs/geo/search", nil)
+// ATS score answers 400 to a malformed JSON body without leaving the process,
+// so reaching it proves the guard let the request through.
+func servePublicProbe(mux *http.ServeMux) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, "/api/jobs/ats-score", strings.NewReader("{"))
 	req.RemoteAddr = "127.0.0.1:4100"
 	res := httptest.NewRecorder()
 	mux.ServeHTTP(res, req)
@@ -58,7 +58,7 @@ const handlerReached = http.StatusBadRequest
 func TestJobsFlagOffClosesEveryRouteForEveryone(t *testing.T) {
 	mux := newTestHub(t, fakeAuth{p: owner}, jobcontract.StaticGate{jobcontract.FlagJobs: false, jobcontract.FlagJobsCustomers: true})
 
-	res := serveGeoSearch(mux)
+	res := servePublicProbe(mux)
 	if res.Code != http.StatusServiceUnavailable || res.Header().Get("Retry-After") == "" {
 		t.Fatalf("member route: status=%d retry-after=%q, want 503 with Retry-After", res.Code, res.Header().Get("Retry-After"))
 	}
@@ -90,7 +90,7 @@ func TestAdminPreviewAdmitsOnlyOwnerAndAdmins(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			res := serveGeoSearch(newTestHub(t, tc.auth, preview))
+			res := servePublicProbe(newTestHub(t, tc.auth, preview))
 			if res.Code != tc.want {
 				t.Fatalf("status = %d, want %d (body %s)", res.Code, tc.want, res.Body.String())
 			}
@@ -103,8 +103,8 @@ func TestAdminPreviewAdmitsOnlyOwnerAndAdmins(t *testing.T) {
 
 func TestCustomerAccessRestoresPublicReads(t *testing.T) {
 	open := jobcontract.StaticGate{jobcontract.FlagJobs: true, jobcontract.FlagJobsCustomers: true}
-	for _, auth := range []fakeAuth{{}, {p: guest}, {p: learner}} {
-		if res := serveGeoSearch(newTestHub(t, auth, open)); res.Code != handlerReached {
+	for _, auth := range []fakeAuth{{p: guest}, {p: learner}} {
+		if res := servePublicProbe(newTestHub(t, auth, open)); res.Code != handlerReached {
 			t.Fatalf("status = %d, want the public read to reach its handler", res.Code)
 		}
 	}
@@ -116,12 +116,12 @@ func TestUnwiredHubFollowsTheCatalogDefaults(t *testing.T) {
 	hub := New(Deps{Auth: fakeAuth{p: learner}}, Config{})
 	mux := http.NewServeMux()
 	hub.Register(mux)
-	if res := serveGeoSearch(mux); res.Code != handlerReached {
+	if res := servePublicProbe(mux); res.Code != handlerReached {
 		t.Fatalf("status = %d, want the member to reach the handler", res.Code)
 	}
 }
 
-func TestTransactionalWorkersAlwaysRunAndIngestOnlyWhenEnabled(t *testing.T) {
+func TestZeroCrawlWorkersNeverRunIngestOrSnapshots(t *testing.T) {
 	if workers := New(Deps{}, Config{}).Workers(); len(workers) != 0 {
 		t.Fatalf("workers = %d without a database, want none", len(workers))
 	}
@@ -133,16 +133,13 @@ func TestTransactionalWorkersAlwaysRunAndIngestOnlyWhenEnabled(t *testing.T) {
 		return out
 	}
 	transactional := []string{
-		"jobs-it-sweep", "jobs-normalize", "jobs-admin-tasks", "jobs-pipeline-lifecycle", "jobs-salary-snapshots", "jobs-alerts", "jobs-email-apply", "jobs-ai-apply-sweep", "jobs-apply-identity", "jobs-interview-reminders",
+		"jobs-admin-tasks", "jobs-pipeline-lifecycle", "jobs-email-apply", "jobs-ai-apply-sweep", "jobs-apply-identity", "jobs-interview-reminders",
 		"jobs-mail-forward", "jobs-telegram", "jobs-resume-recovery", "jobs-erp-sync",
 	}
 	if got := names(Config{}); !slices.Equal(got, transactional) {
-		t.Fatalf("workers with ingest off = %v, want %v", got, transactional)
+		t.Fatalf("workers = %v, want %v", got, transactional)
 	}
-	if got := names(Config{IngestEnabled: true}); !slices.Equal(got, append(slices.Clone(transactional), "jobs-ingest-leader")) {
-		t.Fatalf("workers with ingest on = %v", got)
-	}
-	if got := names(Config{PriorityAlertSources: []string{"greenhouse"}}); !slices.Equal(got, append(slices.Clone(transactional), "jobs-priority-alerts")) {
-		t.Fatalf("workers with priority alerts configured = %v", got)
+	if got := names(Config{IngestEnabled: true, PriorityAlertSources: []string{"greenhouse"}}); !slices.Equal(got, transactional) {
+		t.Fatalf("workers with legacy ingest flags set = %v, want zero ingest loops (%v)", got, transactional)
 	}
 }

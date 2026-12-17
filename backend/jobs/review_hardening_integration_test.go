@@ -172,10 +172,6 @@ values ($1::uuid, $2::uuid, 'review-1', 'Kubernetes Engineer', 'devops')`, jobID
 		if err != nil || !ran[withRun] || ran[waiting] {
 			t.Fatalf("ran = %v, %v", ran, err)
 		}
-		n, err := repo.CountBoardApplicationsSince(ctx, profileID, time.Now().Add(-24*time.Hour))
-		if err != nil || n != 1 {
-			t.Fatalf("board applications since = %d, %v", n, err)
-		}
 	})
 
 	t.Run("a stale not-finished summary cannot reopen an answered interview", func(t *testing.T) {

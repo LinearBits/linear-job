@@ -201,55 +201,6 @@ func (r *preferencePatchRecorder) record(fields []string) {
 	r.patched = append(r.patched, slices.Clone(fields))
 }
 
-type launchpadPatchStore struct {
-	*commercialTestStore
-	rec *preferencePatchRecorder
-}
-
-func (s *launchpadPatchStore) PatchApplyPreferences(_ context.Context, _ string, in ApplyPreferences, fields []string) (ApplyPreferences, error) {
-	s.rec.record(fields)
-	copyJSONFields(&s.prefs, in, fields)
-	return s.prefs, nil
-}
-
-func (s *launchpadPatchStore) PatchApplicantProfile(ctx context.Context, id string, in ApplicantProfile, fields []string) (ApplicantProfile, error) {
-	return s.rec.PatchApplicantProfile(ctx, id, in, fields)
-}
-
-func (s *launchpadPatchStore) SetApplicantProfileExtra(ctx context.Context, id string, set map[string]string, remove []string) error {
-	return s.rec.SetApplicantProfileExtra(ctx, id, set, remove)
-}
-
-func (s *launchpadPatchStore) UpsertApplyPreferences(context.Context, string, ApplyPreferences) (ApplyPreferences, error) {
-	s.rec.t.Error("launchpad rewrote the whole preferences row")
-	return s.prefs, nil
-}
-
-func TestLaunchpadWritesOnlyTheFieldsItSets(t *testing.T) {
-	t.Parallel()
-	inner := &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}}
-	inner.prefs = ApplyPreferences{DailyCap: 5, MatchFloor: 70, SalaryCurrency: "EUR", JobTypes: []string{"contract"}}
-	store := &launchpadPatchStore{commercialTestStore: inner, rec: &preferencePatchRecorder{t: t}}
-	h := newTestHandler(store, fakeAuth{p: proProfile()}, richResumeSource{ownedResumeSource{id: testResumeID}}, nil, nil, nil)
-	mux := http.NewServeMux()
-	h.Register(mux)
-	rec := doJSONReq(t, mux, http.MethodPost, "/api/jobs/launchpad", `{"targetRoles":["Engineer"],"workMode":"remote","country":"de"}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("launchpad = %d: %s", rec.Code, rec.Body.String())
-	}
-	if len(store.rec.patched) != 1 {
-		t.Fatalf("patches = %v", store.rec.patched)
-	}
-	fields := store.rec.patched[0]
-	slices.Sort(fields)
-	if !slices.Equal(fields, []string{"locationPrefs", "locations", "remotePref", "titles"}) {
-		t.Fatalf("launchpad wrote %v", fields)
-	}
-	if store.prefs.DailyCap != 5 || store.prefs.SalaryCurrency != "EUR" || !slices.Equal(store.prefs.JobTypes, []string{"contract"}) {
-		t.Fatalf("prefs = %+v", store.prefs)
-	}
-}
-
 type offerPatchStore struct {
 	*batchWithdrawStore
 	rec *preferencePatchRecorder

@@ -5,15 +5,11 @@ import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import type { Application, InterviewEvent } from '@jobs/lib/types/jobTypes';
-import { STRONG_FIT_SCORE } from '@jobs/shell/jobs/data/fitThresholds';
 import {
   fetchApplicationsPage,
-  getMatchCount,
   listFollowUps,
   type FollowUp,
   listApplicationsStrict,
-  listResumeMatches,
-  listSavedSearchesStrict,
   type ResumeJobMatchRow,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -74,7 +70,6 @@ export interface JobsHomeData {
 }
 
 const RECENT_APPLICATIONS = 5;
-const TOP_MATCHES = 3;
 const ACTIVITY_PAGE = 100;
 const DAY_MS = 86_400_000;
 
@@ -96,15 +91,11 @@ async function loadResume(activeResumeId: string | null): Promise<ResumeTile | n
   if (resume.parseStatus && resume.parseStatus !== 'ready') {
     return { resume, strongMatches: null, topMatches: [], scoring: 'pending' };
   }
-  const [count, matches] = await Promise.all([
-    getMatchCount(resume.id, STRONG_FIT_SCORE),
-    listResumeMatches(resume.id, { limit: TOP_MATCHES }),
-  ]);
   return {
     resume,
-    strongMatches: count?.count ?? null,
-    topMatches: matches?.matches.slice(0, TOP_MATCHES) ?? [],
-    scoring: matches ? (matches.scoring ?? 'pending') : 'failed',
+    strongMatches: null,
+    topMatches: [],
+    scoring: 'ready',
   };
 }
 
@@ -256,13 +247,7 @@ export function useJobsHomeData(): JobsHomeData {
       .catch(() => {
         if (alive) setPipeline(refreshFailure);
       });
-    void listSavedSearchesStrict()
-      .then((searches) => {
-        if (alive) setSavedSearches({ status: 'ready', data: summarizeSavedSearches(searches) });
-      })
-      .catch(() => {
-        if (alive) setSavedSearches(refreshFailure);
-      });
+    setSavedSearches({ status: 'ready', data: summarizeSavedSearches([]) });
     // A nudge, not a card: a failed count keeps the last one (or none).
     if (privateHidden) setMailAwaiting(0);
     else {

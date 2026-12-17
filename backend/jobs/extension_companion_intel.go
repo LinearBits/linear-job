@@ -6,7 +6,6 @@ import (
 	"net/http"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -73,66 +72,12 @@ func (h *Handler) handleExtensionIntel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	title := strings.TrimSpace(q.Get("title"))
-	if utf8.RuneCountInString(title) > maxSalaryTitleQueryLength {
-		title = string([]rune(title)[:maxSalaryTitleQueryLength])
-	}
 	company := clampLen(strings.TrimSpace(q.Get("company")), maxDirectoryQueryLen)
-	currency := strings.ToUpper(strings.TrimSpace(q.Get("currency")))
-	if currency == "" || !validSalaryCurrency(currency) {
-		currency = "USD"
-	}
-	country := clampLen(strings.TrimSpace(q.Get("country")), 8)
 
 	resp := map[string]any{
 		"salary":              nil,
 		"company":             nil,
 		"relatedApplications": []Application{},
-	}
-
-	// The overview percentiles filter on the role category, not the title text:
-	// a TitleQuery-only filter showed the all-roles median as this title's pay
-	// and missed the cache for every distinct title. No tech role, no figure.
-	role := servedRoleCategory("", title, "")
-	if role != "" && h.salaryComputer() != nil {
-		filter := SalaryInsightsFilter{
-			Country:    country,
-			Currency:   currency,
-			WindowDays: defaultSalaryInsightsWindow,
-			Role:       role,
-		}
-		// The Salaries page's snapshot for this role: no aggregation on this
-		// path once the market has been computed.
-		snapshot, _, err := h.salarySnapshot(r.Context(), filter, 8*time.Second, true)
-		insights, hit := snapshot.Insights, err == nil
-		if hit && (insights.Median != nil || insights.P25 != nil || insights.P75 != nil) {
-			resp["salary"] = map[string]any{
-				"currency":   insights.Currency,
-				"windowDays": insights.WindowDays,
-				"sampleSize": insights.Disclosed,
-				"p25":        insights.P25,
-				"median":     insights.Median,
-				"p75":        insights.P75,
-				"p90":        insights.P90,
-			}
-		}
-	}
-
-	if mRepo, ok := h.repo.(marketStore); ok && mRepo != nil && company != "" {
-		if dir, err := mRepo.CompanyDirectory(r.Context(), CompanyDirectoryFilter{
-			Q:     company,
-			Sort:  "open",
-			Limit: 5,
-		}); err == nil && len(dir.Companies) > 0 {
-			best := dir.Companies[0]
-			for _, candidate := range dir.Companies {
-				if strings.EqualFold(strings.TrimSpace(candidate.Name), company) {
-					best = candidate
-					break
-				}
-			}
-			resp["company"] = best
-		}
 	}
 
 	if company != "" {

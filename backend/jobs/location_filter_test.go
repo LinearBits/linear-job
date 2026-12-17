@@ -114,14 +114,6 @@ func TestLocationFilterPattern(t *testing.T) {
 	}
 }
 
-func TestClampBookmarkPriorityMatchesColumnCheck(t *testing.T) {
-	for in, want := range map[int]int{-2: 0, 0: 0, 2: 2, 3: 3, 4: 3, 9: 3} {
-		if got := clampBookmarkPriority(in); got != want {
-			t.Errorf("clampBookmarkPriority(%d) = %d, want %d", in, got, want)
-		}
-	}
-}
-
 func TestLocationFilterContext(t *testing.T) {
 	if _, country, exact := locationFilterContext("United Kingdom"); country != "United Kingdom" || !exact {
 		t.Fatalf("United Kingdom context = (%q, %v), want (United Kingdom, true)", country, exact)

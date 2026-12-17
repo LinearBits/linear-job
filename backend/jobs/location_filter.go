@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 // usStates maps a lower-case US state (or DC) name to its postal code.
@@ -228,7 +228,7 @@ func resolveCountryName(raw string) string {
 	if c, ok := singleTokenCountryAliases[key]; ok {
 		return c
 	}
-	if c := ingest.ResolveCountry(raw); c != "" && strings.EqualFold(c, key) {
+	if c := jobparse.ResolveCountry(raw); c != "" && strings.EqualFold(c, key) {
 		return c
 	}
 	return ""
@@ -427,7 +427,7 @@ func singleSegmentContext(text string) (pattern, country string, isCountryExact 
 	if first := []rune(text)[0]; unicode.IsLetter(first) || unicode.IsDigit(first) {
 		body = `\m(?:` + body + `)`
 	}
-	return body, ingest.ResolveCountry(text), false
+	return body, jobparse.ResolveCountry(text), false
 }
 
 // placeNamePrefixes start multi-word place names; a trailing state or
@@ -464,7 +464,7 @@ func multiSegmentContext(text string) (pattern, country string, isCountryExact b
 		country = resolveCountryName(parts[i])
 	}
 	if country == "" {
-		country = ingest.ResolveCountry(text)
+		country = jobparse.ResolveCountry(text)
 	}
 	// "Cape Town, Western Cape, South Africa": the autocomplete writes the
 	// country last even when the alias tables do not know it.

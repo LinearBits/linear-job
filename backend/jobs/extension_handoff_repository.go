@@ -74,5 +74,5 @@ func (r *Repository) attachExtensionCapture(ctx context.Context, pid pgtype.UUID
 		return ExtensionCaptureRecord{}, true, err
 	}
 	r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
-	return updated, true, r.enrichExtensionJobFields(ctx, pid, updated.ApplicationID, input)
+	return updated, true, nil
 }

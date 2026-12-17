@@ -15,7 +15,7 @@ import (
 
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 )
@@ -368,7 +368,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	body.Title = clampLen(strings.TrimSpace(body.Title), maxTitleLen)
 	body.Company = clampLen(strings.TrimSpace(body.Company), maxTitleLen)
 	body.Location = clampLen(strings.TrimSpace(body.Location), maxShortFieldLen)
-	body.Description = clampLen(ingest.NormalizeDescription(body.Description), maxCoverLetterLen)
+	body.Description = clampLen(jobparse.NormalizeDescription(body.Description), maxCoverLetterLen)
 	body.ClientEventID = strings.TrimSpace(body.ClientEventID)
 	if len(body.ClientEventID) > 120 {
 		httputil.WriteErr(w, http.StatusBadRequest, "clientEventId is too long")
@@ -576,8 +576,8 @@ func extensionDetection(raw json.RawMessage) (json.RawMessage, bool) {
 // nothing about the tenant, so the employer apply link supplies it there;
 // otherwise the page URL does, as before.
 func extensionIdentityTenant(pageURL, applyURL, atsProvider string) string {
-	if applyURL != "" && catalogATSProvider(atsProvider) && extensionJobBoardHost(pageURL) {
-		if ref, ok := ingest.ParseATSBoardURL(applyURL); ok && ref.Provider == atsProvider {
+	if applyURL != "" && jobparse.IsATSProvider(atsProvider) && extensionJobBoardHost(pageURL) {
+		if ref, ok := jobparse.ParseATSBoardURL(applyURL); ok && ref.Provider == atsProvider {
 			if tenant := extensionATSTenant(applyURL, atsProvider); tenant != "" {
 				return tenant
 			}

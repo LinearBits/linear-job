@@ -44,11 +44,6 @@ func (s *idorTestStore) ListJobsForMatch(_ context.Context, ids []string) ([]Job
 	return out, nil
 }
 
-func (s *idorTestStore) UpsertJobBookmark(ctx context.Context, pid, jobID, coll, note string, prio int) (JobBookmarkDTO, error) {
-	s.bookmarksIn = append(s.bookmarksIn, jobID)
-	return s.fakeFeatureStore.UpsertJobBookmark(ctx, pid, jobID, coll, note, prio)
-}
-
 func (s *idorTestStore) ListRecentSubmittedApplications(context.Context, string, time.Time) ([]priorSubmittedRow, error) {
 	return s.priors, nil
 }
@@ -98,38 +93,12 @@ func TestF054RejectsCrossTenantPrivateJobsAcrossAllFiveEndpoints(t *testing.T) {
 	viewer := &profile.Profile{ID: viewerID, Email: "viewer@example.com", PlanID: "pro", SubscriptionStatus: "active"}
 	mux := muxFor(store, viewer)
 
-	// 1. handleUpsertBookmark must reject cross-tenant private job with 404.
-	if rec := doJSONReq(t, mux, http.MethodPost, "/api/jobs/bookmarks", `{"jobId":"`+privateJobID+`"}`); rec.Code != http.StatusNotFound {
-		t.Fatalf("bookmark private job: status %d (%s), want 404", rec.Code, rec.Body.String())
-	}
-	if len(store.bookmarksIn) != 0 {
-		t.Fatalf("private job was bookmarked: %v", store.bookmarksIn)
-	}
-
-	// 2. handleAIApplySimulate must reject cross-tenant private job with 404.
+	// 1. handleAIApplySimulate must reject cross-tenant private job with 404.
 	if rec := doJSONReq(t, mux, http.MethodPost, "/api/jobs/ai-apply/simulate", `{"jobId":"`+privateJobID+`"}`); rec.Code != http.StatusNotFound {
 		t.Fatalf("simulate private job: status %d (%s), want 404", rec.Code, rec.Body.String())
 	}
 
-	// 3. handleMatch must exclude cross-tenant private job from match results.
-	recMatch := doJSONReq(t, mux, http.MethodPost, "/api/jobs/match", `{"resumeId":"`+testResumeID+`","jobIds":["`+privateJobID+`","`+publicJobID+`"]}`)
-	if recMatch.Code != http.StatusOK {
-		t.Fatalf("match: status %d (%s)", recMatch.Code, recMatch.Body.String())
-	}
-	var matchResp struct {
-		Matches map[string]MatchResult `json:"matches"`
-	}
-	if err := json.Unmarshal(recMatch.Body.Bytes(), &matchResp); err != nil {
-		t.Fatalf("decode match: %v", err)
-	}
-	if _, leaked := matchResp.Matches[privateJobID]; leaked {
-		t.Fatalf("cross-tenant private job leaked into /api/jobs/match: %+v", matchResp.Matches)
-	}
-	if _, found := matchResp.Matches[publicJobID]; !found {
-		t.Fatalf("public job missing from /api/jobs/match: %+v", matchResp.Matches)
-	}
-
-	// 4. handleSuggestAnswer must not leak private job company/title into drafted text.
+	// 2. handleSuggestAnswer must not leak private job company/title into drafted text.
 	recAns := doJSONReq(t, mux, http.MethodPost, "/api/jobs/answers/suggest", `{"question":"Why do you want to work here?","jobId":"`+privateJobID+`"}`)
 	if recAns.Code != http.StatusOK {
 		t.Fatalf("suggest-answer: status %d (%s)", recAns.Code, recAns.Body.String())
@@ -151,42 +120,6 @@ func TestF054RejectsCrossTenantPrivateJobsAcrossAllFiveEndpoints(t *testing.T) {
 	}
 	if len(coolResp.Conflicts) != 1 || coolResp.Conflicts[0].TargetID != publicJobID {
 		t.Fatalf("reapply-check conflicts = %+v, want only public job %s", coolResp.Conflicts, publicJobID)
-	}
-}
-
-// --- F055: Auto-promotion allowlist for company suggestions ---
-
-func TestF055CanAutoPromoteCompanySuggestionRestrictsArbitraryHostProviders(t *testing.T) {
-	allowed := []struct{ provider, token string }{
-		{"greenhouse", "stripe"},
-		{"lever", "linear"},
-		{"ashby", "openai"},
-		{"workday", "nvidia.wd5/NVIDIAExternalCareerSite"},
-		{"smartrecruiters", "Visa"},
-	}
-	for _, tc := range allowed {
-		if !canAutoPromoteCompanySuggestion(tc.provider, tc.token, 5) {
-			t.Errorf("expected %s/%s with live jobs to auto-promote", tc.provider, tc.token)
-		}
-		if canAutoPromoteCompanySuggestion(tc.provider, tc.token, 0) {
-			t.Errorf("expected %s/%s with 0 live jobs NOT to auto-promote", tc.provider, tc.token)
-		}
-	}
-
-	blocked := []struct{ provider, token string }{
-		{"career_jsonld", "https://attacker.example/careers"},
-		{"phenom", "https://attacker.example/jobs"},
-		{"phenom", "careers.attacker.example"},
-		{"successfactors", "jobs.attacker.example/search"},
-		{"bullhorn", "https://attacker.example/portal"},
-		{"taleo", "https://attacker.taleo.net/careersection/ex/jobsearch.ftl"},
-		{"icims", "careers-attacker.icims.com"},
-		{"greenhouse", "https://attacker.example/board"},
-	}
-	for _, tc := range blocked {
-		if canAutoPromoteCompanySuggestion(tc.provider, tc.token, 10) {
-			t.Errorf("arbitrary-host / URL-token provider %s/%s MUST NOT auto-promote", tc.provider, tc.token)
-		}
 	}
 }
 
@@ -501,66 +434,6 @@ func TestF061QueueAIApplyPassesQueueMaxToAtomicReservation(t *testing.T) {
 	}
 	if skip == nil || skip.Reason != aiApplyQueueFullMessage {
 		t.Fatalf("expected queue full skip %q, got %+v", aiApplyQueueFullMessage, skip)
-	}
-}
-
-// --- F062: Autopilot persisted pause & finished-entry eviction ---
-
-type persistedAutopilotTestStore struct {
-	*autopilotPrefsStore
-	run        AutopilotRun
-	startCalls int
-	endCalls   int
-}
-
-func (s *persistedAutopilotTestStore) StartAutopilotRun(context.Context, string) error {
-	s.startCalls++
-	return nil
-}
-func (s *persistedAutopilotTestStore) FinishAutopilotRun(context.Context, string, error) error {
-	s.endCalls++
-	return nil
-}
-func (s *persistedAutopilotTestStore) SetAutopilotRunPaused(_ context.Context, _ string, paused bool) error {
-	if paused {
-		s.run.State = "paused"
-	} else {
-		s.run.State = "idle"
-	}
-	return nil
-}
-func (s *persistedAutopilotTestStore) GetAutopilotRun(context.Context, string) (AutopilotRun, error) {
-	return s.run, nil
-}
-
-func TestF062AutopilotConsultsPersistedPauseAndReturnsPersistedRun(t *testing.T) {
-	const pid = "88888888-8888-4888-8888-888888888881"
-	store := &persistedAutopilotTestStore{
-		autopilotPrefsStore: &autopilotPrefsStore{prefs: ApplyPreferences{AutopilotEnabled: true}},
-		run:                 AutopilotRun{State: "paused", Runs: 4, IntervalSec: 900},
-	}
-	h := &Handler{repo: store, auth: fakeAuthAllowing(pid)}
-
-	// The saved paused state stops the batch.
-	runAutopilotBatch(context.Background(), h, []string{pid})
-	if store.startCalls != 0 {
-		t.Fatalf("paused persisted profile ran %d times, want 0", store.startCalls)
-	}
-
-	// handleAutopilotPause returns persisted run snapshot (Runs: 4, State: paused).
-	recPause := httptest.NewRecorder()
-	h.handleAutopilotPause(recPause, httptest.NewRequest(http.MethodPost, "/api/jobs/autopilot/pause", nil))
-	if recPause.Code != http.StatusOK {
-		t.Fatalf("pause status %d: %s", recPause.Code, recPause.Body.String())
-	}
-	var pauseBody struct {
-		Run AutopilotRun `json:"run"`
-	}
-	if err := json.Unmarshal(recPause.Body.Bytes(), &pauseBody); err != nil {
-		t.Fatalf("decode pause: %v", err)
-	}
-	if pauseBody.Run.State != "paused" || pauseBody.Run.Runs != 4 {
-		t.Fatalf("pause did not return persisted run: %+v", pauseBody.Run)
 	}
 }
 

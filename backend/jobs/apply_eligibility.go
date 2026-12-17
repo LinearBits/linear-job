@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 )
 
@@ -41,10 +41,10 @@ func countryKey(raw string) string {
 	if name == "" {
 		return ""
 	}
-	if code := ingest.CountryCodeFor(name); code != "" {
+	if code := jobparse.CountryCodeFor(name); code != "" {
 		return code
 	}
-	if code := ingest.CountryCodeFor(ingest.CountryNameForCode(name)); code != "" {
+	if code := jobparse.CountryCodeFor(jobparse.CountryNameForCode(name)); code != "" {
 		return code
 	}
 	return strings.ToLower(name)
@@ -81,7 +81,7 @@ func clearanceCandidate(job JobSummary, vault *ApplicantProfile) bool {
 	if vault == nil || clearanceHeld(vault.SecurityClearance) != "no" {
 		return false
 	}
-	titleClearance, _ := ingest.WorkAuthorizationRestrictions(job.Title)
+	titleClearance, _ := jobparse.WorkAuthorizationRestrictions(job.Title)
 	return titleClearance || clearanceOrCitizenshipDetails[job.SponsorshipDetails]
 }
 
@@ -92,7 +92,7 @@ func citizenshipCandidate(job JobSummary, vault *ApplicantProfile) bool {
 	if vault == nil || (len(vault.AuthorizedCountries) == 0 && (vault.NeedsSponsorship == nil || !*vault.NeedsSponsorship)) {
 		return false
 	}
-	_, titleCitizenship := ingest.WorkAuthorizationRestrictions(job.Title)
+	_, titleCitizenship := jobparse.WorkAuthorizationRestrictions(job.Title)
 	return titleCitizenship || clearanceOrCitizenshipDetails[job.SponsorshipDetails]
 }
 

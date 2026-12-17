@@ -923,9 +923,6 @@ returning id::text`, companyID).Scan(&jobID); err != nil {
 		again["newlyQueued"] != float64(0) {
 		t.Fatalf("requeue %v", again)
 	}
-	if got := h.queueAutoMatchPicks(ctx, profileID, []autopilotPick{{AppID: run["applicationId"].(string), Score: -1}}, true); got.Queued != 0 || got.AlreadyOpen != 1 {
-		t.Fatalf("automatic matching counted an existing run as newly queued: %+v", got)
-	}
 	if restored, ok, err := repo.AdjustCredits(ctx, profileID, availableCredits, "ai_apply_test", "duplicate-restore", 0); err != nil || !ok || restored != availableCredits {
 		t.Fatalf("restore credits %d %t %v", restored, ok, err)
 	}

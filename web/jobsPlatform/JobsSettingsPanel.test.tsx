@@ -28,7 +28,6 @@ vi.mock('@/platform/config/siteConfigContext', () => ({
 
 const health: JobsHealth = {
   kpis: null,
-  loops: null,
   loading: false,
   error: '',
   refresh: () => {},
@@ -154,14 +153,10 @@ describe('JobsSettingsPanel', () => {
     ).toBe(true);
   });
 
-  it('opens source, extension and AI settings from module configuration', async () => {
+  it('opens extension and AI settings from module configuration', async () => {
     const onOpenTab = renderPanel();
-    fireEvent.click(await screen.findByRole('button', { name: /Manage company boards/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Aggregator feeds/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Manage extension connections/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Manage extension connections/ }));
     fireEvent.click(screen.getByRole('button', { name: /AI providers and apply pacing/ }));
-    expect(onOpenTab).toHaveBeenCalledWith('sources');
-    expect(onOpenTab).toHaveBeenCalledWith('sources', { view: 'feeds' });
     expect(onOpenTab).toHaveBeenCalledWith('extension');
     expect(onOpenTab).toHaveBeenCalledWith('ai');
   });

@@ -226,23 +226,6 @@ func (h *Handler) handlePutAIApplySettings(w http.ResponseWriter, r *http.Reques
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings save failed")
 		return
 	}
-	// Automatic or hybrid mode rides the matching pass, which only scans profiles with
-	// recommendations on — switching to auto or hybrid turns them on. Only that
-	// field is written, so a preferences save in flight is not undone.
-	if (saved.Mode == "auto" || saved.Mode == "hybrid") && saved.Enabled {
-		prefs, err := h.repo.GetApplyPreferences(ctx, p.ID)
-		if err == nil && !prefs.AutopilotEnabled {
-			if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: true}, []string{"autopilotEnabled"}); err != nil {
-				slog.Warn("jobs: AI Apply could not enable recommendations", "profile", p.ID, "error", err)
-			} else {
-				if runStore, ok := h.repo.(autopilotRunStore); ok {
-					if perr := runStore.SetAutopilotRunPaused(ctx, p.ID, false); perr != nil {
-						slog.Warn("jobs: AI Apply could not clear autopilot pause", "profile", p.ID, "error", perr)
-					}
-				}
-			}
-		}
-	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"settings": saved})
 }
 

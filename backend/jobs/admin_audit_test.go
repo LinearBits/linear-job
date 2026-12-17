@@ -56,27 +56,6 @@ func TestAuditedSkipsRefusedAndFailedWrites(t *testing.T) {
 	}
 }
 
-func TestCompanyUpdateFromBodyValidatesAnOperatorEdit(t *testing.T) {
-	str := func(s string) *string { return &s }
-	on := true
-	if _, msg := companyUpdateFromBody(nil, nil, nil, nil); msg != "nothing to update" {
-		t.Fatalf("empty edit: %q", msg)
-	}
-	if _, msg := companyUpdateFromBody(str("  "), nil, nil, nil); msg == "" {
-		t.Fatal("a blank name must be refused")
-	}
-	if _, msg := companyUpdateFromBody(nil, str("workday-ish"), nil, nil); msg != "unsupported atsProvider" {
-		t.Fatalf("bad provider: %q", msg)
-	}
-	upd, msg := companyUpdateFromBody(str(" Stripe "), str("greenhouse"), str(" stripe "), &on)
-	if msg != "" || *upd.Name != "Stripe" || *upd.BoardToken != "stripe" || *upd.ATSProvider != "greenhouse" || !*upd.PollEnabled {
-		t.Fatalf("edit = %+v, msg %q", upd, msg)
-	}
-	if upd, _ := companyUpdateFromBody(nil, nil, str("acme"), nil); upd.PollEnabled != nil || upd.Name != nil {
-		t.Fatalf("token-only edit touched other fields: %+v", upd)
-	}
-}
-
 // Every operator write under /api/jobs/admin is recorded in the platform audit
 // log, including the ones that only reach out (a source probe, a company
 // discovery), so a new route cannot skip it.

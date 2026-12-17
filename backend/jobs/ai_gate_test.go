@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
 
@@ -175,23 +174,6 @@ func TestResolveAIClientProviderAndLegacyFallback(t *testing.T) {
 	}
 	if allowed, _ := newTestHandler(nil, nil, nil, active, nil, nil).resolveAllowedAI(ctx, &profile.Profile{ID: testProfileID, PlanID: "free"}); allowed != nil {
 		t.Fatal("empty active credential must not unlock shared AI")
-	}
-}
-
-func TestHandleReviewDeckGatesSharedAIAndBreaksOnSpendGuardErrors(t *testing.T) {
-	raw, err := os.ReadFile("preferences_review.go")
-	if err != nil {
-		t.Fatal(err)
-	}
-	src := string(raw)
-	for _, needle := range []string{
-		`h.resolveAllowedAI(ctx, p)`,
-		`errors.Is(err, aispend.ErrKillSwitch)`,
-		`errors.Is(err, aispend.ErrSpendCeiling)`,
-	} {
-		if !strings.Contains(src, needle) {
-			t.Errorf("preferences_review.go missing %q", needle)
-		}
 	}
 }
 

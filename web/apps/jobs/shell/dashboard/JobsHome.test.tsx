@@ -293,19 +293,14 @@ describe('JobsHome', () => {
     expect(activeLabel.previousElementSibling?.textContent).toBe('0');
   });
 
-  it('shows the next steps, pipeline, alerts, interviews, and résumé fit', async () => {
+  it('shows the next steps, pipeline, interviews, and résumé readiness', async () => {
     renderHome();
-    const next = await openNeedsAttention(/^Needs attention: 3 items$/);
-    expect(within(next).getAllByRole('link')).toHaveLength(3);
+    const next = await openNeedsAttention(/^Needs attention: 2 items$/);
+    expect(within(next).getAllByRole('link')).toHaveLength(2);
     expect(within(next).getByText('2 unread messages')).toBeTruthy();
 
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
-
-    const alerts = screen.getByRole('region', { name: 'Saved-search matches' });
-    expect(
-      (await within(alerts).findByRole('link', { name: /Remote Go/ })).getAttribute('href'),
-    ).toBe('/jobs/search?savedSearch=s1');
 
     const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
     expect(await within(interviews).findByText('Platform onsite')).toBeTruthy();
@@ -316,13 +311,7 @@ describe('JobsHome', () => {
     ).toBe('/learn/problems');
 
     const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText('12')).toBeTruthy();
-    expect(within(resume).getByRole('img', { name: 'Machine learning' })).toBeTruthy();
-    expect(
-      within(resume)
-        .getByRole('link', { name: /Senior Go Engineer/ })
-        .getAttribute('href'),
-    ).toBe('/jobs/search?job=j9');
+    expect(await within(resume).findByText('Backend CV')).toBeTruthy();
   });
 
   it('removes a past interview and its preparation action when the tab becomes visible', async () => {
@@ -423,25 +412,21 @@ describe('JobsHome', () => {
   });
 
   it('keeps a failing card honest without blanking the others', async () => {
-    vi.mocked(listSavedSearchesStrict).mockRejectedValue(new Error('offline'));
+    vi.mocked(listInterviewEvents).mockRejectedValue(new Error('offline'));
     renderHome();
-    const alerts = screen.getByRole('region', { name: 'Saved-search matches' });
-    expect(await within(alerts).findByText(/Couldn’t load this right now/)).toBeTruthy();
+    const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
+    expect(await within(interviews).findByText(/Couldn’t load this right now/)).toBeTruthy();
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
   });
 
-  it('shows fast cards while résumé matching is still loading', async () => {
+  it('shows fast cards while résumé loading is still in flight', async () => {
     vi.mocked(listResumesResult).mockReturnValueOnce(new Promise(() => {}));
     renderHome();
     const pipeline = screen.getByRole('region', { name: 'Job tracker' });
     expect(await within(pipeline).findByText('5')).toBeTruthy();
     const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
     expect(within(resume).getByLabelText('Loading')).toBeTruthy();
-    expect(
-      within(screen.getByRole('region', { name: 'Saved-search matches' })).getByText('Remote Go'),
-    ).toBeTruthy();
-    // Tracker, alerts, and interviews have settled, so the pill shows its count.
     expect(
       await screen.findByRole('button', { name: /^Needs attention: \d+ items?$/ }),
     ).toBeTruthy();
@@ -571,20 +556,7 @@ describe('JobsHome', () => {
     expect(within(pipeline).queryByText('Applications per week')).toBeNull();
   });
 
-  it('counts strong fits from the Strong fit verdict floor, the same as Insights', async () => {
-    renderHome();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText(`at ${STRONG_FIT_SCORE}%+`)).toBeTruthy();
-    expect(getMatchCount).toHaveBeenCalledWith('r1', STRONG_FIT_SCORE);
-    expect(STRONG_FIT_SCORE).toBe(65);
-  });
-
   it('says so when a scored résumé has no strong matches yet', async () => {
-    vi.mocked(listResumeMatches).mockResolvedValue({
-      resumeId: 'r1',
-      scoring: 'ready',
-      matches: [],
-    });
     renderHome();
     const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
     expect(await within(resume).findByText('No strong matches yet')).toBeTruthy();
@@ -593,15 +565,6 @@ describe('JobsHome', () => {
         .getByRole('link', { name: /Browse roles/ })
         .getAttribute('href'),
     ).toBe('/jobs/search');
-  });
-
-  it('says the matches did not load instead of "Scoring roles"', async () => {
-    vi.mocked(listResumeMatches).mockResolvedValue(null);
-    renderHome();
-    const resume = screen.getByRole('region', { name: 'Résumé & top matches' });
-    expect(await within(resume).findByText('Matches did not load')).toBeTruthy();
-    expect(within(resume).queryByText('Scoring roles')).toBeNull();
-    expect(within(resume).getByRole('button', { name: 'Try again' })).toBeTruthy();
   });
 
   it('searches with the typed role, remote, and goes straight to a picked company', async () => {
@@ -643,14 +606,14 @@ describe('JobsHome', () => {
 
   it('dismisses a next step and restores it from the same popover', async () => {
     renderHome();
-    const next = await openNeedsAttention(/^Needs attention: 3 items$/);
+    const next = await openNeedsAttention(/^Needs attention: 2 items$/);
     fireEvent.click(within(next).getByRole('button', { name: 'Dismiss 2 unread messages' }));
-    expect(within(next).getAllByRole('link')).toHaveLength(2);
-    expect(screen.getByRole('button', { name: 'Needs attention: 2 items' }).textContent).toContain(
-      '2 to do',
+    expect(within(next).getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Needs attention: 1 item' }).textContent).toContain(
+      '1 to do',
     );
     fireEvent.click(within(next).getByRole('button', { name: 'Restore 1 dismissed' }));
-    expect(within(next).getAllByRole('link')).toHaveLength(3);
+    expect(within(next).getAllByRole('link')).toHaveLength(2);
   });
 
   it('folds quick searches, every tech role, and recent searches into one Browse dropdown', () => {
@@ -680,13 +643,12 @@ describe('JobsHome', () => {
     expect(screen.queryByRole('group', { name: 'Recent searches' })).toBeNull();
   });
 
-  it('caps the summary pills and folds the rest into a +N popover', async () => {
+  it('renders live summary pills for active applications, weekly goal, and interviews', async () => {
     renderHome();
     const summary = await screen.findByRole('group', { name: 'Job search summary' });
     await within(summary).findByRole('link', { name: /^5\s*active$/ });
-    expect(within(summary).queryByRole('link', { name: /strong fits$/ })).toBeNull();
-    fireEvent.click(within(summary).getByRole('button', { name: '2 more: Job search summary' }));
-    expect(screen.getByRole('link', { name: /strong fits$/ })).toBeTruthy();
+    expect(within(summary).getByRole('link', { name: /^0\s*of 5 this week$/ })).toBeTruthy();
+    expect(within(summary).getByRole('link', { name: /^1\s*interview$/ })).toBeTruthy();
   });
 
   it('hides, reorders, and resets Home cards from Customize, and remembers it', async () => {

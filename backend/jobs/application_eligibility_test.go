@@ -2,33 +2,11 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
-	"net/http/httptest"
 	"testing"
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
-
-func TestJobDetailExposesEligibilityWithoutMutatingCachedJob(t *testing.T) {
-	old := time.Now().Add(-61 * 24 * time.Hour)
-	job := &JobDetail{JobSummary: JobSummary{ID: testJobID, Status: "active", PostedAt: &old}, Description: "Full job description"}
-	h := &Handler{repo: &featureTestStore{job: job}}
-	req := httptest.NewRequest("GET", "/api/jobs/jobs/"+testJobID, nil)
-	req.SetPathValue("id", testJobID)
-	rec := httptest.NewRecorder()
-	h.handleGetJob(rec, req)
-	var got JobDetail
-	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if rec.Code != 200 || got.ApplicationEligibility == nil || got.ApplicationEligibility.CanApply || got.ApplicationEligibility.Category != "very_old" || got.Description != job.Description {
-		t.Fatalf("status=%d response=%s", rec.Code, rec.Body.String())
-	}
-	if job.ApplicationEligibility != nil {
-		t.Fatal("response mutated stored job")
-	}
-}
 
 func TestQueueRejectsOldJobBeforeCreditsOrPreparation(t *testing.T) {
 	for _, age := range []int{30, 60, 100} {

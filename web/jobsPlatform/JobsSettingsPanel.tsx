@@ -11,7 +11,6 @@ import {
   ArrowDownAZ,
   ArrowUpRight,
   BrainCircuit,
-  Building2,
   Check,
   Chrome,
   Clock3,
@@ -33,7 +32,6 @@ import {
   Plug,
   RefreshCw,
   RotateCcw,
-  Rss,
   Save,
   Server,
   ShieldCheck,
@@ -74,14 +72,12 @@ import {
   normalizeJobsSiteConfig,
 } from '@/lib/siteConfig';
 import { countLabel } from '@/lib/utils/plural';
-import { pollFreshness, pollIntervalMinutes, type JobsTab } from './jobsHealth';
+import type { JobsTab } from './jobsHealth';
 import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from './jobsVocabulary';
 import type { JobsHealth } from './useJobsHealth';
 
 const URL_MAX = 300;
 const CONFIGURATION_LINKS = [
-  { label: 'Manage company boards', icon: Building2, tab: 'sources' },
-  { label: 'Aggregator feeds and limits', icon: Rss, tab: 'sources', params: { view: 'feeds' } },
   { label: 'Manage extension connections', icon: Plug, tab: 'extension' },
   { label: 'AI providers and apply pacing', icon: BrainCircuit, tab: 'ai' },
 ] as const;
@@ -353,9 +349,6 @@ export function JobsSettingsPanel({
     }));
 
   const kpis = health.kpis;
-  const freshness = kpis
-    ? pollFreshness(kpis.catalog.pollStaleMinutes, pollIntervalMinutes(health.loops))
-    : null;
   const browseOrder: readonly string[] =
     form.featuredRoles.length > 0 ? form.featuredRoles : ROLE_CATEGORIES;
 
@@ -554,11 +547,6 @@ export function JobsSettingsPanel({
                           <Icon className="h-3.5 w-3.5" />
                         </span>
                         <span className="min-w-0 flex-1 truncate">{roleLabel(role)}</span>
-                        {kpis?.byRole[role] != null ? (
-                          <span className="text-[10.5px] font-medium tabular-nums text-ink3">
-                            {(kpis.byRole[role] ?? 0).toLocaleString()}
-                          </span>
-                        ) : null}
                         {selected ? (
                           <span className="grid size-5 shrink-0 place-items-center rounded-full bg-[color:var(--role-hue)] text-[10px] font-bold text-white">
                             {position + 1}
@@ -705,34 +693,33 @@ export function JobsSettingsPanel({
             icon={Wrench}
             color="#f59e0b"
             title="Module configuration"
-            description="Manage job sources, Job Companion connections and AI Apply."
+            description="Manage Job Companion connections, AI providers, and AI Apply."
           >
             <dl className="grid grid-cols-2 gap-2">
               <Stat
-                label="Company boards"
-                value={kpis ? kpis.catalog.boards.toLocaleString() : '—'}
+                label="Tracked applications"
+                value={kpis ? kpis.candidates.applications.toLocaleString() : '—'}
               />
               <Stat
-                label="Polling on"
-                value={kpis ? kpis.catalog.pollEnabledBoards.toLocaleString() : '—'}
+                label="Résumés"
+                value={kpis ? kpis.candidates.resumes.toLocaleString() : '—'}
               />
               <Stat
-                label="Live tech roles"
-                value={kpis ? kpis.catalog.visibleJobs.toLocaleString() : '—'}
+                label="Extension keys"
+                value={kpis ? kpis.candidates.activeExtensionTokens.toLocaleString() : '—'}
               />
               <Stat
-                label="Last poll"
-                value={freshness?.label ?? '—'}
-                {...(freshness ? { tone: freshness.tone } : {})}
+                label="Employer postings"
+                value={kpis ? kpis.employers.publishedPostings.toLocaleString() : '—'}
               />
             </dl>
             <div className="mt-2.5 grid gap-1.5">
-              {CONFIGURATION_LINKS.map(({ label, icon: Icon, tab, ...link }) => (
+              {CONFIGURATION_LINKS.map(({ label, icon: Icon, tab }) => (
                 <button
                   key={label}
                   type="button"
                   className={cn(btnCls, 'justify-start')}
-                  onClick={() => ('params' in link ? onOpenTab(tab, link.params) : onOpenTab(tab))}
+                  onClick={() => onOpenTab(tab)}
                 >
                   <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                   {label}
@@ -742,7 +729,7 @@ export function JobsSettingsPanel({
             </div>
             {kpis ? (
               <p className="mt-2 text-[11px] text-ink3">
-                {countLabel(kpis.catalog.newJobs24h, 'role')} first seen in the last 24 h.
+                {countLabel(kpis.candidates.applications7d, 'application')} tracked in the last 7 d.
               </p>
             ) : null}
           </SettingsCard>

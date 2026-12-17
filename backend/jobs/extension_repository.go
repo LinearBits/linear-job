@@ -297,12 +297,11 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	}
 	if existing != nil {
 		if existing.MatchedBy == "clientEventId" {
-			return *existing, false, r.enrichExtensionJobFields(ctx, pid, existing.ApplicationID, ExtensionCaptureInput{})
+			return *existing, false, nil
 		}
 		updated, updateErr := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, existing, input)
 		if updateErr == nil {
 			r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
-			updateErr = r.enrichExtensionJobFields(ctx, pid, updated.ApplicationID, input)
 		}
 		return updated, false, updateErr
 	}
@@ -379,7 +378,6 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 			updated, updateErr := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, existing, input)
 			if updateErr == nil {
 				r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
-				updateErr = r.enrichExtensionJobFields(ctx, pid, updated.ApplicationID, input)
 			}
 			return updated, false, updateErr
 		}
@@ -392,7 +390,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 		record.MatchedBy = "new"
 	}
 	r.promoteOrLinkExtensionJob(ctx, pid, record.ApplicationID, input)
-	return record, created, r.enrichExtensionJobFields(ctx, pid, record.ApplicationID, input)
+	return record, created, nil
 }
 
 func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQueryer, pid pgtype.UUID, existing *ExtensionCaptureRecord, input ExtensionCaptureInput) (ExtensionCaptureRecord, error) {

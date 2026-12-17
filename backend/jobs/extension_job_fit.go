@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -90,7 +89,6 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 	}
 	title := clampLen(strings.TrimSpace(body.Title), maxTitleLen)
 	company := clampLen(strings.TrimSpace(body.Company), maxTitleLen)
-	location := clampLen(strings.TrimSpace(body.Location), maxShortFieldLen)
 	pageURL := strings.TrimSpace(body.URL)
 	applyURL := extensionApplyURL(body.ApplyURL)
 	jd := strings.TrimSpace(body.Description)
@@ -100,57 +98,9 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	var catalogMatch *CatalogMatchJob
-	var jobDetail *JobDetail
-	var catalogConfidence string
-
-	if matchStore, ok := h.repo.(catalogMatchStore); ok && matchStore != nil && (pageURL != "" || (title != "" && company != "")) {
-		in := CatalogMatchInput{
-			Title:    title,
-			Company:  company,
-			Location: location,
-		}
-		var pageCanonical string
-		if pageURL != "" {
-			if canonical, err := canonicalizeExtensionURL(pageURL); err == nil {
-				pageCanonical = canonical
-				in.PageURLs = catalogApplyURLForms(pageURL, canonical)
-			}
-		}
-		if applyURL != "" {
-			in.ApplyURLs = catalogApplyURLForms(strings.TrimSpace(body.ApplyURL), applyURL)
-		}
-		if provider := normalizeExtensionATS(body.ATS); catalogATSProvider(provider) && strings.TrimSpace(body.ExternalJobID) != "" {
-			in.ATSProvider = provider
-			in.ExternalJobID = strings.TrimSpace(body.ExternalJobID)
-			in.BoardToken = catalogBoardToken(pageCanonical, applyURL, provider)
-		}
-		mCtx, cancel := context.WithTimeout(r.Context(), catalogMatchTimeout)
-		mRes, merr := matchStore.MatchCatalogJob(mCtx, profileID, in)
-		cancel()
-		if merr == nil && mRes.Matched && mRes.Job != nil {
-			catalogMatch = mRes.Job
-			catalogConfidence = mRes.Confidence
-			if title == "" {
-				title = mRes.Job.Title
-			}
-			if company == "" {
-				company = mRes.Job.Company
-			}
-			if detail, derr := h.repo.GetJob(r.Context(), mRes.Job.ID); derr == nil && detail != nil {
-				jobDetail = detail
-				if jd == "" {
-					jd = detail.Description
-				}
-			}
-		} else if merr != nil {
-			slog.Warn("jobs: extension job-fit catalog lookup failed", "error", merr)
-		}
-	}
-
 	resp := map[string]any{
-		"catalogMatched":    catalogMatch != nil,
-		"catalogConfidence": catalogConfidence,
+		"catalogMatched":    false,
+		"catalogConfidence": "",
 		"title":             title,
 		"company":           company,
 		"matched":           false,
@@ -159,27 +109,11 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 		"warmContactsCount": 0,
 		"warmContacts":      []extensionWarmContact{},
 	}
-	if catalogMatch != nil {
-		resp["catalogJob"] = catalogMatch
-	}
-	if jobDetail != nil {
-		resp["ghostScore"] = jobDetail.GhostScore
-		resp["sponsorship"] = jobDetail.Sponsorship
-		resp["salaryMin"] = jobDetail.SalaryMin
-		resp["salaryMax"] = jobDetail.SalaryMax
-		resp["salaryCurrency"] = jobDetail.SalaryCurrency
-		resp["remote"] = jobDetail.Remote
-	}
 
 	if h.resumes != nil && (jd != "" || title != "") {
 		resolvedID, mapping, found, _ := h.resolveExtensionResumeMapping(r.Context(), profileID, strings.TrimSpace(body.ResumeID), strings.TrimSpace(body.VariantID))
 		if found && len(mapping) > 0 {
-			jobID := ""
-			if catalogMatch != nil {
-				jobID = catalogMatch.ID
-			}
 			eval := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
-				ID:          jobID,
 				Title:       title,
 				CompanyName: company,
 				Description: jd,
@@ -201,7 +135,6 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 				resp["missingSkills"] = eval.MissingSkills
 			}
 			if rec := h.recommendResumesForJob(r.Context(), profileID, JobMatchData{
-				ID:          jobID,
 				Title:       title,
 				CompanyName: company,
 				Description: jd,
@@ -236,14 +169,9 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 		if histStore, ok := h.repo.(reapplyHistoryStore); ok {
 			now := time.Now().UTC()
 			if priors, perr := histStore.ListRecentSubmittedApplications(r.Context(), profileID, now.Add(-time.Duration(cooldownDays)*24*time.Hour)); perr == nil {
-				jobID := ""
 				canon := firstNonBlank(applyURL, pageURL)
-				if catalogMatch != nil {
-					jobID = catalogMatch.ID
-				}
 				if conflict := detectReapplyConflict(reapplyTarget{
-					TargetID:     firstNonBlank(jobID, "extension-page"),
-					JobID:        jobID,
+					TargetID:     "extension-page",
 					CanonicalURL: canon,
 					Company:      company,
 					Title:        title,

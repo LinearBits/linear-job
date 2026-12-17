@@ -470,20 +470,13 @@ func mcpSetAutopilot(ctx context.Context, h *Handler, p *jobcontract.Profile, ar
 	return map[string]any{"running": running}, nil
 }
 
-// setAutopilot pauses or resumes the matching pass, as the web buttons do.
+// setAutopilot keeps legacy MCP callers informed that board autopilot is retired.
 func (h *Handler) setAutopilot(ctx context.Context, p *jobcontract.Profile, running bool) error {
 	if running {
-		if code, msg := h.requireEntitlement(ctx, p, jobcontract.FlagAutoApply); code != 0 {
-			return mcpUserError{msg}
-		}
+		return mcpUserError{"Job-board autopilot has been retired. Queue saved or captured roles with Assisted AI Apply instead."}
 	}
-	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: running}, []string{"autopilotEnabled"}); err != nil {
+	if _, err := h.patchApplyPreferences(ctx, p.ID, ApplyPreferences{AutopilotEnabled: false}, []string{"autopilotEnabled"}); err != nil {
 		return err
-	}
-	if store, ok := h.repo.(autopilotRunStore); ok {
-		if err := store.SetAutopilotRunPaused(ctx, p.ID, !running); err != nil {
-			return err
-		}
 	}
 	return nil
 }

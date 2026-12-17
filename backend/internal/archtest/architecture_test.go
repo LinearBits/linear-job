@@ -25,25 +25,19 @@ const (
 // recorded line count while trending down below maxFileLines (600).
 // Splitting any file < 600 lines requires deleting its ratchet entry.
 var oversizeFileRatchet = map[string]int{
-	"employer/applicants_repository.go":          649,
-	"jobs/ai_apply_features.go":                  623,
-	"jobs/ai_apply_logic.go":                     704,
-	"jobs/applicant_profile.go":                  625,
-	"jobs/autopilot.go":                          736,
-	"jobs/email_apply_delivery_repository.go":    684,
-	"jobs/entity_intel_repository.go":            709,
-	"jobs/extension_api.go":                      676,
-	"jobs/extension_catalog_match_repository.go": 736,
-	"jobs/interview_loops.go":                    678,
-	"jobs/mail_actions.go":                       701,
-	"jobs/models.go":                             723,
-	"jobs/preferences_review.go":                 628,
-	"jobs/repository_applications.go":            641,
-	"jobs/resume_enrichment.go":                  637,
-	"jobs/salary_insights_queries.go":            624,
-	"jobs/saved_searches.go":                     689,
-	"jobs/telegram.go":                           654,
-	"resume/api.go":                              635,
+	"employer/applicants_repository.go":       649,
+	"jobs/ai_apply_features.go":               623,
+	"jobs/ai_apply_logic.go":                  704,
+	"jobs/applicant_profile.go":               625,
+	"jobs/email_apply_delivery_repository.go": 684,
+	"jobs/extension_api.go":                   676,
+	"jobs/interview_loops.go":                 678,
+	"jobs/mail_actions.go":                    701,
+	"jobs/models.go":                          723,
+	"jobs/repository_applications.go":         641,
+	"jobs/resume_enrichment.go":               637,
+	"jobs/telegram.go":                        654,
+	"resume/api.go":                           635,
 }
 
 func backendRoot(t *testing.T) string {
@@ -65,7 +59,7 @@ func backendRoot(t *testing.T) string {
 var allowedInternalDeps = map[string][]string{
 	".": {
 		"access", "eligibility", "employer", "internal/jobdb",
-		"jobs", "jobs/ingest", "mailinbound", "notify", "privacy", "resume",
+		"jobs", "mailinbound", "notify", "privacy", "resume",
 	},
 	"access":                  {},
 	"access/accesstest":       {},
@@ -73,6 +67,7 @@ var allowedInternalDeps = map[string][]string{
 	"internal/applymail":      {},
 	"internal/jobai":          {},
 	"internal/jobmail":        {},
+	"internal/jobparse":       {"internal/postingtext", "jobs/policyrules"},
 	"internal/roles":          {},
 	"internal/postingtext":    {},
 	"jobs/policyrules":        {},
@@ -85,8 +80,7 @@ var allowedInternalDeps = map[string][]string{
 	"employer":                {"access", "eligibility", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
 	"resume":                  {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":             {"access", "internal/applymail", "internal/jobai"},
-	"jobs/ingest":             {"access", "internal/jobdb", "internal/jobdb/postgres", "internal/postingtext", "internal/roles", "jobs/policyrules"},
-	"jobs":                    {"access", "eligibility", "internal/applymail", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/ingest", "jobs/policyrules", "notify"},
+	"jobs":                    {"access", "eligibility", "internal/applymail", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
 }
 
 func TestLayerBoundaries(t *testing.T) {

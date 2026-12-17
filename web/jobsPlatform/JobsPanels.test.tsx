@@ -6,30 +6,20 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import type { Profile } from '@linearbits/shared/api/types';
-import { boardInputError } from './CompanyBoardDialog';
 import {
   decideEmployerVerification,
-  deleteCompanyBoard,
-  listCompanyBoards,
   listExtensionTokens,
-  listIngestSources,
   listOutbox,
   listPendingEmployers,
   resolveEmailApply,
   retryOutboxItem,
   revokeExtensionToken,
-  addCompanyBoard,
-  updateCompanyBoard,
-  updateIngestSource,
-  setCompanyPolling,
-  type CompanyBoard,
   type ExtensionToken,
   type OutboxItem,
 } from './jobsAdminApi';
 import { JobsEmployersPanel } from './JobsEmployersPanel';
 import { JobsExtensionPanel, tokenStatus } from './JobsExtensionPanel';
 import { JobsOutboxPanel } from './JobsOutboxPanel';
-import { filterBoards, JobsSourcesPanel } from './JobsSourcesPanel';
 import { TestJobsAdminHostProvider } from './testHost.testSupport';
 
 const authState = {
@@ -42,13 +32,6 @@ const authState = {
 };
 vi.mock('./jobsAdminApi', async () => ({
   ...(await vi.importActual<typeof import('./jobsAdminApi')>('./jobsAdminApi')),
-  listCompanyBoards: vi.fn(),
-  listIngestSources: vi.fn(),
-  updateIngestSource: vi.fn(),
-  setCompanyPolling: vi.fn(),
-  deleteCompanyBoard: vi.fn(),
-  addCompanyBoard: vi.fn(),
-  updateCompanyBoard: vi.fn(),
   listOutbox: vi.fn(),
   retryOutboxItem: vi.fn(),
   resolveEmailApply: vi.fn(),
@@ -57,21 +40,6 @@ vi.mock('./jobsAdminApi', async () => ({
   listExtensionTokens: vi.fn(),
   revokeExtensionToken: vi.fn(),
 }));
-
-const board = (over: Partial<CompanyBoard> = {}): CompanyBoard => ({
-  id: 'c-1',
-  name: 'Acme',
-  slug: 'acme',
-  atsProvider: 'greenhouse',
-  boardToken: 'acme',
-  pollEnabled: true,
-  autoCreated: false,
-  logoUrl: '',
-  activeJobCount: 12,
-  lastPolledAt: '2026-11-10T10:00:00Z',
-  createdAt: '2026-10-01T00:00:00Z',
-  ...over,
-});
 
 const outboxItem = (over: Partial<OutboxItem> = {}): OutboxItem => ({
   kind: 'notification',
@@ -115,15 +83,6 @@ const page = <T,>(items: T[]) => ({
 });
 
 beforeEach(() => {
-  vi.mocked(listCompanyBoards).mockResolvedValue({
-    ok: true,
-    status: 200,
-    data: [
-      board(),
-      board({ id: 'c-2', name: 'Feedly', slug: 'feedly', autoCreated: true, pollEnabled: false }),
-    ],
-  });
-  vi.mocked(listIngestSources).mockResolvedValue({ ok: true, status: 200, data: [] });
   vi.mocked(listOutbox).mockResolvedValue(page([outboxItem()]));
   vi.mocked(listPendingEmployers).mockResolvedValue({
     ok: true,
@@ -144,267 +103,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-});
-
-describe('Sources', () => {
-  it('separates partial and unknown coverage from successful complete collections', () => {
-    const rows = [
-      board({ id: 'partial', lastListingComplete: false, lastPollStatus: 'ok' }),
-      board({ id: 'full', lastListingComplete: true }),
-      board({ id: 'unknown' }),
-    ];
-    const filter = { q: '', origin: 'all' as const, polling: 'all' as const };
-    expect(filterBoards(rows, { ...filter, status: 'partial' }).map((r) => r.id)).toEqual([
-      'partial',
-    ]);
-    expect(filterBoards(rows, { ...filter, status: 'unknown' }).map((r) => r.id)).toEqual([
-      'unknown',
-    ]);
-  });
-  it('filters boards by text, origin, polling and failed result', () => {
-    const rows = [
-      board({ atsProvider: 'rippling', lastPollStatus: 'error' }),
-      board({
-        id: 'c-2',
-        name: 'Feedly',
-        slug: 'feedly',
-        autoCreated: true,
-        pollEnabled: false,
-      }),
-    ];
-    expect(
-      filterBoards(rows, { q: 'FEED', origin: 'all', polling: 'all', status: 'all' }).map(
-        (r) => r.id,
-      ),
-    ).toEqual(['c-2']);
-    expect(
-      filterBoards(rows, { q: '', origin: 'curated', polling: 'all', status: 'all' }).map(
-        (r) => r.id,
-      ),
-    ).toEqual(['c-1']);
-    expect(
-      filterBoards(rows, { q: '', origin: 'all', polling: 'off', status: 'all' }).map((r) => r.id),
-    ).toEqual(['c-2']);
-    expect(
-      filterBoards(rows, { q: 'RIPPLING', origin: 'all', polling: 'all', status: 'failed' }).map(
-        (r) => r.id,
-      ),
-    ).toEqual(['c-1']);
-  });
-
-  it('supports Oorwin and Bullhorn boards without accepting unsafe portal URLs', () => {
-    const base = {
-      name: 'Agency',
-      atsProvider: 'bullhorn' as const,
-      boardToken: 'https://agency.example/wp-content/plugins/bullhorn-oscp/',
-      careersUrl: '',
-    };
-    expect(boardInputError(base)).toBe('');
-    expect(
-      boardInputError({
-        ...base,
-        boardToken: 'https://user@agency.example/wp-content/plugins/bullhorn-oscp/',
-      }),
-    ).not.toBe('');
-    expect(boardInputError({ ...base, atsProvider: 'oorwin', boardToken: 'eappstech' })).toBe('');
-    expect(boardInputError({ ...base, atsProvider: 'oorwin', boardToken: 'api' })).not.toBe('');
-  });
-
-  it('validates a board by hand or by careers URL the way the server does', () => {
-    const base = {
-      name: 'Acme',
-      atsProvider: 'lever' as const,
-      boardToken: 'acme',
-      careersUrl: '',
-    };
-    expect(boardInputError(base)).toBe('');
-    expect(boardInputError({ ...base, boardToken: 'acme corp' })).toMatch(/board identifier/);
-    expect(boardInputError({ ...base, name: ' ' })).toMatch(/company name/);
-    expect(
-      boardInputError({
-        ...base,
-        name: '',
-        boardToken: '',
-        careersUrl: 'https://jobs.lever.co/acme',
-      }),
-    ).toBe('');
-    expect(boardInputError({ ...base, careersUrl: 'jobs.lever.co/acme' })).toMatch(
-      /full careers page URL/,
-    );
-  });
-
-  it('validates enterprise career-site tokens the way the server does', () => {
-    const base = { name: 'Acme', boardToken: '', careersUrl: '' };
-    const check = (
-      atsProvider: 'eightfold' | 'oraclehcm' | 'amazon' | 'atlassian' | 'successfactors',
-      boardToken: string,
-    ) => boardInputError({ ...base, atsProvider, boardToken });
-    expect(check('eightfold', 'qualcomm.eightfold.ai/qualcomm.com')).toBe('');
-    expect(check('eightfold', 'apply.careers.microsoft.com/microsoft.com')).toBe('');
-    expect(check('eightfold', 'evil.example.com/microsoft.com')).toMatch(/host\/domain/);
-    expect(check('eightfold', 'a.b.eightfold.ai/x.com')).toMatch(/host\/domain/);
-    expect(check('oraclehcm', 'eeho.fa.us2/CX_45001')).toBe('');
-    expect(check('oraclehcm', 'jpmc.fa/CX_1001')).toBe('');
-    expect(check('oraclehcm', 'eofe.fa.us2/BNY-Careers')).toBe('');
-    expect(check('oraclehcm', 'jpmc.example/CX_1')).toMatch(/pod\.fa\.region/);
-    expect(check('amazon', 'amazon')).toBe('');
-    expect(check('amazon', 'aws')).toMatch(/amazon/);
-    expect(check('atlassian', 'atlassian')).toBe('');
-    expect(check('atlassian', 'atlassian.com')).toMatch(/atlassian/);
-    expect(check('successfactors', 'jobs.teradyne.com')).toBe('');
-    expect(check('successfactors', '10.0.0.1')).toMatch(/career site host/);
-    expect(check('successfactors', 'jobs.acme.internal')).toMatch(/career site host/);
-    expect(check('successfactors', 'https://jobs.teradyne.com')).toMatch(/career site host/);
-  });
-
-  it('switches a board’s polling in place', async () => {
-    vi.mocked(setCompanyPolling).mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: board({ pollEnabled: false }),
-    });
-    renderAt('/jobs?tab=sources', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: /On — polling Acme/ }));
-    await waitFor(() => expect(setCompanyPolling).toHaveBeenCalledWith('c-1', false));
-    expect(await screen.findByRole('button', { name: /Off — polling Acme/ })).toBeTruthy();
-  });
-
-  it('keeps a board busy until its own request finishes, whichever board answers first', async () => {
-    const answers: Array<(value: Awaited<ReturnType<typeof setCompanyPolling>>) => void> = [];
-    vi.mocked(setCompanyPolling).mockImplementation(
-      () => new Promise((resolve) => answers.push(resolve)),
-    );
-    renderAt('/jobs?tab=sources', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    const acme = await screen.findByRole('button', { name: /On — polling Acme/ });
-    fireEvent.click(acme);
-    const feedly = screen.getByRole('button', { name: /Off — polling Feedly/ });
-    fireEvent.click(feedly);
-    await waitFor(() => expect(setCompanyPolling).toHaveBeenCalledTimes(2));
-    expect((acme as HTMLButtonElement).disabled).toBe(true);
-    expect((feedly as HTMLButtonElement).disabled).toBe(true);
-
-    answers[0]!({ ok: true, status: 200, data: board({ pollEnabled: false }) });
-    await screen.findByRole('button', { name: /Off — polling Acme/ });
-    expect(
-      (screen.getByRole('button', { name: /Off — polling Feedly/ }) as HTMLButtonElement).disabled,
-    ).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: /Off — polling Feedly/ }));
-    expect(setCompanyPolling).toHaveBeenCalledTimes(2);
-  });
-
-  it('reads the board list only when the boards view is open', async () => {
-    renderAt('/jobs?tab=sources&view=feeds', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    await waitFor(() => expect(listIngestSources).toHaveBeenCalledTimes(1));
-    expect(listCompanyBoards).not.toHaveBeenCalled();
-  });
-
-  it('reads the board list again after a feed change, only once the boards view opens', async () => {
-    vi.mocked(listIngestSources).mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: [
-        {
-          source: 'remotive',
-          kind: 'aggregator',
-          enabled: true,
-          fetchCap: 300,
-          priority: 70,
-          displayName: 'Remotive',
-          description: '',
-          homepageUrl: '',
-          lastPolledAt: null,
-          lastSucceededAt: null,
-          lastError: '',
-          lastJobCount: 0,
-        },
-      ],
-    });
-    vi.mocked(updateIngestSource).mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: { updated: true },
-    });
-    renderAt('/jobs?tab=sources', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    await screen.findByRole('button', { name: /On — polling Acme/ });
-    expect(listCompanyBoards).toHaveBeenCalledTimes(1);
-
-    fireEvent.click(screen.getByRole('tab', { name: /Feeds & ATS/ }));
-    fireEvent.click(await screen.findByRole('button', { name: /Remotive ingest/ }));
-    await waitFor(() => expect(listIngestSources).toHaveBeenCalledTimes(2));
-    // Feeds never show boards, so nothing is read from here.
-    expect(listCompanyBoards).toHaveBeenCalledTimes(1);
-
-    // A feed (or its poll) can add boards and roles: the board list is read again on return.
-    fireEvent.click(screen.getByRole('tab', { name: /Company boards/ }));
-    await waitFor(() => expect(listCompanyBoards).toHaveBeenCalledTimes(2));
-    fireEvent.click(screen.getByRole('tab', { name: /Feeds & ATS/ }));
-    fireEvent.click(screen.getByRole('tab', { name: /Company boards/ }));
-    await screen.findByRole('button', { name: /On — polling Acme/ });
-    expect(listCompanyBoards).toHaveBeenCalledTimes(2);
-  });
-
-  it('opens the first page again when the filters are cleared', async () => {
-    const many = Array.from({ length: 120 }, (_, i) =>
-      board({
-        id: `c-${i}`,
-        name: `Company ${String(i).padStart(3, '0')}`,
-        slug: `company-${i}`,
-        autoCreated: i % 2 === 0,
-      }),
-    );
-    vi.mocked(listCompanyBoards).mockResolvedValue({ ok: true, status: 200, data: many });
-    renderAt('/jobs?tab=sources&origin=feed', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    expect(await screen.findByText('1–50 of 60 boards')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByText('51–60 of 60 boards')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Clear/ }));
-    expect(await screen.findByText('1–50 of 120 boards')).toBeTruthy();
-  });
-
-  it('deletes a board only after its slug is typed', async () => {
-    vi.mocked(deleteCompanyBoard).mockResolvedValue({ ok: true, status: 204, data: null });
-    const onChanged = vi.fn();
-    renderAt('/jobs?tab=sources', <JobsSourcesPanel reload={0} onChanged={onChanged} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete Acme' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete Acme?' });
-    expect(within(dialog).getByText(/12 live roles/)).toBeTruthy();
-    const confirm = within(dialog).getByRole('button', {
-      name: 'Delete board',
-    }) as HTMLButtonElement;
-    expect(confirm.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'acme' } });
-    expect(confirm.disabled).toBe(false);
-    fireEvent.click(confirm);
-    await waitFor(() => expect(deleteCompanyBoard).toHaveBeenCalledWith('c-1'));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Delete Acme' })).toBeNull());
-    expect(onChanged).toHaveBeenCalled();
-  });
-
-  it('edits a board in place, starting from its current identifier', async () => {
-    vi.mocked(updateCompanyBoard).mockResolvedValue({
-      ok: true,
-      status: 200,
-      data: board({ name: 'Acme Inc', atsProvider: 'ashby', boardToken: 'acme-inc' }),
-    });
-    renderAt('/jobs?tab=sources', <JobsSourcesPanel reload={0} onChanged={vi.fn()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Acme' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Edit Acme' });
-    const token = within(dialog).getByPlaceholderText('acme') as HTMLInputElement;
-    expect(token.value).toBe('acme');
-    fireEvent.change(within(dialog).getByDisplayValue('Acme'), { target: { value: 'Acme Inc' } });
-    fireEvent.change(within(dialog).getByRole('combobox'), { target: { value: 'ashby' } });
-    fireEvent.change(token, { target: { value: 'acme-inc' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save board' }));
-    await waitFor(() =>
-      expect(updateCompanyBoard).toHaveBeenCalledWith('c-1', {
-        name: 'Acme Inc',
-        atsProvider: 'ashby',
-        boardToken: 'acme-inc',
-        careersUrl: '',
-      }),
-    );
-    expect(addCompanyBoard).not.toHaveBeenCalled();
-  });
 });
 
 describe('Mail', () => {

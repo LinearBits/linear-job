@@ -143,45 +143,6 @@ func TestKeepOmittedPreferenceFieldsKeepsStoredPlaces(t *testing.T) {
 	}
 }
 
-func TestMatchesPreferencesNewFilters(t *testing.T) {
-	job := JobSummary{Title: "Senior Engineer", Location: "London, UK", Seniority: "senior", EmploymentType: "full_time",
-		Industry: "Financial Services", WorkMode: "hybrid", SalaryMax: intPtr(90000), SalaryCurrency: "GBP"}
-	cases := []struct {
-		name  string
-		prefs ApplyPreferences
-		job   JobSummary
-		want  bool
-	}{
-		{"level match", ApplyPreferences{ExperienceLevels: []string{"senior", "staff"}}, job, true},
-		{"level miss", ApplyPreferences{ExperienceLevels: []string{"junior"}}, job, false},
-		{"level unknown on job", ApplyPreferences{ExperienceLevels: []string{"junior"}}, JobSummary{Location: "x"}, true},
-		{"type miss", ApplyPreferences{JobTypes: []string{"contract"}}, job, false},
-		{"industry contains", ApplyPreferences{Industries: []string{"financial"}}, job, true},
-		{"industry miss", ApplyPreferences{Industries: []string{"Healthcare"}}, job, false},
-		{"salary below floor", ApplyPreferences{MinSalary: intPtr(100000), SalaryCurrency: "GBP"}, job, false},
-		{"salary other currency ignored", ApplyPreferences{MinSalary: intPtr(100000), SalaryCurrency: "USD"}, job, true},
-		{"place takes hybrid", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "London", Modes: []string{"hybrid"}}}}, job, true},
-		{"place on-site only", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "London", Modes: []string{"on_site"}}}}, job, false},
-		{"mode unstated matches on place", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "London", Modes: []string{"remote"}}}},
-			JobSummary{Location: "London, UK"}, true},
-		{"place elsewhere", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "Paris"}}}, job, false},
-		{"remote needs a remote place", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "Paris", Modes: []string{"on_site"}}}},
-			JobSummary{Location: "Remote", Remote: true}, false},
-		{"remote place", ApplyPreferences{LocationPrefs: []LocationPref{{Name: "UK", Modes: []string{"remote"}}}},
-			JobSummary{Location: "Remote", Remote: true}, true},
-		{"legacy names skip remote", ApplyPreferences{Locations: []string{"Paris"}}, JobSummary{Location: "Remote", Remote: true}, true},
-		{"within radius", ApplyPreferences{RadiusKm: intPtr(50), LocationPrefs: []LocationPref{{Name: "Reading", Lat: floatPtr(51.45), Lng: floatPtr(-0.97)}}},
-			JobSummary{Location: "Slough", Latitude: floatPtr(51.51), Longitude: floatPtr(-0.59)}, true},
-		{"beyond radius", ApplyPreferences{RadiusKm: intPtr(10), LocationPrefs: []LocationPref{{Name: "Reading", Lat: floatPtr(51.45), Lng: floatPtr(-0.97)}}},
-			JobSummary{Location: "Slough", Latitude: floatPtr(51.51), Longitude: floatPtr(-0.59)}, false},
-	}
-	for _, c := range cases {
-		if got := matchesPreferences(c.job, c.prefs); got != c.want {
-			t.Errorf("%s: got %v, want %v", c.name, got, c.want)
-		}
-	}
-}
-
 func TestAnswerSavedFacts(t *testing.T) {
 	vault := &ApplicantProfile{
 		DateOfBirth: "1990-05-01", SecurityClearance: "Secret", Nationality: "Canadian",

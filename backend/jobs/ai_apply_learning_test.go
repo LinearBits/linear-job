@@ -99,38 +99,6 @@ func TestRejectionProfileApply(t *testing.T) {
 	}
 }
 
-func TestAutoQueuesScoreAndReviewQueue(t *testing.T) {
-	hybrid := AIApplySettings{Enabled: true, Mode: "hybrid", AutoThreshold: 75, ReviewQueueCap: 3}
-	if !autoQueuesScore(hybrid, 75) || autoQueuesScore(hybrid, 74) || autoQueuesScore(hybrid, -1) {
-		t.Error("hybrid threshold not applied")
-	}
-	if autoQueuesScore(AIApplySettings{Enabled: false, Mode: "auto"}, 99) {
-		t.Error("paused AI Apply must not queue")
-	}
-	if !autoQueuesScore(AIApplySettings{Enabled: true, Mode: "auto"}, 1) {
-		t.Error("auto mode queues everything")
-	}
-	if autoQueuesScore(AIApplySettings{Enabled: true, Mode: "manual"}, 99) {
-		t.Error("manual mode queues nothing")
-	}
-
-	scores := []int{92, 80, 70, 65, 60, 55}
-	id := func(s int) int { return s }
-	got := limitReviewQueue(scores, id, hybrid, 1)
-	// Both ≥75 auto-queue; two review slots remain (cap 3, one waiting).
-	if !reflect.DeepEqual(got, []int{92, 80, 70, 65}) {
-		t.Errorf("hybrid queue = %v", got)
-	}
-	manual := AIApplySettings{Enabled: true, Mode: "manual", ReviewQueueCap: 3}
-	if got := limitReviewQueue(scores, id, manual, 3); len(got) != 0 {
-		t.Errorf("full review queue still added %v", got)
-	}
-	auto := AIApplySettings{Enabled: true, Mode: "auto", ReviewQueueCap: 3}
-	if got := limitReviewQueue(scores, id, auto, 50); len(got) != len(scores) {
-		t.Errorf("auto mode must ignore the review queue, got %v", got)
-	}
-}
-
 func TestGuessAnswerCategoryAndLibraryWorthy(t *testing.T) {
 	cases := map[string]string{
 		"Will you now or in the future require visa sponsorship?": "work_auth",

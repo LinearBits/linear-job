@@ -222,7 +222,6 @@ func TestAIApplyRequiresProEvenWithBYOKeyAndPreservesSafetyActions(t *testing.T)
 		method, path, body string
 	}{
 		{"POST", "/api/jobs/ai-apply/runs", `{"jobIds":["` + jobUUID + `"]}`},
-		{"POST", "/api/jobs/ai-apply/autopick", `{}`},
 		{"PUT", "/api/jobs/ai-apply/settings", `{"enabled":true,"mode":"manual"}`},
 		{"POST", "/api/jobs/ai-apply/preflight", `{}`},
 		{"POST", "/api/jobs/ai-apply/simulate", `{"jobId":"` + jobUUID + `"}`},
@@ -337,17 +336,6 @@ func TestAIApplyAutoEnablesOnExplicitProIntent(t *testing.T) {
 	}
 	if len(store.queuedRuns) != 1 {
 		t.Fatalf("queued runs = %d, want 1", len(store.queuedRuns))
-	}
-
-	// Reset to paused and verify autopick also auto-enables.
-	store.settings.Enabled = false
-	autoRes := httptest.NewRecorder()
-	mux.ServeHTTP(autoRes, httptest.NewRequest(http.MethodPost, "/api/jobs/ai-apply/autopick", nil))
-	if autoRes.Code != http.StatusOK {
-		t.Fatalf("autopick from paused = %d (%s), want 200 (auto-enable)", autoRes.Code, autoRes.Body.String())
-	}
-	if !store.settings.Enabled {
-		t.Fatalf("expected settings.Enabled=true after autopick")
 	}
 }
 

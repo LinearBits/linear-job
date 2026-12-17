@@ -47,8 +47,8 @@ vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({ CreditsWidget: () => nu
 vi.mock('@jobs/shell/dashboard/JobsHome', async () => ({
   JobsHome: probe('home', (await import('react-router-dom')).useLocation),
 }));
-vi.mock('@jobs/shell/hub/job-search/JobSearchPage', async () => ({
-  JobSearchPage: probe('search', (await import('react-router-dom')).useLocation),
+vi.mock('@jobs/shell/hub/job-search/JobsSearchRoute', async () => ({
+  JobsSearchRoute: probe('search', (await import('react-router-dom')).useLocation),
 }));
 vi.mock('@jobs/shell/resumes/ResumesPage', async () => ({
   ResumesPage: probe('resumes', (await import('react-router-dom')).useLocation),
@@ -337,19 +337,19 @@ describe('Jobs navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
     const apply = within(nav).getByRole('button', { name: 'Apply' });
     expect(apply.getAttribute('aria-expanded')).toBe('false');
-    const discover = within(nav).getByRole('button', { name: 'Discover · Salaries' });
+    const discover = within(nav).getByRole('button', { name: 'Comp Lab · Comp Bands' });
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
-    const pages = screen.getByRole('dialog', { name: 'Discover' });
-    expect(within(pages).getByRole('link', { name: 'Salaries' }).getAttribute('aria-current')).toBe(
+    const pages = screen.getByRole('dialog', { name: 'Comp Lab' });
+    expect(within(pages).getByRole('link', { name: 'Comp Bands' }).getAttribute('aria-current')).toBe(
       'page',
     );
     expect(screen.queryByRole('complementary', { name: /navigation sidebar/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
-    fireEvent.click(within(pages).getByRole('link', { name: 'Trends' }));
+    fireEvent.click(within(pages).getByRole('link', { name: 'Offer Lab' }));
     expect((await screen.findByTestId('page')).textContent).toBe('pulse /jobs/market');
-    expect(within(nav).getByRole('button', { name: 'Discover · Trends' })).toBe(discover);
-    expect(screen.queryByRole('dialog', { name: 'Discover' })).toBeNull();
+    expect(within(nav).getByRole('button', { name: 'Comp Lab · Offer Lab' })).toBe(discover);
+    expect(screen.queryByRole('dialog', { name: 'Comp Lab' })).toBeNull();
     fireEvent.click(apply);
     const menu = screen.getByRole('dialog', { name: 'Apply Kit' });
     fireEvent.click(within(menu).getByRole('link', { name: 'AI Apply' }));
@@ -360,8 +360,8 @@ describe('Jobs navigation', () => {
 
   it.each([
     ['/', 'Home', 'Jobs'],
-    ['/search?q=go', 'Find jobs', 'Find jobs · Jobs'],
-    ['/companies', 'Companies', 'Companies · Jobs'],
+    ['/search?q=go', 'Scout', 'Scout & Intake · Jobs'],
+    ['/companies', 'Radar', 'Company Radar · Jobs'],
   ])('shows %s as a Home view in the header', async (path, view, title) => {
     renderAt(path);
     await screen.findByTestId('page');

@@ -1,0 +1,207 @@
+export interface RadarCompany {
+  /** Display name. */
+  n: string;
+  /** URL-safe slug. */
+  s: string;
+  /** ATS provider key (ashby, greenhouse, workday, lever, rippling, ...). */
+  p: string;
+  /** Provider board token or career URL. */
+  t: string;
+  /** Optional explicit careers URL override. */
+  u?: string;
+  /** Optional canonical company domain. */
+  d?: string;
+}
+
+export interface RadarDataset {
+  version: number;
+  count: number;
+  providers: Record<string, number>;
+  companies: RadarCompany[];
+}
+
+export const RADAR_WATCHLIST_KEY = 'linearbits:jobs:radar-watchlist:v1';
+export const RADAR_WATCHLIST_LIMIT = 30;
+
+export const RADAR_PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  ashby: 'Ashby',
+  greenhouse: 'Greenhouse',
+  workday: 'Workday',
+  lever: 'Lever',
+  workable: 'Workable',
+  rippling: 'Rippling',
+  smartrecruiters: 'SmartRecruiters',
+  successfactors: 'SAP SuccessFactors',
+  oraclehcm: 'Oracle HCM',
+  eightfold: 'Eightfold',
+  career_jsonld: 'Careers Page',
+  breezy: 'Breezy HR',
+  gem: 'Gem',
+  amazon: 'Amazon Jobs',
+  atlassian: 'Atlassian Careers',
+  recruitee: 'Recruitee',
+  oorwin: 'Oorwin',
+  bullhorn: 'Bullhorn',
+};
+
+let cachedDataset: RadarDataset | null = null;
+let inFlightLoad: Promise<RadarDataset> | null = null;
+
+/** Lazily loads the static zero-crawl company radar dataset (~37 KiB gzipped). */
+export async function loadCompanyRadar(): Promise<RadarDataset> {
+  if (cachedDataset) return cachedDataset;
+  if (!inFlightLoad) {
+    inFlightLoad = import('./companies-radar.json')
+      .then((mod) => {
+        const data = (mod.default ?? mod) as RadarDataset;
+        cachedDataset = data;
+        return data;
+      })
+      .finally(() => {
+        inFlightLoad = null;
+      });
+  }
+  return inFlightLoad;
+}
+
+export function radarProviderLabel(provider: string): string {
+  const key = provider.trim().toLowerCase();
+  return RADAR_PROVIDER_LABELS[key] ?? (key ? key.replace(/_/g, ' ') : 'Direct');
+}
+
+/** Builds the live, direct employer ATS board URL without hitting a central crawler. */
+export function radarBoardUrl(company: RadarCompany): string {
+  if (company.u && /^https?:\/\//i.test(company.u)) return company.u;
+  const provider = company.p.trim().toLowerCase();
+  const token = company.t.trim();
+  if (!token) return company.d ? `https://${company.d}` : '';
+  if (/^https?:\/\//i.test(token)) return token;
+
+  switch (provider) {
+    case 'ashby':
+      return `https://jobs.ashbyhq.com/${encodeURIComponent(token)}`;
+    case 'greenhouse':
+      return `https://job-boards.greenhouse.io/${encodeURIComponent(token)}`;
+    case 'lever':
+      return `https://jobs.lever.co/${encodeURIComponent(token)}`;
+    case 'workable':
+      return `https://apply.workable.com/${encodeURIComponent(token)}/`;
+    case 'rippling':
+      return `https://ats.rippling.com/${encodeURIComponent(token)}/jobs`;
+    case 'smartrecruiters':
+      return `https://jobs.smartrecruiters.com/${encodeURIComponent(token)}`;
+    case 'gem':
+      return `https://jobs.gem.com/${encodeURIComponent(token)}`;
+    case 'breezy':
+      return `https://${encodeURIComponent(token)}.breezy.hr/`;
+    case 'recruitee':
+      return `https://${encodeURIComponent(token)}.recruitee.com/`;
+    case 'amazon':
+      return 'https://www.amazon.jobs/';
+    case 'atlassian':
+      return 'https://www.atlassian.com/company/careers/all-jobs';
+    case 'workday': {
+      const slash = token.indexOf('/');
+      if (slash > 0) {
+        const host = token.slice(0, slash);
+        const site = token.slice(slash + 1);
+        const wdHost = host.includes('.') ? `${host}.myworkdayjobs.com` : `${host}.wd1.myworkdayjobs.com`;
+        return `https://${wdHost}/${site}`;
+      }
+      return `https://${token}.myworkdayjobs.com/`;
+    }
+    case 'eightfold': {
+      const host = token.split('/')[0] ?? token;
+      return `https://${host}/careers`;
+    }
+    case 'oraclehcm': {
+      const [hostPart, sitePart] = token.split('/');
+      if (hostPart && sitePart) {
+        const fullHost = hostPart.includes('oraclecloud.com')
+          ? hostPart
+          : `${hostPart}.oraclecloud.com`;
+        return `https://${fullHost}/hcmUI/CandidateExperience/en/sites/${sitePart}/requisitions`;
+      }
+      return `https://${token}`;
+    }
+    case 'successfactors':
+      return token.includes('.') ? `https://${token}` : `https://jobs.sap.com/`;
+    default:
+      return company.d ? `https://${company.d}` : '';
+  }
+}
+
+export interface RadarFilter {
+  query?: string;
+  provider?: string;
+  watchlistOnly?: boolean;
+  watchlist?: ReadonlySet<string>;
+}
+
+/** Pure client-side search & filter over the static 2,325-company radar index. */
+export function filterRadarCompanies(
+  companies: readonly RadarCompany[],
+  filter: RadarFilter,
+): RadarCompany[] {
+  const q = (filter.query ?? '').trim().toLowerCase();
+  const provider = (filter.provider ?? '').trim().toLowerCase();
+  const watchlistOnly = Boolean(filter.watchlistOnly);
+  const watchlist = filter.watchlist;
+
+  return companies.filter((c) => {
+    if (watchlistOnly && (!watchlist || !watchlist.has(c.s))) return false;
+    if (provider && c.p.toLowerCase() !== provider) return false;
+    if (!q) return true;
+    return (
+      c.n.toLowerCase().includes(q) ||
+      c.s.toLowerCase().includes(q) ||
+      c.p.toLowerCase().includes(q) ||
+      (c.d ? c.d.toLowerCase().includes(q) : false)
+    );
+  });
+}
+
+export function loadRadarWatchlist(): string[] {
+  if (typeof window === 'undefined' || !window.localStorage) return [];
+  try {
+    const raw = window.localStorage.getItem(RADAR_WATCHLIST_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+      .slice(0, RADAR_WATCHLIST_LIMIT);
+  } catch {
+    return [];
+  }
+}
+
+export function saveRadarWatchlist(slugs: readonly string[]): string[] {
+  const clean = Array.from(new Set(slugs.map((s) => s.trim()).filter(Boolean))).slice(
+    0,
+    RADAR_WATCHLIST_LIMIT,
+  );
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.setItem(RADAR_WATCHLIST_KEY, JSON.stringify(clean));
+    } catch {
+      // Ignore storage quota errors in private browsing.
+    }
+  }
+  return clean;
+}
+
+export function toggleRadarWatchlist(
+  current: readonly string[],
+  slug: string,
+): { next: string[]; capped: boolean } {
+  const trimmed = slug.trim();
+  if (!trimmed) return { next: [...current], capped: false };
+  if (current.includes(trimmed)) {
+    return { next: saveRadarWatchlist(current.filter((s) => s !== trimmed)), capped: false };
+  }
+  if (current.length >= RADAR_WATCHLIST_LIMIT) {
+    return { next: [...current], capped: true };
+  }
+  return { next: saveRadarWatchlist([...current, trimmed]), capped: false };
+}

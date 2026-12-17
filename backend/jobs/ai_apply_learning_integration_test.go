@@ -1,13 +1,9 @@
 package jobs
 
 import (
-	"bytes"
 	"context"
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
-	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/google/uuid"
 )
 
@@ -185,25 +181,5 @@ values ($1::uuid, $2::uuid, 'saved', 'Backend Engineer', 'Learning Co') returnin
 	var attached string
 	if err := pool.QueryRow(ctx, `select cover_letter_id::text from linear_job.jobtrace_applications where id = $1::uuid`, appB).Scan(&attached); err != nil || attached != first.ID {
 		t.Fatalf("attached letter = %q, want %q (err %v)", attached, first.ID, err)
-	}
-
-	// A decline teaches the title family; a salary reason takes it back.
-	handler := NewHandler(repo, fakeAuth{p: &profile.Profile{ID: profileID}}, nil, nil, nil, nil)
-	decide := func(body string) {
-		t.Helper()
-		rec := httptest.NewRecorder()
-		handler.handleReviewDecision(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/review/decision", bytes.NewBufferString(body)))
-		if rec.Code != http.StatusOK {
-			t.Fatalf("decision %s returned %d: %s", body, rec.Code, rec.Body.String())
-		}
-	}
-	decide(`{"jobId":"` + jobA + `","decision":"decline"}`)
-	patterns, _ = repo.ListRejectionPatterns(ctx, profileID)
-	if len(patterns) != 1 || patterns[0].Kind != "title" || patterns[0].Key != "data engineer" {
-		t.Fatalf("learned from decline = %+v", patterns)
-	}
-	decide(`{"jobId":"` + jobA + `","decision":"decline","reason":"Salary"}`)
-	if patterns, _ = repo.ListRejectionPatterns(ctx, profileID); len(patterns) != 0 {
-		t.Fatalf("salary decline still teaches: %+v", patterns)
 	}
 }

@@ -121,7 +121,6 @@ type JobSummary struct {
 	// same as scoring zero, so the score stays a pointer.
 	MatchScore   *int   `json:"matchScore,omitempty"`
 	MatchVerdict string `json:"matchVerdict,omitempty"`
-	boardRowExtras
 	// Present when the job has been geocoded (nearby / radius mode).
 	Latitude  *float64 `json:"latitude,omitempty"`
 	Longitude *float64 `json:"longitude,omitempty"`
@@ -223,7 +222,6 @@ type JobsPage struct {
 	// RoleCounts tallies the visible jobs per IT role category under every
 	// filter but role, on every page.
 	RoleCounts map[string]int `json:"roleCounts"`
-	boardPageExtras
 }
 
 // JobFilter holds filter parameters for the list endpoint.
@@ -293,7 +291,6 @@ type JobFilter struct {
 	ViewerProfileID string
 	Limit           int32
 	Offset          int32
-	boardFilterExtras
 
 	priorityAlertSearchID string
 	priorityAlertSources  []string

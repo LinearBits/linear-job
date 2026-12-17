@@ -9,7 +9,7 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs/ingest"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -269,9 +269,9 @@ func extractExtensionLeadMetadata(title, description string, detection json.RawM
 			}
 		}
 	}
-	empType = ingest.DeriveEmploymentType(hintEmp, title, description)
+	empType = jobparse.DeriveEmploymentType(hintEmp, title, description)
 	if contractType == "" {
-		contractType = ingest.DeriveContractType(hintEmp, title, description)
+		contractType = jobparse.DeriveContractType(hintEmp, title, description)
 	}
 	if empType == "" && contractType != "" {
 		empType = "contract"
@@ -284,7 +284,7 @@ func extractExtensionLeadMetadata(title, description string, detection json.RawM
 	case "on-site", "onsite", "on_site", "in-person":
 		workMode = "on_site"
 	default:
-		workMode = ingest.DeriveWorkMode("", false, "", title, description)
+		workMode = jobparse.DeriveWorkMode("", false, "", title, description)
 	}
 	return empType, contractType, workMode, compMin, compMax, compCurrency, compUnit
 }

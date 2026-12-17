@@ -34,13 +34,7 @@ func (h *Handler) registerCommercialFeatureRoutes(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/answers/audit", h.handleAuditAnswers)
 	mux.HandleFunc("POST /api/extension/v1/job-fit", h.handleExtensionJobFit)
 
-	// Saved search webhook test delivery (#10).
-	mux.HandleFunc("POST /api/jobs/saved-searches/{id}/test-webhook", h.handleTestSavedSearchWebhook)
-
 	// Multi-round interview loop tracker & practice session debrief sync (#16, #18).
 	mux.HandleFunc("GET /api/jobs/interviews/loops", h.handleListInterviewLoops)
 	mux.HandleFunc("POST /api/jobs/applications/{id}/prep-from-session", h.handleSavePrepFromSession)
-
-	// Day-1 Career Launchpad wizard (#20).
-	mux.HandleFunc("POST /api/jobs/launchpad", h.handleCareerLaunchpad)
 }

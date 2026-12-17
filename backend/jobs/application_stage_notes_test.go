@@ -145,35 +145,3 @@ func (s *movedCaptureStore) GetApplication(ctx context.Context, appID, profileID
 	}
 	return s.after, nil
 }
-
-type reviewDecisionStore struct {
-	*fakeFeatureStore
-	decisions []string
-}
-
-func (s *reviewDecisionStore) RecordReviewDecision(_ context.Context, _, jobID, decision, _ string) error {
-	s.decisions = append(s.decisions, jobID+":"+decision)
-	return nil
-}
-
-// Approving a match in the review deck tracks it with a readable note that
-// still says where it came from.
-func TestReviewApproveStageNoteNamesTheStage(t *testing.T) {
-	t.Parallel()
-	const jobID = "11111111-1111-4111-8111-111111111111"
-	store := &reviewDecisionStore{fakeFeatureStore: &fakeFeatureStore{}}
-	h := newTestHandler(store, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
-	res := httptest.NewRecorder()
-	h.handleReviewDecision(res, httptest.NewRequest(http.MethodPost, "/api/jobs/review/decision",
-		strings.NewReader(`{"jobId":"`+jobID+`","decision":"apply"}`)))
-	if res.Code != http.StatusOK {
-		t.Fatalf("decision: %d %s", res.Code, res.Body.String())
-	}
-	events := store.insertedEvents
-	if len(events) != 1 || events[0].Note != "Tracked as Saved from review" || events[0].ToStatus != "saved" {
-		t.Fatalf("review events = %+v", events)
-	}
-	if len(store.decisions) != 1 {
-		t.Fatalf("decision not recorded: %v", store.decisions)
-	}
-}

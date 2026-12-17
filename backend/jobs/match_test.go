@@ -292,21 +292,6 @@ func TestSingleSharedSkillCannotEstablishFitForAnUnrelatedRole(t *testing.T) {
 	}
 }
 
-func TestSlugifyCompanyName(t *testing.T) {
-	cases := map[string]string{
-		"Acme Inc.":     "acme-inc",
-		"  Space  Co ":  "space-co",
-		"Über GmbH":     "ber-gmbh",
-		"---":           "",
-		"Data & AI Lab": "data-ai-lab",
-	}
-	for in, want := range cases {
-		if got := slugifyCompanyName(in); got != want {
-			t.Errorf("slugifyCompanyName(%q) = %q, want %q", in, got, want)
-		}
-	}
-}
-
 func TestScoreJobMatchDampsASingleMatchedSkill(t *testing.T) {
 	resume := map[string]bool{"llm": true, "go": true, "python": true}
 	thin := scoreJobMatch(resume, JobMatchData{

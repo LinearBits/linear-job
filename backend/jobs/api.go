@@ -31,27 +31,8 @@ const defaultMatchFloor = 60
 
 // Store is the data-access interface for the jobs domain.
 type Store interface {
-	ListCompanies(ctx context.Context) ([]Company, error)
-	GetCompany(ctx context.Context, id string) (*Company, error)
-	GetCompanyProfile(ctx context.Context, boardID string) (*CompanyProfile, error)
-	UpsertCompany(ctx context.Context, name, slug, atsProvider, boardToken string) (Company, error)
-	UpdateCompany(ctx context.Context, id string, upd CompanyUpdate) (bool, error)
-	DeleteCompany(ctx context.Context, id string) (bool, error)
-	ListJobs(ctx context.Context, f JobFilter) (JobsPage, error)
-	// SuggestSearch backs the hero search typeahead with company, title and
-	// skill rows drawn from the active catalog.
-	SuggestSearch(ctx context.Context, q string, limit int) ([]SearchSuggestion, error)
 	GetJob(ctx context.Context, id string) (*JobDetail, error)
 	ListJobsForMatch(ctx context.Context, ids []string) ([]JobMatchData, error)
-	// CountMatchesAtOrAbove backs the "Job Matches Found" tile — the board-wide
-	// count of a résumé's stored scores clearing a floor.
-	CountMatchesAtOrAbove(ctx context.Context, resumeID string, minScore int) (int, error)
-	// CountMatchScoresForResume is any stored active-job score for a résumé
-	// (used by GET /api/jobs/matches to decide pending vs ready).
-	CountMatchScoresForResume(ctx context.Context, resumeID string) (int, error)
-	// ListTopMatchesForResume returns catalog-ranked hybrid matches for ResumeLab.
-	ListTopMatchesForResume(ctx context.Context, resumeID, country string, minScore, limit int) ([]ResumeJobMatch, error)
-	Stats(ctx context.Context) (Stats, error)
 	ListApplications(ctx context.Context, profileID string, limit, offset int, status, search string) (ApplicationsPage, error)
 	// Both lookups are owner-scoped and independent of tracker pagination.
 	ListApplicationsByIDs(ctx context.Context, profileID string, ids []string) ([]Application, error)
@@ -91,14 +72,8 @@ type Store interface {
 	ListNotifications(ctx context.Context, profileID string, filter NotificationFilter) (NotificationsPage, error)
 	MarkNotificationRead(ctx context.Context, id int64, profileID string) (bool, error)
 	MarkAllNotificationsRead(ctx context.Context, profileID string) error
-	// ListAutopilotPreferences returns one profile_id-ordered, cursor-paginated
-	// batch of autopilot-enabled profile ids: rows with profile_id > cursor,
-	// capped at limit. Pass "" to start a sweep from the beginning; the caller
-	// advances the cursor to the last id, or back to "" once a batch comes back
-	// shorter than limit (the sweep is exhausted).
-	ListAutopilotPreferences(ctx context.Context, cursor string, limit int) ([]string, error)
 	// CountEmailAppliesInWindow returns how many email applies actually went out
-	// for a profile in the last windowHours, so autopilot can enforce a real
+	// for a profile in the last windowHours, so pacing can enforce a real
 	// per-day send cap across passes and restarts.
 	CountEmailAppliesInWindow(ctx context.Context, profileID string, windowHours int) (int, error)
 	SetApplicationKit(ctx context.Context, id, profileID string, coverLetterID *string, answersSnapshot json.RawMessage) (bool, error)
@@ -170,34 +145,23 @@ const (
 
 // Handler holds the HTTP handlers for the jobs domain.
 type Handler struct {
-	repo                 Store
-	auth                 jobcontract.Authenticator
-	resumes              ResumeSource
-	profiles             AIKeyStore
-	ai                   *resumeopenai.Client
-	hostedCoverLetters   HostedCoverLetterPilot
-	embedding            Embedder
-	mail                 *mail.Service
-	engine               jobcontract.EntitlementEngine
-	applyInboxMXHealthy  func(context.Context, string) bool
-	padml                titleRolePredictor
-	intelCache           *entityIntelCache
-	salaryCache          *salaryInsightsCache
-	pulseCache           *ttlCache[MarketPulse]
-	directoryCache       *ttlCache[CompanyDirectory]
-	boardCache           *ttlCache[JobsPage]
-	trendsCache          *ttlCache[GlobalTrendsDTO]
-	benchmarkCache       *ttlCache[CompBenchmarkDTO]
-	statsCache           *ttlCache[Stats]
-	studioMatches        *ttlCache[[]studioFit]
-	atsHealthCache       *ttlCache[[]ATSProviderHealth]
-	auditor              AdminAuditor
-	connectorAudience    func(context.Context, *jobcontract.Profile) bool
-	mcpFlags             jobcontract.FeatureGate
-	mcpProvider          jobcontract.MCPProvider
-	skillPrep            SkillPrepLookup
-	priorityAlertSources []string
-	files                jobcontract.FileStore
+	repo                Store
+	auth                jobcontract.Authenticator
+	resumes             ResumeSource
+	profiles            AIKeyStore
+	ai                  *resumeopenai.Client
+	hostedCoverLetters  HostedCoverLetterPilot
+	mail                *mail.Service
+	engine              jobcontract.EntitlementEngine
+	applyInboxMXHealthy func(context.Context, string) bool
+	padml               titleRolePredictor
+	atsHealthCache      *ttlCache[[]ATSProviderHealth]
+	auditor             AdminAuditor
+	connectorAudience   func(context.Context, *jobcontract.Profile) bool
+	mcpFlags            jobcontract.FeatureGate
+	mcpProvider         jobcontract.MCPProvider
+	skillPrep           SkillPrepLookup
+	files               jobcontract.FileStore
 
 	bg  *handlerBackgroundTasks
 	ext extensionRuntime
@@ -233,27 +197,12 @@ func (h *Handler) connectorAllowed(ctx context.Context, p *jobcontract.Profile) 
 func NewHandler(repo Store, auth jobcontract.Authenticator, resumes ResumeSource, profiles AIKeyStore, ai *resumeopenai.Client, mailSvc *mail.Service) *Handler {
 	mxCache := &applyInboxMXCache{lookup: defaultApplyInboxMXHealthy}
 	h := &Handler{
-		repo: repo, auth: auth, resumes: resumes, profiles: profiles, ai: ai, embedding: ai, mail: mailSvc,
+		repo: repo, auth: auth, resumes: resumes, profiles: profiles, ai: ai, mail: mailSvc,
 		applyInboxMXHealthy: mxCache.check,
-		intelCache:          newEntityIntelCache(),
-		salaryCache:         newSalaryInsightsCache(),
-		pulseCache:          newTTLCache[MarketPulse](pulseCacheTTL, maxPulseCacheEntries),
-		directoryCache:      newTTLCache[CompanyDirectory](time.Minute, 128),
-		boardCache:          newTTLCache[JobsPage](30*time.Second, 128),
-		trendsCache:         newTTLCache[GlobalTrendsDTO](10*time.Minute, 64),
-		benchmarkCache:      newTTLCache[CompBenchmarkDTO](10*time.Minute, 512),
-		statsCache:          newTTLCache[Stats](time.Minute, 1),
-		studioMatches:       newTTLCache[[]studioFit](10*time.Minute, 256),
 		atsHealthCache:      newTTLCache[[]ATSProviderHealth](atsHealthTTL, 1),
 		bg:                  newHandlerBackgroundTasks(),
 	}
 	return h
-}
-
-func (h *Handler) SetEmbeddingClient(embedding Embedder) {
-	if h != nil && embedding != nil && embedding.Enabled() {
-		h.embedding = embedding
-	}
 }
 
 // ResolveAIFeatureClient resolves the AI client for a given feature ('resume', 'writing', 'apply')
@@ -282,7 +231,6 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/extension/v1/bootstrap", h.handleExtensionBootstrap)
 	mux.HandleFunc("POST /api/extension/v1/applications/status", h.handleExtensionApplicationStatus)
 	mux.HandleFunc("POST /api/extension/v1/applications/batch-status", h.handleExtensionBatchStatus)
-	mux.HandleFunc("POST /api/extension/v1/catalog/match", h.handleExtensionCatalogMatch)
 	mux.HandleFunc("PUT /api/extension/v1/applications/by-url", h.handleUpsertExtensionApplication)
 	mux.HandleFunc("GET /api/extension/v1/applications", h.handleExtensionListApplications)
 	mux.HandleFunc("PATCH /api/extension/v1/applications/{id}", h.handleExtensionPatchApplication)
@@ -307,46 +255,8 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("PUT /api/extension/v1/goal", h.handleExtensionPutWeeklyGoal)
 	mux.HandleFunc("GET /api/extension/v1/inbox/summary", h.handleExtensionInboxSummary)
 
-	mux.HandleFunc("GET /api/jobs/companies", h.handleListCompanies)
-	mux.HandleFunc("POST /api/jobs/companies", h.audited("jobs.company.upsert", "", h.handleCreateCompany))
-	mux.HandleFunc("PATCH /api/jobs/companies/{id}", h.audited("jobs.company.update", "id", h.handleUpdateCompany))
-	mux.HandleFunc("DELETE /api/jobs/companies/{id}", h.audited("jobs.company.delete", "id", h.handleDeleteCompany))
-	mux.HandleFunc("POST /api/jobs/companies/{id}/poll", h.audited("jobs.company.poll", "id", h.handleRepollCompany))
-	mux.HandleFunc("POST /api/jobs/companies/{id}/enrich-logo", h.audited("jobs.company.enrich_logo", "id", h.handleEnrichCompanyLogo))
-	// Public (no auth): serves a company's self-hosted logo bytes for the board's
-	// company-logo cards, which render for anonymous visitors.
-	mux.HandleFunc("GET /api/jobs/companies/{id}/logo", h.handleServeCompanyLogo)
-	// Public employer profile for the company popover (board id → canonical).
-	mux.HandleFunc("GET /api/jobs/companies/{id}/profile", h.handleGetCompanyProfile)
-	// Public market reads over the visible tech catalog.
-	mux.HandleFunc("GET /api/jobs/companies/directory", h.handleCompaniesDirectory)
-	mux.HandleFunc("GET /api/jobs/market/pulse", h.handleMarketPulse)
-	mux.HandleFunc("GET /api/jobs/jobs", h.handleListJobs)
-	mux.HandleFunc("GET /api/jobs/suggest", h.handleSuggestSearch)
-	mux.HandleFunc("GET /api/jobs/jobs/{id}", h.handleGetJob)
-	mux.HandleFunc("GET /api/jobs/stats", h.handleStats)
-	mux.HandleFunc("GET /api/jobs/salary-insights", h.handleSalaryInsights)
-	// Public entity intel (no auth): aggregates only the public active catalog —
-	// per-skill and per-title demand/comp plus a batch résumé lookup.
-	mux.HandleFunc("GET /api/jobs/skill-intel", h.handleSkillIntel)
-	mux.HandleFunc("GET /api/jobs/title-intel", h.handleTitleIntel)
-	mux.HandleFunc("POST /api/jobs/resume-intel", h.handleResumeIntel)
-	// Public geo helpers (IP country + GPS reverse) — no auth; used by first-visit
-	// country seeding and Near me. Proxies BigDataCloud so the browser never
-	// talks to the third party directly.
-	mux.HandleFunc("GET /api/jobs/geo/reverse", h.handleGeoReverse)
-	mux.HandleFunc("GET /api/jobs/geo/search", h.handleGeoSearch)
-	mux.HandleFunc("GET /api/jobs/match-count", h.handleMatchCount)
-	mux.HandleFunc("GET /api/jobs/matches", h.handleListMatches)
-	mux.HandleFunc("POST /api/jobs/match", h.handleMatch)
 	mux.HandleFunc("POST /api/jobs/ats-score", h.handleATSScore)
 	mux.HandleFunc("POST /api/jobs/resumes/recommend", h.handleRecommendResumes)
-	mux.HandleFunc("POST /api/jobs/resumes/{id}/matches", h.handleStudioMatches)
-	mux.HandleFunc("GET /api/jobs/saved-searches", h.handleListSavedSearches)
-	mux.HandleFunc("POST /api/jobs/saved-searches", h.handleCreateSavedSearch)
-	mux.HandleFunc("PATCH /api/jobs/saved-searches/{id}", h.handleUpdateSavedSearch)
-	mux.HandleFunc("DELETE /api/jobs/saved-searches/{id}", h.handleDeleteSavedSearch)
-	mux.HandleFunc("GET /api/jobs/saved-searches/{id}/preview", h.handlePreviewSavedSearch)
 	mux.HandleFunc("GET /api/jobs/contacts", h.handleListContacts)
 	mux.HandleFunc("POST /api/jobs/contacts", h.handleCreateContact)
 	mux.HandleFunc("PATCH /api/jobs/contacts/{id}", h.handleUpdateContact)
@@ -367,17 +277,6 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("PUT /api/jobs/applications/by-url", h.handleUpsertApplicationByURL)
 	mux.HandleFunc("PATCH /api/jobs/applications/{id}", h.handleUpdateApplication)
 	mux.HandleFunc("DELETE /api/jobs/applications/{id}", h.handleDeleteApplication)
-	mux.HandleFunc("POST /api/jobs/admin/poll", h.audited("jobs.poll", "", h.handleAdminPoll))
-	mux.HandleFunc("POST /api/jobs/admin/enrich-logos", h.audited("jobs.enrich_logos", "", h.handleAdminEnrichLogos))
-	mux.HandleFunc("GET /api/jobs/sources", h.handleListSources)
-	mux.HandleFunc("PATCH /api/jobs/sources/{source}", h.audited("jobs.source.update", "source", h.handleUpdateSource))
-	mux.HandleFunc("POST /api/jobs/sources/{source}/poll", h.audited("jobs.source.poll", "source", h.handlePollSource))
-	mux.HandleFunc("GET /api/jobs/admin/source-stats", h.handleSourceStats)
-	mux.HandleFunc("GET /api/jobs/admin/ingest-settings", h.handleGetIngestSettings)
-	mux.HandleFunc("PUT /api/jobs/admin/ingest-settings", h.audited("jobs.ingest_settings.update", "", h.handleUpdateIngestSettings))
-	mux.HandleFunc("GET /api/jobs/admin/worker-status", h.handleWorkerStatus)
-	mux.HandleFunc("GET /api/jobs/admin/fx-rates", h.handleListFxRates)
-	mux.HandleFunc("PUT /api/jobs/admin/fx-rates", h.audited("jobs.fx_rates.update", "", h.handlePutFxRates))
 
 	// Assisted auto-apply surface.
 	mux.HandleFunc("GET /api/jobs/applicant-profile", h.handleGetApplicantProfile)
@@ -429,13 +328,6 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/apply-preferences", h.handleGetApplyPreferences)
 	mux.HandleFunc("PUT /api/jobs/apply-preferences", h.handlePutApplyPreferences)
 	mux.HandleFunc("PUT /api/jobs/goal", h.handlePutWeeklyGoal)
-	mux.HandleFunc("GET /api/jobs/autopilot", h.handleAutopilotStatus)
-	mux.HandleFunc("POST /api/jobs/autopilot/pause", h.handleAutopilotPause)
-	mux.HandleFunc("POST /api/jobs/autopilot/resume", h.handleAutopilotResume)
-	mux.HandleFunc("GET /api/jobs/review", h.handleReviewDeck)
-	mux.HandleFunc("POST /api/jobs/review/decision", h.handleReviewDecision)
-	mux.HandleFunc("GET /api/jobs/review/declined", h.handleListDeclinedJobs)
-	mux.HandleFunc("DELETE /api/jobs/review/decision/{jobId}", h.handleUndoReviewDecision)
 	mux.HandleFunc("GET /api/jobs/credits", h.handleGetCredits)
 	mux.HandleFunc("GET /api/jobs/access", h.handleFeatureAccess)
 	mux.HandleFunc("GET /api/jobs/inbox", h.handleListInbox)
@@ -492,7 +384,6 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/cancel", h.handleCancelAIApplyRun)
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/retry", h.handleRetryAIApplyRun)
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/complete", h.handleCompleteAIApplyRun)
-	mux.HandleFunc("POST /api/jobs/ai-apply/autopick", h.handleAIApplyAutopick)
 	mux.HandleFunc("GET /api/jobs/ai-apply/runs/{id}/answers", h.handleAIApplyRunAnswers)
 	mux.HandleFunc("POST /api/jobs/ai-apply/runs/{id}/answers/review", h.handleReviewAIApplyRunAnswers)
 	mux.HandleFunc("POST /api/jobs/ai-apply/preflight", h.handleAIApplyPreflight)
@@ -519,13 +410,12 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/extension/v1/ai-apply/runs/{id}/verification", h.handleRunnerVerification)
 	mux.HandleFunc("POST /api/extension/v1/ai-apply/runs/{id}/events", h.handleRunnerEvent)
 	mux.HandleFunc("POST /api/extension/v1/ai-apply/runs/{id}/finish", h.handleRunnerFinish)
-	h.registerFeatureRoutes(mux)
+	h.registerPersonalFeatureRoutes(mux)
 	h.registerCommercialFeatureRoutes(mux)
 	h.registerAdminOps(mux)
 	h.registerWorkSearchRoutes(mux)
 	h.registerDeviceNoteRoutes(mux)
 	h.registerAIApplyControlRoutes(mux)
-	h.registerCredibilityRoutes(mux)
 }
 
 // requireSession allows any authenticated profile (including anonymous guests).

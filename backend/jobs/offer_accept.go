@@ -286,11 +286,6 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 				slog.Warn("jobs: accept-offer pause autopilot failed", "profile", p.ID, "error", perr)
 			}
 		}
-		if runStore, ok := h.repo.(autopilotRunStore); ok {
-			if perr := runStore.SetAutopilotRunPaused(ctx, p.ID, true); perr != nil {
-				slog.Warn("jobs: accept-offer pause autopilot run failed", "profile", p.ID, "error", perr)
-			}
-		}
 	}
 
 	withdrawnIDs := accepted.withdrawnIDs()

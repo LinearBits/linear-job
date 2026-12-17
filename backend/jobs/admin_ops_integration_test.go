@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/LinearBits/linear-job/jobs/ingest"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
@@ -45,34 +44,6 @@ values ('` + profileID + `', 'candidate', 'interview', 'ops-test-1', 'a@example.
 		}
 	}
 
-	queue, total, err := repo.ListModeratedJobs(ctx, ingest.NotITModerationReason, "Ops Co", 10, 0)
-	if err != nil || total != 1 || queue[0].ID != nurse || queue[0].SuggestedRole != "other" {
-		t.Fatalf("moderation queue = %+v total=%d err=%v", queue, total, err)
-	}
-	if err := repo.SetJobModeration(ctx, nurse, false, ingest.OperatorKeptModerationReason, "it_ops"); err != nil {
-		t.Fatal(err)
-	}
-	ingest.SetITOnly(true)
-	t.Cleanup(func() { ingest.SetITOnly(false) })
-	if _, err := ingest.SweepITOnly(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if job, err := repo.GetJob(ctx, nurse); err != nil || job == nil || job.RoleCategory != "it_ops" {
-		t.Fatalf("restored job after a sweep = %+v %v, want it served as it_ops", job, err)
-	}
-	if err := repo.SetJobModeration(ctx, backend, true, ingest.OperatorHiddenModerationReason, ""); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ingest.SweepITOnly(ctx, db); err != nil {
-		t.Fatal(err)
-	}
-	if job, _ := repo.GetJob(ctx, backend); job != nil {
-		t.Fatal("operator-hidden job was restored by the sweep")
-	}
-	if err := repo.SetJobModeration(ctx, "f3000000-0000-4000-8000-0000000000ff", true, ingest.OperatorHiddenModerationReason, ""); err == nil {
-		t.Fatal("hiding a missing job succeeded")
-	}
-
 	dead, total, err := repo.ListOutboxDeadLetters(ctx, outboxNotification, 50, 0)
 	if err != nil || total < 1 {
 		t.Fatalf("dead letters = %d %v", total, err)
@@ -101,8 +72,8 @@ values ('` + profileID + `', 'candidate', 'interview', 'ops-test-1', 'a@example.
 	}
 
 	kpis, err := repo.AdminKPIs(ctx)
-	if err != nil || kpis.Catalog.KeptByOperator < 1 || kpis.Catalog.HiddenByOperator < 1 || kpis.ByRole["it_ops"] < 1 {
-		t.Fatalf("kpis = %+v err=%v", kpis.Catalog, err)
+	if err != nil || kpis.GeneratedAt.IsZero() {
+		t.Fatalf("kpis = %+v err=%v", kpis, err)
 	}
 	if _, _, err := repo.ListExtensionTokensForAdmin(ctx, "", true, 10, 0); err != nil {
 		t.Fatal(err)

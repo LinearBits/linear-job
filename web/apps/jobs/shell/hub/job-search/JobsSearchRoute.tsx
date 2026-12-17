@@ -1,69 +1,331 @@
-import { lazy, useCallback, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { useAuth } from '@/platform/session/authContext';
-import { useSavedSearchRoute } from '@jobs/shell/hub/shared/useSavedSearchRoute';
-import type { JobsFilterState } from './jobsFilterConstants';
-import { jobsFilterToSearchParams, SAVED_SEARCH_ROUTE_KEYS } from './jobSearchRouteState';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  Bot,
+  CheckCircle2,
+  ExternalLink,
+  FileText,
+  Kanban,
+  Link2,
+  Plug,
+  Radar,
+  Search,
+  Sparkles,
+} from 'lucide-react';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
+import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
+import { createGuestApplicationFromUrl } from '@jobs/store/guestPersistence/applicationsStore';
+import {
+  filterRadarCompanies,
+  loadCompanyRadar,
+  radarBoardUrl,
+  radarProviderLabel,
+  type RadarDataset,
+} from '@jobs/lib/radar/radarIndex';
 
-const JobSearchPage = lazy(() =>
-  import('./JobSearchPage').then((m) => ({ default: m.JobSearchPage })),
-);
-
-/** `/search`, with saved-search links (`?savedSearch=`, `?unsubscribe=1`) applied. */
+/**
+ * Zero-Crawl Scout & Direct Intake (`/jobs/search`):
+ * Replaces the central crawled job board with instant URL/JD capture straight
+ * into the user's Pipeline & AI Apply queue, paired with the 2,325-employer
+ * static Company Radar and Job Companion live browser scout.
+ */
 export function JobsSearchRoute() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const { loading: authLoading, isAnonymous } = useAuth();
+  const [searchParams] = useSearchParams();
+  const signedIn = useSignedIn();
 
-  const handleUnsubscribed = useCallback(() => {
-    setSearchParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.delete('unsubscribe');
-        return next;
-      },
-      { replace: true },
-    );
-  }, [setSearchParams]);
-  const { clearRouteNotice, routeNotice, savedFilter, savedSearchPending } = useSavedSearchRoute({
-    active: true,
-    authLoading,
-    isAnonymous,
-    savedSearchId: searchParams.get('savedSearch'),
-    unsubscribe: searchParams.get('unsubscribe') === '1',
-    onUnsubscribed: handleUnsubscribed,
-  });
+  const [company, setCompany] = useState(() => searchParams.get('company') ?? '');
+  const [title, setTitle] = useState(() => searchParams.get('q') ?? '');
+  const [url, setUrl] = useState(() => searchParams.get('url') ?? '');
+  const [location, setLocation] = useState('');
+  const [notes, setNotes] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [savedApp, setSavedApp] = useState<{ title: string; company: string } | null>(null);
 
-  const pendingRef = useRef(savedSearchPending);
-  pendingRef.current = savedSearchPending;
-  const handleJobsFilterChange = useCallback(
-    (filter: JobsFilterState) => {
-      const pending = pendingRef.current;
-      setSearchParams(
-        (previous) => {
-          const next = jobsFilterToSearchParams(previous, filter);
-          // The board's startup writes (defaults, a remembered place) land
-          // before the saved search loads; keep its link until it has. A
-          // seeker's own edit afterwards leaves the saved search.
-          for (const key of SAVED_SEARCH_ROUTE_KEYS) {
-            const value = previous.get(key);
-            if (pending && value != null) next.set(key, value);
-            else next.delete(key);
-          }
-          return next;
-        },
-        { replace: true },
-      );
-      if (!pending) clearRouteNotice();
-    },
-    [clearRouteNotice, setSearchParams],
-  );
+  const [radarQuery, setRadarQuery] = useState('');
+  const [radar, setRadar] = useState<RadarDataset | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void loadCompanyRadar()
+      .then((data) => {
+        if (active) setRadar(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const quickCompanies = useMemo(() => {
+    if (!radar) return [];
+    return filterRadarCompanies(radar.companies, { query: radarQuery }).slice(0, 9);
+  }, [radar, radarQuery]);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = title.trim();
+    const cleanCompany = company.trim();
+    const cleanUrl = url.trim();
+    if (!cleanTitle || !cleanCompany) {
+      setError('Enter both a role title and company name to capture this role.');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    setSavedApp(null);
+    try {
+      if (signedIn) {
+        const res = await createManualApplication({
+          title: cleanTitle,
+          company: cleanCompany,
+          ...(cleanUrl ? { url: cleanUrl } : {}),
+          ...(location.trim() ? { location: location.trim() } : {}),
+          ...(notes.trim() ? { notes: notes.trim() } : {}),
+          status: 'saved',
+        });
+        if (!res.ok) {
+          setError(res.error || 'Could not save this role to your pipeline.');
+          return;
+        }
+      } else {
+        createGuestApplicationFromUrl({
+          url: cleanUrl || `https://linearbits.local/captured/${Date.now()}`,
+          title: cleanTitle,
+          company: cleanCompany,
+          ...(location.trim() ? { location: location.trim() } : {}),
+          status: 'saved',
+        });
+      }
+      setSavedApp({ title: cleanTitle, company: cleanCompany });
+      setTitle('');
+      setUrl('');
+      setLocation('');
+      setNotes('');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <JobSearchPage
-      initialJobsFilter={savedFilter}
-      onJobsFilterChange={handleJobsFilterChange}
-      initialJobId={searchParams.get('job')}
-      routeNotice={routeNotice}
-    />
+    <JobsScrollFrame width="wide">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
+        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-5">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
+              <Sparkles className="size-3.5 text-accent" aria-hidden />
+              Zero-Crawl Career OS
+            </div>
+            <h1 className="text-xl font-semibold tracking-tight text-ink">
+              Capture any role directly — zero stale job-board noise
+            </h1>
+            <p className="max-w-2xl text-sm text-ink2">
+              Paste a live ATS URL or job description from anywhere on the web to track it in your
+              Pipeline, tailor a résumé, or queue it in AI Apply. Or browse live company boards with
+              Job Companion scoring tabs in real time.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={JOBS_PATHS.applyAI} className="jobs-btn-hue inline-flex items-center gap-1.5">
+              <Bot className="size-4" aria-hidden />
+              AI Apply
+            </Link>
+            <Link to="/jobs/connect" className="jobs-btn-soft inline-flex items-center gap-1.5">
+              <Plug className="size-4" aria-hidden />
+              Install Job Companion
+            </Link>
+          </div>
+        </header>
+
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+          <section
+            aria-label="Capture role by URL or JD"
+            className="rounded-2xl border border-edge bg-panel p-5"
+          >
+            <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+              <Link2 className="size-4 text-accent" aria-hidden />
+              Save a role into Pipeline &amp; AI Apply
+            </h2>
+            <p className="mt-1 text-xs text-ink3">
+              Zero central database bloat: only roles you actively choose to pursue are saved.
+            </p>
+
+            <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 grid gap-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-xs font-medium text-ink2">
+                  Company *
+                  <input
+                    type="text"
+                    required
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    placeholder="e.g. Anthropic, Stripe, Linear"
+                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                  />
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-ink2">
+                  Role title *
+                  <input
+                    type="text"
+                    required
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                    placeholder="e.g. Senior Backend Engineer"
+                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="grid gap-1 text-xs font-medium text-ink2">
+                  Live ATS / Job URL
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://jobs.ashbyhq.com/..."
+                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                  />
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-ink2">
+                  Location / work mode
+                  <input
+                    type="text"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="Remote (US) or San Francisco, CA"
+                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                  />
+                </label>
+              </div>
+
+              <label className="grid gap-1 text-xs font-medium text-ink2">
+                Job description or notes (optional)
+                <textarea
+                  rows={4}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Paste key requirements, recruiter notes, or comp range…"
+                  className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                />
+              </label>
+
+              {error ? (
+                <p role="alert" className="text-xs text-bad">
+                  {error}
+                </p>
+              ) : null}
+
+              {savedApp ? (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-good/40 bg-good/10 p-3 text-xs text-ink"
+                >
+                  <span className="inline-flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="size-4 text-good" aria-hidden />
+                    Saved {savedApp.title} at {savedApp.company}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Link to={JOBS_PATHS.pipeline} className="font-semibold text-accent hover:underline">
+                      Open Pipeline
+                    </Link>
+                    <Link to={JOBS_PATHS.applyAI} className="font-semibold text-accent hover:underline">
+                      Queue in AI Apply
+                    </Link>
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <button type="submit" disabled={saving} className="jobs-btn-hue">
+                  {saving ? 'Saving…' : 'Save to Pipeline'}
+                </button>
+                <Link to={JOBS_PATHS.pipeline} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+                  <Kanban className="size-3.5" aria-hidden />
+                  Pipeline
+                </Link>
+                <Link to={JOBS_PATHS.resumes} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+                  <FileText className="size-3.5" aria-hidden />
+                  Tailor Résumé
+                </Link>
+              </div>
+            </form>
+          </section>
+
+          <section
+            aria-label="Quick Company Radar"
+            className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
+                <Radar className="size-4 text-accent" aria-hidden />
+                Company Radar
+              </h2>
+              <Link
+                to={JOBS_PATHS.companies}
+                className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline"
+              >
+                All {radar ? radar.count.toLocaleString() : '2,325'}
+                <ArrowRight className="size-3" aria-hidden />
+              </Link>
+            </div>
+            <label className="relative">
+              <span className="sr-only">Quick search Company Radar</span>
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
+                aria-hidden
+              />
+              <input
+                type="search"
+                value={radarQuery}
+                onChange={(e) => setRadarQuery(e.target.value)}
+                placeholder="Jump to a company’s live ATS board…"
+                className="w-full rounded-xl border border-edge bg-bg py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+              />
+            </label>
+
+            <ul className="grid gap-2">
+              {quickCompanies.map((item) => {
+                const boardUrl = radarBoardUrl(item);
+                return (
+                  <li
+                    key={item.s}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-edge bg-bg px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-ink">{item.n}</p>
+                      <p className="text-[11px] text-ink3">{radarProviderLabel(item.p)}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCompany(item.n)}
+                        className="rounded-lg border border-edge px-2 py-1 text-[11px] text-ink2 hover:text-ink"
+                      >
+                        Use
+                      </button>
+                      {boardUrl ? (
+                        <a
+                          href={boardUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded-lg border border-edge px-2 py-1 text-[11px] font-medium text-accent hover:bg-panel2"
+                        >
+                          Board
+                          <ExternalLink className="size-3" aria-hidden />
+                        </a>
+                      ) : null}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </div>
+      </div>
+    </JobsScrollFrame>
   );
 }

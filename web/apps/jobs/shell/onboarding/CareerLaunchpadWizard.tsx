@@ -6,9 +6,11 @@ import { BriefcaseBusiness, CheckCircle2, FileText, Loader2, Rocket, Sparkles } 
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { JOBS_PATHS, LEARN_LINKS } from '@jobs/jobsPaths';
 import {
+  getApplyPreferences,
   getEnrichmentSummary,
   saveApplyPreferences,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import {
   getCachedCandidateEnrichment,
   type ResumeEnrichmentMetadata,
@@ -82,6 +84,7 @@ export function CareerLaunchpadWizard({
   const [dailyApplyGoal, setDailyApplyGoal] = useState(5);
   const [prefilledFromResume, setPrefilledFromResume] = useState(Boolean(initialMeta?.mappingHash));
   const [prefilling, setPrefilling] = useState(false);
+  const [, setWeeklyGoal] = useWeeklyGoal();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{
@@ -145,7 +148,9 @@ export function CareerLaunchpadWizard({
     setError(null);
     setResult(null);
     try {
+      const existing = await getApplyPreferences().catch(() => null);
       const saved = await saveApplyPreferences({
+        ...(existing?.locationPrefs ? { locationPrefs: existing.locationPrefs } : {}),
         titles: targetRoles,
         experienceLevels:
           experienceLevel === 'mid_senior'
@@ -156,6 +161,7 @@ export function CareerLaunchpadWizard({
         remotePref: workMode,
         ...(minSalary > 0 ? { minSalary, salaryCurrency: 'USD' } : {}),
       });
+      setWeeklyGoal?.(Math.max(1, dailyApplyGoal * 5));
       setResult({
         titles: saved.titles,
         focus: TRACKS.find((t) => t.id === track)?.label ?? track,
@@ -175,7 +181,10 @@ export function CareerLaunchpadWizard({
     <section
       aria-label="Plan your first week"
       data-testid="career-launchpad-wizard"
-      className={cn('flex flex-col gap-3', bare ? 'p-3.5' : 'jobs-card p-3.5')}
+      className={cn(
+        'flex flex-col gap-3',
+        bare ? 'p-3.5' : 'jobs-card border-border-default bg-surface-100 p-3.5',
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         {bare ? (
@@ -353,7 +362,7 @@ export function CareerLaunchpadWizard({
           <button
             type="submit"
             disabled={submitting || !!auth?.impersonating}
-            className="jobs-btn-hue"
+            className="jobs-btn-hue bg-primary-solid text-primary-solid-foreground hover:bg-primary-solid-hover"
           >
             {submitting ? (
               <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -368,7 +377,7 @@ export function CareerLaunchpadWizard({
       {result ? (
         <div
           data-testid="career-launchpad-result"
-          className="mt-1 grid gap-3 border-t border-[var(--jobs-hairline)] pt-3 text-xs"
+          className="mt-1 grid gap-3 border-t border-border-muted pt-3 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-good">

@@ -76,7 +76,7 @@ export function EmployerActivityCenter({
         <span className="relative">
           <Bell className="size-4" aria-hidden />
           {unread ? (
-            <span className="absolute -right-1.5 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-bad px-0.5 text-[9px] font-semibold leading-none text-bad-foreground ring-2 ring-panel">
+            <span className="absolute -right-1.5 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-bad px-0.5 text-[11px] font-semibold leading-none text-bad-foreground ring-2 ring-panel">
               {unread > 9 ? '9+' : unread}
             </span>
           ) : null}

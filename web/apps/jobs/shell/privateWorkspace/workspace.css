@@ -43,7 +43,7 @@
 .jobs-app .jw-nav {
   gap: 4px;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-default, var(--border));
 }
 .jobs-app .jw-nav :is(button, select) {
   max-width: 100%;
@@ -55,8 +55,8 @@
   cursor: pointer;
 }
 .jobs-app .jw-nav select {
-  border: 1px solid var(--border);
-  background-color: var(--surface);
+  border: 1px solid var(--border-control, var(--border));
+  background-color: var(--field, var(--surface-100, var(--surface)));
   field-sizing: content;
 }
 .jobs-app .jw-nav :is(button, select):hover {

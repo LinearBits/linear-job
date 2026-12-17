@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BellRing, Download, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -171,9 +172,11 @@ function Workbook({
     if (operation.current) return false;
     if (
       action === 'reset' &&
-      !window.confirm(
-        'Reset the private tracker on all devices? This replaces your edits, new records and follow-up history with the original records and recalculates reminders.',
-      )
+      !(await requestConfirm({
+        title: 'Reset private tracker?',
+        body: 'Reset the private tracker on all devices? This replaces your edits, new records and follow-up history with the original records and recalculates reminders.',
+        confirmLabel: 'Reset tracker',
+      }))
     )
       return false;
     const request = new AbortController();
@@ -244,11 +247,17 @@ function Workbook({
           className="jobs-btn-soft"
           disabled={busy}
           onClick={() => {
-            if (
-              (!payDraft && editing === null) ||
-              window.confirm('Discard unsaved edits and reload the latest tracker?')
-            )
+            if (!payDraft && editing === null) {
               reload();
+              return;
+            }
+            void requestConfirm({
+              title: 'Reload latest tracker?',
+              body: 'Discard unsaved edits and reload the latest tracker?',
+              confirmLabel: 'Discard & reload',
+            }).then((accepted) => {
+              if (accepted) reload();
+            });
           }}
         >
           Reload latest

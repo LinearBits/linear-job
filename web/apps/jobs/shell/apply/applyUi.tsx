@@ -4,7 +4,7 @@ import { Notice } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 
 const FIELD_BASE =
-  'w-full rounded-lg border border-edge bg-panel text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 transition focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-bad';
+  'w-full rounded-lg border border-border-control bg-field text-[length:var(--fs-xs)] text-foreground placeholder:text-foreground-lighter transition focus:border-border-control-hover focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:cursor-not-allowed disabled:opacity-60 aria-[invalid=true]:border-bad';
 
 /** Space-separated element ids for `aria-describedby`, skipping the ones not shown. */
 export function idList(...ids: (string | false | null | undefined)[]): string | undefined {
@@ -19,14 +19,14 @@ export const APPLY_TEXTAREA = cn(FIELD_BASE, 'px-3 py-2 leading-relaxed');
 
 /** The one filled action in a card or view: flat accent. */
 export const APPLY_BTN_PRIMARY =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-[length:var(--fs-xs)] font-semibold text-[var(--accent-contrast)] transition-[filter] duration-150 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50 disabled:hover:brightness-100';
+  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] bg-primary-solid px-3.5 text-[length:var(--fs-xs)] font-semibold text-primary-solid-foreground transition-colors duration-150 hover:bg-primary-solid-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
 
 export const APPLY_BTN_SECONDARY =
-  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors duration-150 hover:border-edge2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
+  'inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-control bg-control px-3 text-[length:var(--fs-xs)] font-medium text-foreground-light transition-colors duration-150 hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
 
 /** A small bordered action for in-card helpers (STAR helper, guided sections). */
 export const APPLY_BTN_SOFT =
-  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-edge bg-panel px-2.5 text-[length:var(--fs-2xs)] font-medium text-ink2 transition-colors duration-150 hover:border-edge2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
+  'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border-control bg-control px-2.5 text-[length:var(--fs-2xs)] font-medium text-foreground-light transition-colors duration-150 hover:border-border-control-hover hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50';
 
 export const APPLY_ICON_BTN =
   'grid size-7 shrink-0 place-items-center max-sm:size-10 rounded-md text-ink3 transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';

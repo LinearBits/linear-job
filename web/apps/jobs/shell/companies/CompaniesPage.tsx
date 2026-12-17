@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   filterRadarCompanies,
   radarBoardUrl,
@@ -86,16 +86,16 @@ function RadarDirectory() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-4 sm:p-5">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-border-default bg-surface-100 p-4 sm:p-5">
         <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
+          <div className="heading-meta inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface-75 px-2.5 py-0.5 text-foreground-light">
             <Radar className="size-3.5 text-accent" aria-hidden />
             Company Radar
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">
+          <h1 className="heading-title text-foreground">
             {dataset ? `${dataset.count.toLocaleString()} tech employers` : 'Company Radar'}
           </h1>
-          <p className="max-w-2xl text-sm text-ink2">
+          <p className="max-w-2xl text-sm text-foreground-light">
             Check openings on each employer’s careers page. Pin up to {RADAR_WATCHLIST_LIMIT}{' '}
             companies in this browser for quick access.
           </p>
@@ -105,7 +105,10 @@ function RadarDirectory() {
             <Plus className="size-4" aria-hidden />
             Save a role
           </Link>
-          <Link to="/jobs/connect" className="jobs-btn-soft inline-flex items-center gap-1.5">
+          <Link
+            to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
+            className="jobs-btn-soft inline-flex items-center gap-1.5"
+          >
             <Plug className="size-4" aria-hidden />
             Job Companion
           </Link>
@@ -114,7 +117,7 @@ function RadarDirectory() {
 
       <section
         aria-label="Filter companies"
-        className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-4"
+        className="flex flex-col gap-3 rounded-xl border border-border-default bg-surface-100 p-4"
       >
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-0 flex-[1_1_16rem]">
@@ -124,13 +127,15 @@ function RadarDirectory() {
               aria-hidden
             />
             <input
+              id="companies-radar-search"
+              name="q"
               type="search"
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
               }}
               placeholder="Search Anthropic, Cursor, Stripe, Ashby, Greenhouse…"
-              className="w-full rounded-xl border border-edge bg-bg py-2 pl-9 pr-8 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+              className="w-full rounded-lg border border-border-control bg-field py-2 pl-9 pr-8 text-sm text-foreground placeholder:text-foreground-lighter focus:border-accent focus:outline-none"
             />
             {query ? (
               <button
@@ -178,7 +183,7 @@ function RadarDirectory() {
             className={
               provider === ''
                 ? 'rounded-full border border-accent bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent'
-                : 'rounded-full border border-edge bg-bg px-2.5 py-1 text-xs text-ink2 hover:text-ink'
+                : 'rounded-full border border-border-control bg-control px-2.5 py-1 text-xs text-foreground-light hover:border-border-control-hover hover:text-foreground'
             }
           >
             All platforms
@@ -197,7 +202,7 @@ function RadarDirectory() {
                 className={
                   active
                     ? 'rounded-full border border-accent bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent'
-                    : 'rounded-full border border-edge bg-bg px-2.5 py-1 text-xs text-ink2 hover:text-ink'
+                    : 'rounded-full border border-border-control bg-control px-2.5 py-1 text-xs text-foreground-light hover:border-border-control-hover hover:text-foreground'
                 }
               >
                 {radarProviderLabel(p)} {count ? `(${count})` : ''}
@@ -206,10 +211,12 @@ function RadarDirectory() {
           })}
           {dataset ? (
             <select
+              id="companies-radar-provider"
+              name="provider"
               aria-label="Filter by hiring platform"
               value={provider}
               onChange={(e) => setProvider(e.target.value)}
-              className="min-w-0 max-w-full rounded-lg border border-edge bg-bg px-2 py-1 text-xs text-ink2"
+              className="min-w-0 max-w-full rounded-lg border border-border-control bg-field px-2 py-1 text-xs text-foreground-light"
             >
               <option value="">All {Object.keys(dataset.providers).length} platforms</option>
               {Object.entries(dataset.providers)
@@ -258,7 +265,7 @@ function RadarDirectory() {
       ) : !dataset ? (
         <p className="py-8 text-center text-sm text-ink3">Loading Company Radar…</p>
       ) : shown.length === 0 ? (
-        <div className="rounded-2xl border border-edge bg-panel p-8 text-center">
+        <div className="rounded-xl border border-border-default bg-surface-100 p-8 text-center">
           <Building2 className="mx-auto mb-2 size-7 text-ink3" aria-hidden />
           <p className="text-sm font-medium text-ink">
             {watchlistOnly && !watchlist.length
@@ -310,7 +317,7 @@ function RadarDirectory() {
               return (
                 <li
                   key={company.s}
-                  className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-edge bg-panel p-4 transition-colors hover:border-accent/50"
+                  className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -330,7 +337,7 @@ function RadarDirectory() {
                       className={
                         pinned
                           ? 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-accent bg-accent/10 px-2 py-1 text-xs font-medium text-accent'
-                          : 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-edge bg-bg px-2 py-1 text-xs text-ink2 hover:text-ink'
+                          : 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-border-control bg-control px-2 py-1 text-xs text-foreground-light hover:border-border-control-hover hover:text-foreground'
                       }
                     >
                       {pinned ? (

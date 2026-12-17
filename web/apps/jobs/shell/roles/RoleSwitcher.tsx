@@ -97,7 +97,7 @@ function RoleMenu({
           })}
         </ul>
       ) : null}
-      <div className="my-1 h-px bg-[var(--jobs-hairline)]" aria-hidden />
+      <div className="my-1 h-px bg-border-muted" aria-hidden />
       <button
         type="button"
         disabled={roles !== null && roles.length >= limit}

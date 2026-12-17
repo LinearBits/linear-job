@@ -107,7 +107,7 @@ export function CompanyCard({
   return (
     <li
       className={cn(
-        'jobs-card jobs-card--interactive group relative flex min-w-0 flex-col p-3',
+        'jobs-card jobs-card--interactive group relative flex min-w-0 flex-col border-border-default bg-surface-100 p-3',
         comparing &&
           'jobs-card--active border-accent hover:border-accent shadow-[inset_3px_0_var(--accent)]',
       )}
@@ -156,7 +156,7 @@ export function CompanyCard({
         </ul>
       ) : null}
       <div className="min-h-3 flex-1" aria-hidden />
-      <div className="jobs-company-card__foot pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-1 border-t border-[var(--jobs-hairline)] pt-2 [&>*]:pointer-events-auto">
+      <div className="jobs-company-card__foot pointer-events-none relative z-10 flex min-w-0 flex-wrap items-center gap-1 border-t border-border-muted pt-2 [&>*]:pointer-events-auto">
         {company.hasProfile ? (
           // The profile opens over the grid, not inside the card: an inline
           // panel pushed the whole row of cards down.

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   AlertTriangle,
   Check,
@@ -133,15 +134,17 @@ export function ResumeAIDiffModal({
 
   const totalAccepted = acceptedIds.size + (design && acceptDesign ? 1 : 0);
 
-  const handleApply = () => {
+  const handleApply = async () => {
     let merged =
       base === undefined
         ? applyAcceptedChanges(original, updated, acceptedIds, changes)
         : rebaseAcceptedChanges(base, original, updated, acceptedIds, changes);
     if (!merged) {
-      const replace = window.confirm(
-        'The résumé changed shape while AI was working (an entry or bullet was added or removed). Apply the AI version anyway? Your newer edits stay in History.',
-      );
+      const replace = await requestConfirm({
+        title: 'Apply AI version anyway?',
+        body: 'The résumé changed shape while AI was working (an entry or bullet was added or removed). Apply the AI version anyway? Your newer edits stay in History.',
+        confirmLabel: 'Apply AI version',
+      });
       if (!replace) return;
       merged = applyAcceptedChanges(original, updated, acceptedIds, changes);
     }

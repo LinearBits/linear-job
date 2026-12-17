@@ -25,7 +25,7 @@ export function JobsPageBar({
   return (
     <div
       className={cn(
-        'jobs-section-bar flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-edge px-3 py-1 sm:px-4',
+        'jobs-section-bar flex min-h-11 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-border-default bg-surface-100 px-3 py-1 sm:px-4',
         className,
       )}
     >
@@ -43,14 +43,14 @@ export function JobsPageBar({
       ) : null}
       <div className="flex min-w-0 flex-[1_1_9rem] items-baseline gap-2">
         {eyebrow ? (
-          <span className="hidden truncate text-[11px] font-medium text-ink3 sm:inline">
+          <span className="heading-meta hidden truncate text-foreground-lighter sm:inline">
             {eyebrow}
           </span>
         ) : null}
         {eyebrow && title ? (
-          <span aria-hidden className="hidden h-3 w-px shrink-0 self-center bg-edge sm:inline-block" />
+          <span aria-hidden className="hidden h-3 w-px shrink-0 self-center bg-border-default sm:inline-block" />
         ) : null}
-        {title ? <p className="min-w-0 break-words text-[13px] font-semibold text-ink">{title}</p> : null}
+        {title ? <p className="heading-default min-w-0 break-words text-foreground">{title}</p> : null}
       </div>
       {actions ? (
         <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">

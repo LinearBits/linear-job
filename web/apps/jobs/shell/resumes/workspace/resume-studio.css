@@ -76,11 +76,11 @@
   }
 }
 .jobs-app .resume-cmd__title:hover:not(:disabled) {
-  border-color: var(--border);
+  border-color: var(--border-control, var(--border));
 }
 .jobs-app .resume-cmd__title:focus {
-  border-color: var(--border);
-  background: var(--surface);
+  border-color: var(--border-control-hover, var(--border));
+  background: var(--field, var(--surface-100, var(--surface)));
   outline: none;
   box-shadow: 0 0 0 2px var(--jh-glow);
 }

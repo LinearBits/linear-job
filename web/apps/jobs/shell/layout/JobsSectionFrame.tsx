@@ -46,7 +46,7 @@ export function JobsSectionBar({
   return (
     <div
       className={cn(
-        'jobs-section-bar flex shrink-0 items-center gap-2 border-b border-edge px-3',
+        'jobs-section-bar flex shrink-0 items-center gap-2 border-b border-border-default px-3',
         className,
       )}
       data-studio={inStudio ? 'true' : undefined}
@@ -97,7 +97,7 @@ export function JobsScrollFrame({
     <div
       ref={frameRef}
       className={cn(
-        'jobs-scroll-frame min-h-0 flex-1 overflow-y-auto overscroll-contain',
+        'jobs-scroll-frame min-h-0 flex-1 overflow-y-auto overscroll-contain bg-studio',
         className,
       )}
     >

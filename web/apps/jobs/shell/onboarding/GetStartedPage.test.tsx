@@ -32,9 +32,14 @@ vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getApplicantProfile: mocks.getApplicantProfile,
   saveApplicantProfile: mocks.saveApplicantProfile,
 }));
-vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
-  useFeatureFlag: (key: string) => (key === 'jobs_extension' ? mocks.extensionOn : true),
-}));
+vi.mock('@/platform/config/useSiteConfigFeatures', () => {
+  const read = (key: string) => (key === 'jobs_extension' ? mocks.extensionOn : true);
+  return {
+    useFeatureFlag: read,
+    useFeatureFlagReader: () => read,
+    useFeatureGate: () => (keys: readonly string[]) => keys.every(read),
+  };
+});
 vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({
   useCompanionBridge: () => ({ state: mocks.bridge }),
 }));
@@ -116,8 +121,8 @@ describe('Get started', () => {
   it('offers visitors job search and labels the signup action accurately', () => {
     mocks.signedIn = false;
     renderPage();
-    expect(screen.getByText('Linear Jobs', { selector: '.lbx-hero__chip span' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Browse jobs' }).getAttribute('href')).toBe(
+    expect(screen.getByTestId('jobs-overview-page')).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: /Browse open roles/i })[0]?.getAttribute('href')).toBe(
       '/jobs/search',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));

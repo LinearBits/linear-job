@@ -215,7 +215,7 @@ export function MatchRing({ score, size = 40 }: { score: number; size?: number }
       <span
         className={cn(
           'absolute font-semibold tabular-nums',
-          size < 36 ? 'text-[10px]' : 'text-[length:var(--fs-xs)]',
+          size < 36 ? 'text-[11px]' : 'text-[length:var(--fs-xs)]',
         )}
       >
         {score}%

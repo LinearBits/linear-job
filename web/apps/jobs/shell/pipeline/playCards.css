@@ -8,7 +8,7 @@
   overflow: hidden;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   box-shadow: var(--jobs-shadow-card);
 }
 
@@ -19,7 +19,7 @@
   min-height: 2.75rem;
   padding: 0.5rem 0.875rem;
   border-bottom: 1px solid var(--jobs-hairline);
-  background: var(--jobs-muted-fill);
+  background: var(--surface-75, var(--jobs-muted-fill));
 }
 
 .jobs-app .jobs-play__body {
@@ -65,14 +65,14 @@
   position: relative;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   transition:
     border-color 0.14s ease,
     box-shadow 0.14s ease,
     opacity 0.12s ease;
 }
 .jobs-app .jobs-app-card:hover {
-  border-color: color-mix(in oklab, var(--text) 24%, var(--border));
+  border-color: var(--border-control-hover, color-mix(in oklab, var(--text) 24%, var(--border)));
 }
 .jobs-app .jobs-app-card[data-selected] {
   border-color: color-mix(in oklab, var(--accent) 48%, var(--border));
@@ -179,9 +179,9 @@
 /* ── Board column ──────────────────────────────────────────────────────── */
 
 .jobs-app .jobs-stage-col {
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: var(--jobs-radius-card);
-  background: var(--jobs-muted-fill);
+  background: var(--studio, var(--jobs-muted-fill));
   transition: box-shadow 0.12s ease;
 }
 .jobs-app .jobs-stage-col[data-drop] {
@@ -193,9 +193,9 @@
   gap: 0.5rem;
   min-height: 2.625rem;
   padding: 0.625rem 0.75rem;
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   border-radius: var(--jobs-radius-card) var(--jobs-radius-card) 0 0;
-  border-bottom: 1px solid var(--jobs-hairline);
+  border-bottom: 1px solid var(--border-default, var(--jobs-hairline));
 }
 
 .jobs-app .jobs-app-card__next {

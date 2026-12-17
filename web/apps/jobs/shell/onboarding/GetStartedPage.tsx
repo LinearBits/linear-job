@@ -59,6 +59,7 @@ function Step({
   icon,
   title,
   summary,
+  onToggle,
   onSkip,
   children,
 }: {
@@ -68,6 +69,7 @@ function Step({
   icon: ReactNode;
   title: string;
   summary: string;
+  onToggle: () => void;
   /** Offered on the open step while a later one is still unfinished. */
   onSkip?: (() => void) | undefined;
   children: ReactNode;
@@ -77,7 +79,12 @@ function Step({
       aria-current={open ? 'step' : undefined}
       className={cn('flex min-w-0 flex-col gap-3 px-3.5 py-3', open && 'bg-[var(--jh-soft)]')}
     >
-      <div className="flex items-start gap-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex w-full items-start gap-3 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+      >
         <span
           aria-hidden
           className={cn(
@@ -97,7 +104,7 @@ function Step({
           </h2>
           <p className="text-[length:var(--fs-xs)] text-ink3">{summary}</p>
         </div>
-      </div>
+      </button>
       {open ? (
         <div className="flex flex-col gap-3 sm:pl-10">
           {children}
@@ -400,6 +407,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
   const [error, setError] = useState(false);
   const [kitOpen, setKitOpen] = useState(false);
   const [skipped, setSkipped] = useState<ReadonlySet<SetupStep>>(() => new Set());
+  const [selectedStep, setSelectedStep] = useState<SetupStep | null>(null);
 
   const refresh = useCallback(() => {
     getSetupStatus()
@@ -438,18 +446,23 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
   const done = setupDoneCount(status, companionMode);
   const remaining = steps.filter((step) => !isSetupStepDone(status, step));
   const next = remaining.find((step) => !skipped.has(step));
+  const openStep = selectedStep ?? next;
   const skippedLeft = remaining.filter((step) => skipped.has(step) && !optional(step)).length;
   // Skipping only makes sense while another unfinished step can take its place;
   // an optional step can always be skipped.
   const skipFor = (step: SetupStep) =>
-    next === step &&
+    openStep === step &&
     (optional(step) || remaining.some((other) => other !== step && !skipped.has(other)))
-      ? () => setSkipped((prev) => new Set(prev).add(step))
+      ? () => {
+          setSelectedStep(null);
+          setSkipped((prev) => new Set(prev).add(step));
+        }
       : undefined;
   const stepProps = (step: SetupStep) => ({
     index: steps.indexOf(step) + 1,
     done: isSetupStepDone(status, step),
-    open: next === step,
+    open: openStep === step,
+    onToggle: () => setSelectedStep((curr) => (curr === step ? null : step)),
     onSkip: skipFor(step),
   });
   const missingEssentials = (status.vaultMissing ?? []).map((key) => ESSENTIAL_LABELS[key]);
@@ -462,7 +475,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             // A refresh after a saved step failed: keep the checklist, say so.
             <JobsInlineError message="Could not refresh your setup steps." onRetry={refresh} />
           ) : null}
-          <ol className="jobs-card flex flex-col divide-y divide-[var(--jobs-hairline)] overflow-hidden p-0">
+          <ol className="jobs-card flex flex-col divide-y divide-border-muted overflow-hidden border-border-default bg-surface-100 p-0">
             <Step
               {...stepProps('resume')}
               icon={<FileText className="size-3.5" />}
@@ -571,19 +584,19 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
               </Link>
             </div>
           ) : null}
-          <details className="jobs-card group overflow-hidden">
-            <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[length:var(--fs-sm)] font-semibold text-ink [&::-webkit-details-marker]:hidden">
-              <Rocket className="size-3.5 text-ink3" aria-hidden />
+          <details className="jobs-card group overflow-hidden border-border-default bg-surface-100">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[length:var(--fs-sm)] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+              <Rocket className="size-3.5 text-foreground-lighter" aria-hidden />
               <span className="min-w-0 flex-1">Plan your first week</span>
-              <span className="text-[length:var(--fs-xs)] font-normal text-ink3 max-sm:hidden">
+              <span className="text-[length:var(--fs-xs)] font-normal text-foreground-lighter max-sm:hidden">
                 Optional · targets and practice goals
               </span>
               <ChevronDown
-                className="size-3.5 shrink-0 text-ink3 transition-transform group-open:rotate-180"
+                className="size-3.5 shrink-0 text-foreground-lighter transition-transform group-open:rotate-180"
                 aria-hidden
               />
             </summary>
-            <div className="border-t border-[var(--jobs-hairline)]">
+            <div className="border-t border-border-muted">
               <CareerLaunchpadWizard onApplied={refresh} bare />
             </div>
           </details>

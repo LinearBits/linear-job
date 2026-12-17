@@ -23,7 +23,7 @@ export function SettingsToolbar({
       role="region"
       aria-label={label}
       className={cn(
-        'flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius)] border border-edge bg-panel/95 px-3 py-2 backdrop-blur-sm',
+        'flex flex-wrap items-center justify-between gap-2.5 rounded-[var(--radius)] border border-border-default bg-surface-100/95 px-3 py-2 backdrop-blur-sm',
         sticky === 'top' && 'sticky top-0 z-10',
         sticky === 'bottom' && 'sticky bottom-2 z-10 shadow-sm',
         className,
@@ -53,7 +53,7 @@ export function ReadOnlyNote({ children }: { readonly children: ReactNode }) {
     <p
       className={cn(
         chromeText.sm,
-        'flex items-center gap-2 rounded-[var(--radius)] border border-edge bg-panel2 px-3 py-2 text-ink2',
+        'flex items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-2 text-foreground-light',
       )}
     >
       <Lock aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />

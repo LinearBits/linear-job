@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { Check } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
@@ -246,12 +247,14 @@ export function EmployerSettings({
   }
 
   /** Moving a verified company to a new domain takes its live roles down until it is verified again. */
-  function confirmDomainChange(): boolean {
+  async function confirmDomainChange(): Promise<boolean> {
     return (
       !verified ||
-      window.confirm(
-        'Changing the domain un-verifies your company. Your published roles come off LinearBits until the new domain is verified. Continue?',
-      )
+      requestConfirm({
+        title: 'Change verified company domain?',
+        body: 'Changing the domain un-verifies your company. Your published roles come off LinearBits until the new domain is verified. Continue?',
+        confirmLabel: 'Change domain',
+      })
     );
   }
 
@@ -263,7 +266,7 @@ export function EmployerSettings({
       setError('Enter a valid company domain, for example company.com.');
       return;
     }
-    if (!confirmDomainChange()) return;
+    if (!(await confirmDomainChange())) return;
     const editRevision = domainEditRevisionRef.current;
     setSaving('claim');
     setError('');
@@ -328,7 +331,7 @@ export function EmployerSettings({
       setError('Enter a valid company domain, for example company.com.');
       return;
     }
-    if (!confirmDomainChange()) return;
+    if (!(await confirmDomainChange())) return;
     const editRevision = domainEditRevisionRef.current;
     setSaving('manual-verify');
     setError('');

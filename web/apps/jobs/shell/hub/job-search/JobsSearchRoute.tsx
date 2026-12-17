@@ -13,7 +13,7 @@ import {
   Search,
   Sparkles,
 } from 'lucide-react';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
@@ -137,7 +137,10 @@ export function JobsSearchRoute() {
               <Bot className="size-4" aria-hidden />
               AI Apply
             </Link>
-            <Link to="/jobs/connect" className="jobs-btn-soft inline-flex items-center gap-1.5">
+            <Link
+              to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
+              className="jobs-btn-soft inline-flex items-center gap-1.5"
+            >
               <Plug className="size-4" aria-hidden />
               Install Job Companion
             </Link>
@@ -172,6 +175,7 @@ export function JobsSearchRoute() {
                   <label className="grid gap-1 text-xs font-medium text-ink2">
                     Company *
                     <input
+                      name="company"
                       type="text"
                       required
                       value={company}
@@ -183,6 +187,7 @@ export function JobsSearchRoute() {
                   <label className="grid gap-1 text-xs font-medium text-ink2">
                     Role title *
                     <input
+                      name="title"
                       type="text"
                       required
                       value={title}
@@ -197,9 +202,41 @@ export function JobsSearchRoute() {
                   <label className="grid gap-1 text-xs font-medium text-ink2">
                     Live ATS / Job URL
                     <input
+                      name="url"
                       type="url"
                       value={url}
-                      onChange={(e) => setUrl(e.target.value)}
+                      onChange={(e) => {
+                        const nextUrl = e.target.value;
+                        setUrl(nextUrl);
+                        if (!company.trim() && /^https?:\/\//i.test(nextUrl.trim())) {
+                          try {
+                            const parsed = new URL(nextUrl.trim());
+                            const parts = parsed.pathname.split('/').filter(Boolean);
+                            const host = parsed.hostname.toLowerCase();
+                            let inferred = '';
+                            if (
+                              (host.includes('greenhouse.io') ||
+                                host.includes('lever.co') ||
+                                host.includes('ashbyhq.com') ||
+                                host.includes('workable.com') ||
+                                host.includes('smartrecruiters.com')) &&
+                              parts[0]
+                            ) {
+                              inferred = parts[0];
+                            } else if (host.includes('myworkdayjobs.com')) {
+                              inferred = host.split('.')[0] ?? '';
+                            }
+                            if (inferred) {
+                              const formatted = inferred
+                                .replace(/[-_]+/g, ' ')
+                                .replace(/\b\w/g, (c) => c.toUpperCase());
+                              setCompany(formatted);
+                            }
+                          } catch {
+                            // Ignore partial URLs while typing.
+                          }
+                        }
+                      }}
                       placeholder="https://jobs.ashbyhq.com/..."
                       className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                     />
@@ -207,6 +244,7 @@ export function JobsSearchRoute() {
                   <label className="grid gap-1 text-xs font-medium text-ink2">
                     Location / work mode
                     <input
+                      name="location"
                       type="text"
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
@@ -219,6 +257,7 @@ export function JobsSearchRoute() {
                 <label className="grid gap-1 text-xs font-medium text-ink2">
                   Job description or notes (optional)
                   <textarea
+                    name="notes"
                     rows={4}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
@@ -249,12 +288,21 @@ export function JobsSearchRoute() {
                       >
                         Open Pipeline
                       </Link>
-                      <Link
-                        to={`${JOBS_PATHS.applyAI}?view=saved`}
-                        className="font-semibold text-accent hover:underline"
-                      >
-                        Review in AI Apply
-                      </Link>
+                      {signedIn ? (
+                        <Link
+                          to={`${JOBS_PATHS.applyAI}?view=saved`}
+                          className="font-semibold text-accent hover:underline"
+                        >
+                          Review in AI Apply
+                        </Link>
+                      ) : (
+                        <Link
+                          to={`${JOBS_PATHS.applyAI}?view=saved`}
+                          className="font-medium text-ink2 hover:text-accent hover:underline"
+                        >
+                          AI Apply (account required)
+                        </Link>
+                      )}
                     </div>
                   </div>
                 ) : null}
@@ -306,6 +354,7 @@ export function JobsSearchRoute() {
                 aria-hidden
               />
               <input
+                name="radarQuery"
                 type="search"
                 value={radarQuery}
                 onChange={(e) => setRadarQuery(e.target.value)}

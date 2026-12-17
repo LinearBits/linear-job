@@ -196,7 +196,7 @@ export const ApplicationCard = memo(function ApplicationCard({
             logoUrl={app.job?.companyLogoUrl}
             slug={app.job?.companySlug}
             className="h-6 w-6 rounded-md border border-edge"
-            initialsClassName="text-[10px] font-semibold"
+            initialsClassName="text-[11px] font-semibold"
           />
           <span
             className="min-w-0 text-xs font-medium text-ink2 [overflow-wrap:anywhere]"

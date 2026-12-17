@@ -14,7 +14,7 @@ import {
 } from './rolesApi';
 
 const INPUT =
-  'h-9 w-full min-w-0 rounded-lg border border-edge bg-panel px-3 text-[length:var(--fs-xs)] text-ink';
+  'h-9 w-full min-w-0 rounded-lg border border-border-control bg-field px-3 text-[length:var(--fs-xs)] text-foreground';
 const LABEL = 'text-[length:var(--fs-2xs)] font-medium text-ink2';
 
 const ROLE_TRACK_PRESETS = [
@@ -175,7 +175,7 @@ export function RolesDialog({
           <ul
             ref={listRef}
             aria-label="Your role searches"
-            className="divide-y divide-[color:var(--jobs-hairline)] rounded-lg border border-[var(--jobs-hairline)]"
+            className="divide-y divide-border-muted rounded-lg border border-border-default bg-surface-100"
           >
             {roles.map((role) => (
               <li key={role.id} className="flex flex-wrap items-center gap-2 px-3 py-2">

@@ -492,7 +492,7 @@ function CompaniesRail({
                 logoUrl={company.logoUrl}
                 slug={company.slug}
                 className="size-7 rounded-md"
-                initialsClassName="text-[10px]"
+                initialsClassName="text-[11px]"
               />
               <div className="min-w-0 flex-1 text-[length:var(--fs-xs)]">
                 <p className="truncate font-medium text-ink" title={company.name}>

@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import { track } from '@/lib/analytics/track';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   closeEmployerJob,
   duplicateEmployerJob,
@@ -117,7 +118,11 @@ export function useEmployerJobMutations({
     if (
       action === 'close' &&
       !unsaved &&
-      !window.confirm('Close this role? Existing applications are kept.')
+      !(await requestConfirm({
+        title: 'Close this role?',
+        body: 'Close this role? Existing applications are kept.',
+        confirmLabel: 'Close role',
+      }))
     ) {
       return;
     }

@@ -129,7 +129,7 @@ export function TechSkillHoverBody({
                     setPivotedKey(null);
                     setActiveTab('overview');
                   }}
-                  className="text-[10px] font-semibold text-accent hover:underline ml-auto"
+                  className="text-[11px] font-semibold text-accent hover:underline ml-auto"
                 >
                   ← Back to {skillLabel(skillKey)}
                 </button>

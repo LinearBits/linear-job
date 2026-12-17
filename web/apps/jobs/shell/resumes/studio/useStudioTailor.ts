@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from '@/lib/analytics/track';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
   customizeResume,
@@ -149,17 +150,19 @@ export function useStudioTailor({
 
   /** Asks before replacing a draft that was paid for or edited. */
   const confirmDropDraft = useCallback(
-    (action: 'Replace' | 'Close' = 'Replace') =>
+    async (action: 'Replace' | 'Close' = 'Replace') =>
       !isPrecious(draft) ||
-      window.confirm(
-        `${action} the tailored draft on the page? It hasn’t been applied or saved as a variant.`,
-      ),
+      requestConfirm({
+        title: `${action} tailored draft?`,
+        body: `${action} the tailored draft on the page? It hasn’t been applied or saved as a variant.`,
+        confirmLabel: action,
+      }),
     [draft],
   );
 
   /** Instant, deterministic: lead with the posting's skills (or the focus track). */
-  const runRules = useCallback(() => {
-    if (!confirmDropDraft()) return;
+  const runRules = useCallback(async () => {
+    if (!(await confirmDropDraft())) return;
     const keys = target.keywords.map((keyword) => keyword.label);
     const next = keys.length
       ? reorderForKeywords(mapping, keys)
@@ -176,7 +179,7 @@ export function useStudioTailor({
         busy ||
         aiInFlight.current ||
         (hosted && !jobDescription) ||
-        (!fresh && !confirmDropDraft())
+        (!fresh && !(await confirmDropDraft()))
       )
         return;
       aiInFlight.current = true;
@@ -210,9 +213,11 @@ export function useStudioTailor({
           now !== before &&
           !fresh &&
           isPrecious(now) &&
-          !window.confirm(
-            'The AI draft is ready. Replace the draft you changed while it ran? Running it again is free: the answer is cached.',
-          )
+          !(await requestConfirm({
+            title: 'Replace edited draft?',
+            body: 'The AI draft is ready. Replace the draft you changed while it ran? Running it again is free: the answer is cached.',
+            confirmLabel: 'Replace draft',
+          }))
         ) {
           return;
         }
@@ -277,8 +282,8 @@ export function useStudioTailor({
 
   const discardDraft = useCallback(() => setDraft(null), []);
   /** Back to the base résumé from a menu, asking first if the draft is precious. */
-  const closeDraft = useCallback(() => {
-    if (confirmDropDraft('Close')) setDraft(null);
+  const closeDraft = useCallback(async () => {
+    if (await confirmDropDraft('Close')) setDraft(null);
   }, [confirmDropDraft]);
 
   const saveDraft = useCallback(async () => {
@@ -329,8 +334,8 @@ export function useStudioTailor({
   }, [addVariant, busy, canSaveVariants, draft, resumeId, target, toast]);
 
   const openVariant = useCallback(
-    (variant: ResumeVariant) => {
-      if (draft?.variantId === variant.id || !confirmDropDraft()) return;
+    async (variant: ResumeVariant) => {
+      if (draft?.variantId === variant.id || !(await confirmDropDraft())) return;
       setDraft({
         mapping: {
           ...variant.mapping,
@@ -349,7 +354,14 @@ export function useStudioTailor({
   const removeVariant = useCallback(
     async (variant: ResumeVariant) => {
       const name = variant.label || variant.targetRole || variant.focus || 'this variant';
-      if (!window.confirm(`Delete “${name}”? This can’t be undone.`)) return;
+      if (
+        !(await requestConfirm({
+          title: 'Delete variant?',
+          body: `Delete “${name}”? This can’t be undone.`,
+          confirmLabel: 'Delete',
+        }))
+      )
+        return;
       const ok = await deleteResumeVariant(resumeId, variant.id);
       if (activeResume.current !== resumeId) return;
       if (!ok) {

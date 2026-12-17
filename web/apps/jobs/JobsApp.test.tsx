@@ -278,12 +278,13 @@ describe('Jobs routes', () => {
     expect(await pageAt('/apply/ai')).toBe('apply-ai /jobs/apply/ai');
   });
 
-  it('points this device’s Jobs preferences at the signed-in account', async () => {
+  it('points this device’s Jobs preferences at the signed-in account and serves Level 2 Jobs landing to guests', async () => {
     await pageAt('/');
     expect(jobsAccountScope()).toBe('u1');
     cleanup();
     auth.isAnonymous = true;
-    await pageAt('/');
+    renderAt('/');
+    expect(await screen.findByTestId('jobs-overview-page')).toBeTruthy();
     expect(jobsAccountScope()).toBe('guest');
   });
 

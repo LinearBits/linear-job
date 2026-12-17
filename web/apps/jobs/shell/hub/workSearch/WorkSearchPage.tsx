@@ -782,7 +782,7 @@ export function WorkSearchPage() {
                       <li key={step} className="flex items-center gap-2">
                         <span
                           aria-hidden
-                          className="grid size-5 shrink-0 place-items-center rounded-full bg-panel2 text-[10px] font-semibold tabular-nums text-ink2"
+                          className="grid size-5 shrink-0 place-items-center rounded-full bg-panel2 text-[11px] font-semibold tabular-nums text-ink2"
                         >
                           {index + 1}
                         </span>

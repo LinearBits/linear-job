@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"net/http"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -20,19 +21,27 @@ type autoApplyAdminStats struct {
 	ProfilesWithCredits      int `json:"profilesWithCredits"`
 }
 
-// handleAutoApplyAdminStats is admin-only and only backed when the store is
-// the real Postgres-backed Repository (mirrors handleAdminPoll's guard).
+type autoApplyAdminStatsStore interface {
+	GetAutoApplyAdminStats(ctx context.Context) (autoApplyAdminStats, error)
+}
+
+// handleAutoApplyAdminStats is admin-only and only backed when the store
+// implements autoApplyAdminStatsStore (Postgres-backed Repository).
 func (h *Handler) handleAutoApplyAdminStats(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return
 	}
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
+	store, ok := h.repo.(autoApplyAdminStatsStore)
+	if !ok {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
+		return
+	}
+	if repo, isRepo := h.repo.(*Repository); isRepo && repo.db == nil {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return
 	}
 
-	stats, err := loadAutoApplyAdminStats(r.Context(), repo)
+	stats, err := store.GetAutoApplyAdminStats(r.Context())
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
@@ -40,39 +49,26 @@ func (h *Handler) handleAutoApplyAdminStats(w http.ResponseWriter, r *http.Reque
 	httputil.WriteJSON(w, http.StatusOK, stats)
 }
 
-func loadAutoApplyAdminStats(ctx context.Context, repo *Repository) (autoApplyAdminStats, error) {
+func (r *Repository) GetAutoApplyAdminStats(ctx context.Context) (autoApplyAdminStats, error) {
 	var s autoApplyAdminStats
-	pool := repo.db.Pool()
-
-	if err := pool.QueryRow(ctx,
-		`select count(*) from linear_job.jobtrace_apply_preferences where autopilot_enabled = true`,
-	).Scan(&s.AutopilotEnabledProfiles); err != nil {
-		return s, err
+	if r == nil || r.db == nil {
+		return s, errors.New("database not available")
 	}
-	if err := pool.QueryRow(ctx,
-		`select count(*) from linear_job.jobtrace_applications where kit_ready = true`,
-	).Scan(&s.KitsReady); err != nil {
-		return s, err
-	}
-	if err := pool.QueryRow(ctx,
-		`select count(*) from linear_job.jobtrace_applications where apply_method = 'assisted'`,
-	).Scan(&s.AssistedApplications); err != nil {
-		return s, err
-	}
-	if err := pool.QueryRow(ctx,
-		`select coalesce(sum(delta), 0) from linear_job.jobtrace_credit_ledger where delta > 0`,
-	).Scan(&s.CreditsGranted); err != nil {
-		return s, err
-	}
-	if err := pool.QueryRow(ctx,
-		`select coalesce(sum(-delta), 0) from linear_job.jobtrace_credit_ledger where delta < 0`,
-	).Scan(&s.CreditsConsumed); err != nil {
-		return s, err
-	}
-	if err := pool.QueryRow(ctx,
-		`select count(*) from linear_job.jobtrace_apply_credits`,
-	).Scan(&s.ProfilesWithCredits); err != nil {
-		return s, err
-	}
-	return s, nil
+	err := r.db.Pool().QueryRow(ctx, `
+		select
+			(select count(*) from linear_job.jobtrace_apply_preferences where autopilot_enabled = true),
+			(select count(*) from linear_job.jobtrace_applications where kit_ready = true),
+			(select count(*) from linear_job.jobtrace_applications where apply_method = 'assisted'),
+			(select coalesce(sum(delta), 0) from linear_job.jobtrace_credit_ledger where delta > 0),
+			(select coalesce(sum(-delta), 0) from linear_job.jobtrace_credit_ledger where delta < 0),
+			(select count(*) from linear_job.jobtrace_apply_credits)
+	`).Scan(
+		&s.AutopilotEnabledProfiles,
+		&s.KitsReady,
+		&s.AssistedApplications,
+		&s.CreditsGranted,
+		&s.CreditsConsumed,
+		&s.ProfilesWithCredits,
+	)
+	return s, err
 }

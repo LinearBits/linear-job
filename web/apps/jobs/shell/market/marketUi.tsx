@@ -72,14 +72,17 @@ export function MarketCard({
   return (
     <section
       aria-labelledby={headingId}
-      className={cn('jobs-card flex min-w-0 flex-col p-3 sm:p-4', className)}
+      className={cn(
+        'jobs-card flex min-w-0 flex-col border-border-default bg-surface-100 p-3 sm:p-4',
+        className,
+      )}
     >
       <header className="flex min-w-0 items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1">
             <h2
               id={headingId}
-              className="truncate text-sm font-semibold leading-5 tracking-[-0.01em] text-ink"
+              className="heading-default truncate text-foreground"
             >
               {title}
             </h2>

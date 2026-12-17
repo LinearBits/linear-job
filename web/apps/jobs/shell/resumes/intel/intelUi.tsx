@@ -82,7 +82,7 @@ export function IntelSampleJobRow({ job }: { job: IntelSampleJob }) {
       <span className="block truncate text-[length:var(--fs-2xs)] font-medium text-ink">
         {job.title}
       </span>
-      <span className="block truncate text-[10px] text-ink3">
+      <span className="block truncate text-[11px] text-ink3">
         {job.companyName}
         {job.remote ? ' · Remote' : job.location ? ` · ${job.location}` : ''}
       </span>

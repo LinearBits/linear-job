@@ -141,7 +141,7 @@ export function SalaryBandCard({
           ) : null}
         </div>
         <MarketBand data={data} />
-        <div className="flex flex-col gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
+        <div className="flex flex-col gap-1.5 border-t border-border-muted pt-3">
           <label
             htmlFor={targetId}
             className="text-[length:var(--fs-xs,0.75rem)] font-medium text-ink3"
@@ -158,7 +158,7 @@ export function SalaryBandCard({
               placeholder={
                 hasAmount(data.median) ? `e.g. ${Math.round(data.median / 1000)}k` : 'e.g. 160k'
               }
-              className="h-8 w-full rounded-lg border border-edge bg-panel pl-2.5 pr-8 text-[length:var(--fs-sm,0.8125rem)] tabular-nums text-ink placeholder:text-ink3 focus:border-[color-mix(in_srgb,var(--text)_30%,var(--border))] focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+              className="h-8 w-full rounded-lg border border-border-control bg-field pl-2.5 pr-8 text-[length:var(--fs-sm,0.8125rem)] tabular-nums text-foreground placeholder:text-foreground-lighter focus:border-border-control-hover focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
             />
             {targetComp ? (
               <button

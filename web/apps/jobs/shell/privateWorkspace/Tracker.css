@@ -67,9 +67,9 @@
   max-width: 100%;
   padding: 6px 9px;
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control, var(--border));
   border-radius: 6px;
-  background: var(--surface);
+  background: var(--field, var(--surface-100, var(--surface)));
 }
 
 .jobs-app .jobs-private-tracker .jt-search {
@@ -111,7 +111,8 @@
 
 .jobs-app .jobs-private-tracker :is(.jt-list, .jt-scroll, dl) {
   border-radius: 8px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-default, var(--border));
+  background: var(--surface-100, var(--surface));
 }
 
 .jobs-app .jobs-private-tracker .jt-list {

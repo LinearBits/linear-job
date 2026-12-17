@@ -24,8 +24,8 @@ const SECTIONS: readonly SectionJumpLink[] = [
 const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: JOBS_PATHS.search,
-    label: 'Find jobs',
-    description: 'Browse every open tech role using these defaults.',
+    label: 'Scout & Intake',
+    description: 'Capture roles from any company careers page into your pipeline.',
     icon: Search,
   },
   {
@@ -36,13 +36,13 @@ const RELATED: readonly RelatedSettingsLink[] = [
   },
   {
     to: JOBS_PATHS.companies,
-    label: 'Companies directory',
-    description: 'Explore employers and star or hide companies directly.',
+    label: 'Company Radar',
+    description: 'Explore employers and pin or hide companies directly.',
     icon: Building2,
   },
   {
     to: JOBS_PATHS.salaries,
-    label: 'Salaries & pay target',
+    label: 'Offer Lab & pay target',
     description: 'Compare compensation ranges and set a target salary.',
     icon: Banknote,
   },
@@ -80,7 +80,7 @@ export function SearchSettingsPage() {
     <JobsSettingsPageShell
       icon={Search}
       title="Search & board"
-      description="How Find jobs opens, which signals appear on each posting card, your weekly application target, and saved lists."
+      description="Configure your weekly application target, saved lists, and role capture defaults for Scout & Intake."
       sections={SECTIONS}
       relatedLinks={RELATED}
       actions={
@@ -91,7 +91,7 @@ export function SearchSettingsPage() {
           </button>
         ) : (
           <Link to={JOBS_PATHS.search} className="jobs-btn-soft">
-            Open Find jobs
+            Open Scout &amp; Intake
           </Link>
         )
       }

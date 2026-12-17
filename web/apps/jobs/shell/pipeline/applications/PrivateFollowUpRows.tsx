@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { CalendarClock, Check, Clock3, LockKeyhole } from 'lucide-react';
 import { Button, Field, TextArea, TextInput } from '@linearbits/shared/ui/formControls';
 import type { PrivateAction, PrivateItem } from '@jobs/shell/privateWorkspace/privateFollowUps';
@@ -338,8 +339,13 @@ function PrivateRow({
               className="sm:ml-auto"
               disabled={busy || !!stale}
               onClick={() => {
-                if (window.confirm('Close this application and stop its reminders?'))
-                  void save({ kind: 'close' });
+                void requestConfirm({
+                  title: 'Close application?',
+                  body: 'Close this application and stop its reminders?',
+                  confirmLabel: 'Close application',
+                }).then((accepted) => {
+                  if (accepted) void save({ kind: 'close' });
+                });
               }}
             >
               Close application

@@ -109,7 +109,7 @@ function JobsLayoutContent() {
         data-density={density}
         data-jobs-ui-density={prefs.density}
         data-hue={hue}
-        className="jobs-app flex min-h-0 flex-1 flex-col bg-bg text-ink"
+        className="jobs-app flex min-h-0 flex-1 flex-col bg-studio text-foreground"
       >
         {navInHeader ? (
           <AppHeaderModuleNav>

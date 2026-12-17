@@ -323,7 +323,7 @@ export function EmployerWorkspace({
 
   if (loading || error || !organizations.length || !organization) {
     return (
-      <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-bg', className)}>
+      <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio', className)}>
         <HiringBar />
         <div className="jobs-scroll-frame min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {loading ? (
@@ -376,7 +376,7 @@ export function EmployerWorkspace({
         aria-hidden
       />
       <select
-        className="h-8 w-full min-w-0 appearance-none truncate rounded-theme border border-edge bg-panel pl-7 pr-7 text-xs font-medium text-ink outline-none transition-colors hover:border-[color-mix(in_srgb,var(--text)_22%,var(--border))] focus:border-accent focus:ring-2 focus:ring-accent/20"
+        className="h-8 w-full min-w-0 appearance-none truncate rounded-theme border border-border-control bg-field pl-7 pr-7 text-xs font-medium text-foreground outline-none transition-colors hover:border-border-control-hover focus:border-accent focus:ring-2 focus:ring-accent/20"
         value={organization.id}
         onChange={(event) => selectOrganization(event.target.value)}
       >
@@ -396,7 +396,7 @@ export function EmployerWorkspace({
   const role = organization.currentUserRole?.replace('_', ' ') ?? 'Member';
 
   return (
-    <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-bg text-ink', className)}>
+    <div className={cn('flex h-full min-h-0 flex-1 flex-col bg-studio text-foreground', className)}>
       <HiringBar
         nav={
           <nav
@@ -435,12 +435,12 @@ export function EmployerWorkspace({
               {organizationSelect('w-44 xl:w-52')}
               <StatusPill status={organization.verificationStatus} />
             </div>
-            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-edge lg:block" />
+            <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-border-default lg:block" />
             <button
               type="button"
               aria-label="Open Hiring quick switcher"
               onClick={() => setCommandOpen(true)}
-              className="flex h-8 items-center gap-2 rounded-theme border border-edge bg-panel px-2 text-xs text-ink3 outline-none transition-colors hover:border-[color-mix(in_srgb,var(--text)_22%,var(--border))] hover:text-ink focus-visible:ring-2 focus-visible:ring-accent xl:w-40"
+              className="flex h-8 items-center gap-2 rounded-theme border border-border-control bg-control px-2 text-xs text-foreground-lighter outline-none transition-colors hover:border-border-control-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent xl:w-40"
             >
               <Search className="size-3.5 shrink-0" aria-hidden />
               <span className="hidden flex-1 text-left xl:inline">Jump to…</span>
@@ -455,7 +455,7 @@ export function EmployerWorkspace({
           </>
         }
       />
-      <div className="flex items-center gap-2 border-b border-edge bg-panel px-3 py-1.5 sm:px-4 lg:hidden">
+      <div className="flex items-center gap-2 border-b border-border-default bg-surface-100 px-3 py-1.5 sm:px-4 lg:hidden">
         {organizationSelect('flex-1 sm:max-w-72')}
         <span className="hidden truncate text-[length:var(--fs-xs)] capitalize text-ink3 sm:inline">
           {role}
@@ -547,16 +547,16 @@ export function EmployerWorkspace({
 function HiringBar({ nav, tools }: { nav?: ReactNode; tools?: ReactNode }) {
   return (
     <div
-      className="jobs-section-bar z-20 flex h-11 shrink-0 items-stretch gap-3 border-b border-edge px-3 sm:px-4"
+      className="jobs-section-bar z-20 flex h-11 shrink-0 items-stretch gap-3 border-b border-border-default bg-surface-100 px-3 sm:px-4"
       {...tourAnchor(TOUR_ANCHORS.jobsSection)}
     >
       <div className={cn('flex min-w-0 shrink-0 items-center gap-2', nav && 'max-lg:sr-only')}>
         <Briefcase className="size-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
-        <h1 className="truncate text-[13px] font-semibold tracking-tight text-ink">Hiring</h1>
+        <h1 className="truncate text-[13px] font-semibold tracking-tight text-foreground">Hiring</h1>
       </div>
       {nav ? (
         <>
-          <span aria-hidden className="hidden h-5 w-px shrink-0 self-center bg-edge lg:block" />
+          <span aria-hidden className="hidden h-5 w-px shrink-0 self-center bg-border-default lg:block" />
           <div className="min-w-0 flex-1">{nav}</div>
         </>
       ) : (

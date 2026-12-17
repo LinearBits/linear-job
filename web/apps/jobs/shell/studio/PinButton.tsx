@@ -184,7 +184,7 @@ export function PinButton({
                   <PanelRight className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block leading-tight">Right dock</span>
-                    <span className="block text-[10px] font-normal text-ink3">
+                    <span className="block text-[11px] font-normal text-ink3">
                       Pinned &amp; notes drawer
                     </span>
                   </span>

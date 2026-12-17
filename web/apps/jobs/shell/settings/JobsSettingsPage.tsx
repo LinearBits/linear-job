@@ -41,7 +41,8 @@ function LazySlot({ children }: { readonly children: React.ReactNode }) {
  */
 export function JobsSettingsPage() {
   const basePath = useResolvedPath('.').pathname.replace(/\/+$/, '');
-  const isNested = basePath === JOBS_PATHS.settings;
+  const isNested =
+    basePath === JOBS_PATHS.settings || basePath.startsWith(`${JOBS_PATHS.settings}/`);
 
   const childRoutes = (
     <>

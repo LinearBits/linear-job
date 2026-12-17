@@ -5,21 +5,12 @@ import { registerJobsGuestMigrator } from '@jobs/shell/guestPersistence/jobsGues
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import { PrivateSurfaceNotice, type PrivateSurface } from '@jobs/components/PrivateSurfaceNotice';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { JobsLayout, JobsPageFallback } from '@jobs/shell/layout/JobsLayout';
+import { JobsPageFallback } from '@jobs/shell/layout/JobsLayout';
 import { JobsModuleGate } from '@jobs/shell/layout/JobsModuleGate';
+import { JobsRootLayout } from '@jobs/shell/onboarding/JobsRootLayout';
 import { ResumeParserRoot } from '@jobs/shell/resume-parser/ResumeParserRoot';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsHubLayout } from '@jobs/shell/dashboard/JobsHubLayout';
-import {
-  ApplicationsPage,
-  InboxPage,
-  InterviewsHubPage,
-  NetworkCrmPage,
-  PipelineLayout,
-} from '@jobs/shell/pipeline';
-import { AIApplyPage, ApplyKitLayout, WritingKitHubPage } from '@jobs/shell/apply';
-import { JobsSearchRoute } from '@jobs/shell/hub/job-search/JobsSearchRoute';
-import { EmployerRoute } from '@jobs/shell/employer/EmployerRoute';
 import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
 import './styles/jobs.css';
 import './styles/jobs-design.css';
@@ -28,6 +19,39 @@ import './styles/jobs-command.css';
 // Guest pipeline, résumés, letters, and answers move to the account through
 // Learn's app-wide sign-in migration once this module has loaded.
 registerJobsGuestMigrator();
+
+const ApplicationsPage = lazy(() =>
+  import('@jobs/shell/pipeline').then((m) => ({ default: m.ApplicationsPage })),
+);
+const InboxPage = lazy(() =>
+  import('@jobs/shell/pipeline').then((m) => ({ default: m.InboxPage })),
+);
+const InterviewsHubPage = lazy(() =>
+  import('@jobs/shell/pipeline').then((m) => ({ default: m.InterviewsHubPage })),
+);
+const NetworkCrmPage = lazy(() =>
+  import('@jobs/shell/pipeline').then((m) => ({ default: m.NetworkCrmPage })),
+);
+const PipelineLayout = lazy(() =>
+  import('@jobs/shell/pipeline').then((m) => ({ default: m.PipelineLayout })),
+);
+const AIApplyPage = lazy(() =>
+  import('@jobs/shell/apply').then((m) => ({ default: m.AIApplyPage })),
+);
+const ApplyKitLayout = lazy(() =>
+  import('@jobs/shell/apply').then((m) => ({ default: m.ApplyKitLayout })),
+);
+const WritingKitHubPage = lazy(() =>
+  import('@jobs/shell/apply').then((m) => ({ default: m.WritingKitHubPage })),
+);
+const JobsSearchRoute = lazy(() =>
+  import('@jobs/shell/hub/job-search/JobsSearchRoute').then((m) => ({
+    default: m.JobsSearchRoute,
+  })),
+);
+const EmployerRoute = lazy(() =>
+  import('@jobs/shell/employer/EmployerRoute').then((m) => ({ default: m.EmployerRoute })),
+);
 
 const JobsHome = lazy(() =>
   import('@jobs/shell/dashboard/JobsHome').then((m) => ({ default: m.JobsHome })),
@@ -44,6 +68,9 @@ const ConnectAppPage = lazy(() =>
 );
 const GetStartedPage = lazy(() =>
   import('@jobs/shell/onboarding/GetStartedPage').then((m) => ({ default: m.GetStartedPage })),
+);
+const JobsOverviewPage = lazy(() =>
+  import('@jobs/shell/onboarding/JobsOverviewPage').then((m) => ({ default: m.JobsOverviewPage })),
 );
 const ResumesPage = lazy(() =>
   import('@jobs/shell/resumes/ResumesPage').then((m) => ({ default: m.ResumesPage })),
@@ -64,9 +91,9 @@ const CompaniesPage = lazy(() =>
 function JobsNotFound() {
   const { pathname } = useLocation();
   return (
-    <JobsScrollFrame>
+    <JobsScrollFrame className="bg-studio">
       <div className="grid flex-1 place-items-center p-6">
-        <div role="status">
+        <div role="status" className="rounded-lg border border-border-default bg-surface-100 px-6 py-4">
           <h1 className="sr-only">Page not found</h1>
           <JobsEmptyState
             art="search"
@@ -98,7 +125,6 @@ function JobsNotFound() {
 function CompaniesRoute() {
   return (
     <JobsScrollFrame width="wide">
-      <h1 className="sr-only">Companies hiring tech roles</h1>
       <CompaniesPage />
     </JobsScrollFrame>
   );
@@ -123,7 +149,8 @@ function WritingKitRoute() {
 export function JobsRoutes() {
   return (
     <Routes>
-      <Route path="/jobs" element={<JobsLayout />}>
+      <Route path="/jobs/overview" element={<JobsOverviewPage />} />
+      <Route path="/jobs" element={<JobsRootLayout />}>
         <Route element={<JobsHubLayout />}>
           <Route index element={<JobsHome />} />
           <Route path="search" element={<JobsSearchRoute />} />

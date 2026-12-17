@@ -62,16 +62,18 @@
 .jobs-app [data-hue] {
   --jh: var(--accent);
   --jh-2: var(--accent-text);
-  --jh-soft: color-mix(in oklab, var(--jh) 5%, var(--surface));
-  --jh-soft-2: color-mix(in oklab, var(--jh) 10%, var(--surface));
-  --jh-line: color-mix(in oklab, var(--jh) 34%, var(--border));
+  --jh-soft: color-mix(in oklab, var(--jh) 5%, var(--surface-100, var(--surface)));
+  --jh-soft-2: color-mix(in oklab, var(--jh) 10%, var(--surface-100, var(--surface)));
+  --jh-line: color-mix(in oklab, var(--jh) 34%, var(--border-default, var(--border)));
   --jh-ink: color-mix(in oklab, var(--jh) 12%, var(--text));
   --jh-glow: var(--ring);
   --jh-solid: var(--accent);
   --jh-solid-2: var(--jobs-aqua);
   --jh-on: var(--accent-contrast);
-  --jobs-hairline: var(--border);
-  --jobs-muted-fill: color-mix(in oklab, var(--surface-2) 70%, var(--surface));
+  --jobs-hairline: var(--border-default, var(--border));
+  --jobs-muted-fill: var(--surface-75, color-mix(in oklab, var(--surface-2) 70%, var(--surface)));
+  --jobs-field: var(--field, var(--surface-100, var(--surface)));
+  --jobs-control: var(--control, var(--surface-100, var(--surface)));
 }
 
 /* ── Page frame & Linear-grade compact workspace tokens ────────────────── */
@@ -88,14 +90,14 @@
 }
 
 .jobs-app .jobs-scroll-frame {
-  background: var(--bg);
+  background: var(--studio, var(--bg));
 }
 
 .jobs-app .jobs-section-bar {
   position: relative;
   z-index: 20;
   min-block-size: calc(var(--studio-control-h, 2rem) + 0.25rem);
-  background: var(--studio-rail, var(--surface));
+  background: var(--studio-rail, var(--surface-100, var(--surface)));
 }
 
 @media (pointer: coarse) {
@@ -120,9 +122,9 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: var(--jobs-radius-icon);
-  background: var(--surface);
-  color: var(--text-2);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--surface-100, var(--surface));
+  color: var(--foreground-light, var(--text-2));
+  box-shadow: inset 0 0 0 1px var(--border-default, var(--border));
 }
 
 :where(.jobs-app .jobs-icon-chip[data-size='xs']) {
@@ -157,7 +159,7 @@
   position: relative;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
 }
 :where(.jobs-app .jobs-card--accent)::before {
   content: '';
@@ -177,7 +179,7 @@
     background-color 0.16s ease;
 }
 :where(.jobs-app .jobs-card--interactive:hover) {
-  border-color: color-mix(in oklab, var(--text) 15%, var(--border));
+  border-color: var(--border-control-hover, color-mix(in oklab, var(--text) 15%, var(--border)));
   background: var(--jobs-muted-fill);
 }
 :where(.jobs-app .jobs-card--interactive):is(:focus-visible, :has(:focus-visible)) {
@@ -505,7 +507,7 @@
 :where(.jobs-app .jobs-dialog) {
   border: 1px solid var(--jobs-hairline);
   border-radius: calc(var(--radius) + 0.375rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--text) 8%, transparent),
     0 24px 48px -20px color-mix(in srgb, var(--text) 32%, transparent);
@@ -518,7 +520,7 @@
   min-height: 3.25rem;
   padding: 0.5rem 0.625rem 0.5rem 1rem;
   border-bottom: 1px solid var(--jobs-hairline);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
 }
@@ -535,13 +537,13 @@
   gap: 0.5rem;
   padding: 0.625rem 1rem;
   border-top: 1px solid var(--jobs-hairline);
-  background: color-mix(in srgb, var(--surface) 96%, var(--text) 4%);
+  background: var(--surface-75, color-mix(in srgb, var(--surface) 96%, var(--text) 4%));
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
 }
 
 :where(.jobs-app .jobs-job-dialog__head) {
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -604,9 +606,9 @@
   height: 1.25rem;
   padding: 0 0.3125rem;
   border-radius: 0.3125rem;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  color: var(--text-3);
+  border: 1px solid var(--border-control, var(--border));
+  background: var(--surface-200, var(--surface-2));
+  color: var(--foreground-lighter, var(--text-3));
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 10px;
   font-weight: 600;
@@ -632,7 +634,7 @@
   padding: 0.875rem;
   border: 1px solid var(--jobs-hairline);
   border-radius: calc(var(--radius) + 0.375rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
 }
 @keyframes jobs-skeleton-shimmer {
   to {
@@ -689,9 +691,9 @@
   gap: 0.375rem;
   height: 2rem;
   padding: 0 0.75rem;
-  border: 1px solid color-mix(in oklab, var(--bad) 40%, var(--border));
+  border: 1px solid color-mix(in oklab, var(--bad) 40%, var(--border-default, var(--border)));
   border-radius: 0.5rem;
-  background: var(--surface);
+  background: var(--control, var(--surface-100, var(--surface)));
   color: var(--bad-text);
   font-size: 0.75rem;
   font-weight: 600;

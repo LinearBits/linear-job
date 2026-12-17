@@ -2,6 +2,7 @@ import { useEffect, useState, type MutableRefObject, type RefObject } from 'reac
 import { Link } from 'react-router-dom';
 import { BookOpen, Bookmark, Layers, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -32,7 +33,10 @@ function DiscoveryPanel() {
         <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
           Save a role
         </Link>
-        <Link to="/jobs/connect" className="jobs-btn-soft">
+        <Link
+          to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
+          className="jobs-btn-soft"
+        >
           Job Companion
         </Link>
       </nav>
@@ -373,7 +377,7 @@ export function AIApplyApplyTab({
                   {unansweredCount} unanswered {unansweredCount === 1 ? 'question' : 'questions'}
                 </Link>
               ) : null}
-              <span className="hidden font-mono text-[10px] text-ink3 sm:inline">
+              <span className="hidden font-mono text-[11px] text-ink3 sm:inline">
                 {stage === 'discover'
                   ? 'Open a careers page to check openings'
                   : stage === 'saved'
@@ -510,17 +514,19 @@ export function AIApplyApplyTab({
             ) : null}
           </div>
 
-          <AIApplyLiveCockpit
-            activeRun={cockpitRun}
-            queuedCount={queuedCount}
-            isEngineActive={overview.settings.enabled}
-            mode={overview.settings.mode}
-            onToggleEngine={(enabled) => onUpdateSettings({ enabled })}
-            onEnableRunner={() => onToggleBrowserRunner(true)}
-            onRunNow={onRunNow}
-            toggleId={ENGINE_TOGGLE_ID}
-            busy={busy !== null}
-          />
+          <ErrorBoundary>
+            <AIApplyLiveCockpit
+              activeRun={cockpitRun}
+              queuedCount={queuedCount}
+              isEngineActive={overview.settings.enabled}
+              mode={overview.settings.mode}
+              onToggleEngine={(enabled) => onUpdateSettings({ enabled })}
+              onEnableRunner={() => onToggleBrowserRunner(true)}
+              onRunNow={onRunNow}
+              toggleId={ENGINE_TOGGLE_ID}
+              busy={busy !== null}
+            />
+          </ErrorBoundary>
         </div>
 
         {showInlineControls ? controlsNode : null}

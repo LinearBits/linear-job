@@ -11,7 +11,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
     <section aria-labelledby="jobs-home-companies" className="jobs-home-section">
       <header className="jobs-home-section__head jobs-discover-head">
         <div>
-          <h2 id="jobs-home-companies" className="jobs-home-section__title">
+          <h2 id="jobs-home-companies" className="jobs-home-section__title heading-section">
             Company Radar
           </h2>
           <p className="jobs-home-section__hint">

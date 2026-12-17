@@ -73,7 +73,7 @@ export function WeeklyActivityChart({
                     style={{ height: `${(week.applied / max) * 100}%` }}
                   >
                     {labeled ? (
-                      <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 text-[10px] font-medium leading-none tabular-nums text-ink2">
+                      <span className="absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 text-[11px] font-medium leading-none tabular-nums text-ink2">
                         {week.applied}
                       </span>
                     ) : null}
@@ -87,7 +87,7 @@ export function WeeklyActivityChart({
           </ol>
         </div>
       </div>
-      <div aria-hidden className="grid text-[10px] leading-4 text-ink3" style={columns}>
+      <div aria-hidden className="grid text-[11px] leading-4 text-ink3" style={columns}>
         {weeks.map((week, index) => (
           <span
             key={week.end}

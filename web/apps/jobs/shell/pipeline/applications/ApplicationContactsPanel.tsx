@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { CalendarPlus, Loader2, Mail, Pencil, Plus, Trash2, Unlink, XCircle } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -192,13 +193,7 @@ export function ApplicationContactsPanel({
     if (busy) return;
     pendingAttachment.current = null;
     setError('');
-    if (!showAdd) {
-      setEditingId(null);
-      setFullName('');
-      setRole('');
-      setEmail('');
-      setRelationship('recruiter');
-    }
+    if (!showAdd) closeEdit();
     setShowAdd((value) => !value);
   };
 
@@ -246,9 +241,11 @@ export function ApplicationContactsPanel({
   const remove = async (contact: JobContact) => {
     if (busy) return;
     if (
-      !window.confirm(
-        `Delete ${contact.fullName} from your contacts? They are removed from every application and their follow-ups go with them. This can’t be undone.`,
-      )
+      !(await requestConfirm({
+        title: `Delete ${contact.fullName}?`,
+        body: `Delete ${contact.fullName} from your contacts? They are removed from every application and their follow-ups go with them. This can’t be undone.`,
+        confirmLabel: 'Delete contact',
+      }))
     )
       return;
     setBusy(true);

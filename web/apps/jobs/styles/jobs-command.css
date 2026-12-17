@@ -49,8 +49,8 @@
   place-items: center;
   border: 1px solid var(--jobs-hairline);
   border-radius: 0.5rem;
-  background: var(--surface);
-  color: var(--text-2);
+  background: var(--surface-100, var(--surface));
+  color: var(--foreground-light, var(--text-2));
 }
 .jobs-app .jobs-cmd__tile svg {
   width: 0.9375rem;
@@ -243,8 +243,8 @@
   padding: 0 0.625rem;
   border: 1px solid var(--jobs-hairline);
   border-radius: 0.375rem;
-  background: var(--surface);
-  color: var(--text-3);
+  background: var(--surface-100, var(--surface));
+  color: var(--foreground-lighter, var(--text-3));
   font-size: 0.75rem;
   font-weight: 500;
   white-space: nowrap;
@@ -326,7 +326,7 @@
   padding: 0.1875rem;
   border: 1px solid var(--jobs-hairline);
   border-radius: var(--jobs-radius-card);
-  background: var(--jobs-muted-fill);
+  background: var(--field, var(--jobs-muted-fill));
 }
 .jobs-app .jobs-seg__btn {
   display: inline-flex;
@@ -358,11 +358,11 @@
 }
 .jobs-app .jobs-seg__btn[aria-selected='true'],
 .jobs-app .jobs-seg__btn[aria-checked='true'] {
-  background: var(--surface);
+  background: var(--control, var(--surface-100, var(--surface)));
   color: var(--text);
   font-weight: 500;
   box-shadow:
-    0 0 0 1px var(--border),
+    0 0 0 1px var(--border-control, var(--border-default, var(--border))),
     var(--jobs-shadow-card);
 }
 .jobs-app .jobs-seg__icon {
@@ -422,15 +422,17 @@
 }
 
 .jobs-app .jobs-btn-hue {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--primary-solid, var(--accent));
+  color: var(--primary-solid-foreground, var(--accent-contrast));
   box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    inset 0 1px 0 color-mix(in oklab, var(--primary-solid-foreground, var(--accent-contrast)) 14%, transparent),
     var(--jobs-shadow-card);
-  transition: filter 0.12s ease;
+  transition:
+    background-color 0.12s ease,
+    filter 0.12s ease;
 }
 .jobs-app .jobs-btn-hue:hover:not(:disabled) {
-  filter: brightness(1.05);
+  background: var(--primary-solid-hover, var(--accent));
 }
 .jobs-app .jobs-btn-hue:disabled {
   opacity: 0.55;
@@ -445,16 +447,16 @@
 
 /* Secondary actions stay neutral. */
 .jobs-app .jobs-btn-soft {
-  border: 1px solid var(--jobs-hairline);
-  background: var(--surface);
-  color: var(--text-2);
+  border: 1px solid var(--border-control, var(--jobs-hairline));
+  background: var(--control, var(--surface-100, var(--surface)));
+  color: var(--foreground-light, var(--text-2));
   transition:
     border-color 0.14s ease,
     color 0.14s ease,
     background-color 0.14s ease;
 }
 .jobs-app .jobs-btn-soft:hover:not(:disabled) {
-  border-color: var(--border-strong);
+  border-color: var(--border-control-hover, var(--border-strong));
   background: var(--jobs-muted-fill);
   color: var(--text);
 }
@@ -522,7 +524,7 @@
   overflow: hidden;
   border: 1px solid var(--jobs-hairline);
   border-radius: calc(var(--radius) + 0.75rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   box-shadow: var(--jobs-shadow-lift);
   transform: translateX(var(--swipe-x)) rotate(var(--swipe-rot));
   transition:

@@ -131,7 +131,7 @@ export function SkillIntelCard({
               ← Back to {skillLabel(skillKey)}
             </button>
           ) : kb?.categoryIds && kb.categoryIds.length > 0 ? (
-            <p className="mt-0.5 text-[10px] text-ink3 truncate">{kb.categoryIds.join(' · ')}</p>
+            <p className="mt-0.5 text-[11px] text-ink3 truncate">{kb.categoryIds.join(' · ')}</p>
           ) : null}
         </div>
       </div>

@@ -181,7 +181,7 @@ export function PayVsMarket({
           {band.samples.toLocaleString()} similar {band.samples === 1 ? 'role' : 'roles'}
         </p>
         <div
-          className="inline-flex shrink-0 rounded-md border border-[var(--jobs-hairline)] bg-panel p-0.5 text-[10px]"
+          className="inline-flex shrink-0 rounded-md border border-[var(--jobs-hairline)] bg-panel p-0.5 text-[11px]"
           role="group"
           aria-label="Salary display period"
         >
@@ -244,7 +244,7 @@ export function PayVsMarket({
           {deltaPct != null ? (
             <span
               className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                'rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums',
                 deltaPct >= 0 ? 'bg-good/15 text-good' : 'bg-warn/15 text-warn',
               )}
             >

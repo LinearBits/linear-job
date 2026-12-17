@@ -83,7 +83,7 @@ function RowMark({ name, job }: { name: string; job?: JobSummary | null | undefi
 
 /** A small sentence-case label over a group of rows inside a card. */
 function RowsLabel({ children }: { children: ReactNode }) {
-  return <h3 className="text-[length:var(--fs-xs)] font-medium text-ink3">{children}</h3>;
+  return <h3 className="heading-meta text-foreground-lighter">{children}</h3>;
 }
 
 /** A Home card: a flat hairline panel with a title row (and one link) over its body. */
@@ -103,12 +103,15 @@ function HomeCard({
   return (
     <section
       aria-labelledby={id}
-      className={cn('jobs-card jobs-home-card flex min-w-0 flex-col', className)}
+      className={cn(
+        'jobs-card jobs-home-card flex min-w-0 flex-col border-border-default bg-surface-100',
+        className,
+      )}
     >
       <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
         <h2
           id={id}
-          className="min-w-0 flex-[1_1_8rem] break-words text-sm font-semibold tracking-[-0.01em] text-ink"
+          className="heading-default min-w-0 flex-[1_1_8rem] break-words text-foreground"
         >
           {title}
         </h2>

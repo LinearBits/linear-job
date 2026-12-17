@@ -60,7 +60,7 @@ export function HubCard({
                 {title}
               </span>
               {badge ? (
-                <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[10px] font-medium text-ink3">
+                <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
                   {badge}
                 </span>
               ) : null}
@@ -89,12 +89,12 @@ export function HubCard({
         to={to}
         className={cn(
           focusRing,
-          'group flex h-full min-w-0 items-start gap-3 rounded-[var(--radius)] border border-edge bg-panel p-3.5 transition-colors hover:border-[var(--jh-line)] hover:bg-[var(--jh-soft)] motion-reduce:transition-none',
+          'group flex h-full min-w-0 items-start gap-3 rounded-[var(--radius)] border border-border-default bg-surface-100 p-3.5 transition-colors hover:border-border-control-hover hover:bg-[var(--jh-soft)] motion-reduce:transition-none',
         )}
       >
         <span
           aria-hidden="true"
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-edge bg-panel2 text-ink2 transition-colors group-hover:border-[var(--jh-line)] group-hover:bg-[var(--jh-soft)] group-hover:text-[var(--jh-ink)]"
+          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-75 text-foreground-light transition-colors group-hover:border-[var(--jh-line)] group-hover:bg-[var(--jh-soft)] group-hover:text-[var(--jh-ink)]"
         >
           <Icon className="size-4" />
         </span>
@@ -106,7 +106,7 @@ export function HubCard({
               {title}
             </span>
             {badge ? (
-              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[10px] font-medium text-ink3">
+              <span className="rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">
                 {badge}
               </span>
             ) : null}

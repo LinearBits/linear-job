@@ -177,13 +177,13 @@ export function AIApplyAnalyticsStrip({
               },
             ].map((cell) => (
               <div key={cell.label} role="listitem" className="ai-funnel-cell">
-                <span className="text-[10px] font-medium uppercase tracking-wider text-ink3">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-ink3">
                   {cell.label}
                 </span>
                 <span className={cn('text-[16px] font-semibold leading-5 tabular-nums text-ink', cell.tone)}>
                   {cell.value.toLocaleString()}
                 </span>
-                <span className="font-mono text-[10px] tabular-nums text-ink3">{cell.sub}</span>
+                <span className="font-mono text-[11px] tabular-nums text-ink3">{cell.sub}</span>
               </div>
             ))}
           </div>
@@ -191,7 +191,7 @@ export function AIApplyAnalyticsStrip({
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             {data.dailyVelocity.length > 0 ? (
               <div className="min-w-0">
-                <p className="text-[10px] font-medium uppercase tracking-wider text-ink3">
+                <p className="text-[11px] font-medium uppercase tracking-wider text-ink3">
                   Daily velocity ({data.dailyVelocity.length}d UTC)
                 </p>
                 <div className="ai-spark" role="img" aria-label="Daily application velocity">
@@ -216,7 +216,7 @@ export function AIApplyAnalyticsStrip({
 
             {data.byAts.length > 0 ? (
               <div className="min-w-0">
-                <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-ink3">
+                <p className="mb-1 text-[11px] font-medium uppercase tracking-wider text-ink3">
                   ATS pass rates
                 </p>
                 <ul className="flex flex-wrap gap-1.5">
@@ -228,7 +228,7 @@ export function AIApplyAnalyticsStrip({
                       <span className="font-medium text-ink">{row.label}</span>
                       <span
                         className={cn(
-                          'font-mono text-[10px] font-semibold',
+                          'font-mono text-[11px] font-semibold',
                           row.successRate >= 80
                             ? 'text-good'
                             : row.successRate >= 55
@@ -238,7 +238,7 @@ export function AIApplyAnalyticsStrip({
                       >
                         {Math.round(row.successRate)}%
                       </span>
-                      <span className="text-[10px] text-ink3">
+                      <span className="text-[11px] text-ink3">
                         ({row.submitted}/{row.total})
                       </span>
                     </li>
@@ -250,7 +250,7 @@ export function AIApplyAnalyticsStrip({
 
           {data.topBlockers.length > 0 ? (
             <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--jobs-hairline)] pt-2">
-              <span className="text-[10px] font-medium uppercase tracking-wider text-ink3">
+              <span className="text-[11px] font-medium uppercase tracking-wider text-ink3">
                 Top blockers
               </span>
               <ul className="flex flex-wrap gap-1.5">
@@ -260,7 +260,7 @@ export function AIApplyAnalyticsStrip({
                     className="inline-flex items-center gap-1 rounded bg-warnbg px-1.5 py-0.5 text-[11px] tabular-nums text-warn"
                   >
                     <span className="font-medium">{blocker.label}</span>
-                    <span className="font-mono text-[10px] font-semibold">{blocker.count}</span>
+                    <span className="font-mono text-[11px] font-semibold">{blocker.count}</span>
                   </li>
                 ))}
               </ul>

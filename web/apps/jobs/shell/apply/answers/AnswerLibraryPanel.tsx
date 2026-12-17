@@ -1080,7 +1080,7 @@ export function AnswerLibraryPanel() {
                                 </p>
                                 {inferredIds.has(a.id) ? (
                                   <span
-                                    className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[10px] font-medium text-ink3"
+                                    className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink3"
                                     title="Auto-filled from your parsed résumé — edit or remove anytime."
                                   >
                                     <Sparkles className="h-2.5 w-2.5 text-accent" aria-hidden />

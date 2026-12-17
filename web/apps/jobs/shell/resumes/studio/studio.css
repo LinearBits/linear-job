@@ -14,7 +14,7 @@
   flex: 1 1 auto;
   flex-direction: column;
   overflow: hidden;
-  background: var(--bg);
+  background: var(--studio, var(--bg));
 }
 
 .jobs-app .rstudio-body {
@@ -694,9 +694,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: calc(var(--radius) + 0.25rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   padding: 0.25rem;
 }
 .jobs-app .rstudio-dock__tab {
@@ -753,9 +753,9 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--jobs-hairline);
+  border: 1px solid var(--border-default, var(--jobs-hairline));
   border-radius: calc(var(--radius) + 0.25rem);
-  background: var(--surface);
+  background: var(--surface-100, var(--surface));
   animation: rstudio-dock-in 150ms ease-out both;
 }
 @keyframes rstudio-dock-in {
@@ -1649,9 +1649,11 @@
   align-items: center;
   gap: 0.25rem 0.75rem;
   overflow-x: auto;
+  border-top: 1px solid var(--border-default, var(--jobs-hairline));
+  background: var(--surface-100, var(--surface));
   /* The right end stays clear of the floating feedback button. */
   padding: 0.25rem 3.5rem 0.25rem 1rem;
-  color: var(--text-3);
+  color: var(--foreground-lighter, var(--text-3));
   font-size: var(--fs-2xs, 0.6875rem);
   white-space: nowrap;
   scrollbar-width: none;

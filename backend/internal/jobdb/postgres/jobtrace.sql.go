@@ -91,7 +91,10 @@ where
   (not $42::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
     $43::text[], $44::text[])) and
   (not $45::bool or j.salary_min is not null or j.salary_max is not null) and
-  (not $46::bool or (j.status = 'active' and (least(j.posted_at, j.first_seen_at) > now() - interval '30 days' or (j.last_seen_at > now() - interval '48 hours' and j.last_seen_at >= j.first_seen_at + interval '7 days' and least(j.posted_at, j.first_seen_at) > now() - interval '90 days')))) and
+  (not $46::bool or (j.status = 'active' and (least(j.posted_at, j.first_seen_at) > now() - interval '720 hours'
+    or (least(j.posted_at, j.first_seen_at) > now() - interval '2160 hours'
+      and j.last_seen_at between now() - interval '48 hours' and now()
+      and j.last_seen_at >= j.first_seen_at + interval '168 hours')))) and
   ($19::text = '' or lower(trim(j.seniority)) = lower(trim($19::text))) and
   ($20::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $20::int) and
   ($21::int = 0 or coalesce((case when $22::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $21::int) and
@@ -1744,7 +1747,10 @@ cross join lateral (
   select
     (case
       when $10::text in ('first_seen', 'first_seen_desc') then 0
-      when j.status <> 'active' or least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1
+      when j.status <> 'active' or not (least(j.posted_at, j.first_seen_at) > now() - interval '720 hours'
+            or (least(j.posted_at, j.first_seen_at) > now() - interval '2160 hours'
+              and j.last_seen_at between now() - interval '48 hours' and now()
+              and j.last_seen_at >= j.first_seen_at + interval '168 hours')) then 1
       else 0
     end)::int as t1,
     (case when $10::text not in ('first_seen', 'first_seen_desc', 'distance', 'match') then
@@ -1846,7 +1852,10 @@ where
   (not $51::bool or not linear_job.jobtrace_citizenship_barred(j.sponsorship_details, j.work_restrictions, j.link_out, j.country,
     $52::text[], $53::text[])) and
   (not $54::bool or j.salary_min is not null or j.salary_max is not null) and
-  (not $55::bool or (j.status = 'active' and (least(j.posted_at, j.first_seen_at) > now() - interval '30 days' or (j.last_seen_at > now() - interval '48 hours' and j.last_seen_at >= j.first_seen_at + interval '7 days' and least(j.posted_at, j.first_seen_at) > now() - interval '90 days')))) and
+  (not $55::bool or (j.status = 'active' and (least(j.posted_at, j.first_seen_at) > now() - interval '720 hours'
+    or (least(j.posted_at, j.first_seen_at) > now() - interval '2160 hours'
+      and j.last_seen_at between now() - interval '48 hours' and now()
+      and j.last_seen_at >= j.first_seen_at + interval '168 hours')))) and
   ($22::text = '' or lower(trim(j.seniority)) = lower(trim($22::text))) and
   ($23::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_max, j.salary_min), j.salary_currency, j.country) else coalesce(j.salary_max, j.salary_min) end), -1) >= $23::int) and
   ($24::int = 0 or coalesce((case when $25::text = '' then linear_job.to_usd(coalesce(j.salary_min, j.salary_max), j.salary_currency, j.country) else coalesce(j.salary_min, j.salary_max) end), 2147483647) <= $24::int) and

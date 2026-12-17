@@ -18,6 +18,7 @@ import {
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
+import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 import type { JobsStat } from '@jobs/design/components/JobsCommandRow';
@@ -158,7 +159,7 @@ function VisitorCard() {
           Track jobs across devices
         </h2>
         <p className="jobs-visitor-card__text">
-          Sign in to save searches and get alerts when new jobs match.
+          Save searches, get job alerts and keep your tracker in sync.
         </p>
       </div>
       <button
@@ -246,6 +247,7 @@ function SetupChip() {
 }
 
 function JobsHomeContent() {
+  const gate = useFeatureGate();
   const now = useVisibleNow();
   const [reportOpen, setReportOpen] = useState(false);
   const unread = useInboxUnread();
@@ -265,6 +267,8 @@ function JobsHomeContent() {
   );
   const readiness = resume.status === 'ready' ? resumeReadiness(resume.data?.resume ?? null) : null;
   const actionInput: HomeActionInput = {
+    canPractice: gate(['learn']),
+    hasInbox: gate(['jobs_inbox']),
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
     followUps: pipeline.status === 'ready' ? pipeline.data.followUps : null,
     savedSearches: savedSearches.status === 'ready' ? savedSearches.data : null,
@@ -296,7 +300,7 @@ function JobsHomeContent() {
     if (applied7 != null) {
       items.push({
         id: 'goal',
-        label: `of ${prefs.weeklyGoal} this week`,
+        label: 'applied in 7 days',
         value: applied7,
         title: 'Applications sent in the last 7 days, against your weekly goal',
         icon: Target,
@@ -319,7 +323,7 @@ function JobsHomeContent() {
     if (savedSearches.status === 'ready' && savedSearches.data.total > 0) {
       items.push({
         id: 'alerts',
-        label: 'alert hits',
+        label: 'new matches',
         value: savedSearches.data.withHits.reduce((sum, item) => sum + item.hitCount, 0),
         title: `New roles across ${savedSearches.data.total} saved ${savedSearches.data.total === 1 ? 'search' : 'searches'}`,
         icon: BellRing,
@@ -431,7 +435,7 @@ function JobsHomeContent() {
                 <MenuItem
                   icon={KeyRound}
                   hue="amber"
-                  label="AI keys"
+                  label="AI providers"
                   hint="Connect OpenAI, Anthropic or Gemini"
                   to={`${JOBS_PATHS.settings}#ai-keys`}
                   close={close}
@@ -499,15 +503,15 @@ function JobsHomeContent() {
       pipeline.data.stages.active + pipeline.data.stages.closed > 0;
     return (
       <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
-        <HomeSearchPanel stats={discover.stats} />
-        <div className="jobs-home-columns">
-          <RoleShortcuts />
+        <div className="jobs-home-columns jobs-home-intro">
+          <HomeSearchPanel stats={discover.stats} />
           <VisitorCard />
         </div>
         {deviceRoles ? (
           <PipelineCard tile={pipeline} activity={activity} now={now} onRetry={retry} />
         ) : null}
         <HomeDiscover data={discover} now={now} />
+        <RoleShortcuts />
       </JobsScrollFrame>
     );
   }

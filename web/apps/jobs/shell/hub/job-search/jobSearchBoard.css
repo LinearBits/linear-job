@@ -61,19 +61,6 @@
 }
 
 /*
- * Phones scroll the filter pills sideways; the right edge fades so the row
- * reads as "more this way" instead of a pill cut off mid-word. The extra end
- * padding lets the last pill scroll clear of the fade.
- */
-@media (max-width: 639.98px) {
-  .jobs-app .jobs-filter-scroll {
-    padding-right: 2.25rem;
-    -webkit-mask-image: linear-gradient(90deg, black calc(100% - 2rem), transparent);
-    mask-image: linear-gradient(90deg, black calc(100% - 2rem), transparent);
-  }
-}
-
-/*
  * Results are calm hairline rows: no role-colour band, no gradient wash, no
  * background illustration. Hover and the open row get a quiet tint.
  */

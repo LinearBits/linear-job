@@ -50,6 +50,20 @@ describe('job application eligibility', () => {
       ).canApply,
     ).toBe(false);
   });
+  it('rechecks a cached evergreen decision against both deadlines', () => {
+    const job = {
+      status: 'active',
+      firstSeenAt: date(45),
+      lastSeenAt: date(2),
+      applicationEligibility: { category: 'evergreen', canApply: true, reason: 'Confirmed' },
+    } as const;
+    expect(jobEligibility(job, now)).toMatchObject({ category: 'evergreen', canApply: true });
+    expect(jobEligibility(job, now + 1)).toMatchObject({ category: 'old', canApply: false });
+    expect(jobEligibility({ ...job, postedAt: date(90) }, now)).toMatchObject({
+      category: 'very_old',
+      canApply: false,
+    });
+  });
   it('blocks closed listings even when newly posted', () => {
     expect(
       jobEligibility({ status: 'gone', postedAt: date(0), firstSeenAt: date(0) }, now),

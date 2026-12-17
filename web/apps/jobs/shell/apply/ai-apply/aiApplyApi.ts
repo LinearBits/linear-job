@@ -215,11 +215,17 @@ export interface AIApplyOverview {
   accountSites: string[];
   /** Today's usage against the pacing limits; null when the server has none. */
   pacing?: AIApplyPacing | null;
-  /**
-   * Whether AI can draft answers right now (your own provider, or LinearBits AI
-   * on your plan). Without it runs use saved answers and pause on the rest.
-   */
+  /** Whether AI can draft answers right now (BYOK or LinearBits AI). */
   aiAvailable?: boolean;
+  /** Inline launch-readiness summary for the control rail. */
+  readiness?: AIApplyReadiness;
+}
+export interface AIApplyReadinessItem {
+  id: string; label: string; status: 'ok' | 'warn' | 'blocker'; detail: string; actionKey?: string;
+}
+export interface AIApplyReadiness {
+  ready: boolean; score: number; blockersCount: number; warningsCount: number;
+  answerCount: number; unansweredCount: number; missingVault?: string[]; items: AIApplyReadinessItem[];
 }
 
 export type AIApplyActivity = Pick<AIApplyOverview, 'runs' | 'counts'>;

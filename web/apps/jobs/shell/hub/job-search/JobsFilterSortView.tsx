@@ -49,7 +49,7 @@ export function JobsFilterSortView({
         align="end"
         width={240}
         ariaLabel={`Sort jobs: ${sortLabel(filter.sort)}`}
-        className="[&_.jobs-filter-pill>span]:max-w-[8rem]"
+        className="max-[370px]:[&_.jobs-filter-pill>span]:sr-only [&_.jobs-filter-pill>span]:max-w-[8rem]"
       >
         {(close) => (
           <>

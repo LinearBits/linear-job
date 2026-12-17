@@ -18,18 +18,26 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useFeatureGate, type FeatureFlagKey } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { MlBadge } from '@linearbits/design/components/MlBadge';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsStatPills } from '@jobs/design/components/JobsCommandRow';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { JOBS_PATHS, LEARN_LINKS, resumeMatchesPath, searchJobPath } from '@jobs/jobsPaths';
+import {
+  JOBS_PATHS,
+  LEARN_LINKS,
+  inboxThreadPath,
+  resumeMatchesPath,
+  searchJobPath,
+} from '@jobs/jobsPaths';
 import { formatMediumDateTime } from '@jobs/lib/format/formatDate';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { stageOf, statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
+import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
 import { useInterviewPrep } from '@jobs/shell/pipeline/interviews/InterviewSidebar';
 import {
   applicationCompany,
@@ -677,6 +685,24 @@ export function SavedSearchesCard({
 
 function NoInterviews() {
   const prep = useInterviewPrep();
+  const gate = useFeatureGate();
+  const scheduling = useSchedulingAvailable();
+  if (!gate(['learn']) || !prep) {
+    if (!scheduling)
+      return (
+        <CompactPrompt
+          title="No interviews scheduled"
+          hint="New interview requests will appear here."
+        />
+      );
+    return (
+      <CompactPrompt
+        title="No interviews scheduled"
+        hint="Share a booking link to arrange a time."
+        action={<ActionLink to={JOBS_PATHS.scheduler}>Open scheduler</ActionLink>}
+      />
+    );
+  }
   // A date set for Learn practice is an interview too: show it instead of "none".
   if (prep?.label) {
     return (
@@ -727,6 +753,7 @@ export function InterviewsCard({
   className?: string | undefined;
 }) {
   const signedIn = useSignedIn();
+  const gate = useFeatureGate();
   return (
     <HomeCard
       id="home-interviews"
@@ -771,14 +798,34 @@ export function InterviewsCard({
                         {event.counterpart ? ` · ${event.counterpart}` : ''}
                       </span>
                     </span>
-                    <LearnLink
-                      href={LEARN_LINKS.practice()}
-                      className={cn(cardLinkClass, 'shrink-0')}
-                      aria-label={`Practice for ${event.title}`}
-                    >
-                      Practice
-                      <ArrowRight className="h-3 w-3" aria-hidden />
-                    </LearnLink>
+                    {waiting && event.threadId && gate(['jobs_inbox']) ? (
+                      <Link
+                        to={inboxThreadPath(event.threadId)}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`Reply to ${event.title}`}
+                      >
+                        Reply
+                        <ArrowRight className="size-3" aria-hidden />
+                      </Link>
+                    ) : !waiting && gate(['learn']) ? (
+                      <LearnLink
+                        href={LEARN_LINKS.practice()}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`Practice for ${event.title}`}
+                      >
+                        Practice
+                        <ArrowRight className="h-3 w-3" aria-hidden />
+                      </LearnLink>
+                    ) : (
+                      <Link
+                        to={JOBS_PATHS.interviews}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`View ${event.title}`}
+                      >
+                        View
+                        <ArrowRight className="size-3" aria-hidden />
+                      </Link>
+                    )}
                   </li>
                 );
               })}
@@ -927,6 +974,7 @@ export function ResumeCard({
 }
 
 const LEARN_ITEMS: readonly {
+  flags: FeatureFlagKey[];
   label: string;
   detail: string;
   href: () => string;
@@ -934,18 +982,21 @@ const LEARN_ITEMS: readonly {
 }[] = [
   {
     label: 'Practice problems',
+    flags: ['learn'],
     detail: 'Timed coding by pattern',
     href: LEARN_LINKS.practice,
     icon: Code2,
   },
   {
     label: 'Interview rooms',
+    flags: ['interview'],
     detail: 'Rehearse with a partner',
     href: LEARN_LINKS.interviewRoom,
     icon: MonitorPlay,
   },
   {
     label: 'Certifications',
+    flags: ['learn', 'certifications'],
     detail: 'Shareable credentials',
     href: LEARN_LINKS.certifications,
     icon: Award,
@@ -953,22 +1004,25 @@ const LEARN_ITEMS: readonly {
 ];
 
 export function LearnCard({ className }: { className?: string | undefined }) {
+  const gate = useFeatureGate();
   return (
     <HomeCard id="home-learn" title="Get interview-ready" className={className}>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-x-4">
-        {LEARN_ITEMS.map(({ label, detail, href, icon: Icon }) => (
-          <li key={label} className="min-w-0">
-            <LearnLink href={href()} title={detail} className={rowLinkClass}>
-              <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-sm)] font-medium text-ink">
-                  {label}
+        {LEARN_ITEMS.filter(({ flags }) => gate(flags)).map(
+          ({ label, detail, href, icon: Icon }) => (
+            <li key={label} className="min-w-0">
+              <LearnLink href={href()} title={detail} className={rowLinkClass}>
+                <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[length:var(--fs-sm)] font-medium text-ink">
+                    {label}
+                  </span>
+                  <span className={cn(metaClass, 'block truncate')}>{detail}</span>
                 </span>
-                <span className={cn(metaClass, 'block truncate')}>{detail}</span>
-              </span>
-            </LearnLink>
-          </li>
-        ))}
+              </LearnLink>
+            </li>
+          ),
+        )}
       </ul>
     </HomeCard>
   );

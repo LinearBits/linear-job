@@ -1,7 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ChevronRight, Clock, Compass, Globe, Search, Sparkles, X } from 'lucide-react';
+import { Clock, Compass, Globe, Search, Sparkles, X } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { ROLE_VISUALS } from '@jobs/design/roleVisuals';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import {
@@ -34,7 +35,7 @@ interface SearchDraft {
 }
 
 /** The search page URL for a Home search. */
-function homeSearchHref(draft: SearchDraft): string {
+function homeSearchHref(draft: SearchDraft, recentOnly = false): string {
   const params = new URLSearchParams();
   if (draft.query.trim()) params.set('q', draft.query.trim());
   if (draft.company) params.set('company', draft.company);
@@ -52,6 +53,7 @@ function homeSearchHref(draft: SearchDraft): string {
     params.set('sort', 'distance');
   }
   if (draft.remote) params.set('remote', 'true');
+  if (recentOnly) params.set('postedWithinDays', '1');
   const search = params.toString();
   return searchPath(search ? `?${search}` : '');
 }
@@ -74,9 +76,20 @@ function recentLabel(entry: RecentJobSearch): string {
 }
 
 const PRESETS = [
-  { label: 'Remote only', to: () => searchPath('?remote=true'), icon: Globe, hue: 'teal' },
-  { label: 'Last 24h', to: () => searchPath('?postedWithinDays=1'), icon: Clock, hue: 'sky' },
-  { label: 'Top matches', to: () => resumeMatchesPath(), icon: Sparkles, hue: 'indigo' },
+  {
+    label: 'Remote only',
+    to: () => searchPath('?remote=true'),
+    icon: Globe,
+    hue: 'teal',
+    needsResume: false,
+  },
+  {
+    label: 'Top matches',
+    to: () => resumeMatchesPath(),
+    icon: Sparkles,
+    hue: 'indigo',
+    needsResume: true,
+  },
 ] as const;
 
 const RECENT_CHIPS = 3;
@@ -117,7 +130,6 @@ export function RoleShortcuts() {
                 <Icon className="size-4" aria-hidden />
               </span>
               {roleLabel(role)}
-              <ChevronRight className="size-3.5" aria-hidden />
             </Link>
           );
         })}
@@ -129,6 +141,7 @@ export function RoleShortcuts() {
 export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
   const navigate = useNavigate();
   const signedIn = useSignedIn();
+  const hasResumes = useFeatureFlag('jobs_resumes');
   const titleId = useId();
   const { prefs, update: updatePrefs } = useJobsUiPrefs();
   const browseRoles = useBrowseRoles();
@@ -222,6 +235,10 @@ export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
           <Globe className="size-3.5" aria-hidden />
           Remote
         </button>
+        <Link to={homeSearchHref(draft, true)} className="jobs-hero-chip">
+          <Clock className="size-3.5" aria-hidden />
+          Last 24 hours
+        </Link>
         <FilterDropdown
           label="Browse"
           icon={Compass}
@@ -232,9 +249,18 @@ export function HomeSearchPanel({ stats }: { stats?: JobStats | null }) {
           {(close) => (
             <div className="flex flex-col gap-px p-1.5">
               <MenuLabel>Quick searches</MenuLabel>
-              {PRESETS.map(({ label, to, icon, hue }) => (
-                <MenuItem key={label} icon={icon} hue={hue} label={label} to={to()} close={close} />
-              ))}
+              {PRESETS.filter((item) => hasResumes || !item.needsResume).map(
+                ({ label, to, icon, hue }) => (
+                  <MenuItem
+                    key={label}
+                    icon={icon}
+                    hue={hue}
+                    label={label}
+                    to={to()}
+                    close={close}
+                  />
+                ),
+              )}
               <MenuLabel>By role</MenuLabel>
               <div role="group" aria-label="Browse by role" className="flex flex-col gap-px">
                 {browseRoles.map((category) => (

@@ -1,17 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  Clock,
-  ExternalLink,
-  KeyRound,
-  Loader2,
-  Mail,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
+  AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, KeyRound,
+  Loader2, Mail, ShieldAlert, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
@@ -23,12 +14,7 @@ import {
   type AnswerCategory,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
-  APPLY_BTN_PRIMARY,
-  APPLY_BTN_SECONDARY,
-  APPLY_BTN_SOFT,
-  APPLY_EYEBROW,
-  APPLY_INPUT,
-  APPLY_TEXTAREA,
+  APPLY_BTN_PRIMARY, APPLY_BTN_SECONDARY, APPLY_BTN_SOFT, APPLY_EYEBROW, APPLY_INPUT, APPLY_TEXTAREA,
 } from '../applyUi';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {
@@ -90,6 +76,8 @@ export interface AIApplyRunInspectorProps {
   onAllowConsents?: (run: AIApplyRun) => void;
   /** A run held for review was approved and is back in the queue (wake the runner). */
   onRunApproved?: ((run: AIApplyRun) => void) | undefined;
+  /** Moves a queued run to the top of the queue. */
+  onPrioritize?: ((run: AIApplyRun) => void) | undefined;
   /** Off inside a sheet whose own header already names the run. */
   showTitle?: boolean;
 }
@@ -107,6 +95,7 @@ export function AIApplyRunInspector({
   onViewProof,
   onAllowConsents,
   onRunApproved,
+  onPrioritize,
   showTitle = true,
 }: AIApplyRunInspectorProps) {
   const [confirmNotSubmitted, setConfirmNotSubmitted] = useState(false);
@@ -726,14 +715,26 @@ export function AIApplyRunInspector({
             )}
             {run.status === 'running' ? 'The extension is applying now.' : queuedRunDetail(run)}
           </span>
-          <button
-            type="button"
-            className="shrink-0 text-[12px] font-medium text-ink3 hover:text-bad"
-            disabled={pending}
-            onClick={() => onAction(run, 'cancel')}
-          >
-            Cancel run
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {run.status === 'queued' && onPrioritize ? (
+              <button
+                type="button"
+                className={APPLY_BTN_SOFT}
+                disabled={pending}
+                onClick={() => onPrioritize(run)}
+              >
+                Move to top
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="shrink-0 text-[12px] font-medium text-ink3 hover:text-bad"
+              disabled={pending}
+              onClick={() => onAction(run, 'cancel')}
+            >
+              Cancel run
+            </button>
+          </div>
         </div>
       ) : null}
 

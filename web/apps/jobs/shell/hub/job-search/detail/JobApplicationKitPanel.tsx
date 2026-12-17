@@ -68,7 +68,7 @@ export interface JobApplicationKitPanelProps {
   detectedAts: AtsInfo | null;
   onBuildKit: () => void;
   onFirstPartyApply: () => void;
-  onAIApply: () => void;
+  onAIApply: (() => void) | undefined;
   onAssistedApply: () => void;
   onEmailApply: () => void;
   /** The email apply confirm step is open; Send queues the email. */
@@ -142,6 +142,9 @@ export function JobApplicationKitPanel({
     };
   }, [job.id]);
 
+  const emailAvailable = Boolean(
+    job.applyEmail || job.applyUrl?.toLowerCase().startsWith('mailto:'),
+  );
   return (
     <div className="jobs-card mb-4 p-4">
       <div className="mb-3 flex items-start gap-2.5">
@@ -161,7 +164,7 @@ export function JobApplicationKitPanel({
           <p className="text-[length:var(--fs-xs)] leading-5 text-ink3">
             {firstPartyJob
               ? 'Your selected résumé, contact details, cover letter, and answers go directly to this verified employer only after you consent.'
-              : 'Bundles your identity, linked résumé, cover letter, screening answers, and work authorization. Building a kit sends nothing; an application goes out only when you press AI Apply, Apply (assisted), or Apply by email.'}
+              : 'Your kit collects your profile, résumé, cover letter, screening answers and work authorization. Building it sends nothing.'}
           </p>
         </div>
       </div>
@@ -297,28 +300,30 @@ export function JobApplicationKitPanel({
           </button>
         ) : (
           <>
-            <button
-              type="button"
-              onClick={onAIApply}
-              disabled={!canApply || applying || application.status !== 'saved' || outOfCredits}
-              title={
-                outOfCredits
-                  ? creditsUnavailableTitle
-                  : 'AI Apply fills and submits this application on the employer site from your apply address'
-              }
-              className={PRIMARY_BTN}
-            >
-              {applying ? (
-                <Loader2
-                  className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                  aria-hidden
-                />
-              ) : (
-                <Bot className="h-3.5 w-3.5" />
-              )}
-              {hasAutoApply ? 'AI Apply' : 'AI Apply · Pro'}
-            </button>
-            {application.status !== 'applied' ? (
+            {onAIApply && (
+              <button
+                type="button"
+                onClick={onAIApply}
+                disabled={!canApply || applying || application.status !== 'saved' || outOfCredits}
+                title={
+                  outOfCredits
+                    ? creditsUnavailableTitle
+                    : 'AI Apply fills and submits this application on the employer site from your apply address'
+                }
+                className={PRIMARY_BTN}
+              >
+                {applying ? (
+                  <Loader2
+                    className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+                    aria-hidden
+                  />
+                ) : (
+                  <Bot className="h-3.5 w-3.5" />
+                )}
+                {hasAutoApply ? 'AI Apply' : 'AI Apply · Pro'}
+              </button>
+            )}
+            {onAIApply && canApply && application.status === 'saved' ? (
               <button
                 type="button"
                 disabled={matchingResumes}
@@ -357,7 +362,11 @@ export function JobApplicationKitPanel({
                 Best résumé
               </button>
             ) : null}
-            {resumeRecs && resumeRecs.length > 0 ? (
+            {onAIApply &&
+            canApply &&
+            application.status === 'saved' &&
+            resumeRecs &&
+            resumeRecs.length > 0 ? (
               <select
                 aria-label="Choose résumé version for AI Apply"
                 value={chosenResumeId}
@@ -407,7 +416,7 @@ export function JobApplicationKitPanel({
               )}
               {application.status === 'applied' ? 'Applied' : 'Apply (assisted)'}
             </button>
-            {(job.applyEmail || job.applyUrl?.toLowerCase().startsWith('mailto:')) && (
+            {emailAvailable && (
               <button
                 type="button"
                 onClick={onEmailApply}
@@ -452,7 +461,7 @@ export function JobApplicationKitPanel({
           </>
         )}
       </div>
-      {!firstPartyJob && outOfCredits && (
+      {!firstPartyJob && (onAIApply || emailAvailable) && outOfCredits && (
         <OutOfCreditsNotice
           className="mt-2 text-[length:var(--fs-xs)] font-medium text-bad"
           monthlyAllowance={credits?.monthlyAllowance ?? null}
@@ -460,9 +469,17 @@ export function JobApplicationKitPanel({
         />
       )}
       <p className="mt-2 text-[length:var(--fs-xs)] leading-relaxed text-ink3">
-        {firstPartyJob
-          ? 'Direct submission is free. Nothing is sent until you press Submit application, and duplicate clicks reuse the same submission key.'
-          : 'Assisted Apply opens the employer form and records the application for free. You finish and submit on the employer’s site. Jobs uses a credit when AI Apply or email sends an application for you.'}
+        {firstPartyJob ? (
+          'Direct submission is free. Nothing is sent until you press Submit application, and duplicate clicks reuse the same submission key.'
+        ) : (
+          <>
+            Assisted Apply opens the employer form and records the application for free. You finish
+            and submit on the employer’s site.
+            {onAIApply || emailAvailable
+              ? ` Jobs uses a credit when ${[onAIApply && 'AI Apply', emailAvailable && 'email'].filter(Boolean).join(' or ')} sends an application for you.`
+              : null}
+          </>
+        )}
       </p>
       {emailConfirmOpen && (
         <EmailApplyConfirmDialog

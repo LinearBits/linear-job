@@ -266,10 +266,29 @@ describe('ExtensionPanel connection state', () => {
     siteConfig.jobs = { extensionStores: { chrome: DEFAULT_CHROME_EXTENSION_STORE_URL } };
     renderPanel();
 
-    expect(await screen.findByText('Job Companion needs desktop Chrome')).toBeTruthy();
+    expect(await screen.findByText('Job Companion isn’t available in Safari')).toBeTruthy();
+    expect(screen.getByText(/Chrome or Edge on a computer/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Connect another browser' })).toBeTruthy();
     const bookmarklet = await screen.findByText('Autofill bookmarklet');
     expect(bookmarklet.closest('a')?.getAttribute('href')).toMatch(/^javascript:/);
     expect(screen.getByText(/Email Apply/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Install for Chrome/i })).toBeNull();
+  });
+
+  it('offers manual applications on a phone without desktop install links or bookmarklets', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone) Mobile Safari/605.1.15',
+    );
+    siteConfig.jobs = { extensionStores: { chrome: DEFAULT_CHROME_EXTENSION_STORE_URL } };
+    renderPanel();
+    expect(
+      await screen.findByText(/Job Companion isn’t available on this phone or tablet/),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Find roles' }).getAttribute('href')).toBe(
+      '/jobs/search',
+    );
+    expect(screen.queryByRole('link', { name: /Install for/ })).toBeNull();
+    expect(screen.queryByText('Autofill bookmarklet')).toBeNull();
+    expect(getApplicantProfile).not.toHaveBeenCalled();
   });
 });

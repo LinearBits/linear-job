@@ -197,17 +197,18 @@ export interface QuickSearchPreset {
 export const QUICK_SEARCH_PRESETS: readonly QuickSearchPreset[] = [
   {
     id: 'fresh-24h',
-    label: 'Fresh <24h',
+    label: 'Last 24 hours',
     hint: 'Newest roles posted in the last 24 hours',
     patch: { postedWithinDays: '1', sort: 'fresh' },
   },
   {
     id: 'contract-hourly',
-    label: 'Contract / Hourly',
-    hint: 'Contract & temporary roles with faster hiring loops',
+    label: 'Hourly contracts',
+    hint: 'Contract and temporary roles with hourly pay',
     patch: {
       employmentType: '',
       employmentTypes: ['contract', 'temporary'],
+      payUnit: 'hour',
       payPeriod: 'hour',
       salaryMin: null,
       salaryMax: null,
@@ -216,8 +217,8 @@ export const QUICK_SEARCH_PRESETS: readonly QuickSearchPreset[] = [
   },
   {
     id: 'part-time-gig',
-    label: 'Part-time / Fractional',
-    hint: 'Part-time, freelance & fractional openings',
+    label: 'Part-time',
+    hint: 'Find roles with part-time hours',
     patch: {
       employmentType: 'part_time',
       employmentTypes: undefined,
@@ -227,7 +228,7 @@ export const QUICK_SEARCH_PRESETS: readonly QuickSearchPreset[] = [
   },
   {
     id: 'full-time-remote',
-    label: 'Full-time Remote',
+    label: 'Remote full-time',
     hint: 'Remote full-time roles',
     patch: {
       employmentType: 'full_time',
@@ -239,8 +240,8 @@ export const QUICK_SEARCH_PRESETS: readonly QuickSearchPreset[] = [
   },
   {
     id: 'direct-email',
-    label: 'Direct Email Apply',
-    hint: 'Roles you can apply to directly via Apply Inbox',
+    label: 'Apply by email',
+    hint: 'Find roles that accept email applications',
     patch: { applicationChannel: 'email', sort: 'fresh' },
   },
 ];

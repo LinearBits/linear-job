@@ -106,10 +106,14 @@ export function JobSearchTypeahead({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
-      if (showList) event.preventDefault();
-      // Also close a list still loading, so it can't pop open after Escape.
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      event.stopPropagation();
       setOpen(false);
+      setHighlight(-1);
+      setPicked(null);
+      if (value) onChange('');
+      else event.currentTarget.blur();
       return;
     }
     // The results already follow the typed text, so Enter just puts the list away
@@ -155,7 +159,7 @@ export function JobSearchTypeahead({
         aria-autocomplete="list"
         aria-expanded={showList}
         aria-controls={listboxId}
-        aria-activedescendant={activeOptionId}
+        aria-activedescendant={showList ? activeOptionId : undefined}
         onChange={(event) => {
           setPicked(null);
           onChange(event.target.value);

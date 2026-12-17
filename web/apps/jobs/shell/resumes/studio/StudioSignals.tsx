@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Layers } from 'lucide-react';
+import { Check, ChevronDown, Layers, Target } from 'lucide-react';
 import { useDeferredValue, useMemo } from 'react';
 import { StrengthRing } from '../ResumeStrength';
 import { scoreResume } from '../resumeScore';
@@ -6,7 +6,7 @@ import type { ResumeMapping, ResumeVariant } from '../data/resumesApi';
 import { ResumePopover } from '../workspace/ResumePopover';
 import type { TailorDraft } from './useStudioTailor';
 
-/** The same score as the library, updated as the document changes. */
+/** Ultra-compact top-bar score micro-badge (24px pill), updated as the document changes. */
 export function StudioStrength({
   mapping,
   onOpen,
@@ -19,13 +19,47 @@ export function StudioStrength({
   return (
     <button
       type="button"
-      className="hidden items-center gap-1 rounded-lg px-1.5 text-xs text-ink2 hover:bg-panel2 hover:text-ink lg:inline-flex"
+      className="rstudio-score-pill hidden lg:inline-flex"
       onClick={onOpen}
-      title="Review your score and suggested edits"
+      title={`Strength ${score}/100 — open Improve`}
       aria-label={`Strength ${score} out of 100. Open suggestions`}
     >
-      <StrengthRing score={score} size={28} stroke={2.5} tone="accent" />
-      Strength
+      <StrengthRing score={score} size={16} stroke={2.4} tone="accent" showValue={false} />
+      <span className="tabular-nums">{score}</span>
+    </button>
+  );
+}
+
+/** Compact top-bar target job + keyword-match chip when a target is active. */
+export function TargetJobPill({
+  label,
+  matchScore,
+  active,
+  onOpen,
+}: {
+  label: string;
+  matchScore: number | null;
+  active: boolean;
+  onOpen: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="rstudio-target-pill hidden md:inline-flex"
+      aria-pressed={active}
+      onClick={onOpen}
+      title={`Target: ${label}${matchScore !== null ? ` (${matchScore}% keyword match)` : ''} — open Tailor`}
+    >
+      <Target className="h-3 w-3 shrink-0" aria-hidden />
+      <span className="rstudio-target-pill__label">{label}</span>
+      {matchScore !== null ? (
+        <span
+          className="rstudio-target-pill__pct tabular-nums"
+          data-tone={matchScore >= 70 ? 'good' : matchScore >= 45 ? 'warn' : 'bad'}
+        >
+          {matchScore}%
+        </span>
+      ) : null}
     </button>
   );
 }

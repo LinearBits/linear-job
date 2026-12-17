@@ -359,7 +359,10 @@ where j.status = 'active'
     or j.skills && t.skills
   )
 order by
-  (least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours') asc nulls first,
+  (not (least(j.posted_at, j.first_seen_at) > now() - interval '720 hours'
+    or (least(j.posted_at, j.first_seen_at) > now() - interval '2160 hours'
+      and j.last_seen_at between now() - interval '48 hours' and now()
+      and j.last_seen_at >= j.first_seen_at + interval '168 hours'))) asc nulls first,
   (case when j.role_category = t.role_category then 20 else 0 end
    + coalesce(array_length(array(select unnest(j.skills) intersect select unnest(t.skills)), 1), 0) * 10
    + case when j.country = t.country then 5 else 0 end

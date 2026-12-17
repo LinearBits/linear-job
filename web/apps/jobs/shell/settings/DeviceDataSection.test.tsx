@@ -1,8 +1,8 @@
 /**
  * @vitest-environment happy-dom
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 
 const clearJobsDeviceData = vi.fn();
 vi.mock('@jobs/shell/guestPersistence/clearJobsDeviceData', () => ({
@@ -12,33 +12,29 @@ vi.mock('@jobs/shell/guestPersistence/clearJobsDeviceData', () => ({
 import { DeviceDataSection } from './DeviceDataSection';
 
 describe('Clear Jobs data on this device', () => {
-  const confirm = vi.fn();
+  function openConfirmation() {
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Jobs data on this device' }));
+    return within(screen.getByRole('alertdialog', { name: 'Clear Jobs data on this device?' }));
+  }
 
   beforeEach(() => {
     clearJobsDeviceData.mockReset().mockResolvedValue({ filesCleared: true });
-    confirm.mockReset().mockReturnValue(true);
-    vi.stubGlobal('confirm', confirm);
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
   });
 
   it('clears after the member confirms', async () => {
     render(<DeviceDataSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Jobs data on this device' }));
+    fireEvent.click(openConfirmation().getByRole('button', { name: 'Clear device data' }));
 
     expect(await screen.findByText('Jobs data on this device is cleared.')).toBeTruthy();
-    expect(confirm).toHaveBeenCalledOnce();
     expect(clearJobsDeviceData).toHaveBeenCalledOnce();
   });
 
   it('keeps everything when the member backs out', () => {
-    confirm.mockReturnValue(false);
     render(<DeviceDataSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Jobs data on this device' }));
-
+    fireEvent.click(openConfirmation().getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(clearJobsDeviceData).not.toHaveBeenCalled();
   });
 
@@ -46,8 +42,8 @@ describe('Clear Jobs data on this device', () => {
     clearJobsDeviceData.mockResolvedValue({ filesCleared: false });
     render(<DeviceDataSection />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Jobs data on this device' }));
+    fireEvent.click(openConfirmation().getByRole('button', { name: 'Clear device data' }));
 
-    expect(await screen.findByText(/another open Jobs tab; close it and clear again/)).toBeTruthy();
+    expect(await screen.findByText(/another open Jobs tab. Close it and clear again/)).toBeTruthy();
   });
 });

@@ -26,10 +26,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { certList, type ResumeMapping, type ResumeSectionId } from './data/resumesApi';
+import type { ResumeMapping, ResumeSectionId } from './data/resumesApi';
 import { resolveSectionOrder } from './customize/editorModel';
-import { bulletList } from './resumeEditorHelpers';
-import { countLabel } from '@/lib/utils/plural';
+import {
+  computeOutlineSectionInfo,
+  type OutlineSectionId,
+  type OutlineSectionStatus,
+} from './outlineInfo';
+export type { OutlineSectionId };
 
 const OUTLINE_SECTIONS = [
   { id: 'summary', label: 'Summary', icon: AlignLeft },
@@ -43,7 +47,6 @@ const OUTLINE_SECTIONS = [
 ] as const satisfies readonly { id: string; label: string; icon: unknown }[];
 
 type OutlineSection = (typeof OUTLINE_SECTIONS)[number];
-export type OutlineSectionId = OutlineSection['id'];
 
 export function ResumeSectionJump({ onSelect }: { onSelect: (id: OutlineSectionId) => void }) {
   return (
@@ -82,9 +85,7 @@ export function outlinePageSections(id: OutlineSectionId): readonly ResumeSectio
   return [id];
 }
 
-type SectionStatus = 'empty' | 'partial' | 'done';
-
-const STATUS_LABEL: Record<SectionStatus, string> = {
+const STATUS_LABEL: Record<OutlineSectionStatus, string> = {
   empty: 'empty',
   partial: 'needs work',
   done: 'complete',
@@ -111,102 +112,6 @@ export function outlineSectionOf(fieldPath: string | undefined): OutlineSectionI
   const head = fieldPath?.split('.', 1)[0] ?? '';
   if (!head) return null;
   return SECTION_IDS.has(head) ? (head as OutlineSectionId) : 'more';
-}
-
-function filled(value: string | undefined | null): boolean {
-  return Boolean(value && value.trim());
-}
-
-interface SectionInfo {
-  status: SectionStatus;
-  /** Short count beside the label ("52 words", "3 roles"). */
-  stat: string;
-  /** The longer reading, for the tooltip. */
-  detail: string;
-}
-
-/** How complete each section is and how much is in it, for the outline rows. */
-function sectionInfo(mapping: ResumeMapping): Record<OutlineSectionId, SectionInfo> {
-  const summaryWords = (mapping.summary ?? '').trim().split(/\s+/).filter(Boolean).length;
-  const contact = mapping.contact;
-  const contactParts: Array<[string, string | undefined | null]> = [
-    ['name', contact?.name],
-    ['email', contact?.email],
-    ['phone', contact?.phone],
-    ['location', contact?.location],
-    ['a link', (contact?.links ?? []).find(filled)],
-  ];
-  const contactFields = contactParts.filter(([, value]) => filled(value)).length;
-  const contactMissing = contactParts.filter(([, value]) => !filled(value)).map(([label]) => label);
-  const roles = mapping.experience ?? [];
-  const bullets = roles.reduce(
-    (total, role) => total + bulletList(role.bullets).filter((b) => filled(b.text)).length,
-    0,
-  );
-  const skills = (mapping.skills ?? []).filter((skill) => filled(skill.name));
-  const projects = (mapping.projects ?? []).filter((project) => filled(project.name));
-  const education = (mapping.education ?? []).filter((e) => filled(e.school) || filled(e.degree));
-  const certs = certList(mapping.certifications).filter((cert) => filled(cert.name));
-  const more = [
-    ...(mapping.awards ?? []),
-    ...(mapping.publications ?? []),
-    ...(mapping.languages ?? []),
-  ].filter(filled);
-  const any = (n: number): SectionStatus => (n > 0 ? 'done' : 'empty');
-  const counted = (n: number, one: string): Pick<SectionInfo, 'stat' | 'detail'> => ({
-    stat: n ? String(n) : '',
-    detail: countLabel(n, one),
-  });
-  return {
-    summary: {
-      status: summaryWords >= 15 ? 'done' : summaryWords > 0 ? 'partial' : 'empty',
-      stat: summaryWords ? `${summaryWords}w` : '',
-      detail:
-        summaryWords === 0
-          ? 'No summary yet'
-          : `${countLabel(summaryWords, 'word')}${
-              summaryWords < 30
-                ? ' — a little short'
-                : summaryWords > 80
-                  ? ' — on the long side'
-                  : ''
-            }`,
-    },
-    contact: {
-      status:
-        filled(contact?.name) && filled(contact?.email)
-          ? 'done'
-          : filled(contact?.name) || filled(contact?.email) || filled(contact?.phone)
-            ? 'partial'
-            : 'empty',
-      stat: `${contactFields}/5`,
-      detail:
-        contactMissing.length === 0
-          ? 'All 5: name, email, phone, location, a link'
-          : `${contactFields} of 5 · add ${contactMissing.join(', ')}`,
-    },
-    experience: {
-      status:
-        roles.length === 0
-          ? 'empty'
-          : roles.every((role) => bulletList(role.bullets).some((b) => filled(b.text)))
-            ? 'done'
-            : 'partial',
-      stat: roles.length ? `${roles.length}·${bullets}` : '',
-      detail: `${countLabel(roles.length, 'role')}, ${countLabel(bullets, 'bullet')}`,
-    },
-    skills: {
-      status: skills.length >= 5 ? 'done' : skills.length > 0 ? 'partial' : 'empty',
-      ...counted(skills.length, 'skill'),
-    },
-    projects: { status: any(projects.length), ...counted(projects.length, 'project') },
-    education: { status: any(education.length), ...counted(education.length, 'school') },
-    certifications: {
-      status: any(certs.length),
-      ...counted(certs.length, 'certification'),
-    },
-    more: { status: any(more.length), ...counted(more.length, 'item') },
-  };
 }
 
 /** Rows in the page's own order: contact first, the extras where awards sit. */
@@ -246,6 +151,10 @@ export function ResumeOutline({
   onCopy,
   onShowAll,
   onNextFix,
+  pinToggleNonce = 0,
+  spaceBudget,
+  unbackedSkillCount = 0,
+  onOpenEncyclopedia,
 }: {
   /** The dock's form, scroll-spied while it is open. */
   formRef: RefObject<HTMLElement | null>;
@@ -271,9 +180,16 @@ export function ResumeOutline({
   onShowAll?: (() => void) | undefined;
   /** Steps to the next coach fix on the page. */
   onNextFix?: (() => void) | undefined;
+  /** Incremented by the `[` shortcut to toggle pinned state. */
+  pinToggleNonce?: number | undefined;
+  /** Per-section estimated page-share percentages (0-100). */
+  spaceBudget?: Readonly<Record<OutlineSectionId, { percent: number; weight: number }>> | undefined;
+  /** Skills listed in Skills with zero bullet proof (from Encyclopedia audit). */
+  unbackedSkillCount?: number | undefined;
+  onOpenEncyclopedia?: (() => void) | undefined;
 }) {
   const [spied, setSpied] = useState<OutlineSectionId>('summary');
-  const info = useMemo(() => sectionInfo(mapping), [mapping]);
+  const info = useMemo(() => computeOutlineSectionInfo(mapping), [mapping]);
   const rows = useMemo(() => rowsInPageOrder(mapping), [mapping]);
   const hidden = new Set(mapping.presentation?.hiddenSections ?? []);
   const hiddenCount = OUTLINE_SECTIONS.filter((section) => {
@@ -297,6 +213,13 @@ export function ResumeOutline({
       // Pinned for this visit only.
     }
   }, []);
+
+  const lastPinNonce = useRef(pinToggleNonce);
+  useEffect(() => {
+    if (!rail || pinToggleNonce === lastPinNonce.current) return;
+    lastPinNonce.current = pinToggleNonce;
+    setPinned(!pinned);
+  }, [pinToggleNonce, pinned, rail, setPinned]);
 
   // Hover intent: open after a short rest, close a beat after leaving, so
   // passing the pointer across the rail on the way to the page does nothing.
@@ -423,7 +346,7 @@ export function ResumeOutline({
               className="resume-outline__pin"
               aria-pressed={pinned}
               aria-label={pinned ? 'Unpin the outline' : 'Pin the outline open'}
-              title={pinned ? 'Unpin: open on hover only' : 'Pin open'}
+              title={pinned ? 'Unpin: open on hover only ([)' : 'Pin open ([)'}
               onClick={() => setPinned(!pinned)}
             >
               {pinned ? (
@@ -434,7 +357,9 @@ export function ResumeOutline({
             </button>
           ) : null}
         </p>
-        {(coachFixes > 0 && (onOpenCoach || onNextFix)) || (hiddenCount > 0 && onShowAll) ? (
+        {(coachFixes > 0 && (onOpenCoach || onNextFix)) ||
+        (hiddenCount > 0 && onShowAll) ||
+        (unbackedSkillCount > 0 && onOpenEncyclopedia) ? (
           <div className="resume-outline__chips">
             {coachFixes > 0 && onOpenCoach ? (
               <button type="button" onClick={onOpenCoach} className="resume-outline__coach">
@@ -464,6 +389,17 @@ export function ResumeOutline({
                 Show {hiddenCount} hidden
               </button>
             ) : null}
+            {unbackedSkillCount > 0 && onOpenEncyclopedia ? (
+              <button
+                type="button"
+                onClick={onOpenEncyclopedia}
+                className="resume-outline__coach"
+                title="Skills listed without bullet proof — inspect in Encyclopedia"
+              >
+                <span className="jobs-dot jobs-dot--warn" aria-hidden />
+                {unbackedSkillCount} unbacked {unbackedSkillCount === 1 ? 'skill' : 'skills'}
+              </button>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -485,6 +421,7 @@ export function ResumeOutline({
           const pageSection = HIDEABLE[section.id];
           const isHidden = pageSection ? hidden.has(pageSection) : false;
           const row = info[section.id];
+          const share = spaceBudget?.[section.id]?.percent ?? 0;
           const movable = pageSection && onMove && !isHidden;
           return (
             <li
@@ -498,7 +435,7 @@ export function ResumeOutline({
                 aria-current={isCurrent ? 'true' : undefined}
                 aria-keyshortcuts={movable ? 'Alt+ArrowUp Alt+ArrowDown' : undefined}
                 data-outline-id={section.id}
-                title={`${section.label} — ${row.detail}`}
+                title={`${section.label} — ${row.detail}${share > 0 ? ` · ~${share}% of page` : ''}`}
                 className={cn('resume-outline__link', isCurrent && 'is-current')}
               >
                 <section.icon className="resume-outline__icon" strokeWidth={1.75} aria-hidden />
@@ -514,6 +451,11 @@ export function ResumeOutline({
                   </span>
                 ) : null}
                 <span className="resume-outline__dot" data-status={row.status} aria-hidden />
+                {share > 0 && !isHidden ? (
+                  <span className="resume-outline__meter" aria-hidden>
+                    <span style={{ width: `${Math.min(100, Math.max(6, share))}%` }} />
+                  </span>
+                ) : null}
                 <span className="sr-only">
                   , {STATUS_LABEL[row.status]}, {row.detail}
                   {isHidden ? ', hidden from the page' : ''}

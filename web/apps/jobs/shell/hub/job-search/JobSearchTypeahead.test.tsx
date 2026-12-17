@@ -26,6 +26,27 @@ async function typeAndWait(text: string) {
 }
 
 describe('JobSearchTypeahead', () => {
+  it('clears a focused search on Escape, then blurs without dismissing the parent', async () => {
+    suggestMock.mockResolvedValue([{ kind: 'title', label: 'Rust engineer' }]);
+    const parent = vi.fn();
+    render(
+      <div onKeyDown={parent}>
+        <Box />
+      </div>,
+    );
+    const input = await typeAndWait('rust');
+    input.focus();
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    parent.mockClear();
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect((input as HTMLInputElement).value).toBe('');
+    expect(input.getAttribute('aria-activedescendant')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(document.activeElement).not.toBe(input);
+    expect(parent).not.toHaveBeenCalled();
+  });
+
   it('puts the list away when focus leaves the box', async () => {
     suggestMock.mockResolvedValue([{ kind: 'title', label: 'Rust engineer' }]);
     render(<Box />);

@@ -185,6 +185,34 @@ func TestLexiconScoreNeverOverwritesBlendedIntegration(t *testing.T) {
 	}
 }
 
+func TestEvergreenRankingBeforeLimit(t *testing.T) {
+	f := newBoardFixture(t)
+	confirmed := f.insertJob(t, boardJob{title: "Confirmed", seenDays: 60, canonical: true})
+	stale := f.insertJob(t, boardJob{title: "Stale", seenDays: 35, canonical: true})
+	expired := f.insertJob(t, boardJob{title: "Expired", seenDays: 91, canonical: true})
+	future := f.insertJob(t, boardJob{title: "Future heartbeat", seenDays: 40, canonical: true})
+	f.exec(t, `update linear_job.jobtrace_jobs set last_seen_at = now() where id in ($1, $2)`, confirmed, expired)
+	f.exec(t, `update linear_job.jobtrace_jobs set last_seen_at = now() + interval '1 hour' where id = $1`, future)
+	for id, score := range map[string]int{confirmed: 70, stale: 90, expired: 85, future: 80} {
+		if err := f.repo.UpsertMatchScore(f.ctx, f.resume, id, MatchResult{Score: score}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	filter := JobFilter{Sort: "match", ResumeID: f.resume, Limit: 1}
+	if ids := pageIDs(f.list(t, filter)); !slices.Equal(ids, []string{confirmed}) {
+		t.Errorf("board ranked %v first, want confirmed %s", ids, confirmed)
+	}
+	filter.ApplyableOnly = true
+	page := f.list(t, filter)
+	if page.Total != 1 || !slices.Equal(pageIDs(page), []string{confirmed}) {
+		t.Errorf("applyable board = %v (total %d), want only %s", pageIDs(page), page.Total, confirmed)
+	}
+	matches, err := f.repo.ListTopMatchesForResume(f.ctx, f.resume, "", 0, 1)
+	if err != nil || len(matches) != 1 || matches[0].Job.ID != confirmed {
+		t.Fatalf("top match = %+v, %v, want confirmed %s", matches, err, confirmed)
+	}
+}
+
 func TestBoardEligibilityFilterIntegration(t *testing.T) {
 	f := newBoardFixture(t)
 	yes, no := boardPtr(true), boardPtr(false)

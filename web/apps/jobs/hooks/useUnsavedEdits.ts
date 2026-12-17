@@ -113,6 +113,8 @@ export function useUnsavedNavigationGuard(): void {
       if (dirtySources.size === 0) return;
       const anchor = followedLink(event);
       if (!anchor || staysOnView(anchor.href)) return;
+      // Links inside JobsSettingsWorkspace are guarded by its own in-app ConfirmDialog.
+      if (anchor.closest('[data-jobs-settings-workspace="true"]')) return;
       if (confirmLeaveUnsaved()) confirmedClicks.add(event);
       else event.preventDefault();
     };

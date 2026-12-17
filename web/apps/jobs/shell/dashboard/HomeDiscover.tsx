@@ -63,20 +63,18 @@ function DiscoverSection({
 }) {
   return (
     <section aria-labelledby={id} className="jobs-home-section">
-      <header className="jobs-home-section__head flex-wrap gap-2">
+      <header className="jobs-home-section__head jobs-discover-head">
         <div className="min-w-0">
           <h2 id={id} className="jobs-home-section__title">
             {title}
           </h2>
           {hint ? <p className="jobs-home-section__hint">{hint}</p> : null}
         </div>
-        {toolbar ? (
-          <div className="ml-auto flex flex-wrap items-center gap-1">{toolbar}</div>
-        ) : null}
         <Link to={more.to} className="jobs-card__link shrink-0">
           {more.label}
           <ArrowRight className="size-3" aria-hidden />
         </Link>
+        {toolbar ? <div className="jobs-discover-head__filters">{toolbar}</div> : null}
       </header>
       {children}
     </section>
@@ -196,49 +194,45 @@ function RoleTile({
   return (
     <li className="min-w-0">
       <article aria-labelledby={titleId} className="jobs-role-tile">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <CompanyLogo
-            name={job.companyName}
-            slug={job.companySlug}
-            logoUrl={job.companyLogoUrl}
-            size="sm"
-          />
-          <span className="min-w-0 flex-1 truncate text-[length:var(--fs-xs)] font-medium text-ink2">
-            {job.companyName}
-          </span>
-          {/* Only a fit worth acting on: a low score is noise on a discovery tile. */}
-          {score != null && score >= FIT_FLOORS.promising ? (
-            <span
-              className="jobs-role-tile__match"
-              data-band={fitBand(score)}
-              title={`${matchBand(score).verdict}: your résumé matches ${score}%`}
+        <CompanyLogo
+          name={job.companyName}
+          slug={job.companySlug}
+          logoUrl={job.companyLogoUrl}
+          size="md"
+        />
+        <div className="grid min-w-0 gap-1">
+          <h3 className="jobs-role-tile__title">
+            <Link
+              id={titleId}
+              to={searchJobPath(job.id)}
+              title={tileTitle}
+              className="jobs-role-tile__link"
             >
-              {score}% match
-            </span>
-          ) : null}
-        </div>
-        <h3 className="jobs-role-tile__title">
-          <Link
-            id={titleId}
-            to={searchJobPath(job.id)}
-            title={tileTitle}
-            className="jobs-role-tile__link"
-          >
-            {job.title}
-          </Link>
-        </h3>
-        {where ? <p className="jobs-role-tile__meta">{where}</p> : null}
-        <div className="jobs-role-tile__foot">
-          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            {days === 0 ? <span className="jobs-role-tile__new">New today</span> : null}
+              {job.title}
+            </Link>
+          </h3>
+          <p className="jobs-role-tile__meta">
+            {[job.companyName, where].filter(Boolean).join(' · ')}
+          </p>
+          <div className="jobs-role-tile__foot">
             {mode ? <span className="jobs-tag">{mode}</span> : null}
             {pay ? <span className="jobs-role-tile__pay">{pay}</span> : null}
+            {score != null && score >= FIT_FLOORS.promising ? (
+              <span
+                className="jobs-role-tile__match"
+                data-band={fitBand(score)}
+                title={`${matchBand(score).verdict}: your résumé matches ${score}%`}
+              >
+                {score}% match
+              </span>
+            ) : null}
+            {days === 0 ? <span className="jobs-role-tile__new">New today</span> : null}
             {days != null && days > 0 ? (
               <span className="jobs-role-tile__age">{ageLabel(days)}</span>
             ) : null}
-          </span>
-          {onSave ? <SaveControl job={job} saved={saved} onSave={onSave} /> : null}
+          </div>
         </div>
+        {onSave ? <SaveControl job={job} saved={saved} onSave={onSave} /> : null}
       </article>
     </li>
   );
@@ -309,15 +303,16 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
   const hasMatchScores = Object.values(matches).some(
     (s) => typeof s === 'number' && s >= STRONG_FIT_SCORE,
   );
+  const activeFilter = roleFilter === 'fit' && !hasMatchScores ? 'all' : roleFilter;
   const filteredRoles = useMemo(() => {
     if (newest.status !== 'ready') return [];
     return newest.data.filter((job) => {
-      if (roleFilter === 'fit') return (matches[job.id] ?? 0) >= STRONG_FIT_SCORE;
-      if (roleFilter === 'remote') return jobWorkMode(job) === 'remote';
-      if (roleFilter === 'pay') return Boolean(salaryLabel(job));
+      if (activeFilter === 'fit') return (matches[job.id] ?? 0) >= STRONG_FIT_SCORE;
+      if (activeFilter === 'remote') return jobWorkMode(job) === 'remote';
+      if (activeFilter === 'pay') return Boolean(salaryLabel(job));
       return true;
     });
-  }, [matches, newest, roleFilter]);
+  }, [matches, newest, activeFilter]);
 
   const orderedCompanies = useMemo(() => {
     if (companies.status !== 'ready') return [];
@@ -353,7 +348,7 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
         toolbar={
           newest.status === 'ready' && newest.data.length > 1 ? (
             <div
-              className="flex flex-wrap items-center gap-1"
+              className="jobs-discover-toggle"
               role="group"
               aria-label="Filter new roles on the board"
             >
@@ -368,14 +363,8 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
                 <button
                   key={id}
                   type="button"
-                  aria-pressed={roleFilter === id}
+                  aria-pressed={activeFilter === id}
                   onClick={() => setRoleFilter(id)}
-                  className={cn(
-                    'rounded-full border px-2.5 py-0.5 text-[length:var(--fs-2xs)] font-medium transition-colors',
-                    roleFilter === id
-                      ? 'border-[var(--jh-line)] bg-[var(--jobs-muted-fill)] text-ink'
-                      : 'border-edge bg-panel text-ink3 hover:text-ink',
-                  )}
                 >
                   {label}
                 </button>
@@ -389,7 +378,7 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
           <ul aria-busy="true" aria-label="Loading roles" className="jobs-role-grid">
             {Array.from({ length: 6 }, (_, i) => (
               <li key={i}>
-                <Skeleton className="h-[7.25rem] w-full rounded-[calc(var(--radius)+0.25rem)]" />
+                <Skeleton className="h-24 w-full rounded-none" />
               </li>
             ))}
           </ul>
@@ -431,7 +420,7 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
               aria-pressed={starredOnly}
               onClick={() => setStarredOnly((v) => !v)}
               className={cn(
-                'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[length:var(--fs-2xs)] font-medium transition-colors',
+                'inline-flex h-8 items-center gap-1 rounded-md border px-2.5 text-[length:var(--fs-xs)] font-medium transition-colors',
                 starredOnly
                   ? 'border-[var(--jh-line)] bg-[var(--jobs-muted-fill)] text-ink'
                   : 'border-edge bg-panel text-ink3 hover:text-ink',
@@ -448,7 +437,7 @@ export function HomeDiscover({ data, now }: { data: HomeDiscoverData; now: numbe
           <ul aria-busy="true" aria-label="Loading companies" className="jobs-company-grid">
             {Array.from({ length: 8 }, (_, i) => (
               <li key={i}>
-                <Skeleton className="h-16 w-full rounded-[calc(var(--radius)+0.25rem)]" />
+                <Skeleton className="h-[4.5rem] w-full rounded-none" />
               </li>
             ))}
           </ul>

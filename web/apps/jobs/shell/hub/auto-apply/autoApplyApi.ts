@@ -813,7 +813,7 @@ export async function listInterviewEvents(includeClosed = false): Promise<Interv
   const res = await request<{ interviewEvents: InterviewEvent[] }>(
     `/api/jobs/interview-events${suffix}`,
   );
-  if (!res) throw new Error('Interview requests are unavailable');
+  if (!Array.isArray(res?.interviewEvents)) throw new Error('Interview requests are unavailable');
   return res.interviewEvents;
 }
 

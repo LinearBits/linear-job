@@ -59,7 +59,7 @@ export function AIApplyControl({
 }
 
 /** A role AI Apply can take on: open, not yet applied, and on an employer site. */
-function aiApplyEligible(job: JobSummary, application: Application | null): boolean {
+export function aiApplyEligible(job: JobSummary, application: Application | null): boolean {
   return (
     jobEligibility(job).canApply &&
     (!application || application.status === 'saved') &&
@@ -173,13 +173,16 @@ function CardMoreItems({
               })
         }
       />
-      {isSafeHttpUrl(job.applyUrl) ? (
+      {jobEligibility(job).canApply && isSafeHttpUrl(job.applyUrl) ? (
         <MenuItem
           icon={ExternalLink}
           label="Open original posting"
           hint={job.source ? `On ${sourceLabel(job.source)}` : undefined}
           close={close}
-          onClick={() => window.open(job.applyUrl, '_blank', 'noopener,noreferrer')}
+          onClick={() => {
+            if (jobEligibility(job).canApply)
+              window.open(job.applyUrl, '_blank', 'noopener,noreferrer');
+          }}
         />
       ) : null}
       <MenuItem icon={Link2} label="Copy link" close={close} onClick={() => void copyLink()} />

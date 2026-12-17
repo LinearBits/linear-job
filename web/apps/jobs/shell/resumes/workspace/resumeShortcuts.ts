@@ -12,7 +12,9 @@ export const RESUME_SHORTCUTS: readonly { label: string; keys: readonly string[]
   { label: 'Find & replace', keys: ['Mod', 'Shift', 'F'] },
   { label: 'Focus mode', keys: ['Mod', '.'] },
   // Alt+N opens the strip's Nth tool as shown (Edit · Improve · Tailor ·
-  // Prepare · Design · History; a read-only résumé has fewer), so the sheet
-  // names positions, not tools; each tool's tooltip shows its own key.
-  { label: 'Open the side tools, top to bottom', keys: ['Alt', '1–6'] },
+  // Prepare · Encyclopedia · Design · History; a read-only résumé has fewer),
+  // so the sheet names positions, not tools; each tool's tooltip shows its key.
+  { label: 'Open the side tools, top to bottom', keys: ['Alt', '1–7'] },
+  { label: 'Pin or unpin the left outline rail', keys: ['['] },
+  { label: 'Toggle the right side inspector', keys: [']'] },
 ];

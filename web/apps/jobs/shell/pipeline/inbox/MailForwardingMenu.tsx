@@ -1,45 +1,43 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { Forward, Loader2 } from 'lucide-react';
-import {
-  getMailForwarding,
-  MAIL_LABEL_TEXT,
-  saveMailForwarding,
-  type MailForwarding,
-} from './mailActionsApi';
+import { useEffect, useRef, useState } from 'react';
+import { Forward } from 'lucide-react';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
+import { getMailForwarding, saveMailForwarding, type MailForwarding } from './mailActionsApi';
+import { mailLabelText } from './mailUi';
 
-/**
- * Which apply-inbox mail is copied to the candidate's personal inbox:
- * everything (the default) or only the categories they tick.
- */
 export function MailForwardingMenu() {
-  const [open, setOpen] = useState(false);
+  return (
+    <FilterDropdown
+      label="Forwarding"
+      panelAriaLabel="Forward to your personal inbox"
+      icon={Forward}
+      align="end"
+      width={320}
+    >
+      {() => (
+        <div className="flex min-w-0 flex-col gap-2 p-3 text-xs">
+          <h3 className="font-semibold text-ink">Forward to your personal inbox</h3>
+          <p className="text-ink3">Choose which messages to send to your account email.</p>
+          <MailForwardingFields focusOnLoad />
+        </div>
+      )}
+    </FilterDropdown>
+  );
+}
+
+export function MailForwardingFields({ focusOnLoad = false }: { focusOnLoad?: boolean }) {
   const [settings, setSettings] = useState<MailForwarding | null>(null);
   const [labels, setLabels] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const panelId = useId();
-  const rootRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
-
-  useEffect(() => {
-    if (open) {
-      panelRef.current?.focus();
-    } else if (wasOpen.current) {
-      triggerRef.current?.focus();
-    }
-    wasOpen.current = open;
-  }, [open]);
-
-  // Once the settings load, the first checkbox takes focus.
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const first = useRef<HTMLInputElement>(null);
   const loaded = settings !== null;
   useEffect(() => {
-    if (open && loaded) panelRef.current?.querySelector<HTMLElement>('input')?.focus();
-  }, [open, loaded]);
+    if (focusOnLoad && loaded) first.current?.focus();
+  }, [focusOnLoad, loaded]);
 
   useEffect(() => {
-    if (!open || settings) return;
     const ctrl = new AbortController();
     getMailForwarding(ctrl.signal)
       .then((out) => {
@@ -47,135 +45,89 @@ export function MailForwardingMenu() {
         setSettings(out.forwarding);
         setLabels(out.labels);
       })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(err instanceof Error ? err.message : 'Could not load forwarding');
+      .catch(() => {
+        if (!ctrl.signal.aborted) setFailed(true);
       });
     return () => ctrl.abort();
-  }, [open, settings]);
+  }, [attempt]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
-    const onClick = (e: MouseEvent) => {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    document.addEventListener('mousedown', onClick);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      document.removeEventListener('mousedown', onClick);
-    };
-  }, [open]);
+  if (!settings) {
+    return failed ? (
+      <JobsInlineError
+        message="Could not load forwarding settings."
+        onRetry={() => {
+          setFailed(false);
+          setAttempt((value) => value + 1);
+        }}
+      />
+    ) : (
+      <p role="status" className="text-xs text-ink3">
+        Loading forwarding settings…
+      </p>
+    );
+  }
 
   const save = async (next: MailForwarding) => {
-    const previous = settings;
+    if (saving) return;
     setSettings(next);
     setSaving(true);
-    setError(null);
+    setFailed(false);
     try {
       setSettings(await saveMailForwarding(next));
-    } catch (err) {
-      setSettings(previous);
-      setError(err instanceof Error ? err.message : 'Could not save');
+    } catch {
+      setSettings(settings);
+      setFailed(true);
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        ref={triggerRef}
-        type="button"
-        className="jobs-btn-soft shrink-0"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <Forward className="h-3.5 w-3.5" aria-hidden />
-        Forwarding
-      </button>
-      {open ? (
-        <div
-          ref={panelRef}
-          tabIndex={-1}
-          id={panelId}
-          role="dialog"
-          aria-label="Forward to your personal inbox"
-          className="absolute right-0 z-30 mt-1.5 w-72 rounded-xl border border-[var(--jobs-hairline)] bg-panel p-3 shadow-theme-md"
-        >
-          <p className="text-[length:var(--fs-xs)] font-semibold text-ink">
-            Forward to your personal inbox
-          </p>
-          <p className="mb-2 text-[length:var(--fs-2xs)] text-ink3">
-            Choose which mail also reaches the email on your account.
-          </p>
-          {!settings ? (
-            error ? (
-              <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
-                {error}
-              </p>
-            ) : (
-              <p className="flex items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                Loading…
-              </p>
-            )
-          ) : (
-            <fieldset className="flex flex-col gap-1.5" disabled={saving}>
-              <legend className="sr-only">Categories to forward</legend>
-              <label className="flex items-center gap-2 text-[length:var(--fs-xs)] font-medium text-ink">
-                <input
-                  type="checkbox"
-                  checked={settings.forwardAll}
-                  onChange={(e) =>
-                    void save({
-                      forwardAll: e.target.checked,
-                      labels: e.target.checked
-                        ? settings.labels
-                        : settings.labels.length
-                          ? settings.labels
-                          : ['interview', 'offer'],
-                    })
-                  }
-                />
-                Forward everything
-              </label>
-              <div className="ml-1 grid gap-1 border-l border-[var(--jobs-hairline)] pl-3">
-                {labels.map((label) => (
-                  <label
-                    key={label}
-                    className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink2 has-[:disabled]:opacity-50"
-                  >
-                    <input
-                      type="checkbox"
-                      disabled={settings.forwardAll}
-                      checked={settings.forwardAll || settings.labels.includes(label)}
-                      onChange={(e) =>
-                        void save({
-                          forwardAll: false,
-                          labels: e.target.checked
-                            ? [...settings.labels, label]
-                            : settings.labels.filter((l) => l !== label),
-                        })
-                      }
-                    />
-                    {MAIL_LABEL_TEXT[label] ?? label}
-                  </label>
-                ))}
-              </div>
-              {error ? (
-                <p role="alert" className="text-[length:var(--fs-2xs)] text-bad">
-                  {error}
-                </p>
-              ) : null}
-            </fieldset>
-          )}
-        </div>
-      ) : null}
-    </div>
+    <fieldset className="grid min-w-0 gap-1.5 text-xs" disabled={saving} aria-busy={saving}>
+      <legend className="sr-only">Categories to forward</legend>
+      <label className="flex items-center gap-2 font-medium text-ink pointer-coarse:min-h-11">
+        <input
+          ref={first}
+          type="checkbox"
+          checked={settings.forwardAll}
+          onChange={(e) =>
+            void save({
+              forwardAll: e.target.checked,
+              labels:
+                e.target.checked || settings.labels.length
+                  ? settings.labels
+                  : ['interview', 'offer'],
+            })
+          }
+        />
+        Forward everything
+      </label>
+      <div className="ms-1 grid grid-cols-[repeat(auto-fit,minmax(min(7rem,100%),1fr))] gap-x-2 gap-y-1 border-s border-edge ps-3">
+        {labels.map((label) => (
+          <label
+            key={label}
+            className="flex items-center gap-1.5 text-ink2 has-[:disabled]:opacity-60 pointer-coarse:min-h-11"
+          >
+            <input
+              type="checkbox"
+              disabled={settings.forwardAll}
+              checked={settings.forwardAll || settings.labels.includes(label)}
+              onChange={(e) =>
+                void save({
+                  forwardAll: false,
+                  labels: e.target.checked
+                    ? [...settings.labels, label]
+                    : settings.labels.filter((l) => l !== label),
+                })
+              }
+            />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{mailLabelText(label)}</span>
+          </label>
+        ))}
+      </div>
+      {failed && (
+        <JobsInlineError message="Could not save forwarding settings. Choose the categories again." />
+      )}
+    </fieldset>
   );
 }

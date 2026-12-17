@@ -55,6 +55,7 @@ func TestPostingDetailEvidenceIntegration(t *testing.T) {
 	}
 	const detailPath = "/api/jobs/jobs/"
 	old := add("old", "active", 45, 1, 0)
+	exec(`update linear_job.jobtrace_jobs set last_seen_at = now() - interval '72 hours' where id = $1`, old)
 	unknown := add("unknown", "active", 1, nil, 20)
 	fresh := add("fresh", "active", 1, 1, 10)
 	closed := add("closed", "gone", 1, 1, 0)
@@ -96,6 +97,17 @@ func TestPostingDetailEvidenceIntegration(t *testing.T) {
 	read(detailPath+unknown+"/similar?limit=1", &similar)
 	if len(similar.Jobs) != 1 || similar.Jobs[0].ID != fresh {
 		t.Fatalf("expected eligible similar role before expired role: %+v", similar.Jobs)
+	}
+
+	exec(`update linear_job.jobtrace_jobs set last_seen_at = now() where id = $1`, old)
+	detail = JobDetail{}
+	read(detailPath+old, &detail)
+	if got := detail.ApplicationEligibility; got == nil || !got.CanApply || got.Category != "evergreen" {
+		t.Fatalf("reconfirmed role should be eligible: %+v", got)
+	}
+	read(detailPath+unknown+"/similar?limit=1", &similar)
+	if len(similar.Jobs) != 1 || similar.Jobs[0].ID != old {
+		t.Fatalf("reconfirmed role with lower ghost score should rank first: %+v", similar.Jobs)
 	}
 
 	exec(`insert into linear_job.jobtrace_jobs

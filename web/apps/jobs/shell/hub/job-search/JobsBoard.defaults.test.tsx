@@ -4,7 +4,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import type { Application, JobsPage } from '@jobs/shell/jobs/data/jobsApi';
+import type { Application, JobsPage, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { resetJobSearchPrefs, updateJobSearchPrefs } from '@/store/user-prefs/jobSearchPrefs';
 import type { NearbyPlace } from './nearbyLocation';
 
@@ -98,6 +98,30 @@ afterEach(() => {
 });
 
 describe('JobsBoard saved discovery defaults', () => {
+  it('does not present the catalog count or duplicate filter chips for a filtered result', () => {
+    board({
+      jobs: [
+        {
+          id: 'one',
+          title: 'Data engineer',
+          companyName: 'Example',
+          companySlug: 'example',
+          location: 'Remote',
+          source: 'greenhouse',
+          firstSeenAt: new Date().toISOString(),
+          status: 'active',
+          ghostScore: 8,
+        } as JobSummary,
+      ],
+      total: 1,
+      stats: { activeTotal: 44, newToday: 12, highGhost: 0, updatedToday: 0 },
+      filter: { ...EMPTY_JOBS_FILTER, workMode: 'remote', employmentType: 'full_time' },
+    });
+    expect(screen.getByRole('button', { name: 'Job type: Full-time' })).toBeTruthy();
+    expect(screen.queryByText('12 new today')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Applied job filters' })).toBeNull();
+  });
+
   it('offers precise next steps from an empty nearby search without removing unrelated filters', () => {
     const filter: JobsFilterState = {
       ...EMPTY_JOBS_FILTER,
@@ -263,9 +287,9 @@ describe('JobsBoard Near me origin', () => {
           applyUrl: 'https://linear.app/jobs/1',
           status: 'active',
           ghostScore: 10,
-          firstSeenAt: '2026-11-01T00:00:00Z',
-          lastSeenAt: '2026-11-10T00:00:00Z',
-          lastChangedAt: '2026-11-10T00:00:00Z',
+          firstSeenAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+          lastChangedAt: new Date().toISOString(),
         },
       ],
       onAIApply,
@@ -277,7 +301,7 @@ describe('JobsBoard Near me origin', () => {
     const preview = screen.getByRole('complementary', { name: 'Quick job preview' });
     expect(preview.textContent).toContain('Staff Frontend Engineer');
 
-    fireEvent.click(screen.getByRole('button', { name: 'AI Apply' }));
+    fireEvent.click(within(preview).getByRole('button', { name: 'AI Apply' }));
     expect(onAIApply).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-1' }));
   });
 

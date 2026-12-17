@@ -85,6 +85,9 @@ func New(deps Deps, cfg Config) *Hub {
 	}
 	hub := &Hub{}
 	jobsHandler.SetConnectorAudience(hub.connectorAudience)
+	if cfg.HostManagedMCP {
+		jobsHandler.SetHostManagedMCP(true)
+	}
 	if deps.AdminAudit != nil {
 		jobsHandler.SetAdminAuditor(jobs.AdminAuditor(deps.AdminAudit))
 	}
@@ -212,6 +215,20 @@ func (h *Hub) SetFeatureGate(flags jobcontract.FeatureGate) {
 
 func (h *Hub) SetMCPProvider(provider jobcontract.MCPProvider) {
 	h.jobs.SetMCPProvider(provider)
+}
+
+func (h *Hub) MCPContribution(ctx context.Context, p *jobcontract.Profile) jobcontract.MCPContribution {
+	if h == nil || h.jobs == nil {
+		return jobcontract.MCPContribution{}
+	}
+	return h.jobs.MCPContribution(ctx, p)
+}
+
+func (h *Hub) MCPConnectorAllowed(ctx context.Context, p *jobcontract.Profile) bool {
+	if h == nil || h.jobs == nil {
+		return false
+	}
+	return h.jobs.MCPConnectorAllowed(ctx, p)
 }
 
 // SetFileStore wires the media store that keeps uploaded résumé originals

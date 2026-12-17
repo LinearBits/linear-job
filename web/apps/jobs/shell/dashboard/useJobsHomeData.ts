@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useAuth } from '@/platform/session/authContext';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -148,6 +149,10 @@ async function loadActivity(now: number, wanted: () => boolean): Promise<string[
  * impersonates the member.
  */
 export function useJobsHomeData(): JobsHomeData {
+  const gate = useFeatureGate();
+  const hasInterviews = gate(['jobs_interviews']);
+  const hasResumes = gate(['jobs_resumes']);
+  const hasInbox = gate(['jobs_inbox']);
   const { loading: authLoading } = useAuth();
   const signedIn = useSignedIn();
   const { hidden: privateHidden } = useJobsPrivateSurface();
@@ -213,9 +218,11 @@ export function useJobsHomeData(): JobsHomeData {
     });
     setSavedSearches((current) => (current.status === 'ready' ? current : LOADING));
     setInterviews((current) =>
-      privateHidden ? PRIVATE : current.status === 'ready' ? current : LOADING,
+      !hasInterviews || privateHidden ? PRIVATE : current.status === 'ready' ? current : LOADING,
     );
-    setResume((current) => (!resumeChanged && current.status === 'ready' ? current : LOADING));
+    setResume((current) =>
+      !hasResumes ? PRIVATE : !resumeChanged && current.status === 'ready' ? current : LOADING,
+    );
     setActivity((current) => (current.status === 'ready' ? current : LOADING));
     // Null until the follow-ups answer: the pipeline keeps the ones it shows.
     let due: FollowUp[] | null = privateHidden ? [] : null;
@@ -264,7 +271,7 @@ export function useJobsHomeData(): JobsHomeData {
         if (alive) setSavedSearches(refreshFailure);
       });
     // A nudge, not a card: a failed count keeps the last one (or none).
-    if (privateHidden) setMailAwaiting(0);
+    if (privateHidden || !hasInbox) setMailAwaiting(0);
     else {
       void getMailCounts()
         .then((counts) => {
@@ -272,7 +279,7 @@ export function useJobsHomeData(): JobsHomeData {
         })
         .catch(() => undefined);
     }
-    if (!privateHidden) {
+    if (!privateHidden && hasInterviews) {
       void listInterviewEvents()
         .then((events) => {
           if (alive) setInterviews({ status: 'ready', data: events });
@@ -288,17 +295,35 @@ export function useJobsHomeData(): JobsHomeData {
       .catch(() => {
         if (alive) setActivity(refreshFailure);
       });
-    void loadResume(activeResumeId)
-      .then((nextResume) => {
-        if (alive) setResume({ status: 'ready', data: nextResume });
-      })
-      .catch(() => {
-        if (alive) setResume(refreshFailure);
-      });
+    if (hasResumes)
+      void loadResume(activeResumeId)
+        .then((nextResume) => {
+          if (alive) setResume({ status: 'ready', data: nextResume });
+        })
+        .catch(() => {
+          if (alive) setResume(refreshFailure);
+        });
     return () => {
       alive = false;
     };
-  }, [activeResumeId, authLoading, privateHidden, signedIn, version]);
+  }, [
+    activeResumeId,
+    authLoading,
+    privateHidden,
+    signedIn,
+    version,
+    hasInterviews,
+    hasResumes,
+    hasInbox,
+  ]);
 
-  return { pipeline, savedSearches, interviews, resume, activity, mailAwaiting, retry };
+  return {
+    pipeline,
+    savedSearches,
+    interviews: hasInterviews ? interviews : PRIVATE,
+    resume: hasResumes ? resume : PRIVATE,
+    activity,
+    mailAwaiting: hasInbox ? mailAwaiting : 0,
+    retry,
+  };
 }

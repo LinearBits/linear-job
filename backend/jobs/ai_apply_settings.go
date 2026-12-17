@@ -105,6 +105,8 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 			slog.Warn("jobs: AI Apply usage summary failed", "profile", p.ID, "error", err)
 		}
 	}
+	aiAvailable := h.aiApplyAIClient(ctx, p) != nil
+	readiness := h.buildAIApplyReadiness(ctx, p.ID, &vault, identity, runner, availableBalance, aiAvailable)
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"pacing":       pacing,
 		"settings":     settings,
@@ -119,7 +121,8 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 		"accountSites": accountATSList(),
 		// Whether AI can draft answers right now; without it runs use saved
 		// answers and templates and pause on the rest.
-		"aiAvailable": h.aiApplyAIClient(ctx, p) != nil,
+		"aiAvailable": aiAvailable,
+		"readiness":   readiness,
 	})
 }
 

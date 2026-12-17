@@ -152,6 +152,10 @@ describe('ExtensionPanel', () => {
     render(<ExtensionPanel />);
     expect(await screen.findByText('No browsers connected yet.')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Install for Chrome/i })).toBeNull();
+    expect(screen.getByText(/No install link is available for this browser/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'find jobs' }).getAttribute('href')).toBe(
+      '/jobs/search',
+    );
   });
 
   it('publishes the marketplace listings an operator set in Site Config → Jobs', async () => {
@@ -214,13 +218,35 @@ describe('ExtensionPanel', () => {
     await waitFor(() => expect(screen.queryByDisplayValue('ljx_once-only')).toBeNull());
   });
 
-  it('does not claim an empty list when loading connections fails', async () => {
-    mockList.mockRejectedValue(new Error('offline'));
+  it('gives one friendly retry when the device endpoint is unavailable', async () => {
+    mockList
+      .mockRejectedValueOnce(new Error('Request failed (404)'))
+      .mockResolvedValueOnce([device]);
     render(<ExtensionPanel />);
 
-    expect(await screen.findByText('Connected browsers could not be loaded.')).toBeTruthy();
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'We couldn’t load your connected browsers.',
+    );
+    expect(screen.queryByText(/Request failed|404/)).toBeNull();
     expect(screen.queryByText('No browsers connected yet.')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh connected browsers' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry loading connected browsers' }));
+    expect(await screen.findByText('Work Firefox')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(mockList).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps known browsers available when a refresh fails', async () => {
+    mockList.mockResolvedValueOnce([device]).mockRejectedValueOnce(new Error('offline'));
+    render(<ExtensionPanel />);
+    await screen.findByText('Work Firefox');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh connected browsers' }));
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Showing the last available list.',
+    );
+    expect(screen.getByText('Work Firefox')).toBeTruthy();
+    expect(screen.queryByText('offline')).toBeNull();
   });
 
   it('keeps copy feedback separate and clears it after a successful retry', async () => {

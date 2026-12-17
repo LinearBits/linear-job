@@ -644,6 +644,7 @@ describe('JobSearchPage', () => {
         },
         {
           ...job('j3', 'Frontend Engineer', 'Globex'),
+          firstSeenAt: new Date(Date.now() - 35 * 86_400_000).toISOString(),
           applicationEligibility: {
             category: 'evergreen',
             canApply: true,

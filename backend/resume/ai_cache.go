@@ -26,7 +26,7 @@ const (
 
 // resumeAICacheKeyVersion is folded into every key, so a change to the prompt
 // or the post-processing that makes old output wrong can retire it at once.
-const resumeAICacheKeyVersion = "v1"
+const resumeAICacheKeyVersion = "v2"
 
 // ResumeAICacheEntry is one cached provider response for a résumé.
 type ResumeAICacheEntry struct {

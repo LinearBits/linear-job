@@ -417,6 +417,9 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 	case errors.Is(err, errAIApplyApplicationChanged):
 		return skip("already applied")
 	}
+	if err == nil && created {
+		h.PublishApplicationChange(ctx, p.ID, appID, ApplicationChangeSourceAIApply)
+	}
 	return run, created, nil, err
 }
 

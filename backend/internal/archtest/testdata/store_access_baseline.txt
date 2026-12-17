@@ -41,8 +41,6 @@ jobs/fast_track.go	repository-downcast 1
 jobs/features_intel_ops.go	repository-downcast 1
 jobs/features_pipeline.go	pool-call 1
 jobs/features_pipeline_events.go	pool-call 1
-jobs/follow_up_actions.go	pool-call 3
-jobs/follow_up_actions.go	repository-downcast 6
 jobs/follow_up_cadences.go	pool-call 2
 jobs/ingest/application_discovery.go	pool-call 10
 jobs/ingest/company_dedupe.go	pool-call 4

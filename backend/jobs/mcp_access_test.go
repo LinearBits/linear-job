@@ -66,3 +66,51 @@ func TestMCPFeatureFlagsGateCallsAndDiscovery(t *testing.T) {
 		t.Fatal("flags did not reopen tools")
 	}
 }
+
+func TestMCPContributionNilProfileSafetyAndRichPromptsTemplates(t *testing.T) {
+	ctx := context.Background()
+	h := &Handler{}
+
+	// Nil-profile discovery must never panic if any tool or prompt completer is invoked.
+	contrib := h.MCPContribution(ctx, nil)
+	if len(contrib.Resources) == 0 || len(contrib.ResourceTemplates) == 0 || len(contrib.Prompts) < 3 {
+		t.Fatalf("expected resources, templates, and prompts in MCPContribution: %+v", contrib)
+	}
+	for _, tool := range contrib.Tools {
+		out, err := tool.Run(ctx, map[string]any{})
+		if out != nil || err == nil || !strings.Contains(err.Error(), "Sign in required") {
+			t.Fatalf("tool %s with nil profile = %v, %v; want Sign in required", tool.Name, out, err)
+		}
+	}
+
+	// Parameterized prompts and resource templates work through mcp.Server.
+	s := mcp.Server{
+		Scopes:            []string{scopeRead, scopeWrite},
+		Tools:             contrib.Tools,
+		Resources:         contrib.Resources,
+		ResourceTemplates: contrib.ResourceTemplates,
+		Prompts:           contrib.Prompts,
+	}
+	call := func(body string) string {
+		t.Helper()
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/mcp", strings.NewReader(body)))
+		return w.Body.String()
+	}
+	resList := call(`{"jsonrpc":"2.0","id":1,"method":"resources/list"}`)
+	if !strings.Contains(resList, "linearbits://jobs/pipeline") {
+		t.Fatalf("missing jobs pipeline resource: %s", resList)
+	}
+	tplList := call(`{"jsonrpc":"2.0","id":2,"method":"resources/templates/list"}`)
+	if !strings.Contains(tplList, "linearbits://jobs/application/{id}") {
+		t.Fatalf("missing job application template: %s", tplList)
+	}
+	promptOut := call(`{"jsonrpc":"2.0","id":3,"method":"prompts/get","params":{"name":"draft_follow_up","arguments":{"applicationId":"app-1","tone":"warm"}}}`)
+	if !strings.Contains(promptOut, "app-1") || !strings.Contains(promptOut, "warm") {
+		t.Fatalf("unexpected draft_follow_up output: %s", promptOut)
+	}
+	blankApp := call(`{"jsonrpc":"2.0","id":4,"method":"prompts/get","params":{"name":"draft_follow_up","arguments":{"applicationId":"   "}}}`)
+	if !strings.Contains(blankApp, "-32602") {
+		t.Fatalf("expected missing required argument error, got %s", blankApp)
+	}
+}

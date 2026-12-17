@@ -9,8 +9,29 @@ import { BrowserExtensionPrivacyPage } from './BrowserExtensionPrivacyPage';
 describe('BrowserExtensionPrivacyPage', () => {
   afterEach(() => {
     cleanup();
+    vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });
+
+  it('shows the published Firefox listing with its own name and URL', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 Firefox/133.0');
+    const firefox = 'https://addons.mozilla.org/firefox/addon/linear-job-companion/';
+    vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
+    vi.stubEnv('VITE_JOB_EXTENSION_FIREFOX_URL', firefox);
+    render(<BrowserExtensionPrivacyPage />);
+    expect(screen.getByRole('link', { name: 'Firefox Add-ons' }).getAttribute('href')).toBe(
+      firefox,
+    );
+  });
+
+  it('does not direct Safari users to a Chrome-only listing', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Version/17.5 Safari/605.1.15');
+    vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
+    render(<BrowserExtensionPrivacyPage />);
+    expect(screen.queryByRole('link', { name: 'Chrome Web Store' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Manage browser connections' })).toBeTruthy();
+  });
+
   it('publishes the extension data, security, and control disclosures', () => {
     vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
     // Rendered with no router: the public page lives outside the Jobs app.

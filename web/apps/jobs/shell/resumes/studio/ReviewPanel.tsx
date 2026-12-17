@@ -1,9 +1,24 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowRight, CalendarCheck, Check, Copy, Gauge, Info, Layers, Rocket } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarCheck,
+  Check,
+  Copy,
+  Gauge,
+  Info,
+  Layers,
+  Rocket,
+} from 'lucide-react';
 import type { ResumeMapping } from '../data/resumesApi';
 import { CoachScores, ResumeCoachPanel } from '../coach/ResumeCoachPanel';
 import { ResumeStrengthCard } from '../ResumeStrength';
 import type { CoachFinding } from '../coach/resumeCoach';
+import {
+  auditResumeWithEncyclopedia,
+  canonicalizeSkillsWithEncyclopedia,
+} from '../encyclopedia/encyclopediaEngine';
+import { useEncyclopediaCatalog } from '../encyclopedia/encyclopediaLoader';
 import { StudioCard } from '../workspace/ResumeStudioPanels';
 import {
   dateReport,
@@ -48,6 +63,7 @@ export function ReviewPanel({
   ai,
   pages,
   pageTarget,
+  onOpenEncyclopedia,
 }: {
   mapping: ResumeMapping;
   readOnly: boolean;
@@ -61,8 +77,14 @@ export function ReviewPanel({
   /** The live page's measured length and the page target, for the Length score. */
   pages?: number | undefined;
   pageTarget?: number | undefined;
+  onOpenEncyclopedia?: (() => void) | undefined;
 }) {
   const deferred = useDeferredValue(mapping);
+  const { catalog: encCatalog } = useEncyclopediaCatalog(true);
+  const encAudit = useMemo(
+    () => auditResumeWithEncyclopedia(deferred, encCatalog),
+    [deferred, encCatalog],
+  );
   const dates = useMemo(() => dateReport(deferred), [deferred]);
   const duplicates = useMemo(() => findDuplicateBullets(deferred), [deferred]);
   const openings = useMemo(() => weakOpenings(deferred), [deferred]);
@@ -103,7 +125,10 @@ export function ReviewPanel({
     (dates.mixed ? 1 : 0) +
     (ungrouped >= 6 ? 1 : 0) +
     (duplicates.length > 0 ? 1 : 0) +
-    (openings.length > 0 ? 1 : 0);
+    (openings.length > 0 ? 1 : 0) +
+    (encAudit.aliasNormalizations.length > 0 ? 1 : 0) +
+    (encAudit.implicitSkills.length > 0 ? 1 : 0) +
+    (encAudit.unbackedSkills.length > 0 ? 1 : 0);
 
   return (
     <div className="resume-studio-panel">
@@ -137,6 +162,71 @@ export function ReviewPanel({
             <p className="resume-panel__hint">
               Dates agree, skills are grouped, no repeats, every bullet opens strong.
             </p>
+          ) : null}
+
+          {encAudit.aliasNormalizations.length > 0 ||
+          encAudit.implicitSkills.length > 0 ||
+          encAudit.unbackedSkills.length > 0 ? (
+            <div className="rstudio-fix">
+              <BookOpen className="h-4 w-4" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <strong>
+                  Encyclopedia skill check · {encAudit.bulletProofPercent}% backed
+                </strong>
+                <span>
+                  {encAudit.unbackedSkills.length > 0
+                    ? `${encAudit.unbackedSkills.length} listed skill(s) have no bullet proof.`
+                    : 'Every listed tech skill is backed in bullets.'}{' '}
+                  {encAudit.implicitSkills.length > 0
+                    ? `${encAudit.implicitSkills.length} skill(s) found in bullets aren’t in Skills yet.`
+                    : ''}
+                </span>
+                <div className="rstudio-fix__row">
+                  {encAudit.aliasNormalizations.length > 0 ? (
+                    <button
+                      type="button"
+                      className="resume-focus-chip"
+                      onClick={() => {
+                        const { mapping: next, changedCount } = canonicalizeSkillsWithEncyclopedia(
+                          mapping,
+                          encCatalog,
+                        );
+                        if (changedCount > 0) {
+                          setMapping(next);
+                          onToast(`Standardized ${changedCount} skills via Tech Encyclopedia.`);
+                        }
+                      }}
+                    >
+                      Canonicalize {encAudit.aliasNormalizations.length} skills
+                    </button>
+                  ) : null}
+                  {encAudit.implicitSkills.length > 0 && onAddSkills ? (
+                    <button
+                      type="button"
+                      className="resume-focus-chip"
+                      onClick={() =>
+                        onAddSkills(
+                          encAudit.implicitSkills
+                            .slice(0, 6)
+                            .map((i) => i.entry.lexiconName ?? i.entry.name),
+                        )
+                      }
+                    >
+                      Add {Math.min(6, encAudit.implicitSkills.length)} bullet skills
+                    </button>
+                  ) : null}
+                  {onOpenEncyclopedia ? (
+                    <button
+                      type="button"
+                      className="rstudio-link"
+                      onClick={onOpenEncyclopedia}
+                    >
+                      Open Encyclopedia
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            </div>
           ) : null}
 
           {dates.mixed ? (

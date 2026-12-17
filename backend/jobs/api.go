@@ -4,12 +4,9 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"time"
 
 	"github.com/LinearBits/linear-job/access"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
@@ -195,6 +192,7 @@ type Handler struct {
 	connectorAudience    func(context.Context, *jobcontract.Profile) bool
 	mcpFlags             jobcontract.FeatureGate
 	mcpProvider          jobcontract.MCPProvider
+	hostManagedMCP       bool
 	skillPrep            SkillPrepLookup
 	priorityAlertSources []string
 	files                jobcontract.FileStore
@@ -206,6 +204,8 @@ type Handler struct {
 func (h *Handler) SetMCPFlags(flags jobcontract.FeatureGate) { h.mcpFlags = flags }
 
 func (h *Handler) SetMCPProvider(provider jobcontract.MCPProvider) { h.mcpProvider = provider }
+
+func (h *Handler) SetHostManagedMCP(managed bool) { h.hostManagedMCP = managed }
 
 func (h *Handler) mcpEnabled(ctx context.Context, key jobcontract.FeatureFlagKey) bool {
 	return jobcontract.FlagEnabled(ctx, h.mcpFlags, key)
@@ -399,17 +399,20 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/kits", h.handleListKits)
 	mux.HandleFunc("GET /api/jobs/mail/export", h.handleExportMail)
 	// Connected apps: the MCP server and its OAuth 2.1 authorization server.
-	mux.HandleFunc(routeProtectedResource, h.handleProtectedResourceMetadata)
-	mux.HandleFunc(routeProtectedResourceMCP, h.handleProtectedResourceMetadata)
-	mux.HandleFunc(routeAuthorizationServer, h.handleAuthorizationServerMetadata)
-	mux.HandleFunc(routeOAuthRegister, h.handleOAuthRegister)
-	mux.HandleFunc(routeOAuthToken, h.handleOAuthToken)
-	mux.HandleFunc(routeOAuthRevoke, h.handleOAuthRevoke)
-	mux.HandleFunc("GET /api/jobs/oauth/clients/{id}", h.handleOAuthClientInfo)
-	mux.HandleFunc("POST /api/jobs/oauth/authorize", h.handleOAuthAuthorize)
-	mux.HandleFunc(routeMCP, h.handleMCP)
-	mux.HandleFunc("GET /api/jobs/connected-apps", h.handleListConnectedApps)
-	mux.HandleFunc("DELETE /api/jobs/connected-apps/{id}", h.handleRevokeConnectedApp)
+	// When embedded in LinearBits host with HostManagedMCP, the host owns these routes.
+	if !h.hostManagedMCP {
+		mux.HandleFunc(routeProtectedResource, h.handleProtectedResourceMetadata)
+		mux.HandleFunc(routeProtectedResourceMCP, h.handleProtectedResourceMetadata)
+		mux.HandleFunc(routeAuthorizationServer, h.handleAuthorizationServerMetadata)
+		mux.HandleFunc(routeOAuthRegister, h.handleOAuthRegister)
+		mux.HandleFunc(routeOAuthToken, h.handleOAuthToken)
+		mux.HandleFunc(routeOAuthRevoke, h.handleOAuthRevoke)
+		mux.HandleFunc("GET /api/jobs/oauth/clients/{id}", h.handleOAuthClientInfo)
+		mux.HandleFunc("POST /api/jobs/oauth/authorize", h.handleOAuthAuthorize)
+		mux.HandleFunc(routeMCP, h.handleMCP)
+		mux.HandleFunc("GET /api/jobs/connected-apps", h.handleListConnectedApps)
+		mux.HandleFunc("DELETE /api/jobs/connected-apps/{id}", h.handleRevokeConnectedApp)
+	}
 	mux.HandleFunc("GET /api/jobs/setup-status", h.handleSetupStatus)
 	mux.HandleFunc("GET /api/jobs/telegram", h.handleGetTelegram)
 	mux.HandleFunc("POST /api/jobs/telegram/link-code", h.handleTelegramLinkCode)
@@ -526,72 +529,4 @@ func (h *Handler) Register(mux access.Router) {
 	h.registerDeviceNoteRoutes(mux)
 	h.registerAIApplyControlRoutes(mux)
 	h.registerCredibilityRoutes(mux)
-}
-
-// requireSession allows any authenticated profile (including anonymous guests).
-func (h *Handler) requireSession(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, bool) {
-	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
-	if code != 0 {
-		httputil.WriteErr(w, code, msg)
-		return nil, false
-	}
-	return p, true
-}
-
-// requireSignedIn rejects missing sessions and anonymous guest profiles.
-func (h *Handler) requireSignedIn(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, bool) {
-	p, ok := h.requireSession(w, r)
-	if !ok {
-		return nil, false
-	}
-	if p == nil || p.IsAnonymous {
-		httputil.WriteErr(w, http.StatusUnauthorized, "sign in required")
-		return nil, false
-	}
-	return p, true
-}
-
-func (h *Handler) requireAdmin(w http.ResponseWriter, r *http.Request) (*jobcontract.Profile, bool) {
-	p, ok := h.requireSignedIn(w, r)
-	if !ok {
-		return nil, false
-	}
-	if !p.CanManageJobSources() {
-		httputil.WriteErr(w, http.StatusForbidden, "admin required")
-		return nil, false
-	}
-	return p, true
-}
-
-// requireOwnedResume gates every résumé-scoped read. A match score is derived
-// from résumé text, so it must never be readable by a caller who does not own
-// the résumé — the browse endpoint is otherwise unauthenticated.
-func (h *Handler) requireOwnedResume(w http.ResponseWriter, r *http.Request, resumeID string) bool {
-	_, _, ok := h.ownedResume(w, r, resumeID)
-	return ok
-}
-
-func (h *Handler) ownedResume(w http.ResponseWriter, r *http.Request, resumeID string) (*jobcontract.Profile, json.RawMessage, bool) {
-	p, ok := h.requireSignedIn(w, r)
-	if !ok {
-		return nil, nil, false
-	}
-	if _, err := database.ParseUUID(resumeID); err != nil {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid resumeId")
-		return nil, nil, false
-	}
-	if h.resumes == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
-		return nil, nil, false
-	}
-	mapping, found, err := h.resumes.ResumeMappingForOwner(r.Context(), resumeID, p.ID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return nil, nil, false
-	}
-	if !found {
-		httputil.WriteErr(w, http.StatusNotFound, "resume not found")
-		return nil, nil, false
-	}
-	return p, mapping, true
 }

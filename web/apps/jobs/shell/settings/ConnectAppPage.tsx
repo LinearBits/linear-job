@@ -185,8 +185,12 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const submitting = useRef(false);
   const [selected, setSelected] = useState(() => {
-    const scopes = new Set((request.scope.trim() || 'jobs:read').split(/\s+/));
-    if (scopes.delete('jobs:write')) scopes.add('jobs:read');
+    const scopes = new Set((request.scope.trim() || 'jobs:read').split(/\s+/).filter(Boolean));
+    for (const writeScope of ['jobs:write', 'learn:write', 'workspace:write'] as const) {
+      if (scopes.delete(writeScope)) {
+        scopes.add(writeScope.replace(/:write$/, ':read'));
+      }
+    }
     return scopes;
   });
 
@@ -246,10 +250,14 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
     const next = new Set(selected);
     if (checked) {
       next.add(scope);
-      if (scope === 'jobs:write') next.add('jobs:read');
+      if (scope.endsWith(':write')) {
+        next.add(scope.replace(/:write$/, ':read'));
+      }
     } else {
       next.delete(scope);
-      if (scope === 'jobs:read') next.delete('jobs:write');
+      if (scope.endsWith(':read')) {
+        next.delete(scope.replace(/:read$/, ':write'));
+      }
     }
     setSelected(next);
   };
@@ -283,7 +291,15 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
           <Bot className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
+            {client.client_kind === 'cimd' ? (
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="size-3" aria-hidden />
+                Verified metadata
+              </span>
+            ) : null}
+          </div>
           <h1
             id="connect-title"
             className="text-xl font-semibold tracking-tight text-ink [overflow-wrap:anywhere]"

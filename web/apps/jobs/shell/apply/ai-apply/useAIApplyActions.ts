@@ -14,6 +14,7 @@ import {
   type AIApplySettingsPatch,
   type AIApplySkip,
 } from './aiApplyApi';
+import { batchAIApplyRuns, type AIApplyBatchAction } from './aiApplyCockpitApi';
 import { canRetryRun, errorText, needsReviewBeforeRetry } from './aiApplyHelpers';
 import { queueSkipReason, SKIP_POSSIBLE_PREVIOUS_SUBMIT } from './aiApplyReasonCopy';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
@@ -300,6 +301,42 @@ export function useAIApplyActions({
     [act, wakeExtensionRunner],
   );
 
+  /** Bulk cancel, retry, or prioritize runs with partial-success reporting. */
+  const handleBatchAction = useCallback(
+    async (action: AIApplyBatchAction, runIds: string[]) => {
+      if (runIds.length === 0) return false;
+      const verb =
+        action === 'cancel' ? 'Canceled' : action === 'retry' ? 'Re-queued' : 'Prioritized';
+      const success = await act(`batch:${action}`, async () => {
+        const res = await batchAIApplyRuns(action, runIds);
+        if (action !== 'cancel' && res.succeeded.length > 0) void wakeExtensionRunner();
+        if (action === 'cancel' && res.succeeded.length > 0) notifyCreditsChanged();
+        const okCount = res.succeeded.length;
+        const failCount = res.failed.length;
+        if (okCount === 0 && failCount > 0) {
+          return {
+            kind: 'warn' as const,
+            text: res.failed[0]?.error || 'No selected runs could be updated.',
+          };
+        }
+        return {
+          kind: failCount > 0 ? ('warn' as const) : ('ok' as const),
+          text: `${verb} ${okCount} application${okCount === 1 ? '' : 's'}${failCount > 0 ? ` · ${failCount} skipped (${res.failed[0]?.error ?? 'check individually'})` : ''}.`,
+        };
+      });
+      if (success && activeLimit > 100) void refreshExpandedActive(activeLimit, true);
+      return success;
+    },
+    [act, activeLimit, refreshExpandedActive, wakeExtensionRunner],
+  );
+
+  const handlePrioritizeRun = useCallback(
+    (run: AIApplyRun) => {
+      void handleBatchAction('prioritize', [run.id]);
+    },
+    [handleBatchAction],
+  );
+
   return {
     busy,
     flash,
@@ -308,6 +345,8 @@ export function useAIApplyActions({
     updateSettings,
     wakeExtensionRunner,
     handleRunAction,
+    handleBatchAction,
+    handlePrioritizeRun,
     handleEmailReview,
     handleAutopick,
     handleFocusRunTab,

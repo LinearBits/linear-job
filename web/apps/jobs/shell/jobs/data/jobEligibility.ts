@@ -22,12 +22,6 @@ export function jobEligibility(
       reason: 'This posting has closed.',
     };
   }
-  if (job.applicationEligibility?.category === 'evergreen' && job.applicationEligibility.canApply) {
-    return {
-      ...job.applicationEligibility,
-      label: 'Evergreen · confirmed active',
-    };
-  }
   if (job.applicationEligibility?.canApply === false) {
     const labels = {
       current: 'Unavailable',
@@ -60,7 +54,9 @@ export function jobEligibility(
       canApply: true,
       label: 'Evergreen · confirmed active',
       reason:
-        'Posting is 30+ days old, but was confirmed active on the employer board within the last 48 hours.',
+        job.applicationEligibility?.category === 'evergreen'
+          ? job.applicationEligibility.reason
+          : 'Posting is 30+ days old, but was confirmed active on the employer board within the last 48 hours.',
     };
   }
   if (age >= 60) {

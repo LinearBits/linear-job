@@ -422,14 +422,13 @@ export async function customizeResume(
     focus: string;
     targetRole?: string;
     mode?: 'rules' | 'ai';
+    depth?: 'lean' | 'full';
     save?: boolean;
     label?: string;
     jobId?: string;
     jobTitle?: string;
     jobCompany?: string;
-    /** The posting to tailor toward (AI mode retrieves chunks against it). */
     jobDescription?: string;
-    /** Exact edited draft to persist when saving a variant. */
     mapping?: ResumeMapping;
     fresh?: boolean;
     hosted?: boolean;
@@ -955,9 +954,7 @@ export interface ResumeDiffChange {
 }
 
 export interface TokenSavingsStats {
-  /** Tokens a full-context call would spend (send + echo the whole mapping). */
   totalResumeTokens?: number | undefined;
-  /** Tokens this call actually sent from the vector store. */
   sentChunkTokens?: number | undefined;
   savedTokens: number;
   savedPercent: number;
@@ -965,10 +962,17 @@ export interface TokenSavingsStats {
   selectedChunks: number;
   embeddedChunks?: number | undefined;
   embeddingModel?: string | undefined;
-  /** `vector_rag` | `section_rag` | `full_context`. */
   vectorMode?: string | undefined;
   scope?: string | undefined;
   matchedPaths?: string[] | undefined;
+  jdOriginalTokens?: number | undefined;
+  jdDistilledTokens?: number | undefined;
+  jdSavedTokens?: number | undefined;
+  promptCachedTokens?: number | undefined;
+  cacheHitKind?: 'exact' | 'similar' | '' | undefined;
+  similarityPercent?: number | undefined;
+  matchedFromLabel?: string | undefined;
+  tailorDepth?: 'lean' | 'full' | undefined;
 }
 
 export interface ResumeDesignRecommendation {

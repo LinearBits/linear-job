@@ -5,6 +5,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Application, JobSummary } from '@jobs/lib/types/jobTypes';
+import { SiteConfigContext, useSiteConfig } from '@/platform/config/siteConfigContext';
+
+vi.mock('@jobs/shell/pipeline/useSchedulingAvailable', () => ({
+  useSchedulingAvailable: () => true,
+}));
 
 const toastPush = vi.hoisted(() => vi.fn());
 vi.mock('@linearbits/shared/ui/toast', async (importOriginal) => ({
@@ -127,6 +132,17 @@ function homeTree() {
 
 function renderHome() {
   return render(homeTree());
+}
+
+function HomeWithFlags({ flags }: { flags: Record<string, boolean> }) {
+  const context = useSiteConfig();
+  return (
+    <SiteConfigContext.Provider
+      value={{ ...context, config: { ...context.config, featureFlags: flags } }}
+    >
+      {homeTree()}
+    </SiteConfigContext.Provider>
+  );
 }
 
 /** Opens the "Needs attention" pill and returns its popover. */
@@ -291,6 +307,40 @@ describe('JobsHome', () => {
       });
     });
     expect(activeLabel.previousElementSibling?.textContent).toBe('0');
+  });
+
+  it('hides unavailable destinations and skips disabled workspace requests', async () => {
+    render(
+      <HomeWithFlags
+        flags={{
+          learn: false,
+          interview: false,
+          jobs_resumes: false,
+          jobs_inbox: false,
+          jobs_interviews: false,
+        }}
+      />,
+    );
+    expect(await screen.findByText('Remote Go')).toBeTruthy();
+    expect(listResumesResult).not.toHaveBeenCalled();
+    expect(listInterviewEvents).not.toHaveBeenCalled();
+    expect(getMailCounts).not.toHaveBeenCalled();
+    expect(screen.queryByText('Get interview-ready')).toBeNull();
+    const menu = openCustomize();
+    expect(within(menu).queryByText('Upcoming interviews')).toBeNull();
+    expect(within(menu).queryByText('Résumé & top matches')).toBeNull();
+    expect(within(menu).queryByText('Get interview-ready')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse quick searches and roles' }));
+    expect(screen.queryByText('Top matches')).toBeNull();
+  });
+
+  it('keeps interviews accessible in Jobs when only interview rooms are available for prep', async () => {
+    render(<HomeWithFlags flags={{ learn: false, interview: true, jobs_interviews: true }} />);
+    const view = await screen.findByRole('link', { name: 'View Platform onsite' });
+    expect(view.getAttribute('href')).toBe('/jobs/pipeline/interviews');
+    expect(screen.queryByText('Practice problems')).toBeNull();
+    expect(screen.queryByText('Certifications')).toBeNull();
+    expect(screen.getByRole('link', { name: /Interview rooms/ })).toBeTruthy();
   });
 
   it('shows the next steps, pipeline, alerts, interviews, and résumé fit', async () => {
@@ -602,6 +652,17 @@ describe('JobsHome', () => {
     expect(await within(resume).findByText('Matches did not load')).toBeTruthy();
     expect(within(resume).queryByText('Scoring roles')).toBeNull();
     expect(within(resume).getByRole('button', { name: 'Try again' })).toBeTruthy();
+  });
+
+  it('preserves the current search when narrowing to the last day', () => {
+    renderHome();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Role, stack, or company' }), {
+      target: { value: 'Data engineer' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Remote' }));
+    expect(screen.getByRole('link', { name: 'Last 24 hours' }).getAttribute('href')).toBe(
+      '/jobs/search?q=Data+engineer&remote=true&postedWithinDays=1',
+    );
   });
 
   it('searches with the typed role, remote, and goes straight to a picked company', async () => {

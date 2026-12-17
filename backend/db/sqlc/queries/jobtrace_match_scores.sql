@@ -156,7 +156,10 @@ where s.resume_id = $1::uuid
     select r.owner_profile_id from linear_job.resumes r where r.id = s.resume_id))
   and j.status = 'active'
 order by
-  case when least(j.posted_at, j.first_seen_at) <= now() - interval '720 hours' then 1 else 0 end asc,
+  case when not (least(j.posted_at, j.first_seen_at) > now() - interval '720 hours'
+    or (least(j.posted_at, j.first_seen_at) > now() - interval '2160 hours'
+      and j.last_seen_at between now() - interval '48 hours' and now()
+      and j.last_seen_at >= j.first_seen_at + interval '168 hours')) then 1 else 0 end asc,
   s.score desc, j.last_seen_at desc
 limit $3::int;
 

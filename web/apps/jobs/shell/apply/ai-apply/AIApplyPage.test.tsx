@@ -65,6 +65,28 @@ vi.mock('./aiApplyApi', async (importOriginal) => ({
   getAIApplyRunAnswers: vi.fn().mockResolvedValue({ answers: [] }),
   ...api,
 }));
+vi.mock('./aiApplyCockpitApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./aiApplyCockpitApi')>()),
+  getAIApplyAnalytics: vi.fn().mockResolvedValue({
+    window: '30d',
+    funnel: {
+      totalRuns: 0, queued: 0, running: 0, needsUser: 0,
+      submitted: 0, failed: 0, canceled: 0, replies: 0, interviews: 0, offers: 0,
+    },
+    rates: { submitRate: 0, replyRate: 0, interviewRate: 0, offerRate: 0 },
+    estimatedMinutesSaved: 0,
+    dailyVelocity: [],
+    byAts: [],
+    topBlockers: [],
+  }),
+  getAIApplyReadiness: vi.fn().mockResolvedValue({
+    ready: true, score: 100, blockersCount: 0, warningsCount: 0,
+    answerCount: 5, unansweredCount: 0, items: [],
+  }),
+  batchAIApplyRuns: vi.fn().mockResolvedValue({
+    action: 'cancel', succeeded: [], failed: [], runs: [],
+  }),
+}));
 vi.mock('./learningApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./learningApi')>()),
   listRejectionPatterns: vi.fn().mockResolvedValue([]),
@@ -273,6 +295,11 @@ function renderPage(entry = '/jobs/apply/ai?view=apply') {
   );
 }
 
+/** Switches the Apply center stage to the Saved jobs builder. */
+async function openSavedStage() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved jobs' }));
+}
+
 beforeEach(() => {
   can.mockReturnValue(true);
   virtualWindow.start = 0;
@@ -426,9 +453,11 @@ describe('AIApplyPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Current applications' })).toBeTruthy();
     expect(selected(/Apply/)).toBe(true);
-    // Quick review leads Apply; without a résumé its deck asks for one first.
+    // Switching the center stage reveals Quick review and Add from saved jobs on demand.
+    fireEvent.click(screen.getByRole('button', { name: 'Match deck' }));
     expect(screen.getByRole('heading', { name: 'Quick review' })).toBeTruthy();
     expect(await screen.findByText('Add a résumé first')).toBeTruthy();
+    await openSavedStage();
     expect(screen.getByRole('heading', { name: 'Add from saved jobs' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('tab', { name: /Setup/ }));
@@ -921,6 +950,7 @@ describe('AIApplyPage', () => {
         }),
     );
     renderPage();
+    await openSavedStage();
     expect(
       await screen.findByText('Checking queued jobs before showing saved roles…'),
     ).toBeTruthy();
@@ -940,6 +970,7 @@ describe('AIApplyPage', () => {
         overview({ runs: [run({ id: 'visible-run' })], counts: { queued: 101 } }),
       );
       renderPage();
+      await openSavedStage();
       expect(
         await screen.findByText('Checking queued jobs before showing saved roles…'),
       ).toBeTruthy();
@@ -964,6 +995,7 @@ describe('AIApplyPage', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce([]);
     renderPage();
+    await openSavedStage();
     expect(
       await screen.findByText(
         'Could not check older active applications. Retry before sending saved jobs.',
@@ -993,6 +1025,7 @@ describe('AIApplyPage', () => {
       offset: 0,
     });
     renderPage();
+    await openSavedStage();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role 0 at Globex' }));
     const send = screen.getByRole('button', { name: 'AI Apply (1)' }) as HTMLButtonElement;
     expect(send.disabled).toBe(false);
@@ -1014,6 +1047,7 @@ describe('AIApplyPage', () => {
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     try {
       renderPage();
+      await openSavedStage();
       fireEvent.click(
         await screen.findByRole('checkbox', { name: 'Select Backend Engineer at Globex' }),
       );
@@ -1059,6 +1093,7 @@ describe('AIApplyPage', () => {
       }),
     );
     const view = renderPage();
+    await openSavedStage();
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role 0 at Globex' }));
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     const saved = screen.getByRole('region', { name: 'Saved jobs' });
@@ -1429,6 +1464,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     await within(ready).findByText('Backend Engineer');
     // app-1 already has a queued run; applied jobs are not offered.
@@ -1469,6 +1505,7 @@ describe('AIApplyPage', () => {
       })),
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     await within(ready).findByText('Platform Engineer 24');
     fireEvent.click(within(ready).getByRole('checkbox', { name: 'Select visible' }));
@@ -1489,6 +1526,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1505,6 +1543,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1525,6 +1564,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1544,6 +1584,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1567,6 +1608,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1590,6 +1632,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1616,6 +1659,7 @@ describe('AIApplyPage', () => {
       skipped: [{ id: 'app-saved', reason: 'already applied' }],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.click(within(ready).getByRole('button', { name: 'AI Apply (1)' }));
@@ -1659,6 +1703,7 @@ describe('AIApplyPage', () => {
       })
       .mockResolvedValueOnce({ applications: [], total: 0, limit: 100, offset: 0 });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     expect(await within(ready).findByText('Backend Engineer')).toBeTruthy();
     fireEvent.click(within(ready).getByRole('checkbox', { name: /Backend Engineer/ }));
@@ -1706,6 +1751,7 @@ describe('AIApplyPage', () => {
       skipped: [],
     });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     expect(
@@ -1738,6 +1784,7 @@ describe('AIApplyPage', () => {
 
   it('shows hidden selections and lets the candidate clear them before queuing', async () => {
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.change(within(ready).getByRole('searchbox', { name: 'Search saved jobs' }), {
@@ -1781,6 +1828,7 @@ describe('AIApplyPage', () => {
           },
     );
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('checkbox', { name: /Backend Engineer/ }));
     fireEvent.change(within(ready).getByRole('searchbox', { name: 'Search saved jobs' }), {
@@ -1836,6 +1884,7 @@ describe('AIApplyPage', () => {
         offset: 100,
       });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('button', { name: 'Load more' }));
     expect(await within(ready).findByText('Research Engineer')).toBeTruthy();
@@ -1870,6 +1919,7 @@ describe('AIApplyPage', () => {
         offset: 0,
       });
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     fireEvent.click(await within(ready).findByRole('button', { name: 'Load more' }));
     expect(await within(ready).findByRole('button', { name: 'Refresh list' })).toBeTruthy();
@@ -1892,6 +1942,7 @@ describe('AIApplyPage', () => {
   it('shows a retry instead of an empty queue when the saved-job read fails', async () => {
     listApplicationsStrict.mockRejectedValueOnce(new Error('Unavailable'));
     renderPage();
+    await openSavedStage();
     const ready = await screen.findByRole('region', { name: 'Saved jobs ready to send' });
     expect(
       await within(ready).findByText('Saved jobs could not be loaded. Try again.'),
@@ -2195,6 +2246,7 @@ describe('AIApplyPage', () => {
       offset: 0,
     });
     renderPage();
+    await openSavedStage();
 
     const ready = await screen.findByRole('region', { name: 'Saved jobs' });
     expect(within(ready).getByText('Staff Engineer')).toBeTruthy();

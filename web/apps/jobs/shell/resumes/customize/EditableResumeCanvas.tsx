@@ -78,6 +78,7 @@ import {
   type ResumeReviewSummary,
 } from './ResumeCanvasInspector';
 import { analyzeResume, findResumeMatches } from './resumeEditorInsights';
+import { BulletBoosterStrip, type SelectedBulletRewriteRequest } from './BulletBoosterStrip';
 
 type ResumeCanvasSaveState = 'clean' | 'dirty' | 'saving' | 'saved' | 'error';
 
@@ -93,26 +94,16 @@ interface EditableResumeCanvasProps {
   onAddSkill?: ((skillName: string) => void) | undefined;
   onChange: (mapping: ResumeMapping) => void;
   onSave?: (() => void) | undefined;
-  /**
-   * `studio`: the page sits in the Résumé Studio, which owns the panels,
-   * palette, find, view lenses and save status — the canvas keeps only its
-   * selection tools and zoom, and fits the page to the column.
-   */
   variant?: 'standalone' | 'studio' | undefined;
-  /** Studio: the X-Ray lens, driven by the studio's lens bar. */
   xray?: boolean | undefined;
-  /** Studio: a panel the canvas would have opened in its own inspector. */
   onOpenPanel?: ((panel: ResumeInspectorTab) => void) | undefined;
-  /** Studio: ⌘F opens the studio's find bar. */
   onOpenFind?: (() => void) | undefined;
-  /** Studio: the section of the block just selected (`header` for the name block). */
   onSelectSection?: ((section: ResumeSectionId | 'header' | null) => void) | undefined;
-  /** Studio: the zoom the studio asks for (its status bar owns the controls). */
   zoomPref?: number | 'fit' | undefined;
-  /** Studio: a zoom asked for on the page itself (⌘= / ⌘- / ⌘0 / F). */
   onZoomPrefChange?: ((zoom: number | 'fit') => void) | undefined;
-  /** Studio: the scale the page is drawn at. */
   onZoomChange?: ((scale: number) => void) | undefined;
+  onOpenEncyclopediaSkill?: ((skillId: string) => void) | undefined;
+  onAiRewriteBullet?: ((req: SelectedBulletRewriteRequest) => void) | undefined;
 }
 
 const HISTORY_LIMIT = 40;
@@ -179,6 +170,8 @@ export function EditableResumeCanvas({
   zoomPref,
   onZoomPrefChange,
   onZoomChange,
+  onOpenEncyclopediaSkill,
+  onAiRewriteBullet,
 }: EditableResumeCanvasProps) {
   const studio = variant === 'studio';
   const [selection, setSelection] = useState<ResumeEditSelection | null>(null);
@@ -1027,18 +1020,11 @@ export function EditableResumeCanvas({
         !readOnly && selection ? (
           <div className="resume-canvas-selbar" role="toolbar" aria-label="Selected block tools">
             <span className="resume-canvas-selbar__label" title={selection.label}>
-              {selection.label}
+              {selection.label.replace(/\b\w/g, (c) => c.toUpperCase())}
             </span>
             {selectionTools}
-            <button
-              type="button"
-              className="resume-canvas-selbar__close"
-              onClick={() => setSelection(null)}
-              aria-label="Deselect block"
-              title="Deselect (Esc)"
-            >
-              <X />
-            </button>
+            <button type="button" className="resume-canvas-selbar__close" onClick={() => setSelection(null)} aria-label="Deselect block" title="Deselect (Esc)"><X /></button>
+            <BulletBoosterStrip mapping={mapping} target={selection.target} onApply={apply} onOpenEncyclopediaSkill={onOpenEncyclopediaSkill} onAiRewriteBullet={onAiRewriteBullet} />
           </div>
         ) : null
       ) : (

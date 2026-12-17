@@ -1,4 +1,5 @@
-import { Loader2, ShieldOff, Trash2 } from 'lucide-react';
+import { Loader2, RefreshCw, ShieldOff, Trash2 } from 'lucide-react';
+import { Button } from '@linearbits/shared/ui/formControls';
 import { formatShortDate } from '@jobs/lib/format';
 import type { ExtensionClientBuild, ExtensionDevice } from './extensionApi';
 
@@ -28,6 +29,7 @@ interface ExtensionDeviceListProps {
   /** An impersonating admin may look but not revoke others. */
   impersonating: boolean;
   revokingOthers: boolean;
+  onRefresh: () => void;
   onRevoke: (device: ExtensionDevice) => void;
   onRevokeOthers: () => void;
 }
@@ -42,6 +44,7 @@ export function ExtensionDeviceList({
   thisBrowserId,
   impersonating,
   revokingOthers,
+  onRefresh,
   onRevoke,
   onRevokeOthers,
 }: ExtensionDeviceListProps) {
@@ -49,9 +52,14 @@ export function ExtensionDeviceList({
   const canRevokeOthers = thisListed && devices.length > 1 && !impersonating;
   return (
     <div className="mt-3 border-t border-edge/70 pt-3">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[length:var(--fs-xs)] font-semibold text-ink">Connected browsers</h3>
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[length:var(--fs-xs)] font-semibold text-ink">
+          Connected browsers
+          {!loading && !loadFailed && (
+            <span className="ml-2 font-normal tabular-nums text-ink3">{devices.length}</span>
+          )}
+        </h3>
+        <div className="flex flex-wrap items-center gap-2">
           {canRevokeOthers && (
             <button
               type="button"
@@ -67,27 +75,33 @@ export function ExtensionDeviceList({
               Revoke other browsers
             </button>
           )}
-          {!loading && !loadFailed && (
-            <span className="text-[length:var(--fs-2xs)] tabular-nums text-ink3">
-              {devices.length}
-            </span>
-          )}
+          <Button
+            size="xs"
+            variant={loadFailed ? 'ghost' : 'quiet'}
+            onClick={onRefresh}
+            loading={loading}
+            disabled={(busy && !loading) || revokingOthers}
+            aria-label={
+              loadFailed ? 'Retry loading connected browsers' : 'Refresh connected browsers'
+            }
+          >
+            {!loading && <RefreshCw className="size-3.5" aria-hidden />}
+            {loadFailed ? 'Retry' : 'Refresh'}
+          </Button>
         </div>
       </div>
-      {loading ? (
-        <div
-          className="grid min-h-10 place-items-center"
-          role="status"
-          aria-label="Loading connected browsers"
-        >
-          <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
-        </div>
-      ) : loadFailed && devices.length === 0 ? (
-        <p className="mt-1.5 text-[length:var(--fs-2xs)] text-ink3">
-          Connected browsers could not be loaded.
+      {loadFailed && (
+        <p role="alert" className="mt-1.5 text-xs text-ink2">
+          {devices.length
+            ? 'We couldn’t refresh your connected browsers. Showing the last available list.'
+            : 'We couldn’t load your connected browsers.'}
         </p>
-      ) : devices.length === 0 ? (
-        <p className="mt-1.5 text-[length:var(--fs-2xs)] text-ink3">No browsers connected yet.</p>
+      )}
+      {devices.length === 0 ? (
+        !loading &&
+        !loadFailed && (
+          <p className="mt-1.5 text-[length:var(--fs-2xs)] text-ink3">No browsers connected yet.</p>
+        )
       ) : (
         <div className="mt-2 divide-y divide-edge/70 rounded-theme border border-edge">
           {devices.map((device) => {

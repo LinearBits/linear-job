@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  ArrowRight,
   Brain,
   Check,
   ChevronDown,
@@ -15,6 +14,7 @@ import {
   Maximize2,
   Minus,
   Plus,
+  RefreshCw,
   Repeat2,
   Ruler,
   ScanSearch,
@@ -24,10 +24,10 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping, ResumeSectionId } from '../data/resumesApi';
 import { EditableResumeCanvas } from '../customize/EditableResumeCanvas';
+import type { SelectedBulletRewriteRequest } from '../customize/BulletBoosterStrip';
 import { sectionLabel } from '../customize/editorModel';
 import type { ResumeInspectorTab } from '../customize/ResumeCanvasInspector';
 import { InteractiveResumePreview } from '../intel/InteractiveResumePreview';
@@ -35,6 +35,7 @@ import { resumePlainText } from '../export/resumePlainText';
 import { diffResumes } from '../history/resumeHistory';
 import { analyzeFullResumeMeaning } from '../meaning/semanticMeaning';
 import { ResumePopover } from '../workspace/ResumePopover';
+import { DraftDiffPicker } from './DraftDiffPicker';
 import type { TailorDraft } from './useStudioTailor';
 import { repeatedWords } from './resumeFixers';
 import { pageHighlightsSupported, usePageCount, usePageHighlights } from './usePageHighlights';
@@ -125,9 +126,12 @@ export function StudioStage({
   onApplyDraft,
   onSaveDraft,
   onDiscardDraft,
+  onRegenerateFresh,
   onAddSkill,
   onOpenPanel,
   onOpenMeaning,
+  onOpenEncyclopediaSkill,
+  onAiRewriteBullet,
   onOpenFind,
   onSelectSection,
   onPagesChange,
@@ -157,9 +161,13 @@ export function StudioStage({
   onApplyDraft: () => void;
   onSaveDraft: () => void;
   onDiscardDraft: () => void;
+  /** Runs a fresh AI tailor pass bypassing cache / >=85% similarity auto-reuse. */
+  onRegenerateFresh?: (() => void) | undefined;
   onAddSkill?: ((name: string) => void) | undefined;
   onOpenPanel: (panel: ResumeInspectorTab) => void;
   onOpenMeaning?: (() => void) | undefined;
+  onOpenEncyclopediaSkill?: ((skillId: string) => void) | undefined;
+  onAiRewriteBullet?: ((req: SelectedBulletRewriteRequest) => void) | undefined;
   onOpenFind: () => void;
   onSelectSection: (section: ResumeSectionId | 'header' | null) => void;
   onPagesChange: (pages: number) => void;
@@ -198,42 +206,6 @@ export function StudioStage({
   useEffect(() => {
     if (!draft) setShowDraftDiff(false);
   }, [draft]);
-
-  const draftChanges = useMemo(
-    () => (draft ? diffResumes({ title, mapping }, { title, mapping: draft.mapping }) : []),
-    [draft, mapping, title],
-  );
-  const draftBulletPairs = useMemo(() => {
-    if (!draft || !showDraftDiff) return [];
-    const pairs: Array<{
-      key: string;
-      role: string;
-      before: string;
-      after: string;
-      status: 'rewritten' | 'reordered';
-    }> = [];
-    (draft.mapping.experience ?? []).forEach((role, ri) => {
-      const baseRole = mapping.experience?.[ri];
-      if (!baseRole) return;
-      const roleName = [role.role, role.company].filter(Boolean).join(' · ') || `Role ${ri + 1}`;
-      const baseBulletSet = new Set(
-        (baseRole.bullets ?? []).map((b) => (b.text ?? '').trim()).filter(Boolean),
-      );
-      (role.bullets ?? []).forEach((bullet, bi) => {
-        const afterText = (bullet.text ?? '').trim();
-        const beforeText = (baseRole.bullets?.[bi]?.text ?? '').trim();
-        if (!afterText || afterText === beforeText) return;
-        pairs.push({
-          key: `exp-${ri}-${bi}`,
-          role: roleName,
-          before: beforeText || '(New bullet)',
-          after: afterText,
-          status: baseBulletSet.has(afterText) ? 'reordered' : 'rewritten',
-        });
-      });
-    });
-    return pairs;
-  }, [draft, mapping.experience, showDraftDiff]);
 
   const meaningReport = useMemo(
     () => (lens === 'meaning' ? analyzeFullResumeMeaning(shown) : null),
@@ -333,19 +305,42 @@ export function StudioStage({
             <strong>{draft.label}</strong>
             <span>
               {draftSummary}
-              {draft.tokenSavings && draft.tokenSavings.savedPercent > 0
-                ? ` · vector store saved ${draft.tokenSavings.savedPercent}% of tokens`
-                : ''}
-              {draft.cached ? ' · from cache, no AI cost' : ''}
+              {draft.tokenSavings?.cacheHitKind === 'similar'
+                ? ` · reused ${draft.tokenSavings.similarityPercent ?? 85}% similar tailoring${
+                    draft.tokenSavings.matchedFromLabel
+                      ? ` (${draft.tokenSavings.matchedFromLabel})`
+                      : ''
+                  } · 0 tokens`
+                : draft.cached
+                  ? ' · from cache, no AI cost'
+                  : draft.tokenSavings && draft.tokenSavings.savedPercent > 0
+                    ? ` · saved ${draft.tokenSavings.savedPercent}% of tokens${
+                        draft.tokenSavings.promptCachedTokens
+                          ? ` (${draft.tokenSavings.promptCachedTokens} prefix-cached)`
+                          : ''
+                      }`
+                    : ''}
             </span>
           </p>
           <div className="rstudio-ribbon__actions">
+            {draft.origin === 'ai' && draft.cached && onRegenerateFresh ? (
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                onClick={onRegenerateFresh}
+                disabled={draftBusy}
+                title="Bypass cache / similarity auto-reuse and run a fresh AI tailoring pass"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                Run fresh AI pass
+              </button>
+            ) : null}
             <button
               type="button"
               className="jobs-btn-soft"
               aria-pressed={showDraftDiff}
               onClick={() => setShowDraftDiff((v) => !v)}
-              title="Compare tailored draft against your base résumé"
+              title="Compare tailored draft against your base résumé and pick bullets"
             >
               <Columns2 className="h-3.5 w-3.5" aria-hidden />
               {showDraftDiff ? 'Hide diff' : 'Compare changes'}
@@ -391,91 +386,15 @@ export function StudioStage({
       ) : null}
 
       {draft && showDraftDiff ? (
-        <div
-          className="mx-auto my-2 w-full max-w-4xl rounded-xl border border-edge bg-panel p-3.5 shadow-sm"
-          role="region"
-          aria-label="Draft vs. base résumé comparison"
-          data-testid="studio-stage-diff"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge pb-2">
-            <div>
-              <h3 className="text-[length:var(--fs-sm)] font-semibold text-ink">
-                Comparing “{draft.label}” vs. your base résumé
-              </h3>
-              <p className="text-[length:var(--fs-xs)] text-ink3">
-                Review every section and bullet adjustment before applying to your base résumé.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowDraftDiff(false)}
-              className="jobs-btn-soft rstudio-mini"
-            >
-              Close diff
-            </button>
-          </div>
-
-          {draftChanges.length > 0 ? (
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {draftChanges.map((change) => (
-                <span key={change.section} className="resume-chip">
-                  <strong className="text-ink">{change.label}:</strong> {change.detail}
-                </span>
-              ))}
-            </div>
-          ) : null}
-
-          {(mapping.summary ?? '').trim() !== (draft.mapping.summary ?? '').trim() ? (
-            <div className="mt-3 grid gap-2 rounded-lg border border-edge bg-surface/60 p-2.5 text-[length:var(--fs-xs)] sm:grid-cols-2">
-              <div>
-                <span className="block text-[length:var(--fs-2xs)] font-semibold text-ink3">
-                  Base summary
-                </span>
-                <p className="mt-1 text-ink2">{mapping.summary || '(None)'}</p>
-              </div>
-              <div>
-                <span className="block text-[length:var(--fs-2xs)] font-semibold text-good">
-                  Tailored summary
-                </span>
-                <p className="mt-1 text-ink">{draft.mapping.summary || '(None)'}</p>
-              </div>
-            </div>
-          ) : null}
-
-          {draftBulletPairs.length > 0 ? (
-            <ul className="mt-3 grid max-h-64 gap-2 overflow-y-auto pr-1 text-[length:var(--fs-xs)]">
-              {draftBulletPairs.map((pair) => (
-                <li key={pair.key} className="rounded-lg border border-edge bg-surface/60 p-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-ink2">{pair.role}</span>
-                    <span
-                      className={cn(
-                        'resume-chip',
-                        pair.status === 'rewritten' ? 'text-good' : 'text-ink2',
-                      )}
-                    >
-                      {pair.status === 'rewritten' ? 'Rewritten' : 'Reordered to top'}
-                    </span>
-                  </div>
-                  <div className="mt-1.5 grid gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
-                    <p className="rounded bg-panel2/70 p-1.5 text-ink3 line-through">
-                      {pair.before}
-                    </p>
-                    <ArrowRight
-                      className="mt-1.5 hidden h-3.5 w-3.5 text-ink3 sm:block"
-                      aria-hidden
-                    />
-                    <p className="rounded bg-good/10 p-1.5 text-ink">{pair.after}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : draftChanges.length === 0 ? (
-            <p className="mt-2.5 text-[length:var(--fs-xs)] text-ink2">
-              {draftSummary}. Skills or bullets were prioritized without changing wording.
-            </p>
-          ) : null}
-        </div>
+        <DraftDiffPicker
+          title={title}
+          baseMapping={mapping}
+          draft={draft}
+          draftSummary={draftSummary}
+          readOnly={readOnly}
+          onUpdateDraft={onDraftChange}
+          onClose={() => setShowDraftDiff(false)}
+        />
       ) : null}
 
       {lens === 'meaning' && meaningReport ? (
@@ -573,6 +492,8 @@ export function StudioStage({
             onOpenPanel={onOpenPanel}
             onOpenFind={onOpenFind}
             onSelectSection={onSelectSection}
+            onOpenEncyclopediaSkill={onOpenEncyclopediaSkill}
+            onAiRewriteBullet={onAiRewriteBullet}
             zoomPref={zoom}
             onZoomPrefChange={onZoomChange}
             onZoomChange={onZoomMeasured}

@@ -3,6 +3,7 @@ import {
   AlignLeft,
   ArrowLeft,
   Award,
+  BookOpen,
   Braces,
   Brain,
   Briefcase,
@@ -71,7 +72,12 @@ const PANELS: Record<ResumeEditorTab, { label: string; icon: typeof Eye; keyword
   tailor: {
     label: 'Tailor to a job',
     icon: Sparkles,
-    keywords: 'target job description keywords variant ats match',
+    keywords: 'target job description keywords variant ats match token cache',
+  },
+  encyclopedia: {
+    label: 'Tech Encyclopedia (160 skills)',
+    icon: BookOpen,
+    keywords: 'encyclopedia tech skills audit comparisons stacks cheat sheet vocabulary',
   },
   matches: { label: 'Job matches', icon: Target, keywords: 'jobs fit search' },
   prepare: { label: 'Practice with this résumé', icon: GraduationCap, keywords: 'interview' },

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -60,6 +60,7 @@ type followUpCandidateRow struct {
 	PastRoundAt     *time.Time
 	ThankYouSentAt  *time.Time
 	LastOutreachAt  *time.Time
+	LastCompletedAt *time.Time
 	EmploymentType  string
 	ContractType    string
 	LeadPriority    string
@@ -116,12 +117,12 @@ select
   coalesce(lp.id::text, ''),
   coalesce(lp.round_name, ''),
   lp.past_round_at,
-  le.last_outreach_at,
+  le.last_outreach_at, le.last_completed_at,
   coalesce(nullif(a.employment_type, ''), coalesce(j.employment_type, '')),
   coalesce(nullif(a.contract_type, ''), coalesce(j.contract_type, '')),
   coalesce(a.priority, 'medium'),
   coalesce(a.lead_source, ''),
-  coalesce(a.next_follow_up_at, le.next_reminder_due_at),
+  least(a.next_follow_up_at, le.next_reminder_due_at),
   coalesce(nullif(a.next_action, ''), coalesce(le.next_reminder_note, '')),
   a.snoozed_until,
   coalesce(nullif(j.apply_url, ''), nullif(a.capture_payload->>'applyUrl', ''), nullif(a.canonical_url, ''), a.source_url, '')
@@ -153,18 +154,19 @@ left join lateral (
 ) lp on true
 left join lateral (
   select
+    max(e.completed_at) filter (where e.kind in ('note','reminder')) as last_completed_at,
     max(e.created_at) filter (where e.kind = 'outreach') as last_outreach_at,
     min(e.due_at) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null) as next_reminder_due_at,
     (array_agg(e.note order by e.due_at asc) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null))[1] as next_reminder_note
   from linear_job.jobtrace_application_events e
   where e.application_id = a.id and e.profile_id = a.profile_id
-    and e.kind in ('outreach', 'reminder')
+    and (e.kind in ('outreach', 'reminder') or (e.kind = 'note' and e.completed_at is not null))
 ) le on true
 where a.profile_id = $1
   and a.status in ('saved', 'applied', 'interviewing', 'offer')
   and (a.snoozed_until is null or a.snoozed_until <= now())
 order by
-  (a.next_follow_up_at is not null and a.next_follow_up_at <= now() + interval '24 hours') desc,
+  (least(a.next_follow_up_at, le.next_reminder_due_at) <= now() + interval '24 hours') desc nulls last,
   (a.status in ('offer', 'interviewing')) desc,
   (a.priority = 'high') desc,
   coalesce(a.pipeline_activity_at, a.applied_at, a.updated_at) asc
@@ -177,14 +179,14 @@ limit 200`, pid)
 	out := make([]followUpCandidateRow, 0, 32)
 	for rows.Next() {
 		var row followUpCandidateRow
-		var appliedAt, pastRoundAt, lastOutreachAt, nextFollowUpAt, snoozedUntil pgtype.Timestamptz
+		var appliedAt, pastRoundAt, lastOutreachAt, lastCompletedAt, nextFollowUpAt, snoozedUntil pgtype.Timestamptz
 		if err := rows.Scan(
 			&row.AppID, &row.Title, &row.Company, &row.Status,
 			&appliedAt, &row.ActivityAt,
 			&row.ThreadID, &row.CounterpartMail,
 			&row.ContactID, &row.ContactEmail, &row.ContactName, &row.ContactLinkedIn,
 			&row.PastRoundID, &row.PastRoundName, &pastRoundAt,
-			&lastOutreachAt,
+			&lastOutreachAt, &lastCompletedAt,
 			&row.EmploymentType, &row.ContractType, &row.LeadPriority, &row.LeadSource,
 			&nextFollowUpAt, &row.NextAction, &snoozedUntil, &row.ApplyURL,
 		); err != nil {
@@ -193,6 +195,7 @@ limit 200`, pid)
 		row.AppliedAt = pgTimestamptzPtr(appliedAt)
 		row.PastRoundAt = pgTimestamptzPtr(pastRoundAt)
 		row.LastOutreachAt = pgTimestamptzPtr(lastOutreachAt)
+		row.LastCompletedAt = pgTimestamptzPtr(lastCompletedAt)
 		row.NextFollowUpAt = pgTimestamptzPtr(nextFollowUpAt)
 		row.SnoozedUntil = pgTimestamptzPtr(snoozedUntil)
 		out = append(out, row)
@@ -319,7 +322,10 @@ func buildUnifiedFollowUpQueue(rows []followUpCandidateRow, contactRows []follow
 		}
 
 		// 1. Explicit follow-up reminder scheduled by user (Web or Extension) — never suppressed by auto-outreach cooldown.
-		if row.NextFollowUpAt != nil && !row.NextFollowUpAt.After(horizon) {
+		if row.NextFollowUpAt != nil {
+			if row.NextFollowUpAt.After(horizon) {
+				continue
+			}
 			daysOverdue := int(now.Sub(*row.NextFollowUpAt).Hours() / 24.0)
 			if daysOverdue < 0 {
 				daysOverdue = 0
@@ -351,7 +357,11 @@ func buildUnifiedFollowUpQueue(rows []followUpCandidateRow, contactRows []follow
 			continue
 		}
 
-		if row.PastRoundID != "" && row.PastRoundAt != nil && now.Sub(*row.PastRoundAt) <= 7*24*time.Hour {
+		if row.PastRoundID != "" && row.PastRoundAt != nil && !row.PastRoundAt.After(now) && now.Sub(*row.PastRoundAt) <= 7*24*time.Hour {
+			if (row.LastCompletedAt != nil && !row.LastCompletedAt.Before(*row.PastRoundAt)) ||
+				(row.LastOutreachAt != nil && !row.LastOutreachAt.Before(*row.PastRoundAt)) {
+				continue
+			}
 			items = append(items, baseItem(
 				"post_interview_thank_you",
 				1,
@@ -369,6 +379,21 @@ func buildUnifiedFollowUpQueue(rows []followUpCandidateRow, contactRows []follow
 
 		daysSilent := int(now.Sub(row.ActivityAt).Hours() / 24.0)
 		isFastTrackType := row.EmploymentType == "contract" || row.EmploymentType == "part_time" || row.LeadPriority == "high"
+		// Acknowledging a check-in lasts until a new stage or the next cadence.
+		if completed := row.LastCompletedAt; completed != nil && !completed.Before(row.ActivityAt) {
+			if row.Status != "applied" {
+				continue
+			}
+			threshold := 3
+			if daysSilent >= 14 {
+				threshold = 14
+			} else if daysSilent >= 7 {
+				threshold = 7
+			}
+			if !completed.Before(row.ActivityAt.Add(time.Duration(threshold) * 24 * time.Hour)) {
+				continue
+			}
+		}
 		switch {
 		case row.Status == "offer" && daysSilent >= 2:
 			items = append(items, baseItem(
@@ -532,8 +557,9 @@ func (h *Handler) buildFollowUpQueueForProfile(ctx context.Context, profileID, d
 	now := time.Now().UTC()
 	var contactRows []followUpContactRow
 	if cs, ok := h.repo.(followUpContactStore); ok {
-		if loaded, cerr := cs.ListDueFollowUpContactRows(ctx, profileID, now.Add(24*time.Hour)); cerr == nil {
-			contactRows = loaded
+		contactRows, err = cs.ListDueFollowUpContactRows(ctx, profileID, now.Add(24*time.Hour))
+		if err != nil {
+			return nil, fmt.Errorf("load contact follow-ups: %w", err)
 		}
 	}
 	senderName := strings.TrimSpace(displayName)

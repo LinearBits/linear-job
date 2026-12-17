@@ -474,6 +474,7 @@ export function EmployerSettings({
             Personal settings
           </h2>
           <EmployerNotificationsPanel
+            hasPreferences={preferences.length > 0}
             preferencesLoading={preferencesLoading}
             preferencesRefreshing={preferencesRefreshing}
             preferencesLoadError={preferencesLoadError}

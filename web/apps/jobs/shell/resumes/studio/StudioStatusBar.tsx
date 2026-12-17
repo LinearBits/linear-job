@@ -9,11 +9,19 @@ import {
   Scissors,
   Settings2,
   Sparkles,
+  Zap,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeAiRoute, ResumeVectorStatus } from '../data/resumesApi';
 import { ResumePopover } from '../workspace/ResumePopover';
 import type { ResumeStats } from './resumeFixers';
+
+export type StudioDensityPreset = 'tight' | 'balanced' | 'airy';
+
+function formatTokenCount(n: number): string {
+  if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
 
 const PROVIDER_LABEL: Record<string, string> = {
   openai: 'OpenAI',
@@ -92,6 +100,11 @@ export function StudioStatusBar({
   readOnly,
   lenses,
   zoom,
+  density,
+  onDensityChange,
+  savedTokensTotal = 0,
+  lastCacheHit = false,
+  onOpenTokenBreakdown,
 }: {
   stats: ResumeStats;
   pages: number;
@@ -117,6 +130,14 @@ export function StudioStatusBar({
   lenses?: ReactNode;
   /** The page's zoom (StageZoomControls), when the editable page is on show. */
   zoom?: ReactNode;
+  /** Current layout density preset for 1-click compact/balanced/airy fit. */
+  density?: StudioDensityPreset | undefined;
+  onDensityChange?: ((preset: StudioDensityPreset) => void) | undefined;
+  /** Cumulative AI tokens saved on this résumé (only rendered when > 0). */
+  savedTokensTotal?: number | undefined;
+  /** True when the active tailored draft came from 0-token cache/similarity reuse. */
+  lastCacheHit?: boolean | undefined;
+  onOpenTokenBreakdown?: (() => void) | undefined;
 }) {
   const over = pages > pageTarget + 0.02;
   const noKey = aiRoute !== null && (!aiRoute.available || aiRoute.source === 'none');
@@ -148,6 +169,53 @@ export function StudioStatusBar({
             <Scissors className="h-3 w-3" aria-hidden />
           )}
           <span className="rstudio-status__label">Shrink to fit</span>
+        </button>
+      ) : null}
+
+      {!readOnly && density && onDensityChange ? (
+        <div
+          className="rstudio-density-switch hidden sm:inline-flex"
+          role="group"
+          aria-label="Page density"
+        >
+          {(
+            [
+              ['tight', 'Tight', 'Compact line-height, narrow margins, tight sections'],
+              ['balanced', 'Std', 'Balanced line-height, standard margins and sections'],
+              ['airy', 'Airy', 'Relaxed line-height, wide margins, airy sections'],
+            ] as const
+          ).map(([id, label, tip]) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={density === id}
+              onClick={() => onDensityChange(id)}
+              title={tip}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {savedTokensTotal > 0 || lastCacheHit ? (
+        <button
+          type="button"
+          className="rstudio-status__savings"
+          data-cached={lastCacheHit ? '' : undefined}
+          onClick={onOpenTokenBreakdown}
+          title={
+            lastCacheHit
+              ? 'Zero-token cache hit — click to view token-saving breakdown in Tailor'
+              : `Cumulative AI tokens saved on this résumé via RAG, JD distillation, prompt caching & reuse`
+          }
+        >
+          <Zap className="h-2.5 w-2.5" aria-hidden />
+          <span className="tabular-nums">
+            {lastCacheHit
+              ? '0-tok reuse'
+              : `${formatTokenCount(savedTokensTotal)} saved`}
+          </span>
         </button>
       ) : null}
 

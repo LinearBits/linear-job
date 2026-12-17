@@ -1,8 +1,9 @@
-/** The studio dock's panels (`Alt+1`–`Alt+9`), grouped Write · Improve · Target · Look · File. */
+/** The studio dock's panels (`Alt+1`–`Alt+7`), grouped Edit · Improve · Tailor · Prepare · Encyclopedia · Design · History. */
 export type ResumeEditorTab =
   | 'edit'
   | 'tailor'
   | 'review'
+  | 'encyclopedia'
   | 'design'
   | 'history'
   | 'matches'

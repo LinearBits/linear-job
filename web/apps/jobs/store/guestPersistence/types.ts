@@ -169,6 +169,7 @@ export interface LocalApplication {
   jobTitle: string;
   jobCompany: string;
   sourceUrl?: string;
+  manualEntry?: true;
   capturedLocation?: string;
   appliedAt: string | null;
   createdAt: string;

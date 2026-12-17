@@ -17,12 +17,9 @@ beforeEach(() => {
 describe('useHomeDiscover (Zero-Crawl Company Radar)', () => {
   it('loads the static 2,325-employer radar with zero crawled catalog fetches', async () => {
     const { result } = renderHook(() => useHomeDiscover());
-    await waitFor(() => expect(result.current.companies.status).toBe('ready'));
-    if (result.current.companies.status !== 'ready') throw new Error('not ready');
-    expect(result.current.companies.data.total).toBe(2325);
-    expect(result.current.companies.data.items).toHaveLength(8);
-    expect(result.current.newest).toEqual({ status: 'ready', data: [] });
-    expect(result.current.stats?.activeTotal).toBe(2325);
+    await waitFor(() => expect(result.current.total).toBe(2325));
+    expect(result.current.featured).toHaveLength(8);
+    expect(result.current.watching).toEqual([]);
   });
 
   it('prioritizes pinned watchlist companies and excludes hidden companies', async () => {
@@ -32,9 +29,9 @@ describe('useHomeDiscover (Zero-Crawl Company Radar)', () => {
       JSON.stringify({ hiddenCompanies: ['10a labs'] }),
     );
     const { result } = renderHook(() => useHomeDiscover());
-    await waitFor(() => expect(result.current.companies.status).toBe('ready'));
-    if (result.current.companies.status !== 'ready') throw new Error('not ready');
-    const names = result.current.companies.data.items.map((c) => c.name);
+    await waitFor(() => expect(result.current.total).toBe(2325));
+    const names = result.current.featured.map((c) => c.n);
+    expect(result.current.watching.map((c) => c.s)).toEqual(['anthropic', 'cursor']);
     expect(names.slice(0, 2)).toEqual(['Anthropic', 'Cursor']);
     expect(names).not.toContain('10a Labs');
     expect(names).toHaveLength(8);

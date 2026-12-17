@@ -349,6 +349,7 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not prepare the application")
 			return
 		}
+		h.PublishApplicationChange(ctx, profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 		w.Header().Set("Cache-Control", "no-store")
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": run, "packet": packet})
 		return

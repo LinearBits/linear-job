@@ -1,4 +1,8 @@
-import { platformFetch, platformFetchResult } from '@jobs/platform/api/platformClient';
+import {
+  apiRequestOrThrow,
+  platformFetch,
+  platformFetchResult,
+} from '@jobs/platform/api/platformClient';
 
 export interface FollowUpQueueItem {
   id?: string;
@@ -27,11 +31,13 @@ export interface FollowUpQueueItem {
   dueAt?: string;
 }
 
-export async function listFollowUpQueue(): Promise<FollowUpQueueItem[]> {
-  const res = await platformFetch<{ items: FollowUpQueueItem[] }>(
+export async function listFollowUpQueue(signal?: AbortSignal): Promise<FollowUpQueueItem[]> {
+  const res = await apiRequestOrThrow<{ items: FollowUpQueueItem[] }>(
     '/api/jobs/pipeline/follow-up-queue',
+    signal ? { signal } : {},
   );
-  return res?.items ?? [];
+  if (!Array.isArray(res?.items)) throw new Error('Could not load follow-ups.');
+  return res.items;
 }
 
 export function actOnFollowUp(body: {

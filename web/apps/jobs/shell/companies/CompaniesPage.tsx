@@ -1,5 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
+import { useMemo, useState } from 'react';
+import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Bookmark,
   BookmarkCheck,
@@ -9,54 +12,63 @@ import {
   Plus,
   Radar,
   Search,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   filterRadarCompanies,
-  loadCompanyRadar,
-  loadRadarWatchlist,
   radarBoardUrl,
   radarProviderLabel,
   RADAR_WATCHLIST_LIMIT,
-  toggleRadarWatchlist,
-  type RadarDataset,
 } from '@jobs/lib/radar/radarIndex';
 
 const PAGE_SIZE = 48;
-const TOP_PROVIDERS = ['ashby', 'greenhouse', 'workday', 'lever', 'rippling', 'workable', 'smartrecruiters'];
+const TOP_PROVIDERS = [
+  'ashby',
+  'greenhouse',
+  'workday',
+  'lever',
+  'rippling',
+  'workable',
+  'smartrecruiters',
+];
 
 /**
- * Zero-Crawl Company Radar (`/jobs/companies`):
+ * Company Radar (`/jobs/companies`):
  * Client-side directory of 2,325 curated tech employers backed by a static
  * 37 KiB JSON bundle. Users pin 10–30 target companies locally and open live
  * ATS boards directly (or score tabs automatically via Job Companion) — zero
  * central crawler load or database queries.
  */
 export function CompaniesPage() {
-  const [dataset, setDataset] = useState<RadarDataset | null>(null);
-  const [error, setError] = useState('');
-  const [query, setQuery] = useState('');
-  const [provider, setProvider] = useState('');
-  const [watchlistOnly, setWatchlistOnly] = useState(false);
-  const [watchlist, setWatchlist] = useState<string[]>(() => loadRadarWatchlist());
-  const [capWarning, setCapWarning] = useState(false);
+  return <RadarDirectory key={jobsAccountScope()} />;
+}
+function RadarDirectory() {
+  const { dataset, error, retry } = useCompanyRadar();
+  const [params, setParams] = useSearchParams();
+  const query = params.get('q') ?? '';
+  const provider = params.get('provider') ?? '';
+  const watchlistOnly = params.get('watchlist') === '1';
+  const changeFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
+    setVisibleCount(PAGE_SIZE);
+  };
+  const setQuery = (v: string) => changeFilter('q', v);
+  const setProvider = (v: string) => changeFilter('provider', v);
+  const setWatchlistOnly = (v: boolean) => changeFilter('watchlist', v ? '1' : '');
+  const {
+    pins: watchlist,
+    toggle,
+    disabled,
+    pending,
+    issue,
+    unavailable,
+    retry: retryWatchlist,
+  } = useRadarWatchlist();
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
-
-  useEffect(() => {
-    let active = true;
-    void loadCompanyRadar()
-      .then((data) => {
-        if (active) setDataset(data);
-      })
-      .catch(() => {
-        if (active) setError('Could not load the static Company Radar directory.');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const watchSet = useMemo(() => new Set(watchlist), [watchlist]);
 
@@ -72,34 +84,26 @@ export function CompaniesPage() {
 
   const shown = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
-  const handleTogglePin = (slug: string) => {
-    const res = toggleRadarWatchlist(watchlist, slug);
-    setWatchlist(res.next);
-    setCapWarning(res.capped);
-  };
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-5">
-        <div className="min-w-0 flex-1 space-y-1.5">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-4 sm:p-5">
+        <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
           <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
             <Radar className="size-3.5 text-accent" aria-hidden />
-            Zero-Crawl Company Radar
+            Company Radar
           </div>
-          <h2 className="text-xl font-semibold tracking-tight text-ink">
-            {dataset ? `${dataset.count.toLocaleString()} tech employers` : 'Company Radar'} — open
-            live ATS boards directly
-          </h2>
+          <h1 className="text-xl font-semibold tracking-tight text-ink">
+            {dataset ? `${dataset.count.toLocaleString()} tech employers` : 'Company Radar'}
+          </h1>
           <p className="max-w-2xl text-sm text-ink2">
-            Pin up to {RADAR_WATCHLIST_LIMIT} target companies to your personal Radar Watchlist.
-            Visit their live ATS boards directly or pair Job Companion to score roles live in your
-            browser and send straight into your Pipeline &amp; AI Apply queue.
+            Check openings on each employer’s careers page. Pin up to {RADAR_WATCHLIST_LIMIT}{' '}
+            companies in this browser for quick access.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link to={JOBS_PATHS.search} className="jobs-btn-hue inline-flex items-center gap-1.5">
             <Plus className="size-4" aria-hidden />
-            Paste Job URL / JD
+            Save a role
           </Link>
           <Link to="/jobs/connect" className="jobs-btn-soft inline-flex items-center gap-1.5">
             <Plug className="size-4" aria-hidden />
@@ -113,7 +117,7 @@ export function CompaniesPage() {
         className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-4"
       >
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative min-w-[14rem] flex-1">
+          <label className="relative min-w-0 flex-[1_1_16rem]">
             <span className="sr-only">Search companies by name or ATS</span>
             <Search
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
@@ -124,7 +128,6 @@ export function CompaniesPage() {
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value);
-                setVisibleCount(PAGE_SIZE);
               }}
               placeholder="Search Anthropic, Cursor, Stripe, Ashby, Greenhouse…"
               className="w-full rounded-xl border border-edge bg-bg py-2 pl-9 pr-8 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
@@ -146,8 +149,8 @@ export function CompaniesPage() {
               type="button"
               onClick={() => {
                 setWatchlistOnly(false);
-                setVisibleCount(PAGE_SIZE);
               }}
+              aria-pressed={!watchlistOnly}
               className={!watchlistOnly ? 'jobs-btn-hue text-xs' : 'jobs-btn-soft text-xs'}
             >
               All ({dataset ? dataset.count.toLocaleString() : '…'})
@@ -156,8 +159,8 @@ export function CompaniesPage() {
               type="button"
               onClick={() => {
                 setWatchlistOnly(true);
-                setVisibleCount(PAGE_SIZE);
               }}
+              aria-pressed={watchlistOnly}
               className={watchlistOnly ? 'jobs-btn-hue text-xs' : 'jobs-btn-soft text-xs'}
             >
               My Watchlist ({watchlist.length}/{RADAR_WATCHLIST_LIMIT})
@@ -168,9 +171,9 @@ export function CompaniesPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
+            aria-pressed={!provider}
             onClick={() => {
               setProvider('');
-              setVisibleCount(PAGE_SIZE);
             }}
             className={
               provider === ''
@@ -178,7 +181,7 @@ export function CompaniesPage() {
                 : 'rounded-full border border-edge bg-bg px-2.5 py-1 text-xs text-ink2 hover:text-ink'
             }
           >
-            All ATS
+            All platforms
           </button>
           {TOP_PROVIDERS.map((p) => {
             const count = dataset?.providers[p] ?? 0;
@@ -186,10 +189,10 @@ export function CompaniesPage() {
             return (
               <button
                 key={p}
+                aria-pressed={active}
                 type="button"
                 onClick={() => {
                   setProvider(active ? '' : p);
-                  setVisibleCount(PAGE_SIZE);
                 }}
                 className={
                   active
@@ -201,19 +204,56 @@ export function CompaniesPage() {
               </button>
             );
           })}
+          {dataset ? (
+            <select
+              aria-label="Filter by hiring platform"
+              value={provider}
+              onChange={(e) => setProvider(e.target.value)}
+              className="min-w-0 max-w-full rounded-lg border border-edge bg-bg px-2 py-1 text-xs text-ink2"
+            >
+              <option value="">All {Object.keys(dataset.providers).length} platforms</option>
+              {Object.entries(dataset.providers)
+                .sort(([a], [b]) => radarProviderLabel(a).localeCompare(radarProviderLabel(b)))
+                .map(([id, count]) => (
+                  <option key={id} value={id}>
+                    {radarProviderLabel(id)} ({count})
+                  </option>
+                ))}
+            </select>
+          ) : null}
         </div>
 
-        {capWarning ? (
+        {issue === 'full' ? (
           <p role="status" className="text-xs text-warn">
-            Your Radar Watchlist holds up to {RADAR_WATCHLIST_LIMIT} companies so browser checks stay
-            fast and respectful. Unpin one to add another.
+            Your watchlist is full. Unpin one of your {RADAR_WATCHLIST_LIMIT} companies to add
+            another.
           </p>
         ) : null}
       </section>
 
+      {issue === 'save' ? (
+        <p role="alert" className="text-sm text-bad">
+          Couldn’t save that change. Try the watch button again.
+        </p>
+      ) : unavailable ? (
+        <p role="status" className="text-sm text-ink2">
+          Can’t refresh your watchlist. Showing pins from this device.{' '}
+          <button type="button" className="underline" onClick={() => void retryWatchlist()}>
+            Retry
+          </button>
+        </p>
+      ) : null}
+      {issue === 'temporary' ? (
+        <p role="status" className="text-sm text-ink2">
+          This watchlist is temporary because browser storage is unavailable.
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 p-4 text-sm text-bad">
-          {error}
+          {error}{' '}
+          <button type="button" className="underline" onClick={retry}>
+            Try again
+          </button>
         </p>
       ) : !dataset ? (
         <p className="py-8 text-center text-sm text-ink3">Loading Company Radar…</p>
@@ -221,53 +261,76 @@ export function CompaniesPage() {
         <div className="rounded-2xl border border-edge bg-panel p-8 text-center">
           <Building2 className="mx-auto mb-2 size-7 text-ink3" aria-hidden />
           <p className="text-sm font-medium text-ink">
-            {watchlistOnly
+            {watchlistOnly && !watchlist.length
               ? 'No companies pinned to your Radar Watchlist yet.'
               : 'No companies match this filter.'}
           </p>
           <p className="mt-1 text-xs text-ink3">
-            {watchlistOnly
-              ? 'Switch to All to pin your top 10–30 dream employers.'
-              : 'Try a different company name or clear the ATS filter.'}
+            {watchlistOnly && !watchlist.length
+              ? 'Switch to All and pin a company to get started.'
+              : 'Try a different name or clear the filters.'}
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              setParams({}, { replace: true });
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className="jobs-btn-soft mt-3"
+          >
+            Show all companies
+          </button>
         </div>
       ) : (
         <>
           <div className="flex items-center justify-between text-xs text-ink3">
-            <span>
-              Showing {shown.length.toLocaleString()} of {filtered.length.toLocaleString()} employers
+            <span role="status">
+              Showing {shown.length.toLocaleString()} of {filtered.length.toLocaleString()}{' '}
+              {filtered.length === 1 ? 'employer' : 'employers'}
             </span>
-            <Link to={JOBS_PATHS.applyAI} className="inline-flex items-center gap-1 text-accent hover:underline">
-              <Sparkles className="size-3.5" aria-hidden />
-              Open AI Apply queue
-            </Link>
+            {query || provider ? (
+              <button
+                className="jobs-card__link"
+                type="button"
+                onClick={() => {
+                  setParams(watchlistOnly ? { watchlist: '1' } : {}, {
+                    replace: true,
+                  });
+                  setVisibleCount(PAGE_SIZE);
+                }}
+              >
+                Clear filters
+              </button>
+            ) : null}
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
             {shown.map((company) => {
               const pinned = watchSet.has(company.s);
               const url = radarBoardUrl(company);
               return (
                 <li
                   key={company.s}
-                  className="flex flex-col justify-between gap-3 rounded-xl border border-edge bg-panel p-4 transition-colors hover:border-accent/50"
+                  className="flex min-w-0 flex-col justify-between gap-3 rounded-xl border border-edge bg-panel p-4 transition-colors hover:border-accent/50"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold text-ink">{company.n}</h3>
-                      <p className="mt-0.5 text-xs text-ink3">
+                      <h3 className="wrap-anywhere text-sm font-semibold text-ink">{company.n}</h3>
+                      <p className="mt-0.5 wrap-anywhere text-xs text-ink3">
                         {radarProviderLabel(company.p)}
                         {company.d ? ` · ${company.d}` : ''}
                       </p>
                     </div>
                     <button
                       type="button"
-                      onClick={() => handleTogglePin(company.s)}
+                      onClick={() => void toggle(company.s)}
+                      aria-busy={pending === company.s}
                       aria-pressed={pinned}
+                      disabled={disabled}
                       aria-label={pinned ? `Unpin ${company.n}` : `Pin ${company.n} to watchlist`}
                       className={
                         pinned
-                          ? 'inline-flex shrink-0 items-center gap-1 rounded-lg border border-accent bg-accent/10 px-2 py-1 text-xs font-medium text-accent'
-                          : 'inline-flex shrink-0 items-center gap-1 rounded-lg border border-edge bg-bg px-2 py-1 text-xs text-ink2 hover:text-ink'
+                          ? 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-accent bg-accent/10 px-2 py-1 text-xs font-medium text-accent'
+                          : 'inline-flex min-h-8 shrink-0 items-center gap-1 rounded-lg border border-edge bg-bg px-2 py-1 text-xs text-ink2 hover:text-ink'
                       }
                     >
                       {pinned ? (
@@ -275,7 +338,7 @@ export function CompaniesPage() {
                       ) : (
                         <Bookmark className="size-3.5" aria-hidden />
                       )}
-                      {pinned ? 'Pinned' : 'Watch'}
+                      {pending === company.s ? 'Saving…' : pinned ? 'Pinned' : 'Watch'}
                     </button>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 pt-1">

@@ -118,6 +118,16 @@ func TestDailyBattlePlanAndRolePlaybook(t *testing.T) {
 	if plan.WeeklyGoal != 12 || plan.AppliedThisWeek != 5 {
 		t.Fatalf("unexpected weekly goal progress: %+v", plan)
 	}
+	for _, task := range plan.SprintTasks {
+		if strings.HasPrefix(task.ActionPath, "/jobs/search?") {
+			t.Fatalf("retired catalog link in daily task %s", task.ActionPath)
+		}
+	}
+	for _, book := range plan.Playbooks {
+		if strings.HasPrefix(book.ActionPath, "/jobs/search?") {
+			t.Fatalf("retired catalog link in strategy %s", book.ActionPath)
+		}
+	}
 	if len(plan.SprintTasks) < 3 {
 		t.Fatalf("expected prioritized sprint tasks, got %d", len(plan.SprintTasks))
 	}

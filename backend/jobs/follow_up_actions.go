@@ -11,12 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/internal/applymail"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
-	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/LinearBits/linear-job/internal/applymail"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 type followUpActionBody struct {
@@ -86,6 +85,10 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			targetType = "contact"
 		}
 	}
+	if targetType != "" && targetType != "application" && targetType != "contact" {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid follow-up target")
+		return
+	}
 	appID := strings.TrimSpace(body.ApplicationID)
 	contactID := strings.TrimSpace(body.ContactID)
 	if appID != "" {
@@ -149,18 +152,12 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 			return
 		}
 		if touchContact {
-			if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
-				if err := repo.saveContactLeadFields(ctx, contactID, profileID, "", true, &until, false, nil); err != nil {
-					writeFollowUpContactErr(w, err, "snooze failed")
-					return
-				}
-				if err := h.clearPastContactTouchFollowUps(ctx, profileID, contactID, until); err != nil {
-					httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "snooze failed")
-					return
-				}
-				httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until})
+			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: profileID, ContactID: contactID, FollowUpAt: &until}, now); err != nil {
+				writeFollowUpContactErr(w, err, "snooze failed")
 				return
 			}
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until})
+			return
 		}
 		httputil.WriteErr(w, http.StatusBadRequest, "applicationId or contactId required")
 		return
@@ -172,37 +169,19 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		}
 		nextAt := followUpAfter(now, body.FollowUpDays, 0)
 		if touchApp {
-			updated, err := h.repo.UpdateApplication(ctx, appID, profileID, clearFollowUpUpdate(nextAt))
-			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
-				return
-			}
-			if updated == nil {
-				httputil.WriteErr(w, http.StatusNotFound, "application not found")
-				return
-			}
 			note := clampLen(strings.TrimSpace(pgtext.Text(body.Note)), 240)
 			if note == "" {
 				note = "Marked follow-up complete"
 			}
-			// Done closes the reminder; nothing was sent, so it is a note, not
-			// outreach, and the no-response clock keeps running.
-			if err := h.completeOpenApplicationReminders(ctx, profileID, appID); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, false); err != nil {
+				writeFollowUpApplicationErr(w, err)
 				return
 			}
-			h.recordApplicationStageEvent(ctx, appID, profileID, "note", "", "", note)
 		}
 		if touchContact {
-			if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
-				if err := repo.saveContactLeadFields(ctx, contactID, profileID, "", true, nextAt, false, nil); err != nil {
-					writeFollowUpContactErr(w, err, "update failed")
-					return
-				}
-				if err := h.clearPastContactTouchFollowUps(ctx, profileID, contactID, now.Add(24*time.Hour)); err != nil {
-					httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
-					return
-				}
+			if err := h.updateContactFollowUp(ctx, ContactTouchInput{ProfileID: profileID, ContactID: contactID, FollowUpAt: nextAt}, now); err != nil {
+				writeFollowUpContactErr(w, err, "update failed")
+				return
 			}
 		}
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "nextFollowUpAt": nextAt})
@@ -223,24 +202,18 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 		}
 		nextAt := followUpAfter(now, body.FollowUpDays, 0)
 		if touchApp {
-			updated, err := h.repo.UpdateApplication(ctx, appID, profileID, clearFollowUpUpdate(nextAt))
-			if err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
-				return
-			}
-			if updated == nil {
-				httputil.WriteErr(w, http.StatusNotFound, "application not found")
-				return
-			}
-			if err := h.recordFollowUpOnApplication(ctx, profileID, appID, fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			note := fmt.Sprintf("Outreach (%s): %s", ch, clampLen(summary, 200))
+			if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, note, true); err != nil {
+				writeFollowUpApplicationErr(w, err)
 				return
 			}
 		}
 		if touchContact {
-			h.recordContactOutreach(ctx, profileID, contactID, appID, ch, summary, nextAt)
-			if err := h.clearPastContactTouchFollowUps(ctx, profileID, contactID, now); err != nil {
-				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "update failed")
+			if err := h.updateContactFollowUp(ctx, ContactTouchInput{
+				ProfileID: profileID, ContactID: contactID, ApplicationID: appID,
+				Channel: ch, Direction: "outbound", Summary: summary, FollowUpAt: nextAt,
+			}, now); err != nil {
+				writeFollowUpContactErr(w, err, "outreach could not be recorded")
 				return
 			}
 		}
@@ -336,17 +309,17 @@ func (h *Handler) sendFollowUpEmail(w http.ResponseWriter, r *http.Request, prof
 	}
 	nextAt := followUpAfter(now, body.FollowUpDays, 7)
 	if touchApp {
-		if _, err := h.repo.UpdateApplication(ctx, appID, profileID, clearFollowUpUpdate(nextAt)); err != nil {
-			slog.Warn("jobs: follow-up email reschedule failed", "profile", profileID, "error", err)
-		}
-		// The mail is already sent, so a bookkeeping failure is logged rather
-		// than reported as a failed send.
-		if err := h.recordFollowUpOnApplication(ctx, profileID, appID, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120)); err != nil {
+		if err := h.finishApplicationFollowUp(ctx, profileID, appID, nextAt, "Follow-up email sent to "+toAddr+": "+clampLen(subject, 120), true); err != nil {
 			slog.Warn("jobs: follow-up email bookkeeping failed", "profile", profileID, "error", err)
 		}
 	}
 	if touchContact {
-		h.recordContactOutreach(ctx, profileID, contactID, appID, "email", clampLen(subject+" — "+text, 500), nextAt)
+		if err := h.updateContactFollowUp(ctx, ContactTouchInput{
+			ProfileID: profileID, ContactID: contactID, ApplicationID: appID,
+			Channel: "email", Direction: "outbound", Summary: clampLen(subject+" — "+text, 500), FollowUpAt: nextAt,
+		}, now); err != nil {
+			slog.Warn("jobs: sent email but could not update contact", "profile", profileID, "error", err)
+		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"ok":             true,
@@ -369,18 +342,24 @@ func followUpAfter(now time.Time, days, fallback int) *time.Time {
 	return &t
 }
 
-func clearFollowUpUpdate(nextAt *time.Time) ApplicationUpdate {
-	return ApplicationUpdate{SetNextFollowUpAt: true, NextFollowUpAt: nextAt, SetSnoozedUntil: true}
+type applicationFollowUpWriter interface {
+	FinishApplicationFollowUp(context.Context, string, string, *time.Time, string, bool) error
 }
 
-// recordFollowUpOnApplication logs outreach the candidate actually sent:
-// it closes due reminders and restarts the no-response clock.
-func (h *Handler) recordFollowUpOnApplication(ctx context.Context, profileID, appID, note string) error {
-	if err := h.completeOpenApplicationReminders(ctx, profileID, appID); err != nil {
-		return err
+func (h *Handler) finishApplicationFollowUp(ctx context.Context, profileID, appID string, nextAt *time.Time, note string, outreach bool) error {
+	store, ok := h.repo.(applicationFollowUpWriter)
+	if !ok {
+		return errors.New("application follow-ups unavailable")
 	}
-	h.recordApplicationStageEvent(ctx, appID, profileID, "outreach", "", "", note)
-	return h.bumpApplicationPipelineActivity(ctx, profileID, appID)
+	return store.FinishApplicationFollowUp(ctx, profileID, appID, nextAt, note, outreach)
+}
+
+func writeFollowUpApplicationErr(w http.ResponseWriter, err error) {
+	if errors.Is(err, errFollowUpApplicationMissing) {
+		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+		return
+	}
+	httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not update follow-up")
 }
 
 func writeFollowUpContactErr(w http.ResponseWriter, err error, message string) {
@@ -391,79 +370,16 @@ func writeFollowUpContactErr(w http.ResponseWriter, err error, message string) {
 	httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, message)
 }
 
-// recordContactOutreach logs an outbound touch and moves a new or cold lead to reached_out.
-func (h *Handler) recordContactOutreach(ctx context.Context, profileID, contactID, appID, channel, summary string, nextAt *time.Time) {
-	if cStore, ok := h.contactStore(); ok {
-		if _, err := cStore.CreateContactTouch(ctx, ContactTouchInput{
-			ProfileID:     profileID,
-			ContactID:     contactID,
-			ApplicationID: appID,
-			Channel:       channel,
-			Direction:     "outbound",
-			Summary:       summary,
-			FollowUpAt:    nextAt,
-		}); err != nil {
-			slog.Warn("jobs: record contact touch failed", "profile", profileID, "error", err)
-		}
-	}
-	if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
-		if err := repo.markContactReachedOut(ctx, contactID, profileID, true, nextAt); err != nil {
-			slog.Warn("jobs: contact lead status update failed", "profile", profileID, "error", err)
-		}
-	}
+type contactFollowUpWriter interface {
+	UpdateContactFollowUp(context.Context, ContactTouchInput, time.Time) error
 }
 
-func (h *Handler) completeOpenApplicationReminders(ctx context.Context, profileID, applicationID string) error {
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
-		return nil
+func (h *Handler) updateContactFollowUp(ctx context.Context, in ContactTouchInput, now time.Time) error {
+	store, ok := h.repo.(contactFollowUpWriter)
+	if !ok {
+		return errors.New("contact follow-ups are unavailable")
 	}
-	pid, err1 := database.ParseUUID(profileID)
-	aid, err2 := database.ParseUUID(applicationID)
-	if err1 != nil || err2 != nil {
-		return errors.Join(err1, err2)
-	}
-	_, err := repo.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_application_events
-   set completed_at = now()
- where profile_id = $1 and application_id = $2
-   and kind = 'reminder' and completed_at is null and due_at <= now() + interval '24 hours'`, pid, aid)
-	return err
-}
-
-func (h *Handler) bumpApplicationPipelineActivity(ctx context.Context, profileID, applicationID string) error {
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
-		return nil
-	}
-	pid, err1 := database.ParseUUID(profileID)
-	aid, err2 := database.ParseUUID(applicationID)
-	if err1 != nil || err2 != nil {
-		return errors.Join(err1, err2)
-	}
-	_, err := repo.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_applications
-   set pipeline_activity_at = now(), updated_at = now()
- where id = $1 and profile_id = $2`, aid, pid)
-	return err
-}
-
-func (h *Handler) clearPastContactTouchFollowUps(ctx context.Context, profileID, contactID string, cutoff time.Time) error {
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
-		return nil
-	}
-	pid, err1 := database.ParseUUID(profileID)
-	cid, err2 := database.ParseUUID(contactID)
-	if err1 != nil || err2 != nil {
-		return errors.Join(err1, err2)
-	}
-	_, err := repo.db.Pool().Exec(ctx, `
-update linear_job.jobtrace_contact_touches
-   set follow_up_at = null
- where profile_id = $1 and contact_id = $2
-   and follow_up_at is not null and follow_up_at <= $3`, pid, cid, pgtype.Timestamptz{Time: cutoff, Valid: true})
-	return err
+	return store.UpdateContactFollowUp(ctx, in, now.Add(24*time.Hour))
 }
 
 func (h *Handler) polishOutreachDraft(ctx context.Context, profileID, jobTitle, company, subject, draft string) (string, string, bool) {

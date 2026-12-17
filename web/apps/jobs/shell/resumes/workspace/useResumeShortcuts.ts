@@ -10,13 +10,17 @@ export interface ResumeShortcutHandlers {
   snapshot?: (() => void) | undefined;
   /** Alt+1…9: the dock panels, in order. */
   sideTab?: ((index: number) => void) | undefined;
+  /** `[` pins/unpins the left outline rail. */
+  toggleLeftRail?: (() => void) | undefined;
+  /** `]` toggles the right studio dock panel. */
+  toggleRightDock?: (() => void) | undefined;
   help?: (() => void) | undefined;
 }
 
 /**
  * The editor's keyboard layer. Modifier shortcuts work anywhere in the
- * workspace (⌘S inside a textarea should still save); bare keys (`?`) stand
- * down while the user is typing. Disabled while any modal dialog is open.
+ * workspace (⌘S inside a textarea should still save); bare keys (`?`, `[`, `]`)
+ * stand down while the user is typing. Disabled while any modal dialog is open.
  */
 export function useResumeShortcuts(handlers: ResumeShortcutHandlers, enabled = true): void {
   const ref = useRef(handlers);
@@ -53,11 +57,34 @@ export function useResumeShortcuts(handlers: ResumeShortcutHandlers, enabled = t
         h.sideTab(Number(event.code.slice(5)) - 1);
         return;
       }
-      if (!mod && !event.altKey && event.key === '?' && !isTypingTarget(event.target)) {
-        run(h.help);
+      if (!mod && !event.altKey && !isTypingTarget(event.target)) {
+        if (event.key === '?' && run(h.help)) return;
       }
     };
+    // Capture `[` and `]` before bubble-phase global shell shortcuts (e.g. AppHeader sidebar `[`).
+    const onRailToggleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (isTypingTarget(event.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      const h = ref.current;
+      if (event.key === '[' && h.toggleLeftRail) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        h.toggleLeftRail();
+      } else if (event.key === ']' && h.toggleRightDock) {
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        h.toggleRightDock();
+      }
+    };
+    window.addEventListener('keydown', onRailToggleKeyDown, true);
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onRailToggleKeyDown, true);
+      window.removeEventListener('keydown', onKeyDown);
+    };
   }, [enabled]);
 }

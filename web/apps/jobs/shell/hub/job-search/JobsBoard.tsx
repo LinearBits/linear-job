@@ -3,41 +3,18 @@ import { createPortal } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { useJobsStudioOptional, useStudioDockInline } from '@jobs/shell/studio/JobsStudioContext';
 import { JobPreview } from './JobPreview';
-import {
-  BellPlus,
-  BookmarkPlus,
-  Bot,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  EyeOff,
-  Loader2,
-  LocateFixed,
-  X,
-} from 'lucide-react';
+import { BellPlus, ChevronDown, EyeOff, Loader2, LocateFixed, X } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { track } from '@/lib/analytics/track';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
-import { salaryLabel } from '@jobs/lib/format';
-import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { normalizeFacetCountMap, tallyFacetValues } from './facetCounts';
-import {
-  formatJobLocation,
-  jobWorkMode,
-  WORK_MODE_LABELS,
-} from '@jobs/shell/jobs/data/jobLocation';
-import { departmentLabel, seniorityLabel } from '@jobs/shell/jobs/data/jobLabels';
-import { extractSkills } from '@jobs/shell/jobs/data/jobDigest';
-import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
-import { stageOf, statusLabel } from '../applications/pipelineMeta';
-import { CompanyAvatar, MatchRing, ghostLabel, sourceLabel } from '../shared/hubUi';
 import type {
   Application,
   JobsPage,
@@ -46,7 +23,6 @@ import type {
   MatchMap,
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
-import { jobIsClosed } from './jobAvailability';
 import { SkillHoverProvider, SkillHoverZone } from '@jobs/shell/jobs/detail';
 import { JobCompareDialog } from './JobCompareDialog';
 import { JobComparisonTray } from './JobComparisonTray';
@@ -81,8 +57,6 @@ import { anyJobsPopoverOpen } from './FilterDropdown';
 import { useJobsDensity } from '@jobs/shell/layout/useJobsDensity';
 import { JobSearchTypeahead } from './JobSearchTypeahead';
 import { JobSearchEmptyResults } from './JobSearchEmptyResults';
-import { jobLogoUrl } from './jobLogo';
-import { displayMatchScore } from './matchExplain';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
 import type { RoleCounts } from './useJobsCatalog';
@@ -120,6 +94,7 @@ const PILL_CHIP_KEYS: ReadonlySet<string> = new Set([
   'work-mode',
   'posted',
   'salary',
+  'job-type',
 ]);
 
 /**
@@ -194,11 +169,7 @@ function SearchShell({
             }}
             onSelectPlace={onSelectLocation}
             aria-label="Filter by location"
-            placeholder={
-              nearMeActive && nearMeLabel
-                ? `Near ${nearMeLabel}`
-                : 'City, state, country, or remote'
-            }
+            placeholder={nearMeActive && nearMeLabel ? `Near ${nearMeLabel}` : 'Location or remote'}
             inputClassName="h-11 w-full rounded-none border-0 bg-transparent pl-10 pr-9 text-[length:var(--fs-sm)] text-ink outline-none placeholder:text-ink3"
           />
         </div>
@@ -463,6 +434,7 @@ export function JobsBoard({
 }) {
   const activeCount = countActiveFilters(filter, eligibility);
   const filtered = activeCount > 0;
+  const newToday = !filtered && !unseenOnly ? (stats?.newToday ?? 0) : 0;
   // Only surface the resume-fit filter once scores actually exist, so it never
   // presents a control that would filter to nothing (guests / mid-load).
   const matchScoringActive = hasActiveResume && Object.keys(matches).length > 0;
@@ -1120,10 +1092,10 @@ export function JobsBoard({
                 >
                   <SkillHoverProvider>
                     <SkillHoverZone>
-                      {(stats && stats.newToday > 0 && filter.postedWithinDays === 'any') ||
+                      {newToday > 0 ||
                       (onToggleUnseenOnly && (viewedOnPageCount > 0 || unseenOnly)) ? (
                         <div className="mb-2 flex flex-wrap items-center gap-2">
-                          {stats && stats.newToday > 0 && filter.postedWithinDays === 'any' ? (
+                          {newToday > 0 ? (
                             <button
                               type="button"
                               onClick={() => onFilter({ ...filter, postedWithinDays: '1' })}
@@ -1131,7 +1103,7 @@ export function JobsBoard({
                               title="Show roles posted in the last 24 hours"
                             >
                               <span className="jobs-dot jobs-dot--good" aria-hidden />
-                              {stats.newToday.toLocaleString()} new today
+                              {newToday.toLocaleString()} new today
                             </button>
                           ) : null}
                           {onToggleUnseenOnly && (viewedOnPageCount > 0 || unseenOnly) ? (
@@ -1191,232 +1163,35 @@ export function JobsBoard({
                   </SkillHoverProvider>
 
                   {previewJob ? (
-                    <JobPreview docked={dockPreview}>
-                      <div className="-mt-1 flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] pb-2">
-                        <span className="text-[length:var(--fs-xs)] font-medium tabular-nums text-ink3">
-                          Quick preview · {Math.max(1, displayJobs.indexOf(previewJob) + 1)} /{' '}
-                          {displayJobs.length}
-                        </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            aria-label="Previous preview role"
-                            disabled={displayJobs.indexOf(previewJob) <= 0}
-                            onClick={() => {
-                              const previous = displayJobs[displayJobs.indexOf(previewJob) - 1];
-                              if (previous) setFocusedJobId(previous.id);
-                            }}
-                            className="grid size-7 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-40"
-                          >
-                            <ChevronUp className="h-3.5 w-3.5" aria-hidden />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Next preview role"
-                            disabled={displayJobs.indexOf(previewJob) >= displayJobs.length - 1}
-                            onClick={() => {
-                              const next = displayJobs[displayJobs.indexOf(previewJob) + 1];
-                              if (next) setFocusedJobId(next.id);
-                            }}
-                            className="grid size-7 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-40"
-                          >
-                            <ChevronDown className="h-3.5 w-3.5" aria-hidden />
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Close preview"
-                            onClick={() => setSplitPreview(false)}
-                            className="grid size-7 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
-                          >
-                            <X className="h-3.5 w-3.5" aria-hidden />
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-start gap-2.5">
-                        <CompanyAvatar
-                          name={previewJob.companyName}
-                          logoUrl={jobLogoUrl(previewJob)}
-                          slug={previewJob.companySlug}
-                          className="h-9 w-9 shrink-0 rounded-lg"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[length:var(--fs-xs)] font-medium text-ink2">
-                            {previewJob.companyName}
-                          </p>
-                          <h4 className="text-sm font-semibold leading-snug tracking-[-0.01em] text-ink">
-                            {previewJob.title}
-                          </h4>
-                        </div>
-                        {(() => {
-                          const fit = displayMatchScore(
-                            matches[previewJob.id] ?? null,
-                            previewJob.matchScore ?? null,
-                          );
-                          return fit != null ? <MatchRing score={fit} size={32} /> : null;
-                        })()}
-                      </div>
-
-                      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[length:var(--fs-xs)] text-ink3">
-                        {[
-                          salaryLabel(previewJob),
-                          jobWorkMode(previewJob)
-                            ? WORK_MODE_LABELS[jobWorkMode(previewJob)!]
-                            : null,
-                          previewJob.seniority ? seniorityLabel(previewJob.seniority) : null,
-                          formatJobLocation(previewJob.location).label || null,
-                        ]
-                          .filter((item): item is string => Boolean(item))
-                          .map((item, index) => (
-                            <span
-                              key={item}
-                              className={cn(
-                                index === 0 && salaryLabel(previewJob) && 'font-medium text-ink',
-                              )}
-                            >
-                              {index > 0 ? (
-                                <span aria-hidden className="mr-1.5 opacity-60">
-                                  ·
-                                </span>
-                              ) : null}
-                              {item}
-                            </span>
-                          ))}
-                      </p>
-
-                      {(() => {
-                        const m = matches[previewJob.id];
-                        const skills = (
-                          m?.matchedSkills.length
-                            ? m.matchedSkills
-                            : extractSkills(`${previewJob.title} ${previewJob.department ?? ''}`)
-                        ).slice(0, 6);
-                        if (skills.length === 0) return null;
-                        return (
-                          <div className="flex flex-wrap gap-1">
-                            {skills.map((skill) => (
-                              <span key={skill} className="jobs-tag">
-                                {skillLabel(skill)}
-                              </span>
-                            ))}
-                          </div>
+                    <JobPreview
+                      docked={dockPreview}
+                      index={Math.max(0, focusedIndex)}
+                      count={displayJobs.length}
+                      onNavigate={(index) => {
+                        const next = displayJobs[index];
+                        if (next) focusByKey(next.id);
+                      }}
+                      onClose={() => {
+                        setSplitPreview(false);
+                        const row = document.querySelector<HTMLElement>(
+                          `[data-job-open="${CSS.escape(previewJob.id)}"]`,
                         );
-                      })()}
-
-                      <dl className="grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-3 text-[length:var(--fs-xs)] text-ink3">
-                        <div className="flex items-center justify-between gap-2">
-                          <dt>Source</dt>
-                          <dd className="truncate text-ink2">
-                            {sourceLabel(previewJob.source)}
-                            {previewJob.department
-                              ? ` · ${departmentLabel(previewJob.department)}`
-                              : ''}
-                          </dd>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <dt>Ghost signal</dt>
-                          <dd className="inline-flex items-center gap-1.5 tabular-nums text-ink2">
-                            <span
-                              className={cn(
-                                'jobs-dot',
-                                {
-                                  low: 'jobs-dot--good',
-                                  med: 'jobs-dot--warn',
-                                  high: 'jobs-dot--bad',
-                                }[ghostLabel(previewJob.ghostScore).level],
-                              )}
-                              aria-hidden
-                            />
-                            {Math.round(previewJob.ghostScore)}% risk
-                          </dd>
-                        </div>
-                      </dl>
-
-                      {(() => {
-                        const app = applicationsByJob.get(previewJob.id) ?? null;
-                        const queued = Boolean(app && aiQueuedAppIds?.has(app.id));
-                        const aiBusy = aiApplyingJobId === previewJob.id;
-                        return (
-                          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
-                            {onAIApply &&
-                              !jobIsClosed(previewJob.status) &&
-                              app?.status !== 'applied' &&
-                              previewJob.applicationChannel !== 'internal' && (
-                                <button
-                                  type="button"
-                                  disabled={aiBusy}
-                                  onClick={() => void onAIApply(previewJob)}
-                                  className="jobs-btn-hue"
-                                >
-                                  {aiBusy ? (
-                                    <Loader2
-                                      className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
-                                      aria-hidden
-                                    />
-                                  ) : (
-                                    <Bot className="h-3.5 w-3.5" aria-hidden />
-                                  )}
-                                  {queued
-                                    ? 'Wake AI Apply'
-                                    : aiApplyProLocked
-                                      ? 'AI Apply · Pro'
-                                      : 'AI Apply'}
-                                </button>
-                              )}
-                            {canSave && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (app && onUnsave && app.status === 'saved') {
-                                    void onUnsave(app.id);
-                                  } else if (!app) {
-                                    void onSave(previewJob.id);
-                                  } else {
-                                    onOpen(previewJob.id);
-                                  }
-                                }}
-                                className="jobs-btn-soft"
-                              >
-                                {app ? (
-                                  <>
-                                    <span
-                                      data-hue={stageOf(app.status).hue}
-                                      className="jobs-dot"
-                                      aria-hidden
-                                    />
-                                    {statusLabel(app.status)}
-                                  </>
-                                ) : (
-                                  <>
-                                    <BookmarkPlus className="h-3.5 w-3.5" aria-hidden />
-                                    Save
-                                  </>
-                                )}
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => onOpen(previewJob.id)}
-                              className="jobs-btn-soft"
-                            >
-                              Full posting
-                            </button>
-                            {isSafeHttpUrl(previewJob.applyUrl) && (
-                              <a
-                                href={previewJob.applyUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`Open employer application for ${previewJob.title}`}
-                                data-icon-only
-                                className="jobs-btn-soft ml-auto"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-                              </a>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </JobPreview>
+                        (row ?? searchRef.current)?.focus({ preventScroll: true });
+                      }}
+                      job={previewJob}
+                      match={matches[previewJob.id] ?? null}
+                      application={applicationsByJob.get(previewJob.id) ?? null}
+                      signals={prefs.signals}
+                      canSave={canSave}
+                      guestSave={guestSave}
+                      onOpen={onOpen}
+                      onSave={onSave}
+                      {...(onUnsave ? { onUnsave } : {})}
+                      {...(onAIApply ? { onAIApply } : {})}
+                      aiApplyProLocked={aiApplyProLocked}
+                      aiQueuedAppIds={aiQueuedAppIds}
+                      aiApplyingJobId={aiApplyingJobId}
+                    />
                   ) : null}
                 </div>
               </div>

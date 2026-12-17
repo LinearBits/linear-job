@@ -9,7 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { usePrimaryExtensionStoreHref } from '@jobs/shell/hub/shared/extensionStoreLinks';
+import { useExtensionStoreListing } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import { APPLY_CARDS, jobsHref, JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   extensionButtonClass,
@@ -41,7 +41,7 @@ const GUIDES = [
     id: 'connect',
     icon: Puzzle,
     title: 'Connect or reconnect',
-    body: 'Install Job Companion from the Chrome Web Store, open Linear Jobs → AI Apply → Setup, and click Connect this Chrome to pair in one click (or create a connection key and paste it into the extension settings). Revoke old browsers from the same screen.',
+    body: 'Install Job Companion in a supported desktop browser. Open Linear Jobs → AI Apply → Setup, connect your browser and confirm the account in the extension window. If AI Apply is off, open Job Companion in Jobs settings. You can revoke old browsers there too.',
   },
   {
     id: 'queued-updates',
@@ -64,7 +64,7 @@ const GUIDES = [
 ];
 
 export function BrowserExtensionSupportPage() {
-  const storeHref = usePrimaryExtensionStoreHref();
+  const store = useExtensionStoreListing();
   return (
     <ExtensionPublicPage
       titleId="browser-extension-support-title"
@@ -110,9 +110,9 @@ export function BrowserExtensionSupportPage() {
         aria-label="Extension help links"
         className="flex flex-wrap items-center gap-2 border-t border-edge pt-4"
       >
-        {storeHref && (
-          <a href={storeHref} target="_blank" rel="noreferrer" className={extensionButtonClass}>
-            Install from Chrome Web Store
+        {store && (
+          <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
+            Install from {store.name}
             <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden />
           </a>
         )}

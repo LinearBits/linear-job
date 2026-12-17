@@ -50,6 +50,34 @@ function bar(props: Partial<JobsFilterBarProps> = {}) {
 afterEach(cleanup);
 
 describe('JobsFilterBar', () => {
+  it('filters for posted hourly rates when applying the hourly preset', async () => {
+    const { onFilter } = bar();
+    fireEvent.click(screen.getByRole('button', { name: 'Quick searches' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Hourly contracts/ }));
+    await waitFor(() =>
+      expect(onFilter).toHaveBeenCalledWith(
+        expect.objectContaining({
+          employmentTypes: ['contract', 'temporary'],
+          payUnit: 'hour',
+          payPeriod: 'hour',
+        }),
+      ),
+    );
+  });
+
+  it('applies a quick search without losing the current query', async () => {
+    const { onFilter } = bar({ filter: { ...EMPTY_JOBS_FILTER, query: 'Rust' } });
+    const trigger = screen.getByRole('button', { name: 'Quick searches' });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: /^Remote full-time/ }));
+    await waitFor(() =>
+      expect(onFilter).toHaveBeenCalledWith(
+        expect.objectContaining({ query: 'Rust', workMode: 'remote', employmentType: 'full_time' }),
+      ),
+    );
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('shows a set filter as its value on the pill, with a clear button', () => {
     const { onFilter } = bar({
       filter: { ...EMPTY_JOBS_FILTER, workMode: 'hybrid', postedWithinDays: '3' },

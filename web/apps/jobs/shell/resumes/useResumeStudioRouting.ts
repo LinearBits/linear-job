@@ -43,6 +43,7 @@ const PANELS = new Set([
   'meaning',
   'tailor',
   'matches',
+  'encyclopedia',
   'prepare',
   'design',
   'source',

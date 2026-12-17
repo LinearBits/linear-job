@@ -67,6 +67,20 @@ describe('nextJobsInterview', () => {
       ),
     ).toBeNull();
   });
+
+  it('skips a past session earlier today and a live round when offering Learn prep', () => {
+    const next = nextJobsInterview(
+      [
+        event({ id: 'past', startsAt: '2026-11-16T07:00:00' }),
+        event({ id: 'live', startsAt: '2026-11-16T09:00:00' }),
+        event({ id: 'invalid', startsAt: 'invalid' }),
+        event({ id: 'upcoming', startsAt: '2026-11-16T15:00:00' }),
+      ],
+      new Map(),
+      NOW,
+    );
+    expect(next?.eventId).toBe('upcoming');
+  });
 });
 
 describe('learnProfileMatches', () => {

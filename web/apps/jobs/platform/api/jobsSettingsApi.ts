@@ -1,3 +1,4 @@
+import { normalizeRadarWatchlist } from '@jobs/lib/radar/radarIndex';
 import { getUserSettings, mergeSettingsNamespace } from '@/platform/api/userSettingsApi';
 
 /**
@@ -13,6 +14,7 @@ import { getUserSettings, mergeSettingsNamespace } from '@/platform/api/userSett
 export const JOBS_SETTINGS_KEY = 'jobs';
 
 export interface JobsSettings {
+  radarWatchlist?: string[];
   /** Board saved-search presets kept for accounts without server saved searches. */
   savedSearches?: unknown[];
 }
@@ -23,7 +25,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function readNamespace(raw: unknown): JobsSettings {
   if (!isRecord(raw)) return {};
-  return Array.isArray(raw.savedSearches) ? { savedSearches: raw.savedSearches } : {};
+  return {
+    ...(Array.isArray(raw.savedSearches) ? { savedSearches: raw.savedSearches } : {}),
+    ...(Array.isArray(raw.radarWatchlist)
+      ? { radarWatchlist: normalizeRadarWatchlist(raw.radarWatchlist) }
+      : {}),
+  };
+}
+
+export async function setRadarPin(
+  slug: string,
+  pinned: boolean,
+  initial: readonly string[],
+): Promise<string[] | null> {
+  const saved = await mergeSettingsNamespace(JOBS_SETTINGS_KEY, (current) => {
+    const namespace = isRecord(current) ? current : {};
+    // Replay this one edit on the newest revision, including after a concurrent write.
+    const pins = readNamespace(namespace).radarWatchlist ?? initial;
+    return {
+      ...namespace,
+      radarWatchlist: normalizeRadarWatchlist(
+        pinned ? [...pins, slug] : pins.filter((key) => key !== slug),
+      ),
+    };
+  });
+  return saved ? (readNamespace(saved[JOBS_SETTINGS_KEY]).radarWatchlist ?? null) : null;
 }
 
 function searchId(value: unknown): string | null {

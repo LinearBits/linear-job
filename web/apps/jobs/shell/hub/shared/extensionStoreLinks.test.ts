@@ -3,6 +3,7 @@ import { normalizeJobsSiteConfig } from '@/lib/siteConfig';
 import {
   DEFAULT_CHROME_EXTENSION_STORE_URL,
   publishedExtensionStoreLinks,
+  storeLinkForThisBrowser,
   trustedStoreHref,
 } from './extensionStoreLinks';
 
@@ -13,6 +14,28 @@ const CHROME_OVERRIDE = 'https://chromewebstore.google.com/detail/linear-job-com
 describe('extensionStoreLinks', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('matches install links by browser regardless of marketplace order', () => {
+    const links = publishedExtensionStoreLinks({
+      chrome: CHROME_OVERRIDE,
+      edge: EDGE,
+      firefox: FIREFOX,
+    });
+    expect(storeLinkForThisBrowser(links, 'edge')?.href).toBe(EDGE);
+    expect(storeLinkForThisBrowser(links, 'chrome')?.href).toBe(CHROME_OVERRIDE);
+    expect(storeLinkForThisBrowser(links, 'firefox')?.href).toBe(FIREFOX);
+    expect(storeLinkForThisBrowser(links, 'safari')).toBeUndefined();
+    expect(storeLinkForThisBrowser(links, 'mobile')).toBeUndefined();
+  });
+
+  it('allows Chrome listings in Edge without advertising unrelated stores', () => {
+    const chrome = publishedExtensionStoreLinks({ chrome: CHROME_OVERRIDE });
+    const others = publishedExtensionStoreLinks({ edge: EDGE, firefox: FIREFOX });
+    expect(storeLinkForThisBrowser(chrome, 'edge')?.href).toBe(CHROME_OVERRIDE);
+    expect(storeLinkForThisBrowser(others, 'chrome')).toBeUndefined();
+    expect(storeLinkForThisBrowser(chrome, 'firefox')).toBeUndefined();
+    expect(storeLinkForThisBrowser([], 'edge')).toBeUndefined();
   });
 
   it('omits store links when neither the installation nor the build publishes them', () => {

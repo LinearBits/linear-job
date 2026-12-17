@@ -25,6 +25,7 @@ export function SettingsLayout({
   const [query, setQuery] = useState('');
   const layoutRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const layout = layoutRef.current;
     const rail = railRef.current;
@@ -38,6 +39,19 @@ export function SettingsLayout({
     observer.observe(rail, { box: 'border-box' });
     return () => observer.disconnect();
   }, []);
+
+  const activeId = hash.slice(1) || groups[0]?.sections[0]?.[0];
+  useLayoutEffect(() => {
+    const nav = navRef.current;
+    const item = nav?.querySelector<HTMLElement>('[aria-current="location"]');
+    if (!nav || !item) return;
+    const bounds = nav.getBoundingClientRect();
+    const link = item.getBoundingClientRect();
+    if (link.left < bounds.left) nav.scrollLeft += link.left - bounds.left;
+    else if (link.right > bounds.right) nav.scrollLeft += link.right - bounds.right;
+    if (link.top < bounds.top) nav.scrollTop += link.top - bounds.top;
+    else if (link.bottom > bounds.bottom) nav.scrollTop += link.bottom - bounds.bottom;
+  }, [activeId, groups, query]);
 
   const terms = query.trim().toLowerCase().split(/\s+/);
   const visible = groups.flatMap(({ title, sections }) => {
@@ -54,10 +68,10 @@ export function SettingsLayout({
       size={wide ? 'large' : 'default'}
       className="@container/settings px-0 sm:px-0"
     >
-      <div className="grid min-w-0 items-start gap-3 @4xl/settings:grid-cols-[var(--studio-rail-w,14.5rem)_minmax(0,1fr)] @4xl/settings:gap-4">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-3 @4xl/settings:grid-cols-[var(--studio-rail-w,14.5rem)_minmax(0,1fr)] @4xl/settings:gap-4">
         <aside
           ref={railRef}
-          className="sticky top-0 z-10 min-w-0 space-y-1.5 border-b border-edge bg-surface-75 p-2 @4xl/settings:rounded-[var(--radius)] @4xl/settings:border"
+          className="sticky top-0 z-10 flex min-w-0 flex-col gap-1.5 overflow-x-clip border-b border-edge bg-surface-75 p-2 @4xl/settings:rounded-[var(--radius)] @4xl/settings:border"
         >
           <InnerSideBarFilterSearchInput
             label="Find a settings section"
@@ -65,8 +79,21 @@ export function SettingsLayout({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onClear={() => setQuery('')}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === 'Escape') {
+                event.stopPropagation();
+                event.preventDefault();
+                if (query) setQuery('');
+                else event.currentTarget.blur();
+              } else if (event.key === 'Enter' && query.trim()) {
+                event.preventDefault();
+                railRef.current?.querySelector<HTMLAnchorElement>('nav a')?.click();
+              }
+            }}
           />
           <nav
+            ref={navRef}
             aria-label="Settings sections"
             className="flex min-w-0 gap-1 overflow-x-auto @4xl/settings:max-h-[65dvh] @4xl/settings:flex-col @4xl/settings:overflow-y-auto"
           >
@@ -82,7 +109,7 @@ export function SettingsLayout({
                 </InnerSideBarTitle>
                 {sections.map(([id, name]) => {
                   const target = '#' + id;
-                  const isActive = hash === target;
+                  const isActive = id === activeId;
                   return (
                     <Link
                       key={id}
@@ -124,7 +151,7 @@ export function SettingsLayout({
             />
           )}
         </aside>
-        <div className="flex min-w-0 flex-col gap-4 @max-4xl/settings:[&_[id][tabindex='-1']]:scroll-mt-[calc(var(--jobs-settings-rail-height,0px)_+_0.75rem)]">
+        <div className="flex min-w-0 flex-col gap-3 @max-4xl/settings:[&_[id][tabindex='-1']]:scroll-mt-[calc(var(--jobs-settings-rail-height,0px)_+_0.75rem)]">
           {children}
         </div>
       </div>

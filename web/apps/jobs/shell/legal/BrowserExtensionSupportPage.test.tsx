@@ -1,13 +1,29 @@
 /**
  * @vitest-environment happy-dom
  */
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_CHROME_EXTENSION_STORE_URL } from '@jobs/shell/hub/shared/extensionStoreLinks';
 import { BrowserExtensionSupportPage } from './BrowserExtensionSupportPage';
 
 describe('BrowserExtensionSupportPage', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it('names the matching Edge store when Chrome and Edge listings are published', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Chrome/131.0 Safari/537.36 Edg/131.0');
+    const edge = 'https://microsoftedge.microsoft.com/addons/detail/linear-job-companion/abc';
+    vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
+    vi.stubEnv('VITE_JOB_EXTENSION_EDGE_URL', edge);
+    render(<BrowserExtensionSupportPage />);
+    const install = screen.getByRole('link', { name: 'Install from Microsoft Edge Add-ons' });
+    expect(install.getAttribute('href')).toBe(edge);
+    expect(screen.queryByText(/Chrome Web Store/)).toBeNull();
+  });
+
   it('publishes actionable connection, queue, permission, and contact help', () => {
     vi.stubEnv('VITE_JOB_EXTENSION_CHROME_URL', DEFAULT_CHROME_EXTENSION_STORE_URL);
     // Rendered with no router: the public page lives outside the Jobs app.

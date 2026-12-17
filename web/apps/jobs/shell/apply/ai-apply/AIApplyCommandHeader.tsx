@@ -6,11 +6,12 @@ import {
   Eye,
   KeyRound,
   Mail,
+  PanelRight,
   Play,
   Send,
   ShieldCheck,
   SlidersHorizontal,
-  Sparkles,
+  BookmarkPlus,
 } from 'lucide-react';
 import {
   JobsCommandRow,
@@ -21,9 +22,12 @@ import {
 import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { cn } from '@/lib/utils/cn';
 import type { AIApplyOverview, AIApplyRun, AIApplySettingsPatch } from './aiApplyApi';
 import { AIApplyEngineMenu } from './AIApplyEngineBar';
 import type { AIApplyTab } from './useAIApplyData';
+
+const UNLIMITED_CREDITS = 100000;
 
 interface AIApplyCommandHeaderProps {
   overview: AIApplyOverview;
@@ -40,6 +44,8 @@ interface AIApplyCommandHeaderProps {
   firstBlockerRun: AIApplyRun | null;
   emailReviewCount: number;
   emailReviewHasMore: boolean;
+  controlsOpen?: boolean;
+  onToggleControls?: () => void;
   onChooseTab: (tab: AIApplyTab) => boolean;
   onFocusNeedsUser: () => void;
   onSetRunStatusFilter: (status: 'all' | 'queued' | 'needs_user' | 'running') => void;
@@ -53,10 +59,10 @@ interface AIApplyCommandHeaderProps {
   onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenAutomation: () => void;
-  onOpenQueueBuilder: () => void;
+  onChooseSaved: () => void;
 }
 
-/** Top command bar with live status dot, folded filter pills, tab switcher, and engine controls. */
+/** Ultra-dense top command strip with live telemetry, inline metrics, tab switcher, and controls toggle. */
 export function AIApplyCommandHeader({
   overview,
   cockpitRun,
@@ -72,6 +78,8 @@ export function AIApplyCommandHeader({
   firstBlockerRun,
   emailReviewCount,
   emailReviewHasMore,
+  controlsOpen = false,
+  onToggleControls,
   onChooseTab,
   onFocusNeedsUser,
   onSetRunStatusFilter,
@@ -81,15 +89,17 @@ export function AIApplyCommandHeader({
   onUpdateSettings,
   onToggleBrowserRunner,
   onOpenAutomation,
-  onOpenQueueBuilder,
+  onChooseSaved,
 }: AIApplyCommandHeaderProps) {
   const needsUserCount = overview.counts.needs_user ?? 0;
   const queuedCount = overview.counts.queued ?? 0;
   const runningCount = overview.counts.running ?? 0;
   const submittedCount = overview.counts.submitted ?? 0;
+  const balance = overview.credits.balance;
+  const creditsLabel =
+    balance == null ? null : balance >= UNLIMITED_CREDITS ? 'UNL' : `${balance} cr`;
+  const readinessBlockers = overview.readiness?.blockersCount ?? 0;
 
-  // A filter pill reads pressed only while Apply shows that filter, and a click
-  // toggles exactly what it shows: from another tab it turns the filter on.
   const queueFilterOn = (status: 'queued' | 'running' | 'needs_user') =>
     tab === 'apply' && runStatusFilter === status;
 
@@ -158,7 +168,6 @@ export function AIApplyCommandHeader({
     });
   }
 
-  // The dot says whether the page is live; the "Needs you" pill carries the count.
   const liveLabel = liveError ? 'Updates interrupted' : active ? 'Live' : 'Idle';
 
   return (
@@ -167,11 +176,18 @@ export function AIApplyCommandHeader({
       hue="indigo"
       className="jobs-cmd--phone-actions-top"
       status={
-        <span role="status">
+        <span className="inline-flex items-center gap-2" role="status">
           <JobsLiveDot label={liveLabel} tone={liveError ? 'warn' : active ? 'good' : 'idle'} />
+          {creditsLabel ? (
+            <span
+              className="hidden rounded border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums text-ink2 xl:inline-flex"
+              title="Spendable application credits"
+            >
+              {creditsLabel}
+            </span>
+          ) : null}
         </span>
       }
-      // Two pills at most; "Needs you" and emails to check never fold away.
       stats={<FoldedStatPills label="AI Apply status" items={statItems} max={2} />}
       views={
         <JobsSegmented
@@ -188,7 +204,6 @@ export function AIApplyCommandHeader({
       }
       actions={
         <>
-          {/* Checks and tools share one overflow pill; the row keeps one primary action. */}
           <MoreMenu label="AI Apply tools" iconOnly width={288}>
             {(close) => (
               <>
@@ -236,15 +251,39 @@ export function AIApplyCommandHeader({
             onToggleBrowserRunner={onToggleBrowserRunner}
             onOpenSettings={onOpenAutomation}
           />
+          {tab === 'apply' && onToggleControls ? (
+            <button
+              type="button"
+              aria-pressed={controlsOpen}
+              aria-label={controlsOpen ? 'Hide controls rail' : 'Show controls rail'}
+              title="Toggle automation controls and readiness rail"
+              onClick={onToggleControls}
+              className={cn(
+                'relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
+                controlsOpen
+                  ? 'border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] text-ink'
+                  : 'border-[var(--jobs-hairline)] bg-panel text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
+              )}
+            >
+              <PanelRight className="size-3.5" aria-hidden />
+              <span className="hidden xl:inline">Controls</span>
+              {readinessBlockers > 0 ? (
+                <span
+                  aria-label={`${readinessBlockers} readiness ${readinessBlockers === 1 ? 'blocker' : 'blockers'}`}
+                  className="size-1.5 rounded-full bg-bad"
+                />
+              ) : null}
+            </button>
+          ) : null}
           <button
             type="button"
             className="jobs-btn-hue"
             disabled={busy !== null}
-            onClick={onOpenQueueBuilder}
-            title="Pick saved or captured roles to queue in AI Apply"
+            onClick={onChooseSaved}
+            title="Review saved roles before queuing them"
           >
-            <Sparkles className="size-3.5" aria-hidden />
-            <span className="max-sm:sr-only">Queue saved jobs</span>
+            <BookmarkPlus className="size-3.5" aria-hidden />
+            <span className="max-sm:sr-only">Choose saved roles</span>
           </button>
         </>
       }

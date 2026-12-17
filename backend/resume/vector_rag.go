@@ -18,20 +18,29 @@ const (
 )
 
 // TokenSavingsStats reports how many tokens were saved by retrieving top-K
-// chunks from linear_job.resume_chunks and returning a compact patch instead
-// of sending and echoing the full ResumeMapping JSON.
+// chunks from linear_job.resume_chunks, distilling job description boilerplate,
+// provider prompt prefix caching, and exact/similarity cache reuse instead of
+// sending and echoing the full ResumeMapping JSON.
 type TokenSavingsStats struct {
-	TotalResumeTokens int      `json:"totalResumeTokens"`
-	SentChunkTokens   int      `json:"sentChunkTokens"`
-	SavedTokens       int      `json:"savedTokens"`
-	SavedPercent      int      `json:"savedPercent"`
-	TotalChunks       int      `json:"totalChunks"`
-	SelectedChunks    int      `json:"selectedChunks"`
-	EmbeddedChunks    int      `json:"embeddedChunks"`
-	EmbeddingModel    string   `json:"embeddingModel"`
-	VectorMode        string   `json:"vectorMode"` // "vector_rag" | "section_rag" | "full_context"
-	Scope             string   `json:"scope"`
-	MatchedPaths      []string `json:"matchedPaths"`
+	TotalResumeTokens  int      `json:"totalResumeTokens"`
+	SentChunkTokens    int      `json:"sentChunkTokens"`
+	SavedTokens        int      `json:"savedTokens"`
+	SavedPercent       int      `json:"savedPercent"`
+	TotalChunks        int      `json:"totalChunks"`
+	SelectedChunks     int      `json:"selectedChunks"`
+	EmbeddedChunks     int      `json:"embeddedChunks"`
+	EmbeddingModel     string   `json:"embeddingModel"`
+	VectorMode         string   `json:"vectorMode"` // "vector_rag" | "section_rag" | "full_context" | "lean_delta"
+	Scope              string   `json:"scope"`
+	MatchedPaths       []string `json:"matchedPaths"`
+	JDOriginalTokens   int      `json:"jdOriginalTokens,omitempty"`
+	JDDistilledTokens  int      `json:"jdDistilledTokens,omitempty"`
+	JDSavedTokens      int      `json:"jdSavedTokens,omitempty"`
+	PromptCachedTokens int      `json:"promptCachedTokens,omitempty"`
+	CacheHitKind       string   `json:"cacheHitKind,omitempty"` // "exact" | "similar"
+	SimilarityPercent  int      `json:"similarityPercent,omitempty"`
+	MatchedFromLabel   string   `json:"matchedFromLabel,omitempty"`
+	TailorDepth        string   `json:"tailorDepth,omitempty"` // "lean" | "full"
 }
 
 // ResumeChunkVectorInfo describes one indexed chunk in linear_job.resume_chunks.

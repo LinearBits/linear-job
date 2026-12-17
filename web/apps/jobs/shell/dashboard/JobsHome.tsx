@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
-  BellRing,
+  Star,
   CalendarCheck2,
   Kanban,
   KeyRound,
@@ -18,11 +18,12 @@ import {
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
+import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 import type { JobsStat } from '@jobs/design/components/JobsCommandRow';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
-import { JOBS_PATHS, resumeMatchesPath } from '@jobs/jobsPaths';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useInboxUnread } from '@jobs/shell/pipeline';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -37,7 +38,7 @@ import { scopedJobsKey } from '@jobs/store/jobsAccountScope';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { HomeDiscover } from './HomeDiscover';
 import { HomeBattlePlanCard } from './HomeBattlePlanCard';
-import { HomeSearchPanel, RoleShortcuts } from './HomeSearchPanel';
+import { HomeSearchPanel } from './HomeSearchPanel';
 import { useHomeDiscover } from './useHomeDiscover';
 import {
   InterviewsCard,
@@ -45,7 +46,7 @@ import {
   NeedsAttentionMenu,
   PipelineCard,
   ResumeCard,
-  SavedSearchesCard,
+  WatchlistCard,
 } from './HomeCards';
 import { HomeCustomizeMenu, useHomeLayout, type HomeCardId } from './HomeCustomize';
 import {
@@ -55,7 +56,6 @@ import {
   type HomeActionInput,
 } from './jobsHomeModel';
 import { useJobsHomeData } from './useJobsHomeData';
-import { STRONG_FIT_SCORE } from '@jobs/shell/jobs/data/fitThresholds';
 
 const XL_SPAN = {
   2: 'xl:col-span-2',
@@ -117,14 +117,6 @@ const WeeklyCareerReportDialog = lazy(() =>
   import('./WeeklyCareerReportDialog').then((m) => ({ default: m.WeeklyCareerReportDialog })),
 );
 
-/**
- * `/jobs` › For you: the search hero (what · where · Search, Remote, Browse,
- * recent searches), then the seeker's own search — summary pills, "Needs
- * attention", and the tracker, interviews, saved-search, résumé and Learn cards
- * they can hide and reorder — and what is hiring: the newest roles (fit, Save)
- * and the companies with the most openings. Visitors get a quiet version: one
- * sign-in card, their device tracker once it holds a role, and what is hiring.
- */
 export function JobsHome() {
   const { identityEpoch, profile, userId } = useAuth();
   return <JobsHomeContent key={`${identityEpoch}:${profile?.id ?? userId ?? 'guest'}`} />;
@@ -158,7 +150,7 @@ function VisitorCard() {
           Track jobs across devices
         </h2>
         <p className="jobs-visitor-card__text">
-          Sign in to save searches and get alerts when new jobs match.
+          Keep applications, notes and interview plans in sync.
         </p>
       </div>
       <button
@@ -246,28 +238,26 @@ function SetupChip() {
 }
 
 function JobsHomeContent() {
+  const gate = useFeatureGate();
   const now = useVisibleNow();
   const [reportOpen, setReportOpen] = useState(false);
   const unread = useInboxUnread();
   const { prefs, dismissAction, restoreDismissedActions } = useJobsUiPrefs();
   const signedIn = useSignedIn();
   const { loading: authLoading } = useAuth();
-  const { pipeline, savedSearches, interviews, resume, activity, mailAwaiting, retry } =
-    useJobsHomeData();
-  const discover = useHomeDiscover({
-    resumeId: resume.status === 'ready' ? (resume.data?.resume.id ?? null) : null,
-    onSaved: retry,
-  });
-
+  const { pipeline, interviews, resume, activity, mailAwaiting, retry } = useJobsHomeData();
+  const discover = useHomeDiscover();
   const upcoming = useMemo(
     () => (interviews.status === 'ready' ? upcomingInterviews(interviews.data, now) : []),
     [interviews, now],
   );
   const readiness = resume.status === 'ready' ? resumeReadiness(resume.data?.resume ?? null) : null;
   const actionInput: HomeActionInput = {
+    canPractice: gate(['learn']),
+    hasInbox: gate(['jobs_inbox']),
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
     followUps: pipeline.status === 'ready' ? pipeline.data.followUps : null,
-    savedSearches: savedSearches.status === 'ready' ? savedSearches.data : null,
+    savedSearches: null,
     interviews: interviews.status === 'ready' ? upcoming : null,
     unread,
     awaitingReplies: mailAwaiting,
@@ -296,7 +286,7 @@ function JobsHomeContent() {
     if (applied7 != null) {
       items.push({
         id: 'goal',
-        label: `of ${prefs.weeklyGoal} this week`,
+        label: 'applied in 7 days',
         value: applied7,
         title: 'Applications sent in the last 7 days, against your weekly goal',
         icon: Target,
@@ -315,34 +305,22 @@ function JobsHomeContent() {
         to: JOBS_PATHS.interviews,
       });
     }
-    // Alert hits only mean something once a search is saved.
-    if (savedSearches.status === 'ready' && savedSearches.data.total > 0) {
+    if (discover.watching.length) {
       items.push({
         id: 'alerts',
-        label: 'alert hits',
-        value: savedSearches.data.withHits.reduce((sum, item) => sum + item.hitCount, 0),
-        title: `New roles across ${savedSearches.data.total} saved ${savedSearches.data.total === 1 ? 'search' : 'searches'}`,
-        icon: BellRing,
+        label: 'pinned',
+        value: discover.watching.length,
+        title: 'Employers on your watchlist',
+        icon: Star,
         hue: 'sky',
-        to: JOBS_PATHS.search,
-      });
-    }
-    if (resume.status === 'ready' && resume.data?.strongMatches != null) {
-      items.push({
-        id: 'matches',
-        label: 'strong fits',
-        value: resume.data.strongMatches,
-        title: `Roles that match your résumé at ${STRONG_FIT_SCORE}% or more`,
-        icon: Sparkles,
-        hue: 'indigo',
-        to: resumeMatchesPath(),
+        to: `${JOBS_PATHS.companies}?watchlist=1`,
       });
     }
     return items;
-  }, [pipeline, prefs.weeklyGoal, savedSearches, interviews.status, upcoming, resume]);
+  }, [pipeline, prefs.weeklyGoal, interviews.status, upcoming, discover.watching.length]);
   const layout = useHomeLayout();
-  const settling = [pipeline, savedSearches, interviews].some((tile) => tile.status === 'loading');
-  const stale = [pipeline, savedSearches, interviews, resume, activity].some(
+  const settling = [pipeline, interviews].some((tile) => tile.status === 'loading');
+  const stale = [pipeline, interviews, resume, activity].some(
     (tile) => tile.status === 'ready' && tile.stale,
   );
 
@@ -377,14 +355,7 @@ function JobsHomeContent() {
         className={grid.spans.resume}
       />
     ),
-    alerts: (
-      <SavedSearchesCard
-        key="alerts"
-        tile={savedSearches}
-        onRetry={retry}
-        className={grid.spans.alerts}
-      />
-    ),
+    alerts: <WatchlistCard key="alerts" data={discover} className={grid.spans.alerts} />,
     learn: <LearnCard key="learn" className={grid.spans.learn} />,
   };
 
@@ -431,7 +402,7 @@ function JobsHomeContent() {
                 <MenuItem
                   icon={KeyRound}
                   hue="amber"
-                  label="AI keys"
+                  label="AI providers"
                   hint="Connect OpenAI, Anthropic or Gemini"
                   to={`${JOBS_PATHS.settings}#ai-keys`}
                   close={close}
@@ -486,8 +457,8 @@ function JobsHomeContent() {
     // a member never sees the visitor card (or the reverse) flash and swap.
     return (
       <JobsScrollFrame width="wide" innerClassName="jobs-home">
-        <HomeSearchPanel stats={discover.stats} />
-        <HomeDiscover data={discover} now={now} />
+        <HomeSearchPanel data={discover} />
+        <HomeDiscover data={discover} />
       </JobsScrollFrame>
     );
   }
@@ -499,24 +470,23 @@ function JobsHomeContent() {
       pipeline.data.stages.active + pipeline.data.stages.closed > 0;
     return (
       <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
-        <HomeSearchPanel stats={discover.stats} />
-        <div className="jobs-home-columns">
-          <RoleShortcuts />
+        <div className="jobs-home-columns jobs-home-intro">
+          <HomeSearchPanel data={discover} />
           <VisitorCard />
         </div>
         {deviceRoles ? (
           <PipelineCard tile={pipeline} activity={activity} now={now} onRetry={retry} />
         ) : null}
-        <HomeDiscover data={discover} now={now} />
+        <HomeDiscover data={discover} />
       </JobsScrollFrame>
     );
   }
 
   return (
     <JobsScrollFrame width="wide" innerClassName="jobs-home">
-      <HomeSearchPanel stats={discover.stats} />
+      <HomeSearchPanel data={discover} />
       {cockpit}
-      <HomeDiscover data={discover} now={now} />
+      <HomeDiscover data={discover} />
       {reportOpen ? (
         <Suspense fallback={null}>
           <WeeklyCareerReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />

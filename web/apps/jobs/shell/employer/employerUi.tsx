@@ -1,6 +1,7 @@
 import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { NETWORK_ERROR_MESSAGE, SERVER_ERROR_MESSAGE } from '@linearbits/shared/api/request';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -469,25 +470,32 @@ const SERVER_MESSAGES: Record<string, string> = {
   'job changed; reload and retry': 'This role changed in another tab. Reload it and try again.',
   'idempotency key already used': 'That was already sent. Reload to see it.',
   conflict: 'Someone else changed this at the same time. Reload and try again.',
-  'request failed': 'Something went wrong on our side. Try again in a moment.',
   'rate limit exceeded': 'Too many requests at once. Wait a few seconds and try again.',
   'too many requests': 'Too many requests at once. Wait a few seconds and try again.',
   'invalid json': 'Something went wrong sending that. Reload the page and try again.',
 };
 
-export function employerErrorMessage(message: string, fallback: string): string {
-  const trimmed = message.trim();
-  if (!trimmed) return fallback;
-  const lower = trimmed.toLowerCase();
-  if (lower === 'failed to fetch' || lower.includes('networkerror') || lower.includes('load failed')) {
+export function employerErrorMessage(raw: string, fallback: string = SERVER_ERROR_MESSAGE): string {
+  const message = raw.trim();
+  if (
+    !message ||
+    message === SERVER_ERROR_MESSAGE ||
+    /^(?:request failed(?: \(\d{3}\))?|http \d{3}|internal server error|bad gateway|service unavailable)\.?$/i.test(
+      message,
+    )
+  )
+    return fallback;
+  if (
+    message === NETWORK_ERROR_MESSAGE ||
+    /^(?:failed to fetch|fetch failed|load failed|network request failed|network error|networkerror when attempting to fetch resource)\.?$/i.test(
+      message,
+    )
+  )
     return 'Check your internet connection and try again.';
-  }
-  if (/^request failed(\s*\(\d+\))?$/i.test(trimmed)) return fallback;
-  return SERVER_MESSAGES[lower] ?? trimmed;
+  const key = message.toLowerCase();
+  return Object.hasOwn(SERVER_MESSAGES, key) ? SERVER_MESSAGES[key]! : message;
 }
 
-export function compactError(error: unknown): string {
-  if (!(error instanceof Error)) return 'Something went wrong. Please try again.';
-  const message = error.message.trim();
-  return SERVER_MESSAGES[message.toLowerCase()] ?? message;
+export function compactError(error: unknown, fallback: string = SERVER_ERROR_MESSAGE): string {
+  return error instanceof Error ? employerErrorMessage(error.message, fallback) : fallback;
 }

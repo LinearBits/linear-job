@@ -16,7 +16,10 @@ export async function listConnectedApps(): Promise<{ apps: ConnectedApp[]; mcpUr
 }
 
 export async function disconnectApp(clientId: string): Promise<void> {
-  await apiRequestOrThrow(`/api/jobs/connected-apps/${encodeURIComponent(clientId)}`, {
+  const url = clientId.includes('/')
+    ? `/api/jobs/connected-apps?client_id=${encodeURIComponent(clientId)}`
+    : `/api/jobs/connected-apps/${encodeURIComponent(clientId)}`;
+  await apiRequestOrThrow(url, {
     method: 'DELETE',
   });
 }
@@ -61,18 +64,20 @@ export async function unlinkTelegram(): Promise<void> {
   await apiRequestOrThrow('/api/jobs/telegram', { method: 'DELETE' });
 }
 
-/** RFC 7591 client metadata, so snake_case. */
+/** RFC 7591 / CIMD client metadata, so snake_case. */
 export interface OAuthClientInfo {
   client_id: string;
   client_name: string;
+  client_kind?: string;
   redirect_uris: string[];
   scopes_supported?: string[];
 }
 
 export async function getOAuthClient(clientId: string): Promise<OAuthClientInfo> {
-  const res = await apiRequestOrThrow<{ client: OAuthClientInfo }>(
-    `/api/jobs/oauth/clients/${encodeURIComponent(clientId)}`,
-  );
+  const url = clientId.includes('/')
+    ? `/api/jobs/oauth/client?client_id=${encodeURIComponent(clientId)}`
+    : `/api/jobs/oauth/clients/${encodeURIComponent(clientId)}`;
+  const res = await apiRequestOrThrow<{ client: OAuthClientInfo }>(url);
   return res.client;
 }
 

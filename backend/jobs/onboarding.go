@@ -10,7 +10,7 @@ import (
 )
 
 // setupStatus is how far the candidate is through the guided setup: a résumé,
-// target titles, the vault essentials, matching switched on, a connected Job
+// target titles, the vault essentials, AI Apply enabled, a connected Job
 // Companion, and a first application kit (setupStepOrder). The MCP
 // get_setup_status tool and the Get started page share it.
 func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[string]any {
@@ -25,9 +25,7 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 	}
 	if prefs, err := h.repo.GetApplyPreferences(ctx, p.ID); err == nil {
 		status["preferences"] = len(prefs.Titles) > 0 || len(h.allTargetTitles(ctx, p.ID, prefs)) > 0
-		// AI Apply is on in manual mode by default, so the step that needs the
-		// candidate is the matching pass that brings it jobs.
-		status["matching"] = prefs.AutopilotEnabled
+
 	}
 	if vault, err := h.repo.GetApplicantProfile(ctx, p.ID); err == nil {
 		if vault != nil {
@@ -40,6 +38,7 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 	if store, ok := h.repo.(aiApplyStore); ok {
 		if settings, err := store.GetAIApplySettings(ctx, p.ID); err == nil {
 			status["aiApply"] = settings.Enabled
+			status["matching"] = settings.Enabled
 			status["aiApplyMode"] = settings.Mode
 		}
 	}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,7 +16,7 @@ import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { useLiveCatalog } from '@/content/catalogStore';
 import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
-import { listEventTypes, type CalendlyEventType } from '@/platform/api/calendlyApi';
+import { calendlyHashBody } from '@/lib/navigation/calendlyRoute';
 import {
   CALENDLY_COPY_FEEDBACK_MS,
   durationLabel,
@@ -35,6 +35,7 @@ import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
 import { useSyncedInterviewPad } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { SideSheet } from '../SideSheet';
 import { useSchedulingAvailable } from '../useSchedulingAvailable';
+import { useBookingLinks } from './useBookingLinks';
 import {
   adoptJobsInterview,
   learnProfileMatches,
@@ -43,6 +44,7 @@ import {
 } from './learnInterviewBridge';
 
 const MAX_LINKS = 3;
+const PREP_FLAGS = ['learn', 'interview_setup'] as const;
 
 /**
  * The interview the learner is preparing for — what the old header chip held.
@@ -54,59 +56,54 @@ export function useInterviewPrep() {
   const stats = useProgressStats();
   const catalog = useLiveCatalog();
   const { openProblem, enterLearn } = useWorkspaceNavigation();
+  if (!gate(PREP_FLAGS)) return null;
   const profile = normalizeLearningProfile(stored.profile);
   const companyId = profile.targetCompanyId;
-
-  const practice = useCallback(() => {
-    const nextId = nextCompanyTemplateItemId(companyId, (id) => {
-      if (!catalog.getItem(id)) return false;
+  const nextId =
+    companyId &&
+    nextCompanyTemplateItemId(companyId, (id) => {
+      if (!catalog.getItem(id)) return true;
       const stat = stats[id];
       return Boolean(stat?.runPassed || stat?.mastered);
     });
-    if (nextId) openProblem(nextId);
-    else enterLearn();
-  }, [catalog, companyId, enterLearn, openProblem, stats]);
 
-  if (!gate(['interview_setup'])) return null;
   return {
     profile,
     label: interviewChipLabel(profile),
     setUp: () => openInterviewSetup({ source: 'chip' }),
-    practice,
+    practiceLabel: nextId ? 'Practice the next problem' : 'Open Learn',
+    practice: () => (nextId ? openProblem(nextId) : enterLearn()),
   };
 }
 
 /** Offers the next scheduled Jobs interview as Learn's interview, when they differ. */
 function JobsInterviewSuggestion({ next }: { next: JobsInterviewForLearn }) {
-  const when = new Date(next.startsAt).toLocaleDateString(undefined, {
+  const when = new Date(next.startsAt).toLocaleString(undefined, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
   });
   return (
     <div
       role="note"
-      className="flex flex-col gap-1.5 rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-[length:var(--fs-xs)]"
+      className="grid min-w-0 gap-2 rounded-theme border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] p-2.5 text-xs leading-5 text-ink2 [overflow-wrap:anywhere]"
     >
-      <span className="text-ink2">
-        {next.companyName ? (
-          <>
-            Your <span className="font-semibold text-ink">{next.companyName}</span> interview is on{' '}
-            {when}.
-          </>
-        ) : (
-          <>
-            <span className="font-semibold text-ink">{next.title}</span> is on {when}.
-          </>
-        )}
+      <div>
+        <p className="font-medium text-ink">{next.companyName || next.title}</p>
+        <time dateTime={next.startsAt}>{when}</time>
+      </div>
+      <p>
         {next.learnCompanyId
-          ? ' Practice plans can follow its company and count down to it.'
-          : ' Practice plans can count down to it.'}
-      </span>
+          ? 'Use this company and date for your practice plan in Learn.'
+          : 'Use this date in Learn. Your practice company stays the same.'}
+      </p>
       <Button
         size="xs"
-        variant="quiet"
-        className="self-start"
+        variant="primary"
+        className="justify-self-start"
         onClick={() => adoptJobsInterview(next)}
       >
         <CalendarClock className="h-3 w-3" aria-hidden />
@@ -134,7 +131,7 @@ function RailSection({
     <section aria-labelledby={id} className="grid min-w-0 gap-2 p-3">
       <div className="flex min-h-7 items-center gap-1.5">
         <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-        <h2 id={id} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">
+        <h2 id={id} className="min-w-0 flex-1 text-[13px] font-semibold text-ink">
           {title}
         </h2>
         {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
@@ -156,28 +153,36 @@ function InterviewDateSection() {
     <RailSection
       id="interview-prep-date"
       icon={CalendarClock}
-      title="Your interview"
+      title="Practice in Learn"
       actions={
-        label ? (
-          <Button variant="quiet" size="xs" aria-label="Change your interview" onClick={setUp}>
-            Change
+        label || suggestion ? (
+          <Button
+            variant="quiet"
+            size="xs"
+            aria-label={label ? 'Change your interview' : 'Set manually'}
+            onClick={setUp}
+          >
+            {label ? 'Change' : 'Set manually'}
           </Button>
         ) : null
       }
     >
       {label ? (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="min-w-0 text-[length:var(--fs-sm)] font-semibold tracking-tight text-ink">
+          <p
+            role="status"
+            className="min-w-0 text-[length:var(--fs-sm)] font-semibold tracking-tight text-ink"
+          >
             {label}
           </p>
           <Button size="xs" onClick={practice}>
-            Practice the next problem
+            {prep.practiceLabel}
             <ArrowRight className="h-3 w-3" aria-hidden />
           </Button>
         </div>
-      ) : (
+      ) : suggestion ? null : (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--fs-xs)] text-ink3">
-          <span className="min-w-0">No interview date set</span>
+          <span className="min-w-0">Set a date and company to plan your practice.</span>
           <Button size="xs" onClick={setUp}>
             <CalendarClock className="h-3 w-3" aria-hidden />
             Set your interview
@@ -189,33 +194,22 @@ function InterviewDateSection() {
   );
 }
 
-type LinksState =
-  | { status: 'loading' }
-  | { status: 'error' }
-  | { status: 'ready'; eventTypes: CalendlyEventType[] };
-
 /** Shareable booking links, copyable without leaving the tracker. */
 function BookingLinksSection() {
-  const [state, setState] = useState<LinksState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-  const { copiedKey, copy } = useKeyedCopyFeedback<string>(CALENDLY_COPY_FEEDBACK_MS);
+  const { state, retry } = useBookingLinks();
+  const [copying, setCopying] = useState('');
+  const [failedUrl, setFailedUrl] = useState('');
+  const { copiedKey, copy, reset } = useKeyedCopyFeedback<string>(CALENDLY_COPY_FEEDBACK_MS);
+  const shareable = state.status === 'ready' ? state.links.slice(0, MAX_LINKS) : [];
 
-  useEffect(() => {
-    let alive = true;
-    setState({ status: 'loading' });
-    void listEventTypes().then((list) => {
-      if (!alive) return;
-      setState(list === null ? { status: 'error' } : { status: 'ready', eventTypes: list });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
-
-  const shareable =
-    state.status === 'ready'
-      ? state.eventTypes.filter((et) => et.linkEnabled).slice(0, MAX_LINKS)
-      : [];
+  async function copyLink(id: string, url: string) {
+    reset();
+    setCopying(id);
+    setFailedUrl('');
+    const copied = await copy(id, url).catch(() => false);
+    if (!copied) setFailedUrl(url);
+    setCopying('');
+  }
 
   return (
     <RailSection
@@ -234,15 +228,18 @@ function BookingLinksSection() {
           <Skeleton className="h-7 w-full" />
         </div>
       ) : state.status === 'error' ? (
-        <div className="flex items-center justify-between gap-2 text-[length:var(--fs-xs)] text-bad">
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 text-xs text-bad"
+        >
           <span>Couldn’t load your booking links.</span>
-          <Button variant="quiet" size="xs" onClick={() => setAttempt((value) => value + 1)}>
+          <Button variant="quiet" size="xs" onClick={retry}>
             Retry
           </Button>
         </div>
       ) : shareable.length === 0 ? (
         <p className="text-[length:var(--fs-xs)] text-ink3">
-          No booking links yet. Publish one in the Scheduler.
+          No active booking links. Publish one in Scheduler so people can choose a time.
         </p>
       ) : (
         <ul className="divide-y divide-[var(--jobs-hairline)]">
@@ -259,32 +256,51 @@ function BookingLinksSection() {
                 </span>
               </span>
               <Button
-                variant="quiet"
+                variant="ghost"
                 size="xs"
+                loading={copying === et.id}
+                disabled={Boolean(copying) && copying !== et.id}
                 aria-label={
                   copiedKey === et.id ? `${et.title} link copied` : `Copy ${et.title} link`
                 }
-                onClick={() => void copy(et.id, publicBookingUrl(et.publicToken))}
+                onClick={() => void copyLink(et.id, publicBookingUrl(et.publicToken))}
               >
                 {copiedKey === et.id ? (
                   <Check className="h-3.5 w-3.5" aria-hidden />
                 ) : (
                   <Copy className="h-3.5 w-3.5" aria-hidden />
                 )}
+                {copiedKey === et.id ? 'Copied' : 'Copy'}
               </Button>
             </li>
           ))}
         </ul>
       )}
+      {failedUrl ? (
+        <label className="grid min-w-0 gap-1 text-xs text-ink2">
+          <span role="alert">Couldn’t copy the link. Copy it from this field.</span>
+          <input
+            className="min-w-0 rounded-theme border border-edge bg-panel p-2 text-ink focus-visible:ring-2 focus-visible:ring-accent"
+            readOnly
+            value={failedUrl}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </label>
+      ) : null}
+      <div className="flex flex-wrap gap-2 border-t border-[var(--jobs-hairline)] pt-2">
+        <Button asChild size="xs" variant="ghost">
+          <Link to={`${JOBS_PATHS.scheduler}#${calendlyHashBody({ tab: 'availability' })}`}>
+            Availability
+          </Link>
+        </Button>
+        <Button asChild size="xs" variant="ghost">
+          <Link to={`${JOBS_PATHS.scheduler}#${calendlyHashBody({ tab: 'bookings' })}`}>
+            Bookings
+          </Link>
+        </Button>
+      </div>
     </RailSection>
   );
-}
-
-/** Whether the Interviews rail has any prep section to show. */
-function useInterviewSidebarVisible(): boolean {
-  const gate = useFeatureGate();
-  const scheduling = useSchedulingAvailable();
-  return scheduling || gate(['interview_setup']);
 }
 
 const PAD_FIELD =
@@ -414,17 +430,26 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
 export function InterviewSidebar({ leading }: { leading?: ReactNode } = {}) {
   const gate = useFeatureGate();
   const scheduling = useSchedulingAvailable();
-  const visible = useInterviewSidebarVisible();
+  const setup = gate(PREP_FLAGS);
+  const visible = scheduling || setup;
+  const split = Boolean(leading && visible);
   const [prepOpen, setPrepOpen] = useState(false);
   if (!visible && !leading) return null;
-  const setup = gate(['interview_setup']);
   return (
     <aside
-      className="jobs-card grid min-w-0 self-start overflow-hidden md:grid-cols-2 xl:sticky xl:top-3 xl:grid-cols-1"
+      className={cn(
+        'jobs-card grid min-w-0 self-start overflow-hidden xl:sticky xl:top-3',
+        split && 'md:grid-cols-2 xl:grid-cols-1',
+      )}
       aria-label="Interview calendar and prep"
     >
       {leading ? (
-        <div className="min-w-0 p-3 md:border-r md:border-[var(--jobs-hairline)] xl:border-r-0">
+        <div
+          className={cn(
+            'min-w-0 p-3',
+            split && 'md:border-r md:border-[var(--jobs-hairline)] xl:border-r-0',
+          )}
+        >
           {leading}
         </div>
       ) : null}

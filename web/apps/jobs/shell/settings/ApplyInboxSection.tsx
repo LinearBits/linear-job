@@ -46,13 +46,13 @@ export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
       id="mailbox"
       icon={<Mail />}
       title="Apply inbox"
-      lede="Employers reply here; forward what you want to your own email."
+      lede="Choose which employer replies to forward to your email."
       action={
         readOnly ? undefined : (
           <>
             <MailForwardingMenu />
             <Link to={JOBS_PATHS.inbox} className="jobs-btn-soft">
-              Open
+              Open inbox
             </Link>
           </>
         )

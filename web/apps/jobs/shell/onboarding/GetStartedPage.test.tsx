@@ -150,7 +150,7 @@ describe('Get started', () => {
       ),
     );
     expect(await screen.findByText('3 of 5 done')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Turn on matching' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Enable AI Apply' })).toBeTruthy();
   });
 
   it('keeps new titles and all location details when saved preferences arrive late', async () => {
@@ -242,33 +242,32 @@ describe('Get started', () => {
     mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true });
     mocks.saveAIApplySettings.mockRejectedValue(new ApiRequestError('upgrade', 402));
     renderPage();
-    fireEvent.click(await screen.findByRole('radio', { name: /Apply for me/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Turn on matching' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Enable AI Apply' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/need a plan/);
-    expect(mocks.saveAIApplySettings).toHaveBeenCalledWith({ enabled: true, mode: 'auto' });
+    expect(mocks.saveAIApplySettings).toHaveBeenCalledWith({ enabled: true, mode: 'manual' });
   });
 
   it('never turns AI Apply on for the member from an impersonated session', async () => {
     mocks.impersonating = true;
     mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true });
     renderPage();
-    const button = await screen.findByRole('button', { name: 'Turn on matching' });
+    const button = await screen.findByRole('button', { name: 'Enable AI Apply' });
     expect((button as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(button);
     expect(mocks.saveAIApplySettings).not.toHaveBeenCalled();
   });
 
-  it('turns matching on for a candidate who reviews every match', async () => {
+  it('enables manual review without activating the catalog autopilot', async () => {
     mocks.getSetupStatus
       .mockResolvedValueOnce({ ...BASE, preferences: true })
       .mockResolvedValue({ ...BASE, preferences: true, matching: true });
     mocks.saveAIApplySettings.mockResolvedValue({});
     mocks.setAutopilot.mockResolvedValue({ enabled: true });
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn on matching' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Enable AI Apply' }));
     expect(await screen.findByText('4 of 5 done')).toBeTruthy();
     expect(mocks.saveAIApplySettings).toHaveBeenCalledWith({ enabled: true, mode: 'manual' });
-    expect(mocks.setAutopilot).toHaveBeenCalledWith('resume');
+    expect(mocks.setAutopilot).not.toHaveBeenCalled();
   });
 
   it('skips a step for now and brings it back after the rest are done', async () => {
@@ -292,7 +291,7 @@ describe('Get started', () => {
     mocks.getSetupStatus.mockResolvedValue({ ...BASE, preferences: true, companion: true });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Skip for now' }));
-    expect(screen.queryByRole('button', { name: 'Turn on matching' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Enable AI Apply' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Make a kit' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Skip for now' })).toBeNull();
   });
@@ -307,7 +306,7 @@ describe('Get started', () => {
     });
     renderPage();
     expect(await screen.findByText(/You're all set/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Review matches' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Company Radar' })).toBeTruthy();
     expect(screen.getByTestId('get-started-quick-launch')).toBeTruthy();
   });
 
@@ -341,7 +340,7 @@ describe('Get started', () => {
       aiApplyEntitled: false,
     });
     renderPage();
-    expect(await screen.findByText(/Matching and AI Apply are part of/)).toBeTruthy();
+    expect(await screen.findByText(/AI Apply is part of/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See Pro plans' })).toBeTruthy();
     fireEvent.click(screen.getByTestId('career-pro-preview-toggle'));
     expect(screen.getByTestId('career-pro-preview-card').textContent).toContain(
@@ -390,7 +389,7 @@ describe('Get started', () => {
         phone: '+1 555 0100',
       }),
     );
-    expect(await screen.findByText('Turn on matching')).toBeTruthy();
+    expect(await screen.findByText('Enable AI Apply')).toBeTruthy();
   });
 
   it('saves the location it composed from the address, which setup does not count on its own', async () => {

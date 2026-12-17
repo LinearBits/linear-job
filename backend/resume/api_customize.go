@@ -31,6 +31,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		Focus          string          `json:"focus"`
 		TargetRole     string          `json:"targetRole"`
 		Mode           string          `json:"mode"`
+		Depth          string          `json:"depth"`
 		Save           bool            `json:"save"`
 		Label          string          `json:"label"`
 		JobID          string          `json:"jobId"`
@@ -72,6 +73,20 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 	mode := strings.ToLower(strings.TrimSpace(body.Mode))
 	if mode != "ai" {
 		mode = "rules"
+	}
+	depth := strings.ToLower(strings.TrimSpace(body.Depth))
+	if depth != "lean" {
+		depth = "full"
+	}
+	targetLabel := strings.TrimSpace(body.Label)
+	if targetLabel == "" {
+		if targetRole != "" && strings.TrimSpace(body.JobCompany) != "" {
+			targetLabel = targetRole + " · " + strings.TrimSpace(body.JobCompany)
+		} else if targetRole != "" {
+			targetLabel = targetRole
+		} else {
+			targetLabel = focus
+		}
 	}
 	if body.Hosted && jobDescription == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "add the job description for a hosted draft")
@@ -162,7 +177,7 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 				httputil.WriteErr(w, http.StatusServiceUnavailable, errAINotConfigured)
 				return
 			}
-			tailored, savings, cached, err := h.tailorResumeWithRAG(ctx, p.ID, resume, aiClient, focus, targetRole, jobDescription, body.Fresh, hosted)
+			tailored, savings, cached, err := h.tailorResumeWithRAG(ctx, p.ID, resume, aiClient, focus, targetRole, jobDescription, depth, targetLabel, body.Fresh, hosted)
 			if err != nil {
 				if body.Hosted {
 					h.WriteHostedDraftError(w, err)
@@ -246,40 +261,66 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 // the posting shapes the retrieval query and the prompt, never the variant.
 const maxCustomizeJobDescriptionRunes = 8000
 
-// tailorResumeWithRAG tailors resume through the vector-RAG patch path that AI
-// edit uses: retrieve the chunks relevant to the focus, role and posting, send
-// only those as a patch context, and apply the patch to the stored mapping, so
-// untouched sections and contact details never round-trip through the model.
+// tailorResumeWithRAG tailors resume through the multi-layer token-saving path:
+// 1. Deterministic JD distillation strips EEO/benefits boilerplate and extracts
+//    a canonical skill + requirement fingerprint.
+// 2. Exact canonical cache hit serves at 0 tokens even across whitespace/footer noise.
+// 3. Aggressive >=85% cross-job similarity auto-reuse serves an existing cached
+//    tailoring for the same base résumé revision at 0 tokens unless fresh=true.
+// 4. Resume-first provider prompt prefix caching (Anthropic cache_control,
+//    OpenAI prompt_cache_key, Gemini implicit prefix) + optional lean-delta
+//    scoping keeps repeated same-résumé tailorings dramatically cheaper.
 func (h *Handler) tailorResumeWithRAG(
 	ctx context.Context,
 	profileID string,
 	resume *Resume,
 	ai *resumeopenai.Client,
-	focus, targetRole, jobDescription string,
+	focus, targetRole, jobDescription, depth, targetLabel string,
 	fresh bool,
 	hosted *profile.Profile,
 ) (json.RawMessage, TokenSavingsStats, bool, error) {
+	if depth != "lean" {
+		depth = "full"
+	}
 	var origMapping Mapping
 	_ = json.Unmarshal(resume.Mapping, &origMapping)
 	chunks := h.loadEmbeddedChunks(ctx, resume)
-	query := strings.TrimSpace(strings.Join([]string{focus, targetRole, jobDescription}, " "))
-	selected, tokenSavings := SelectRelevantChunks(resume.Mapping, chunks, query, "", "", 0, true)
+	resumeHash := resumeContentFingerprint(chunks, resume.Mapping)
+
+	jdMaxRunes := 2400
+	topK := 6
+	if depth == "lean" {
+		jdMaxRunes = 1600
+		topK = 4
+	}
+	distilled := DistillJobDescription(focus, targetRole, jobDescription, jdMaxRunes)
+	query := strings.TrimSpace(strings.Join([]string{focus, targetRole, distilled.Text}, " "))
+	selected, tokenSavings := SelectRelevantChunks(resume.Mapping, chunks, query, "", "", topK, true)
+	if depth == "lean" && tokenSavings.VectorMode == "vector_rag" {
+		tokenSavings.VectorMode = "lean_delta"
+	}
+	tokenSavings.TailorDepth = depth
+	tokenSavings.JDOriginalTokens = distilled.OriginalTokens
+	tokenSavings.JDDistilledTokens = distilled.DistilledTokens
+	tokenSavings.JDSavedTokens = distilled.SavedTokens
+
 	patchCtx := BuildChunkPatchContext(origMapping, selected)
+	cacheScope := "tailor_" + depth
+	if hosted != nil {
+		cacheScope = "hosted_job_draft"
+	}
 	cacheRequest := resumeAICacheRequest{
 		Operation: aiCacheOpCustomize, Provider: ai.Provider(), Model: ai.Model(),
-		Focus: focus, TargetRole: targetRole, JobDescription: jobDescription,
-		Chunks: selected, Payload: patchCtx,
-	}
-	if hosted != nil {
-		cacheRequest.Scope = "hosted_job_draft"
+		Scope: cacheScope, Focus: focus, TargetRole: targetRole,
+		JobDescription: distilled.CanonicalFingerprint,
+		Chunks:         selected, Payload: patchCtx,
 	}
 	cacheKey := resumeAICacheKey(cacheRequest)
+
 	var tailored json.RawMessage
-	call := func(ctx context.Context) (json.RawMessage, error) {
-		return jobai.PatchResumeChunks(ctx, ai, "tailor", patchCtx, "", focus, targetRole, jobDescription, "")
-	}
-	finish := func(raw json.RawMessage) error {
-		patched, _, applyErr := ApplyResumePatchOrFullMapping(origMapping, raw, false)
+	applyPatch := func(raw json.RawMessage) error {
+		patch, _ := unwrapCachedTailorResponse(raw)
+		patched, _, applyErr := ApplyResumePatchOrFullMapping(origMapping, patch, false)
 		if applyErr != nil {
 			return applyErr
 		}
@@ -290,16 +331,83 @@ func (h *Handler) tailorResumeWithRAG(
 		tailored = resumefocus.PreservePresentationMetadata(resume.Mapping, encoded)
 		return nil
 	}
+
+	// Fast path 1: exact canonical cache hit (0 AI tokens, immune to EEO/whitespace noise).
+	if hosted == nil && !fresh {
+		if raw, hit := h.cachedAIResponse(ctx, resume.ID, profileID, cacheKey, false); hit {
+			if applyErr := applyPatch(raw); applyErr == nil {
+				tokenSavings.CacheHitKind = "exact"
+				tokenSavings.SimilarityPercent = 100
+				tokenSavings.SentChunkTokens = 0
+				tokenSavings.SavedTokens = tokenSavings.TotalResumeTokens + distilled.OriginalTokens
+				tokenSavings.SavedPercent = 100
+				return tailored, tokenSavings, true, nil
+			}
+		}
+		// Fast path 2: aggressive >=85% cross-job similarity auto-reuse on the same résumé.
+		if simHit, ok := h.findSimilarCachedTailor(ctx, resume.ID, profileID, resumeHash, depth, distilled.Fingerprint); ok {
+			if applyErr := applyPatch(simHit.Patch); applyErr == nil {
+				tokenSavings.CacheHitKind = "similar"
+				tokenSavings.SimilarityPercent = simHit.SimilarityPercent
+				tokenSavings.MatchedFromLabel = simHit.MatchedLabel
+				tokenSavings.SentChunkTokens = 0
+				tokenSavings.SavedTokens = tokenSavings.TotalResumeTokens + distilled.OriginalTokens
+				tokenSavings.SavedPercent = 100
+				return tailored, tokenSavings, true, nil
+			}
+		}
+	}
+
+	promptCacheKey := "lb-res-" + resume.ID + "-" + resumeHash
+	if len(promptCacheKey) > 64 {
+		promptCacheKey = promptCacheKey[:64]
+	}
+
+	var promptCachedTokens int
+	call := func(ctx context.Context) (json.RawMessage, error) {
+		res, callErr := jobai.PatchResumeChunksCached(
+			ctx, ai, "tailor", patchCtx, "", focus, targetRole, distilled.Text, "",
+			jobai.PatchResumeOptions{
+				PromptCacheKey: promptCacheKey,
+				SkillHints:     distilled.Fingerprint.Skills,
+				LeanDelta:      depth == "lean",
+			},
+		)
+		if callErr != nil {
+			return nil, callErr
+		}
+		promptCachedTokens = res.CachedPromptTokens
+		return wrapCachedTailorResponse(resumeHash, depth, targetLabel, distilled.Fingerprint, res.Raw), nil
+	}
+
 	var cached bool
 	var err error
 	if hosted != nil {
-		cached, err = h.runHostedDraft(ctx, hosted, resume.ID, ai, cacheKey, call, finish)
+		cached, err = h.runHostedDraft(ctx, hosted, resume.ID, ai, cacheKey, call, applyPatch)
 	} else {
 		cached, err = h.runCachedResumeAI(ctx, profileID, resume.ID, ai, aiCacheOpCustomize, cacheKey, fresh,
-			func() (json.RawMessage, error) { return call(ctx) }, finish)
+			func() (json.RawMessage, error) { return call(ctx) }, applyPatch)
 	}
 	if err != nil {
 		return nil, TokenSavingsStats{}, false, err
+	}
+	if cached {
+		tokenSavings.CacheHitKind = "exact"
+		tokenSavings.SimilarityPercent = 100
+		tokenSavings.SentChunkTokens = 0
+		tokenSavings.SavedTokens = tokenSavings.TotalResumeTokens + distilled.OriginalTokens
+		tokenSavings.SavedPercent = 100
+	} else {
+		tokenSavings.PromptCachedTokens = promptCachedTokens
+		totalBaseline := tokenSavings.TotalResumeTokens + distilled.OriginalTokens
+		totalSaved := tokenSavings.SavedTokens + distilled.SavedTokens + promptCachedTokens
+		if totalBaseline > 0 {
+			if totalSaved > totalBaseline {
+				totalSaved = totalBaseline
+			}
+			tokenSavings.SavedTokens = totalSaved
+			tokenSavings.SavedPercent = int(float64(totalSaved)*100.0/float64(totalBaseline) + 0.5)
+		}
 	}
 	return tailored, tokenSavings, cached, nil
 }

@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Bot, Loader2 } from 'lucide-react';
+import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { formatShortDate } from '@jobs/lib/format';
@@ -9,8 +10,10 @@ import { disconnectApp, listConnectedApps, type ConnectedApp } from './settingsA
 
 export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
   const { push: toast } = useToast();
+  const sectionRef = useRef<HTMLElement>(null);
   const [state, setState] = useState<{ apps: ConnectedApp[]; mcpUrl: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<ConnectedApp | null>(null);
   const [disconnecting, setDisconnecting] = useState<ReadonlySet<string>>(() => new Set());
   const [blockedAssistant, setBlockedAssistant] = useState<
     (typeof ASSISTANT_CONNECTORS)[number] | null
@@ -29,14 +32,8 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
   }, [attempt]);
 
   const disconnect = (app: ConnectedApp) => {
-    if (disconnecting.has(app.clientId)) return;
-    if (
-      !window.confirm(
-        `Disconnect ${app.clientName}? It loses access to LinearBits until you connect it again.`,
-      )
-    ) {
-      return;
-    }
+    setSelected(null);
+    if (readOnly || disconnecting.has(app.clientId)) return;
     setDisconnecting((pending) => new Set(pending).add(app.clientId));
     disconnectApp(app.clientId)
       .then(() => {
@@ -100,27 +97,40 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
   return (
     <SettingsCard
       id="connected-apps"
+      sectionRef={sectionRef}
       icon={<Bot />}
       title="AI assistants"
-      lede="Add LinearBits as a custom MCP server. Choose an assistant to copy the address and open its settings, or paste the address into another client."
-      action={addButtons}
+      lede="Review what each assistant can read and do across LinearBits."
     >
-      {state?.mcpUrl ? (
-        <>
+      {state?.mcpUrl && !readOnly ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-xs font-medium text-ink">MCP server address</h3>
+            <div className="flex flex-wrap gap-1.5">{addButtons}</div>
+          </div>
           {blockedAssistant ? (
             <p role="status" className="text-[length:var(--fs-xs)] text-ink2">
               Your browser blocked the settings tab.{' '}
-              <a href={blockedAssistant.url} target="_blank" rel="noreferrer" className="underline">
+              <a
+                href={blockedAssistant.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline"
+              >
                 Open {blockedAssistant.label} settings
               </a>
             </p>
           ) : null}
           <CopyField label="MCP server address" value={state.mcpUrl} />
           <p className="text-[length:var(--fs-xs)] text-ink2">
-            Sign in to LinearBits and choose what to share. You can opt in to Jobs actions
-            separately.
+            Choose an assistant to copy the address and open its settings. Paste it as a custom
+            connector, then sign in to choose permissions. Jobs actions require separate approval.{' '}
+            <a href="/profile#integrations" className="underline hover:text-ink">
+              Manage Personal Access Tokens, external servers &amp; Playground
+            </a>
+            .
           </p>
-        </>
+        </div>
       ) : null}
       {error ? (
         <JobsInlineError message={error} onRetry={() => setAttempt((n) => n + 1)} />
@@ -163,9 +173,9 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
               </span>
               <button
                 type="button"
-                className="jobs-btn-danger"
+                className="jobs-btn-soft"
                 disabled={readOnly || disconnecting.has(app.clientId)}
-                onClick={() => disconnect(app)}
+                onClick={() => setSelected(app)}
                 aria-label={`Disconnect ${app.clientName}`}
               >
                 {disconnecting.has(app.clientId) ? (
@@ -177,6 +187,16 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        restoreFocusTo={sectionRef}
+        open={selected !== null && !readOnly}
+        title={`Disconnect ${selected?.clientName}?`}
+        body="This assistant loses access to your LinearBits data until you connect it again."
+        confirmLabel="Disconnect"
+        tone="primary"
+        onConfirm={() => selected && disconnect(selected)}
+        onClose={() => setSelected(null)}
+      />
     </SettingsCard>
   );
 }

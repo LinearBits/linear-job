@@ -1,6 +1,15 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Loader2 } from 'lucide-react';
-import { DataInput } from '@linearbits/sdk/ui';
+import {
+  DataInput,
+  FormCard,
+  PageSectionContent,
+  PageSectionAside,
+  PageSectionDescription,
+  PageSectionMeta,
+  PageSectionSummary,
+  PageSectionTitle,
+} from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 
 /**
@@ -10,12 +19,14 @@ import { useToast } from '@linearbits/shared/ui/toast';
 export function SettingsCard({
   id,
   icon,
+  sectionRef,
   title,
   lede,
   action,
   children,
 }: {
   id: string;
+  sectionRef?: RefObject<HTMLElement | null>;
   icon: ReactNode;
   title: string;
   lede?: string;
@@ -24,33 +35,33 @@ export function SettingsCard({
 }) {
   return (
     <section
+      ref={sectionRef}
       id={id}
       aria-labelledby={`${id}-title`}
       tabIndex={-1}
-      className="jobs-card flex min-w-0 scroll-mt-20 flex-col gap-3 p-4"
+      className="min-w-0 scroll-mt-3 rounded-[var(--radius)] outline-offset-4 focus-visible:outline-2 focus-visible:outline-accent"
     >
-      <div className="-mx-4 -mt-4 flex min-w-0 flex-wrap items-start gap-x-2.5 gap-y-2 rounded-t-[inherit] border-b border-edge bg-surface-75 px-4 py-3">
-        <span aria-hidden className="mt-0.5 text-ink3 [&_svg]:size-3.5">
-          {icon}
-        </span>
-        <div className="min-w-[min(12rem,100%)] flex-1">
-          <h2
-            id={`${id}-title`}
-            className="text-[length:var(--fs-sm)] font-semibold leading-5 text-ink"
-          >
-            {title}
-          </h2>
-          {lede ? (
-            <p className="text-[length:var(--fs-xs)] leading-snug text-ink3">{lede}</p>
-          ) : null}
-        </div>
-        {action ? (
-          <div className="flex max-w-full flex-wrap items-center gap-1.5 max-sm:basis-full sm:ml-auto">
-            {action}
+      <FormCard className="flex flex-col gap-3 p-3">
+        <PageSectionMeta>
+          <div className="flex min-w-0 items-start gap-2">
+            <span aria-hidden className="mt-0.5 shrink-0 text-ink3 [&_svg]:size-3.5">
+              {icon}
+            </span>
+            <PageSectionSummary>
+              <PageSectionTitle id={`${id}-title`} className="text-[length:var(--fs-sm)] leading-5">
+                {title}
+              </PageSectionTitle>
+              {lede && (
+                <PageSectionDescription className="leading-snug">{lede}</PageSectionDescription>
+              )}
+            </PageSectionSummary>
           </div>
-        ) : null}
-      </div>
-      {children}
+          {action && <PageSectionAside className="max-w-full">{action}</PageSectionAside>}
+        </PageSectionMeta>
+        {children && (
+          <PageSectionContent className="flex flex-col gap-3">{children}</PageSectionContent>
+        )}
+      </FormCard>
     </section>
   );
 }

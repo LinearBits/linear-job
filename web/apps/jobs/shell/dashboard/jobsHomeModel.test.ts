@@ -189,6 +189,24 @@ describe('resumeReadiness', () => {
 });
 
 describe('nextActions', () => {
+  it('keeps time-sensitive links in Jobs when practice and inbox are off', () => {
+    const actions = nextActions({
+      ...BASE,
+      interviews: [
+        interview({ startsAt: '2026-11-11T09:00:00Z' }),
+        interview({ id: 'i2', status: 'action_required' }),
+      ],
+      canPractice: false,
+      hasInbox: false,
+      unread: 2,
+      awaitingReplies: 1,
+    });
+    expect(actions.map((action) => 'to' in action && action.to)).toEqual([
+      '/jobs/pipeline/interviews',
+      '/jobs/pipeline/interviews',
+    ]);
+  });
+
   it('puts an interview in the next two days first, linking to Learn practice', () => {
     const actions = nextActions({
       ...BASE,

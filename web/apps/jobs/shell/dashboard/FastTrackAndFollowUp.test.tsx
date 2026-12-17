@@ -88,10 +88,10 @@ describe('Fast-Track Battle Plan, Playbook, Follow-Ups & Funnel Diagnostics', ()
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Today’s battle plan')).toBeTruthy();
+    expect(await screen.findByText('Today’s priorities')).toBeTruthy();
     expect(screen.getByText('6/12 this week (50%)')).toBeTruthy();
     expect(screen.getByText('Clear 3 overdue follow-ups')).toBeTruthy();
-    expect(screen.getByText(/Fast-hire playbooks \(2 proven tracks\)/)).toBeTruthy();
+    expect(screen.getByText(/Search strategies \(2\)/)).toBeTruthy();
     expect(screen.getByText('Target W2/C2C roles with immediate start.')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Search LinkedIn/ }).getAttribute('href')).toBe(
       'https://www.linkedin.com/search/results/people/',

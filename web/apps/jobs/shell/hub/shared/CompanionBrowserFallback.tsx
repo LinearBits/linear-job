@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookmarkPlus, Mail, MonitorSmartphone } from 'lucide-react';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { getApplicantProfile, type ApplicantProfile } from '../auto-apply/autoApplyApi';
@@ -20,11 +21,12 @@ export function CompanionBrowserFallback({
   browser: Exclude<CompanionBrowser, 'supported'>;
 }) {
   const signedIn = useSignedIn();
+  const profileEnabled = useFeatureFlag('jobs_writing_kit');
   const desktop = browser !== 'mobile';
   const [profile, setProfile] = useState<ApplicantProfile | null>(null);
 
   useEffect(() => {
-    if (!signedIn || !desktop) return;
+    if (!signedIn || !desktop || !profileEnabled) return;
     let live = true;
     void getApplicantProfile()
       .then((loaded) => {
@@ -34,7 +36,7 @@ export function CompanionBrowserFallback({
     return () => {
       live = false;
     };
-  }, [desktop, signedIn]);
+  }, [desktop, signedIn, profileEnabled]);
 
   return (
     <div
@@ -44,14 +46,14 @@ export function CompanionBrowserFallback({
     >
       <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
         <MonitorSmartphone className="h-3.5 w-3.5 text-ink3" aria-hidden />
-        Job Companion needs desktop Chrome
+        Job Companion isn’t available {desktop ? 'in' : 'on'} {unsupportedBrowserName(browser)}
       </p>
-      <p className="mt-1 text-[length:var(--fs-2xs)] text-ink3">
-        It is an extension for Chrome, Edge, Brave and Arc on a computer, so it can’t run in{' '}
-        {unsupportedBrowserName(browser)}. You can still apply from here:
+      <p className="mt-1 text-xs text-ink2">
+        Open Jobs in Chrome or Edge on a computer to connect the extension. You can still search and
+        apply manually here.
       </p>
       <ul className="mt-2 flex flex-col gap-2 text-[length:var(--fs-2xs)] text-ink2">
-        {desktop && (
+        {desktop && profileEnabled && (
           <li className="flex flex-wrap items-center gap-2">
             {profile && hasAutofillData(profile) ? (
               <a
@@ -84,8 +86,8 @@ export function CompanionBrowserFallback({
         <li className="flex flex-wrap items-center gap-2">
           <Mail className="h-3.5 w-3.5 text-ink3" aria-hidden />
           <span>
-            <strong className="font-semibold text-ink">Email Apply:</strong> open a role and choose
-            Apply by email to send your application from your apply inbox.{' '}
+            <strong className="font-semibold text-ink">Email Apply</strong> is available on postings
+            that accept applications by email.{' '}
             <Link to={JOBS_PATHS.search} className={LINK}>
               Find roles
             </Link>

@@ -110,7 +110,7 @@ export function AIApplySetupPanel({
           <SettingsSection
             id="skip-rules"
             title="Skip rules"
-            help="AI Apply learns from patterns you decline so it avoids repeating mismatches."
+            help="Review recurring reasons for declining a role. Add or remove patterns as your preferences change."
           >
             <RejectionPatternsCard />
           </SettingsSection>

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ExternalLink, Pause, Play, Zap } from 'lucide-react';
+import { ChevronDown, ExternalLink, Pause, Play, Terminal, Zap } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { JobsLiveDot } from '@jobs/design/components/JobsCommandRow';
@@ -11,7 +11,7 @@ import {
 import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT } from '../applyUi';
 import type { AIApplyRun, AIApplySettings } from './aiApplyApi';
-import { APPLY_STAGES, STEP_COPY, runProgress } from './aiApplyHelpers';
+import { APPLY_STAGES, STEP_COPY, atsProviderLabel, runProgress } from './aiApplyHelpers';
 import { countLabel } from '@/lib/utils/plural';
 
 interface AIApplyLiveCockpitProps {
@@ -29,6 +29,8 @@ interface AIApplyLiveCockpitProps {
   busy?: boolean;
   /** Id for the Pause / Resume button, so other controls can send focus to it. */
   toggleId?: string;
+  /** Keep the terminal stream open by default when docked inside the cockpit. */
+  defaultExpanded?: boolean;
 }
 
 function formatElapsedOffset(atMs: number, originMs: number): string {
@@ -43,10 +45,44 @@ function formatElapsedOffset(atMs: number, originMs: number): string {
   return `+${mins}m${String(secs).padStart(2, '0')}s`;
 }
 
+function stepTag(step: string): string {
+  switch (step) {
+    case 'open':
+    case 'apply-button':
+      return 'OPEN';
+    case 'signup':
+    case 'signin':
+      return 'AUTH';
+    case 'verify':
+      return '2FA';
+    case 'fill':
+      return 'FILL';
+    case 'upload':
+      return 'FILE';
+    case 'answers':
+      return 'ANS';
+    case 'next':
+      return 'NEXT';
+    case 'submit':
+      return 'SUBMIT';
+    case 'confirm':
+    case 'confirmation':
+    case 'submitted':
+      return 'PROOF';
+    case 'captcha':
+    case 'needs_user':
+      return 'WAIT';
+    case 'error':
+      return 'ERR';
+    default:
+      return step.slice(0, 6).toUpperCase() || 'STEP';
+  }
+}
+
 /**
- * The runner as one line over the queue: what the Chrome runner is doing now
- * ("Applying to X at Y · Form 3/5"), the one action that moves it on, Pause or
- * Resume, and a live log merged from the server's steps and the extension's events.
+ * Docked terminal-style live runner console: single-line telemetry header with
+ * stage progress, 1-click runner controls, and an expandable monospace stream
+ * merging server steps and live extension events.
  */
 export function AIApplyLiveCockpit({
   activeRun,
@@ -58,16 +94,17 @@ export function AIApplyLiveCockpit({
   onEnableRunner,
   busy = false,
   toggleId,
+  defaultExpanded = false,
 }: AIApplyLiveCockpitProps) {
   const bridge = useCompanionBridge();
-  const [expandedTrace, setExpandedTrace] = useState(false);
+  const [expandedTrace, setExpandedTrace] = useState(defaultExpanded);
   const [telemetry, setTelemetry] = useState<CompanionTelemetry | null>(null);
   const [runningNow, setRunningNow] = useState(false);
   const [allowNote, setAllowNote] = useState<string | null>(null);
+  const streamRef = useRef<HTMLOListElement>(null);
 
   const { getTelemetry, focusRunTab, runAiApplyNow, state: bridgeState } = bridge;
 
-  // Poll the extension's live telemetry while it is connected and has work.
   const bridgeConnected = bridgeState.connected;
   const hasLiveWorker = Boolean(activeRun || telemetry?.active);
   useEffect(() => {
@@ -107,9 +144,9 @@ export function AIApplyLiveCockpit({
   const liveActive = telemetry?.active ?? null;
   const activeTitle = activeRun?.jobTitle || liveActive?.title || '';
   const activeCompany = activeRun?.jobCompany || liveActive?.company || '';
+  const activeAts = activeRun?.atsProvider ? atsProviderLabel(activeRun.atsProvider) : '';
   const isRunning = Boolean(activeRun?.status === 'running' || liveActive);
 
-  // The extension's live step can be ahead of the last step the server saved.
   const progress = useMemo(() => {
     if (!activeRun && !liveActive) return 0;
     const serverSteps = activeRun?.steps ?? [];
@@ -119,7 +156,6 @@ export function AIApplyLiveCockpit({
     return Math.max(1, runProgress({ status: activeRun?.status ?? 'running', steps }));
   }, [activeRun, liveActive]);
 
-  // Server steps plus the extension's recent events for this run, oldest first.
   const liveLog = useMemo(() => {
     const serverSteps = activeRun?.steps ?? [];
     const extEvents = (telemetry?.recentEvents ?? []).filter(
@@ -138,6 +174,7 @@ export function AIApplyLiveCockpit({
     type LogEntry = {
       atMs: number;
       time: string;
+      tag: string;
       text: string;
       kind: 'info' | 'step' | 'success' | 'warn';
     };
@@ -166,6 +203,7 @@ export function AIApplyLiveCockpit({
       combined.push({
         atMs: Number.isFinite(atMs) ? atMs : Date.now(),
         time: formatElapsedOffset(atMs, originMs),
+        tag: stepTag(step),
         text,
         kind,
       });
@@ -184,6 +222,7 @@ export function AIApplyLiveCockpit({
       combined.push({
         atMs: Number.MAX_SAFE_INTEGER,
         time: 'done',
+        tag: 'PROOF',
         text: `Confirmed: “${activeRun.confirmation}”`,
         kind: 'success',
       });
@@ -191,6 +230,12 @@ export function AIApplyLiveCockpit({
 
     return combined;
   }, [activeRun, telemetry, liveActive]);
+
+  useEffect(() => {
+    if (expandedTrace && streamRef.current) {
+      streamRef.current.scrollTop = streamRef.current.scrollHeight;
+    }
+  }, [expandedTrace, liveLog.length]);
 
   const handleRunNowClick = async () => {
     if (runningNow) return;
@@ -237,26 +282,42 @@ export function AIApplyLiveCockpit({
   const showLog = liveLog.length > 0 || hasLiveWorker;
 
   return (
-    <section aria-label="Live runner" data-state={state} className="jobs-ai-status">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-        <div className="min-w-[12rem] flex-1">
-          <p className="jobs-ai-status__title">
+    <section aria-label="Live runner" data-state={state} className="ai-console">
+      {isRunning ? (
+        <div
+          role="progressbar"
+          aria-label="Application progress"
+          aria-valuemin={0}
+          aria-valuemax={5}
+          aria-valuenow={progress}
+          aria-valuetext={stage ? `${stage}, step ${progress} of 5` : undefined}
+          className="ai-console__progress"
+        >
+          <span style={{ inlineSize: `${(Math.min(progress, 5) / 5) * 100}%` }} />
+        </div>
+      ) : null}
+
+      <div className="ai-console__head">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-ink">
+            <Terminal className="size-3.5 text-ink3" aria-hidden />
             <JobsLiveDot
               label={statusLabel}
               tone={isRunning ? 'good' : state === 'idle' ? 'idle' : 'warn'}
             />
-          </p>
-          <p className="mt-1 truncate text-[length:var(--fs-xs)] text-ink2">
+          </span>
+          <p className="min-w-0 flex-1 truncate text-[12px] text-ink2">
             {isRunning ? (
               <>
                 <span className="font-medium text-ink">{activeTitle}</span>
                 {activeCompany ? ` at ${activeCompany}` : ''}
+                {activeAts ? ` · ${activeAts}` : ''}
                 {stage ? ` · ${stage} ${progress}/5` : ''}
                 {liveDetail ? ` · ${liveDetail}` : ''}
               </>
             ) : isEngineActive ? (
               state === 'idle' ? (
-                `${mode === 'manual' ? 'We send the jobs you approve' : 'We send your applications as matches come in'} · ${queued.toLowerCase()}`
+                `${mode === 'manual' ? 'Sends approved roles' : 'Sends matches automatically'} · ${queued.toLowerCase()}`
               ) : (
                 `${queued} · applications start once the extension is ready`
               )
@@ -264,12 +325,8 @@ export function AIApplyLiveCockpit({
               `${queued} · nothing in progress is lost`
             )}
           </p>
-          {allowNote ? (
-            <p role="status" className="mt-1 text-[length:var(--fs-xs)] text-ink2">
-              {allowNote}
-            </p>
-          ) : null}
         </div>
+
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {activeRun && isRunning ? (
             <button
@@ -278,7 +335,7 @@ export function AIApplyLiveCockpit({
               className={APPLY_BTN_SOFT}
               title="Bring the employer tab AI Apply is working in to the front"
             >
-              <ExternalLink className="size-3.5" aria-hidden />
+              <ExternalLink className="size-3" aria-hidden />
               Show tab
             </button>
           ) : null}
@@ -317,7 +374,7 @@ export function AIApplyLiveCockpit({
               className={APPLY_BTN_SOFT}
               title="Ask the extension to start the next queued application now"
             >
-              <Zap className="size-3.5" aria-hidden />
+              <Zap className="size-3" aria-hidden />
               {runningNow ? 'Starting…' : 'Start next'}
             </button>
           ) : null}
@@ -328,11 +385,11 @@ export function AIApplyLiveCockpit({
               aria-expanded={expandedTrace}
               aria-label={expandedTrace ? 'Hide live log' : 'Show live log'}
               title={`Live log · ${countLabel(liveLog.length, 'event')}`}
-              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-[12px] font-medium tabular-nums text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
+              className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] font-medium tabular-nums text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             >
-              Log {liveLog.length}
+              Stream ({liveLog.length})
               <ChevronDown
-                className={cn('size-3.5 transition-transform', expandedTrace && 'rotate-180')}
+                className={cn('size-3 transition-transform', expandedTrace && 'rotate-180')}
                 aria-hidden
               />
             </button>
@@ -343,7 +400,7 @@ export function AIApplyLiveCockpit({
             disabled={busy}
             onClick={() => onToggleEngine(!isEngineActive)}
             data-resume={isEngineActive ? undefined : ''}
-            className="jobs-ai-toggle"
+            className="jobs-ai-toggle !h-7 !px-2.5 !text-[12px]"
             title={
               isEngineActive
                 ? 'Pause AI Apply. Nothing in progress is lost.'
@@ -352,43 +409,36 @@ export function AIApplyLiveCockpit({
           >
             {isEngineActive ? (
               <>
-                <Pause className="size-3.5" aria-hidden /> Pause
+                <Pause className="size-3" aria-hidden /> Pause
               </>
             ) : (
               <>
-                <Play className="size-3.5" aria-hidden /> Resume
+                <Play className="size-3" aria-hidden /> Resume
               </>
             )}
           </button>
         </div>
       </div>
 
-      {isRunning ? (
-        <div
-          role="progressbar"
-          aria-label="Application progress"
-          aria-valuemin={0}
-          aria-valuemax={5}
-          aria-valuenow={progress}
-          aria-valuetext={stage ? `${stage}, step ${progress} of 5` : undefined}
-          className="jobs-ai-status__progress"
-        >
-          <span style={{ width: `${(Math.min(progress, 5) / 5) * 100}%` }} />
-        </div>
+      {allowNote ? (
+        <p role="status" className="px-3 pb-1.5 text-[11px] text-ink2">
+          {allowNote}
+        </p>
       ) : null}
 
       {expandedTrace ? (
-        <ol className="max-h-48 space-y-1 overflow-y-auto rounded-lg bg-[var(--jobs-muted-fill)] p-2.5 text-[12px]">
+        <ol ref={streamRef} className="ai-console__stream space-y-1">
           {liveActive?.url ? (
-            <li className="truncate font-mono text-[11px] text-ink3">{liveActive.url}</li>
+            <li className="truncate text-ink3">URL {liveActive.url}</li>
           ) : null}
           {liveLog.length === 0 ? (
-            <li className="text-ink3">Steps show here once the runner starts an application.</li>
+            <li className="text-ink3">Waiting for runner telemetry…</li>
           ) : (
             liveLog.map((log, i) => (
-              <li key={i} className="flex items-start gap-2 leading-5">
-                <span className="w-14 shrink-0 font-mono text-[11px] tabular-nums text-ink3">
-                  {log.time}
+              <li key={i} className="flex items-start gap-2">
+                <span className="w-12 shrink-0 tabular-nums text-ink3">{log.time}</span>
+                <span className="ai-console__tag shrink-0" data-kind={log.kind}>
+                  {log.tag}
                 </span>
                 <span
                   className={cn(

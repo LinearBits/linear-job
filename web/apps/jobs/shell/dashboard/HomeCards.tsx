@@ -1,3 +1,4 @@
+import type { HomeDiscoverData } from './useHomeDiscover';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -18,18 +19,18 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useFeatureGate, type FeatureFlagKey } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
-import { MlBadge } from '@linearbits/design/components/MlBadge';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsStatPills } from '@jobs/design/components/JobsCommandRow';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { JOBS_PATHS, LEARN_LINKS, resumeMatchesPath, searchJobPath } from '@jobs/jobsPaths';
+import { JOBS_PATHS, LEARN_LINKS, inboxThreadPath } from '@jobs/jobsPaths';
 import { formatMediumDateTime } from '@jobs/lib/format/formatDate';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
-import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { stageOf, statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
+import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
 import { useInterviewPrep } from '@jobs/shell/pipeline/interviews/InterviewSidebar';
 import {
   applicationCompany,
@@ -43,14 +44,11 @@ import { CompanyLogo } from '@jobs/shell/market/marketUi';
 import { displayResumeTitle } from '@jobs/shell/resumes/library/resumeSummary';
 import {
   PIPELINE_STAGES,
-  savedSearchPath,
   weeklyApplied,
   type HomeAction,
   type ResumeReadiness,
-  type SavedSearchSummary,
 } from './jobsHomeModel';
 import type { PipelineTile, ResumeTile, Tile } from './useJobsHomeData';
-import { STRONG_FIT_SCORE, isStrongFit } from '@jobs/shell/jobs/data/fitThresholds';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { WeeklyActivityChart } from './WeeklyActivityChart';
 import { WeeklyGoal, quietButtonClass } from './WeeklyGoal';
@@ -582,8 +580,8 @@ export function PipelineCard({
               ) : (
                 <CompactPrompt
                   title="Nothing tracked yet"
-                  hint="Save a role from search and it lands here."
-                  action={<ActionLink to={JOBS_PATHS.search}>Find roles</ActionLink>}
+                  hint="Add a posting link or enter a role by hand."
+                  action={<ActionLink to={JOBS_PATHS.search}>Save a role</ActionLink>}
                 />
               )}
             </div>
@@ -606,77 +604,74 @@ export function PipelineCard({
   );
 }
 
-export function SavedSearchesCard({
-  tile,
-  onRetry,
+export function WatchlistCard({
+  data,
   className,
 }: {
-  tile: Tile<SavedSearchSummary>;
-  onRetry: () => void;
+  data: HomeDiscoverData;
   className?: string | undefined;
 }) {
+  const { watching, total, error } = data;
   return (
     <HomeCard
       id="home-alerts"
-      title="Saved-search matches"
+      title="Company watchlist"
       className={className}
-      action={
-        tile.status === 'ready' && tile.data.total > 0
-          ? { label: 'Search', to: JOBS_PATHS.search }
-          : undefined
-      }
+      action={{
+        label: 'Manage',
+        to: watching.length ? `${JOBS_PATHS.companies}?watchlist=1` : JOBS_PATHS.companies,
+      }}
     >
-      <TileBody tile={tile} signedOut="Sign in to save searches with alerts." onRetry={onRetry}>
-        {(data) =>
-          data.total === 0 ? (
-            <CompactPrompt
-              title="No saved searches yet"
-              hint="Save a search to get alerts on new roles."
-              action={<ActionLink to={JOBS_PATHS.search}>Search</ActionLink>}
-            />
-          ) : data.withHits.length === 0 ? (
-            <CompactPrompt
-              title="No matches yet"
-              hint={`Watching ${data.total} saved ${data.total === 1 ? 'search' : 'searches'}.`}
-            />
-          ) : (
-            <ul className="grid grid-cols-[minmax(0,1fr)]">
-              {data.withHits.slice(0, 4).map((search) => (
-                <li key={search.id}>
-                  <Link to={savedSearchPath(search.id)} className={rowLinkClass}>
-                    <BellRing className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className="block truncate text-[length:var(--fs-sm)] font-medium text-ink"
-                        title={search.name}
-                      >
-                        {search.name}
-                      </span>
-                      {search.lastAlertAt ? (
-                        <span className={cn(metaClass, 'block truncate')}>
-                          Last alert {relativeTime(search.lastAlertAt)}
-                        </span>
-                      ) : null}
-                    </span>
-                    <span
-                      className="shrink-0 text-[length:var(--fs-xs)] font-medium tabular-nums text-ink2"
-                      title="Roles this search has alerted you about"
-                    >
-                      {search.hitCount} {search.hitCount === 1 ? 'match' : 'matches'}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </TileBody>
+      {error ? (
+        <p className="text-sm text-ink2">Watchlist unavailable. Retry from Company Radar.</p>
+      ) : total === undefined ? (
+        <Skeleton className="h-12 w-full" />
+      ) : watching.length === 0 ? (
+        <CompactPrompt
+          title="Keep track of target employers"
+          hint="Pin companies in this browser to revisit their careers pages."
+          action={<ActionLink to={JOBS_PATHS.companies}>Choose companies</ActionLink>}
+        />
+      ) : (
+        <ul>
+          {watching.slice(0, 4).map((item) => (
+            <li key={item.s}>
+              <Link
+                className={rowLinkClass}
+                to={`${JOBS_PATHS.companies}?${new URLSearchParams({ q: item.n, watchlist: '1' })}`}
+              >
+                <RowMark name={item.n} />
+                <span className="truncate">{item.n}</span>
+                <ArrowRight className="ml-auto size-3.5" aria-hidden />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </HomeCard>
   );
 }
 
 function NoInterviews() {
   const prep = useInterviewPrep();
+  const gate = useFeatureGate();
+  const scheduling = useSchedulingAvailable();
+  if (!gate(['learn']) || !prep) {
+    if (!scheduling)
+      return (
+        <CompactPrompt
+          title="No interviews scheduled"
+          hint="New interview requests will appear here."
+        />
+      );
+    return (
+      <CompactPrompt
+        title="No interviews scheduled"
+        hint="Share a booking link to arrange a time."
+        action={<ActionLink to={JOBS_PATHS.scheduler}>Open scheduler</ActionLink>}
+      />
+    );
+  }
   // A date set for Learn practice is an interview too: show it instead of "none".
   if (prep?.label) {
     return (
@@ -727,6 +722,7 @@ export function InterviewsCard({
   className?: string | undefined;
 }) {
   const signedIn = useSignedIn();
+  const gate = useFeatureGate();
   return (
     <HomeCard
       id="home-interviews"
@@ -771,14 +767,34 @@ export function InterviewsCard({
                         {event.counterpart ? ` · ${event.counterpart}` : ''}
                       </span>
                     </span>
-                    <LearnLink
-                      href={LEARN_LINKS.practice()}
-                      className={cn(cardLinkClass, 'shrink-0')}
-                      aria-label={`Practice for ${event.title}`}
-                    >
-                      Practice
-                      <ArrowRight className="h-3 w-3" aria-hidden />
-                    </LearnLink>
+                    {waiting && event.threadId && gate(['jobs_inbox']) ? (
+                      <Link
+                        to={inboxThreadPath(event.threadId)}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`Reply to ${event.title}`}
+                      >
+                        Reply
+                        <ArrowRight className="size-3" aria-hidden />
+                      </Link>
+                    ) : !waiting && gate(['learn']) ? (
+                      <LearnLink
+                        href={LEARN_LINKS.practice()}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`Practice for ${event.title}`}
+                      >
+                        Practice
+                        <ArrowRight className="h-3 w-3" aria-hidden />
+                      </LearnLink>
+                    ) : (
+                      <Link
+                        to={JOBS_PATHS.interviews}
+                        className={cn(cardLinkClass, 'shrink-0')}
+                        aria-label={`View ${event.title}`}
+                      >
+                        View
+                        <ArrowRight className="size-3" aria-hidden />
+                      </Link>
+                    )}
                   </li>
                 );
               })}
@@ -812,16 +828,16 @@ export function ResumeCard({
   return (
     <HomeCard
       id="home-resume"
-      title="Résumé & top matches"
-      action={hasResume ? { label: 'All matches', to: resumeMatchesPath() } : undefined}
+      title="Résumé readiness"
+      action={hasResume ? { label: 'My résumés', to: JOBS_PATHS.resumes } : undefined}
       className={className}
     >
-      <TileBody tile={tile} signedOut="Sign in to match your résumé." onRetry={onRetry}>
+      <TileBody tile={tile} signedOut="Sign in to manage your résumés." onRetry={onRetry}>
         {(data) =>
           !data ? (
             <CompactPrompt
               title="No résumé yet"
-              hint="Upload one to see your fit on every role."
+              hint="Upload one to tailor it for a role."
               action={<ActionLink to={JOBS_PATHS.resumes}>Upload</ActionLink>}
             />
           ) : (
@@ -863,61 +879,14 @@ export function ResumeCard({
                     </Link>
                   </div>
                 </div>
-                {data.strongMatches != null ? (
-                  <p className="shrink-0 text-right">
-                    <span className="block text-2xl font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">
-                      {data.strongMatches}
-                    </span>
-                    <span className="mt-1 inline-flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3">
-                      at {STRONG_FIT_SCORE}%+ <MlBadge />
-                    </span>
-                  </p>
-                ) : null}
               </div>
-              {data.topMatches.length > 0 ? (
-                <ul className="grid grid-cols-[minmax(0,1fr)] border-t border-[var(--jobs-hairline)] pt-2">
-                  {data.topMatches.map(({ job, match }) => (
-                    <li key={job.id}>
-                      <Link to={searchJobPath(job.id)} className={rowLinkClass}>
-                        <RowMark name={job.companyName} job={job} />
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className="block truncate text-[length:var(--fs-sm)] font-medium text-ink"
-                            title={job.title}
-                          >
-                            {job.title}
-                          </span>
-                          <span className={cn(metaClass, 'block truncate')}>
-                            {job.companyName}
-                            {job.roleCategory ? ` · ${roleLabel(job.roleCategory)}` : ''}
-                          </span>
-                        </span>
-                        <span
-                          className={cn(
-                            'shrink-0 text-[length:var(--fs-xs)] font-semibold tabular-nums',
-                            isStrongFit(match.score) ? 'text-good' : 'text-ink2',
-                          )}
-                        >
-                          {Math.round(match.score)}%
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              ) : readiness === 'ready' && data.scoring === 'failed' ? (
+              {readiness === 'ready' ? (
                 <CompactPrompt
-                  title="Matches did not load"
-                  action={<RetryButton onRetry={onRetry} />}
+                  title="Ready to tailor"
+                  hint="Save a role with its requirements to prepare a targeted résumé."
+                  action={<ActionLink to={JOBS_PATHS.search}>Save a role</ActionLink>}
                 />
-              ) : readiness === 'ready' && data.scoring === 'pending' ? (
-                <CompactPrompt title="Scoring roles" hint="Matches appear in a few minutes." />
-              ) : readiness !== 'ready' ? null : (
-                <CompactPrompt
-                  title="No strong matches yet"
-                  hint="New roles are scored as they arrive."
-                  action={<ActionLink to={JOBS_PATHS.search}>Browse roles</ActionLink>}
-                />
-              )}
+              ) : null}
             </div>
           )
         }
@@ -927,6 +896,7 @@ export function ResumeCard({
 }
 
 const LEARN_ITEMS: readonly {
+  flags: FeatureFlagKey[];
   label: string;
   detail: string;
   href: () => string;
@@ -934,18 +904,21 @@ const LEARN_ITEMS: readonly {
 }[] = [
   {
     label: 'Practice problems',
+    flags: ['learn'],
     detail: 'Timed coding by pattern',
     href: LEARN_LINKS.practice,
     icon: Code2,
   },
   {
     label: 'Interview rooms',
+    flags: ['interview'],
     detail: 'Rehearse with a partner',
     href: LEARN_LINKS.interviewRoom,
     icon: MonitorPlay,
   },
   {
     label: 'Certifications',
+    flags: ['learn', 'certifications'],
     detail: 'Shareable credentials',
     href: LEARN_LINKS.certifications,
     icon: Award,
@@ -953,22 +926,25 @@ const LEARN_ITEMS: readonly {
 ];
 
 export function LearnCard({ className }: { className?: string | undefined }) {
+  const gate = useFeatureGate();
   return (
     <HomeCard id="home-learn" title="Get interview-ready" className={className}>
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-x-4">
-        {LEARN_ITEMS.map(({ label, detail, href, icon: Icon }) => (
-          <li key={label} className="min-w-0">
-            <LearnLink href={href()} title={detail} className={rowLinkClass}>
-              <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[length:var(--fs-sm)] font-medium text-ink">
-                  {label}
+        {LEARN_ITEMS.filter(({ flags }) => gate(flags)).map(
+          ({ label, detail, href, icon: Icon }) => (
+            <li key={label} className="min-w-0">
+              <LearnLink href={href()} title={detail} className={rowLinkClass}>
+                <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[length:var(--fs-sm)] font-medium text-ink">
+                    {label}
+                  </span>
+                  <span className={cn(metaClass, 'block truncate')}>{detail}</span>
                 </span>
-                <span className={cn(metaClass, 'block truncate')}>{detail}</span>
-              </span>
-            </LearnLink>
-          </li>
-        ))}
+              </LearnLink>
+            </li>
+          ),
+        )}
       </ul>
     </HomeCard>
   );

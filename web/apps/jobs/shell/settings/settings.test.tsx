@@ -920,6 +920,23 @@ describe('Connect an assistant', () => {
     );
   });
 
+  it('keeps learn:write opt-in and shows CIMD Verified metadata badge', async () => {
+    api.getOAuthClient.mockResolvedValue({
+      ...platformClient,
+      client_kind: 'cimd',
+      scopes_supported: ['learn:read', 'learn:write', 'workspace:read', 'workspace:write'],
+    });
+    renderAt(`/connect${noScopes}&scope=learn:write+workspace:write`, <ConnectAppPage />);
+    await screen.findByText('Verified metadata');
+    const learnRead = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Read Learn' });
+    const learnWrite = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Write Learn' });
+    expect(learnRead.checked).toBe(true);
+    expect(learnWrite.checked).toBe(false);
+    fireEvent.click(learnWrite);
+    fireEvent.click(learnRead);
+    expect(learnWrite.checked).toBe(false);
+  });
+
   it.each([
     'learn:read',
     'jobs:read+unknown',

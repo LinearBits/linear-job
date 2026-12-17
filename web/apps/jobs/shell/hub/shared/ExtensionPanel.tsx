@@ -30,6 +30,7 @@ import { CompanionBrowserFallback } from './CompanionBrowserFallback';
 import { companionConnectionIssue } from './companionConnectionIssue';
 import { ExtensionDeviceList } from './ExtensionDeviceList';
 import {
+  storeLinkForThisBrowser,
   useCompanionBrowser,
   useExtensionStoreLinks,
   type ExtensionStoreLabel,
@@ -104,16 +105,16 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     if (!signedIn) {
       setDevices([]);
       setLoading(false);
+      setLoadFailed(false);
       return;
     }
     setLoading(true);
-    setLoadFailed(false);
     setError(null);
     try {
       setDevices(await listExtensionDevices());
-    } catch (err) {
+      setLoadFailed(false);
+    } catch {
       setLoadFailed(true);
-      setError(err instanceof Error ? err.message : 'Could not load your connected browsers.');
     } finally {
       setLoading(false);
     }
@@ -340,9 +341,22 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             ))}
           </div>
         </div>
-        {browser !== 'supported' && !bridge.state.installed && (
-          <CompanionBrowserFallback browser={browser} />
-        )}
+        {!bridge.state.installed &&
+          (browser !== 'supported' ? (
+            <CompanionBrowserFallback browser={browser} />
+          ) : !storeLinkForThisBrowser(storeLinks) ? (
+            <p
+              role="note"
+              className="mt-3 rounded-theme border border-edge bg-panel2/50 p-3 text-xs text-ink2"
+            >
+              No install link is available for this browser. Ask your workspace administrator for
+              Job Companion or{' '}
+              <Link className="font-medium text-accent hover:underline" to={JOBS_PATHS.search}>
+                find jobs
+              </Link>{' '}
+              and apply manually.
+            </p>
+          ) : null)}
         {issue && signedIn && (
           <div
             className="mt-3 flex flex-col gap-2 rounded-theme border border-warn/40 bg-panel px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
@@ -376,19 +390,11 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               className="text-[length:var(--fs-xs)] font-semibold text-ink"
               title="Paste a scoped key into the extension; revoke it here any time."
             >
-              Connect a browser
+              {browser !== 'supported' && !bridge.state.installed
+                ? 'Connect another browser'
+                : 'Connect a browser'}
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() => void load()}
-            disabled={loading || creating || revoking !== null}
-            aria-label="Refresh connected browsers"
-            title="Refresh"
-            className="grid h-7 w-7 shrink-0 place-items-center rounded-theme text-ink3 transition hover:bg-panel2 hover:text-ink disabled:opacity-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} aria-hidden />
-          </button>
         </div>
 
         {bridge.state.installed && signedIn && (
@@ -550,7 +556,8 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
           devices={devices}
           loading={loading}
           loadFailed={loadFailed}
-          busy={loading || creating || revoking !== null}
+          busy={loading || creating || pairing || revoking !== null}
+          onRefresh={() => void load()}
           revoking={revoking}
           thisBrowserId={thisBrowserId}
           impersonating={impersonating}

@@ -7,9 +7,18 @@ This repository owns Linear Jobs:
 - `backend/`: the Go module `github.com/LinearBits/linear-job`, injected into the host with `-tags jobs_embedded`
 - `web/apps/jobs/`: the sealed Jobs app (`@jobs/*`)
 - `web/jobsPlatform/`: the operator console (`@jobs-platform/*`)
-- `web/modules/career/career-jobs/`: the module manifest
+- `web/modules/career/{career-jobs,resume-parser}/`: career module manifests
 
 Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing Jobs behavior; it is the canonical design reference, and the host keeps only the integration contract.
+
+## Task → skill routing
+
+| Task | Load / read first | Focused check |
+| --- | --- | --- |
+| Go style, errors, security | `.agents/skills/golang-code-style`, `golang-error-handling`, `security-audit` | `make backend-vet && golangci-lint run` (in `backend/`) |
+| Go unit & integration tests | `.agents/skills/golang-testing` | `GOWORK=off go -C backend test <pkg> -count=1` |
+| SQL & sqlc queries | `.agents/skills/supabase-postgres-best-practices` | `make sqlc-unused && make backend-arch` |
+| React components & Vitest | `.agents/skills/vercel-react-best-practices`, `vitest` | `npm --prefix ../linear-bits/web run test:jobs -- <file>` |
 
 ## Cross-repository boundaries
 

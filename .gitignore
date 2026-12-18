@@ -8,5 +8,8 @@ coverage/
 .local/
 
 # Local agent skills
-.agents/
+.agents/*
+!.agents/hooks.json
+!.agents/scripts/
+!.agents/scripts/format_and_lint.sh
 skills-lock.json

@@ -252,131 +252,129 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
 
   const stack = (
     <PageStack className="erp-resume-parser">
-        {result ? (
-          <>
-            <PageToolbar
-              label="Résumé source"
-              print="params"
-              start={
-                <SourceSummary
-                  fileName={fileName}
-                  parserName={result.parser.name}
-                  sourceFile={sourceFile}
-                  edited={hasCorrections}
-                />
-              }
-              end={
-                <ModelSelector
-                  parsers={PARSER_CATALOG}
-                  selectedId={selectedParserId}
-                  disabled={workState === 'extracting'}
-                  onSelect={selectModel}
-                />
-              }
-            />
-            {workState === 'analyzing' && <AnalyzingBanner modelName={modelName} />}
-            {workState === 'error' && error && (
-              <AnalysisFailedBanner error={error} onRetry={retry} />
-            )}
-
-            <ResultWorkspace
-              result={result}
-              view={view}
-              onViewChange={(next) => setView(next, { push: true })}
-              display={display}
-              canUndo={hasCorrections && originalResult !== null}
-              onUndo={undoEdits}
-              copyState={copyState}
-              onCopy={() => void copyData()}
-              onEdit={() => setEditorOpen(true)}
-              notices={notices}
-              corrected={hasCorrections}
-              json={structuredJson}
-              headingRef={profileHeadingRef}
-            />
-
-            {editorOpen && (
-              <ResumeEditor
-                resume={result.resume}
-                onCancel={() => setEditorOpen(false)}
-                onSave={saveEdits}
+      {result ? (
+        <>
+          <PageToolbar
+            label="Résumé source"
+            print="params"
+            start={
+              <SourceSummary
+                fileName={fileName}
+                parserName={result.parser.name}
+                sourceFile={sourceFile}
+                edited={hasCorrections}
               />
-            )}
-            <ConfirmDialog
-              open={confirmReset}
-              title="Start a new résumé?"
-              body={`Your corrections to ${fileName} will be discarded. Download it or save it to Linear Jobs first to keep them.`}
-              confirmLabel="Discard corrections"
-              onConfirm={() => {
-                setConfirmReset(false);
-                reset();
-              }}
-              onClose={() => setConfirmReset(false)}
-            />
-          </>
-        ) : (
-          <ParserLanding
-            modelPicker={
+            }
+            end={
               <ModelSelector
                 parsers={PARSER_CATALOG}
                 selectedId={selectedParserId}
-                disabled={busy}
+                disabled={workState === 'extracting'}
                 onSelect={selectModel}
               />
             }
-          >
-            <IntakePanel
-              takeFocus={startedOver}
-              stage={busy ? (workState as IntakeStage) : 'idle'}
-              fileName={fileName}
-              modelName={modelName}
-              accept={ACCEPT}
-              formatsLine={FORMATS_LINE}
-              error={workState === 'error' ? error : null}
-              canRetry={Boolean(resumeText && !pendingFile)}
-              onFile={(file) => void handleFile(file)}
-              onFileCountError={() => {
-                setError('Choose one résumé at a time.');
-                setWorkState('error');
-              }}
-              onText={(text) => {
-                setPendingFile(null);
-                loadText(text, null, 'Pasted résumé');
-              }}
-              onSample={() => {
-                setPendingFile(null);
-                loadText(SAMPLE_RESUME, null, 'Sample résumé');
-              }}
-              onRetry={retry}
-              onDismissError={() => {
-                setError(null);
-                setWorkState('idle');
-              }}
+          />
+          {workState === 'analyzing' && <AnalyzingBanner modelName={modelName} />}
+          {workState === 'error' && error && <AnalysisFailedBanner error={error} onRetry={retry} />}
+
+          <ResultWorkspace
+            result={result}
+            view={view}
+            onViewChange={(next) => setView(next, { push: true })}
+            display={display}
+            canUndo={hasCorrections && originalResult !== null}
+            onUndo={undoEdits}
+            copyState={copyState}
+            onCopy={() => void copyData()}
+            onEdit={() => setEditorOpen(true)}
+            notices={notices}
+            corrected={hasCorrections}
+            json={structuredJson}
+            headingRef={profileHeadingRef}
+          />
+
+          {editorOpen && (
+            <ResumeEditor
+              resume={result.resume}
+              onCancel={() => setEditorOpen(false)}
+              onSave={saveEdits}
             />
-          </ParserLanding>
-        )}
-        <JobsResumeBridgeSheet
-          open={jobsLibraryOpen}
-          currentResume={result?.resume ?? null}
-          currentResumeText={resumeText}
-          currentLabel={fileName}
-          onLoadIntoParser={({ parsed, plainText, label }) => {
-            setPendingFile(null);
-            updateParserSession({
-              resumeText: plainText,
-              sourceFile: null,
-              sourceLabel: label,
-              result: null,
-              originalResult: null,
-              corrections: parsed,
-              keptCorrections: parsed,
-            });
-            void analyze(plainText, selectedParserId);
-          }}
-          onSaved={markCorrectionsKept}
-          onClose={() => setJobsLibraryOpen(false)}
-        />
-      </PageStack>
+          )}
+          <ConfirmDialog
+            open={confirmReset}
+            title="Start a new résumé?"
+            body={`Your corrections to ${fileName} will be discarded. Download it or save it to Linear Jobs first to keep them.`}
+            confirmLabel="Discard corrections"
+            onConfirm={() => {
+              setConfirmReset(false);
+              reset();
+            }}
+            onClose={() => setConfirmReset(false)}
+          />
+        </>
+      ) : (
+        <ParserLanding
+          modelPicker={
+            <ModelSelector
+              parsers={PARSER_CATALOG}
+              selectedId={selectedParserId}
+              disabled={busy}
+              onSelect={selectModel}
+            />
+          }
+        >
+          <IntakePanel
+            takeFocus={startedOver}
+            stage={busy ? (workState as IntakeStage) : 'idle'}
+            fileName={fileName}
+            modelName={modelName}
+            accept={ACCEPT}
+            formatsLine={FORMATS_LINE}
+            error={workState === 'error' ? error : null}
+            canRetry={Boolean(resumeText && !pendingFile)}
+            onFile={(file) => void handleFile(file)}
+            onFileCountError={() => {
+              setError('Choose one résumé at a time.');
+              setWorkState('error');
+            }}
+            onText={(text) => {
+              setPendingFile(null);
+              loadText(text, null, 'Pasted résumé');
+            }}
+            onSample={() => {
+              setPendingFile(null);
+              loadText(SAMPLE_RESUME, null, 'Sample résumé');
+            }}
+            onRetry={retry}
+            onDismissError={() => {
+              setError(null);
+              setWorkState('idle');
+            }}
+          />
+        </ParserLanding>
+      )}
+      <JobsResumeBridgeSheet
+        open={jobsLibraryOpen}
+        currentResume={result?.resume ?? null}
+        currentResumeText={resumeText}
+        currentLabel={fileName}
+        onLoadIntoParser={({ parsed, plainText, label }) => {
+          setPendingFile(null);
+          updateParserSession({
+            resumeText: plainText,
+            sourceFile: null,
+            sourceLabel: label,
+            result: null,
+            originalResult: null,
+            corrections: parsed,
+            keptCorrections: parsed,
+          });
+          void analyze(plainText, selectedParserId);
+        }}
+        onSaved={markCorrectionsKept}
+        onClose={() => setJobsLibraryOpen(false)}
+      />
+    </PageStack>
   );
 
   if (embedded) {

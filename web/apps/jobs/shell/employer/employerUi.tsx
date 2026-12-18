@@ -79,9 +79,7 @@ export function EmployerPageHeader({
   return (
     <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-default pb-2.5">
       <div className="min-w-0 flex-1">
-        <h2 className="heading-subSection truncate text-foreground">
-          {title}
-        </h2>
+        <h2 className="heading-subSection truncate text-foreground">{title}</h2>
         {description ? (
           <p className="line-clamp-2 text-[length:var(--fs-xs)] leading-snug text-foreground-lighter">
             {description}
@@ -112,11 +110,7 @@ export function EmployerPanel({
       {title || action ? (
         <div className="flex items-center gap-2 border-b border-border-default px-3.5 py-2.5">
           <div className="min-w-0 flex-1">
-            {title ? (
-              <h3 className="heading-default truncate text-foreground">
-                {title}
-              </h3>
-            ) : null}
+            {title ? <h3 className="heading-default truncate text-foreground">{title}</h3> : null}
             {description ? (
               <p className="truncate text-[length:var(--fs-xs)] leading-4 text-foreground-lighter">
                 {description}

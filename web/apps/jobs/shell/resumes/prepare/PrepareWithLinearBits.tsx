@@ -117,8 +117,8 @@ export function PrepareWithLinearBits({
       <header className="sr-only">
         <h2 id={headingId}>Interview Prep & Posting Match</h2>
         <p>
-          Compare your résumé against a target role and job description, inspect missing skills,
-          and practise role-specific interview questions inside Jobs.
+          Compare your résumé against a target role and job description, inspect missing skills, and
+          practise role-specific interview questions inside Jobs.
         </p>
       </header>
 

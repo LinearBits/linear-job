@@ -1,12 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  BookOpen,
-  Layers,
-  Search,
-  Sparkles,
-  Wrench,
-} from 'lucide-react';
+import { AlertTriangle, BookOpen, Layers, Search, Sparkles, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping } from '../data/resumesApi';

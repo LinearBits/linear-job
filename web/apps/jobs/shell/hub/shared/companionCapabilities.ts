@@ -7,7 +7,12 @@ import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 
 /** Features a Companion build announces in its `ping` reply (0.7.0+); older builds announce none. */
 export type CompanionCapability =
-  'openJob' | 'companionStats' | 'themeSync' | 'followUpSync' | 'fastTrack' | 'personClipper';
+  | 'openJob'
+  | 'companionStats'
+  | 'themeSync'
+  | 'followUpSync'
+  | 'fastTrack'
+  | 'personClipper';
 
 /** Rich job/application handoff sent when launching a role from Linear Jobs into the Side Panel. */
 export interface CompanionJobHandoff {

@@ -216,7 +216,8 @@ const mockPlatformFetchResult = vi.mocked(platformFetchResult);
 const EMPTY_APPLICATIONS_PAGE = { applications: [], total: 0, limit: 30, offset: 0 };
 
 type TransportOutcome =
-  { ok: true; status: number; data: unknown } | { ok: false; status: number; error: string };
+  | { ok: true; status: number; data: unknown }
+  | { ok: false; status: number; error: string };
 
 /** Applications resolve from the transport; every other path keeps the offline default. */
 function stubApplicationsTransport(respond: (attempt: number) => TransportOutcome) {

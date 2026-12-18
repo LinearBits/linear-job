@@ -1,8 +1,17 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, KeyRound,
-  Loader2, Mail, ShieldAlert, ShieldCheck, Sparkles,
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
@@ -14,7 +23,12 @@ import {
   type AnswerCategory,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import {
-  APPLY_BTN_PRIMARY, APPLY_BTN_SECONDARY, APPLY_BTN_SOFT, APPLY_EYEBROW, APPLY_INPUT, APPLY_TEXTAREA,
+  APPLY_BTN_PRIMARY,
+  APPLY_BTN_SECONDARY,
+  APPLY_BTN_SOFT,
+  APPLY_EYEBROW,
+  APPLY_INPUT,
+  APPLY_TEXTAREA,
 } from '../applyUi';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {

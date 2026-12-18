@@ -3,7 +3,13 @@
  */
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { Resume, ResumeMapping, ResumeSummary, ResumesApiResult, ResumeVariant } from '../data/resumesApi';
+import type {
+  Resume,
+  ResumeMapping,
+  ResumeSummary,
+  ResumesApiResult,
+  ResumeVariant,
+} from '../data/resumesApi';
 
 const api = vi.hoisted(() => ({
   getResumeResult: vi.fn(),
@@ -148,9 +154,7 @@ describe('useResumeCardInsights', () => {
     api.getResumeResult.mockImplementation(
       (id: string) =>
         new Promise<ResumesApiResult<Resume>>((resolve) => {
-          pendingResolvers.set(id, () =>
-            resolve({ ok: true, status: 200, data: makeResume(id) }),
-          );
+          pendingResolvers.set(id, () => resolve({ ok: true, status: 200, data: makeResume(id) }));
         }),
     );
     api.listResumeVariants.mockResolvedValue([]);

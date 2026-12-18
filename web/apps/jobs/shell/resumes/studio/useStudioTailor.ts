@@ -235,7 +235,10 @@ export function useStudioTailor({
         });
       } catch (err) {
         if (activeResume.current === resumeId) {
-          toast(err instanceof Error && err.message ? err.message : 'Could not tailor résumé.', 'bad');
+          toast(
+            err instanceof Error && err.message ? err.message : 'Could not tailor résumé.',
+            'bad',
+          );
         }
       } finally {
         aiInFlight.current = false;

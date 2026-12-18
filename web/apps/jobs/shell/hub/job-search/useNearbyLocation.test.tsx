@@ -26,7 +26,7 @@ it('keeps GPS radius search active when the server has no reverse geocoding key'
     latitude: 47.6,
     longitude: -122.3,
   });
-  expect(
-    result.current.isNearMeActive({ location: '', nearLat: 47.6, nearLng: -122.3 }),
-  ).toBe(true);
+  expect(result.current.isNearMeActive({ location: '', nearLat: 47.6, nearLng: -122.3 })).toBe(
+    true,
+  );
 });

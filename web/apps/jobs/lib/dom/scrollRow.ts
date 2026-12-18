@@ -48,8 +48,7 @@ export function observeScrollRow(row: HTMLElement): () => void {
   row.addEventListener('scroll', schedule, { passive: true });
   const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
   resize?.observe(row);
-  const mutations =
-    typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
+  const mutations = typeof MutationObserver === 'undefined' ? null : new MutationObserver(schedule);
   mutations?.observe(row, { childList: true, subtree: true, characterData: true });
   return () => {
     row.removeEventListener('scroll', schedule);

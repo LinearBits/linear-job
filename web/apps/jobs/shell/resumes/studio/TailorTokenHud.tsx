@@ -88,9 +88,7 @@ export function TailorTokenHud({
                 <span>· −{lastSavings.jdSavedTokens} JD fluff</span>
               ) : null}
               {lastSavings.promptCachedTokens ? (
-                <span className="text-good">
-                  · {lastSavings.promptCachedTokens} prefix-cached
-                </span>
+                <span className="text-good">· {lastSavings.promptCachedTokens} prefix-cached</span>
               ) : null}
             </>
           )}

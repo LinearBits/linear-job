@@ -1,10 +1,6 @@
 import { useCallback, useState, type MutableRefObject } from 'react';
 import { track } from '@/lib/analytics/track';
-import {
-  downloadResumeExport,
-  exportResumeToStorage,
-  type ResumeMapping,
-} from './data/resumesApi';
+import { downloadResumeExport, exportResumeToStorage, type ResumeMapping } from './data/resumesApi';
 
 export function useResumeExports({
   resumeId,

@@ -104,9 +104,7 @@ export function ResumeStudioNotices({
           tone="good"
           onDismiss={onDismissDeleteNotice}
           action={
-            canUndoDelete
-              ? { label: 'Undo', busy: undoBusy, onClick: onUndoDelete }
-              : undefined
+            canUndoDelete ? { label: 'Undo', busy: undoBusy, onClick: onUndoDelete } : undefined
           }
         >
           <p

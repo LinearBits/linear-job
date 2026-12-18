@@ -17,7 +17,8 @@ const BASE = '/api/jobs/work-search/activities';
 const EMPTY_RESPONSE = 'The server sent an empty response. Try again.';
 
 export type WorkSearchResult<T> =
-  { ok: true; data: T } | { ok: false; status: number; error: string };
+  | { ok: true; data: T }
+  | { ok: false; status: number; error: string };
 
 interface ServerActivity {
   id: string;

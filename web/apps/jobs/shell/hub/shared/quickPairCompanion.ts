@@ -84,7 +84,8 @@ function takeHeldKey(aiApply: boolean): HeldKey | null {
 /** Whether the member's click still counts for the Companion (Chrome keeps it about 5 s). */
 function clickStillCounts(): boolean {
   const nav = globalThis.navigator as
-    (Navigator & { userActivation?: { isActive?: boolean } }) | undefined;
+    | (Navigator & { userActivation?: { isActive?: boolean } })
+    | undefined;
   return nav?.userActivation?.isActive !== false;
 }
 
@@ -208,7 +209,8 @@ export async function quickPairCompanion(input: {
 }
 
 export type AllowAiApplyOutcome =
-  { ok: true; pending?: true } | { ok: false; error: string; paired: boolean };
+  | { ok: true; pending?: true }
+  | { ok: false; error: string; paired: boolean };
 
 function runnerAlreadyOn(reply: unknown): boolean {
   return (

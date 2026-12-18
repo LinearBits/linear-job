@@ -13,13 +13,19 @@ describe('ReportPostingDialog', () => {
   afterEach(cleanup);
 
   it('sends the chosen reason and details, then thanks the member', async () => {
-    fetchResult.mockResolvedValue({ ok: true, status: 201, data: { jobId: 'job-1', reason: 'scam', ghostScore: 25 } });
+    fetchResult.mockResolvedValue({
+      ok: true,
+      status: 201,
+      data: { jobId: 'job-1', reason: 'scam', ghostScore: 25 },
+    });
     const onClose = vi.fn();
     render(<ReportPostingDialog jobId="job 1" company="Acme" onClose={onClose} />);
     const send = screen.getByRole('button', { name: 'Send report' });
     expect((send as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('It looks like a scam'));
-    fireEvent.change(screen.getByLabelText('Details (optional)'), { target: { value: '  asks for a fee  ' } });
+    fireEvent.change(screen.getByLabelText('Details (optional)'), {
+      target: { value: '  asks for a fee  ' },
+    });
     fireEvent.click(send);
     await screen.findByRole('status');
     expect(fetchResult).toHaveBeenCalledWith('/api/jobs/jobs/job%201/report', {

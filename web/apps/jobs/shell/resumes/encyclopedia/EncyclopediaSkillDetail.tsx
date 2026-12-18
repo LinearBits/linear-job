@@ -1,10 +1,5 @@
 import { useMemo, useState } from 'react';
-import {
-  Check,
-  CheckCircle2,
-  Copy,
-  Plus,
-} from 'lucide-react';
+import { Check, CheckCircle2, Copy, Plus } from 'lucide-react';
 import type { TechSkillDef } from '@/lib/utils/encyclopediaCatalog';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { EncyclopediaCatalog } from './encyclopediaLoader';
@@ -218,26 +213,26 @@ export function EncyclopediaSkillDetail({
 
       {tab === 'playbooks' ? (
         <div className="space-y-2">
-          {skill.incidentPlaybooks && skill.incidentPlaybooks.length > 0 ? (
-            skill.incidentPlaybooks.slice(0, 2).map((pb) => (
-              <div key={pb.symptom} className="rounded-lg border border-edge bg-panel p-2">
-                <p className="font-semibold text-ink">{pb.symptom}</p>
-                <p className="mt-0.5 text-[11px] text-ink3">Cause: {pb.rootCause}</p>
-                <p className="mt-0.5 text-[11px] text-good">Fix: {pb.mitigation}</p>
-              </div>
-            ))
-          ) : null}
-          {skill.pitfalls && skill.pitfalls.length > 0 ? (
-            skill.pitfalls.slice(0, 3).map((pf) => (
-              <div
-                key={pf.title}
-                className="border-l-2 border-[color-mix(in_oklab,var(--warn)_60%,transparent)] pl-2 text-[11px]"
-              >
-                <p className="font-semibold text-ink">{pf.title}</p>
-                {pf.detail ? <p className="text-ink2">{pf.detail}</p> : null}
-              </div>
-            ))
-          ) : null}
+          {skill.incidentPlaybooks && skill.incidentPlaybooks.length > 0
+            ? skill.incidentPlaybooks.slice(0, 2).map((pb) => (
+                <div key={pb.symptom} className="rounded-lg border border-edge bg-panel p-2">
+                  <p className="font-semibold text-ink">{pb.symptom}</p>
+                  <p className="mt-0.5 text-[11px] text-ink3">Cause: {pb.rootCause}</p>
+                  <p className="mt-0.5 text-[11px] text-good">Fix: {pb.mitigation}</p>
+                </div>
+              ))
+            : null}
+          {skill.pitfalls && skill.pitfalls.length > 0
+            ? skill.pitfalls.slice(0, 3).map((pf) => (
+                <div
+                  key={pf.title}
+                  className="border-l-2 border-[color-mix(in_oklab,var(--warn)_60%,transparent)] pl-2 text-[11px]"
+                >
+                  <p className="font-semibold text-ink">{pf.title}</p>
+                  {pf.detail ? <p className="text-ink2">{pf.detail}</p> : null}
+                </div>
+              ))
+            : null}
         </div>
       ) : null}
     </div>

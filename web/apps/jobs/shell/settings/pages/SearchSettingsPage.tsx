@@ -151,7 +151,11 @@ export function SearchSettingsPage() {
                   Create separate role tracks with their own titles, places, pay, and match floors.
                 </p>
               </div>
-              <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                onClick={() => openRolesDialog(false)}
+              >
                 <Layers className="size-3.5" aria-hidden />
                 Manage role searches
               </button>

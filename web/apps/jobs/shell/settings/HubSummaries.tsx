@@ -28,7 +28,12 @@ import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { useJobsSettingsEnvironment } from './settingsContext';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from './settingsPaths';
 import { StatTile, StatTileSkeleton } from './SettingsPrimitives';
-import { getTelegram, listConnectedApps, type ConnectedApp, type TelegramStatus } from './settingsApi';
+import {
+  getTelegram,
+  listConnectedApps,
+  type ConnectedApp,
+  type TelegramStatus,
+} from './settingsApi';
 import { useAIProviderStatus } from './useAIProviderStatus';
 
 const P = JOBS_SETTINGS_SUBPATHS;
@@ -190,11 +195,7 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
           <StatTile
             label="Guided setup"
             value={snapshot.setup ? `${setupPct}%` : '—'}
-            hint={
-              snapshot.setup
-                ? `${doneSteps} of ${totalSteps} steps done`
-                : 'Open guided setup'
-            }
+            hint={snapshot.setup ? `${doneSteps} of ${totalSteps} steps done` : 'Open guided setup'}
             tone={snapshot.setup && setupPct === 100 ? 'good' : 'neutral'}
             to={S(P.gettingStarted)}
           />
@@ -352,9 +353,7 @@ export function PipelineCardSummary({ snapshot }: { readonly snapshot: HubLiveSn
   const parts: string[] = [];
   if (snapshot.policy) {
     parts.push(
-      snapshot.policy.autoClose
-        ? `Auto-close ${snapshot.policy.noResponseDays}d`
-        : 'Manual close',
+      snapshot.policy.autoClose ? `Auto-close ${snapshot.policy.noResponseDays}d` : 'Manual close',
     );
   }
   if (flags.inbox && snapshot.inbox?.address) {
@@ -370,7 +369,8 @@ export function PipelineCardSummary({ snapshot }: { readonly snapshot: HubLiveSn
 export function AIApplyCardSummary({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
   const { signedIn } = useJobsSettingsEnvironment();
   if (!signedIn) return <span className="text-ink3">Sign in to manage AI Apply</span>;
-  if (!snapshot.setup) return <span className="text-ink3">Automation, identity &amp; skip rules</span>;
+  if (!snapshot.setup)
+    return <span className="text-ink3">Automation, identity &amp; skip rules</span>;
   if (snapshot.setup.aiApplyEntitled === false) {
     return <span className="text-ink3">Pro feature · view plans</span>;
   }

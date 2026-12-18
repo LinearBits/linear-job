@@ -24,8 +24,7 @@ vi.mock('@/platform/session/authContext', () => ({
   useAuthOptional: () => auth,
 }));
 vi.mock('@/shell/AppHeaderContext', () => ({
-  AppHeaderActions: ({ children }: { children: ReactNode }) =>
-    header.available ? children : null,
+  AppHeaderActions: ({ children }: { children: ReactNode }) => (header.available ? children : null),
   useAppHeaderActionsAvailable: () => header.available,
 }));
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({

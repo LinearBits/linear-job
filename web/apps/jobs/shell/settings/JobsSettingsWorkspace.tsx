@@ -25,10 +25,7 @@ import {
   type ConfigurationFeature,
   type JobsSettingsFlags,
 } from './featureConfiguration';
-import {
-  JobsSettingsEnvironmentContext,
-  JobsSettingsNavigationContext,
-} from './settingsContext';
+import { JobsSettingsEnvironmentContext, JobsSettingsNavigationContext } from './settingsContext';
 import {
   JOBS_SETTINGS_SUBPATHS,
   jobsSettingsPath,
@@ -55,8 +52,9 @@ function activeDestination(groups: readonly DestinationGroup[], pathname: string
   const all = groups.flatMap((group) => group.destinations);
   return (
     all.find(({ href }) => href === current)?.href ??
-    all.find(({ feature }) => feature?.settings.some((item) => item.href.split(/[?#]/, 1)[0] === current))
-      ?.href ??
+    all.find(({ feature }) =>
+      feature?.settings.some((item) => item.href.split(/[?#]/, 1)[0] === current),
+    )?.href ??
     ''
   );
 }
@@ -128,7 +126,18 @@ export function JobsSettingsWorkspace() {
       interviews,
       market,
     }),
-    [companion, connectors, inbox, billing, aiApply, resumes, writingKit, hiring, interviews, market],
+    [
+      companion,
+      connectors,
+      inbox,
+      billing,
+      aiApply,
+      resumes,
+      writingKit,
+      hiring,
+      interviews,
+      market,
+    ],
   );
 
   const configuration = useMemo(() => buildJobsFeatureConfiguration(flags), [flags]);
@@ -179,7 +188,11 @@ export function JobsSettingsWorkspace() {
         { href: ROOT, title: 'General settings', icon: Settings },
         { href: ALL, title: 'All settings', icon: ListTree },
         { href: jobsSettingsPath(P.gettingStarted), title: 'Getting started', icon: Compass },
-        { href: jobsSettingsPath(P.features), title: 'Feature configuration', icon: SlidersHorizontal },
+        {
+          href: jobsSettingsPath(P.features),
+          title: 'Feature configuration',
+          icon: SlidersHorizontal,
+        },
       ],
     },
     {

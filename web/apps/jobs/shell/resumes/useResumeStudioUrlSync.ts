@@ -65,7 +65,12 @@ export function useResumeStudioUrlSync({
       return;
     }
 
-    if (urlView === 'hub' || urlView === 'matches' || urlView === 'parser' || urlView === 'templates') {
+    if (
+      urlView === 'hub' ||
+      urlView === 'matches' ||
+      urlView === 'parser' ||
+      urlView === 'templates'
+    ) {
       setActiveResume(null);
       setOpening(null);
       editorDirtyRef.current = false;

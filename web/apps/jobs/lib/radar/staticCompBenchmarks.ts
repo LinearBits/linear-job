@@ -182,10 +182,16 @@ export interface OfferCompBreakdown {
 
 export function computeOfferComp(input: OfferCompInput): OfferCompBreakdown {
   const base = Math.max(0, Number.isFinite(input.baseSalary) ? input.baseSalary : 0);
-  const bonusPct = Math.max(0, Math.min(200, Number.isFinite(input.annualBonusPct) ? input.annualBonusPct : 0));
+  const bonusPct = Math.max(
+    0,
+    Math.min(200, Number.isFinite(input.annualBonusPct) ? input.annualBonusPct : 0),
+  );
   const signOn = Math.max(0, Number.isFinite(input.signOnBonus) ? input.signOnBonus : 0);
   const equity = Math.max(0, Number.isFinite(input.equityTotal) ? input.equityTotal : 0);
-  const vestYears = Math.max(1, Math.min(10, Number.isFinite(input.equityVestYears) ? input.equityVestYears : 4));
+  const vestYears = Math.max(
+    1,
+    Math.min(10, Number.isFinite(input.equityVestYears) ? input.equityVestYears : 4),
+  );
   const benefits = Math.max(0, Number.isFinite(input.benefitsAnnual) ? input.benefitsAnnual : 0);
   const ptoDays = Math.max(0, Math.min(60, Number.isFinite(input.ptoDays) ? input.ptoDays : 15));
 

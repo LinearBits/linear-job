@@ -37,10 +37,7 @@ export function JobsDialogHeader({
     <div className="jobs-dialog__head" data-hue={hue}>
       {leading ?? (icon ? <IconChip icon={icon} size="sm" /> : null)}
       <div className="min-w-0 flex-1">
-        <h2
-          id={titleId}
-          className="heading-default truncate text-foreground"
-        >
+        <h2 id={titleId} className="heading-default truncate text-foreground">
           {title}
         </h2>
         {description ? (

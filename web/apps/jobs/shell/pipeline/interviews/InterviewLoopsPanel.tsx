@@ -1,12 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  CheckCircle2,
-  Circle,
-  ClipboardCheck,
-  MailCheck,
-  MessagesSquare,
-} from 'lucide-react';
+import { CheckCircle2, Circle, ClipboardCheck, MailCheck, MessagesSquare } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';

@@ -122,7 +122,9 @@ function JobsLayoutContent() {
               data-hue={hue}
               className="jobs-app flex min-w-0 items-center gap-1"
             >
-              {signedIn && !accessDenied ? <RoleSwitcher className="jobs-topbar-role" quiet /> : null}
+              {signedIn && !accessDenied ? (
+                <RoleSwitcher className="jobs-topbar-role" quiet />
+              ) : null}
               <JobsHeaderTools signedIn={signedIn} />
             </div>
           </AppHeaderActions>

@@ -89,121 +89,121 @@ export default function TemplatesPage({ embedded = false }: { readonly embedded?
 
   const stack = (
     <PageStack className="erp-resume-parser">
-        <PageToolbar
-          label="Template filters"
-          sticky
-          stickyFrom="lg"
-          start={
-            <>
-              <SearchField
-                slashFocus
-                label="Search templates"
-                placeholder="Search by role, style, or goal"
-                value={search}
-                onChange={setSearch}
-                onClear={() => setSearch('')}
-                className="min-w-[14rem] flex-1 sm:max-w-sm"
+      <PageToolbar
+        label="Template filters"
+        sticky
+        stickyFrom="lg"
+        start={
+          <>
+            <SearchField
+              slashFocus
+              label="Search templates"
+              placeholder="Search by role, style, or goal"
+              value={search}
+              onChange={setSearch}
+              onClear={() => setSearch('')}
+              className="min-w-[14rem] flex-1 sm:max-w-sm"
+            />
+            <Segments<TemplateFilter>
+              label="Template categories"
+              value={category}
+              onChange={(next) => setCategory(next, { push: true })}
+              options={FILTER_OPTIONS}
+            />
+          </>
+        }
+        end={
+          <>
+            {result && (
+              <ToggleSwitch
+                label="Preview my résumé"
+                checked={useOwnResume}
+                onChange={setUseOwnResume}
               />
-              <Segments<TemplateFilter>
-                label="Template categories"
-                value={category}
-                onChange={(next) => setCategory(next, { push: true })}
-                options={FILTER_OPTIONS}
-              />
-            </>
-          }
-          end={
-            <>
-              {result && (
-                <ToggleSwitch
-                  label="Preview my résumé"
-                  checked={useOwnResume}
-                  onChange={setUseOwnResume}
-                />
-              )}
-              <ViewToggle
-                label="Template layout"
-                options={VIEW_OPTIONS}
-                value={view}
-                onChange={setView}
-              />
-            </>
-          }
-        />
-
-        <SplitView
-          inspectorTitle="Active template"
-          width="clamp(20rem, 30vw, 26rem)"
-          inspectorResetKeys={[activeTemplate.id, previewResume, preferences.widgetIds]}
-          inspector={
-            <PageStack tight className="p-[var(--erp-panel-pad,0.75rem)]">
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className={cn(chromeText.title, 'text-ink')}>{activeTemplate.name}</h3>
-                <strong className={cn(chromeText.xs, 'shrink-0 text-ink3 uppercase')}>
-                  {activeTemplate.format} · {activeTemplate.theme.density}
-                </strong>
-              </div>
-              <TemplatePreview
-                template={activeTemplate}
-                resume={previewResume}
-                widgetIds={preferences.widgetIds}
-                detailed
-              />
-              <div>
-                <strong className={cn(chromeText.sm, 'font-semibold text-ink')}>
-                  {activeTemplate.bestFor}
-                </strong>
-                <p className={cn(chromeText.xs, 'text-ink3')}>
-                  {!ownResume
-                    ? 'Using a realistic sample résumé.'
-                    : ownResume.name
-                      ? `Previewing ${ownResume.name}’s parsed résumé.`
-                      : 'Previewing the parsed résumé.'}
-                </p>
-              </div>
-            </PageStack>
-          }
-        >
-          <PanelBoundary
-            what="the template previews"
-            resetKeys={[previewResume, category, search, view]}
-          >
-            {templates.length === 0 ? (
-              <NoMatches
-                title="No templates match that search."
-                hint="Try a role, a style, or a goal, or pick another category."
-                icon={<LayoutTemplate />}
-                onClear={clearFilters}
-              />
-            ) : view === 'list' ? (
-              <PageStack as="ul" tight aria-label="Résumé templates">
-                {templates.map((template) => (
-                  <li key={template.id}>
-                    <TemplateRow
-                      template={template}
-                      active={template.id === activeTemplate.id}
-                      onUse={choose}
-                    />
-                  </li>
-                ))}
-              </PageStack>
-            ) : (
-              <PageGrid as="ul" min="16rem" label="Résumé templates">
-                {templates.map((template) => (
-                  <li key={template.id}>
-                    <TemplateCard
-                      template={template}
-                      active={template.id === activeTemplate.id}
-                      onUse={choose}
-                      resume={previewResume}
-                    />
-                  </li>
-                ))}
-              </PageGrid>
             )}
-          </PanelBoundary>
-        </SplitView>
-      </PageStack>
+            <ViewToggle
+              label="Template layout"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={setView}
+            />
+          </>
+        }
+      />
+
+      <SplitView
+        inspectorTitle="Active template"
+        width="clamp(20rem, 30vw, 26rem)"
+        inspectorResetKeys={[activeTemplate.id, previewResume, preferences.widgetIds]}
+        inspector={
+          <PageStack tight className="p-[var(--erp-panel-pad,0.75rem)]">
+            <div className="flex items-baseline justify-between gap-2">
+              <h3 className={cn(chromeText.title, 'text-ink')}>{activeTemplate.name}</h3>
+              <strong className={cn(chromeText.xs, 'shrink-0 text-ink3 uppercase')}>
+                {activeTemplate.format} · {activeTemplate.theme.density}
+              </strong>
+            </div>
+            <TemplatePreview
+              template={activeTemplate}
+              resume={previewResume}
+              widgetIds={preferences.widgetIds}
+              detailed
+            />
+            <div>
+              <strong className={cn(chromeText.sm, 'font-semibold text-ink')}>
+                {activeTemplate.bestFor}
+              </strong>
+              <p className={cn(chromeText.xs, 'text-ink3')}>
+                {!ownResume
+                  ? 'Using a realistic sample résumé.'
+                  : ownResume.name
+                    ? `Previewing ${ownResume.name}’s parsed résumé.`
+                    : 'Previewing the parsed résumé.'}
+              </p>
+            </div>
+          </PageStack>
+        }
+      >
+        <PanelBoundary
+          what="the template previews"
+          resetKeys={[previewResume, category, search, view]}
+        >
+          {templates.length === 0 ? (
+            <NoMatches
+              title="No templates match that search."
+              hint="Try a role, a style, or a goal, or pick another category."
+              icon={<LayoutTemplate />}
+              onClear={clearFilters}
+            />
+          ) : view === 'list' ? (
+            <PageStack as="ul" tight aria-label="Résumé templates">
+              {templates.map((template) => (
+                <li key={template.id}>
+                  <TemplateRow
+                    template={template}
+                    active={template.id === activeTemplate.id}
+                    onUse={choose}
+                  />
+                </li>
+              ))}
+            </PageStack>
+          ) : (
+            <PageGrid as="ul" min="16rem" label="Résumé templates">
+              {templates.map((template) => (
+                <li key={template.id}>
+                  <TemplateCard
+                    template={template}
+                    active={template.id === activeTemplate.id}
+                    onUse={choose}
+                    resume={previewResume}
+                  />
+                </li>
+              ))}
+            </PageGrid>
+          )}
+        </PanelBoundary>
+      </SplitView>
+    </PageStack>
   );
 
   if (embedded) return stack;

@@ -9,7 +9,12 @@ type AIApplyMode = 'manual' | 'auto' | 'hybrid';
 export type AIApplyRunOrigin = 'manual' | 'auto' | 'hybrid';
 
 export type AIApplyRunStatus =
-  'queued' | 'running' | 'needs_user' | 'submitted' | 'failed' | 'canceled';
+  | 'queued'
+  | 'running'
+  | 'needs_user'
+  | 'submitted'
+  | 'failed'
+  | 'canceled';
 
 export interface AIApplySettings {
   enabled: boolean;
@@ -221,11 +226,21 @@ export interface AIApplyOverview {
   readiness?: AIApplyReadiness;
 }
 export interface AIApplyReadinessItem {
-  id: string; label: string; status: 'ok' | 'warn' | 'blocker'; detail: string; actionKey?: string;
+  id: string;
+  label: string;
+  status: 'ok' | 'warn' | 'blocker';
+  detail: string;
+  actionKey?: string;
 }
 export interface AIApplyReadiness {
-  ready: boolean; score: number; blockersCount: number; warningsCount: number;
-  answerCount: number; unansweredCount: number; missingVault?: string[]; items: AIApplyReadinessItem[];
+  ready: boolean;
+  score: number;
+  blockersCount: number;
+  warningsCount: number;
+  answerCount: number;
+  unansweredCount: number;
+  missingVault?: string[];
+  items: AIApplyReadinessItem[];
 }
 
 export type AIApplyActivity = Pick<AIApplyOverview, 'runs' | 'counts'>;

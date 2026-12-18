@@ -37,8 +37,7 @@ export function FollowUpHistoryRow({
 
   const channelKey = (item.channel || item.kind || 'note').toLowerCase();
   const channelLabel = CHANNEL_LABELS[channelKey] || channelKey;
-  const ChannelIcon =
-    channelKey === 'email' ? Mail : channelKey === 'call' ? Phone : MessageSquare;
+  const ChannelIcon = channelKey === 'email' ? Mail : channelKey === 'call' ? Phone : MessageSquare;
 
   async function scheduleAgain(days: number) {
     if (scheduling) return;
@@ -96,9 +95,7 @@ export function FollowUpHistoryRow({
             {formatShortDate(item.occurredAt)}
           </time>
           {item.followUpAt ? (
-            <span className="text-[11px] text-ink2">
-              Next: {formatShortDate(item.followUpAt)}
-            </span>
+            <span className="text-[11px] text-ink2">Next: {formatShortDate(item.followUpAt)}</span>
           ) : null}
         </div>
       </div>
@@ -109,11 +106,7 @@ export function FollowUpHistoryRow({
 
       <div className="flex flex-wrap items-center gap-1.5">
         {item.applicationId && onOpenApplication ? (
-          <Button
-            size="xs"
-            variant="quiet"
-            onClick={() => onOpenApplication(item.applicationId!)}
-          >
+          <Button size="xs" variant="quiet" onClick={() => onOpenApplication(item.applicationId!)}>
             Open role
           </Button>
         ) : null}
@@ -128,7 +121,7 @@ export function FollowUpHistoryRow({
             Posting
           </a>
         ) : null}
-        {(item.applicationId || item.contactId) ? (
+        {item.applicationId || item.contactId ? (
           <span className="ml-auto flex items-center gap-1">
             <Button
               size="xs"

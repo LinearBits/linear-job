@@ -90,10 +90,7 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <CalendarCheck2 className="size-4 text-foreground-lighter" aria-hidden />
-          <h3
-            id="jobs-battle-plan-title"
-            className="heading-default text-foreground"
-          >
+          <h3 id="jobs-battle-plan-title" className="heading-default text-foreground">
             Today’s priorities
           </h3>
           {plan.activeTracks?.length > 0 && (
@@ -144,7 +141,10 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
         <details className="group border-t border-border-default">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-3 font-medium text-foreground-light hover:text-foreground [&::-webkit-details-marker]:hidden">
             Search strategies ({playbooks.length})
-            <ChevronDown className="size-3.5 text-foreground-lighter group-open:rotate-180" aria-hidden />
+            <ChevronDown
+              className="size-3.5 text-foreground-lighter group-open:rotate-180"
+              aria-hidden
+            />
           </summary>
           <div className="grid gap-2 pt-3 sm:grid-cols-2 xl:grid-cols-3">
             {playbooks.map((pb) => (

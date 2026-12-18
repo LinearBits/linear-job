@@ -226,7 +226,9 @@ export function FollowUpsPage() {
       prev
         ? {
             ...prev,
-            [listKey]: prev[listKey].map((row) => (itemKey(row) === itemKey(updated) ? updated : row)),
+            [listKey]: prev[listKey].map((row) =>
+              itemKey(row) === itemKey(updated) ? updated : row,
+            ),
           }
         : prev,
     );
@@ -333,7 +335,11 @@ export function FollowUpsPage() {
           />
         </label>
         {showHistory ? (
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="History channel">
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label="History channel"
+          >
             {HISTORY_CHANNELS.map((ch) => (
               <button
                 key={ch.id}
@@ -383,7 +389,10 @@ export function FollowUpsPage() {
       {data && showDue ? (
         <section className="grid gap-2" aria-labelledby="due-followups-heading">
           <div className="flex items-center justify-between">
-            <h2 id="due-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+            <h2
+              id="due-followups-heading"
+              className="text-[length:var(--fs-sm)] font-semibold text-ink"
+            >
               Due &amp; Overdue ({filteredDue.length})
             </h2>
           </div>
@@ -398,7 +407,9 @@ export function FollowUpsPage() {
                   key={itemKey(item)}
                   item={item}
                   onRemove={() => void load(true)}
-                  onOpen={item.applicationId ? () => openApplication(item.applicationId) : undefined}
+                  onOpen={
+                    item.applicationId ? () => openApplication(item.applicationId) : undefined
+                  }
                   onChange={(updated) => updateQueueItem('due', updated)}
                   onCompose={() =>
                     setCompose({
@@ -420,12 +431,16 @@ export function FollowUpsPage() {
 
       {data && showUpcoming ? (
         <section className="grid gap-2" aria-labelledby="upcoming-followups-heading">
-          <h2 id="upcoming-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+          <h2
+            id="upcoming-followups-heading"
+            className="text-[length:var(--fs-sm)] font-semibold text-ink"
+          >
             Upcoming Scheduled ({filteredUpcoming.length})
           </h2>
           {filteredUpcoming.length === 0 ? (
             <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
-              No future follow-ups scheduled yet. Use +3d / +7d or import a tracker sheet to schedule one.
+              No future follow-ups scheduled yet. Use +3d / +7d or import a tracker sheet to
+              schedule one.
             </p>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
@@ -434,7 +449,9 @@ export function FollowUpsPage() {
                   key={itemKey(item)}
                   item={item}
                   onRemove={() => void load(true)}
-                  onOpen={item.applicationId ? () => openApplication(item.applicationId) : undefined}
+                  onOpen={
+                    item.applicationId ? () => openApplication(item.applicationId) : undefined
+                  }
                   onChange={(updated) => updateQueueItem('upcoming', updated)}
                   onCompose={() =>
                     setCompose({
@@ -458,13 +475,17 @@ export function FollowUpsPage() {
         <section className="grid gap-2" aria-labelledby="history-followups-heading">
           <div className="flex items-center gap-1.5">
             <CheckCircle2 className="h-4 w-4 text-good" aria-hidden />
-            <h2 id="history-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+            <h2
+              id="history-followups-heading"
+              className="text-[length:var(--fs-sm)] font-semibold text-ink"
+            >
               Completed Follow-up History ({filteredHistory.length})
             </h2>
           </div>
           {filteredHistory.length === 0 ? (
             <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
-              Completed reminders, outreach messages, emails, and CRM touches appear here automatically.
+              Completed reminders, outreach messages, emails, and CRM touches appear here
+              automatically.
             </p>
           ) : (
             <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">

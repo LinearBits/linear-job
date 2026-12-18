@@ -383,10 +383,7 @@ export function JobIntelligenceSections({
             <strong className="text-ink">{savedReadiness.readinessPct}%</strong> (
             {savedReadiness.verdict})
           </span>
-          <Link
-            to={JOBS_PATHS.resumes}
-            className="font-medium text-accent hover:underline"
-          >
+          <Link to={JOBS_PATHS.resumes} className="font-medium text-accent hover:underline">
             Tailor in Résumé Studio →
           </Link>
         </p>

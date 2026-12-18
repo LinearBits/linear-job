@@ -147,11 +147,7 @@ describe('trackerXlsx & trackerLeadImport', () => {
     });
 
     const parsed = await parseXlsxWorkbook(await blob.arrayBuffer());
-    expect(parsed.sheetNames).toEqual([
-      'Follow_Up_Queue',
-      'Applications',
-      'Follow_Up_History',
-    ]);
+    expect(parsed.sheetNames).toEqual(['Follow_Up_Queue', 'Applications', 'Follow_Up_History']);
     expect(parsed.sheets.Follow_Up_Queue?.rows[0]?.[3]).toBe('Staff Go Engineer');
     expect(parsed.sheets.Applications?.rows[0]?.[12]).toBe('https://acme.example/jobs/1');
     expect(parsed.sheets.Follow_Up_History?.rows[0]?.[7]).toBe('Messaged recruiter on LinkedIn');

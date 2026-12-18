@@ -212,9 +212,7 @@ export function StudioStatusBar({
         >
           <Zap className="h-2.5 w-2.5" aria-hidden />
           <span className="tabular-nums">
-            {lastCacheHit
-              ? '0-tok reuse'
-              : `${formatTokenCount(savedTokensTotal)} saved`}
+            {lastCacheHit ? '0-tok reuse' : `${formatTokenCount(savedTokensTotal)} saved`}
           </span>
         </button>
       ) : null}

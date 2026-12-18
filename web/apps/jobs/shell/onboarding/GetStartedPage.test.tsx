@@ -122,9 +122,9 @@ describe('Get started', () => {
     mocks.signedIn = false;
     renderPage();
     expect(screen.getByTestId('jobs-overview-page')).toBeTruthy();
-    expect(screen.getAllByRole('link', { name: /Browse open roles/i })[0]?.getAttribute('href')).toBe(
-      '/jobs/search',
-    );
+    expect(
+      screen.getAllByRole('link', { name: /Browse open roles/i })[0]?.getAttribute('href'),
+    ).toBe('/jobs/search');
     fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
     expect(mocks.openAuthDialog).toHaveBeenCalledWith(expect.objectContaining({ tab: 'signup' }));
     expect(mocks.getSetupStatus).not.toHaveBeenCalled();

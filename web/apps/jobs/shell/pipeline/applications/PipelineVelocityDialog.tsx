@@ -223,7 +223,9 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                         <li key={emp.company} className="flex items-center justify-between">
                           <span className="truncate font-medium text-ink">{emp.company}</span>
                           <span className="shrink-0 tabular-nums text-ink3">
-                            {emp.medianResponseDays != null ? `${emp.medianResponseDays.toFixed(1)}d · ` : ''}
+                            {emp.medianResponseDays != null
+                              ? `${emp.medianResponseDays.toFixed(1)}d · `
+                              : ''}
                             {emp.interviews} int
                           </span>
                         </li>
@@ -265,7 +267,9 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                               {jt.interviewRate.toFixed(0)}%
                             </td>
                             <td className="py-1.5 text-right text-ink3">
-                              {jt.medianDaysToReply != null ? `${jt.medianDaysToReply.toFixed(1)}d` : '—'}
+                              {jt.medianDaysToReply != null
+                                ? `${jt.medianDaysToReply.toFixed(1)}d`
+                                : '—'}
                             </td>
                           </tr>
                         ))}

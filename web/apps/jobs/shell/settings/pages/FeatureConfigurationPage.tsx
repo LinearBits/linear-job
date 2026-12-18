@@ -108,7 +108,9 @@ export function FeatureConfigurationPage() {
         <EmptyState
           icon={<SlidersHorizontal />}
           title={
-            featureId ? 'Feature configuration is unavailable' : 'No feature configuration available'
+            featureId
+              ? 'Feature configuration is unavailable'
+              : 'No feature configuration available'
           }
           hint="Configuration depends on which Jobs features are enabled for this deployment."
         />

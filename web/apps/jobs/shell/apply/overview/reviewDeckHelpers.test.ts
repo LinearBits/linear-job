@@ -7,7 +7,8 @@ describe('reviewSkipText', () => {
       'open only to citizens or permanent residents',
     );
     expect(
-      approvedForAiApplyText('Engineer', { queued: false, skipReason: 'citizenship-required' }).text,
+      approvedForAiApplyText('Engineer', { queued: false, skipReason: 'citizenship-required' })
+        .text,
     ).toContain('AI Apply will skip it: It is open only to citizens');
   });
 

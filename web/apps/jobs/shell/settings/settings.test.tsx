@@ -23,8 +23,7 @@ vi.mock('@/platform/config/useSiteConfigFeatures', async (load) => {
     ...features,
     useFeatureFlag: (key: Parameters<typeof features.useFeatureFlag>[0]) =>
       features.useFeatureFlag(key) && !disabled.has(key),
-    useFeatureGate: () => (flags: readonly string[]) =>
-      flags.every((flag) => !disabled.has(flag)),
+    useFeatureGate: () => (flags: readonly string[]) => flags.every((flag) => !disabled.has(flag)),
   };
 });
 const listDevices = vi.hoisted(() => vi.fn().mockResolvedValue([]));
@@ -65,7 +64,9 @@ vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shell/jobsSettingsSeam')>();
   return {
     ...actual,
-    JobSearchPreferencesSection: () => <div data-testid="job-board-defaults">Board preferences</div>,
+    JobSearchPreferencesSection: () => (
+      <div data-testid="job-board-defaults">Board preferences</div>
+    ),
     JobsNotificationPreferencesSection: () => <div>Notification preferences</div>,
     useEntitlements: () => ({ can: () => true }),
   };
@@ -997,9 +998,15 @@ describe('Connect an assistant', () => {
   });
 
   it('matches dynamic loopback ports per RFC 8252 without allowing path or host changes', async () => {
-    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/cb')).toBe(true);
-    expect(redirectUriMatches(['http://localhost:8080/cb'], 'http://127.0.0.1:8080/cb')).toBe(false);
-    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/evil')).toBe(false);
+    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/cb')).toBe(
+      true,
+    );
+    expect(redirectUriMatches(['http://localhost:8080/cb'], 'http://127.0.0.1:8080/cb')).toBe(
+      false,
+    );
+    expect(redirectUriMatches(['http://127.0.0.1:3334/cb'], 'http://127.0.0.1:59123/evil')).toBe(
+      false,
+    );
 
     api.getOAuthClient.mockResolvedValue({
       client_id: 'lbc_1',

@@ -239,17 +239,19 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       aiAvailable: true,
       counts: { queued: 0 },
     });
-    aiApplyApiMocks.saveAIApplySettings.mockImplementation(async (patch: Record<string, unknown>) => ({
-      enabled: true,
-      mode: 'hybrid',
-      autoThreshold: 75,
-      reviewQueueCap: 15,
-      reapplyCooldownDays: 90,
-      consentToAutoSubmit: true,
-      consentToCreateAccounts: true,
-      reviewBeforeSubmit: false,
-      ...patch,
-    }));
+    aiApplyApiMocks.saveAIApplySettings.mockImplementation(
+      async (patch: Record<string, unknown>) => ({
+        enabled: true,
+        mode: 'hybrid',
+        autoThreshold: 75,
+        reviewQueueCap: 15,
+        reapplyCooldownDays: 90,
+        consentToAutoSubmit: true,
+        consentToCreateAccounts: true,
+        reviewBeforeSubmit: false,
+        ...patch,
+      }),
+    );
     pipelinePolicy.mockResolvedValue({ ok: true, data: { autoClose: true, noResponseDays: 45 } });
     autoApplyMocks.getApplyInboxHealth.mockResolvedValue({
       address: 'alex@careers.linearbits.com',
@@ -332,9 +334,7 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
 
     const descriptions = screen.getByRole('switch', { name: 'Descriptions' });
     fireEvent.click(descriptions);
-    expect(
-      screen.getByText('Switch Jobs spacing between Compact and Comfortable.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Switch Jobs spacing between Compact and Comfortable.')).toBeTruthy();
 
     const input = screen.getByRole('combobox', { name: 'Find a setting' });
     fireEvent.change(input, { target: { value: 'Workspace density' } });
@@ -496,7 +496,9 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
 
     cleanup();
     renderSettings('/jobs/settings/matching');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Match preferences' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Match preferences' }),
+    ).toBeTruthy();
     const titlesInput = (await screen.findByLabelText(/Target titles/)) as HTMLInputElement;
     expect(titlesInput.value).toBe('Staff Engineer, Backend Engineer');
 
@@ -518,7 +520,9 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     state.impersonating = true;
     renderSettings('/jobs/settings/ai-apply');
     expect(
-      await screen.findByText(/AI Apply automation and saved employer portal credentials are private/),
+      await screen.findByText(
+        /AI Apply automation and saved employer portal credentials are private/,
+      ),
     ).toBeTruthy();
   });
 });

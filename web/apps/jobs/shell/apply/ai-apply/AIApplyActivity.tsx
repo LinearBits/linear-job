@@ -43,7 +43,8 @@ const VIRTUAL_RUN_THRESHOLD = 150;
 const SEARCH_REFRESH_MS = 45_000;
 
 type VirtualRunItem =
-  { kind: 'heading'; id: string; title: string; count: number } | { kind: 'run'; run: AIApplyRun };
+  | { kind: 'heading'; id: string; title: string; count: number }
+  | { kind: 'run'; run: AIApplyRun };
 
 type RunRowUI = { open: boolean; reviewing: boolean; confirmNotSubmitted: boolean };
 type StoredRunRowUI = {

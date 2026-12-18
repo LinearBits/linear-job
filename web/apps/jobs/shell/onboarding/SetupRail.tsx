@@ -60,10 +60,7 @@ export function SetupRail({
         className="jobs-card flex flex-col gap-2.5 border-border-default bg-surface-100 p-3.5"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <h2
-            id="get-started-progress"
-            className="heading-meta text-foreground-lighter"
-          >
+          <h2 id="get-started-progress" className="heading-meta text-foreground-lighter">
             Your setup
           </h2>
           <span className="text-[12px] tabular-nums text-ink3">

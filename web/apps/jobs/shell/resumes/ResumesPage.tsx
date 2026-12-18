@@ -821,7 +821,8 @@ export function ResumesPage() {
   const hubWaiting =
     view === 'matches' && (!listLoaded || fetching || (openable.length > 0 && !listError));
   const isParserView = view === 'parser' || view === 'templates';
-  const showLanding = !loading && !focusedView && view !== 'directory' && !hubWaiting && !isParserView;
+  const showLanding =
+    !loading && !focusedView && view !== 'directory' && !hubWaiting && !isParserView;
   const showOpeningLoader = !loading && ((focusedView && !showFocused) || hubWaiting);
 
   const activeStudioTab: ResumeStudioTabId =

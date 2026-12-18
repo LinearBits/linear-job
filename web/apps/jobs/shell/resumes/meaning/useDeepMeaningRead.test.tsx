@@ -129,7 +129,11 @@ describe('useDeepMeaningRead', () => {
       resolveFirst({
         ok: true,
         status: 200,
-        data: { resumeId: 'resume-1', audience: 'hiring_manager', inference: makeInference('stale-v1') },
+        data: {
+          resumeId: 'resume-1',
+          audience: 'hiring_manager',
+          inference: makeInference('stale-v1'),
+        },
       });
       await firstRunPromise;
     });
@@ -142,7 +146,11 @@ describe('useDeepMeaningRead', () => {
       resolveSecond({
         ok: true,
         status: 200,
-        data: { resumeId: 'resume-2', audience: 'hiring_manager', inference: makeInference('fresh-v2') },
+        data: {
+          resumeId: 'resume-2',
+          audience: 'hiring_manager',
+          inference: makeInference('fresh-v2'),
+        },
       });
       await secondRunPromise;
     });

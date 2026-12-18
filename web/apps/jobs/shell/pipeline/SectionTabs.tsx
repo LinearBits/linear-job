@@ -34,7 +34,9 @@ export function SectionTabs({ workspace, label }: { workspace: JobsWorkspaceId; 
               className={({ isActive }) =>
                 cn(
                   'jobs-section-tab -mb-px inline-flex items-center gap-1.5 border-b-2 px-2 text-[13px] font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/60 sm:px-2.5',
-                  isActive ? 'border-accent text-ink' : 'border-transparent text-ink3 hover:text-ink',
+                  isActive
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-ink3 hover:text-ink',
                 )
               }
             >

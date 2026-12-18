@@ -68,7 +68,14 @@ export function inboxThreadPath(threadId: string): string {
 
 /** Inbox folders reachable by link (`?folder=`). */
 export type InboxFolderParam =
-  'inbox' | 'unread' | 'starred' | 'snoozed' | 'awaiting' | 'sent' | 'archived' | 'trash';
+  | 'inbox'
+  | 'unread'
+  | 'starred'
+  | 'snoozed'
+  | 'awaiting'
+  | 'sent'
+  | 'archived'
+  | 'trash';
 
 /**
  * The inbox opened on a folder, filtered to one application (`app`), or with

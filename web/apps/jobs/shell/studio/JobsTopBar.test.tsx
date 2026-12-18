@@ -249,9 +249,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     const nav = within(screen.getByRole('navigation', { name: 'Jobs' }));
     expect(nav.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBe('page');
     expect(nav.getByRole('link', { name: 'Scout' }).getAttribute('href')).toBe('/jobs/search');
-    expect(nav.getByRole('link', { name: 'Radar' }).getAttribute('href')).toBe(
-      '/jobs/companies',
-    );
+    expect(nav.getByRole('link', { name: 'Radar' }).getAttribute('href')).toBe('/jobs/companies');
     const anchor = container.querySelector('[data-tour="jobs.nav"]');
     expect(anchor?.className).toContain('jobs-topbar-row');
     expectTools();

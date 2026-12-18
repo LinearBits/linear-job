@@ -5,11 +5,7 @@ import { EMPLOYER_JOB_TEMPLATES } from './employerIntelligence';
  * Compact starter-template strip inside the new-role editor so an employer who
  * clicked "Post a role" can still prefill from a role template in one click.
  */
-export function EmployerJobTemplateBar({
-  onSelect,
-}: {
-  onSelect: (templateId: string) => void;
-}) {
+export function EmployerJobTemplateBar({ onSelect }: { onSelect: (templateId: string) => void }) {
   return (
     <div
       data-testid="employer-job-template-bar"

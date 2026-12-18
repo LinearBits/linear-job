@@ -151,7 +151,11 @@ export function AIApplyAnalyticsStrip({
         <>
           <div className="ai-funnel-grid" role="list" aria-label="Application funnel">
             {[
-              { label: 'Total runs', value: data.funnel.totalRuns, sub: `${data.funnel.queued} queued` },
+              {
+                label: 'Total runs',
+                value: data.funnel.totalRuns,
+                sub: `${data.funnel.queued} queued`,
+              },
               {
                 label: 'Submitted',
                 value: data.funnel.submitted,
@@ -180,7 +184,12 @@ export function AIApplyAnalyticsStrip({
                 <span className="text-[11px] font-medium uppercase tracking-wider text-ink3">
                   {cell.label}
                 </span>
-                <span className={cn('text-[16px] font-semibold leading-5 tabular-nums text-ink', cell.tone)}>
+                <span
+                  className={cn(
+                    'text-[16px] font-semibold leading-5 tabular-nums text-ink',
+                    cell.tone,
+                  )}
+                >
                   {cell.value.toLocaleString()}
                 </span>
                 <span className="font-mono text-[11px] tabular-nums text-ink3">{cell.sub}</span>
@@ -197,7 +206,8 @@ export function AIApplyAnalyticsStrip({
                 <div className="ai-spark" role="img" aria-label="Daily application velocity">
                   {data.dailyVelocity.map((pt) => {
                     const total = pt.submitted + pt.failed + pt.needsUser + pt.queued;
-                    const heightPct = total > 0 ? Math.max(12, Math.round((total / maxDay) * 100)) : 6;
+                    const heightPct =
+                      total > 0 ? Math.max(12, Math.round((total / maxDay) * 100)) : 6;
                     return (
                       <span
                         key={pt.date}

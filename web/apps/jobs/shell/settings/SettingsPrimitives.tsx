@@ -99,11 +99,11 @@ export function JobsSettingsPageShell({
             <SettingsHueIcon icon={icon} size="lg" />
             <div className="min-w-0 flex-1">
               <p className="heading-meta text-[var(--jh-ink)]">{eyebrow}</p>
-              <h1 className="heading-title m-0 text-foreground">
-                {title}
-              </h1>
+              <h1 className="heading-title m-0 text-foreground">{title}</h1>
               {description ? (
-                <p className={cn(chromeText.xs, 'mt-1 max-w-2xl text-foreground-lighter')}>{description}</p>
+                <p className={cn(chromeText.xs, 'mt-1 max-w-2xl text-foreground-lighter')}>
+                  {description}
+                </p>
               ) : null}
             </div>
           </div>
@@ -137,7 +137,11 @@ export function JobsSettingsPageShell({
 }
 
 /** Horizontal jump-to-section pill bar at the top of multi-section settings pages. */
-export function SettingsSectionNav({ sections }: { readonly sections: readonly SectionJumpLink[] }) {
+export function SettingsSectionNav({
+  sections,
+}: {
+  readonly sections: readonly SectionJumpLink[];
+}) {
   return (
     <nav aria-label="On this page" className="border-b border-border-default pb-3">
       <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">

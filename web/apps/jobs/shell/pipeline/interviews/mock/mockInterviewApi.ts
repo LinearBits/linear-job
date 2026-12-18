@@ -48,7 +48,11 @@ export interface MockInterview {
 }
 
 export type MockInterviewFocus =
-  'mixed' | 'behavioral' | 'technical' | 'system_design' | 'leadership';
+  | 'mixed'
+  | 'behavioral'
+  | 'technical'
+  | 'system_design'
+  | 'leadership';
 export type MockInterviewDifficulty = 'junior' | 'mid' | 'senior' | 'staff';
 
 export interface CreateMockInterviewInput {

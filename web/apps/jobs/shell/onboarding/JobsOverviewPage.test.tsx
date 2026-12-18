@@ -34,7 +34,11 @@ vi.mock('@/hooks/useJobsAccess', () => ({
 }));
 
 vi.mock('@/shell/auth/AuthButton', () => ({
-  AuthButton: () => <button type="button" data-testid="auth-user-menu">Account</button>,
+  AuthButton: () => (
+    <button type="button" data-testid="auth-user-menu">
+      Account
+    </button>
+  ),
 }));
 
 import { JobsOverviewPage } from './JobsOverviewPage';

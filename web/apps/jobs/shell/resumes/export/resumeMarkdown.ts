@@ -89,7 +89,9 @@ export function resumeMarkdown(mapping: ResumeMapping): string {
 
 function bullets(
   items:
-    readonly (ResumeBullet | { text: string } | string | null | undefined)[] | undefined | null,
+    | readonly (ResumeBullet | { text: string } | string | null | undefined)[]
+    | undefined
+    | null,
 ): string[] {
   return (items ?? [])
     .map((b) => clean(typeof b === 'string' ? b : (b as { text: string })?.text))
@@ -375,7 +377,9 @@ function texEscape(value: string | undefined | null): string {
 
 function texBullets(
   items:
-    readonly (ResumeBullet | { text: string } | string | null | undefined)[] | undefined | null,
+    | readonly (ResumeBullet | { text: string } | string | null | undefined)[]
+    | undefined
+    | null,
 ): string[] {
   const list = (items ?? [])
     .map((b) => clean(typeof b === 'string' ? b : (b as { text: string })?.text))

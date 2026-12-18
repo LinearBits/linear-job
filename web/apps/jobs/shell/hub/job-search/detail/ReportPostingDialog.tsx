@@ -56,8 +56,8 @@ export function ReportPostingDialog({
         <>
           <div className="jobs-dialog__body">
             <p role="status" className="text-sm text-ink">
-              Thanks. Reports lower a posting’s credibility for everyone, and we check it again
-              with its source.
+              Thanks. Reports lower a posting’s credibility for everyone, and we check it again with
+              its source.
             </p>
           </div>
           <div className="jobs-dialog__foot">

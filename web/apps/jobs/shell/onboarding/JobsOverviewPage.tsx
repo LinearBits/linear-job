@@ -26,7 +26,8 @@ const CAPABILITIES = [
   {
     id: 'scout',
     title: 'Scout & Company Radar',
-    summary: 'Search engineering openings, watch target employers, and save roles from any career page.',
+    summary:
+      'Search engineering openings, watch target employers, and save roles from any career page.',
     href: JOBS_PATHS.search,
     icon: Search,
   },
@@ -40,14 +41,16 @@ const CAPABILITIES = [
   {
     id: 'kits',
     title: 'Writing & Application Kits',
-    summary: 'Keep reusable form answers, tailored cover letters, and role-specific follow-up drafts.',
+    summary:
+      'Keep reusable form answers, tailored cover letters, and role-specific follow-up drafts.',
     href: JOBS_PATHS.applyCoverLetters,
     icon: Mail,
   },
   {
     id: 'pipeline',
     title: 'Pipeline, Inbox & CRM',
-    summary: 'Track every stage, follow-up due date, recruiter thread, and hiring contact in one place.',
+    summary:
+      'Track every stage, follow-up due date, recruiter thread, and hiring contact in one place.',
     href: JOBS_PATHS.pipeline,
     icon: KanbanSquare,
   },
@@ -61,7 +64,8 @@ const CAPABILITIES = [
   {
     id: 'ai-apply',
     title: 'AI Apply & Browser Companion',
-    summary: 'Review strong role matches before submitting or queue applications within your controls.',
+    summary:
+      'Review strong role matches before submitting or queue applications within your controls.',
     href: JOBS_PATHS.applyAI,
     icon: WandSparkles,
     proBadge: true,

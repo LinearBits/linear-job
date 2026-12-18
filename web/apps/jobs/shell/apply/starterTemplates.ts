@@ -5,7 +5,11 @@ import { technicalQuestionStarters } from './answers/technicalQuestionStarters';
 export type { AnswerStarter, GeneralAnswerStarterGroup };
 
 export type CoverStarterCategory =
-  'opening' | 'experience' | 'transition' | 'situation' | 'specialized';
+  | 'opening'
+  | 'experience'
+  | 'transition'
+  | 'situation'
+  | 'specialized';
 
 export const coverStarterCategories: { id: CoverStarterCategory; label: string }[] = [
   { id: 'opening', label: 'Core letters' },

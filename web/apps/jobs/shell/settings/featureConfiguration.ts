@@ -321,9 +321,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
 ];
 
 /** Compute the enabled Jobs feature configuration catalog for the current flags. */
-export function buildJobsFeatureConfiguration(
-  flags: JobsSettingsFlags,
-): JobsFeatureConfiguration {
+export function buildJobsFeatureConfiguration(flags: JobsSettingsFlags): JobsFeatureConfiguration {
   const features: ConfigurationFeature[] = [];
   const byId = new Map<string, string>();
   for (const bp of FEATURE_BLUEPRINTS) {

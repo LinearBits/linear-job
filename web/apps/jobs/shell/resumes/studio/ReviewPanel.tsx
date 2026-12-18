@@ -170,9 +170,7 @@ export function ReviewPanel({
             <div className="rstudio-fix">
               <BookOpen className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
-                <strong>
-                  Encyclopedia skill check · {encAudit.bulletProofPercent}% backed
-                </strong>
+                <strong>Encyclopedia skill check · {encAudit.bulletProofPercent}% backed</strong>
                 <span>
                   {encAudit.unbackedSkills.length > 0
                     ? `${encAudit.unbackedSkills.length} listed skill(s) have no bullet proof.`
@@ -216,11 +214,7 @@ export function ReviewPanel({
                     </button>
                   ) : null}
                   {onOpenEncyclopedia ? (
-                    <button
-                      type="button"
-                      className="rstudio-link"
-                      onClick={onOpenEncyclopedia}
-                    >
+                    <button type="button" className="rstudio-link" onClick={onOpenEncyclopedia}>
                       Open Encyclopedia
                     </button>
                   ) : null}

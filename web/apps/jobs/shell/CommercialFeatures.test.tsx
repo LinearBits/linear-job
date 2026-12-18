@@ -391,9 +391,9 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     expect(await screen.findByText(/Stripe/)).toBeTruthy();
     expect(screen.getByText(/Architecture Panel/)).toBeTruthy();
     expect(screen.queryByText('Design LRU Cache')).toBeNull();
-    expect(
-      screen.getByRole('link', { name: 'Open Mock Interviews' }).getAttribute('href'),
-    ).toBe('/jobs/pipeline/interviews/mock');
+    expect(screen.getByRole('link', { name: 'Open Mock Interviews' }).getAttribute('href')).toBe(
+      '/jobs/pipeline/interviews/mock',
+    );
   });
 
   it('saves only selected targeting fields, preserves the draft on failure and links to Radar', async () => {

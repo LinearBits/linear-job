@@ -46,7 +46,6 @@ export interface PipelineTile {
 
 export interface ResumeTile {
   resume: ResumeSummary;
-
 }
 
 export interface JobsHomeData {
@@ -80,7 +79,7 @@ async function loadResume(activeResumeId: string | null): Promise<ResumeTile | n
   const resumes = listed.data;
   const resume = resumes.find((item) => item.id === activeResumeId) ?? resumes[0];
   if (!resume) return null;
-  return {resume};
+  return { resume };
 }
 
 function sentDates(applications: readonly Application[]): string[] {

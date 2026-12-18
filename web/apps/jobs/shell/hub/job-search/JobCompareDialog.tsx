@@ -119,8 +119,8 @@ export function JobCompareDialog({
   onSave: (jobId: string) => Promise<string | null>;
 }) {
   const [saving, setSaving] = useState<Set<string>>(new Set());
-  const [priority,setPriority] = useState<ComparePriority>('overall');
-  const [now,setNow] = useState(Date.now);
+  const [priority, setPriority] = useState<ComparePriority>('overall');
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const refresh = () => setNow(Date.now());
     const timer = window.setInterval(refresh, 60_000);
@@ -140,24 +140,42 @@ export function JobCompareDialog({
   });
   useBodyScrollLock(true);
 
-  const { bestMatchId, topPayId, lowestGhostId, freshestId, available, criteria, selected, salaries,
-    payMismatch, fitOf, eligible, decisionLeader } = comparisonModel(jobs,matches,applicationsByJob,priority,now);
-  const hasDistinctGhost = new Set(jobs.map(j=>Math.round(j.ghostScore))).size > 1;
-  const hasPay = jobs.some(job => salaries.get(job.id));
-  const hasScores = jobs.some(job=>fitOf(job.id)!=null);
-  const showEligibility = jobs.some(job=>!eligible(job) || jobEligibility(job, now).category==='evergreen');
+  const {
+    bestMatchId,
+    topPayId,
+    lowestGhostId,
+    freshestId,
+    available,
+    criteria,
+    selected,
+    salaries,
+    payMismatch,
+    fitOf,
+    eligible,
+    decisionLeader,
+  } = comparisonModel(jobs, matches, applicationsByJob, priority, now);
+  const hasDistinctGhost = new Set(jobs.map((j) => Math.round(j.ghostScore))).size > 1;
+  const hasPay = jobs.some((job) => salaries.get(job.id));
+  const hasScores = jobs.some((job) => fitOf(job.id) != null);
+  const showEligibility = jobs.some(
+    (job) => !eligible(job) || jobEligibility(job, now).category === 'evergreen',
+  );
   const cols = `7.5rem repeat(${jobs.length}, minmax(12rem, 1fr))`;
 
   const handleSave = async (id: string) => {
     if (saving.has(id)) return;
-    setSaving(prev=>new Set(prev).add(id));
+    setSaving((prev) => new Set(prev).add(id));
     let err: string | null;
     try {
       err = await onSave(id);
     } catch {
       err = 'Could not save this job. Try again.';
     } finally {
-      setSaving(prev=>{const next=new Set(prev); next.delete(id);return next;});
+      setSaving((prev) => {
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
     }
     setSaveErrors((prev) => {
       const next = { ...prev };
@@ -198,32 +216,49 @@ export function JobCompareDialog({
         {available.length > 0 ? (
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
             {decisionLeader ? (
-              <div data-testid="job-compare-decision-summary" className="flex min-w-0 flex-1 basis-60 items-center gap-2">
+              <div
+                data-testid="job-compare-decision-summary"
+                className="flex min-w-0 flex-1 basis-60 items-center gap-2"
+              >
                 <Trophy className="h-4 w-4 shrink-0 text-good" aria-hidden />
                 <div className="min-w-0">
-                  <button type="button" onClick={() => handleOpen(decisionLeader.job.id)}
-                    className="line-clamp-2 text-left font-semibold text-ink hover:underline">
+                  <button
+                    type="button"
+                    onClick={() => handleOpen(decisionLeader.job.id)}
+                    className="line-clamp-2 text-left font-semibold text-ink hover:underline"
+                  >
                     {decisionLeader.job.title} · {decisionLeader.job.companyName}
                   </button>
                   <p className="text-ink2">{decisionLeader.reasons.join(' · ')}</p>
                 </div>
               </div>
-            ) : <span className="text-ink2">No single role leads overall.</span>}
+            ) : (
+              <span className="text-ink2">No single role leads overall.</span>
+            )}
             {available.length > 1 ? (
               <label className="inline-flex items-center gap-2 text-ink2">
                 Prioritize
-                <select className="h-8 max-w-44 rounded-md border border-edge bg-panel px-2 text-ink"
-                  value={selected} onChange={e=>setPriority(e.target.value as ComparePriority)}>
+                <select
+                  className="h-8 max-w-44 rounded-md border border-edge bg-panel px-2 text-ink"
+                  value={selected}
+                  onChange={(e) => setPriority(e.target.value as ComparePriority)}
+                >
                   <option value="overall">Overall</option>
-                  {available.map(key=><option key={key} value={key}>{criteria[key]}</option>)}
+                  {available.map((key) => (
+                    <option key={key} value={key}>
+                      {criteria[key]}
+                    </option>
+                  ))}
                 </select>
               </label>
             ) : null}
           </div>
         ) : null}
-        {payMismatch ? <p className="border-b border-edge px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
-          Pay stays in the original units. Ranking requires the same currency and pay period.
-        </p> : null}
+        {payMismatch ? (
+          <p className="border-b border-edge px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
+            Pay stays in the original units. Ranking requires the same currency and pay period.
+          </p>
+        ) : null}
 
         <p
           id="job-compare-scroll-help"
@@ -280,13 +315,29 @@ export function JobCompareDialog({
             ))}
 
             {showEligibility ? (
-              <CompareRow label="Applications" icon={ShieldCheck} jobs={jobs} render={(job)=>{
-                const eligibility=jobEligibility(job,now);
-                const application=applicationsByJob.get(job.id);
-                return !eligibility.canApply ? <span className="text-warn">{eligibility.label}<span className="mt-1 block text-[length:var(--fs-xs)] text-ink2">{eligibility.reason}</span></span>
-                  : application && application.status!=='saved' ? <span>{statusLabel(application.status)}</span>
-                  : <span className="text-good">{eligibility.category==='evergreen' ? eligibility.label : 'Open'}</span>;
-              }}/>
+              <CompareRow
+                label="Applications"
+                icon={ShieldCheck}
+                jobs={jobs}
+                render={(job) => {
+                  const eligibility = jobEligibility(job, now);
+                  const application = applicationsByJob.get(job.id);
+                  return !eligibility.canApply ? (
+                    <span className="text-warn">
+                      {eligibility.label}
+                      <span className="mt-1 block text-[length:var(--fs-xs)] text-ink2">
+                        {eligibility.reason}
+                      </span>
+                    </span>
+                  ) : application && application.status !== 'saved' ? (
+                    <span>{statusLabel(application.status)}</span>
+                  ) : (
+                    <span className="text-good">
+                      {eligibility.category === 'evergreen' ? eligibility.label : 'Open'}
+                    </span>
+                  );
+                }}
+              />
             ) : null}
             <CompareRow
               label="Location"
@@ -329,10 +380,22 @@ export function JobCompareDialog({
                 }}
               />
             ) : null}
-            {jobs.some(job=>job.employmentType || job.contractType) ? (
-              <CompareRow label="Job type" icon={BriefcaseBusiness} jobs={jobs} render={(job)=>
-                <span>{[job.employmentType && employmentTypeLabel(job.employmentType),job.contractType && contractTypeLabel(job.contractType)].filter(Boolean).join(' · ') || 'Not stated'}</span>
-              } />
+            {jobs.some((job) => job.employmentType || job.contractType) ? (
+              <CompareRow
+                label="Job type"
+                icon={BriefcaseBusiness}
+                jobs={jobs}
+                render={(job) => (
+                  <span>
+                    {[
+                      job.employmentType && employmentTypeLabel(job.employmentType),
+                      job.contractType && contractTypeLabel(job.contractType),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || 'Not stated'}
+                  </span>
+                )}
+              />
             ) : null}
             {hasPay ? (
               <CompareRow
@@ -347,7 +410,10 @@ export function JobCompareDialog({
                     <span className="font-semibold tabular-nums text-ink">
                       {comp.headline}
                       <span className="ml-1 text-[length:var(--fs-xs)] font-medium text-ink3">
-                        {comp.unitShort}{payMismatch ? ' · ' + (comp.currency?.toUpperCase() ?? 'Currency unknown') : ''}
+                        {comp.unitShort}
+                        {payMismatch
+                          ? ' · ' + (comp.currency?.toUpperCase() ?? 'Currency unknown')
+                          : ''}
                       </span>
                     </span>
                   ) : (
@@ -380,7 +446,7 @@ export function JobCompareDialog({
               bestId={freshestId}
               bestHint="Most recently posted"
               render={(job) =>
-                job.postedAt && Date.parse(job.postedAt)<=now ? (
+                job.postedAt && Date.parse(job.postedAt) <= now ? (
                   <span>
                     {ageLabel(job.postedAt) === 'today' ? 'Today' : ageLabel(job.postedAt)}
                   </span>
@@ -415,15 +481,32 @@ export function JobCompareDialog({
               />
             ) : null}
 
-            {jobs.some(job=>fitOf(job.id)!=null && matches[job.id]?.missingSkills?.length) ? (
-              <CompareRow label="Skills to check" icon={ListChecks} jobs={jobs} render={job=>{
-                const match=matches[job.id];
-                if (!match || fitOf(job.id)==null) return <span className="text-ink3">No skill comparison</span>;
-                const missing=match.missingSkills ?? [];
-                return missing.length ? <span className="flex min-w-0 flex-wrap gap-1">
-                  {[...new Set(missing)].map(skill=><span key={skill} className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[length:var(--fs-xs)] wrap-anywhere">{skill}</span>)}
-                </span> : <span>None flagged</span>;
-              }}/>
+            {jobs.some((job) => fitOf(job.id) != null && matches[job.id]?.missingSkills?.length) ? (
+              <CompareRow
+                label="Skills to check"
+                icon={ListChecks}
+                jobs={jobs}
+                render={(job) => {
+                  const match = matches[job.id];
+                  if (!match || fitOf(job.id) == null)
+                    return <span className="text-ink3">No skill comparison</span>;
+                  const missing = match.missingSkills ?? [];
+                  return missing.length ? (
+                    <span className="flex min-w-0 flex-wrap gap-1">
+                      {[...new Set(missing)].map((skill) => (
+                        <span
+                          key={skill}
+                          className="rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[length:var(--fs-xs)] wrap-anywhere"
+                        >
+                          {skill}
+                        </span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span>None flagged</span>
+                  );
+                }}
+              />
             ) : null}
             {/* actions row */}
             <div className="sticky left-0 z-10 border-t border-edge bg-panel px-3 py-2.5" />
@@ -458,23 +541,25 @@ export function JobCompareDialog({
                       Save
                     </button>
                   )}
-                  {eligible(job) && job.applicationChannel !== 'internal' && isSafeHttpUrl(job.applyUrl) && (
-                    <a
-                      href={job.applyUrl}
-                      onClick={event=>{
-                        if (!jobEligibility(job).canApply) {
-                          event.preventDefault();
-                          setNow(Date.now());
-                        }
-                      }}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Apply for ${job.title} on the employer site`}
-                      className="jobs-btn-hue"
-                    >
-                      Apply <ExternalLink className="h-3 w-3" aria-hidden />
-                    </a>
-                  )}
+                  {eligible(job) &&
+                    job.applicationChannel !== 'internal' &&
+                    isSafeHttpUrl(job.applyUrl) && (
+                      <a
+                        href={job.applyUrl}
+                        onClick={(event) => {
+                          if (!jobEligibility(job).canApply) {
+                            event.preventDefault();
+                            setNow(Date.now());
+                          }
+                        }}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Apply for ${job.title} on the employer site`}
+                        className="jobs-btn-hue"
+                      >
+                        Apply <ExternalLink className="h-3 w-3" aria-hidden />
+                      </a>
+                    )}
                   {saveErrors[job.id] && (
                     <p
                       role="status"

@@ -43,7 +43,12 @@ export async function getFollowUpHistory(
     `/api/jobs/pipeline/follow-ups/history?limit=${encodeURIComponent(String(limit))}`,
     signal ? { signal } : {},
   );
-  if (!res || !Array.isArray(res.due) || !Array.isArray(res.upcoming) || !Array.isArray(res.history)) {
+  if (
+    !res ||
+    !Array.isArray(res.due) ||
+    !Array.isArray(res.upcoming) ||
+    !Array.isArray(res.history)
+  ) {
     throw new Error('Could not load follow-up history.');
   }
   return res;

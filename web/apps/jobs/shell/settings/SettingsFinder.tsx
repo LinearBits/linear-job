@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CornerDownLeft, Search, X } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -226,11 +234,7 @@ export function SettingsSearchField({
         onChange={(event) => setQuery(event.target.value)}
         onKeyDown={finder.onKeyDown}
         {...finder.inputProps}
-        className={cn(
-          INPUT_CLS,
-          'w-full min-w-0 ps-8 pe-12',
-          large && 'h-10 text-sm',
-        )}
+        className={cn(INPUT_CLS, 'w-full min-w-0 ps-8 pe-12', large && 'h-10 text-sm')}
       />
       {query ? (
         <button

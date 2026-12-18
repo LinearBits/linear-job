@@ -674,7 +674,13 @@ describe('JobsHome', () => {
 
     const stored = JSON.parse(localStorage.getItem('linearbits:jobs:ui-prefs:v1') ?? '{}');
     expect(stored.homeHiddenCards).toEqual(['interviews']);
-    expect(stored.homeCardOrder).toEqual(['interviews', 'pipeline', 'resume', 'outreach', 'alerts']);
+    expect(stored.homeCardOrder).toEqual([
+      'interviews',
+      'pipeline',
+      'resume',
+      'outreach',
+      'alerts',
+    ]);
 
     view.unmount();
     renderHome();

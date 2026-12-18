@@ -104,10 +104,7 @@ function HomeCard({
       )}
     >
       <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
-        <h2
-          id={id}
-          className="heading-default min-w-0 flex-[1_1_8rem] break-words text-foreground"
-        >
+        <h2 id={id} className="heading-default min-w-0 flex-[1_1_8rem] break-words text-foreground">
           {title}
         </h2>
         {action ? (
@@ -875,34 +872,84 @@ export function OutreachCard({
         }).length
       : 0;
   const summaryPills = [
-    { id: 'unread', label: unread === 1 ? 'unread message' : 'unread messages', value: unread, hue: (unread > 0 ? 'indigo' : 'sage') as JobsHue, to: JOBS_PATHS.inbox },
-    { id: 'awaiting', label: 'awaiting reply', value: awaitingReplies, hue: (awaitingReplies > 0 ? 'amber' : 'sage') as JobsHue, to: `${JOBS_PATHS.inbox}?status=awaiting_reply` },
-    { id: 'follow-ups', label: dueCount === 1 ? 'follow-up due' : 'follow-ups due', value: dueCount, hue: (dueCount > 0 ? 'amber' : 'sage') as JobsHue, to: JOBS_PATHS.pipeline },
+    {
+      id: 'unread',
+      label: unread === 1 ? 'unread message' : 'unread messages',
+      value: unread,
+      hue: (unread > 0 ? 'indigo' : 'sage') as JobsHue,
+      to: JOBS_PATHS.inbox,
+    },
+    {
+      id: 'awaiting',
+      label: 'awaiting reply',
+      value: awaitingReplies,
+      hue: (awaitingReplies > 0 ? 'amber' : 'sage') as JobsHue,
+      to: `${JOBS_PATHS.inbox}?status=awaiting_reply`,
+    },
+    {
+      id: 'follow-ups',
+      label: dueCount === 1 ? 'follow-up due' : 'follow-ups due',
+      value: dueCount,
+      hue: (dueCount > 0 ? 'amber' : 'sage') as JobsHue,
+      to: JOBS_PATHS.pipeline,
+    },
   ];
   return (
-    <HomeCard id="home-outreach" title="Inbox & Follow-ups" className={className} action={signedIn ? { label: 'Open inbox', to: JOBS_PATHS.inbox } : undefined}>
-      <TileBody tile={pipeline} signedOut="Sign in to track hiring replies and follow-ups." onRetry={onRetry}>
+    <HomeCard
+      id="home-outreach"
+      title="Inbox & Follow-ups"
+      className={className}
+      action={signedIn ? { label: 'Open inbox', to: JOBS_PATHS.inbox } : undefined}
+    >
+      <TileBody
+        tile={pipeline}
+        signedOut="Sign in to track hiring replies and follow-ups."
+        onRetry={onRetry}
+      >
         {(data) => (
           <div className="flex flex-col gap-3">
             <JobsStatPills label="Outreach summary" items={summaryPills} />
             {data.followUps.length > 0 ? (
-              <ul aria-label="Outreach follow-ups" className="grid grid-cols-[minmax(0,1fr)] divide-y divide-[color:var(--jobs-hairline)]">
+              <ul
+                aria-label="Outreach follow-ups"
+                className="grid grid-cols-[minmax(0,1fr)] divide-y divide-[color:var(--jobs-hairline)]"
+              >
                 {data.followUps.slice(0, 3).map((item) => (
                   <li key={item.id} className="py-1.5 first:pt-0 last:pb-0">
-                    <Link to={item.applicationId ? trackerCardPath(item.applicationId) : JOBS_PATHS.pipeline} className={rowLinkClass}>
+                    <Link
+                      to={
+                        item.applicationId
+                          ? trackerCardPath(item.applicationId)
+                          : JOBS_PATHS.pipeline
+                      }
+                      className={rowLinkClass}
+                    >
                       <span className="jobs-dot jobs-dot--warn" aria-hidden />
                       <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] text-ink">
-                        Follow up with <span className="font-medium">{item.contactName || item.companyName || 'your contact'}</span>
+                        Follow up with{' '}
+                        <span className="font-medium">
+                          {item.contactName || item.companyName || 'your contact'}
+                        </span>
                       </span>
-                      <span className={cn(metaClass, 'shrink-0 tabular-nums')}>{followUpDue(item.followUpAt, now)}</span>
+                      <span className={cn(metaClass, 'shrink-0 tabular-nums')}>
+                        {followUpDue(item.followUpAt, now)}
+                      </span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
               <CompactPrompt
-                title={unread > 0 || awaitingReplies > 0 ? 'Conversations waiting in inbox' : 'All caught up on outreach'}
-                hint={unread > 0 ? `${unread} unread ${unread === 1 ? 'message' : 'messages'} in your hiring inbox.` : 'No follow-ups due right now.'}
+                title={
+                  unread > 0 || awaitingReplies > 0
+                    ? 'Conversations waiting in inbox'
+                    : 'All caught up on outreach'
+                }
+                hint={
+                  unread > 0
+                    ? `${unread} unread ${unread === 1 ? 'message' : 'messages'} in your hiring inbox.`
+                    : 'No follow-ups due right now.'
+                }
                 action={<ActionLink to={JOBS_PATHS.inbox}>Review inbox</ActionLink>}
               />
             )}

@@ -39,7 +39,9 @@ export function RecentJobsMenu({ onOpen }: { onOpen: (jobId: string) => void }) 
                     key={job.id}
                     icon={BriefcaseBusiness}
                     label={job.title}
-                    hint={[job.company, job.location, relativeTime(job.viewedAt)].filter(Boolean).join(' · ')}
+                    hint={[job.company, job.location, relativeTime(job.viewedAt)]
+                      .filter(Boolean)
+                      .join(' · ')}
                     close={close}
                     opensDialog
                     onClick={() => onOpen(job.id)}

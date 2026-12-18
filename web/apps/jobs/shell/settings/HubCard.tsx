@@ -100,9 +100,7 @@ export function HubCard({
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-1.5">
-            <span
-              className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}
-            >
+            <span className={cn(chromeText.sm, '[overflow-wrap:anywhere] font-semibold text-ink')}>
               {title}
             </span>
             {badge ? (

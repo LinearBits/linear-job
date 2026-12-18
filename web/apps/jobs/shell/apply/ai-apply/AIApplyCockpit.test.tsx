@@ -95,8 +95,19 @@ const CONNECTED_BRIDGE: CompanionBridgeState = {
 
 describe('AIApplyQueueRail', () => {
   it('supports batch checkbox selection, prioritization, cancellation, and search filtering', () => {
-    const runA = makeRun({ id: 'r-a', jobTitle: 'Backend Engineer', jobCompany: 'Stripe', status: 'queued' });
-    const runB = makeRun({ id: 'r-b', jobTitle: 'Platform Engineer', jobCompany: 'Linear', status: 'needs_user', reason: 'captcha' });
+    const runA = makeRun({
+      id: 'r-a',
+      jobTitle: 'Backend Engineer',
+      jobCompany: 'Stripe',
+      status: 'queued',
+    });
+    const runB = makeRun({
+      id: 'r-b',
+      jobTitle: 'Platform Engineer',
+      jobCompany: 'Linear',
+      status: 'needs_user',
+      reason: 'captcha',
+    });
     const onBatchAction = vi.fn();
     const onToggleCheck = vi.fn();
     const onSelectAllChecked = vi.fn();
@@ -186,7 +197,9 @@ describe('AIApplyControlRail', () => {
     fireEvent.click(screen.getByRole('switch', { name: /Review answers before Submit/i }));
     expect(onSettings).toHaveBeenCalledWith({ reviewBeforeSubmit: false });
 
-    fireEvent.click(screen.getByRole('switch', { name: /Tailor my résumé for every application/i }));
+    fireEvent.click(
+      screen.getByRole('switch', { name: /Tailor my résumé for every application/i }),
+    );
     expect(onSettings).toHaveBeenCalledWith({ autoTailor: false });
   });
 });
@@ -276,9 +289,7 @@ describe('AIApplyAnalyticsStrip', () => {
     expect(await screen.findByText('90% pass')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '7d' }));
-    expect(
-      await screen.findByText(/No AI Apply runs in this window yet/i),
-    ).toBeTruthy();
+    expect(await screen.findByText(/No AI Apply runs in this window yet/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: '30d' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: '30d' }));

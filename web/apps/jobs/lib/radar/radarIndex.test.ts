@@ -25,12 +25,27 @@ describe('Company Radar static dataset', () => {
 
   it('builds direct live ATS URLs across major providers', () => {
     const cases: [RadarCompany, string][] = [
-      [{ n: 'Anthropic', s: 'anthropic', p: 'greenhouse', t: 'anthropic' }, 'https://job-boards.greenhouse.io/anthropic'],
+      [
+        { n: 'Anthropic', s: 'anthropic', p: 'greenhouse', t: 'anthropic' },
+        'https://job-boards.greenhouse.io/anthropic',
+      ],
       [{ n: 'Cursor', s: 'cursor', p: 'ashby', t: 'cursor' }, 'https://jobs.ashbyhq.com/cursor'],
-      [{ n: 'AngelList', s: 'angellist', p: 'lever', t: 'angellist' }, 'https://jobs.lever.co/angellist'],
-      [{ n: 'Adobe', s: 'adobe', p: 'workday', t: 'adobe.wd5/external_experienced' }, 'https://adobe.wd5.myworkdayjobs.com/external_experienced'],
-      [{ n: 'RipplingCo', s: 'ripplingco', p: 'rippling', t: 'boom-supersonic' }, 'https://ats.rippling.com/boom-supersonic/jobs'],
-      [{ n: 'Canva', s: 'canva', p: 'smartrecruiters', t: 'Canva' }, 'https://jobs.smartrecruiters.com/Canva'],
+      [
+        { n: 'AngelList', s: 'angellist', p: 'lever', t: 'angellist' },
+        'https://jobs.lever.co/angellist',
+      ],
+      [
+        { n: 'Adobe', s: 'adobe', p: 'workday', t: 'adobe.wd5/external_experienced' },
+        'https://adobe.wd5.myworkdayjobs.com/external_experienced',
+      ],
+      [
+        { n: 'RipplingCo', s: 'ripplingco', p: 'rippling', t: 'boom-supersonic' },
+        'https://ats.rippling.com/boom-supersonic/jobs',
+      ],
+      [
+        { n: 'Canva', s: 'canva', p: 'smartrecruiters', t: 'Canva' },
+        'https://jobs.smartrecruiters.com/Canva',
+      ],
     ];
     for (const [company, want] of cases) {
       expect(radarBoardUrl(company)).toBe(want);

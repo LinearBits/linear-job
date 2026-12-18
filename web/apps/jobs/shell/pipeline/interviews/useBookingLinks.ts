@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { listEventTypes, type CalendlyEventType } from '@/platform/api/calendlyApi';
 
 type LinksState =
-  { status: 'loading' } | { status: 'error' } | { status: 'ready'; links: CalendlyEventType[] };
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; links: CalendlyEventType[] };
 
 export function useBookingLinks() {
   const [state, setState] = useState<LinksState>({ status: 'loading' });

@@ -209,7 +209,10 @@ function csvEscape(cell: string): string {
   return `"${cell.replace(/"/g, '""')}"`;
 }
 
-function serializeCsvGrid(headers: readonly string[], rows: readonly (readonly string[])[]): string {
+function serializeCsvGrid(
+  headers: readonly string[],
+  rows: readonly (readonly string[])[],
+): string {
   return [headers, ...rows].map((r) => r.map((c) => csvEscape(c ?? '')).join(',')).join('\n');
 }
 
@@ -260,7 +263,12 @@ export function planSpreadsheetImport(
     'next follow up',
     'follow up',
   ]);
-  const nextActionIdx = findColumn(headers, ['action next step', 'next action', 'next step', 'action']);
+  const nextActionIdx = findColumn(headers, [
+    'action next step',
+    'next action',
+    'next step',
+    'action',
+  ]);
   const notesIdx = findColumn(headers, ['notes', 'reason notes', 'follow up notes', 'reason']);
 
   const preparedHeaders = [...headers];
@@ -286,7 +294,12 @@ export function planSpreadsheetImport(
       const dateVal = row[genericDateIdx] ?? '';
       const normStatus = (statusIdx !== -1 ? (row[statusIdx] ?? '') : '').toLowerCase();
       row.push(normStatus.includes('applied') ? dateVal : '');
-    } else if (appliedIdx !== -1 && genericDateIdx !== -1 && !row[appliedIdx] && row[genericDateIdx]) {
+    } else if (
+      appliedIdx !== -1 &&
+      genericDateIdx !== -1 &&
+      !row[appliedIdx] &&
+      row[genericDateIdx]
+    ) {
       const normStatus = (statusIdx !== -1 ? (row[statusIdx] ?? '') : '').toLowerCase();
       if (normStatus.includes('applied')) row[effectiveAppliedIdx] = row[genericDateIdx] ?? '';
     }
@@ -360,9 +373,7 @@ export function planSpreadsheetImport(
 
     const hasLead = Object.keys(leadFields).length > 0;
     const note =
-      followUpLines.has(item.line) && !item.note
-        ? 'External ATS follow-up saved'
-        : item.note;
+      followUpLines.has(item.line) && !item.note ? 'External ATS follow-up saved' : item.note;
     return {
       ...item,
       ...(note ? { note } : {}),

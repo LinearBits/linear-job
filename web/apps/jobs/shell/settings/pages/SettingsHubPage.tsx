@@ -237,7 +237,8 @@ export function SettingsHubPage() {
         title: 'Search & board',
         description:
           'Default board view, sort, work mode, posting signals, weekly target, and saved lists.',
-        keywords: 'board view sort remote signals salary ghost weekly target starred hidden companies',
+        keywords:
+          'board view sort remote signals salary ghost weekly target starred hidden companies',
         summary: <SearchCardSummary />,
       },
       {
@@ -261,7 +262,8 @@ export function SettingsHubPage() {
         description: flags.inbox
           ? 'Auto-close lifecycle rules, apply email address, signature, undo send, and forwarding.'
           : 'Auto-close lifecycle rules for inactive applications.',
-        keywords: 'pipeline auto close quiet days inbox mailbox address forwarding signature undo send',
+        keywords:
+          'pipeline auto close quiet days inbox mailbox address forwarding signature undo send',
         summary: <PipelineCardSummary snapshot={snapshot} />,
         ...(signedIn ? {} : { badge: 'Account' }),
       },
@@ -276,7 +278,8 @@ export function SettingsHubPage() {
         title: 'AI Apply',
         description:
           'Automation switch, submission mode, daily pacing, portal identity, site accounts, and skip rules.',
-        keywords: 'automation mode threshold cooldown pacing credentials password accounts skip rules ats',
+        keywords:
+          'automation mode threshold cooldown pacing credentials password accounts skip rules ats',
         summary: <AIApplyCardSummary snapshot={snapshot} />,
         ...(signedIn ? {} : { badge: 'Account' }),
       });
@@ -304,7 +307,8 @@ export function SettingsHubPage() {
         title: 'AI & connections',
         description:
           'Bring-your-own AI provider keys, per-feature routing, Job Companion extension, and MCP assistants.',
-        keywords: 'ai keys openai anthropic gemini model companion chrome extension mcp claude chatgpt',
+        keywords:
+          'ai keys openai anthropic gemini model companion chrome extension mcp claude chatgpt',
         summary: <ConnectionsCardSummary snapshot={snapshot} />,
         ...(signedIn ? {} : { badge: 'Account' }),
       },
@@ -327,7 +331,8 @@ export function SettingsHubPage() {
         description: flags.billing
           ? 'Clear this device, export applications or inbox mail, private workspace, and billing.'
           : 'Clear this device, export applications or inbox mail, and private workspace.',
-        keywords: 'device data clear storage export csv json billing plan credits private workspace',
+        keywords:
+          'device data clear storage export csv json billing plan credits private workspace',
         summary: <DataCardSummary />,
       },
     );
@@ -353,7 +358,9 @@ export function SettingsHubPage() {
   const terms = normalizeSettingsText(q).split(' ').filter(Boolean);
   const shown = terms.length
     ? cards.filter((card) => {
-        const haystack = normalizeSettingsText([card.title, card.description, card.keywords].join(' '));
+        const haystack = normalizeSettingsText(
+          [card.title, card.description, card.keywords].join(' '),
+        );
         return terms.every((term) => haystack.includes(term));
       })
     : cards;
@@ -399,11 +406,7 @@ export function SettingsHubPage() {
         }
         end={
           <>
-            <ToolbarSwitch
-              label="Current values"
-              checked={showValues}
-              onChange={setShowValues}
-            />
+            <ToolbarSwitch label="Current values" checked={showValues} onChange={setShowValues} />
             <SettingsSegments<HubLayout>
               label="Layout"
               options={LAYOUT_OPTIONS}
@@ -417,12 +420,7 @@ export function SettingsHubPage() {
       {!q ? <HubKpis snapshot={snapshot} /> : null}
 
       {q && finder.results.length > 0 ? (
-        <SettingsPanel
-          id="matches"
-          title="Matching settings"
-          count={finder.results.length}
-          padded
-        >
+        <SettingsPanel id="matches" title="Matching settings" count={finder.results.length} padded>
           <SettingsResults
             finder={finder}
             query={query}
@@ -483,10 +481,7 @@ export function SettingsHubPage() {
                   {items}
                 </ul>
               ) : (
-                <ul
-                  aria-label={group.title}
-                  className="m-0 list-none divide-y divide-edge p-0"
-                >
+                <ul aria-label={group.title} className="m-0 list-none divide-y divide-edge p-0">
                   {items}
                 </ul>
               )}

@@ -15,7 +15,9 @@ import {
 } from './intelApi';
 
 export type IntelEntry<T> =
-  { status: 'loading' } | { status: 'ready'; data: T } | { status: 'unavailable' };
+  | { status: 'loading' }
+  | { status: 'ready'; data: T }
+  | { status: 'unavailable' };
 
 const LOADING: { status: 'loading' } = { status: 'loading' };
 

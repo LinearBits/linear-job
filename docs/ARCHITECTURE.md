@@ -1311,7 +1311,7 @@ uses Open-Meteo's geocoding API. Its free endpoint takes no key and is for non-c
 (about 10,000 calls a day); ingest keeps a 200 ms floor between calls, caches places per
 process and backs off on 429. A commercial deployment sets `JOBS_GEOCODER_URL` (for example
 Open-Meteo's customer endpoint) and `JOBS_GEOCODER_API_KEY`; `JOBS_GEOCODER=off` turns geocoding
-off. These settings do not control [reverse lookup](../backend/jobs/geo_handler.go) for "near me".
+off. These settings do not control reverse lookup for "near me".
 When `JOBS_BIGDATACLOUD_API_KEY` is set, the server sends coordinates to BigDataCloud's
 [server endpoint](https://www.bigdatacloud.com/docs/reverse-geocoding/reverse-geocode-to-city-api)
 with the [X-BDC-Key header](https://www.bigdatacloud.com/docs/authentication). Redirects are refused.

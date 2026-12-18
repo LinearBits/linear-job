@@ -1,0 +1,635 @@
+/* ── Paper Margin Guides ───────────────────────────────────────────────── */
+
+.jobs-app .rstudio-stage[data-guides] .resume-template {
+  box-shadow:
+    inset 0 0 0 1px rgb(99 102 241 / 0.2),
+    inset 0.65in 0 0 -1px transparent,
+    0 1px 3px rgb(15 23 42 / 0.08);
+  background-image: linear-gradient(
+    to right,
+    transparent 0,
+    transparent calc(0.65in - 1px),
+    rgb(99 102 241 / 0.22) calc(0.65in - 1px),
+    rgb(99 102 241 / 0.22) 0.65in,
+    transparent 0.65in,
+    transparent calc(100% - 0.65in),
+    rgb(99 102 241 / 0.22) calc(100% - 0.65in),
+    rgb(99 102 241 / 0.22) calc(100% - 0.65in + 1px),
+    transparent calc(100% - 0.65in + 1px)
+  );
+}
+.jobs-app .rstudio-stage[data-breaks][data-guides] .resume-template {
+  background-image:
+    linear-gradient(
+      to right,
+      transparent 0,
+      transparent calc(0.65in - 1px),
+      rgb(99 102 241 / 0.22) calc(0.65in - 1px),
+      rgb(99 102 241 / 0.22) 0.65in,
+      transparent 0.65in,
+      transparent calc(100% - 0.65in),
+      rgb(99 102 241 / 0.22) calc(100% - 0.65in),
+      rgb(99 102 241 / 0.22) calc(100% - 0.65in + 1px),
+      transparent calc(100% - 0.65in + 1px)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent calc(11in - 2px),
+      rgb(244 63 94 / 0.55) calc(11in - 2px),
+      rgb(244 63 94 / 0.55) 11in
+    );
+}
+
+/* ── Meaning Lens Highlights on Canvas ─────────────────────────────────── */
+
+.jobs-app .rstudio-stage[data-lens='meaning'] [data-meaning-tier] {
+  border-radius: 0.25rem;
+  padding-inline: 0.25rem;
+  transition: background-color 140ms ease;
+}
+.jobs-app .rstudio-stage[data-lens='meaning'] [data-meaning-tier='authority'] {
+  background: rgb(16 185 129 / 0.14);
+  box-shadow: inset 3px 0 0 rgb(16 185 129 / 0.85);
+}
+.jobs-app .rstudio-stage[data-lens='meaning'] [data-meaning-tier='scope'] {
+  background: rgb(99 102 241 / 0.12);
+  box-shadow: inset 3px 0 0 rgb(99 102 241 / 0.8);
+}
+.jobs-app .rstudio-stage[data-lens='meaning'] [data-meaning-tier='implicit'] {
+  background: rgb(56 189 248 / 0.1);
+  box-shadow: inset 3px 0 0 rgb(56 189 248 / 0.65);
+}
+.jobs-app .rstudio-stage[data-lens='meaning'] [data-meaning-tier='risk'] {
+  background: rgb(245 158 11 / 0.16);
+  box-shadow: inset 3px 0 0 rgb(245 158 11 / 0.9);
+}
+
+/* ── Meaning Workbench Panel ───────────────────────────────────────────── */
+
+.jobs-app .rstudio-meaning-exec {
+  margin: 0;
+  border-left: 2px solid var(--accent);
+  background: var(--jobs-muted-fill);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.5rem 0.625rem;
+  font-size: var(--fs-xs, 0.75rem);
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.jobs-app .rstudio-meaning-meter {
+  display: grid;
+  gap: 0.2rem;
+}
+.jobs-app .rstudio-meaning-meter__track {
+  height: 0.375rem;
+  border-radius: 9999px;
+  background: var(--jobs-muted-fill);
+  overflow: hidden;
+}
+.jobs-app .rstudio-meaning-meter__fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--accent);
+  transition: width 200ms ease;
+}
+
+.jobs-app .rstudio-meaning-skill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  padding: 0.45rem 0.625rem;
+}
+
+.jobs-app .rstudio-meaning-item {
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  overflow: hidden;
+}
+.jobs-app .rstudio-meaning-item[data-tier='risk'] {
+  border-color: color-mix(in oklab, var(--warn) 45%, var(--border));
+}
+.jobs-app .rstudio-meaning-item__head {
+  display: flex;
+  width: 100%;
+  padding: 0.55rem 0.625rem;
+  text-align: left;
+}
+.jobs-app .rstudio-meaning-item__head:hover {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rstudio-meaning-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.0625rem 0.4375rem;
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 600;
+  background: var(--jobs-muted-fill);
+  color: var(--text-2);
+}
+.jobs-app .rstudio-meaning-badge[data-tier='authority'] {
+  color: var(--good-text);
+}
+.jobs-app .rstudio-meaning-badge[data-tier='risk'] {
+  color: var(--warn-text);
+}
+.jobs-app .rstudio-meaning-badge[data-tier='scope'] {
+  color: var(--accent-text);
+}
+
+.jobs-app .rstudio-meaning-stack {
+  display: grid;
+  gap: 0.375rem;
+  border-top: 1px solid var(--jobs-hairline);
+  padding: 0.55rem 0.625rem;
+  background: var(--bg);
+}
+.jobs-app .rstudio-meaning-layer__k {
+  display: block;
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 600;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-meaning-layer__v {
+  margin: 0.1rem 0 0;
+  font-size: var(--fs-xs, 0.75rem);
+  color: var(--text-2);
+  line-height: 1.4;
+}
+.jobs-app .rstudio-meaning-layer[data-risk] .rstudio-meaning-layer__v {
+  color: var(--text);
+}
+
+.jobs-app .rstudio-meaning-probe {
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  padding: 0.55rem 0.625rem;
+}
+
+/* ── Live Miniature Template Thumbnails ────────────────────────────────── */
+
+.jobs-app .resume-template-tile__thumb {
+  position: relative;
+  width: 100%;
+  /* The top two-thirds of a letter page. */
+  aspect-ratio: 8.5 / 7;
+  margin-bottom: 0.375rem;
+  overflow: hidden;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.375rem;
+  background: rgb(255 255 255);
+  pointer-events: none;
+}
+.jobs-app .resume-template-tile__mini {
+  width: 816px;
+  transform: scale(0.185);
+  transform-origin: top left;
+}
+
+/* ── Export & Share Studio Modal ───────────────────────────────────────── */
+
+.jobs-app .rstudio-export-dialog__grid {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+}
+@media (min-width: 900px) {
+  .jobs-app .rstudio-export-dialog__grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  }
+}
+.jobs-app .rstudio-export-dialog__preview-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+.jobs-app .rstudio-export-dialog__paper-wrap {
+  position: relative;
+  height: 29rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.75rem;
+  background: var(--jobs-muted-fill);
+  padding: 0.75rem;
+}
+.jobs-app .rstudio-export-dialog__paper-scale {
+  /* zoom (not transform) so the page's layout box shrinks too: a scaled 816px
+     box still scrolled sideways and clipped the page on phones. */
+  width: 816px;
+  zoom: 0.46;
+  background: rgb(255 255 255);
+  box-shadow: 0 4px 16px rgb(15 23 42 / 0.12);
+}
+.jobs-app .rstudio-export-dialog__controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.jobs-app .rstudio-export-formats {
+  display: grid;
+  gap: 0.375rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+.jobs-app .rstudio-export-tile {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  color: var(--text);
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+.jobs-app .rstudio-export-tile:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--text) 25%, var(--border));
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rstudio-export-tile:disabled {
+  opacity: 0.55;
+}
+.jobs-app .rstudio-export-tile--primary {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--accent) 10%, var(--surface));
+}
+.jobs-app .rstudio-export-tile span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.jobs-app .rstudio-export-tile strong {
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rstudio-export-tile small {
+  overflow: hidden;
+  font-size: var(--fs-2xs, 0.6875rem);
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Secondary formats: borderless one-line rows, the note trailing the name. */
+.jobs-app .rstudio-export-rows {
+  display: grid;
+  gap: 0.125rem 0.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+}
+.jobs-app .rstudio-export-tile--row {
+  min-height: 2rem;
+  border-color: transparent;
+  background: transparent;
+  padding: 0.25rem 0.5rem;
+}
+.jobs-app .rstudio-export-tile--row:hover:not(:disabled) {
+  border-color: transparent;
+}
+.jobs-app .rstudio-export-tile--row > svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-export-tile--row span {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+.jobs-app .rstudio-export-tile--row strong {
+  flex-shrink: 0;
+  font-weight: 500;
+}
+.jobs-app .rstudio-export-tile--row small {
+  min-width: 0;
+}
+@media (max-width: 639px) {
+  .jobs-app .rstudio-export-dialog__paper-wrap {
+    height: 22rem;
+    padding: 0.5rem;
+  }
+  .jobs-app .rstudio-export-dialog__paper-scale {
+    zoom: 0.36;
+  }
+}
+
+/* ── Page view: the uploaded file ⇄ the editable version ──────────────── */
+
+/* Your file ⇄ Editable: a small segmented track in the command bar. */
+.jobs-app .rstudio-viewswitch {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  border-radius: 0.5rem;
+  background: var(--jobs-muted-fill);
+  padding: 0.125rem;
+}
+.jobs-app .rstudio-viewswitch__btn {
+  height: 1.375rem;
+  border-radius: 0.375rem;
+  padding: 0 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.jobs-app .rstudio-viewswitch__btn:hover {
+  color: var(--text);
+}
+.jobs-app .rstudio-viewswitch__btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rstudio-viewswitch__btn[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--text) 10%, transparent),
+    inset 0 0 0 1px var(--jobs-hairline);
+}
+.jobs-app .rstudio-file__body {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: auto;
+}
+.jobs-app .rstudio-file__frame {
+  display: block;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  border: 0;
+  background: var(--surface-2);
+}
+.jobs-app .rstudio-file__pages {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 1rem 2rem;
+}
+.jobs-app .rstudio-file__page {
+  width: 100%;
+  max-width: 816px;
+  margin-inline: auto;
+}
+/* A PDF page drawn by pdf.js: paper on the studio's surface. */
+.jobs-app .rstudio-file__sheet {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  border-radius: 2px;
+  background: #fff;
+  box-shadow:
+    0 1px 3px color-mix(in oklab, var(--text) 14%, transparent),
+    0 0 0 1px var(--jobs-hairline);
+}
+.jobs-app .rstudio-file__note--end {
+  margin: 0 auto 1.5rem;
+  text-align: center;
+}
+.jobs-app .rstudio-file__note--end a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-2);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jobs-app .rstudio-file__note {
+  margin: 0.75rem auto 0;
+  max-width: 816px;
+  padding: 0 1rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-file__text {
+  margin: 1rem auto 2rem;
+  width: calc(100% - 2rem);
+  max-width: 816px;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 1.25rem 1.5rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.jobs-app .rstudio-file__status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: auto;
+  padding: 2rem 1rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-file__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.375rem;
+  margin: auto;
+  max-width: 22rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  padding: 1.5rem 1.25rem;
+  text-align: center;
+}
+.jobs-app .rstudio-file__name {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rstudio-file__message {
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-file__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+/* ── Review a new reading of the file ─────────────────────────────────── */
+
+.jobs-app .rreading__body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+.jobs-app .rreading__note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rreading__flagged {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.5rem 0.625rem;
+  border: 1px solid color-mix(in oklab, var(--warn) 35%, var(--border));
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--warn) 8%, var(--surface));
+  padding: 0.625rem 0.75rem;
+  color: var(--warn-text);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rreading__flagged p {
+  min-width: 0;
+  flex: 1 1 16rem;
+  margin: 0;
+  color: var(--text-2);
+}
+.jobs-app .rreading__section {
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+}
+.jobs-app .rreading__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+  padding: 0.5rem 0.75rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rreading__heading span {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+}
+.jobs-app .rreading__rows {
+  display: grid;
+  padding: 0.25rem 0;
+}
+.jobs-app .rreading__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.3125rem 0.75rem;
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rreading__row[data-indent] {
+  padding-left: 1.75rem;
+}
+.jobs-app .rreading__row[data-kind='context'] {
+  padding-top: 0.5rem;
+}
+.jobs-app .rreading__context {
+  color: var(--text-2);
+  font-weight: 600;
+}
+.jobs-app .rreading__tag {
+  width: 3.75rem;
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+.jobs-app .rreading__row[data-kind='added'] .rreading__tag {
+  color: var(--good-text);
+}
+.jobs-app .rreading__row[data-kind='removed'] .rreading__tag {
+  color: var(--bad-text);
+}
+.jobs-app .rreading__text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.125rem 0.375rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.jobs-app .rreading__label {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rreading__text del {
+  color: var(--text-3);
+}
+.jobs-app .rreading__text ins {
+  text-decoration: none;
+}
+.jobs-app
+  .rreading__row[data-removed]
+  .rreading__text
+  > span:not(.rreading__label, .rreading__flag),
+.jobs-app .rreading__row[data-removed] .rreading__text ins {
+  color: var(--text-3);
+  text-decoration: line-through;
+}
+.jobs-app .rreading__flag {
+  border-radius: 0.3125rem;
+  background: color-mix(in oklab, var(--warn) 14%, transparent);
+  padding: 0 0.375rem;
+  color: var(--warn-text);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.jobs-app .rreading__remove {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.3125rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+  cursor: pointer;
+}
+.jobs-app .rreading__remove input {
+  accent-color: var(--accent);
+}
+.jobs-app .rreading__foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-top: 1px solid var(--jobs-hairline);
+  background: var(--surface);
+  padding: 0.75rem 1rem;
+}
+.jobs-app .rreading__foot-note {
+  min-width: 0;
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+
+@media (min-width: 900px) {
+  .jobs-app .rstudio-export-dialog__paper-scale {
+    zoom: 0.54;
+  }
+}

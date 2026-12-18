@@ -1,0 +1,240 @@
+import { useId, useRef, type RefObject } from 'react';
+import { Copy, CopyPlus, Download, FileText, Loader2, Pencil, Trash2 } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
+import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import {
+  APPLY_BTN_PRIMARY,
+  APPLY_BTN_SECONDARY,
+  APPLY_INPUT as INPUT_CLASS,
+  APPLY_TEXTAREA,
+  ApplyErrorNotice,
+  idList,
+} from '../applyUi';
+import { hasLetterPlaceholders } from './letterPlaceholders';
+import { LetterStats, PlaceholderWarning } from './LetterFeedback';
+import { downloadLetterTxt, letterMeta, letterTitle } from './coverLetterHelpers';
+
+/** Side sheet for viewing, editing, copying, duplicating, downloading, and deleting a saved letter. */
+export function CoverLetterSheet({
+  openLetter,
+  editing,
+  editTitle,
+  editBody,
+  editTone,
+  editTooLong,
+  savingEdit,
+  confirmDelete,
+  deletingCurrent,
+  deletingAny,
+  duplicatingAny,
+  actionError,
+  editTitleRef,
+  onClose,
+  onEditTitleChange,
+  onEditToneChange,
+  onEditBodyChange,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onDuplicate,
+  onCopy,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}: {
+  openLetter: CoverLetter;
+  editing: boolean;
+  editTitle: string;
+  editBody: string;
+  editTone: string;
+  editTooLong: string | null;
+  savingEdit: boolean;
+  confirmDelete: boolean;
+  deletingCurrent: boolean;
+  deletingAny: boolean;
+  duplicatingAny: boolean;
+  actionError: { title: string; message: string } | null;
+  editTitleRef: RefObject<HTMLInputElement | null>;
+  onClose: () => void;
+  onEditTitleChange: (value: string) => void;
+  onEditToneChange: (value: string) => void;
+  onEditBodyChange: (value: string) => void;
+  onStartEdit: (letter: CoverLetter) => void;
+  onCancelEdit: () => void;
+  onSaveEdit: (id: string) => void;
+  onDuplicate: (letter: CoverLetter) => void;
+  onCopy: (body: string) => void;
+  onRequestDelete: (id: string) => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: (id: string) => void;
+}) {
+  const editWarningId = useId();
+  const editBodyRef = useRef<HTMLTextAreaElement>(null);
+
+  return (
+    <SideSheet
+      title={editing ? 'Edit letter' : letterTitle(openLetter)}
+      subtitle={letterMeta(openLetter)}
+      icon={FileText}
+      onClose={onClose}
+      footer={
+        editing ? (
+          <>
+            <LetterStats text={editBody} className="mr-auto" />
+            <button type="button" onClick={onCancelEdit} className={APPLY_BTN_SECONDARY}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => onSaveEdit(openLetter.id)}
+              disabled={
+                savingEdit ||
+                !editBody.trim() ||
+                Boolean(editTooLong) ||
+                hasLetterPlaceholders(editBody)
+              }
+              {...(hasLetterPlaceholders(editBody) ? { 'aria-describedby': editWarningId } : {})}
+              className={APPLY_BTN_PRIMARY}
+            >
+              {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+              Save
+            </button>
+          </>
+        ) : confirmDelete ? (
+          <>
+            <span className="mr-auto text-[length:var(--fs-xs)] font-medium text-bad">
+              Delete this letter? This can’t be undone.
+            </span>
+            <button
+              type="button"
+              disabled={deletingCurrent}
+              onClick={onCancelDelete}
+              className={APPLY_BTN_SECONDARY}
+            >
+              Keep
+            </button>
+            <button
+              type="button"
+              disabled={deletingCurrent}
+              onClick={() => onConfirmDelete(openLetter.id)}
+              className={cn(APPLY_BTN_SECONDARY, 'border-bad/40 text-bad hover:text-bad')}
+            >
+              {deletingCurrent ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+              )}
+              Delete
+            </button>
+          </>
+        ) : (
+          <>
+            <LetterStats text={openLetter.body} className="mr-auto" />
+            <MoreMenu label="More letter actions" iconOnly>
+              {(close) => (
+                <>
+                  <MenuItem
+                    icon={CopyPlus}
+                    label="Duplicate"
+                    hint="Save a copy to start a variant"
+                    disabled={duplicatingAny}
+                    close={close}
+                    onClick={() => onDuplicate(openLetter)}
+                  />
+                  <MenuItem
+                    icon={Download}
+                    label="Download .txt"
+                    hint="Plain text for any application form"
+                    close={close}
+                    onClick={() => downloadLetterTxt(letterTitle(openLetter), openLetter.body)}
+                  />
+                  <MenuItem
+                    icon={Trash2}
+                    label="Delete"
+                    hint="Remove this letter for good"
+                    disabled={deletingAny}
+                    close={close}
+                    onClick={() => onRequestDelete(openLetter.id)}
+                  />
+                </>
+              )}
+            </MoreMenu>
+            <button
+              type="button"
+              onClick={() => onCopy(openLetter.body)}
+              className={APPLY_BTN_SECONDARY}
+            >
+              <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              Copy
+            </button>
+            <button
+              type="button"
+              onClick={() => onStartEdit(openLetter)}
+              className={APPLY_BTN_PRIMARY}
+            >
+              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              Edit
+            </button>
+          </>
+        )
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {actionError && (
+          <ApplyErrorNotice title={actionError.title} description={actionError.message} />
+        )}
+        {editing ? (
+          <>
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,10rem)]">
+              <input
+                ref={editTitleRef}
+                aria-label="Cover letter title"
+                className={INPUT_CLASS}
+                placeholder="Title"
+                value={editTitle}
+                onChange={(e) => onEditTitleChange(e.target.value)}
+              />
+              <select
+                aria-label="Cover letter tone"
+                value={editTone}
+                onChange={(e) => onEditToneChange(e.target.value)}
+                className={INPUT_CLASS}
+              >
+                {COVER_LETTER_TONES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <textarea
+              ref={editBodyRef}
+              aria-label="Cover letter body"
+              aria-describedby={idList(
+                hasLetterPlaceholders(editBody) && editWarningId,
+                editTooLong && `${editWarningId}-max`,
+              )}
+              aria-invalid={editTooLong ? true : undefined}
+              value={editBody}
+              onChange={(e) => onEditBodyChange(e.target.value)}
+              rows={18}
+              className={cn(APPLY_TEXTAREA, 'min-h-80 resize-y')}
+            />
+            <PlaceholderWarning id={editWarningId} text={editBody} textareaRef={editBodyRef} />
+            {editTooLong ? (
+              <p id={`${editWarningId}-max`} className="text-[12px] font-medium text-bad">
+                {editTooLong}
+              </p>
+            ) : null}
+          </>
+        ) : (
+          <p className="whitespace-pre-wrap text-[length:var(--fs-xs)] leading-relaxed text-ink [overflow-wrap:anywhere]">
+            {openLetter.body}
+          </p>
+        )}
+      </div>
+    </SideSheet>
+  );
+}

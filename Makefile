@@ -1,4 +1,8 @@
-.PHONY: backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+.DEFAULT_GOAL := help
+.PHONY: help backend-vet backend-test backend-build backend-arch sqlc-unused web-arch arch check sqlc-generate
+
+help:
+	@echo "make backend-vet | backend-build | backend-test | backend-arch | sqlc-unused | web-arch | arch | check | sqlc-generate"
 
 GO ?= go
 

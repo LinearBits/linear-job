@@ -1,0 +1,556 @@
+/* ── Dock panels ───────────────────────────────────────────────────────── */
+
+.jobs-app .rstudio-mini {
+  height: 1.5rem;
+  gap: 0.25rem;
+  padding: 0 0.5rem;
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-link {
+  justify-self: start;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in oklab, var(--text-3) 50%, transparent);
+  text-underline-offset: 2px;
+}
+.jobs-app .rstudio-link:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+.jobs-app .rstudio-error {
+  color: var(--bad-text);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-jd {
+  width: 100%;
+  min-height: 7rem;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 0.5rem 0.625rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  line-height: 1.5;
+}
+.jobs-app .rstudio-jd:focus {
+  border-color: color-mix(in oklab, var(--text) 30%, var(--border));
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rstudio-picker {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.375rem;
+}
+.jobs-app .rstudio-picker__search {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0 0.5rem;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-picker__search:focus-within {
+  border-color: color-mix(in oklab, var(--text) 30%, var(--border));
+}
+.jobs-app .rstudio-picker__search input {
+  height: 2rem;
+  flex: 1 1 auto;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  outline: none;
+}
+.jobs-app .rstudio-picker__list {
+  display: grid;
+  max-height: 18rem;
+  gap: 0.125rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.jobs-app .rstudio-picker__list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  text-align: left;
+}
+.jobs-app .rstudio-picker__list button:hover {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rstudio-picker__list strong {
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .rstudio-picker__empty {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.75rem 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+
+.jobs-app .rstudio-ring {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+.jobs-app .rstudio-ring svg {
+  position: absolute;
+  inset: 0;
+}
+.jobs-app .rstudio-ring__value {
+  color: var(--text);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.jobs-app .rstudio-match {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jobs-app .rstudio-match__headline {
+  color: var(--text);
+  font-size: var(--fs-sm, 0.8125rem);
+  font-weight: 600;
+}
+.jobs-app .rstudio-match__sub {
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+/* Neutral keyword chips; the icon says covered (✓) or missing (+). */
+.jobs-app .rstudio-chip {
+  display: inline-flex;
+  height: 1.375rem;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  padding: 0 0.4375rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+  transition: color 0.12s ease;
+}
+.jobs-app .rstudio-chip[data-tone='covered'] svg {
+  color: var(--good-text);
+}
+.jobs-app .rstudio-chip[data-tone='missing'] svg {
+  color: var(--bad-text);
+}
+.jobs-app .rstudio-chip[data-tone='missing'][data-weight='2'] {
+  color: var(--text);
+  font-weight: 600;
+}
+.jobs-app button.rstudio-chip:hover:not(:disabled) {
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.jobs-app .rstudio-deep {
+  display: grid;
+  gap: 0.25rem;
+  border-top: 1px solid var(--jobs-hairline);
+  padding-top: 0.625rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-deep strong {
+  color: var(--text);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .rstudio-deep__tip::before {
+  content: '→ ';
+  color: var(--text-3);
+}
+
+.jobs-app .rstudio-target {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-target strong {
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+
+/* "On your page": the covered keywords fold into one line until asked for. */
+.jobs-app .rstudio-covered > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  width: fit-content;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .rstudio-covered > summary::-webkit-details-marker {
+  display: none;
+}
+.jobs-app .rstudio-covered > summary:hover {
+  color: var(--text);
+}
+.jobs-app .rstudio-covered[open] > summary {
+  margin-bottom: 0.375rem;
+}
+.jobs-app .rstudio-covered > summary > svg {
+  transition: transform 0.15s ease;
+}
+.jobs-app .rstudio-covered[open] > summary > svg {
+  transform: rotate(90deg);
+}
+
+/* Tailoring actions: one row each — icon, name, a short note; the detail is a tooltip. */
+.jobs-app .rstudio-actions {
+  display: grid;
+  gap: 0.125rem;
+}
+.jobs-app .rstudio-action-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.4375rem 0.5rem;
+  margin: 0 -0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+.jobs-app .rstudio-action-row:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rstudio-action-row:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rstudio-action-row:disabled {
+  opacity: 0.5;
+}
+.jobs-app .rstudio-action-row > svg {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-action-row > strong {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rstudio-action-row > span {
+  flex-shrink: 0;
+}
+
+.jobs-app .rstudio-steps {
+  display: grid;
+  gap: 0.375rem;
+}
+.jobs-app .rstudio-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-steps li > svg {
+  margin-top: 0.125rem;
+  flex-shrink: 0;
+}
+.jobs-app .rstudio-steps li strong {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .rstudio-steps li[data-done] > svg {
+  color: var(--good-text);
+}
+.jobs-app .rstudio-steps li[data-done] strong {
+  color: var(--text);
+}
+
+.jobs-app .rstudio-variants {
+  display: grid;
+  gap: 0.25rem;
+}
+.jobs-app .rstudio-variants li {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  border-radius: 0.4375rem;
+  padding-right: 0.25rem;
+  transition: background-color 0.12s ease;
+}
+.jobs-app .rstudio-variants li:hover,
+.jobs-app .rstudio-variants li[data-open] {
+  background: var(--jobs-muted-fill);
+}
+.jobs-app .rstudio-variants__open {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4375rem 0.5rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  text-align: left;
+}
+.jobs-app .rstudio-variants__mode {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-variants__icon {
+  display: grid;
+  width: 1.625rem;
+  height: 1.625rem;
+  place-items: center;
+  border-radius: 0.4375rem;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-variants__icon:hover:not(:disabled) {
+  background: var(--surface);
+  color: var(--text);
+}
+.jobs-app .rstudio-variants__icon.is-danger:hover {
+  color: var(--bad-text);
+}
+
+/* One-click fixes: rows split by hairlines, not boxes. */
+.jobs-app .rstudio-fix {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-fix + .rstudio-fix {
+  border-top: 1px solid var(--jobs-hairline);
+  padding-top: 0.625rem;
+}
+.jobs-app .rstudio-fix > svg {
+  margin-top: 0.0625rem;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+.jobs-app .rstudio-fix strong {
+  display: block;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .rstudio-fix > div > span {
+  display: block;
+}
+.jobs-app .rstudio-fix__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.375rem;
+}
+.jobs-app .rstudio-fix__after {
+  display: flex !important;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  color: var(--good-text);
+}
+/* A fix's items, listed on demand under its one summary row. */
+.jobs-app .rstudio-fix__list {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+.jobs-app .rstudio-fix__list > li {
+  display: grid;
+  min-width: 0;
+  gap: 0.125rem;
+}
+.jobs-app .rstudio-fix__list > li.rstudio-fix__swap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jobs-app .rstudio-fix__list .rstudio-fix__row {
+  margin-top: 0;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.jobs-app .resume-studio-card__count[data-over] {
+  color: var(--bad-text);
+}
+
+/* ── Status bar ────────────────────────────────────────────────────────── */
+
+.jobs-app .rstudio-status {
+  display: flex;
+  min-height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  overflow-x: auto;
+  border-top: 1px solid var(--border-default, var(--jobs-hairline));
+  background: var(--surface-100, var(--surface));
+  /* The right end stays clear of the floating feedback button. */
+  padding: 0.25rem 3.5rem 0.25rem 1rem;
+  color: var(--foreground-lighter, var(--text-3));
+  font-size: var(--fs-2xs, 0.6875rem);
+  white-space: nowrap;
+  scrollbar-width: none;
+}
+.jobs-app .rstudio-status::-webkit-scrollbar {
+  display: none;
+}
+.jobs-app .rstudio-status__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+.jobs-app .rstudio-status__item strong {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .rstudio-status__item.is-warn,
+.jobs-app .rstudio-status__item.is-warn strong {
+  color: var(--bad-text);
+}
+.jobs-app .rstudio-status__item[data-tone='good'] strong {
+  color: var(--good-text);
+}
+.jobs-app .rstudio-status__item[data-tone='warn'] strong {
+  color: var(--warn-text);
+}
+.jobs-app .rstudio-status__item[data-tone='bad'] strong {
+  color: var(--bad-text);
+}
+.jobs-app .rstudio-status__spacer {
+  flex: 1 1 auto;
+}
+.jobs-app .rstudio-status__btn {
+  display: grid;
+  width: 1.25rem;
+  height: 1.25rem;
+  place-items: center;
+  border-radius: 0.3125rem;
+}
+.jobs-app .rstudio-status__btn:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .rstudio-status__btn:focus-visible,
+.jobs-app .rstudio-status__shrink:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+/* The settings button: a warning dot while no AI key is connected. */
+.jobs-app .rstudio-status__settings {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+.jobs-app .rstudio-status__settings[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .rstudio-status__settings[data-attention]::after {
+  position: absolute;
+  top: 0.1875rem;
+  right: 0.1875rem;
+  width: 0.3125rem;
+  height: 0.3125rem;
+  border-radius: 999px;
+  background: var(--warn);
+  content: '';
+}
+/* Over the page target: the one control here that earns a colour. */
+.jobs-app .rstudio-status__shrink {
+  display: inline-flex;
+  height: 1.375rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: -0.375rem;
+  border-radius: 0.3125rem;
+  padding: 0 0.375rem;
+  color: var(--bad-text);
+  font-weight: 500;
+}
+.jobs-app .rstudio-status__shrink:hover:not(:disabled) {
+  background: color-mix(in oklab, var(--bad) 10%, transparent);
+}
+.jobs-app .rstudio-status__dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--warn);
+}
+.jobs-app .rstudio-status__item[data-save='saved'],
+.jobs-app .rstudio-status__item[data-save='clean'] {
+  color: var(--good-text);
+}
+.jobs-app .rstudio-status__item[data-save='failed'] {
+  color: var(--bad-text);
+  font-weight: 600;
+}
+/* Compact below 1280px: shorter labels. */
+@media (max-width: 1279px) {
+  .jobs-app .rstudio-status {
+    gap: 0.25rem 0.5rem;
+    padding-left: 0.75rem;
+  }
+  .jobs-app .rstudio-status__label {
+    display: none;
+  }
+}
+/* Phones: words, pages, lens icons and the save mark; the page fits the column itself. */
+@media (max-width: 639px) {
+  .jobs-app .rstudio-status {
+    gap: 0.25rem 0.375rem;
+    padding: 0.375rem 3.75rem 0.75rem 0.5rem;
+  }
+  .jobs-app .rstudio-zoom {
+    display: none;
+  }
+  .jobs-app .rstudio-lenses__label,
+  .jobs-app .rstudio-lenses__btn[aria-pressed='true'] .rstudio-lenses__label,
+  .jobs-app .rstudio-status__save-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

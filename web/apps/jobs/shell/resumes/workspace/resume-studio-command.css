@@ -1,0 +1,471 @@
+/* ── Command row ───────────────────────────────────────────────────────── */
+
+.jobs-app .resume-cmd {
+  flex-shrink: 0;
+  margin: 0.5rem 0.75rem 0;
+  padding: 0.25rem 0.375rem 0.25rem 0.25rem;
+  row-gap: 0.375rem;
+}
+@media (min-width: 640px) {
+  /* One row: name · signals · actions. Signals scroll before anything wraps. */
+  .jobs-app .resume-cmd {
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    min-height: 2.5rem;
+    margin: 0.5rem 1rem 0;
+  }
+}
+
+.jobs-app .resume-cmd__lead {
+  flex: 1 1 15rem;
+  min-width: 0;
+  gap: 0.125rem;
+}
+@media (min-width: 640px) {
+  .jobs-app .resume-cmd__lead {
+    flex: 0 1 auto;
+  }
+}
+
+.jobs-app .resume-cmd__back {
+  flex-shrink: 0;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+}
+
+.jobs-app .resume-cmd__title {
+  width: 15rem;
+  min-width: 7rem;
+  max-width: 100%;
+  flex: 0 1 auto;
+  height: 1.75rem;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: transparent;
+  padding: 0 0.375rem;
+  color: var(--text);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition:
+    border-color 0.14s ease,
+    background-color 0.14s ease;
+}
+@supports (field-sizing: content) {
+  /* As wide as the name, within bounds. */
+  .jobs-app .resume-cmd__title {
+    width: auto;
+    max-width: clamp(8rem, 22vw, 18rem);
+    field-sizing: content;
+  }
+}
+@media (max-width: 639px) {
+  .jobs-app .resume-cmd__title {
+    flex: 1 1 auto;
+  }
+}
+.jobs-app .resume-cmd__title:hover:not(:disabled) {
+  border-color: var(--border-control, var(--border));
+}
+.jobs-app .resume-cmd__title:focus {
+  border-color: var(--border-control-hover, var(--border));
+  background: var(--field, var(--surface-100, var(--surface)));
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-cmd__title:disabled {
+  color: var(--text);
+  opacity: 1;
+}
+.jobs-app p.jobs-cmd__title {
+  min-width: 0;
+  padding: 0 0.375rem;
+}
+
+/* Save state / last update, inline after the switcher. */
+.jobs-app .resume-cmd__sub {
+  display: inline-flex;
+  min-width: 0;
+  flex-shrink: 1;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0 0.25rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  white-space: nowrap;
+}
+.jobs-app .resume-cmd__sub:not(:has(> :not(:empty))) {
+  display: none;
+}
+.jobs-app .resume-cmd__sub > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jobs-app .resume-cmd__note {
+  max-width: 16rem;
+  color: var(--text-2);
+}
+.jobs-app .resume-cmd__public {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  color: var(--text-2);
+}
+@media (max-width: 1279px) {
+  .jobs-app .resume-cmd__public-label {
+    display: none;
+  }
+}
+
+.jobs-app .resume-cmd__signals {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+}
+@media (min-width: 640px) {
+  /* Signals take what is left and scroll sideways, fading at the edge. */
+  .jobs-app .resume-cmd__signals {
+    flex: 1 1 0;
+    flex-wrap: nowrap;
+    min-width: 3rem;
+    margin-block: -0.1875rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    padding-block: 0.1875rem;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
+  }
+  .jobs-app .resume-cmd__signals::-webkit-scrollbar {
+    display: none;
+  }
+  .jobs-app .resume-cmd__signals > * {
+    flex-shrink: 0;
+  }
+}
+
+.jobs-app .resume-cmd .jobs-cmd__actions {
+  gap: 0.25rem;
+}
+@media (min-width: 640px) {
+  .jobs-app .resume-cmd .jobs-cmd__actions {
+    flex-shrink: 0;
+    flex-wrap: nowrap;
+  }
+}
+/* The AI button keeps its icon; the words show on wide screens only. */
+@media (min-width: 640px) and (max-width: 1535px) {
+  .jobs-app .resume-cmd .resume-ai-trigger > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .jobs-app .resume-cmd .resume-ai-trigger > svg:last-child:not(:first-child) {
+    display: none;
+  }
+  .jobs-app .resume-cmd .resume-ai-trigger {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* The switcher sits beside the title: the library in one compact control. */
+.jobs-app .resume-switcher-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 1.75rem;
+  align-items: center;
+  gap: 0.3125rem;
+  border-radius: 0.4375rem;
+  border: 1px solid var(--border);
+  padding: 0 0.375rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.jobs-app .resume-switcher-trigger:hover,
+.jobs-app .resume-switcher-trigger[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .resume-switcher-trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-switcher-trigger__count {
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * The command row's signals (draft status, version, target job, strength, job
+ * matches): quiet text buttons like the shared `.jobs-stat`, a dot or a small
+ * icon for what they mean, a muted fill on hover or while open.
+ */
+.jobs-app .resume-status-pill,
+.jobs-app .rstudio-version {
+  display: inline-flex;
+  height: 1.625rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.4375rem;
+  padding: 0 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.jobs-app button.resume-status-pill:hover,
+.jobs-app button.resume-status-pill[aria-expanded='true'],
+.jobs-app .rstudio-version:hover,
+.jobs-app .rstudio-version[aria-expanded='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app button.resume-status-pill:focus-visible,
+.jobs-app .rstudio-version:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-cmd__signals svg {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+/* Draft status: one dot for the tone, its strip in a popover unless the read failed. */
+.jobs-app .resume-status-pill {
+  --pill-tone: var(--good);
+}
+.jobs-app .resume-status-pill[data-tone='warn'] {
+  --pill-tone: var(--warn);
+}
+.jobs-app .resume-status-pill[data-tone='bad'] {
+  --pill-tone: var(--bad);
+}
+.jobs-app .resume-status-pill[data-tone='info'] {
+  --pill-tone: var(--accent);
+}
+.jobs-app .resume-status-pill__dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--pill-tone);
+}
+.jobs-app button.resume-status-pill {
+  cursor: pointer;
+}
+
+.jobs-app .resume-strength {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.625rem;
+}
+.jobs-app .resume-strength__toggle {
+  justify-self: start;
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .resume-strength__list {
+  display: grid;
+  gap: 0.5rem;
+}
+.jobs-app .resume-strength__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+.jobs-app .resume-strength__item svg {
+  margin-top: 0.1875rem;
+}
+.jobs-app .resume-strength__check {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .resume-strength__advice {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  line-height: 1.4;
+}
+
+.jobs-app .resume-matches-pill[aria-pressed='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+.jobs-app .resume-ai-trigger[aria-expanded='true'] {
+  border-color: color-mix(in oklab, var(--text) 18%, var(--border));
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+/* "More": the secondary actions, one list. */
+.jobs-app .resume-more {
+  display: grid;
+  gap: 0.0625rem;
+  padding: 0.375rem;
+}
+.jobs-app .resume-more__item {
+  display: flex;
+  min-height: 2.125rem;
+  width: 100%;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.jobs-app .resume-more__item:hover,
+.jobs-app .resume-more__item:focus-within {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .resume-more__item:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-more__item[aria-pressed='true'] {
+  color: var(--text);
+}
+.jobs-app .resume-more__item:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.jobs-app .resume-more__item:disabled:hover {
+  background: transparent;
+  color: var(--text-2);
+}
+.jobs-app .resume-more__item > svg {
+  color: var(--text-3);
+}
+.jobs-app .resume-more__keys {
+  display: inline-flex;
+  gap: 0.125rem;
+}
+.jobs-app .resume-more__hint {
+  display: block;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 400;
+}
+.jobs-app .resume-more__switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.jobs-app .resume-more__track {
+  position: relative;
+  width: 1.875rem;
+  height: 1.0625rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition: background-color 0.14s ease;
+}
+.jobs-app .resume-more__track::after {
+  content: '';
+  position: absolute;
+  top: 0.125rem;
+  left: 0.125rem;
+  width: 0.8125rem;
+  height: 0.8125rem;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in oklab, var(--text) 25%, transparent);
+  transition: transform 0.14s ease;
+}
+.jobs-app .resume-more__switch input:checked + .resume-more__track {
+  background: var(--accent);
+  box-shadow: none;
+}
+.jobs-app .resume-more__switch input:checked + .resume-more__track::after {
+  transform: translateX(0.8125rem);
+}
+.jobs-app .resume-more__switch input:focus-visible + .resume-more__track {
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+/* A divider between groups, a row that only reports (no hover), a warning row. */
+.jobs-app .resume-more__sep {
+  margin: 0.25rem 0.375rem;
+  border: 0;
+  border-top: 1px solid var(--jobs-hairline);
+}
+.jobs-app .resume-more__item[data-static] {
+  cursor: default;
+}
+.jobs-app .resume-more__item[data-static]:hover {
+  background: transparent;
+  color: var(--text-2);
+}
+.jobs-app .resume-more__item[data-tone='warn'],
+.jobs-app .resume-more__item[data-tone='warn'] > svg {
+  color: var(--warn-text);
+}
+
+/* The draft strip inside the status pill's popover: same content, stacked. */
+.jobs-app .resume-parse-strip[data-variant='panel'] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.625rem;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0.875rem 2.75rem 0.875rem 1rem;
+}
+.jobs-app .resume-parse-strip[data-variant='panel'] .resume-parse-strip__text {
+  flex: 0 0 auto;
+  color: var(--text-2);
+}
+.jobs-app .resume-parse-strip[data-variant='panel'] .resume-parse-strip__dismiss {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+}
+.jobs-app .resume-parse-strip[data-variant='panel'] .resume-parse-strip__parsing {
+  display: block;
+}
+.jobs-app .resume-parse-strip__link {
+  display: inline-flex;
+  height: 1.75rem;
+  align-items: center;
+  gap: 0.3125rem;
+  border-radius: 0.4375rem;
+  padding: 0 0.5rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .resume-parse-strip__link:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .resume-parse-strip__link:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+/* A draft that can't go further without you: the chip says so in its colour. */
+.jobs-app .resume-status-pill[data-critical] {
+  background: color-mix(in oklab, var(--pill-tone) 12%, transparent);
+  color: var(--text);
+}

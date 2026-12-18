@@ -1,0 +1,480 @@
+/*
+ * Résumé editor: a full-height workspace under the chrome. Below 1024px the
+ * shell scrolls as one page and the panes take turns behind tabs; from 1024px
+ * the form and the preview/practice side each scroll on their own.
+ */
+
+.jobs-app .resume-editor-bar__button,
+.jobs-app .resume-parse-strip__button,
+.jobs-app .resume-editor-alert__button {
+  display: inline-flex;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid var(--border-control, var(--border));
+  border-radius: 0.5rem;
+  background: var(--control, var(--surface-100, var(--panel)));
+  padding: 0 0.625rem;
+  color: var(--foreground-light, var(--text-2));
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+  transition:
+    border-color 120ms ease,
+    color 120ms ease;
+}
+
+.jobs-app .resume-editor-bar__button:hover,
+.jobs-app .resume-parse-strip__button:hover,
+.jobs-app .resume-editor-alert__button:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+  color: var(--text);
+}
+
+.jobs-app .resume-parse-strip__button:disabled {
+  opacity: 0.55;
+}
+
+.jobs-app .resume-parse-strip__button {
+  height: 1.75rem;
+}
+
+.jobs-app .resume-editor-notices {
+  flex-shrink: 0;
+  padding: 0 1rem;
+}
+
+.jobs-app .resume-editor-notices > * {
+  margin-top: 0.5rem;
+}
+
+.jobs-app .resume-editor-notices > [role='status']:empty {
+  margin: 0;
+}
+
+.jobs-app .resume-parse-strip {
+  --strip-tone: var(--warn);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  overflow: hidden;
+  border: 1px solid var(--border-default, var(--border));
+  border-radius: 0.625rem;
+  background: var(--surface-100, var(--surface));
+  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+/* The tone is a hairline on the leading edge, not a tinted panel. */
+.jobs-app .resume-parse-strip::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--strip-tone);
+}
+
+.jobs-app .resume-parse-strip[data-tone='bad'] {
+  --strip-tone: var(--bad);
+}
+
+.jobs-app .resume-parse-strip[data-tone='info'] {
+  --strip-tone: var(--accent);
+}
+
+.jobs-app .resume-parse-strip__badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.jobs-app .resume-parse-strip__dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--strip-tone);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--strip-tone) 18%, transparent);
+}
+
+.jobs-app .resume-parse-strip__text {
+  min-width: 0;
+  flex: 1 1 14rem;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 12px);
+  line-height: 1.4;
+}
+
+.jobs-app .resume-parse-strip__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/* The engine choice joins the strip's row; its options wrap to a full line. */
+.jobs-app .resume-parse-strip__parsing {
+  display: contents;
+}
+
+.jobs-app .resume-parse-strip__dismiss {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: var(--text-3);
+}
+
+.jobs-app .resume-parse-strip__dismiss:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.jobs-app .resume-parse-strip__detail {
+  order: 11;
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 12px);
+}
+
+.jobs-app .resume-editor-alert,
+.jobs-app .resume-editor-success {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-editor-alert {
+  border-color: color-mix(in srgb, var(--bad) 30%, var(--border));
+  background: var(--bad-bg);
+  color: var(--bad-text);
+}
+
+.jobs-app .resume-editor-success {
+  border-color: color-mix(in srgb, var(--good) 30%, var(--border));
+  background: var(--good-bg);
+  color: var(--good-text);
+}
+
+.jobs-app .resume-editor-form [data-rail-section] {
+  scroll-margin-top: 0.5rem;
+}
+
+.jobs-app .resume-review {
+  border: 1px solid var(--border-default, var(--border));
+  border-radius: 8px;
+  background: var(--surface-100, var(--panel));
+  outline: none;
+}
+
+.jobs-app .resume-review[data-outstanding] {
+  border-color: color-mix(in srgb, var(--warn) 35%, var(--border));
+}
+
+.jobs-app .resume-review__toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.375rem 0.625rem;
+  font-size: var(--fs-xs, 12px);
+  text-align: left;
+}
+
+.jobs-app .resume-review__dot {
+  width: 0.375rem;
+  height: 0.375rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--good);
+}
+
+.jobs-app .resume-review[data-outstanding] .resume-review__dot {
+  background: var(--warn);
+}
+
+.jobs-app .resume-review__title {
+  flex-shrink: 0;
+  color: var(--text);
+  font-weight: 650;
+}
+
+.jobs-app .resume-review__meta {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: var(--text-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jobs-app .resume-review__list {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  border-top: 1px solid var(--border-muted, var(--border));
+  padding: 0.5rem 0.625rem 0.625rem;
+  list-style: none;
+}
+
+.jobs-app .resume-review__note {
+  color: var(--text-3);
+  font-size: var(--fs-xs, 12px);
+}
+
+.jobs-app .resume-review__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-review__fix {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--accent-text);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+}
+
+.jobs-app .resume-review__fix:hover {
+  text-decoration: underline;
+}
+
+/* Preview pane. */
+
+.jobs-app .resume-editor-live-template {
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  box-shadow: none;
+}
+
+/* Prepare with LinearBits. */
+.jobs-app .resume-prepare {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1.125rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+
+/*
+ * Below 1024px the editor shell is the one scroller and every side pane grows
+ * to its content. A pane that kept `overflow: auto` + `overscroll-behavior:
+ * contain` there was a scroll box with nothing to scroll that still swallowed
+ * the wheel — the page froze whenever the cursor was over the preview, Coach,
+ * History or Prepare. Let them be plain content so the wheel reaches the shell.
+ */
+
+/* Tailor's canvas stays a scroller below 1024px (it pans and zooms), but it is
+   nearly screen-tall there: at its top or bottom the wheel must carry on to the
+   page, or the panels above and below it can never be reached. */
+
+.jobs-app .resume-prepare__target {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.jobs-app .resume-prepare__label {
+  color: var(--text-2);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+}
+
+.jobs-app .resume-prepare__input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--panel2);
+  padding: 0.5rem 0.625rem;
+  color: var(--text);
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-prepare__input:focus-visible {
+  border-color: color-mix(in srgb, var(--text) 40%, var(--border));
+  outline: 2px solid var(--jh-glow);
+  outline-offset: 1px;
+}
+
+.jobs-app .resume-prepare__subtitle {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0 0 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 650;
+}
+
+.jobs-app .resume-prepare__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs-app .resume-prepare__chip {
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 999px;
+  background: var(--jobs-muted-fill);
+  padding: 0.125rem 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 600;
+}
+
+.jobs-app .resume-prepare__problems {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.jobs-app .resume-prepare__problem {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--panel);
+  padding: 0.5rem 0.625rem;
+  color: var(--text);
+  font-size: var(--fs-sm, 14px);
+  text-align: left;
+  transition: border-color 120ms ease;
+}
+
+.jobs-app .resume-prepare__problem:hover {
+  border-color: color-mix(in srgb, var(--text) 22%, var(--border));
+}
+
+.jobs-app .resume-prepare__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.jobs-app .resume-prepare__status {
+  min-height: 1.25rem;
+  color: var(--text-2);
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-prepare__status p,
+.jobs-app .resume-prepare__empty {
+  margin: 0;
+}
+
+.jobs-app .resume-prepare__empty {
+  color: var(--text-3);
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-prepare__loading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 1rem;
+  color: var(--text-3);
+  font-size: var(--fs-sm, 14px);
+}
+
+.jobs-app .resume-editor-bar__button:focus-visible,
+.jobs-app .resume-parse-strip__button:focus-visible,
+.jobs-app .resume-parse-strip__dismiss:focus-visible,
+.jobs-app .resume-editor-alert__button:focus-visible,
+.jobs-app .resume-review__toggle:focus-visible,
+.jobs-app .resume-review__fix:focus-visible,
+.jobs-app .resume-prepare__problem:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.jobs-app .resume-editor-section {
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  border-radius: 8px;
+  background: var(--panel);
+  box-shadow: none;
+}
+
+.jobs-app .resume-editor-section__title {
+  color: var(--text);
+  font-size: var(--fs-xs, 12px);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.jobs-app .resume-editor-section__head {
+  gap: var(--space-2);
+  margin-bottom: 0.375rem;
+}
+
+.jobs-app .resume-editor-input {
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.jobs-app .resume-editor-input:focus {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 14%, transparent);
+}
+
+.jobs-app .resume-editor-add,
+.jobs-app .resume-editor-remove {
+  border-color: color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+}
+
+.jobs-app .resume-editor-remove:hover {
+  border-color: color-mix(in srgb, var(--bad) 34%, var(--border));
+  background: color-mix(in srgb, var(--bad-bg) 48%, transparent);
+}
+
+.jobs-app .resume-editor-skill-row,
+.jobs-app .resume-editor-bullet-row {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.jobs-app .resume-editor-experience,
+.jobs-app .resume-editor-cert {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+}
+
+.jobs-app .resume-editor-experience + .resume-editor-experience,
+.jobs-app .resume-editor-cert + .resume-editor-cert {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+}

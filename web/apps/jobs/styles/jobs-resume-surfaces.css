@@ -1,0 +1,623 @@
+.jobs-app .resume-command-palette {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  display: grid;
+  place-items: start center;
+  padding: min(12vh, 92px) 1rem 1rem;
+  background: rgb(15 23 42 / 32%);
+  backdrop-filter: blur(3px);
+}
+
+.jobs-app .resume-command-palette > div {
+  width: min(480px, 100%);
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--border) 66%, var(--accent) 34%);
+  border-radius: 15px;
+  background: var(--panel);
+  box-shadow: 0 28px 80px rgb(15 23 42 / 28%);
+}
+
+.jobs-app .resume-command-palette label {
+  display: flex;
+  min-height: 50px;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.jobs-app .resume-command-palette label svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent-text);
+}
+
+.jobs-app .resume-command-palette input {
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.jobs-app .resume-command-palette kbd {
+  padding: 0.15rem 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--panel2);
+  color: var(--text-3);
+  font-family: inherit;
+  font-size: 0.56rem;
+}
+
+.jobs-app .resume-command-palette > div > div {
+  display: grid;
+  max-height: min(52vh, 420px);
+  gap: 0.2rem;
+  padding: 0.4rem;
+  overflow-y: auto;
+}
+
+.jobs-app .resume-command-palette > div > div button {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 0.72rem;
+  text-align: left;
+}
+
+.jobs-app .resume-command-palette > div > div button:hover:not(:disabled),
+.jobs-app .resume-command-palette > div > div button:focus-visible {
+  outline: 0;
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  color: var(--accent-text);
+}
+
+.jobs-app .resume-command-palette > div > div button:disabled {
+  opacity: 0.38;
+}
+
+.jobs-app .resume-command-palette > div > div > p {
+  padding: 1rem;
+  color: var(--text-3);
+  font-size: 0.7rem;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .jobs-app .resume-canvas-toolbar__context {
+    flex-basis: 9rem;
+  }
+
+  .jobs-app .resume-canvas-toolbar__context > div span {
+    display: none;
+  }
+
+  .jobs-app .resume-inspector {
+    inset: 6px;
+    width: auto;
+  }
+}
+
+.jobs-app .resume-template[data-resume-accent] .resume-template__header,
+.jobs-app .resume-template[data-resume-accent] .resume-template__section-title {
+  border-color: var(--resume-accent) !important;
+}
+
+.jobs-app .resume-template[data-resume-accent] .resume-template__name,
+.jobs-app .resume-template[data-resume-accent] .resume-template__links,
+.jobs-app .resume-template[data-resume-accent] .resume-template__section-title {
+  color: var(--resume-accent) !important;
+}
+
+.jobs-app .resume-template[data-resume-text-color],
+.jobs-app .resume-template[data-resume-text-color] .resume-template__headline,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__tagline,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__contact,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__summary,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__skills,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__role,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__company,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__dates,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__project-name,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__education-title,
+.jobs-app .resume-template[data-resume-text-color] .resume-template__bullets {
+  color: var(--resume-text-color) !important;
+}
+
+.jobs-app .resume-template[data-resume-section-spacing] .resume-template__section {
+  margin-bottom: var(--resume-section-gap) !important;
+}
+
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__headline,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__tagline,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__contact,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__summary,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__skills,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__role,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__company,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__project-name,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__education-title,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__bullets {
+  font-size: calc(0.875rem * var(--resume-font-scale)) !important;
+}
+
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__dates,
+.jobs-app .resume-template[data-resume-font-scale] .resume-template__links {
+  font-size: calc(0.75rem * var(--resume-font-scale)) !important;
+}
+
+.jobs-app .resume-template[data-resume-heading-style='plain'] .resume-template__section-title {
+  border: 0 !important;
+}
+
+.jobs-app .resume-template[data-resume-heading-style='accent'] .resume-template__section-title {
+  width: fit-content;
+  padding: 0.12rem 0.42rem;
+  border: 0 !important;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, var(--resume-accent, #4338ca) 11%, #fff);
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target {
+  border-radius: 3px;
+  transition:
+    outline-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target:hover {
+  background: color-mix(in srgb, var(--resume-accent, #4338ca) 6%, transparent);
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target--selected {
+  outline: 1px solid color-mix(in srgb, var(--resume-accent, #4338ca) 74%, transparent);
+  outline-offset: 3px;
+  background: color-mix(in srgb, var(--resume-accent, #4338ca) 8%, transparent);
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target[draggable='true'] {
+  cursor: grab;
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target[draggable='true']:active {
+  cursor: grabbing;
+}
+
+.jobs-app .resume-template--editable .resume-template__editable-target[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.jobs-app
+  .resume-template--editable
+  .resume-template__editable-target[aria-disabled='true']::after {
+  content: 'Locked';
+  float: right;
+  padding: 0.08rem 0.3rem;
+  border-radius: 999px;
+  background: var(--resume-paper-chip);
+  color: var(--resume-paper-muted);
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.jobs-app .resume-template__inline-field {
+  min-width: 0.55em;
+  border-radius: 2px;
+  cursor: text;
+  white-space: pre-wrap;
+}
+
+.jobs-app .resume-template__inline-field:empty::before {
+  content: attr(data-placeholder);
+  color: var(--resume-paper-faint);
+  font-style: italic;
+}
+
+.jobs-app .resume-template__inline-field:focus {
+  outline: 2px solid color-mix(in srgb, var(--resume-accent, #4338ca) 72%, transparent);
+  outline-offset: 2px;
+  background: color-mix(in srgb, var(--resume-accent, #4338ca) 10%, #fff);
+}
+
+.jobs-app .resume-template__section[style*='text-align: center'] .resume-template__entry-head {
+  justify-content: center;
+  gap: 1rem;
+}
+
+.jobs-app .resume-template__section[style*='text-align: right'] .resume-template__entry-head {
+  justify-content: flex-end;
+  gap: 1rem;
+}
+
+.jobs-app .resume-directory-shell {
+  position: relative;
+}
+
+.jobs-app .resume-directory-discover {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(16px);
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+@media (min-width: 640px) {
+  .jobs-app .resume-directory-discover {
+    padding-inline: 1rem;
+  }
+}
+
+.jobs-app .resume-directory-discover__copy {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.jobs-app .resume-directory-discover__title {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+
+.jobs-app .resume-directory-discover__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 11px);
+  font-weight: 500;
+}
+
+.jobs-app .resume-directory-discover__meta-sep {
+  opacity: 0.55;
+}
+
+.jobs-app .resume-directory-search__box {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+
+.jobs-app .resume-directory-search__box input {
+  min-height: 2rem;
+  border-color: color-mix(in srgb, var(--border) 76%, var(--accent) 24%);
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.jobs-app .resume-directory-search__box input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 18%, transparent);
+}
+
+.jobs-app .resume-directory-grid--enter {
+  animation: jobs-resume-directory-fade-in 220ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .resume-directory-grid--enter {
+    animation: none;
+  }
+
+  .jobs-app .resume-directory-card {
+    transition: none;
+  }
+}
+
+.jobs-app .resume-directory-card {
+  border-color: var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 3%, transparent);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.jobs-app .resume-directory-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--border));
+  box-shadow: 0 10px 24px -18px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.jobs-app .resume-directory-card--skeleton {
+  min-height: 7.5rem;
+  pointer-events: none;
+}
+
+.jobs-app .resume-directory-card__avatar {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: none;
+}
+
+.jobs-app .resume-directory-card__meta {
+  display: flex;
+  flex-direction: row;
+  gap: 0 0.375rem;
+  min-width: 0;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 11px);
+  line-height: 1.4;
+  flex-wrap: wrap;
+}
+
+.jobs-app .resume-directory-card__file {
+  color: var(--text-3);
+}
+
+.jobs-app .resume-directory-card__actions {
+  gap: var(--space-2);
+}
+
+.jobs-app .resume-directory-card__secondary {
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--border) 78%, var(--accent) 22%);
+  background: color-mix(in srgb, var(--panel2) 72%, transparent);
+}
+
+.jobs-app .resume-directory-card__primary {
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  box-shadow: none;
+}
+
+.jobs-app .resume-directory-skeleton {
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--panel2) 70%, var(--border)) 0%,
+    color-mix(in srgb, var(--panel) 55%, var(--border)) 50%,
+    color-mix(in srgb, var(--panel2) 70%, var(--border)) 100%
+  );
+  background-size: 200% 100%;
+  animation: jobs-resume-directory-shimmer 1.2s ease-in-out infinite;
+}
+
+.jobs-app .resume-directory-skeleton--avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.jobs-app .resume-directory-skeleton--title {
+  width: 68%;
+  height: 12px;
+}
+
+.jobs-app .resume-directory-skeleton--meta {
+  width: 42%;
+  height: 10px;
+}
+
+.jobs-app .resume-directory-skeleton--line {
+  width: 54%;
+  height: 10px;
+  margin-top: 0.25rem;
+}
+
+.jobs-app .resume-directory-skeleton--btn {
+  height: 26px;
+  border-radius: 999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .resume-directory-skeleton {
+    animation: none;
+  }
+}
+
+.jobs-app .resume-template {
+  /* The page is paper — white in every theme, like the printed résumé — so its
+     greys are a fixed palette rather than theme tokens. */
+  --resume-paper-chip: #f3f4f6;
+  --resume-paper-muted: #6b7280;
+  --resume-paper-faint: #9ca3af;
+  min-height: 11in;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.18),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+.jobs-app .resume-template:not([data-resume-line-height]) .resume-template__summary,
+.jobs-app .resume-template:not([data-resume-line-height]) .resume-template__bullets,
+.jobs-app .resume-template:not([data-resume-line-height]) .resume-template__skills {
+  line-height: 1.45;
+}
+
+.jobs-app .resume-template[data-resume-line-height='compact'] .resume-template__summary,
+.jobs-app .resume-template[data-resume-line-height='compact'] .resume-template__bullets,
+.jobs-app .resume-template[data-resume-line-height='compact'] .resume-template__skills {
+  line-height: 1.24;
+}
+
+.jobs-app .resume-template[data-resume-line-height='comfortable'] .resume-template__summary,
+.jobs-app .resume-template[data-resume-line-height='comfortable'] .resume-template__bullets,
+.jobs-app .resume-template[data-resume-line-height='comfortable'] .resume-template__skills {
+  line-height: 1.42;
+}
+
+.jobs-app .resume-template[data-resume-line-height='relaxed'] .resume-template__summary,
+.jobs-app .resume-template[data-resume-line-height='relaxed'] .resume-template__bullets,
+.jobs-app .resume-template[data-resume-line-height='relaxed'] .resume-template__skills {
+  line-height: 1.62;
+}
+
+.jobs-app .resume-template__entry {
+  page-break-inside: avoid;
+}
+
+.jobs-app .resume-template__highlight {
+  border-radius: 4px;
+  background: #fff3b0;
+  box-shadow: 0 0 0 2px #fff3b0;
+}
+.jobs-app .resume-template--interactive .resume-entity {
+  border-bottom: 1px dashed rgb(15 125 114 / 0.45);
+  border-radius: 2px;
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
+}
+
+.jobs-app .resume-template--interactive .resume-entity:hover,
+.jobs-app .resume-template--interactive .resume-entity[aria-expanded='true'] {
+  background: rgb(79 211 196 / 0.16);
+  border-bottom-color: rgb(15 125 114 / 0.9);
+}
+
+.jobs-app .resume-template--interactive .resume-entity:focus-visible {
+  background: rgb(79 211 196 / 0.16);
+  border-bottom-color: rgb(15 125 114 / 0.9);
+  outline: 2px solid rgb(15 125 114 / 0.9);
+  outline-offset: 1px;
+}
+.jobs-app .resume-template--interactive .resume-entity-group {
+  border-radius: 4px;
+  background: rgb(79 211 196 / 0.09);
+  box-shadow: 0 0 0 2px rgb(79 211 196 / 0.09);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+@media print {
+  .jobs-app .resume-template {
+    min-height: auto;
+    box-shadow: none;
+  }
+}
+
+@keyframes jobs-hub-hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes jobs-resume-inspector-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px) scale(0.985);
+  }
+}
+
+@keyframes jobs-resume-directory-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes jobs-resume-directory-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+/*
+ * Résumé editor chrome in the studio hue: the form cards and the preview's
+ * desk. Later in the file than the base rules, so these win at equal
+ * specificity.
+ */
+.jobs-app .resume-editor-bar__button svg {
+  color: var(--jh-ink);
+}
+
+.jobs-app .resume-editor-bar__button:hover,
+.jobs-app .resume-parse-strip__button:hover,
+.jobs-app .resume-editor-alert__button:hover {
+  border-color: var(--jh-line);
+}
+
+.jobs-app .resume-editor-section,
+.jobs-app .resume-review {
+  border-radius: 0.875rem;
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--text) 4%, transparent),
+    0 10px 24px -20px color-mix(in srgb, var(--text) 26%, transparent);
+}
+
+.jobs-app .resume-editor-section__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+.jobs-app .resume-editor-section__title::before {
+  content: '';
+  width: 0.25rem;
+  height: 0.875rem;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.jobs-app .resume-editor-input:focus {
+  border-color: color-mix(in srgb, var(--text) 40%, var(--border));
+  box-shadow: 0 0 0 3px var(--jh-glow);
+}
+
+.jobs-app .resume-editor-add:hover {
+  border-color: var(--jh-line);
+  color: var(--jh-ink);
+}
+
+.jobs-app .resume-editor-live-template {
+  border-color: transparent;
+  border-radius: 4px;
+  box-shadow:
+    0 1px 3px rgb(15 23 42 / 0.08),
+    0 30px 60px -28px rgb(15 23 42 / 0.4);
+}
+
+.jobs-app .resume-editor-experience,
+.jobs-app .resume-editor-cert {
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, var(--panel2) 35%, var(--surface));
+  padding: 0.625rem;
+}
+
+.jobs-app .resume-editor-experience + .resume-editor-experience,
+.jobs-app .resume-editor-cert + .resume-editor-cert {
+  margin-top: 0.625rem;
+  padding-top: 0.625rem;
+  border-top-color: color-mix(in srgb, var(--border) 80%, transparent);
+}

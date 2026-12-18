@@ -1,0 +1,226 @@
+import { Link } from 'react-router-dom';
+import { Link2, Search } from 'lucide-react';
+import { Button } from '@linearbits/shared/ui/formControls';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
+import type {
+  Application,
+  ApplicationCounts,
+  ApplicationStatus,
+} from '@jobs/shell/jobs/data/jobsApi';
+import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { PipelineStage, PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta';
+import { PipelinePagination } from './PipelineViewControls';
+import { FirstRunPanel } from './FirstRunPanel';
+import { PipelineBoard } from './PipelineBoard';
+import { PipelineTable, type TableSort } from './PipelineTable';
+import { formatWake } from './trackerSnooze';
+import type { SnoozedEntry, TrackerSignal } from './TrackerSignalsMenu';
+import type { ApplicationMailIndex } from './useApplicationMail';
+
+export function ApplicationsContentView({
+  empty,
+  pipelineError,
+  filtering,
+  canWrite,
+  signedIn,
+  canAutoApply,
+  pipelineView,
+  query,
+  signal,
+  activeStage,
+  expandedBoard,
+  awakeCount,
+  visible,
+  pageRows,
+  awakeCounts,
+  snoozedEntries,
+  nextInterviews,
+  applicationMail,
+  tableSort,
+  selectedId,
+  selectedIds,
+  aiQueuedAppIds,
+  aiApplyingAppId,
+  listRef,
+  currentPage,
+  pageSize,
+  pageTotal,
+  loadingMore,
+  onOpenAdd,
+  onWakeAll,
+  onClearFilters,
+  onSortChange,
+  onToggleSelect,
+  onToggleAll,
+  onOpenApplication,
+  onMoveToStage,
+  onMoveStatus,
+  onAIApply,
+  onSnooze,
+  onTogglePeripheral,
+  onPage,
+  onPageSize,
+}: {
+  empty: boolean;
+  pipelineError: string | null;
+  filtering: boolean;
+  canWrite: boolean;
+  signedIn: boolean;
+  canAutoApply: boolean;
+  pipelineView: 'table' | 'board';
+  query: string;
+  signal: TrackerSignal | null;
+  activeStage: PipelineStageId | 'all';
+  expandedBoard: boolean;
+  awakeCount: number;
+  visible: Application[];
+  pageRows: Application[];
+  awakeCounts: ApplicationCounts | undefined;
+  snoozedEntries: readonly SnoozedEntry[];
+  nextInterviews: ReadonlyMap<string, InterviewEvent>;
+  applicationMail: ApplicationMailIndex;
+  tableSort: TableSort;
+  selectedId: string | null;
+  selectedIds: ReadonlySet<string>;
+  aiQueuedAppIds: ReadonlySet<string>;
+  aiApplyingAppId: string | null;
+  listRef: React.RefObject<HTMLDivElement | null>;
+  currentPage: number;
+  pageSize: number;
+  pageTotal: number;
+  loadingMore: boolean;
+  onOpenAdd: () => void;
+  onWakeAll: () => void;
+  onClearFilters: () => void;
+  onSortChange: (sort: TableSort) => void;
+  onToggleSelect: (id: string) => void;
+  onToggleAll: (checked: boolean) => void;
+  onOpenApplication: (id: string) => void;
+  onMoveToStage: (app: Application, stage: PipelineStage) => void;
+  onMoveStatus: (app: Application, status: ApplicationStatus) => void;
+  onAIApply: (app: Application) => void;
+  onSnooze: (app: Application, days: number) => void;
+  onTogglePeripheral: () => void;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+}) {
+  return (
+    <>
+      {empty && !pipelineError ? (
+        <FirstRunPanel
+          actions={
+            <>
+              <Button asChild size="sm" variant={canWrite ? 'ghost' : 'primary'}>
+                <Link to={JOBS_PATHS.search}>
+                  <Search className="h-3.5 w-3.5" aria-hidden />
+                  Find jobs
+                </Link>
+              </Button>
+              {canWrite ? (
+                <Button size="sm" variant="primary" onClick={onOpenAdd} aria-haspopup="dialog">
+                  <Link2 className="h-3.5 w-3.5" aria-hidden />
+                  Paste a job link
+                </Button>
+              ) : null}
+            </>
+          }
+        />
+      ) : null}
+
+      {!empty && visible.length === 0 && awakeCount === 0 && !filtering ? (
+        <JobsEmptyState
+          art="board"
+          title="Every application is snoozed"
+          hint={`The next one comes back ${formatWake(snoozedEntries[0]?.until ?? '')}.`}
+          actions={
+            <Button size="sm" onClick={onWakeAll}>
+              Wake all now
+            </Button>
+          }
+          className="jobs-card py-6"
+        />
+      ) : !empty && visible.length === 0 ? (
+        <JobsEmptyState
+          art="board"
+          title={
+            query
+              ? `No applications match “${query}”`
+              : signal === 'follow-up'
+                ? 'No applications need a follow-up'
+                : signal === 'stale'
+                  ? 'No stale applications'
+                  : 'No applications in this stage'
+          }
+          hint={
+            query
+              ? 'Try a different role, company, or location.'
+              : 'Try another filter or view all applications.'
+          }
+          actions={
+            <Button size="sm" onClick={onClearFilters}>
+              Clear filter
+            </Button>
+          }
+          className="jobs-card py-6"
+        />
+      ) : !empty ? (
+        <div ref={listRef} className="min-w-0 scroll-mt-20">
+          {pipelineView === 'table' ? (
+            <PipelineTable
+              applications={pageRows}
+              interviews={nextInterviews}
+              mail={applicationMail}
+              sort={tableSort}
+              onSortChange={onSortChange}
+              selectedId={selectedId}
+              selectedIds={selectedIds}
+              canMove={canWrite}
+              onToggleSelect={onToggleSelect}
+              onToggleAll={onToggleAll}
+              onOpen={onOpenApplication}
+              onMoveToStage={onMoveToStage}
+              onMoveStatus={onMoveStatus}
+              onAIApply={signedIn && canWrite ? onAIApply : undefined}
+              aiApplyProLocked={!canAutoApply}
+              onSnooze={canWrite ? onSnooze : undefined}
+              aiQueuedAppIds={aiQueuedAppIds}
+              aiApplyingAppId={aiApplyingAppId}
+            />
+          ) : (
+            <PipelineBoard
+              preferredStage={activeStage === 'all' ? undefined : activeStage}
+              showPeripheral={expandedBoard}
+              onTogglePeripheral={onTogglePeripheral}
+              applications={visible}
+              interviews={nextInterviews}
+              mail={applicationMail}
+              counts={filtering ? undefined : awakeCounts}
+              selectedId={selectedId}
+              canMove={canWrite}
+              onOpen={onOpenApplication}
+              onMoveToStage={onMoveToStage}
+              onAIApply={signedIn && canWrite ? onAIApply : undefined}
+              aiApplyProLocked={!canAutoApply}
+              onSnooze={canWrite ? onSnooze : undefined}
+              aiQueuedAppIds={aiQueuedAppIds}
+              aiApplyingAppId={aiApplyingAppId}
+            />
+          )}
+        </div>
+      ) : null}
+
+      {!empty && pipelineView === 'table' ? (
+        <PipelinePagination
+          page={currentPage}
+          pageSize={pageSize}
+          total={pageTotal}
+          shown={pageRows.length}
+          loading={loadingMore}
+          onPage={onPage}
+          onPageSize={onPageSize}
+        />
+      ) : null}
+    </>
+  );
+}

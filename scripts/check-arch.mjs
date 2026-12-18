@@ -26,11 +26,7 @@ const WEB_DIR = path.join(ROOT_DIR, 'web');
 const JOBS_APP_DIR = path.join(WEB_DIR, 'apps', 'jobs');
 const JOBS_PLATFORM_DIR = path.join(WEB_DIR, 'jobsPlatform');
 const MODULES_DIR = path.join(WEB_DIR, 'modules');
-const ARCH_TOOLS_DIR = fs.existsSync(
-  path.join(WORKSPACE_DIR, 'linear-bits', 'packages', 'arch-tools', 'package.json'),
-)
-  ? path.join(WORKSPACE_DIR, 'linear-bits', 'packages', 'arch-tools')
-  : path.join(WORKSPACE_DIR, 'linear-bits', 'packages', 'arch-tools');
+const ARCH_TOOLS_DIR = path.join(WORKSPACE_DIR, 'linear-bits', 'packages', 'arch-tools');
 
 async function importArchTools(subpath) {
   const manifest = path.join(ARCH_TOOLS_DIR, 'package.json');

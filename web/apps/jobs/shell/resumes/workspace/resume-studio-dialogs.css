@@ -1,0 +1,570 @@
+/* ── Landing ───────────────────────────────────────────────────────────── */
+
+.jobs-app .resume-landing__loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 3rem 0;
+  color: var(--text-3);
+  font-size: var(--fs-sm, 0.875rem);
+}
+
+/* ── Banners, page notices, loader ─────────────────────────────────────── */
+
+/* Notices: a neutral hairline row; only the icon carries the tone. */
+.jobs-app .resume-banner {
+  --banner-tone: var(--text-3);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.25rem);
+  background: var(--surface);
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .resume-banner > svg {
+  flex-shrink: 0;
+  color: var(--banner-tone);
+}
+.jobs-app .resume-banner[data-tone='good'] {
+  --banner-tone: var(--good);
+}
+.jobs-app .resume-banner[data-tone='bad'] {
+  --banner-tone: var(--bad);
+}
+.jobs-app .resume-banner__dismiss {
+  flex-shrink: 0;
+  border-radius: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .resume-banner__dismiss:hover {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+
+.jobs-app .resume-page-notices {
+  position: absolute;
+  bottom: 1rem;
+  left: 50%;
+  z-index: 30;
+  display: grid;
+  width: min(32rem, calc(100% - 2rem));
+  gap: 0.375rem;
+  transform: translateX(-50%);
+}
+/* Floating over the page, so they keep one soft shadow. */
+.jobs-app .resume-page-notices .resume-banner {
+  box-shadow: 0 12px 32px -16px color-mix(in oklab, var(--text) 35%, transparent);
+}
+
+.jobs-app .resume-loader {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  place-items: center;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text-3);
+}
+
+/* ── Add-a-résumé dialog ───────────────────────────────────────────────── */
+
+.jobs-app .resume-add-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+  padding: 0.75rem 0.75rem 0.75rem 1rem;
+}
+.jobs-app .resume-add-dialog__body {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+}
+
+/* ── Matches panel ─────────────────────────────────────────────────────── */
+
+.jobs-app .resume-matches-panel {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.875rem;
+}
+.jobs-app .resume-matches-summary {
+  display: grid;
+  gap: 0.75rem;
+}
+.jobs-app .resume-matches-summary__hero {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jobs-app .resume-matches-summary__label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.jobs-app .resume-matches-summary__hint {
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+/* Strong / best as one meta line, not tiles. */
+.jobs-app .resume-matches-summary__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .resume-matches-summary__stats > div {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+}
+.jobs-app .resume-matches-summary__stats dd {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .resume-matches-summary__gaps {
+  display: grid;
+  gap: 0.375rem;
+  border-top: 1px solid var(--jobs-hairline);
+  padding-top: 0.75rem;
+}
+.jobs-app .resume-matches-summary__eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-bottom: 0.375rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .resume-match-list {
+  display: grid;
+  gap: 0.5rem;
+}
+/* One role per row, split by hairlines (no stacked cards). */
+.jobs-app .resume-match-card {
+  border-bottom: 1px solid var(--jobs-hairline);
+  padding: 0.625rem 0;
+}
+.jobs-app .resume-match-card:last-child {
+  border-bottom: 0;
+}
+.jobs-app .resume-match-card__hero {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
+.jobs-app .resume-match-card__title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-sm, 0.875rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .resume-match-card__title:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.jobs-app .resume-match-card__title:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-match-card__body {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.375rem 0 0 2.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .resume-status-pill,
+  .jobs-app .rstudio-version,
+  .jobs-app .resume-add-tile,
+  .jobs-app .resume-template-tile,
+  .jobs-app .resume-swatch,
+  .jobs-app .resume-focus-chip,
+  .jobs-app .resume-outline__link,
+  .jobs-app .resume-card,
+  .jobs-app .resume-match-card {
+    transition: none;
+  }
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+
+@media (max-width: 639px) {
+  /* One row on a phone too: name, view, status, ⋯ and an icon Save. */
+  .jobs-app .resume-cmd {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+  .jobs-app .resume-cmd__lead {
+    flex: 1 1 auto;
+  }
+  .jobs-app .resume-cmd__title {
+    min-width: 3.5rem;
+    width: 0;
+    max-width: none;
+    flex: 1 1 0;
+  }
+  .jobs-app .resume-cmd__sub,
+  .jobs-app .resume-cmd__export > svg:last-child,
+  .jobs-app .resume-cmd .resume-status-pill__label,
+  .jobs-app .resume-cmd .rstudio-version__label,
+  .jobs-app .resume-cmd .resume-matches-pill .jobs-stat__label {
+    display: none;
+  }
+  .jobs-app .resume-cmd .resume-matches-pill,
+  .jobs-app .resume-cmd .resume-cmd__export {
+    width: 2rem;
+    height: 2rem;
+    justify-content: center;
+    padding: 0;
+  }
+  .jobs-app .resume-cmd__save-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .jobs-app .resume-cmd .resume-cmd__save {
+    padding-inline: 0.5rem;
+  }
+  .jobs-app .resume-cmd .jobs-cmd__actions {
+    gap: 0.25rem;
+    margin-left: 0;
+  }
+  .jobs-app .resume-cmd .rstudio-viewswitch__btn {
+    padding: 0 0.375rem;
+  }
+  .jobs-app .resume-cmd__signals {
+    flex: 0 1 auto;
+    flex-wrap: nowrap;
+    min-width: 0;
+    margin: -0.1875rem 0;
+    overflow-x: auto;
+    padding: 0.1875rem 0.125rem;
+    scrollbar-width: none;
+  }
+  .jobs-app .resume-cmd__signals::-webkit-scrollbar {
+    display: none;
+  }
+  .jobs-app .resume-cmd__signals > * {
+    flex-shrink: 0;
+  }
+  .jobs-app .resume-ai-trigger {
+    padding: 0 0.5rem;
+  }
+  .jobs-app .resume-ai-trigger > svg:last-child {
+    display: none;
+  }
+}
+
+/* ── Connect your AI (the in-studio provider setup) ────────────────────── */
+
+.jobs-app .rconnect {
+  position: relative;
+  display: flex;
+  width: 100%;
+  max-width: 36rem;
+  max-height: calc(100dvh - 1.5rem);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.125rem;
+  background: var(--surface);
+  box-shadow: 0 30px 80px -24px rgb(15 23 42 / 0.45);
+  outline: none;
+}
+.jobs-app .rconnect__body {
+  display: grid;
+  min-height: 0;
+  gap: 0.75rem;
+  overflow-y: auto;
+  padding: 1rem;
+}
+.jobs-app .rconnect__field {
+  display: grid;
+  min-width: 0;
+  gap: 0.375rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.jobs-app .rconnect__label {
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rconnect__providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+/* Seven providers fit one row at the dialog's width. */
+.jobs-app .rconnect__provider {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+  min-height: 1.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 0 0.5rem;
+  text-align: left;
+  transition:
+    border-color 0.12s ease,
+    background-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.jobs-app .rconnect__provider:hover:not(:disabled) {
+  border-color: color-mix(in oklab, var(--text) 22%, var(--border));
+}
+.jobs-app .rconnect__provider:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rconnect__provider[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, var(--surface));
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.jobs-app .rconnect__provider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.jobs-app .rconnect__provider-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rconnect__provider-meta {
+  overflow: hidden;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rconnect__provider-check {
+  width: 0.75rem;
+  height: 0.75rem;
+  color: var(--accent-text);
+}
+.jobs-app .rconnect__saved {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  border-radius: 0.625rem;
+  background: var(--jobs-muted-fill);
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rconnect__saved > span {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.jobs-app .rconnect__key {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease;
+}
+.jobs-app .rconnect__key:focus-within {
+  border-color: color-mix(in oklab, var(--ring) 60%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 18%, transparent);
+}
+.jobs-app .rconnect__key input,
+.jobs-app .rconnect__model input {
+  min-width: 0;
+  flex: 1 1 auto;
+  height: 2.375rem;
+  border: 0;
+  background: transparent;
+  padding: 0 0.75rem;
+  color: var(--text);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--fs-xs, 0.8125rem);
+  outline: none;
+}
+.jobs-app .rconnect__key input[aria-invalid='true'] {
+  color: var(--bad-text);
+}
+.jobs-app .rconnect__reveal {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.5rem;
+  color: var(--text-3);
+}
+.jobs-app .rconnect__reveal:hover:not(:disabled) {
+  color: var(--text);
+}
+.jobs-app .rconnect__model {
+  display: grid;
+  gap: 0.375rem;
+  color: var(--text-3);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rconnect__model p {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jobs-app .rconnect__model input {
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+}
+.jobs-app .rconnect code {
+  border-radius: 0.3125rem;
+  background: var(--jobs-muted-fill);
+  padding: 0.0625rem 0.3125rem;
+  color: var(--text-2);
+  font-size: 0.92em;
+}
+.jobs-app .rconnect__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1875rem;
+  color: var(--accent-text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+}
+.jobs-app .rconnect__link:hover {
+  text-decoration: underline;
+}
+.jobs-app .rconnect__note {
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rconnect__error {
+  border-radius: 0.625rem;
+  background: color-mix(in oklab, var(--bad) 9%, var(--surface));
+  padding: 0.5rem 0.75rem;
+  color: var(--bad-text);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rconnect__privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  line-height: 1.45;
+}
+.jobs-app .rconnect__privacy svg {
+  margin-top: 0.0625rem;
+  flex-shrink: 0;
+  color: var(--good-text);
+}
+.jobs-app .rconnect__done,
+.jobs-app .rconnect__gate {
+  display: grid;
+  justify-items: center;
+  gap: 0.625rem;
+  padding: 1rem 1.5rem 1.375rem;
+  color: var(--text-2);
+  font-size: var(--fs-sm, 0.875rem);
+  text-align: center;
+}
+.jobs-app .rconnect__done svg {
+  color: var(--good-text);
+}
+.jobs-app .rconnect__gate svg {
+  color: var(--text-3);
+}
+/* Layout comes from .jobs-dialog__foot; the "All AI settings" link sits left. */
+.jobs-app .rconnect__primary,
+.jobs-app .rconnect__secondary,
+.jobs-app .rconnect__ghost {
+  display: inline-flex;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.625rem;
+  padding: 0 0.875rem;
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    filter 0.12s ease;
+}
+.jobs-app .rconnect__primary {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+}
+.jobs-app .rconnect__primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+.jobs-app .rconnect__secondary {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.jobs-app .rconnect__secondary:hover:not(:disabled),
+.jobs-app .rconnect__ghost:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .rconnect__ghost {
+  padding-inline: 0.5rem;
+  color: var(--text-3);
+}
+.jobs-app .rconnect :is(button, a):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rconnect button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+@media (max-width: 479px) {
+  .jobs-app .rconnect__foot {
+    flex-wrap: wrap;
+  }
+  .jobs-app .rconnect__ghost {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+}

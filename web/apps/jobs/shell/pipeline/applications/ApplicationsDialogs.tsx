@@ -1,0 +1,179 @@
+import { lazy, Suspense, type ReactNode } from 'react';
+import { useToast } from '@linearbits/shared/ui/toast';
+import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
+import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { NewKitDialog } from '@jobs/shell/apply/kits/NewKitDialog';
+import { ApplicationDetail, type ApplicationDetailNav } from './ApplicationDetail';
+import { CsvImportDialog } from './CsvImportDialog';
+import { QuickAddDialog } from './QuickAddForm';
+import type { PipelineApplications } from './pipelineTypes';
+
+const WorkSearchExportDialog = lazy(() =>
+  import('@jobs/shell/hub/workSearch/WorkSearchExportDialog').then((m) => ({
+    default: m.WorkSearchExportDialog,
+  })),
+);
+const PipelineVelocityDialog = lazy(() =>
+  import('./PipelineVelocityDialog').then((m) => ({ default: m.PipelineVelocityDialog })),
+);
+const FollowUpQueueDialog = lazy(() =>
+  import('./FollowUpQueueDialog').then((m) => ({ default: m.FollowUpQueueDialog })),
+);
+const WeeklyCareerReportDialog = lazy(() =>
+  import('@jobs/shell/dashboard/WeeklyCareerReportDialog').then((m) => ({
+    default: m.WeeklyCareerReportDialog,
+  })),
+);
+
+export function ApplicationsDialogs({
+  signedIn,
+  canWrite,
+  canAutoApply,
+  privateHidden,
+  pipeline,
+  adding,
+  buildingKit,
+  importing,
+  exporting,
+  velocityOpen,
+  followUpsOpen,
+  weeklyReportOpen,
+  tabImportDialog,
+  conflictsDialog,
+  selected,
+  dockInStudio,
+  selectedInterview,
+  detailNav,
+  otherOpenCount,
+  onCloseAdding,
+  onCloseBuildingKit,
+  onCloseImporting,
+  onCloseExporting,
+  onCloseVelocity,
+  onCloseFollowUps,
+  onCloseWeeklyReport,
+  onOpenApplication,
+  onCloseDetail,
+  onMoveSelected,
+}: {
+  signedIn: boolean;
+  canWrite: boolean;
+  canAutoApply: boolean;
+  privateHidden: boolean;
+  pipeline: PipelineApplications;
+  adding: boolean;
+  buildingKit: boolean;
+  importing: boolean;
+  exporting: boolean;
+  velocityOpen: boolean;
+  followUpsOpen: boolean;
+  weeklyReportOpen: boolean;
+  tabImportDialog: ReactNode;
+  conflictsDialog: ReactNode;
+  selected: Application | null;
+  dockInStudio: boolean;
+  selectedInterview?: InterviewEvent | undefined;
+  detailNav?: ApplicationDetailNav | undefined;
+  otherOpenCount: number;
+  onCloseAdding: () => void;
+  onCloseBuildingKit: () => void;
+  onCloseImporting: () => void;
+  onCloseExporting: () => void;
+  onCloseVelocity: () => void;
+  onCloseFollowUps: () => void;
+  onCloseWeeklyReport: () => void;
+  onOpenApplication: (id: string) => void;
+  onCloseDetail: () => void;
+  onMoveSelected: (app: Application, status: ApplicationStatus) => void;
+}) {
+  const { push } = useToast();
+
+  return (
+    <>
+      {adding ? (
+        <QuickAddDialog
+          signedIn={signedIn}
+          canAIApply={signedIn && canWrite && canAutoApply}
+          onAddJob={pipeline.addJob}
+          onAddUrl={pipeline.addUrl}
+          onClose={onCloseAdding}
+          onDone={(message, tone = 'good') => {
+            onCloseAdding();
+            push(message, tone);
+            void pipeline.reload();
+          }}
+        />
+      ) : null}
+
+      {buildingKit ? (
+        <NewKitDialog onClose={onCloseBuildingKit} onCreated={() => pipeline.reload()} />
+      ) : null}
+
+      {tabImportDialog}
+
+      {importing ? (
+        <CsvImportDialog
+          onAddJob={pipeline.addJob}
+          onAddUrl={pipeline.addUrl}
+          onLookupTracked={pipeline.trackedStatuses}
+          onClose={onCloseImporting}
+          onDone={({ imported, skipped, failed }) => {
+            onCloseImporting();
+            const parts = [`Imported ${imported} ${imported === 1 ? 'role' : 'roles'}`];
+            if (skipped) parts.push(`skipped ${skipped}`);
+            if (failed) parts.push(`${failed} not added`);
+            push(`${parts.join(', ')}.`, imported > 0 ? 'good' : 'info');
+          }}
+        />
+      ) : null}
+
+      {selected && !dockInStudio ? (
+        <ApplicationDetail
+          app={selected}
+          interview={selectedInterview}
+          nav={detailNav}
+          signedIn={signedIn}
+          canWrite={canWrite}
+          otherOpenCount={otherOpenCount}
+          onClose={onCloseDetail}
+          onMove={(status) => onMoveSelected(selected, status)}
+          onReviewed={pipeline.reload}
+          onOfferAccepted={pipeline.reload}
+          onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
+          onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
+          onRemove={() => pipeline.remove(selected.id)}
+        />
+      ) : null}
+
+      {conflictsDialog}
+
+      {exporting ? (
+        <Suspense fallback={null}>
+          <WorkSearchExportDialog signedIn={signedIn} onClose={onCloseExporting} />
+        </Suspense>
+      ) : null}
+
+      {velocityOpen ? (
+        <Suspense fallback={null}>
+          <PipelineVelocityDialog open={velocityOpen} onClose={onCloseVelocity} />
+        </Suspense>
+      ) : null}
+
+      {followUpsOpen && signedIn && !privateHidden ? (
+        <Suspense fallback={null}>
+          <FollowUpQueueDialog
+            open={followUpsOpen}
+            onClose={onCloseFollowUps}
+            onOpenApplication={onOpenApplication}
+          />
+        </Suspense>
+      ) : null}
+
+      {weeklyReportOpen ? (
+        <Suspense fallback={null}>
+          <WeeklyCareerReportDialog open={weeklyReportOpen} onClose={onCloseWeeklyReport} />
+        </Suspense>
+      ) : null}
+    </>
+  );
+}

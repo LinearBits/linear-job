@@ -1,0 +1,470 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
+import { track } from '@/lib/analytics/track';
+import {
+  APPLICANT_STAGES,
+  assignEmployerApplicant,
+  listEmployerApplicants,
+  listEmployerJobs,
+  listEmployerMembers,
+  updateEmployerApplicantStage,
+  type ApplicantStage,
+  type ApplicantSummary,
+  type EmployerJob,
+  type EmployerMembership,
+  type EmployerOrganization,
+} from '@jobs/platform/api/employerApi';
+import { compactError } from './employerUi';
+import { buildCandidatesCsv } from './employerIntelligence';
+import {
+  applicantId,
+  applyTriageFilter,
+  CANDIDATE_BOARD_LIMIT,
+  CANDIDATE_PAGE_SIZE,
+  confirmFinalStage,
+  isTerminalStage,
+  STAGE_LABELS,
+  type TriageFilter,
+} from './employerCandidatesHelpers';
+
+const FORWARD_STAGES: readonly ApplicantStage[] = [
+  'new',
+  'screening',
+  'interview',
+  'offer',
+  'hired',
+];
+
+/** One product event per decision: rejections, and moves further down the pipeline. */
+function trackStageChange(from: ApplicantStage, to: ApplicantStage) {
+  if (to === 'rejected') track('jobs_candidate_reject');
+  else if (FORWARD_STAGES.indexOf(to) > FORWARD_STAGES.indexOf(from)) {
+    track('jobs_candidate_advance');
+  }
+}
+
+export function useEmployerCandidatesData({
+  organization,
+  verified,
+  refreshVersion,
+  layout,
+  page,
+  jobId,
+  stageFilter,
+  assigneeId,
+  search,
+  triageFilter,
+}: {
+  organization: EmployerOrganization;
+  verified: boolean;
+  refreshVersion: number;
+  layout: 'board' | 'list';
+  page: number;
+  jobId: string;
+  stageFilter: ApplicantStage | '';
+  assigneeId: string;
+  search: string;
+  triageFilter: TriageFilter;
+}) {
+  const [applicants, setApplicants] = useState<ApplicantSummary[]>([]);
+  const [totalApplicants, setTotalApplicants] = useState(0);
+  const [jobs, setJobs] = useState<EmployerJob[]>([]);
+  const [members, setMembers] = useState<EmployerMembership[]>([]);
+  const [jobsLoadError, setJobsLoadError] = useState('');
+  const [membersLoadError, setMembersLoadError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  // Selection survives paging, so it keeps each picked row, not just its id:
+  // Export and Compare need rows that are no longer on screen.
+  const [selected, setSelected] = useState<ReadonlyMap<string, ApplicantSummary>>(() => new Map());
+  const [moveAnnouncement, setMoveAnnouncement] = useState('');
+  const [mutating, setMutating] = useState('');
+  const [actionError, setActionError] = useState('');
+
+  const applicantAbortRef = useRef<AbortController | null>(null);
+  const applicantRequestRef = useRef(0);
+  const hasLoadedRef = useRef(false);
+  // Ids already subtracted from totalApplicants (filtered out of view) so a
+  // repeat replaceApplicant for the same id (optimistic move + server echo, and
+  // StrictMode's double-invoked updaters) can't double-decrement the total.
+  const countedOutRef = useRef(new Set<string>());
+  const referenceRequestRef = useRef(0);
+  const movingIdsRef = useRef(new Set<string>());
+
+  const assignable = useMemo(() => members.filter((member) => member.profileId), [members]);
+
+  const loadReferenceData = useCallback(async () => {
+    const requestId = ++referenceRequestRef.current;
+    if (!verified) {
+      setJobs([]);
+      setMembers([]);
+      setJobsLoadError('');
+      setMembersLoadError('');
+      return;
+    }
+    const [jobsResult, membersResult] = await Promise.allSettled([
+      listEmployerJobs(organization.id),
+      listEmployerMembers(organization.id),
+    ]);
+    if (requestId !== referenceRequestRef.current) return;
+    if (jobsResult.status === 'fulfilled') {
+      setJobs(jobsResult.value);
+      setJobsLoadError('');
+    } else {
+      setJobsLoadError(compactError(jobsResult.reason));
+    }
+    if (membersResult.status === 'fulfilled') {
+      setMembers(membersResult.value);
+      setMembersLoadError('');
+    } else {
+      setMembersLoadError(compactError(membersResult.reason));
+    }
+  }, [organization.id, verified]);
+
+  const filters = useMemo(
+    () => ({
+      ...(jobId ? { jobId } : {}),
+      ...(stageFilter ? { stage: stageFilter } : {}),
+      ...(assigneeId ? { assigneeId } : {}),
+      ...(search ? { q: search } : {}),
+    }),
+    [assigneeId, jobId, search, stageFilter],
+  );
+
+  const loadApplicants = useCallback(
+    async (externalSignal?: AbortSignal) => {
+      applicantAbortRef.current?.abort();
+      const ctrl = new AbortController();
+      applicantAbortRef.current = ctrl;
+      if (externalSignal) {
+        if (externalSignal.aborted) ctrl.abort();
+        else externalSignal.addEventListener('abort', () => ctrl.abort(), { once: true });
+      }
+      const requestId = ++applicantRequestRef.current;
+      countedOutRef.current = new Set();
+      if (hasLoadedRef.current) setRefreshing(true);
+      else setLoading(true);
+      setError('');
+      if (!verified) {
+        setApplicants([]);
+        setTotalApplicants(0);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+      try {
+        const result = await listEmployerApplicants(
+          organization.id,
+          layout === 'board'
+            ? { ...filters, limit: CANDIDATE_BOARD_LIMIT, offset: 0, signal: ctrl.signal }
+            : {
+                ...filters,
+                limit: CANDIDATE_PAGE_SIZE,
+                offset: page * CANDIDATE_PAGE_SIZE,
+                signal: ctrl.signal,
+              },
+        );
+        if (ctrl.signal.aborted || requestId !== applicantRequestRef.current) return;
+        setApplicants(result.items);
+        setTotalApplicants(result.total);
+        hasLoadedRef.current = true;
+      } catch (nextError) {
+        if (!ctrl.signal.aborted && requestId === applicantRequestRef.current) {
+          setError(compactError(nextError));
+        }
+      } finally {
+        if (!ctrl.signal.aborted && requestId === applicantRequestRef.current) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    },
+    [filters, layout, organization.id, page, verified],
+  );
+
+  useEffect(() => {
+    void loadReferenceData();
+  }, [loadReferenceData, refreshVersion]);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void loadApplicants(ctrl.signal);
+    return () => ctrl.abort();
+  }, [loadApplicants, refreshVersion]);
+
+  // Clear selections when the filter set actually changes — but not on mere
+  // pagination or a board/list layout switch, which must preserve picks.
+  useEffect(() => {
+    setSelected(new Map());
+  }, [filters, organization.id]);
+
+  const replaceApplicant = useCallback(
+    (next: ApplicantSummary) => {
+      const id = applicantId(next);
+      setSelected((current) => {
+        const picked = current.get(id);
+        return picked ? new Map(current).set(id, { ...picked, ...next }) : current;
+      });
+      const outsideFilter =
+        (jobId && next.jobId !== jobId) ||
+        (stageFilter && next.stage !== stageFilter) ||
+        (assigneeId && next.assigneeProfileId !== assigneeId);
+      if (outsideFilter) {
+        if (!countedOutRef.current.has(id)) {
+          countedOutRef.current.add(id);
+          setTotalApplicants((current) => Math.max(0, current - 1));
+        }
+        setApplicants((current) => current.filter((applicant) => applicantId(applicant) !== id));
+        return;
+      }
+      // A row counted out earlier (an optimistic move now rolled back) comes back.
+      if (countedOutRef.current.delete(id)) setTotalApplicants((current) => current + 1);
+      setApplicants((current) =>
+        current.some((applicant) => applicantId(applicant) === id)
+          ? current.map((applicant) =>
+              applicantId(applicant) === id ? { ...applicant, ...next } : applicant,
+            )
+          : [next, ...current],
+      );
+    },
+    [assigneeId, jobId, stageFilter],
+  );
+
+  const moveApplicant = useCallback(
+    async (current: ApplicantSummary, stage: ApplicantStage): Promise<ApplicantSummary | null> => {
+      const id = applicantId(current);
+      if (current.stage === stage) return null;
+      if (isTerminalStage(current.stage)) {
+        setActionError(
+          `${current.candidateName}'s ${STAGE_LABELS[current.stage].toLowerCase()} application is final and cannot be reopened.`,
+        );
+        return null;
+      }
+      // One move per card at a time: a second drag raced the first on the
+      // server and a late rollback could show a stage the server never kept.
+      if (movingIdsRef.current.has(id)) return null;
+      if (!confirmFinalStage(stage, current.candidateName)) return null;
+      movingIdsRef.current.add(id);
+      setMutating(`stage:${id}`);
+      setActionError('');
+      // Move the card at once; put it back if the server refuses.
+      replaceApplicant({ ...current, stage });
+      try {
+        const saved = await updateEmployerApplicantStage(organization.id, id, stage);
+        replaceApplicant(saved);
+        trackStageChange(current.stage, stage);
+        setMoveAnnouncement(`Moved ${current.candidateName} to ${STAGE_LABELS[stage]}.`);
+        return saved;
+      } catch (nextError) {
+        replaceApplicant(current);
+        setActionError(compactError(nextError));
+        return null;
+      } finally {
+        movingIdsRef.current.delete(id);
+        setMutating((value) => (value === `stage:${id}` ? '' : value));
+      }
+    },
+    [organization.id, replaceApplicant],
+  );
+
+  const assignApplicant = useCallback(
+    async (current: ApplicantSummary, profileId: string): Promise<ApplicantSummary | null> => {
+      const id = applicantId(current);
+      setMutating(`assign:${id}`);
+      setActionError('');
+      try {
+        const saved = await assignEmployerApplicant(organization.id, id, profileId || null);
+        replaceApplicant(saved);
+        return saved;
+      } catch (nextError) {
+        setActionError(compactError(nextError));
+        return null;
+      } finally {
+        setMutating('');
+      }
+    },
+    [organization.id, replaceApplicant],
+  );
+
+  const visibleApplicants = useMemo(
+    () => applyTriageFilter(applicants, triageFilter),
+    [applicants, triageFilter],
+  );
+
+  const grouped = useMemo(
+    () =>
+      Object.fromEntries(
+        APPLICANT_STAGES.map((stage) => [
+          stage,
+          visibleApplicants.filter((applicant) => applicant.stage === stage),
+        ]),
+      ) as Record<ApplicantStage, ApplicantSummary[]>,
+    [visibleApplicants],
+  );
+
+  const selectedApplicants = useMemo(() => {
+    const loaded = new Map(applicants.map((applicant) => [applicantId(applicant), applicant]));
+    return Array.from(selected, ([id, picked]) => loaded.get(id) ?? picked);
+  }, [applicants, selected]);
+
+  async function bulkMove(stage: ApplicantStage) {
+    const ids = selectedApplicants.map(applicantId);
+    if (!ids.length) return;
+    const terminalApplicant = selectedApplicants.find((applicant) =>
+      isTerminalStage(applicant.stage),
+    );
+    if (terminalApplicant) {
+      setActionError(
+        `${terminalApplicant.candidateName}'s ${STAGE_LABELS[terminalApplicant.stage].toLowerCase()} application is final. Remove final-stage candidates from the selection first.`,
+      );
+      return;
+    }
+    if (
+      !confirmFinalStage(stage, `${ids.length} selected applicant${ids.length === 1 ? '' : 's'}`)
+    ) {
+      return;
+    }
+    setMutating('bulk');
+    setActionError('');
+    const before = new Map(
+      selectedApplicants.map((applicant) => [applicantId(applicant), applicant.stage]),
+    );
+    // allSettled: one refused move (a final-stage candidate on a page not loaded
+    // here) must not abort the batch. Apply the rest and report the count.
+    const results = await Promise.allSettled(
+      ids.map((id) => updateEmployerApplicantStage(organization.id, id, stage)),
+    );
+    for (const result of results) {
+      if (result.status !== 'fulfilled') continue;
+      replaceApplicant(result.value);
+      const from = before.get(applicantId(result.value));
+      if (from) trackStageChange(from, stage);
+    }
+    const failed = results.filter((result) => result.status === 'rejected').length;
+    setMutating('');
+    if (failed > 0) {
+      setActionError(
+        `${failed} of ${ids.length} couldn’t be moved (some may be in a final stage). The list was refreshed.`,
+      );
+      await loadApplicants();
+    } else {
+      setSelected(new Map());
+      setMoveAnnouncement(
+        `Moved ${ids.length} ${ids.length === 1 ? 'candidate' : 'candidates'} to ${STAGE_LABELS[stage]}.`,
+      );
+    }
+  }
+
+  async function bulkAssign(profileId: string) {
+    const ids = Array.from(selected.keys());
+    if (!ids.length) return;
+    setMutating('bulk-assign');
+    setActionError('');
+    try {
+      const updated = await Promise.all(
+        ids.map((id) => assignEmployerApplicant(organization.id, id, profileId || null)),
+      );
+      updated.forEach(replaceApplicant);
+      setSelected(new Map());
+    } catch (nextError) {
+      setActionError(
+        `${compactError(nextError)} Some owners may have changed; the list was refreshed.`,
+      );
+      await loadApplicants();
+    } finally {
+      setMutating('');
+    }
+  }
+
+  function toggleSelected(applicant: ApplicantSummary, checked: boolean) {
+    setSelected((current) => {
+      const next = new Map(current);
+      if (checked) next.set(applicantId(applicant), applicant);
+      else next.delete(applicantId(applicant));
+      return next;
+    });
+  }
+
+  function selectShown() {
+    setSelected((current) => {
+      const next = new Map(current);
+      for (const applicant of visibleApplicants) next.set(applicantId(applicant), applicant);
+      return next;
+    });
+  }
+
+  function clearSelected() {
+    setSelected(new Map());
+  }
+
+  function downloadCsv(items: ApplicantSummary[]) {
+    if (!items.length) return;
+    const blob = new Blob([`\uFEFF${buildCandidatesCsv(items)}`], {
+      type: 'text/csv;charset=utf-8',
+    });
+    triggerDownload(
+      blob,
+      `${organization.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'hiring'}-candidates.csv`,
+    );
+  }
+
+  // The whole filtered pipeline, not just the loaded page — bounded so a very
+  // large pipeline cannot loop forever.
+  async function exportAll() {
+    setMutating('export-all');
+    setActionError('');
+    try {
+      const all: ApplicantSummary[] = [];
+      let offset = 0;
+      while (offset < 5000) {
+        const result = await listEmployerApplicants(organization.id, {
+          ...filters,
+          limit: CANDIDATE_PAGE_SIZE,
+          offset,
+        });
+        all.push(...result.items);
+        if (all.length >= result.total || result.items.length === 0) break;
+        offset += result.items.length;
+      }
+      // The Unassigned / Waiting 7d+ toggles filter on screen only; the file matches the screen.
+      downloadCsv(applyTriageFilter(all, triageFilter));
+    } catch (nextError) {
+      setActionError(compactError(nextError));
+    } finally {
+      setMutating('');
+    }
+  }
+
+  return {
+    applicants,
+    totalApplicants,
+    jobs,
+    members,
+    assignable,
+    jobsLoadError,
+    membersLoadError,
+    loading,
+    refreshing,
+    error,
+    selected,
+    selectedApplicants,
+    visibleApplicants,
+    grouped,
+    mutating,
+    actionError,
+    moveAnnouncement,
+    loadReferenceData,
+    loadApplicants,
+    replaceApplicant,
+    moveApplicant,
+    assignApplicant,
+    bulkMove,
+    bulkAssign,
+    toggleSelected,
+    selectShown,
+    clearSelected,
+    downloadCsv,
+    exportAll,
+  };
+}

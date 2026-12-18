@@ -1,0 +1,354 @@
+import { useId, useRef, useState, type RefObject } from 'react';
+import { FileText, ListChecks, Loader2, Plus, Sparkles } from 'lucide-react';
+import { cn } from '@/lib/utils/cn';
+import { LEARN_LINKS, templatesPath } from '@jobs/jobsPaths';
+import { LearnLink } from '@jobs/shell/components/LearnLink';
+import { isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
+import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { StarterPicker } from '../StarterPicker';
+import { TemplateFieldGuide } from '../TemplateFieldGuide';
+import { answerStarterCategories, answerStarters } from '../starterTemplates';
+import { hasLetterPlaceholders } from '../cover-letters/letterPlaceholders';
+import { PlaceholderWarning } from '../cover-letters/LetterFeedback';
+import {
+  isKitEmpty,
+  parseKit,
+  SectionKitEditor,
+  serializeKit,
+  starKit,
+  type KitValue,
+} from '../writing-kit';
+import {
+  APPLY_BTN_PRIMARY,
+  APPLY_BTN_SECONDARY,
+  APPLY_BTN_SOFT,
+  APPLY_INPUT as INPUT_CLASS,
+  APPLY_LABEL,
+  APPLY_TEXTAREA,
+  ApplyErrorNotice,
+  idList,
+} from '../applyUi';
+import { AnswerLengthMeter, type AnswerCharLimit } from './AnswerLengthMeter';
+import {
+  ANSWER_STARTER_ITEMS,
+  CATEGORIES,
+  evaluateAnswerStarQuality,
+  type AnswerDraft,
+} from './answerLibraryHelpers';
+
+/** Collapsible "Add an answer" composer with starter picker, STAR helper, and AI suggestion. */
+export function AnswerComposer({
+  signedIn,
+  showComposer,
+  category,
+  question,
+  answer,
+  answerSourceVersion,
+  answerTooLong,
+  charLimit,
+  onCharLimitChange,
+  enrichingFromResume,
+  suggesting,
+  saving,
+  aiError,
+  formError,
+  questionRef,
+  onOpenComposer,
+  onEnrichFromResume,
+  onCategoryChange,
+  onQuestionChange,
+  onAnswerChange,
+  onReplaceAnswer,
+  onReplaceForm,
+  onSuggest,
+  onAdd,
+}: {
+  signedIn: boolean;
+  showComposer: boolean;
+  category: AnswerCategory;
+  question: string;
+  answer: string;
+  answerSourceVersion: number;
+  answerTooLong: string | null;
+  charLimit: AnswerCharLimit;
+  onCharLimitChange: (limit: AnswerCharLimit) => void;
+  enrichingFromResume: boolean;
+  suggesting: boolean;
+  saving: boolean;
+  aiError: string | null;
+  formError: string | null;
+  questionRef: RefObject<HTMLInputElement | null>;
+  onOpenComposer: () => void;
+  onEnrichFromResume: () => void;
+  onCategoryChange: (category: AnswerCategory) => void;
+  onQuestionChange: (question: string) => void;
+  onAnswerChange: (answer: string) => void;
+  onReplaceAnswer: (next: string, message: string) => void;
+  onReplaceForm: (next: AnswerDraft, message: string) => void;
+  onSuggest: () => void;
+  onAdd: () => void;
+}) {
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const answerWarningId = useId();
+  const answerCounterId = useId();
+  const [showStar, setShowStar] = useState(false);
+  const [starValue, setStarValue] = useState<KitValue>({});
+
+  const answerChoices = answerStarters.find((starter) => starter.question === question)?.choices;
+  const starQuality = answer.trim().length >= 16 ? evaluateAnswerStarQuality(answer) : null;
+
+  return (
+    <div className="flex flex-col gap-2.5 border-b border-[var(--jobs-hairline)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {showComposer ? (
+          <p className="text-[length:var(--fs-xs)] font-semibold tracking-[-0.01em] text-ink">
+            Add an answer
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenComposer();
+              requestAnimationFrame(() => questionRef.current?.focus());
+            }}
+            className={APPLY_BTN_SOFT}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add an answer
+          </button>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {signedIn ? (
+            <button
+              type="button"
+              onClick={onEnrichFromResume}
+              disabled={enrichingFromResume}
+              title="Auto-fill blank starter answers (name, experience, degree, skills, summary) from your parsed résumé without spending extra AI tokens"
+              className={APPLY_BTN_SOFT}
+            >
+              {enrichingFromResume ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : (
+                <FileText className="h-3.5 w-3.5" aria-hidden />
+              )}
+              <span>{enrichingFromResume ? 'Filling…' : 'Fill from résumé'}</span>
+            </button>
+          ) : null}
+          <StarterPicker
+            label="Sample profile answers"
+            libraryHref={templatesPath({ family: 'answer' })}
+            items={ANSWER_STARTER_ITEMS}
+            categories={answerStarterCategories}
+            onUse={(id) => {
+              const starter = answerStarters.find((item) => item.id === id);
+              if (!starter) return;
+              onReplaceForm(
+                {
+                  category: starter.category,
+                  question: starter.question,
+                  answer: starter.answer,
+                },
+                'Answer replaced with a sample.',
+              );
+            }}
+          />
+        </div>
+      </div>
+      {showComposer ? (
+        <>
+          <div className="grid gap-2 sm:grid-cols-[minmax(0,11rem)_minmax(0,1fr)]">
+            <select
+              aria-label="Answer category"
+              value={category}
+              onChange={(e) => onCategoryChange(e.target.value as AnswerCategory)}
+              className={INPUT_CLASS}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+            <input
+              ref={questionRef}
+              aria-label="Screening question"
+              className={INPUT_CLASS}
+              placeholder="Question (e.g. Why do you want to work here?)"
+              value={question}
+              onChange={(e) => onQuestionChange(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className={APPLY_LABEL}>Answer</span>
+            <button
+              type="button"
+              onClick={() => {
+                setShowStar((open) => {
+                  const next = !open;
+                  if (next && isKitEmpty(starKit, starValue) && answer.trim()) {
+                    setStarValue(parseKit(starKit, answer));
+                  }
+                  return next;
+                });
+              }}
+              className={APPLY_BTN_SOFT}
+            >
+              <ListChecks className="h-3.5 w-3.5" />
+              {showStar ? 'Hide STAR helper' : 'STAR helper'}
+            </button>
+          </div>
+          {showStar && (
+            <div className="flex flex-col gap-3 border-y border-[var(--jobs-hairline)] py-3">
+              <p className="text-[12px] text-ink3">{starKit.description}</p>
+              <SectionKitEditor kit={starKit} value={starValue} onChange={setStarValue} />
+              <button
+                type="button"
+                onClick={() => {
+                  onReplaceAnswer(
+                    serializeKit(starKit, starValue),
+                    'Answer replaced with your STAR answer.',
+                  );
+                  setShowStar(false);
+                }}
+                disabled={isKitEmpty(starKit, starValue)}
+                className={APPLY_BTN_SECONDARY}
+              >
+                Build answer
+              </button>
+            </div>
+          )}
+          {answerChoices?.length ? (
+            <label className={APPLY_LABEL}>
+              Choose an answer or write your own below
+              <select
+                aria-label="Suggested answer choices"
+                className={INPUT_CLASS}
+                value={answerChoices.includes(answer) ? answer : ''}
+                onChange={(event) => {
+                  if (event.target.value)
+                    onReplaceAnswer(event.target.value, 'Answer replaced with your choice.');
+                }}
+              >
+                <option value="">Choose using your own facts…</option>
+                {answerChoices.map((choice) => (
+                  <option key={choice} value={choice}>
+                    {choice}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <textarea
+            ref={answerRef}
+            aria-label="Answer"
+            aria-describedby={idList(
+              answerCounterId,
+              hasLetterPlaceholders(answer) && answerWarningId,
+              answerTooLong && `${answerCounterId}-max`,
+            )}
+            aria-invalid={answerTooLong ? true : undefined}
+            className={cn(APPLY_TEXTAREA, 'min-h-24')}
+            placeholder="Your answer…"
+            value={answer}
+            onChange={(e) => onAnswerChange(e.target.value)}
+          />
+          <AnswerLengthMeter
+            id={answerCounterId}
+            text={answer}
+            limit={charLimit}
+            onLimitChange={onCharLimitChange}
+          />
+          {starQuality !== null ? (
+            <div
+              data-testid="answer-star-meter"
+              className="flex flex-wrap items-center gap-2 text-[11px] text-ink3"
+            >
+              <span className="font-semibold text-ink2">STAR signal ({starQuality.score}/3):</span>
+              <span className={starQuality.hasContext ? 'text-good' : 'text-ink3'}>
+                {starQuality.hasContext ? '✓ Context' : '○ Add context'}
+              </span>
+              <span className={starQuality.hasAction ? 'text-good' : 'text-ink3'}>
+                {starQuality.hasAction ? '✓ Action verb' : '○ Add action verb'}
+              </span>
+              <span className={starQuality.hasMetric ? 'text-good' : 'text-ink3'}>
+                {starQuality.hasMetric ? '✓ Quantified metric' : '○ Add metric (%, $, time)'}
+              </span>
+            </div>
+          ) : null}
+          {answerTooLong ? (
+            <p id={`${answerCounterId}-max`} className="text-[length:var(--fs-2xs)] text-bad">
+              {answerTooLong}
+            </p>
+          ) : null}
+          <TemplateFieldGuide key={answerSourceVersion} value={answer} onChange={onAnswerChange} />
+          <PlaceholderWarning
+            id={answerWarningId}
+            text={answer}
+            textareaRef={answerRef}
+            noun="answer"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onSuggest}
+              disabled={suggesting || !question.trim()}
+              className={APPLY_BTN_SECONDARY}
+            >
+              {suggesting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              Suggest with AI
+            </button>
+            <button
+              type="button"
+              onClick={onAdd}
+              disabled={
+                saving ||
+                !question.trim() ||
+                !answer.trim() ||
+                Boolean(answerTooLong) ||
+                hasLetterPlaceholders(answer)
+              }
+              className={cn(APPLY_BTN_PRIMARY, 'ml-auto')}
+            >
+              {saving ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}{' '}
+              Add answer
+            </button>
+          </div>
+          {aiError && (
+            <ApplyErrorNotice
+              badge={isOpenAIKeyError(aiError) ? 'Setup' : 'Error'}
+              title={
+                isOpenAIKeyError(aiError)
+                  ? 'AI provider not configured'
+                  : 'Could not suggest an answer'
+              }
+              description={aiError}
+              {...(isOpenAIKeyError(aiError)
+                ? {
+                    actions: (
+                      <LearnLink
+                        href={LEARN_LINKS.profileIntegrations()}
+                        className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"
+                      >
+                        Open Profile integrations
+                      </LearnLink>
+                    ),
+                  }
+                : {})}
+            />
+          )}
+          {formError && (
+            <ApplyErrorNotice title="Could not save the answer" description={formError} />
+          )}
+        </>
+      ) : null}
+    </div>
+  );
+}

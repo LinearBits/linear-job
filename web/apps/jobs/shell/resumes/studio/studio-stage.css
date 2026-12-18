@@ -1,0 +1,675 @@
+.jobs-app .rstudio {
+  position: relative;
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--studio, var(--bg));
+}
+
+.jobs-app .rstudio-body {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  gap: 0.625rem;
+  padding: 0.5rem 0.75rem 0;
+}
+@media (min-width: 640px) {
+  .jobs-app .rstudio-body {
+    padding: 0.625rem 1rem 0;
+  }
+}
+
+/* ── Left rail ─────────────────────────────────────────────────────────── */
+/* A slim strip of section icons. Hover or focus opens it over the page with
+   labels, counts and row actions; pinned, it sits beside the page instead. */
+
+.jobs-app .rstudio-rail {
+  display: none;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.jobs-app .resume-outline__actions,
+.jobs-app .resume-outline__ring,
+.jobs-app .resume-outline__stat,
+.jobs-app .resume-outline__pin {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .jobs-app .rstudio-rail {
+    position: relative;
+    z-index: 30;
+    display: flex;
+    min-width: 3rem;
+  }
+  .jobs-app .rstudio-rail .resume-outline {
+    height: 100%;
+  }
+  .jobs-app .resume-outline[data-rail] {
+    width: 3rem;
+    padding: 0.4375rem 0.25rem;
+    transition:
+      width 0.15s ease,
+      padding 0.15s ease;
+  }
+  .jobs-app .resume-outline[data-rail]:not([data-pinned]) {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+  }
+  .jobs-app .resume-outline[data-rail][data-expanded] {
+    width: 15rem;
+    padding: 0.5625rem 0.4375rem;
+  }
+  /* Open over the page: a popover, so one soft shadow. */
+  .jobs-app .resume-outline[data-rail][data-expanded]:not([data-pinned]) {
+    box-shadow: 0 16px 40px -20px color-mix(in oklab, var(--text) 35%, transparent);
+  }
+
+  /* Collapsed: icons with their dot and note count, a progress ring on top. */
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__summary {
+    display: none;
+  }
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__ring {
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    place-items: center;
+    margin: 0 auto 0.3125rem;
+    border-radius: 999px;
+    /* A progress ring: done sections in the accent over a neutral track. */
+    background:
+      radial-gradient(closest-side, var(--surface) 78%, transparent 79% 100%),
+      conic-gradient(var(--accent) var(--done, 0%), var(--jobs-muted-fill) 0);
+    color: var(--text-2);
+    font-size: var(--fs-2xs, 0.6875rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__link {
+    justify-content: center;
+    padding: 0;
+  }
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__dot {
+    position: absolute;
+    right: 0.25rem;
+    bottom: 0.25rem;
+    width: 0.3125rem;
+    height: 0.3125rem;
+  }
+  /* Collapsed, the dot says enough; the note count is in the row's name. */
+  .jobs-app .resume-outline[data-rail]:not([data-expanded]) .resume-outline__count {
+    display: none;
+  }
+
+  /* Open: label, count beside it, and the row's actions on hover. */
+  .jobs-app .resume-outline[data-rail][data-expanded] .resume-outline__stat {
+    display: inline;
+    flex-shrink: 0;
+    color: var(--text-3);
+    font-size: var(--fs-2xs, 0.6875rem);
+    font-variant-numeric: tabular-nums;
+  }
+  .jobs-app .resume-outline[data-rail][data-expanded] .resume-outline__actions {
+    position: absolute;
+    top: 50%;
+    right: 0.1875rem;
+    display: flex;
+    gap: 0.0625rem;
+    border-radius: 0.4375rem;
+    background: var(--surface);
+    padding: 0.0625rem;
+    box-shadow: 0 0 0 1px var(--jobs-hairline);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 0.12s ease;
+  }
+  .jobs-app
+    .resume-outline[data-rail]
+    .resume-outline__row:is(:hover, :focus-within, [data-hidden])
+    .resume-outline__actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .jobs-app .resume-outline__pin {
+    display: grid;
+    width: 1.25rem;
+    height: 1.25rem;
+    place-items: center;
+    border-radius: 0.375rem;
+    color: var(--text-3);
+  }
+  .jobs-app .resume-outline__pin:hover,
+  .jobs-app .resume-outline__pin[aria-pressed='true'] {
+    background: var(--jobs-muted-fill);
+    color: var(--text);
+  }
+}
+.jobs-app .resume-outline__row {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.jobs-app .resume-outline__row > .resume-outline__link {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.jobs-app .resume-outline__act {
+  display: grid;
+  width: 1.375rem;
+  height: 1.375rem;
+  place-items: center;
+  border-radius: 0.375rem;
+  color: var(--text-3);
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.jobs-app .resume-outline__act:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .resume-outline__act:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.jobs-app .resume-outline__act:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-outline__row[data-hidden] .resume-outline__label {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in oklab, var(--text-3) 60%, transparent);
+}
+.jobs-app .resume-outline__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+/* Neutral chips; the coach's warning dot is the only colour. */
+.jobs-app .resume-outline__coach,
+.jobs-app .resume-outline__next,
+.jobs-app .resume-outline__showall {
+  display: inline-flex;
+  height: 1.375rem;
+  align-items: center;
+  gap: 0.3125rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  padding: 0 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+  transition: color 0.12s ease;
+}
+.jobs-app .resume-outline__coach:hover,
+.jobs-app .resume-outline__next:hover,
+.jobs-app .resume-outline__showall:hover {
+  color: var(--text);
+}
+.jobs-app .resume-outline__coach:focus-visible,
+.jobs-app .resume-outline__next:focus-visible,
+.jobs-app .resume-outline__showall:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+
+/* Compact notices: the draft-recovery banner is one slim line in the studio. */
+.jobs-app .rstudio .resume-draft-banner {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  margin: 0.375rem 0 0;
+  border-radius: calc(var(--radius) + 0.25rem);
+  padding: 0.25rem 0.3125rem 0.25rem 0.625rem;
+}
+.jobs-app .rstudio .resume-draft-banner p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rstudio .resume-draft-banner button {
+  height: 1.625rem;
+  flex-shrink: 0;
+  padding-inline: 0.625rem;
+  font-size: 0.6875rem;
+}
+
+/* ── Centre stage ──────────────────────────────────────────────────────── */
+
+.jobs-app .rstudio-center {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.jobs-app .rstudio-stage {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.25rem);
+  background: color-mix(in oklab, var(--surface-2) 55%, var(--bg));
+}
+
+.jobs-app .rstudio-stage__canvas {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.jobs-app .rstudio-stage__preview {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 1.5rem 1rem 5rem;
+}
+.jobs-app .rstudio-stage__preview > div {
+  width: 816px;
+  margin-inline: auto;
+  zoom: var(--rstudio-preview-zoom, 1);
+}
+
+/* The canvas inside the studio: the page centred; block tools float in at
+   the foot only while a block is selected (no permanent toolbar row). */
+.jobs-app .resume-canvas-selbar {
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  max-width: calc(100% - 1.5rem);
+  align-items: center;
+  gap: 0.25rem;
+  overflow-x: auto;
+  transform: translateX(-50%);
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.625rem;
+  background: var(--surface);
+  padding: 0.1875rem 0.25rem;
+  box-shadow: 0 10px 28px -14px color-mix(in oklab, var(--text) 40%, transparent);
+  scrollbar-width: none;
+  animation: rstudio-dock-in 120ms ease-out both;
+}
+.jobs-app .resume-canvas-selbar::-webkit-scrollbar {
+  display: none;
+}
+.jobs-app .resume-canvas-selbar__label {
+  max-width: 9rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0 0.375rem;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .resume-canvas-selbar .resume-canvas-toolbar__group {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.0625rem;
+  overflow: visible;
+  border: 0;
+  border-left: 1px solid var(--jobs-hairline);
+  border-radius: 0;
+  background: transparent;
+  padding-left: 0.25rem;
+}
+.jobs-app .resume-canvas-selbar button,
+.jobs-app .resume-canvas-selbar .resume-canvas-toolbar__group button + button {
+  display: grid;
+  width: 1.625rem;
+  height: 1.625rem;
+  flex-shrink: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--text-2);
+}
+.jobs-app .resume-canvas-selbar button:disabled {
+  cursor: not-allowed;
+}
+.jobs-app .resume-canvas-selbar button:hover:not(:disabled),
+.jobs-app .resume-canvas-selbar button[aria-pressed='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .resume-canvas-selbar button:disabled {
+  opacity: 0.35;
+}
+.jobs-app .resume-canvas-selbar button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .resume-canvas-selbar svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.jobs-app .resume-canvas-selbar .resume-canvas-toolbar__delete:hover:not(:disabled) {
+  color: var(--bad-text);
+}
+.jobs-app .resume-canvas-selbar__close {
+  border-left: 1px solid var(--jobs-hairline);
+  border-radius: 0 0.375rem 0.375rem 0 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jobs-app .resume-canvas-selbar {
+    animation: none;
+  }
+}
+.jobs-app .rstudio .resume-canvas__viewport {
+  padding: 1.25rem 24px 5rem;
+}
+/* A real US Letter page, zoomed (layout-affecting) rather than transformed, so
+   the column never lays it out narrower and then shrinks it a second time. */
+.jobs-app .rstudio .resume-canvas__document {
+  width: 816px;
+  min-height: 0;
+  margin-inline: auto;
+  transform: none;
+  zoom: var(--resume-canvas-zoom, 1);
+}
+.jobs-app .rstudio .resume-canvas__document > .resume-template {
+  width: 816px;
+  max-width: none;
+}
+
+/* Page breaks: a line where each US Letter page ends, scaled with the page. */
+.jobs-app .rstudio-stage[data-breaks] .resume-template {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent calc(11in - 2px),
+    rgb(244 63 94 / 0.55) calc(11in - 2px),
+    rgb(244 63 94 / 0.55) 11in
+  );
+}
+
+/* Lenses painted with the CSS Custom Highlight API. */
+::highlight(resume-studio-keyword) {
+  background-color: rgb(250 204 21 / 0.55);
+  color: rgb(17 24 39);
+}
+::highlight(resume-studio-scan) {
+  background-color: rgb(250 204 21 / 0.5);
+  color: rgb(15 23 42);
+}
+
+::highlight(resume-studio-repeat) {
+  background-color: rgb(251 146 60 / 0.35);
+  color: rgb(15 23 42);
+  text-decoration: underline wavy rgb(234 88 12 / 0.8);
+  text-decoration-thickness: 1px;
+}
+
+/* Explain on hover: the page stays clean; a skill or title shows it can be
+   explained only under the pointer (X-Ray keeps its stronger marks). */
+.jobs-app .rstudio-stage[data-explain] .resume-template--interactive .resume-entity {
+  border-bottom-color: transparent;
+  cursor: help;
+}
+.jobs-app .rstudio-stage[data-explain] .resume-template--interactive .resume-entity:hover,
+.jobs-app
+  .rstudio-stage[data-explain]
+  .resume-template--interactive
+  .resume-entity[aria-expanded='true'] {
+  border-bottom: 1px dotted color-mix(in oklab, var(--accent) 70%, transparent);
+  background: color-mix(in oklab, var(--accent) 9%, transparent);
+}
+.jobs-app .rstudio-stage[data-explain] .resume-template--interactive .resume-entity-group {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* Spotlight: one section lit, the rest of the page dimmed. */
+.jobs-app .rstudio-stage[data-spotlight] .resume-template [data-resume-section-id] {
+  transition:
+    opacity 0.2s ease,
+    filter 0.2s ease;
+}
+.jobs-app
+  .rstudio-stage[data-spotlight]
+  .resume-template
+  [data-resume-section-id]:not([data-spotlit]) {
+  opacity: 0.2;
+  filter: saturate(0.3);
+}
+
+/* What the Repeats / Spotlight lens found, above the page. */
+.jobs-app .rstudio-lens-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.375rem;
+  margin: 0.5rem auto 0.375rem;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  padding: 0.25rem 0.625rem;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-lens-note__lead {
+  color: var(--text-3);
+}
+.jobs-app .rstudio-lens-note__chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.1875rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  padding: 0.0625rem 0.375rem;
+  color: var(--text);
+  font-weight: 500;
+}
+.jobs-app .rstudio-lens-note__chip span {
+  color: var(--warn-text);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Recruiter scan: everything fades except who, where, when and how much. */
+.jobs-app .rstudio-stage[data-lens='scan'] .resume-template :is(p, li, span, div, a, h2, h3, h4) {
+  color: rgb(148 163 184 / 0.55) !important;
+}
+.jobs-app
+  .rstudio-stage[data-lens='scan']
+  .resume-template
+  :is(
+    .resume-template__name,
+    .resume-template__role,
+    .resume-template__company,
+    .resume-template__dates
+  ),
+.jobs-app
+  .rstudio-stage[data-lens='scan']
+  .resume-template
+  :is(
+    .resume-template__name,
+    .resume-template__role,
+    .resume-template__company,
+    .resume-template__dates
+  )
+  * {
+  color: rgb(15 23 42) !important;
+}
+
+/* ATS text view. */
+.jobs-app .rstudio-ats {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem 1rem 4.5rem;
+  overflow: auto;
+}
+.jobs-app .rstudio-ats__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 816px;
+  width: 100%;
+  margin-inline: auto;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .rstudio-ats__head p {
+  flex: 1 1 auto;
+}
+.jobs-app .rstudio-ats__text {
+  max-width: 816px;
+  width: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--jobs-hairline);
+  border-radius: calc(var(--radius) + 0.25rem);
+  background: var(--surface);
+  padding: 1.25rem 1.5rem;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* The page's lenses and zoom, in the status bar: quiet toggles, on = muted fill. */
+.jobs-app .rstudio-lenses,
+.jobs-app .rstudio-zoom {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.0625rem;
+}
+.jobs-app .rstudio-lenses__btn,
+.jobs-app .rstudio-zoom button {
+  display: inline-flex;
+  height: 1.375rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  border-radius: 0.3125rem;
+  padding: 0 0.375rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+  white-space: nowrap;
+  transition:
+    background-color 0.12s ease,
+    color 0.12s ease;
+}
+.jobs-app .rstudio-zoom button {
+  min-width: 1.375rem;
+  padding: 0 0.25rem;
+}
+.jobs-app .rstudio-zoom__value {
+  min-width: 2.5rem !important;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .rstudio-lenses__btn:hover:not(:disabled),
+.jobs-app .rstudio-zoom button:hover:not(:disabled) {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .rstudio-lenses__btn[aria-pressed='true'],
+.jobs-app .rstudio-zoom button[aria-pressed='true'] {
+  background: var(--jobs-muted-fill);
+  color: var(--text);
+}
+.jobs-app .rstudio-lenses__btn:disabled,
+.jobs-app .rstudio-zoom button:disabled {
+  opacity: 0.4;
+}
+.jobs-app .rstudio-lenses__btn:focus-visible,
+.jobs-app .rstudio-zoom button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--jh-glow);
+}
+.jobs-app .rstudio-zoom {
+  border-left: 1px solid var(--jobs-hairline);
+  padding-left: 0.375rem;
+}
+/* Narrow: the lens icons alone (the one that is on keeps its name). */
+@media (max-width: 1279px) {
+  .jobs-app .rstudio-lenses__label:not(.rstudio-lenses__label--keep) {
+    display: none;
+  }
+  .jobs-app .rstudio-lenses__btn[aria-pressed='true'] .rstudio-lenses__label {
+    display: inline;
+  }
+}
+
+/* Draft ribbon. */
+.jobs-app .rstudio-ribbon {
+  z-index: 4;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--jobs-hairline);
+  background: var(--surface);
+  padding: 0.5rem 0.75rem;
+}
+.jobs-app .rstudio-ribbon__badge {
+  display: inline-flex;
+  height: 1.375rem;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.375rem;
+  background: var(--jobs-muted-fill);
+  padding: 0 0.5rem;
+  color: var(--text-2);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+}
+.jobs-app .rstudio-ribbon__badge svg {
+  color: var(--text-3);
+}
+.jobs-app .rstudio-ribbon__text {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+}
+.jobs-app .rstudio-ribbon__text strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jobs-app .rstudio-ribbon__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+.jobs-app .rstudio-stage[data-draft] {
+  border-color: color-mix(in oklab, var(--text) 35%, var(--border));
+}

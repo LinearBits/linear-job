@@ -111,7 +111,7 @@ export function resumeMatchesPath(): string {
 /** Learn pages Jobs links into, as root-relative hrefs (they leave the Jobs router). */
 export const LEARN_LINKS = {
   certifications: () => pagePath('certifications'),
-  practice: () => pagePath('problems'),
+  practice: () => pagePath('workspace'),
   plans: () => pagePath('plans'),
   encyclopedia: () => pagePath('tech'),
   interviewRoom: () => pagePath('interviews'),

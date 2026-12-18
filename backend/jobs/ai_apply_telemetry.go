@@ -241,12 +241,69 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 		}
 	}
 
+	validAppIDs := make([]string, 0, len(appIDs))
 	for _, appID := range appIDs {
-		if _, err := database.ParseUUID(appID); err != nil {
+		if _, err := database.ParseUUID(appID); err == nil {
+			validAppIDs = append(validAppIDs, appID)
+		}
+	}
+
+	var apps []Application
+	if len(validAppIDs) > 0 {
+		var err error
+		apps, err = h.repo.ListApplicationsByIDs(ctx, p.ID, validAppIDs)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "application lookup failed")
+			return
+		}
+	}
+	appByID := make(map[string]*Application, len(apps))
+	for i := range apps {
+		appByID[apps[i].ID] = &apps[i]
+	}
+
+	var missingJobIDs []string
+	seenJobIDs := make(map[string]struct{})
+	needsResume := false
+	for _, appID := range validAppIDs {
+		app := appByID[appID]
+		if app == nil {
 			continue
 		}
-		app, err := h.repo.GetApplication(ctx, appID, p.ID)
-		if err != nil || app == nil {
+		if app.ResumeID != nil && strings.TrimSpace(*app.ResumeID) != "" {
+			continue
+		}
+		needsResume = true
+		if app.CapturedDescription == "" && app.JobID != "" {
+			if _, err := database.ParseUUID(app.JobID); err == nil {
+				if _, dup := seenJobIDs[app.JobID]; !dup {
+					seenJobIDs[app.JobID] = struct{}{}
+					missingJobIDs = append(missingJobIDs, app.JobID)
+				}
+			}
+		}
+	}
+
+	matchJobByID := make(map[string]JobMatchData, len(missingJobIDs))
+	batchJobsLoaded := false
+	if len(missingJobIDs) > 0 {
+		if rows, err := h.listJobsForMatch(ctx, missingJobIDs, p.ID); err == nil {
+			batchJobsLoaded = true
+			for _, row := range rows {
+				matchJobByID[row.ID] = row
+			}
+		}
+	}
+	_, isBatchOwnerJobStore := h.repo.(jobsForMatchByOwnerStore)
+
+	var resumeSnap resumeRecommendSnapshot
+	if needsResume {
+		resumeSnap = h.loadResumeRecommendSnapshot(ctx, p.ID)
+	}
+
+	for _, appID := range validAppIDs {
+		app := appByID[appID]
+		if app == nil {
 			continue
 		}
 		if c := detectReapplyConflict(applicationReapplyTarget(app), priors, cooldownDays, now); c != nil {
@@ -265,12 +322,19 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 			dept = app.Job.Department
 		}
 		if desc == "" && app.JobID != "" {
-			if detail, derr := h.repo.GetJob(ctx, app.JobID); derr == nil && detail != nil {
-				desc = detail.Description
-				dept = firstNonBlank(dept, detail.Department)
+			if loaded, ok := matchJobByID[app.JobID]; ok {
+				desc = loaded.Description
+				dept = firstNonBlank(dept, loaded.Department)
+				jobTitle = firstNonBlank(jobTitle, loaded.Title)
+				company = firstNonBlank(company, loaded.CompanyName)
+			} else if !batchJobsLoaded || !isBatchOwnerJobStore {
+				if detail, derr := h.repo.GetJob(ctx, app.JobID); derr == nil && detail != nil && (detail.OwnerProfileID == "" || detail.OwnerProfileID == p.ID) {
+					desc = detail.Description
+					dept = firstNonBlank(dept, detail.Department)
+				}
 			}
 		}
-		rec := h.recommendResumesForJob(ctx, p.ID, JobMatchData{
+		rec := resumeSnap.recommend(JobMatchData{
 			ID: app.JobID, Title: jobTitle, Department: dept, CompanyName: company, Description: desc,
 		})
 		if rec.RecommendedResumeID == "" {

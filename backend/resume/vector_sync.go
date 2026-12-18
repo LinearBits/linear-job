@@ -1,6 +1,7 @@
 package resume
 
 import (
+	"container/list"
 	"context"
 	"sync"
 	"time"
@@ -12,41 +13,64 @@ import (
 const (
 	vectorSyncRateLimit  = 20
 	vectorSyncRateWindow = time.Hour
+	vectorSyncMaxKeys    = 8192
 )
 
 type vectorSyncLimiter struct {
-	mu   sync.Mutex
-	hits map[string][]time.Time
+	mu      sync.Mutex
+	maxKeys int
+	order   *list.List
+	keys    map[string]*list.Element
 }
 
-func (h *Handler) allowVectorSync(profileID string, now time.Time) bool {
-	h.vectorSync.mu.Lock()
-	defer h.vectorSync.mu.Unlock()
-	if h.vectorSync.hits == nil {
-		h.vectorSync.hits = make(map[string][]time.Time)
+type vectorSyncCounter struct {
+	key  string
+	hits []time.Time
+}
+
+func (l *vectorSyncLimiter) allow(profileID string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.order == nil {
+		l.order = list.New()
 	}
-	if len(h.vectorSync.hits) > 4096 {
-		cutoff := now.Add(-vectorSyncRateWindow)
-		for k, times := range h.vectorSync.hits {
-			if len(times) == 0 || times[len(times)-1].Before(cutoff) {
-				delete(h.vectorSync.hits, k)
-			}
+	if l.keys == nil {
+		l.keys = make(map[string]*list.Element)
+	}
+	capKeys := l.maxKeys
+	if capKeys <= 0 {
+		capKeys = vectorSyncMaxKeys
+	}
+	el, ok := l.keys[profileID]
+	if !ok {
+		el = l.order.PushFront(&vectorSyncCounter{key: profileID})
+		l.keys[profileID] = el
+		for l.order.Len() > capKeys {
+			oldest := l.order.Back()
+			l.order.Remove(oldest)
+			delete(l.keys, oldest.Value.(*vectorSyncCounter).key)
 		}
+	} else {
+		l.order.MoveToFront(el)
 	}
+	counter := el.Value.(*vectorSyncCounter)
 	cutoff := now.Add(-vectorSyncRateWindow)
-	prev := h.vectorSync.hits[profileID]
-	kept := prev[:0]
-	for _, ts := range prev {
+	kept := counter.hits[:0]
+	for _, ts := range counter.hits {
 		if ts.After(cutoff) {
 			kept = append(kept, ts)
 		}
 	}
 	if len(kept) >= vectorSyncRateLimit {
-		h.vectorSync.hits[profileID] = kept
+		counter.hits = kept
 		return false
 	}
-	h.vectorSync.hits[profileID] = append(kept, now)
+	counter.hits = append(kept, now)
 	return true
+}
+
+func (h *Handler) allowVectorSync(profileID string, now time.Time) bool {
+	return h.vectorSync.allow(profileID, now)
 }
 
 func (h *Handler) embedResumeChunksAuthorized(ctx context.Context, p *jobcontract.Profile, resumeID string, chunks []ResumeChunk) []ResumeChunk {

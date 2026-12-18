@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { CsvImportDialog } from './CsvImportDialog';
 import type { PipelineMutationResult } from './usePipelineApplications';
+import JSZip from 'jszip';
 
 function setup(onAddUrl: (input: { url: string }) => Promise<PipelineMutationResult>) {
   const onAddJob = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
@@ -139,12 +140,60 @@ describe('CsvImportDialog', () => {
     expect(onAddUrl).not.toHaveBeenCalled();
   });
 
-  it('asks for a CSV export when a spreadsheet workbook is picked', async () => {
-    const { dialog } = setup(vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true })));
-    const file = new File(['PK'], 'tracker.xlsx', {
+  it('parses an .xlsx workbook with sheet picker and imports follow-up metadata', async () => {
+    const zip = new JSZip();
+    zip.file(
+      'xl/workbook.xml',
+      `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Follow_Up_Queue" sheetId="1" r:id="rId1"/><sheet name="Second" sheetId="2" r:id="rId2"/></sheets></workbook>`,
+    );
+    zip.file(
+      'xl/_rels/workbook.xml.rels',
+      `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Target="worksheets/sheet2.xml"/></Relationships>`,
+    );
+    zip.file(
+      'xl/worksheets/sheet1.xml',
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>
+        <row r="1"><c r="A1" t="inlineStr"><is><t>Priority</t></is></c><c r="B1" t="inlineStr"><is><t>Status</t></is></c><c r="C1" t="inlineStr"><is><t>Job Title</t></is></c><c r="D1" t="inlineStr"><is><t>Company</t></is></c><c r="E1" t="inlineStr"><is><t>Follow-Up Date</t></is></c><c r="F1" t="inlineStr"><is><t>Action / Next Step</t></is></c><c r="G1" t="inlineStr"><is><t>URL</t></is></c></row>
+        <row r="2"><c r="A2" t="inlineStr"><is><t>High</t></is></c><c r="B2" t="inlineStr"><is><t>External ATS - Follow Up</t></is></c><c r="C2" t="inlineStr"><is><t>Staff Backend</t></is></c><c r="D2" t="inlineStr"><is><t>Acme</t></is></c><c r="E2" t="inlineStr"><is><t>2026-12-18</t></is></c><c r="F2" t="inlineStr"><is><t>Submit ATS</t></is></c><c r="G2" t="inlineStr"><is><t>https://acme.example/jobs/42</t></is></c></row>
+        <row r="3"><c r="A3" t="inlineStr"><is><t>Low</t></is></c><c r="B3" t="inlineStr"><is><t>Skipped</t></is></c><c r="C3" t="inlineStr"><is><t>Skip Me</t></is></c><c r="D3" t="inlineStr"><is><t>Beta</t></is></c><c r="E3" t="inlineStr"><is><t></t></is></c><c r="F3" t="inlineStr"><is><t></t></is></c><c r="G3" t="inlineStr"><is><t>https://beta.example/jobs/99</t></is></c></row>
+      </sheetData></worksheet>`,
+    );
+    zip.file(
+      'xl/worksheets/sheet2.xml',
+      `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>URL</t></is></c></row></sheetData></worksheet>`,
+    );
+    const bytes = await zip.generateAsync({ type: 'uint8array' });
+    const file = new File([bytes], 'tracker.xlsx', {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
+
+    const onAddUrl = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
+    const { dialog } = setup(onAddUrl);
     fireEvent.change(within(dialog).getByLabelText('CSV file'), { target: { files: [file] } });
-    expect(await within(dialog).findByText(/spreadsheet workbook, not a CSV/)).toBeTruthy();
+
+    expect(await within(dialog).findByText('tracker.xlsx')).toBeTruthy();
+    expect(within(dialog).getByLabelText('Workbook sheet')).toBeTruthy();
+    expect(within(dialog).getByText('1 ready · 1 skipped')).toBeTruthy();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 1 application' }));
+    await waitFor(() => expect(onAddUrl).toHaveBeenCalledTimes(1));
+    expect(onAddUrl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: 'https://acme.example/jobs/42',
+        title: 'Staff Backend',
+        company: 'Acme',
+        status: 'saved',
+        priority: 'high',
+        nextAction: 'Submit ATS',
+        nextFollowUpAt: '2026-12-18T14:00:00.000Z',
+      }),
+    );
+  });
+
+  it('rejects legacy binary workbooks (.numbers)', async () => {
+    const { dialog } = setup(vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true })));
+    const file = new File(['PK'], 'legacy.numbers', { type: 'application/octet-stream' });
+    fireEvent.change(within(dialog).getByLabelText('CSV file'), { target: { files: [file] } });
+    expect(await within(dialog).findByText(/Save as \.xlsx or \.csv first/)).toBeTruthy();
   });
 });

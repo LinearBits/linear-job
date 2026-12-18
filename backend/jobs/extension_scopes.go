@@ -46,6 +46,7 @@ var extensionRouteScopes = map[string]string{
 	"GET /api/extension/v1/contacts":                   scopeApplicationsRead,
 	"GET /api/extension/v1/network/overview":           scopeApplicationsRead,
 	"GET /api/extension/v1/follow-ups":                 scopeApplicationsRead,
+	"GET /api/extension/v1/follow-ups/history":         scopeApplicationsRead,
 	"GET /api/extension/v1/daily-plan":                 scopeApplicationsRead,
 	"POST /api/extension/v1/fast-track/playbook":       scopeApplicationsRead,
 	"POST /api/extension/v1/job-fit":                   scopeApplicationsRead,

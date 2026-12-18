@@ -75,71 +75,203 @@ func roleTitleAffinity(jobTitle string, roleTitles []string) bool {
 	return false
 }
 
-func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, job JobMatchData) ResumeRecommendResult {
-	out := ResumeRecommendResult{Recommendations: []ResumeRecommendation{}}
+// resumeMappingsForOwnerSource is an optional fast path implemented by
+// *resume.Repository to load all owned résumé titles + mappings in one query
+// without loading variant rows or issuing N+1 per-résumé reads.
+type resumeMappingsForOwnerSource interface {
+	ListResumeMappingsForOwner(ctx context.Context, ownerID string) (ids, titles, filenames []string, mappings []json.RawMessage, err error)
+}
+
+type loadedResumeForRecommend struct {
+	id               string
+	title            string
+	originalFilename string
+	mapping          json.RawMessage
+}
+
+type resumeRecommendSnapshot struct {
+	entries            []loadedResumeForRecommend
+	activeID           string
+	roles              []SearchRole
+	fallbackActiveOnly bool
+}
+
+func (h *Handler) preferredActiveResumeIDFromOwned(ctx context.Context, profileID string, entries []loadedResumeForRecommend, owned map[string]struct{}) string {
+	if h.repo != nil {
+		if p, perr := h.repo.GetApplicantProfile(ctx, profileID); perr == nil && p != nil && len(p.Extra) > 0 {
+			var extra map[string]any
+			if json.Unmarshal(p.Extra, &extra) == nil {
+				prefResume, _ := extra["activeResumeId"].(string)
+				prefResume = strings.TrimSpace(prefResume)
+				if prefResume != "" {
+					if _, uerr := database.ParseUUID(prefResume); uerr == nil {
+						if _, ok := owned[prefResume]; ok {
+							return prefResume
+						}
+						if len(entries) >= 200 && h.resumes != nil {
+							if _, ok, rerr := h.resumes.ResumeMappingForOwner(ctx, prefResume, profileID); rerr == nil && ok {
+								return prefResume
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+	if len(entries) > 0 {
+		return entries[0].id
+	}
+	return ""
+}
+
+func (h *Handler) loadResumeRecommendSnapshot(ctx context.Context, profileID string) resumeRecommendSnapshot {
 	if h.resumes == nil {
-		return out
+		return resumeRecommendSnapshot{}
+	}
+	if batchSrc, ok := h.resumes.(resumeMappingsForOwnerSource); ok {
+		ids, titles, filenames, mappings, err := batchSrc.ListResumeMappingsForOwner(ctx, profileID)
+		if err != nil || len(ids) == 0 {
+			return resumeRecommendSnapshot{}
+		}
+		entries := make([]loadedResumeForRecommend, 0, len(ids))
+		owned := make(map[string]struct{}, len(ids))
+		for i, rawID := range ids {
+			id := strings.TrimSpace(rawID)
+			if id == "" {
+				continue
+			}
+			var title, origFilename string
+			var mapping json.RawMessage
+			if i < len(titles) {
+				title = titles[i]
+			}
+			if i < len(filenames) {
+				origFilename = filenames[i]
+			}
+			if i < len(mappings) {
+				mapping = mappings[i]
+			}
+			entries = append(entries, loadedResumeForRecommend{
+				id:               id,
+				title:            title,
+				originalFilename: origFilename,
+				mapping:          mapping,
+			})
+			owned[id] = struct{}{}
+		}
+		if len(entries) == 0 {
+			return resumeRecommendSnapshot{}
+		}
+		var roles []SearchRole
+		if rStore, rok := h.roles(); rok {
+			roles, _ = rStore.ListSearchRoles(ctx, profileID)
+		}
+		return resumeRecommendSnapshot{
+			entries:  entries,
+			activeID: h.preferredActiveResumeIDFromOwned(ctx, profileID, entries, owned),
+			roles:    roles,
+		}
 	}
 	catSrc, ok := h.resumes.(extensionResumeCatalogSource)
 	if !ok {
-		// Fall back to active/latest résumé when the store does not expose catalog listing.
+		// Fall back to active/latest résumé when the store is a unit-test mock
+		// implementing only the base ResumeSource interface.
 		if activeID, _, found, err := h.preferredExtensionResumeSelection(ctx, profileID); err == nil && found && activeID != "" {
 			if mapping, ok2, merr := h.resumes.ResumeMappingForOwner(ctx, activeID, profileID); merr == nil && ok2 && len(mapping) > 0 {
-				res := evaluateJobMatch(mapping, job)
-				out.RecommendedResumeID = activeID
-				out.Recommendations = append(out.Recommendations, ResumeRecommendation{
-					ResumeID:      activeID,
-					Title:         "Active résumé",
-					Score:         res.Score,
-					Verdict:       res.Verdict,
-					MatchedSkills: nonNilSlice(res.MatchedSkills),
-					MissingSkills: nonNilSlice(res.MissingSkills),
-					IsActive:      true,
-				})
+				return resumeRecommendSnapshot{
+					entries: []loadedResumeForRecommend{{
+						id:      activeID,
+						title:   "Active résumé",
+						mapping: mapping,
+					}},
+					activeID:           activeID,
+					fallbackActiveOnly: true,
+				}
 			}
 		}
-		return out
+		return resumeRecommendSnapshot{}
 	}
 	raw, err := catSrc.ExtensionResumeCatalog(ctx, profileID)
 	if err != nil || len(raw) == 0 {
-		return out
+		return resumeRecommendSnapshot{}
 	}
-	var entries []catalogResumeEntry
-	if err := json.Unmarshal(raw, &entries); err != nil || len(entries) == 0 {
-		return out
+	var catEntries []catalogResumeEntry
+	if err := json.Unmarshal(raw, &catEntries); err != nil || len(catEntries) == 0 {
+		return resumeRecommendSnapshot{}
 	}
-	activeID, _, _, _ := h.preferredExtensionResumeSelection(ctx, profileID)
-
-	// Map resumeId -> search role metadata (first non-paused role bound to that resume).
-	roleByResume := map[string]SearchRole{}
-	if rStore, rok := h.roles(); rok {
-		if roles, rerr := rStore.ListSearchRoles(ctx, profileID); rerr == nil {
-			for _, role := range roles {
-				if role.Paused || strings.TrimSpace(role.ResumeID) == "" {
-					continue
-				}
-				if existing, exists := roleByResume[role.ResumeID]; !exists || (!roleTitleAffinity(job.Title, existing.Targeting.Titles) && roleTitleAffinity(job.Title, role.Targeting.Titles)) {
-					roleByResume[role.ResumeID] = role
-				}
-			}
-		}
-	}
-
-	recs := make([]ResumeRecommendation, 0, len(entries))
-	for _, entry := range entries {
-		if strings.TrimSpace(entry.ID) == "" {
+	entries := make([]loadedResumeForRecommend, 0, len(catEntries))
+	owned := make(map[string]struct{}, len(catEntries))
+	for _, entry := range catEntries {
+		id := strings.TrimSpace(entry.ID)
+		if id == "" {
 			continue
 		}
-		mapping, found, merr := h.resumes.ResumeMappingForOwner(ctx, entry.ID, profileID)
+		mapping, found, merr := h.resumes.ResumeMappingForOwner(ctx, id, profileID)
 		if merr != nil || !found {
 			continue
 		}
-		title := firstNonBlank(strings.TrimSpace(entry.Title), strings.TrimSpace(entry.OriginalFilename), "Untitled résumé")
+		entries = append(entries, loadedResumeForRecommend{
+			id:               id,
+			title:            entry.Title,
+			originalFilename: entry.OriginalFilename,
+			mapping:          mapping,
+		})
+		owned[id] = struct{}{}
+	}
+	if len(entries) == 0 {
+		return resumeRecommendSnapshot{}
+	}
+	var roles []SearchRole
+	if rStore, rok := h.roles(); rok {
+		roles, _ = rStore.ListSearchRoles(ctx, profileID)
+	}
+	return resumeRecommendSnapshot{
+		entries:  entries,
+		activeID: h.preferredActiveResumeIDFromOwned(ctx, profileID, entries, owned),
+		roles:    roles,
+	}
+}
+
+func (s resumeRecommendSnapshot) recommend(job JobMatchData) ResumeRecommendResult {
+	out := ResumeRecommendResult{Recommendations: []ResumeRecommendation{}}
+	if len(s.entries) == 0 {
+		return out
+	}
+	if s.fallbackActiveOnly {
+		entry := s.entries[0]
+		res := evaluateJobMatch(entry.mapping, job)
+		out.RecommendedResumeID = entry.id
+		out.Recommendations = append(out.Recommendations, ResumeRecommendation{
+			ResumeID:      entry.id,
+			Title:         entry.title,
+			Score:         res.Score,
+			Verdict:       res.Verdict,
+			MatchedSkills: nonNilSlice(res.MatchedSkills),
+			MissingSkills: nonNilSlice(res.MissingSkills),
+			IsActive:      true,
+		})
+		return out
+	}
+
+	// Map resumeId -> search role metadata (first non-paused role bound to that resume).
+	roleByResume := make(map[string]SearchRole, len(s.roles))
+	for _, role := range s.roles {
+		if role.Paused || strings.TrimSpace(role.ResumeID) == "" {
+			continue
+		}
+		if existing, exists := roleByResume[role.ResumeID]; !exists || (!roleTitleAffinity(job.Title, existing.Targeting.Titles) && roleTitleAffinity(job.Title, role.Targeting.Titles)) {
+			roleByResume[role.ResumeID] = role
+		}
+	}
+
+	recs := make([]ResumeRecommendation, 0, len(s.entries))
+	for _, entry := range s.entries {
+		title := firstNonBlank(strings.TrimSpace(entry.title), strings.TrimSpace(entry.originalFilename), "Untitled résumé")
 		score := 0
 		verdict := ""
 		var matched, missing []string
-		if len(mapping) > 0 && (strings.TrimSpace(job.Description) != "" || strings.TrimSpace(job.Title) != "") {
-			res := evaluateJobMatch(mapping, job)
+		if len(entry.mapping) > 0 && (strings.TrimSpace(job.Description) != "" || strings.TrimSpace(job.Title) != "") {
+			res := evaluateJobMatch(entry.mapping, job)
 			score = res.Score
 			verdict = res.Verdict
 			matched = res.MatchedSkills
@@ -148,7 +280,7 @@ func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, 
 		roleMatched := false
 		roleID := ""
 		roleName := ""
-		if role, hasRole := roleByResume[entry.ID]; hasRole {
+		if role, hasRole := roleByResume[entry.id]; hasRole {
 			roleID = role.ID
 			roleName = role.Name
 			if roleTitleAffinity(job.Title, role.Targeting.Titles) || roleTitleAffinity(job.Title, []string{role.Name}) {
@@ -169,7 +301,7 @@ func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, 
 			}
 		}
 		recs = append(recs, ResumeRecommendation{
-			ResumeID:      entry.ID,
+			ResumeID:      entry.id,
 			Title:         title,
 			RoleID:        roleID,
 			RoleName:      roleName,
@@ -177,7 +309,7 @@ func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, 
 			Verdict:       verdict,
 			MatchedSkills: nonNilSlice(matched),
 			MissingSkills: nonNilSlice(missing),
-			IsActive:      entry.ID == activeID,
+			IsActive:      entry.id == s.activeID,
 			RoleMatched:   roleMatched,
 		})
 	}
@@ -199,6 +331,10 @@ func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, 
 		out.RecommendedRoleName = recs[0].RoleName
 	}
 	return out
+}
+
+func (h *Handler) recommendResumesForJob(ctx context.Context, profileID string, job JobMatchData) ResumeRecommendResult {
+	return h.loadResumeRecommendSnapshot(ctx, profileID).recommend(job)
 }
 
 func (h *Handler) decodeRecommendJob(ctx context.Context, profileID string, r *http.Request) (JobMatchData, bool) {

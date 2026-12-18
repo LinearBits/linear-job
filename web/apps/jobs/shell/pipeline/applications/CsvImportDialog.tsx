@@ -2,10 +2,17 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'r
 import { CheckCircle2, CircleSlash, FileUp, TriangleAlert, Upload } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
+import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '../PipelineDialog';
 import type { ApplicationUrlInput } from './applicationsByUrlApi';
-import { CSV_IMPORT_LIMIT, planCsvImport, type ImportRow } from './trackerCsvImport';
-import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
+import { CSV_IMPORT_LIMIT } from './trackerCsvImport';
+import {
+  pickDefaultXlsxSheet,
+  planEnhancedCsvText,
+  planSpreadsheetImport,
+  type EnhancedImportRow,
+} from './trackerLeadImport';
+import { parseXlsxWorkbook, type ParsedXlsxWorkbook } from './trackerXlsx';
 import type { AddJobOptions, PipelineMutationResult } from './usePipelineApplications';
 
 /** Larger files are almost certainly not an application list. */
@@ -22,7 +29,7 @@ export interface CsvImportSummary {
   failed: number;
 }
 
-function stageLabel(row: Extract<ImportRow, { ok: true }>): string {
+function stageLabel(row: Extract<EnhancedImportRow, { ok: true }>): string {
   return row.stage === 'applied' ? 'Applied' : 'Saved';
 }
 
@@ -52,6 +59,8 @@ export function CsvImportDialog({
   const cancelRef = useRef(false);
   const aliveRef = useRef(true);
   const [text, setText] = useState('');
+  const [workbook, setWorkbook] = useState<ParsedXlsxWorkbook | null>(null);
+  const [selectedSheet, setSelectedSheet] = useState<string>('');
   const [fileName, setFileName] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const [running, setRunning] = useState(false);
@@ -66,10 +75,37 @@ export function CsvImportDialog({
     };
   }, []);
 
-  const plan = useMemo(() => (text.trim() ? planCsvImport(text) : null), [text]);
+  const plan = useMemo(() => {
+    if (workbook) {
+      if (selectedSheet === '__ALL__') {
+        const sheets = workbook.sheetNames
+          .map((name) => workbook.sheets[name])
+          .filter((s): s is NonNullable<typeof s> => Boolean(s && s.headers.length > 0));
+        if (sheets.length === 0) return planEnhancedCsvText('');
+        const firstHeaders = sheets[0]!.headers;
+        const mergedRows: string[][] = [];
+        for (const s of sheets) {
+          const colIdx = firstHeaders.map((h) =>
+            s.headers.findIndex((sh) => sh.trim().toLowerCase() === h.trim().toLowerCase()),
+          );
+          for (const r of s.rows) {
+            mergedRows.push(colIdx.map((idx) => (idx === -1 ? '' : (r[idx] ?? ''))));
+          }
+        }
+        return planSpreadsheetImport(firstHeaders, mergedRows);
+      }
+      const sheet = workbook.sheets[selectedSheet];
+      if (!sheet) return planEnhancedCsvText('');
+      return planSpreadsheetImport(sheet.headers, sheet.rows);
+    }
+    return text.trim() ? planEnhancedCsvText(text) : null;
+  }, [workbook, selectedSheet, text]);
+
   const ready = useMemo(
     () =>
-      (plan?.rows ?? []).filter((row): row is Extract<ImportRow, { ok: true }> => row.ok === true),
+      (plan?.rows ?? []).filter(
+        (row): row is Extract<EnhancedImportRow, { ok: true }> => row.ok === true,
+      ),
     [plan],
   );
   const skippedInFile = (plan?.rows.length ?? 0) - ready.length;
@@ -86,15 +122,35 @@ export function CsvImportDialog({
       setFileError('That file is larger than 2 MB. Export only the application rows.');
       return;
     }
-    if (/\.(xlsx?|numbers|ods)$/i.test(file.name)) {
+    if (/\.(xls|numbers|ods)$/i.test(file.name)) {
       setFileError(
-        'That is a spreadsheet workbook, not a CSV. Export it as CSV first, or copy the rows and paste them below.',
+        'Legacy binary workbooks (.xls, .numbers, .ods) are not supported directly. Save as .xlsx or .csv first.',
       );
+      return;
+    }
+    if (/\.xlsx$/i.test(file.name)) {
+      try {
+        const buffer = await file.arrayBuffer();
+        const parsed = await parseXlsxWorkbook(buffer);
+        if (!aliveRef.current) return;
+        setWorkbook(parsed);
+        setSelectedSheet(pickDefaultXlsxSheet(parsed));
+        setText('');
+        setFileName(file.name);
+        setOutcomes(null);
+      } catch (err) {
+        if (!aliveRef.current) return;
+        setFileError(
+          err instanceof Error ? err.message : 'Could not read that Excel (.xlsx) workbook.',
+        );
+      }
       return;
     }
     try {
       const content = await file.text();
       if (!aliveRef.current) return;
+      setWorkbook(null);
+      setSelectedSheet('');
       setFileName(file.name);
       setOutcomes(null);
       setText(content);
@@ -143,6 +199,7 @@ export function CsvImportDialog({
               ...(row.location ? { location: row.location } : {}),
               status: row.stage,
               ...(appliedAt ? { appliedAt } : {}),
+              ...(row.leadFields ?? {}),
             });
       } catch {
         result = { ok: false, error: 'Could not reach the server.' };
@@ -166,7 +223,7 @@ export function CsvImportDialog({
     onDone({ imported: added, skipped: skippedInFile + (ready.length - added - failed), failed });
   };
 
-  const rowStatus = (row: ImportRow) => {
+  const rowStatus = (row: EnhancedImportRow) => {
     if (!row.ok) {
       return (
         <span className="inline-flex items-center gap-1 text-ink3">
@@ -203,7 +260,7 @@ export function CsvImportDialog({
   return (
     <PipelineDialog
       title="Import from CSV"
-      description="Add many roles at once from a spreadsheet: upload a .csv or paste the rows. Columns are matched by name: URL or Link, Title or Role, Company, Status or Stage, Applied date, Location."
+      description="Add many roles at once from a .csv or Excel (.xlsx) workbook, or paste the rows below. Supports URL, Title, Company, Status, Applied date, Follow-up date, Next action, Priority, Rate, Source, and Notes."
       icon={FileUp}
       onClose={running ? stop : done ? finish : onClose}
       className="max-w-2xl"
@@ -216,18 +273,39 @@ export function CsvImportDialog({
                 ref={fileRef}
                 id={`${id}-file`}
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,text/csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                 className="sr-only"
                 aria-label="CSV file"
                 onChange={(event) => void onFile(event)}
               />
               <Button size="sm" onClick={() => fileRef.current?.click()}>
                 <Upload className="h-3.5 w-3.5" aria-hidden />
-                Choose a .csv file
+                Choose .csv or .xlsx file
               </Button>
               <span className="min-w-0 truncate text-[length:var(--fs-xs)] text-ink3">
                 {fileName ?? 'or paste the rows below'}
               </span>
+              {workbook && workbook.sheetNames.length > 1 ? (
+                <label className="ml-auto inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2">
+                  Sheet
+                  <select
+                    aria-label="Workbook sheet"
+                    value={selectedSheet}
+                    onChange={(event) => {
+                      setSelectedSheet(event.target.value);
+                      setOutcomes(null);
+                    }}
+                    className="h-7 rounded-md border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink"
+                  >
+                    {workbook.sheetNames.map((name) => (
+                      <option key={name} value={name}>
+                        {name} ({workbook.sheets[name]?.rows.length ?? 0})
+                      </option>
+                    ))}
+                    <option value="__ALL__">All sheets combined</option>
+                  </select>
+                </label>
+              ) : null}
             </div>
             <label htmlFor={`${id}-paste`} className="sr-only">
               CSV text
@@ -238,6 +316,8 @@ export function CsvImportDialog({
               rows={4}
               onChange={(event) => {
                 setFileName(null);
+                setWorkbook(null);
+                setSelectedSheet('');
                 setText(event.target.value);
               }}
               placeholder={

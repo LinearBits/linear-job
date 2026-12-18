@@ -106,6 +106,20 @@ func (m *featureTestStore) GetJobApplyEmail(ctx context.Context, jobID string) (
 	return "", "", nil
 }
 
+func (m *featureTestStore) ListApplicationsByIDs(ctx context.Context, profileID string, ids []string) ([]Application, error) {
+	out := make([]Application, 0, len(ids))
+	for _, id := range ids {
+		app, err := m.GetApplication(ctx, id, profileID)
+		if err != nil {
+			return nil, err
+		}
+		if app != nil {
+			out = append(out, *app)
+		}
+	}
+	return out, nil
+}
+
 func (m *featureTestStore) GetApplication(ctx context.Context, id, profileID string) (*Application, error) {
 	if m.app != nil {
 		return m.app, nil

@@ -36,6 +36,8 @@ import {
 } from '@jobs/shell/hub/shared/JobsCondense';
 import type { stageCounts } from './PipelineBoard';
 import { downloadTrackerCsv } from './trackerCsv';
+import { downloadTrackerXlsx } from './trackerXlsx';
+import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { pipelineSummary } from './useApplicationsPageNavigation';
 
 /** Stage pills shown in the command row; the rest fold into a "+N" popover. */
@@ -180,7 +182,7 @@ export function ApplicationsCommandBar({
                       <MenuItem
                         icon={FileUp}
                         label="Import from CSV…"
-                        hint="Up to 200 roles from a spreadsheet"
+                        hint="Up to 600 roles from .csv or .xlsx"
                         opensDialog
                         close={close}
                         onClick={onOpenImport}
@@ -197,14 +199,23 @@ export function ApplicationsCommandBar({
                     </>
                   ) : null}
                   {signedIn && !privateHidden && (
-                    <MenuItem
-                      icon={BellRing}
-                      label="Follow-up queue"
-                      hint="Thank-you notes and nudges that are due"
-                      opensDialog
-                      close={close}
-                      onClick={onOpenFollowUps}
-                    />
+                    <>
+                      <MenuItem
+                        icon={BellRing}
+                        label="Follow-up queue"
+                        hint="Thank-you notes and nudges that are due"
+                        opensDialog
+                        close={close}
+                        onClick={onOpenFollowUps}
+                      />
+                      <MenuItem
+                        icon={Activity}
+                        label="Follow-ups & history"
+                        hint="Due, upcoming schedules, and completed outreach"
+                        to={JOBS_PATHS.followUps}
+                        close={close}
+                      />
+                    </>
                   )}
                   {!empty && signedIn ? (
                     <>
@@ -230,6 +241,24 @@ export function ApplicationsCommandBar({
                   {!empty ? (
                     <>
                       <MenuLabel>Export</MenuLabel>
+                      <MenuItem
+                        icon={Sheet}
+                        label="Excel workbook (.xlsx)"
+                        hint="Applications, follow-up queue, and outreach history"
+                        close={close}
+                        onClick={() => {
+                          void getFollowUpHistory(200)
+                            .catch(() => null)
+                            .then((hist) =>
+                              downloadTrackerXlsx({
+                                applications: ordered,
+                                due: hist?.due ?? [],
+                                upcoming: hist?.upcoming ?? [],
+                                history: hist?.history ?? [],
+                              }),
+                            );
+                        }}
+                      />
                       <MenuItem
                         icon={Download}
                         label="CSV of this view"

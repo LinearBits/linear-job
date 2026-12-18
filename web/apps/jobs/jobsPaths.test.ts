@@ -28,4 +28,8 @@ describe('Learn → Jobs links', () => {
   it('drops empty query values', () => {
     expect(jobsLink('pipeline', { q: '' })).toBe(jobsHref(JOBS_PATHS.pipeline));
   });
+
+  it('exposes the dedicated Pipeline follow-ups workspace path', () => {
+    expect(JOBS_PATHS.followUps).toBe('/jobs/pipeline/follow-ups');
+  });
 });

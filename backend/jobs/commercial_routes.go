@@ -8,6 +8,7 @@ func (h *Handler) registerCommercialFeatureRoutes(mux access.Router) {
 	// Pipeline velocity, follow-up cadence queue & executive weekly report (#1, #4, #11).
 	mux.HandleFunc("GET /api/jobs/analytics/velocity", h.handlePipelineVelocity)
 	mux.HandleFunc("GET /api/jobs/pipeline/follow-up-queue", h.handleListFollowUpQueue)
+	mux.HandleFunc("GET /api/jobs/pipeline/follow-ups/history", h.handleListFollowUpHistory)
 	mux.HandleFunc("POST /api/jobs/follow-ups/act", h.handleFollowUpAction)
 	mux.HandleFunc("GET /api/jobs/fast-track/daily-plan", h.handleDailyBattlePlan)
 	mux.HandleFunc("POST /api/jobs/fast-track/playbook", h.handleRoleFastTrackPlaybook)

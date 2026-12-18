@@ -292,6 +292,34 @@ func TestExtensionBootstrapUsesApplicationAlias(t *testing.T) {
 	}
 }
 
+func TestExtensionBootstrapFallsBackToProfileEmailWithoutApplyInbox(t *testing.T) {
+	t.Parallel()
+	const token = "ljx_bootstrap-fallback-token"
+	store := &extensionTestStore{
+		authTokenHash: extensionTokenHash(token),
+		applicantProfile: ApplicantProfile{
+			ProfileID: proProfile().ID,
+			Email:     "personal@example.com",
+		},
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/extension/v1/bootstrap", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	res := httptest.NewRecorder()
+	extensionTestMux(store).ServeHTTP(res, req)
+	if res.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", res.Code, res.Body.String())
+	}
+	var body struct {
+		Profile ApplicantProfile `json:"profile"`
+	}
+	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Profile.Email != "personal@example.com" {
+		t.Fatalf("bootstrap email = %q, want saved profile email when apply inbox is unset", body.Profile.Email)
+	}
+}
+
 func TestExtensionTokenListIsNotCacheable(t *testing.T) {
 	t.Parallel()
 	store := &extensionTestStore{}

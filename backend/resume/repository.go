@@ -266,6 +266,50 @@ func (r *Repository) ResumeMappingForOwner(ctx context.Context, id, ownerID stri
 	return res.Mapping, true, nil
 }
 
+// ListResumeMappingsForOwner loads an owner's live résumé titles, original
+// filenames, and structured mappings in one query (up to 200 summaries,
+// newest first) so multi-résumé recommendation scoring avoids N+1 reads and
+// variant queries.
+func (r *Repository) ListResumeMappingsForOwner(
+	ctx context.Context,
+	ownerID string,
+) (ids, titles, filenames []string, mappings []json.RawMessage, err error) {
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+select r.id::text, r.title, r.original_filename, r.mapping
+from linear_job.resumes r
+where r.owner_profile_id = $1
+  and r.deleted_at is null
+order by r.created_at desc
+limit 200`, uid)
+	if err != nil {
+		return nil, nil, nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			id           string
+			title        string
+			origFilename string
+			rawMapping   []byte
+		)
+		if err := rows.Scan(&id, &title, &origFilename, &rawMapping); err != nil {
+			return nil, nil, nil, nil, err
+		}
+		ids = append(ids, id)
+		titles = append(titles, title)
+		filenames = append(filenames, origFilename)
+		mappings = append(mappings, json.RawMessage(rawMapping))
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, nil, nil, err
+	}
+	return ids, titles, filenames, mappings, nil
+}
+
 // ErrResumeVersionConflict is a save from a copy older than the stored one.
 var ErrResumeVersionConflict = errors.New("resume changed since it was read")
 

@@ -172,6 +172,101 @@ func (r *Repository) ListResumeVariants(ctx context.Context, resumeID, ownerID s
 	return out, nil
 }
 
+// ListResumeVariantsForResumes loads tailored variants for multiple owned,
+// non-deleted résumés in a single query, preserving ListResumeVariants'
+// newest-first ordering and 100-variant-per-résumé ceiling.
+func (r *Repository) ListResumeVariantsForResumes(
+	ctx context.Context,
+	ownerID string,
+	resumeIDs []string,
+) (map[string][]ResumeVariant, error) {
+	out := make(map[string][]ResumeVariant, len(resumeIDs))
+	if len(resumeIDs) == 0 {
+		return out, nil
+	}
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, err
+	}
+	rids := make([]pgtype.UUID, 0, len(resumeIDs))
+	seen := make(map[pgtype.UUID]struct{}, len(resumeIDs))
+	for _, raw := range resumeIDs {
+		rid, ok := database.ResourceUUID(raw)
+		if !ok {
+			continue
+		}
+		if _, dup := seen[rid]; dup {
+			continue
+		}
+		seen[rid] = struct{}{}
+		rids = append(rids, rid)
+	}
+	if len(rids) == 0 {
+		return out, nil
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+select
+  v.id::text,
+  v.resume_id::text,
+  v.owner_profile_id::text,
+  v.label,
+  v.focus,
+  v.target_role,
+  v.mode,
+  v.mapping,
+  v.job_id,
+  v.job_title,
+  v.job_company,
+  v.created_at
+from linear_job.resume_variants v
+where v.owner_profile_id = $1
+  and v.resume_id = any($2::uuid[])
+  and exists (
+    select 1 from linear_job.resumes r
+    where r.id = v.resume_id and r.deleted_at is null
+  )
+order by v.created_at desc`, uid, rids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			v         ResumeVariant
+			mapping   []byte
+			jobID     pgtype.UUID
+			createdAt pgtype.Timestamptz
+		)
+		if err := rows.Scan(
+			&v.ID,
+			&v.ResumeID,
+			&v.OwnerProfileID,
+			&v.Label,
+			&v.Focus,
+			&v.TargetRole,
+			&v.Mode,
+			&mapping,
+			&jobID,
+			&v.JobTitle,
+			&v.JobCompany,
+			&createdAt,
+		); err != nil {
+			return nil, err
+		}
+		if len(out[v.ResumeID]) >= 100 {
+			continue
+		}
+		v.Mapping = json.RawMessage(mapping)
+		v.JobID = strPtrOrNil(database.PgUUIDString(jobID))
+		v.CreatedAt = database.PgTimestamptzTime(createdAt)
+		out[v.ResumeID] = append(out[v.ResumeID], v)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // ResumeFileForOwner satisfies jobs.ResumeSource: returns the original
 // uploaded résumé file for an owned résumé so the assisted-apply flow can
 // attach it to the employer email. ok=false when the résumé is not owned by

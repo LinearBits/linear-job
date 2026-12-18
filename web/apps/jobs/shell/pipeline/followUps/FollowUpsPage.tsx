@@ -1,0 +1,517 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  BellRing,
+  CalendarClock,
+  CheckCircle2,
+  Download,
+  FileUp,
+  History,
+  RefreshCw,
+  Search,
+} from 'lucide-react';
+import { Button } from '@linearbits/shared/ui/formControls';
+import { Notice, Skeleton } from '@linearbits/design/components';
+import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
+import { useToast } from '@linearbits/shared/ui/toast';
+import {
+  JobsCommandRow,
+  JobsSegmented,
+  JobsStatPills,
+  type JobsSegment,
+  type JobsStat,
+} from '@jobs/design/components/JobsCommandRow';
+import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { actOnFollowUp, type FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
+import {
+  getFollowUpHistory,
+  type FollowUpHistoryResponse,
+} from '@jobs/shell/jobs/data/followUpsHistoryApi';
+import { createApplication, listAllApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
+import { upsertApplicationByUrl } from '../applications/applicationsByUrlApi';
+import { CsvImportDialog } from '../applications/CsvImportDialog';
+import { FollowUpRow, itemKey } from '../applications/FollowUpRow';
+import { downloadTrackerXlsx } from '../applications/trackerXlsx';
+import { FollowUpHistoryRow } from './FollowUpHistoryRow';
+
+const EmailComposeDialog = lazy(() =>
+  import('../inbox/EmailComposeDialog').then((m) => ({ default: m.EmailComposeDialog })),
+);
+
+type FollowUpView = 'all' | 'due' | 'upcoming' | 'history';
+
+const VIEW_SEGMENTS: readonly JobsSegment<FollowUpView>[] = [
+  { id: 'all', label: 'All' },
+  { id: 'due', label: 'Due', icon: BellRing },
+  { id: 'upcoming', label: 'Upcoming', icon: CalendarClock },
+  { id: 'history', label: 'History', icon: History },
+];
+
+const HISTORY_CHANNELS = [
+  { id: 'all', label: 'All' },
+  { id: 'outreach', label: 'Outreach' },
+  { id: 'email', label: 'Email' },
+  { id: 'linkedin', label: 'LinkedIn' },
+  { id: 'reminder', label: 'Reminders' },
+  { id: 'call', label: 'Call' },
+  { id: 'touch', label: 'CRM touch' },
+] as const;
+
+export function FollowUpsPage() {
+  const signedIn = useSignedIn();
+  const navigate = useNavigate();
+  const { push } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  const rawView = searchParams.get('tab');
+  const view: FollowUpView =
+    rawView === 'due' || rawView === 'upcoming' || rawView === 'history' || rawView === 'all'
+      ? rawView
+      : 'all';
+
+  const [data, setData] = useState<FollowUpHistoryResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [channelFilter, setChannelFilter] = useState<string>('all');
+  const [importing, setImporting] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [compose, setCompose] = useState<{
+    item: FollowUpQueueItem;
+    initial: { applicationId?: string; to?: string; subject: string; body: string };
+  } | null>(null);
+
+  const load = useCallback(async (background = false) => {
+    if (background) setRefreshing(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const next = await getFollowUpHistory(150);
+      setData(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load follow-ups.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    void load(false);
+  }, [signedIn, load]);
+
+  const setView = (next: FollowUpView) => {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === 'all') params.delete('tab');
+        else params.set('tab', next);
+        return params;
+      },
+      { replace: true },
+    );
+  };
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filteredDue = useMemo(() => {
+    const list = data?.due ?? [];
+    if (!normalizedQuery) return list;
+    return list.filter((item) =>
+      `${item.jobTitle} ${item.company} ${item.reason} ${item.nextAction ?? ''} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''}`
+        .toLowerCase()
+        .includes(normalizedQuery),
+    );
+  }, [data?.due, normalizedQuery]);
+
+  const filteredUpcoming = useMemo(() => {
+    const list = data?.upcoming ?? [];
+    if (!normalizedQuery) return list;
+    return list.filter((item) =>
+      `${item.jobTitle} ${item.company} ${item.reason} ${item.nextAction ?? ''} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''}`
+        .toLowerCase()
+        .includes(normalizedQuery),
+    );
+  }, [data?.upcoming, normalizedQuery]);
+
+  const filteredHistory = useMemo(() => {
+    const list = data?.history ?? [];
+    return list.filter((item) => {
+      if (channelFilter !== 'all') {
+        const kind = (item.channel || item.kind || '').toLowerCase();
+        if (channelFilter === 'touch') {
+          if (item.targetType !== 'contact' && item.kind !== 'touch') return false;
+        } else if (kind !== channelFilter && item.kind !== channelFilter) {
+          return false;
+        }
+      }
+      if (!normalizedQuery) return true;
+      return `${item.jobTitle} ${item.company} ${item.note} ${item.recipientName ?? ''} ${item.recipientEmail ?? ''} ${item.channel ?? ''}`
+        .toLowerCase()
+        .includes(normalizedQuery);
+    });
+  }, [data?.history, channelFilter, normalizedQuery]);
+
+  const stats = useMemo<JobsStat[]>(() => {
+    const dueCount = data?.counts.due ?? 0;
+    const upCount = data?.counts.upcoming ?? 0;
+    const histCount = data?.counts.history ?? 0;
+    return [
+      {
+        id: 'due',
+        label: 'Due',
+        value: dueCount,
+        ...(dueCount > 0 ? { hue: 'amber' as const } : {}),
+        active: view === 'due',
+        onClick: () => setView('due'),
+      },
+      {
+        id: 'upcoming',
+        label: 'Upcoming',
+        value: upCount,
+        hue: 'sky',
+        active: view === 'upcoming',
+        onClick: () => setView('upcoming'),
+      },
+      {
+        id: 'history',
+        label: 'Completed',
+        value: histCount,
+        ...(histCount > 0 ? { hue: 'emerald' as const } : {}),
+        active: view === 'history',
+        onClick: () => setView('history'),
+      },
+    ];
+  }, [data?.counts, view]);
+
+  async function handleExportXlsx() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const appResult = await listAllApplicationsStrict();
+      const applications = appResult.ok ? appResult.applications : [];
+      await downloadTrackerXlsx({
+        applications,
+        due: data?.due ?? [],
+        upcoming: data?.upcoming ?? [],
+        history: data?.history ?? [],
+      });
+      push('Downloaded Excel tracker (.xlsx) with queue & history.', 'good');
+    } catch {
+      push('Could not export workbook right now.', 'bad');
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  async function recordSentEmail(item: FollowUpQueueItem) {
+    await actOnFollowUp({
+      action: 'log_outreach',
+      targetType: item.targetType === 'contact' ? 'contact' : 'application',
+      ...(item.applicationId ? { applicationId: item.applicationId } : {}),
+      ...(item.contactId ? { contactId: item.contactId } : {}),
+      channel: 'email',
+      followUpDays: 5,
+      note: 'Sent follow-up email from Pipeline Follow-ups',
+    }).catch(() => {});
+    setCompose(null);
+    void load(true);
+  }
+
+  function updateQueueItem(listKey: 'due' | 'upcoming', updated: FollowUpQueueItem) {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            [listKey]: prev[listKey].map((row) => (itemKey(row) === itemKey(updated) ? updated : row)),
+          }
+        : prev,
+    );
+  }
+
+  const openApplication = (appId: string) => {
+    navigate(`${JOBS_PATHS.pipeline}?app=${encodeURIComponent(appId)}`);
+  };
+
+  if (!signedIn) {
+    return (
+      <div className="grid gap-3">
+        <JobsCommandRow
+          title="Follow-ups"
+          hue="amber"
+          subtitle="Due reminders, scheduled follow-ups, and completed outreach history"
+        />
+        <ProductAuthGate
+          variant="pipeline"
+          icon={<CalendarClock className="h-6 w-6" strokeWidth={1.5} />}
+          eyebrow="Follow-ups"
+          title="Track follow-ups and outreach history"
+          lede="Keep every reminder, follow-up date, email, LinkedIn touchpoint, and Excel import synced in one place."
+          features={[
+            {
+              icon: <BellRing className="h-4 w-4" />,
+              label: 'Due and upcoming scheduled follow-ups across roles and contacts',
+            },
+            {
+              icon: <History className="h-4 w-4" />,
+              label: 'Permanent log of completed emails, LinkedIn touches, and reminders',
+            },
+            {
+              icon: <Download className="h-4 w-4" />,
+              label: 'Direct Excel (.xlsx) & CSV import/export with priority and rate metadata',
+            },
+          ]}
+        />
+      </div>
+    );
+  }
+
+  const showDue = view === 'all' || view === 'due';
+  const showUpcoming = view === 'all' || view === 'upcoming';
+  const showHistory = view === 'all' || view === 'history';
+
+  return (
+    <div className="grid gap-3">
+      <JobsCommandRow
+        title="Follow-ups"
+        hue="amber"
+        subtitle="Stay ahead of due nudges, upcoming schedules, and completed outreach"
+        stats={<JobsStatPills label="Follow-up counts" items={stats} />}
+        views={
+          <JobsSegmented
+            label="Follow-ups view"
+            size="sm"
+            value={view}
+            options={VIEW_SEGMENTS}
+            onChange={setView}
+          />
+        }
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button size="xs" variant="quiet" onClick={() => setImporting(true)}>
+              <FileUp className="h-3.5 w-3.5" aria-hidden />
+              Import XLSX / CSV
+            </Button>
+            <Button
+              size="xs"
+              variant="quiet"
+              loading={exporting}
+              onClick={() => void handleExportXlsx()}
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden />
+              Export .xlsx
+            </Button>
+            <Button
+              size="xs"
+              variant="quiet"
+              aria-label="Refresh follow-ups"
+              loading={refreshing}
+              onClick={() => void load(true)}
+            >
+              {refreshing ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="relative block min-w-0 flex-1 sm:max-w-sm">
+          <Search
+            className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
+            aria-hidden
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by role, company, note, contact…"
+            aria-label="Filter follow-ups"
+            className="h-8 w-full rounded-[0.625rem] border border-edge bg-panel pl-8 pr-3 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
+          />
+        </label>
+        {showHistory ? (
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="History channel">
+            {HISTORY_CHANNELS.map((ch) => (
+              <button
+                key={ch.id}
+                type="button"
+                aria-pressed={channelFilter === ch.id}
+                onClick={() => setChannelFilter(ch.id)}
+                className={
+                  channelFilter === ch.id
+                    ? 'rounded-md bg-ink px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-bg'
+                    : 'rounded-md px-2 py-1 text-[length:var(--fs-2xs)] text-ink2 hover:bg-panel2 hover:text-ink'
+                }
+              >
+                {ch.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <Link
+          to={JOBS_PATHS.pipeline}
+          className="ml-auto text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink hover:underline"
+        >
+          Back to applications
+        </Link>
+      </div>
+
+      {error ? (
+        <Notice
+          compact
+          badge="Could not load"
+          badgeTone="warning"
+          title={error}
+          actions={
+            <Button size="xs" onClick={() => void load(false)}>
+              Retry
+            </Button>
+          }
+        />
+      ) : null}
+
+      {loading && !data ? (
+        <div className="grid gap-2" role="status" aria-label="Loading follow-ups">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : null}
+
+      {data && showDue ? (
+        <section className="grid gap-2" aria-labelledby="due-followups-heading">
+          <div className="flex items-center justify-between">
+            <h2 id="due-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+              Due &amp; Overdue ({filteredDue.length})
+            </h2>
+          </div>
+          {filteredDue.length === 0 ? (
+            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+              Nothing overdue right now.
+            </p>
+          ) : (
+            <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
+              {filteredDue.map((item) => (
+                <FollowUpRow
+                  key={itemKey(item)}
+                  item={item}
+                  onRemove={() => void load(true)}
+                  onOpen={item.applicationId ? () => openApplication(item.applicationId) : undefined}
+                  onChange={(updated) => updateQueueItem('due', updated)}
+                  onCompose={() =>
+                    setCompose({
+                      item,
+                      initial: {
+                        ...(item.applicationId ? { applicationId: item.applicationId } : {}),
+                        ...(item.recipientEmail ? { to: item.recipientEmail } : {}),
+                        subject: item.suggestedSubject,
+                        body: item.suggestedBody,
+                      },
+                    })
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {data && showUpcoming ? (
+        <section className="grid gap-2" aria-labelledby="upcoming-followups-heading">
+          <h2 id="upcoming-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+            Upcoming Scheduled ({filteredUpcoming.length})
+          </h2>
+          {filteredUpcoming.length === 0 ? (
+            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+              No future follow-ups scheduled yet. Use +3d / +7d or import a tracker sheet to schedule one.
+            </p>
+          ) : (
+            <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
+              {filteredUpcoming.map((item) => (
+                <FollowUpRow
+                  key={itemKey(item)}
+                  item={item}
+                  onRemove={() => void load(true)}
+                  onOpen={item.applicationId ? () => openApplication(item.applicationId) : undefined}
+                  onChange={(updated) => updateQueueItem('upcoming', updated)}
+                  onCompose={() =>
+                    setCompose({
+                      item,
+                      initial: {
+                        ...(item.applicationId ? { applicationId: item.applicationId } : {}),
+                        ...(item.recipientEmail ? { to: item.recipientEmail } : {}),
+                        subject: item.suggestedSubject,
+                        body: item.suggestedBody,
+                      },
+                    })
+                  }
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {data && showHistory ? (
+        <section className="grid gap-2" aria-labelledby="history-followups-heading">
+          <div className="flex items-center gap-1.5">
+            <CheckCircle2 className="h-4 w-4 text-good" aria-hidden />
+            <h2 id="history-followups-heading" className="text-[length:var(--fs-sm)] font-semibold text-ink">
+              Completed Follow-up History ({filteredHistory.length})
+            </h2>
+          </div>
+          {filteredHistory.length === 0 ? (
+            <p className="rounded-lg border border-edge bg-panel px-4 py-4 text-[length:var(--fs-xs)] text-ink3">
+              Completed reminders, outreach messages, emails, and CRM touches appear here automatically.
+            </p>
+          ) : (
+            <ul className="grid divide-y divide-[var(--jobs-hairline)] rounded-lg border border-edge bg-panel">
+              {filteredHistory.map((item) => (
+                <FollowUpHistoryRow
+                  key={item.id}
+                  item={item}
+                  onOpenApplication={openApplication}
+                  onScheduledFollowUp={() => void load(true)}
+                />
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {importing ? (
+        <CsvImportDialog
+          onAddJob={async (jobId, opts) => {
+            const created = await createApplication(jobId, opts?.status, opts?.appliedAt);
+            return created
+              ? { ok: true }
+              : { ok: false, error: 'Could not add application from catalog.' };
+          }}
+          onAddUrl={upsertApplicationByUrl}
+          onClose={() => setImporting(false)}
+          onDone={(summary) => {
+            setImporting(false);
+            push(
+              `Imported ${summary.imported} role${summary.imported === 1 ? '' : 's'} (${summary.skipped} skipped${summary.failed ? `, ${summary.failed} failed` : ''}).`,
+              summary.failed ? 'warn' : 'good',
+            );
+            void load(true);
+          }}
+        />
+      ) : null}
+
+      {compose ? (
+        <Suspense fallback={null}>
+          <EmailComposeDialog
+            isOpen
+            initial={compose.initial}
+            onClose={() => setCompose(null)}
+            onSent={() => void recordSentEmail(compose.item)}
+          />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+}

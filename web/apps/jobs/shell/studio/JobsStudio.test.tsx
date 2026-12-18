@@ -81,6 +81,7 @@ describe('Jobs Studio components', () => {
     const links = within(pages).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
       'Applications',
+      'Follow-ups',
       'Inbox',
       'Interviews',
       'Work Search Log',
@@ -250,6 +251,7 @@ describe('Jobs Studio components', () => {
       '/jobs/market',
       '/jobs/market/salaries',
       '/jobs/pipeline',
+      '/jobs/pipeline/follow-ups',
       '/jobs/pipeline/inbox',
       '/jobs/pipeline/interviews',
       '/jobs/work-search',

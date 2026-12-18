@@ -59,8 +59,16 @@ hits AS (
            CASE WHEN lower(c.name) = lower(q.raw) THEN 0.92 WHEN c.name ILIKE q.pat ESCAPE '\' THEN 0.58 ELSE 0.0 END
          )::float8
     FROM linear_job.jobtrace_companies c, q
-   WHERE c.name ILIKE q.pat ESCAPE '\'
-      OR c.domain ILIKE q.pat ESCAPE '\'
+   WHERE (c.name ILIKE q.pat ESCAPE '\' OR c.domain ILIKE q.pat ESCAPE '\')
+     AND c.ats_provider <> 'extension'
+     AND EXISTS (
+       SELECT 1
+         FROM linear_job.jobtrace_jobs j
+        WHERE j.company_id = c.id
+          AND NOT j.hidden
+          AND j.status = 'active'
+          AND (j.owner_profile_id IS NULL OR j.owner_profile_id = $1)
+     )
 )
 SELECT kind, id, title, subtitle, score
   FROM hits

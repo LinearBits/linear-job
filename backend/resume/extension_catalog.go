@@ -36,12 +36,17 @@ func (r *Repository) ExtensionResumeCatalog(ctx context.Context, ownerID string)
 	if err != nil {
 		return nil, err
 	}
+	resumeIDs := make([]string, 0, len(summaries))
+	for _, s := range summaries {
+		resumeIDs = append(resumeIDs, s.ID)
+	}
+	variantsByResume, err := r.ListResumeVariantsForResumes(ctx, ownerID, resumeIDs)
+	if err != nil {
+		return nil, err
+	}
 	items := make([]extensionResumeItem, 0, len(summaries))
 	for _, s := range summaries {
-		variants, verr := r.ListResumeVariants(ctx, s.ID, ownerID)
-		if verr != nil {
-			return nil, verr
-		}
+		variants := variantsByResume[s.ID]
 		vItems := make([]extensionResumeVariantItem, 0, len(variants))
 		for _, v := range variants {
 			vItems = append(vItems, extensionResumeVariantItem{

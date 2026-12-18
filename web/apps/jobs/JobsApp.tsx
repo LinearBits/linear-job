@@ -12,6 +12,15 @@ import { ResumeParserRoot } from '@jobs/shell/resume-parser/ResumeParserRoot';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsHubLayout } from '@jobs/shell/dashboard/JobsHubLayout';
 import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
+import {
+  ApplicationsPage,
+  FollowUpsPage,
+  InboxPage,
+  InterviewsHubPage,
+  NetworkCrmPage,
+  PipelineLayout,
+} from '@jobs/shell/pipeline';
+import { AIApplyPage, ApplyKitLayout, WritingKitHubPage } from '@jobs/shell/apply';
 import './styles/jobs.css';
 import './styles/jobs-design.css';
 import './styles/jobs-command.css';
@@ -20,30 +29,6 @@ import './styles/jobs-command.css';
 // Learn's app-wide sign-in migration once this module has loaded.
 registerJobsGuestMigrator();
 
-const ApplicationsPage = lazy(() =>
-  import('@jobs/shell/pipeline').then((m) => ({ default: m.ApplicationsPage })),
-);
-const InboxPage = lazy(() =>
-  import('@jobs/shell/pipeline').then((m) => ({ default: m.InboxPage })),
-);
-const InterviewsHubPage = lazy(() =>
-  import('@jobs/shell/pipeline').then((m) => ({ default: m.InterviewsHubPage })),
-);
-const NetworkCrmPage = lazy(() =>
-  import('@jobs/shell/pipeline').then((m) => ({ default: m.NetworkCrmPage })),
-);
-const PipelineLayout = lazy(() =>
-  import('@jobs/shell/pipeline').then((m) => ({ default: m.PipelineLayout })),
-);
-const AIApplyPage = lazy(() =>
-  import('@jobs/shell/apply').then((m) => ({ default: m.AIApplyPage })),
-);
-const ApplyKitLayout = lazy(() =>
-  import('@jobs/shell/apply').then((m) => ({ default: m.ApplyKitLayout })),
-);
-const WritingKitHubPage = lazy(() =>
-  import('@jobs/shell/apply').then((m) => ({ default: m.WritingKitHubPage })),
-);
 const JobsSearchRoute = lazy(() =>
   import('@jobs/shell/hub/job-search/JobsSearchRoute').then((m) => ({
     default: m.JobsSearchRoute,
@@ -158,6 +143,7 @@ export function JobsRoutes() {
         </Route>
         <Route path="pipeline" element={<PipelineLayout />}>
           <Route index element={<ApplicationsPage />} />
+          <Route path="follow-ups" element={<FollowUpsPage />} />
           <Route
             path="inbox"
             element={

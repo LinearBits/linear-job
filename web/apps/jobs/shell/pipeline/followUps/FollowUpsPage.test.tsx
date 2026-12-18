@@ -1,0 +1,145 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FollowUpsPage } from './FollowUpsPage';
+
+vi.mock('@linearbits/shared/ui/toast', () => ({
+  useToast: () => ({ push: vi.fn() }),
+}));
+
+const mockGetFollowUpHistory = vi.fn();
+const mockActOnFollowUp = vi.fn();
+const mockDownloadTrackerXlsx = vi.fn();
+const mockListAllApplicationsStrict = vi.fn();
+
+vi.mock('@jobs/hooks/useSignedIn', () => ({
+  useSignedIn: () => true,
+}));
+
+vi.mock('@jobs/shell/jobs/data/followUpsHistoryApi', () => ({
+  getFollowUpHistory: (...args: unknown[]) => mockGetFollowUpHistory(...args),
+}));
+
+vi.mock('@jobs/shell/jobs/data/featuresApi', async (importActual) => {
+  const actual = await importActual<Record<string, unknown>>();
+  return {
+    ...actual,
+    actOnFollowUp: (...args: unknown[]) => mockActOnFollowUp(...args),
+  };
+});
+
+vi.mock('@jobs/shell/jobs/data/jobsApi', async (importActual) => {
+  const actual = await importActual<Record<string, unknown>>();
+  return {
+    ...actual,
+    listAllApplicationsStrict: (...args: unknown[]) => mockListAllApplicationsStrict(...args),
+    createApplication: vi.fn(),
+  };
+});
+
+vi.mock('../applications/trackerXlsx', () => ({
+  downloadTrackerXlsx: (...args: unknown[]) => mockDownloadTrackerXlsx(...args),
+  parseXlsxWorkbook: vi.fn(),
+}));
+
+describe('FollowUpsPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockListAllApplicationsStrict.mockResolvedValue({
+      ok: true,
+      applications: [],
+      total: 0,
+    });
+    mockDownloadTrackerXlsx.mockResolvedValue(undefined);
+    mockActOnFollowUp.mockResolvedValue({ ok: true, data: { ok: true } });
+    mockGetFollowUpHistory.mockResolvedValue({
+      due: [
+        {
+          id: 'app:app-1:explicit_reminder',
+          targetType: 'application',
+          applicationId: 'app-1',
+          jobTitle: 'Senior Java Engineer',
+          company: 'DueCo',
+          status: 'applied',
+          cadenceKind: 'explicit_reminder',
+          priority: 1,
+          daysWaiting: 3,
+          reason: 'Check recruiter reply',
+          suggestedSubject: 'Following up — Senior Java Engineer',
+          suggestedBody: 'Hi team,\nChecking in!',
+          dueAt: '2026-12-17T14:00:00Z',
+        },
+      ],
+      upcoming: [
+        {
+          id: 'upcoming:app:app-2',
+          targetType: 'application',
+          applicationId: 'app-2',
+          jobTitle: 'Data Platform Engineer',
+          company: 'LaterCo',
+          status: 'applied',
+          cadenceKind: 'explicit_reminder',
+          priority: 2,
+          daysWaiting: 4,
+          reason: 'Send architecture portfolio',
+          suggestedSubject: 'Following up — Data Platform Engineer',
+          suggestedBody: 'Hi team,\nPortfolio attached.',
+          dueAt: '2026-12-21T14:00:00Z',
+        },
+      ],
+      history: [
+        {
+          id: 'app_event:ev-1',
+          targetType: 'application',
+          applicationId: 'app-3',
+          jobTitle: 'Frontend Lead',
+          company: 'PastCo',
+          kind: 'outreach',
+          channel: 'linkedin',
+          note: 'Sent LinkedIn note to hiring manager',
+          occurredAt: '2026-12-16T10:00:00Z',
+        },
+      ],
+      counts: { due: 1, upcoming: 1, history: 1 },
+    });
+  });
+
+  afterEach(() => cleanup());
+
+  it('renders Due, Upcoming, and Completed History sections and filters by view/search', async () => {
+    render(
+      <MemoryRouter>
+        <FollowUpsPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/Due & Overdue \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Upcoming Scheduled \(1\)/)).toBeTruthy();
+    expect(screen.getByText(/Completed Follow-up History \(1\)/)).toBeTruthy();
+    expect(screen.getByText('Sent LinkedIn note to hiring manager')).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Filter follow-ups'), {
+      target: { value: 'LaterCo' },
+    });
+    expect(screen.queryByText(/Senior Java Engineer · DueCo/)).toBeNull();
+    expect(screen.getByText(/Data Platform Engineer · LaterCo/)).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Filter follow-ups'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Follow up \+3d/ }));
+    await waitFor(() =>
+      expect(mockActOnFollowUp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: 'snooze',
+          applicationId: 'app-3',
+          snoozeDays: 3,
+        }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Export \.xlsx/ }));
+    await waitFor(() => expect(mockDownloadTrackerXlsx).toHaveBeenCalledTimes(1));
+  });
+});

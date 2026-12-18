@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   inferResumeMeanings,
   type ResumeAiRoute,
@@ -38,12 +38,23 @@ export function useDeepMeaningRead({
   const [inference, setInference] = useState<ResumeMeaningInference | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const requestIdRef = useRef(0);
+  const busyRef = useRef(false);
 
   useEffect(() => {
+    requestIdRef.current += 1;
+    busyRef.current = false;
     setInference(null);
-  }, [mapping]);
+    setBusy(false);
+    setError('');
+    return () => {
+      requestIdRef.current += 1;
+      busyRef.current = false;
+    };
+  }, [resumeId, mapping, audience, targetRole]);
 
   const run = async () => {
+    if (busy || busyRef.current) return;
     if (isGuest) {
       onToast('Sign in and add an AI key in Settings → AI for deep AI inference.');
       return;
@@ -56,14 +67,20 @@ export function useDeepMeaningRead({
       onAiNotConfigured();
       return;
     }
+    const reqId = ++requestIdRef.current;
+    busyRef.current = true;
     setBusy(true);
     setError('');
     try {
-      if (beforeRun && !(await beforeRun())) return;
+      if (beforeRun) {
+        const saved = await beforeRun();
+        if (reqId !== requestIdRef.current || !saved) return;
+      }
       const res = await inferResumeMeanings(resumeId, {
         audience,
         ...(targetRole.trim() ? { targetRole: targetRole.trim() } : {}),
       });
+      if (reqId !== requestIdRef.current) return;
       if (!res.ok) {
         const lower = res.error.toLowerCase();
         if (lower.includes('key') || lower.includes('not configured')) onAiNotConfigured();
@@ -73,9 +90,14 @@ export function useDeepMeaningRead({
       setInference(res.data.inference);
       onToast('The AI read is ready below.');
     } catch {
-      setError('Could not reach the AI service — please try again.');
+      if (reqId === requestIdRef.current) {
+        setError('Could not reach the AI service — please try again.');
+      }
     } finally {
-      setBusy(false);
+      if (reqId === requestIdRef.current) {
+        busyRef.current = false;
+        setBusy(false);
+      }
     }
   };
 

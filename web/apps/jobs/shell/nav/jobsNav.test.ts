@@ -22,6 +22,7 @@ describe('JOBS_WORKSPACES', () => {
         'Pipeline',
         [
           '/jobs/pipeline',
+          '/jobs/pipeline/follow-ups',
           '/jobs/pipeline/inbox',
           '/jobs/pipeline/interviews',
           '/jobs/work-search',
@@ -51,6 +52,7 @@ describe('JOBS_WORKSPACES', () => {
       market: 'jobs_market',
       salaries: 'jobs_market',
       tracker: undefined,
+      'follow-ups': undefined,
       inbox: 'jobs_inbox',
       interviews: 'jobs_interviews',
       'work-search': undefined,

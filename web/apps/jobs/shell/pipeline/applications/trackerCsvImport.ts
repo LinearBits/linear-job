@@ -2,7 +2,7 @@ import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { companyFromUrl, linearBitsJobId, parseHttpUrl } from './applicationsByUrlApi';
 
 /** The most rows one import sends; the rest of the file is left out. */
-export const CSV_IMPORT_LIMIT = 200;
+export const CSV_IMPORT_LIMIT = 600;
 
 type Delimiter = ',' | '\t' | ';';
 

@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ArrowUpRight,
   BookmarkMinus,
   BookmarkPlus,
   Bot,
@@ -14,7 +13,6 @@ import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { salaryLabel } from '@jobs/lib/format';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { extractSkills } from '@jobs/shell/jobs/data/jobDigest';
 import { jobEligibility } from '@jobs/shell/jobs/data/jobEligibility';
 import { departmentLabel, seniorityLabel } from '@jobs/shell/jobs/data/jobLabels';
@@ -23,11 +21,17 @@ import {
   jobWorkMode,
   WORK_MODE_LABELS,
 } from '@jobs/shell/jobs/data/jobLocation';
-import { skillEntryFor, skillLabel } from '@jobs/shell/jobs/data/skillSpans';
-import { encyclopediaHref, useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
+import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
 import { useRegisterStudioInspector } from '@jobs/shell/studio/JobsStudioContext';
 import { statusLabel } from '../applications/pipelineMeta';
+import {
+  companionCanOpenJob,
+  encodeCompanionResumeId,
+  isPlainPrimaryClick,
+  openJobWithCompanion,
+} from '../shared/companionCapabilities';
 import { CompanyAvatar, fmtDate, ghostLabel, MatchRing, sourceLabel } from '../shared/hubUi';
+import { useCompanionBridge } from '../shared/useCompanionBridge';
 import type { JobCardProps, JobCardSignalVisibility } from './JobCard';
 import { aiApplyEligible } from './JobCardMoreMenu';
 import { jobLogoUrl } from './jobLogo';
@@ -141,7 +145,7 @@ function PreviewActions({
 
 export function JobPreview(props: PreviewProps) {
   const { docked, job, index, count, onNavigate, onClose, application, signals } = props;
-  const { encyclopediaOn } = useSkillVocabulary();
+  const companion = useCompanionBridge();
   const match = signals.match ? props.match : null;
   const fit = signals.match
     ? displayMatchScore(
@@ -272,7 +276,29 @@ export function JobPreview(props: PreviewProps) {
               aria-label={`Open original posting on ${sourceLabel(job.source)} for ${job.title}`}
               className="inline-flex items-center gap-1 underline decoration-edge2 underline-offset-2 hover:text-ink"
               onClick={(event) => {
-                if (!jobEligibility(job).canApply) event.preventDefault();
+                if (!jobEligibility(job).canApply) {
+                  event.preventDefault();
+                  return;
+                }
+                if (
+                  companionCanOpenJob(companion.state, job.applyUrl) &&
+                  isPlainPrimaryClick(event)
+                ) {
+                  event.preventDefault();
+                  void openJobWithCompanion(companion.openJob, job.applyUrl, {
+                    jobId: job.id,
+                    applicationId: application?.id,
+                    title: job.title,
+                    company: job.companyName,
+                    employmentType: job.employmentType,
+                    contractType: job.contractType,
+                    resumeId: encodeCompanionResumeId(
+                      application?.resumeId,
+                      application?.resumeVariantId,
+                    ),
+                    tab: 'job',
+                  });
+                }
               }}
             >
               {sourceLabel(job.source)} <ExternalLink className="size-3 shrink-0" aria-hidden />
@@ -326,25 +352,11 @@ export function JobPreview(props: PreviewProps) {
                 : 'Role skills'}
           </h4>
           <div className="flex flex-wrap gap-1.5">
-            {skills.map((skill) => {
-              const entry = encyclopediaOn ? skillEntryFor(skill) : null;
-              const label = skillLabel(skill);
-              return entry ? (
-                <LearnLink
-                  key={skill}
-                  href={encyclopediaHref(entry.id)}
-                  aria-label={`Review ${label} in Tech Prep`}
-                  className="jobs-tag gap-1 underline underline-offset-2"
-                >
-                  {label}
-                  <ArrowUpRight className="size-3" aria-hidden />
-                </LearnLink>
-              ) : (
-                <span key={skill} className="jobs-tag">
-                  {label}
-                </span>
-              );
-            })}
+            {skills.map((skill) => (
+              <span key={skill} className="jobs-tag">
+                {skillLabel(skill)}
+              </span>
+            ))}
           </div>
         </section>
       )}

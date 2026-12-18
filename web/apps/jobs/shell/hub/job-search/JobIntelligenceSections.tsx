@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
   Bell,
@@ -11,7 +12,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import {
-  createJobPrepPlan,
   deleteCompanyWatch,
   deleteJobBookmark,
   runJobSkillGap,
@@ -21,12 +21,10 @@ import {
   deleteJobMute,
   type SkillGapReport,
 } from '@jobs/shell/jobs/data/featuresApi';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { LEARN_LINKS } from '@jobs/jobsPaths';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MenuItem, MenuLabel, MoreMenu } from '../shared/JobsCondense';
 import { DISMISS_REASONS, type DismissReasonCode } from './dismissReasons';
 import {
-  buildStudyRoadmapForSkillGap,
   loadRoleReadinessSnapshot,
   saveRoleReadinessSnapshot,
   type RoleReadinessSnapshot,
@@ -117,9 +115,6 @@ export function JobIntelligenceSections({
   const [savedReadiness, setSavedReadiness] = useState<RoleReadinessSnapshot | null>(() =>
     loadRoleReadinessSnapshot(job.id, profileId),
   );
-  const [savingPlan, setSavingPlan] = useState(false);
-  const [studyPlanSaved, setStudyPlanSaved] = useState(false);
-  const [studyPlanError, setStudyPlanError] = useState<string | null>(null);
 
   // Similar roles swap the job in place: an audit answering for the job the
   // user just left must not paint its readiness onto this one.
@@ -129,8 +124,6 @@ export function JobIntelligenceSections({
     setSkillGap(null);
     setSkillGapError(null);
     setSkillGapLoading(false);
-    setStudyPlanSaved(false);
-    setStudyPlanError(null);
     setSavedReadiness(loadRoleReadinessSnapshot(job.id, profileId));
   }, [job.id, profileId]);
 
@@ -252,32 +245,6 @@ export function JobIntelligenceSections({
     setSkillGap(sg);
     setSavedReadiness(snap);
   }, [activeResumeId, job.id, profileId]);
-
-  const handleSaveStudyPlan = useCallback(async () => {
-    if (!signedIn || savingPlan) return;
-    const roadmap = buildStudyRoadmapForSkillGap(
-      skillGap?.missingSkills ?? savedReadiness?.missingSkills ?? [],
-    );
-    setSavingPlan(true);
-    setStudyPlanError(null);
-    const res = await createJobPrepPlan({
-      title: `${job.title} · ${job.companyName} Prep`,
-      itemIds: roadmap.map((item) => item.problemId),
-    });
-    setSavingPlan(false);
-    if (!res.ok) {
-      setStudyPlanError(res.error || 'Could not save study plan');
-      return;
-    }
-    setStudyPlanSaved(true);
-  }, [
-    job.companyName,
-    job.title,
-    savedReadiness?.missingSkills,
-    savingPlan,
-    signedIn,
-    skillGap?.missingSkills,
-  ]);
 
   const hasContent = signedIn || similar.length > 0;
 
@@ -416,12 +383,9 @@ export function JobIntelligenceSections({
             <strong className="text-ink">{savedReadiness.readinessPct}%</strong> (
             {savedReadiness.verdict})
           </span>
-          <LearnLink
-            href={LEARN_LINKS.practice()}
-            className="font-medium text-accent hover:underline"
-          >
-            Practice gap skills →
-          </LearnLink>
+          <Link to={JOBS_PATHS.resumes} className="font-medium text-accent hover:underline">
+            Tailor in Résumé Studio →
+          </Link>
         </p>
       )}
 
@@ -444,66 +408,20 @@ export function JobIntelligenceSections({
               ))}
             </ul>
           )}
-          {(() => {
-            const roadmap = buildStudyRoadmapForSkillGap(skillGap.missingSkills);
-            return (
-              <div className="mt-3 border-t border-[var(--jobs-hairline)] pt-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[length:var(--fs-xs)] font-semibold text-ink">
-                    Targeted Learn study roadmap
-                  </span>
-                  {signedIn ? (
-                    studyPlanSaved ? (
-                      <LearnLink
-                        href={LEARN_LINKS.plans()}
-                        className="text-[12px] font-medium text-good hover:underline"
-                      >
-                        Saved to Learn Plans →
-                      </LearnLink>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={savingPlan}
-                        onClick={() => void handleSaveStudyPlan()}
-                        className={cn(TOOL_BTN, TOOL_OFF, 'h-7 px-2 text-[11px]')}
-                      >
-                        {savingPlan ? 'Saving plan…' : 'Save study plan to Learn'}
-                      </button>
-                    )
-                  ) : null}
-                </div>
-                {studyPlanError ? (
-                  <p role="alert" className="mt-1 text-[11px] text-bad">
-                    {studyPlanError}
-                  </p>
-                ) : null}
-                <ul className="mt-2 grid gap-1.5">
-                  {roadmap.map((step) => (
-                    <li
-                      key={step.problemId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-1.5 text-[12px]"
-                    >
-                      <span className="min-w-0">
-                        <LearnLink
-                          href={step.href}
-                          className="font-medium text-ink hover:text-accent hover:underline"
-                        >
-                          {step.title}
-                        </LearnLink>
-                        <span className="block text-[11px] text-ink3">{step.reason}</span>
-                      </span>
-                      <LearnLink
-                        href={step.href}
-                        className="shrink-0 text-[11px] font-medium text-accent hover:underline"
-                      >
-                        Practice →
-                      </LearnLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })()}
+          <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-[var(--jobs-hairline)] pt-2.5">
+            <Link
+              to={JOBS_PATHS.resumes}
+              className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"
+            >
+              Tailor résumé to this role →
+            </Link>
+            <Link
+              to={JOBS_PATHS.mockInterviews}
+              className="text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink hover:underline"
+            >
+              Practice in Mock Interviews →
+            </Link>
+          </div>
         </IntelCard>
       )}
 

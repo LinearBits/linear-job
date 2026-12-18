@@ -10,13 +10,7 @@ import {
   Settings2,
   Sparkles,
 } from 'lucide-react';
-import {
-  AdminTabs,
-  type AdminTabOption,
-  btnCls,
-  ModuleHeader,
-  useGuardedAction,
-} from './host';
+import { AdminTabs, type AdminTabOption, btnCls, ModuleHeader, useGuardedAction } from './host';
 import type { JobsTab } from './jobsHealth';
 import { JobsEmployersPanel } from './JobsEmployersPanel';
 import { JobsExtensionPanel } from './JobsExtensionPanel';

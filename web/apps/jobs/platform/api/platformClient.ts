@@ -34,7 +34,8 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: string; s
 
 /** Like {@link ApiResult}, keeping the success status (204 → `data: null`). */
 export type PlatformFetchResult<T> =
-  { ok: true; status: number; data: T | null } | { ok: false; status: number; error: string };
+  | { ok: true; status: number; data: T | null }
+  | { ok: false; status: number; error: string };
 
 export class ApiRequestError extends Error {
   readonly status: number;

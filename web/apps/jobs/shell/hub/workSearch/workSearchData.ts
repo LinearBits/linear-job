@@ -7,7 +7,8 @@ import { isStateCode, type StateCode } from './stateRegistry';
 /** Impure edges of the export: complete-history fetch and claimant-name prefill. */
 
 export type ApplicationsForExport =
-  { ok: true; applications: Application[] } | { ok: false; error: string };
+  | { ok: true; applications: Application[] }
+  | { ok: false; error: string };
 
 /**
  * Load the FULL history the export will be built from. Guests read the

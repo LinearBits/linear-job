@@ -6,6 +6,7 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
   companionCanOpenJob,
+  encodeCompanionResumeId,
   openJobWithCompanion,
 } from '@jobs/shell/hub/shared/companionCapabilities';
 import {
@@ -88,7 +89,8 @@ export function ApplicationDetail({
   /** `base`: the row the edit started from, so a save notices changes made elsewhere meanwhile. */
   onSaveNotes: (notes: string, base?: Application) => Promise<PipelineMutationResult>;
   onPatch?:
-    ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
+    | ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>)
+    | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
   const { push } = useToast();
@@ -104,7 +106,7 @@ export function ApplicationDetail({
   const [scheduling, setScheduling] = useState(false);
   const [composing, setComposing] = useState(false);
   const [acceptingOffer, setAcceptingOffer] = useState(false);
-  const [portalOpen, setPortalOpen] = useState(false);
+  const [portalOpen, setPortalOpen] = useState(true);
   const [timelineKey, setTimelineKey] = useState(0);
 
   const notesState = useApplicationDetailNotes({
@@ -207,6 +209,7 @@ export function ApplicationDetail({
     'Overview',
     ...(parsed.links.length ? ['Links'] : []),
     'Notes',
+    ...(signedIn && app.status !== 'tentative' ? ['Employer portal'] : []),
     ...(signedIn && canWrite ? ['Messages'] : []),
     'Timeline',
     'Contacts & follow-ups',
@@ -326,7 +329,7 @@ export function ApplicationDetail({
             company,
             employmentType: app.employmentType || app.job?.employmentType,
             contractType: app.contractType || app.job?.contractType,
-            resumeId: app.resumeId ?? undefined,
+            resumeId: encodeCompanionResumeId(app.resumeId, app.resumeVariantId),
             tab: 'job',
           });
         }}

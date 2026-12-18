@@ -65,7 +65,11 @@ const DOCK_PANELS: Record<
   edit: { label: 'Edit', hint: 'Every field, section by section', icon: PencilLine },
   review: { label: 'Improve', hint: 'Score, AI polish, fixes and insights', icon: Wand2 },
   meaning: { label: 'Insights', hint: 'Seniority, implicit skills and subtext', icon: Brain },
-  tailor: { label: 'Tailor', hint: 'Aim it at a job: match, keywords, token-saving AI & variants', icon: Sparkles },
+  tailor: {
+    label: 'Tailor',
+    hint: 'Aim it at a job: match, keywords, token-saving AI & variants',
+    icon: Sparkles,
+  },
   encyclopedia: {
     label: 'Encyclopedia',
     hint: '160 tech skills, proof audit, comparisons & reference stacks',
@@ -230,7 +234,9 @@ export function StudioDock({
       data-overlay={overlay ? '' : undefined}
       data-resizing={resizing ? '' : undefined}
       style={
-        !overlay ? ({ ['--rstudio-dock-w' as string]: `${panelWidth}px` } as CSSProperties) : undefined
+        !overlay
+          ? ({ ['--rstudio-dock-w' as string]: `${panelWidth}px` } as CSSProperties)
+          : undefined
       }
       aria-label="Studio tools"
     >

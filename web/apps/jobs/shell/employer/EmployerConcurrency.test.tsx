@@ -564,11 +564,18 @@ describe('employer detail concurrency', () => {
   it('resets page synchronously on filter change without double-fetching and aborts stale requests (F070)', async () => {
     const signals: AbortSignal[] = [];
     const pageItems = Array.from({ length: 50 }, (_, i) => applicant(`cand-${i}`, `Cand ${i}`));
-    apiMocks.listJobs.mockResolvedValue([{ id: 'job-2', title: 'Staff Engineer', status: 'published' }]);
+    apiMocks.listJobs.mockResolvedValue([
+      { id: 'job-2', title: 'Staff Engineer', status: 'published' },
+    ]);
     apiMocks.listApplicants.mockImplementation(
       (_orgId: string, filters: { offset?: number; signal?: AbortSignal }) => {
         if (filters.signal) signals.push(filters.signal);
-        return Promise.resolve({ items: pageItems, total: 120, limit: 50, offset: filters.offset ?? 0 });
+        return Promise.resolve({
+          items: pageItems,
+          total: 120,
+          limit: 50,
+          offset: filters.offset ?? 0,
+        });
       },
     );
 

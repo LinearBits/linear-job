@@ -200,7 +200,11 @@ describe('Clear Jobs data on this device', () => {
     localStorage.setItem('jobs.interviewPrepPad.v1:account:profile-b', '{"pitchNotes":"Waiting"}');
     localStorage.setItem(
       'jobs.deviceNotes.sync.v1:profile-a',
-      JSON.stringify({ [`role:${synced}`]: 'synced', [`role:${waiting}`]: 'pending', pad: 'synced' }),
+      JSON.stringify({
+        [`role:${synced}`]: 'synced',
+        [`role:${waiting}`]: 'pending',
+        pad: 'synced',
+      }),
     );
     localStorage.setItem('jobs.deviceNotes.sync.v1:profile-b', JSON.stringify({ pad: 'merge' }));
     const m = await loadModules();

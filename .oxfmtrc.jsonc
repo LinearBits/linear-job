@@ -1,0 +1,26 @@
+{
+  "printWidth": 100,
+  "singleQuote": true,
+  "semi": true,
+  "trailingComma": "all",
+  "tabWidth": 2,
+  "arrowParens": "always",
+  "endOfLine": "lf",
+  "ignorePatterns": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/build/**",
+    "**/coverage/**",
+    "**/*.generated.ts",
+    "web/apps/jobs/lib/types/jobTypes.ts",
+    "web/apps/jobs/shell/apply/ai-apply/AIApplyActivity.tsx",
+    "web/apps/jobs/shell/apply/ai-apply/AIApplyRunInspector.tsx",
+    "web/apps/jobs/shell/apply/ai-apply/AIApplySetupPanel.tsx",
+    "web/apps/jobs/shell/apply/ai-apply/aiApplyApi.ts",
+    "web/apps/jobs/shell/apply/starterTemplates.ts",
+    "web/apps/jobs/shell/dashboard/HomeCards.tsx",
+    "web/apps/jobs/shell/jobs/data/jobsApi.ts",
+    "web/apps/jobs/shell/resumes/studio/TailorPanel.tsx",
+    "backend/**"
+  ]
+}

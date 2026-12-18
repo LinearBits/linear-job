@@ -80,10 +80,7 @@ export function MarketCard({
       <header className="flex min-w-0 items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1">
-            <h2
-              id={headingId}
-              className="heading-default truncate text-foreground"
-            >
+            <h2 id={headingId} className="heading-default truncate text-foreground">
               {title}
             </h2>
             {definition ? <InfoTip label={`About “${title}”`}>{definition}</InfoTip> : null}

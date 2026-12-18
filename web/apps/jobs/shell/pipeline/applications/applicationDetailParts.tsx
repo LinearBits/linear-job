@@ -68,6 +68,7 @@ export function Section({
 
 /** Shorter tab names for sections whose heading is long. */
 export const SECTION_TAB_LABELS: Record<string, string> = {
+  'Employer portal': 'Portal',
   'Contacts & follow-ups': 'Contacts',
   'Interview prep': 'Prep',
 };

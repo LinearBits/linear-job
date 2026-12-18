@@ -12,7 +12,13 @@ import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 type MergeSection =
-  'contact' | 'summary' | 'skills' | 'experience' | 'projects' | 'education' | 'certifications';
+  | 'contact'
+  | 'summary'
+  | 'skills'
+  | 'experience'
+  | 'projects'
+  | 'education'
+  | 'certifications';
 
 const MERGE_SECTIONS: readonly { id: MergeSection; label: string }[] = [
   { id: 'contact', label: 'Contact & Headline' },

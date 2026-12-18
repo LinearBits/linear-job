@@ -6,12 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { Profile } from '@linearbits/shared/api/types';
 import { attentionItems, tabHref } from './jobsHealth';
-import {
-  fetchAutoApplyStats,
-  fetchJobsKpis,
-  listOutbox,
-  type JobsKpis,
-} from './jobsAdminApi';
+import { fetchAutoApplyStats, fetchJobsKpis, listOutbox, type JobsKpis } from './jobsAdminApi';
 import { JobsPlatformConsole as JobsWorkbench } from './JobsPlatformConsole';
 import { TestJobsAdminHostProvider } from './testHost.testSupport';
 

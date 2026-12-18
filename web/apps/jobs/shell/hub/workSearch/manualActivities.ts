@@ -3,7 +3,12 @@ import type { WeekEndingDay } from './stateRegistry';
 import { snapToWeekEnding, type IsoDate, type WorkSearchRow } from './workSearchEntries';
 
 export type ManualActivityCategory =
-  'application' | 'interview' | 'networking' | 'job_fair' | 'workshop' | 'other';
+  | 'application'
+  | 'interview'
+  | 'networking'
+  | 'job_fair'
+  | 'workshop'
+  | 'other';
 
 export type ManualActivityMethod = 'Online' | 'In-person' | 'Phone' | 'Email' | 'Video';
 

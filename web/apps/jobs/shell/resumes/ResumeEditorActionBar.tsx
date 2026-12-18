@@ -276,7 +276,8 @@ export function ResumeEditorActionBar({
         icon: CloudUpload,
         disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
         title:
-          draftBlocked ?? (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
+          draftBlocked ??
+          (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
         onSelect: exportVariant
           ? () => exportVariant('storage', { storageFormat: 'docx' })
           : () => void handleStorageExport('docx'),
@@ -288,7 +289,8 @@ export function ResumeEditorActionBar({
         icon: CloudUpload,
         disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
         title:
-          draftBlocked ?? (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
+          draftBlocked ??
+          (saveFirst ? 'Save this résumé before exporting it to storage' : undefined),
         onSelect: exportVariant
           ? () => exportVariant('storage', { storageFormat: 'pdf' })
           : () => void handleStorageExport('pdf'),

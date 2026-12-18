@@ -70,7 +70,9 @@ describe('CoverLettersPanel', () => {
       </MemoryRouter>,
     );
     const jobSelect = (await screen.findByRole('combobox', { name: 'Job' })) as HTMLSelectElement;
-    expect(within(jobSelect).getByRole('option', { name: 'General letter (no tracked job)' })).toBeTruthy();
+    expect(
+      within(jobSelect).getByRole('option', { name: 'General letter (no tracked job)' }),
+    ).toBeTruthy();
 
     rerender(
       <MemoryRouter>

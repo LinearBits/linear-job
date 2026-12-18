@@ -18,8 +18,20 @@ import {
 type LabView = 'calculator' | 'benchmarks';
 
 const VIEWS: readonly (JobsSegment<LabView> & { to: string })[] = [
-  { id: 'calculator', label: 'Offer Calculator', icon: Calculator, hue: 'sky', to: JOBS_PATHS.market },
-  { id: 'benchmarks', label: 'Reference Bands', icon: Banknote, hue: 'emerald', to: JOBS_PATHS.salaries },
+  {
+    id: 'calculator',
+    label: 'Offer Calculator',
+    icon: Calculator,
+    hue: 'sky',
+    to: JOBS_PATHS.market,
+  },
+  {
+    id: 'benchmarks',
+    label: 'Reference Bands',
+    icon: Banknote,
+    hue: 'emerald',
+    to: JOBS_PATHS.salaries,
+  },
 ];
 
 function fmtMoney(amount: number, currency = 'USD'): string {
@@ -68,7 +80,15 @@ export function MarketHubPage() {
         benefitsAnnual,
         ptoDays,
       }),
-    [baseSalary, annualBonusPct, signOnBonus, equityTotal, equityVestYears, benefitsAnnual, ptoDays],
+    [
+      baseSalary,
+      annualBonusPct,
+      signOnBonus,
+      equityTotal,
+      equityVestYears,
+      benefitsAnnual,
+      ptoDays,
+    ],
   );
 
   const regionBands = useMemo(() => listStaticCompBands(region), [region]);
@@ -107,7 +127,10 @@ export function MarketHubPage() {
               if (next && id !== activeId) void navigate(next.to);
             }}
           />
-          <Link to={JOBS_PATHS.pipeline} className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs">
+          <Link
+            to={JOBS_PATHS.pipeline}
+            className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+          >
             <Kanban className="size-3.5" aria-hidden />
             Tracked offers
           </Link>
@@ -121,7 +144,10 @@ export function MarketHubPage() {
           aria-labelledby={`${baseId}-tab-calculator`}
           className="grid gap-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]"
         >
-          <section aria-label="Offer inputs" className="grid gap-3 rounded-2xl border border-edge bg-panel p-5">
+          <section
+            aria-label="Offer inputs"
+            className="grid gap-3 rounded-2xl border border-edge bg-panel p-5"
+          >
             <h2 className="text-sm font-semibold text-ink">Offer components</h2>
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="grid gap-1 text-xs font-medium text-ink2">
@@ -204,7 +230,10 @@ export function MarketHubPage() {
             </div>
           </section>
 
-          <section aria-label="Total comp summary" className="flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-5">
+          <section
+            aria-label="Total comp summary"
+            className="flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-5"
+          >
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-xl border border-edge bg-bg p-3.5">
                 <p className="text-[11px] font-medium text-ink3">Year-1 Total Comp</p>

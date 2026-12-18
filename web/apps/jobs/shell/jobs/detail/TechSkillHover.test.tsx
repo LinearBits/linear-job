@@ -94,13 +94,12 @@ describe('SkillChipMark', () => {
 });
 
 describe('TechSkillHoverBody', () => {
-  it('shows the encyclopedia entry and links to it', () => {
+  it('shows the skill summary and review points inside the popover without linking to Learn', () => {
     setLiveTechSkills({ skills: [JAVA], categories: [] });
     render(<TechSkillHoverBody skillKey="Java" />);
     expect(screen.getByText('Enterprise JVM language.')).toBeTruthy();
     expect(screen.getByText('Memory model')).toBeTruthy();
-    const link = screen.getByRole('link', { name: /Open in encyclopedia/ });
-    expect(link.getAttribute('href')).toMatch(/\/learn\/tech\/java$/);
+    expect(screen.queryByRole('link', { name: /Open in encyclopedia/ })).toBeNull();
   });
 
   it('loads the encyclopedia once while the flag is on', () => {

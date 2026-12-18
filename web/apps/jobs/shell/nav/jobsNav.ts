@@ -465,8 +465,7 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
   }
   const utility = JOBS_UTILITY_PAGES.find((page) => matchesPath(pathname, page.to));
   if (utility) {
-    const leaf =
-      utility.subroutes?.find((sub) => matchesPath(pathname, sub.path)) ?? null;
+    const leaf = utility.subroutes?.find((sub) => matchesPath(pathname, sub.path)) ?? null;
     return {
       workspace: null,
       page: utility,

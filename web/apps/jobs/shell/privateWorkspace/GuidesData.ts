@@ -1,7 +1,9 @@
 import type { WorkspaceFile } from './workspaceTypes';
 
 export type GuideDestination =
-  { file: WorkspaceFile; anchor?: string } | { folder: WorkspaceFile[] } | { url: string };
+  | { file: WorkspaceFile; anchor?: string }
+  | { folder: WorkspaceFile[] }
+  | { url: string };
 
 /** Local links are lookups in this manifest only. No original path reaches the network. */
 export function guideDestination(

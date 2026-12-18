@@ -207,7 +207,7 @@ describe('nextActions', () => {
     ]);
   });
 
-  it('puts an interview in the next two days first, linking to Learn practice', () => {
+  it('puts an interview in the next two days first, linking to Mock Interviews', () => {
     const actions = nextActions({
       ...BASE,
       interviews: [interview({ id: 'interview-1', startsAt: '2026-11-11T09:00:00Z' })],
@@ -224,7 +224,7 @@ describe('nextActions', () => {
       'unread',
       'alert-matches',
     ]);
-    expect(actions[0]).toMatchObject({ href: '/learn/problems' });
+    expect(actions[0]).toMatchObject({ to: '/jobs/pipeline/interviews/mock' });
     expect(actions[2]).toMatchObject({ to: '/jobs/search?savedSearch=s1' });
   });
 

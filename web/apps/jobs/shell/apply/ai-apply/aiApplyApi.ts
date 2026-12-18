@@ -449,7 +449,7 @@ export async function createSiteAccount(input: {
   siteLabel?: string;
   username: string;
   loginEmail?: string;
-  password: string;
+  password?: string; useSharedPassword?: boolean;
 }): Promise<SiteAccount> {
   const out = await apiRequestOrThrow<{ account: SiteAccount }>(`${BASE}/accounts`, {
     method: 'POST',
@@ -560,7 +560,7 @@ export interface ApplicationPortalInfo {
   defaultCredentials: {
     email: string;
     username: string;
-    hasCustomPassword: boolean;
+    hasCustomPassword: boolean; sharedPasswordWeak?: boolean;
     secretsReady: boolean;
   };
 }

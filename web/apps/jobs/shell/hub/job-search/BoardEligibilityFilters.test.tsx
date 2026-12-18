@@ -68,7 +68,12 @@ describe('BoardEligibilityFilters', () => {
     render(
       <BoardEligibilityFilters
         filter={EMPTY_JOBS_FILTER}
-        eligibility={{ available: false, applied: false, fromVault: false, excludeClearance: false }}
+        eligibility={{
+          available: false,
+          applied: false,
+          fromVault: false,
+          excludeClearance: false,
+        }}
         set={vi.fn()}
       />,
     );

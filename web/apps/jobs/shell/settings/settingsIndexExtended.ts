@@ -1,4 +1,4 @@
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { JobsSettingsFlags } from './featureConfiguration';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from './settingsPaths';
@@ -80,30 +80,62 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'Automation',
       `${aiApplyTo}#automation`,
       [
-        ['Let AI Apply submit applications', 'Pause or resume automated submissions.', 'engine switch enable pause automation'],
-        ['Application mode', 'Manual review, hybrid auto-submit, or full auto within your cap.', 'manual hybrid auto mode'],
-        ['Re-apply cooldown', 'Days before AI Apply can apply to the same role again.', 'repeat cooldown duplicate days'],
-        ['Daily limit', 'Personal daily cap on automated submissions.', 'pacing rate limit daily max'],
+        [
+          'Let AI Apply submit applications',
+          'Pause or resume automated submissions.',
+          'engine switch enable pause automation',
+        ],
+        [
+          'Application mode',
+          'Manual review, hybrid auto-submit, or full auto within your cap.',
+          'manual hybrid auto mode',
+        ],
+        [
+          'Re-apply cooldown',
+          'Days before AI Apply can apply to the same role again.',
+          'repeat cooldown duplicate days',
+        ],
+        [
+          'Daily limit',
+          'Personal daily cap on automated submissions.',
+          'pacing rate limit daily max',
+        ],
       ],
       { flag: 'aiApply', requiresAuth: true },
     ),
     ...buildEntryGroup(
-      'aiapply.identity',
-      'AI Apply',
+      'pipeline.identity',
+      'Pipeline & inbox',
       'Applies as',
-      `${aiApplyTo}#apply-identity`,
+      `${S(P.pipeline)}#apply-identity`,
       [
-        ['Shared portal password', 'Preferred username and encrypted shared password for employer portals.', 'credentials username password workday icims'],
-        ['Site accounts', 'Per-employer portal logins AI Apply created or uses.', 'portal logins accounts workday passwords', { focusable: false }],
+        [
+          'Shared portal password',
+          'Preferred username and encrypted shared password for employer portals.',
+          'credentials username password workday icims',
+        ],
+        [
+          'Site accounts',
+          'Per-employer portal logins you saved or AI Apply created.',
+          'portal logins accounts workday passwords',
+          { focusable: false },
+        ],
       ],
-      { flag: 'aiApply', requiresAuth: true },
+      { requiresAuth: true },
     ),
     ...buildEntryGroup(
       'aiapply.skip',
       'AI Apply',
       'Skip rules',
       `${aiApplyTo}#skip-rules`,
-      [['Skip rules', 'Learned decline patterns and blocked/muted roles or companies.', 'rejections declines muted blocked skip', { focusable: false }]],
+      [
+        [
+          'Skip rules',
+          'Learned decline patterns and blocked/muted roles or companies.',
+          'rejections declines muted blocked skip',
+          { focusable: false },
+        ],
+      ],
       { flag: 'aiApply', requiresAuth: true },
     ),
     ...buildEntryGroup(
@@ -112,12 +144,32 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'Job-search notifications',
       `${notificationsTo}#notifications`,
       [
-        ['Employer replies', 'In-app, email, or push cadence when recruiters reply.', 'notifications alerts email reply'],
-        ['Interview requests', 'Cadence for incoming interview invites.', 'notifications interview alerts'],
-        ['Application stage changes', 'Updates when tracked applications move stages.', 'notifications stage status alerts'],
-        ['New matching roles', 'Digest cadence for freshly matched jobs.', 'notifications job match digest alerts'],
+        [
+          'Employer replies',
+          'In-app, email, or push cadence when recruiters reply.',
+          'notifications alerts email reply',
+        ],
+        [
+          'Interview requests',
+          'Cadence for incoming interview invites.',
+          'notifications interview alerts',
+        ],
+        [
+          'Application stage changes',
+          'Updates when tracked applications move stages.',
+          'notifications stage status alerts',
+        ],
+        [
+          'New matching roles',
+          'Digest cadence for freshly matched jobs.',
+          'notifications job match digest alerts',
+        ],
         ['Time zone', 'Time zone used for quiet hours and digests.', 'timezone clock schedule'],
-        ['Hold notifications overnight', 'Quiet hours window for job-search alerts.', 'quiet hours dnd sleep overnight'],
+        [
+          'Hold notifications overnight',
+          'Quiet hours window for job-search alerts.',
+          'quiet hours dnd sleep overnight',
+        ],
       ],
       { requiresAuth: true },
     ),
@@ -126,7 +178,13 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'Notifications',
       'Telegram',
       `${notificationsTo}#telegram`,
-      [['Telegram', 'Link Telegram for daily summaries and match approvals.', 'bot chat daily summary telegram']],
+      [
+        [
+          'Telegram',
+          'Link Telegram for daily summaries and match approvals.',
+          'bot chat daily summary telegram',
+        ],
+      ],
       { flag: 'connectors', requiresAuth: true },
     ),
     ...buildEntryGroup(
@@ -135,8 +193,17 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'AI providers',
       `${connectionsTo}#ai-keys`,
       [
-        ['AI providers', 'Connect OpenAI, Anthropic, or Gemini API keys and choose active model.', 'byok api key openai anthropic gemini claude gpt model'],
-        ['Feature AI routing', 'Assign specific providers to Résumé AI, Writing, and AI Apply.', 'routing model per feature resume writing apply', { focusable: false }],
+        [
+          'AI providers',
+          'Connect OpenAI, Anthropic, or Gemini API keys and choose active model.',
+          'byok api key openai anthropic gemini claude gpt model',
+        ],
+        [
+          'Feature AI routing',
+          'Assign specific providers to Résumé AI, Writing, and AI Apply.',
+          'routing model per feature resume writing apply',
+          { focusable: false },
+        ],
       ],
       { requiresAuth: true },
     ),
@@ -145,7 +212,13 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'AI & connections',
       'Job Companion',
       `${connectionsTo}#extension`,
-      [['Job Companion', 'Install the browser extension and pair browsers.', 'chrome extension companion pair browser devices']],
+      [
+        [
+          'Job Companion',
+          'Install the browser extension and pair browsers.',
+          'chrome extension companion pair browser devices',
+        ],
+      ],
       { flag: 'companion', requiresAuth: true },
     ),
     ...buildEntryGroup(
@@ -153,22 +226,52 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'AI & connections',
       'AI assistants',
       `${connectionsTo}#connected-apps`,
-      [['MCP server address', 'Connect Claude, ChatGPT, or custom MCP clients to LinearBits.', 'mcp claude chatgpt connector oauth assistants']],
+      [
+        [
+          'MCP server address',
+          'Connect Claude, ChatGPT, or custom MCP clients to LinearBits.',
+          'mcp claude chatgpt connector oauth assistants',
+        ],
+      ],
       { flag: 'connectors', requiresAuth: true },
     ),
     ...buildEntryGroup('prefs.layout', 'Display preferences', 'Layout & density', preferencesTo, [
-      ['Workspace density', 'Switch Jobs spacing between Compact and Comfortable.', 'compact comfortable density spacing ui'],
-      ['Default pipeline view', 'Open Applications as a dense Table or Kanban Board.', 'table board kanban pipeline view'],
+      [
+        'Workspace density',
+        'Switch Jobs spacing between Compact and Comfortable.',
+        'compact comfortable density spacing ui',
+      ],
+      [
+        'Default pipeline view',
+        'Open Applications as a dense Table or Kanban Board.',
+        'table board kanban pipeline view',
+      ],
     ]),
     ...buildEntryGroup('prefs.home', 'Display preferences', 'Jobs Home cards', preferencesTo, [
-      ['Home cards visibility and order', 'Show, hide, or reorder cards on Jobs Home.', 'dashboard home customize cards order hide'],
+      [
+        'Home cards visibility and order',
+        'Show, hide, or reorder cards on Jobs Home.',
+        'dashboard home customize cards order hide',
+      ],
     ]),
     ...buildEntryGroup('prefs.dock', 'Display preferences', 'Studio dock', preferencesTo, [
-      ['Show right studio dock', 'Keep the Inspector, Pulse, and Pins side dock open on wide screens.', 'sidebar dock right rail inspector pulse pins'],
-      ['Default dock tab', 'Which studio dock tab opens first: Inspector, Pulse, or Pins.', 'inspector pulse pins dock tab'],
+      [
+        'Show right studio dock',
+        'Keep the Inspector, Pulse, and Pins side dock open on wide screens.',
+        'sidebar dock right rail inspector pulse pins',
+      ],
+      [
+        'Default dock tab',
+        'Which studio dock tab opens first: Inspector, Pulse, or Pins.',
+        'inspector pulse pins dock tab',
+      ],
     ]),
     ...buildEntryGroup('data.device', 'Privacy & data', 'This device', `${dataTo}#device-data`, [
-      ['Clear Jobs data on this device', 'Remove local drafts, saved searches, and cached résumés from this browser.', 'local storage privacy clear cache shared computer'],
+      [
+        'Clear Jobs data on this device',
+        'Remove local drafts, saved searches, and cached résumés from this browser.',
+        'local storage privacy clear cache shared computer',
+      ],
     ]),
     ...buildEntryGroup(
       'data.exports',
@@ -176,9 +279,23 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'Exports & plan',
       `${dataTo}#export`,
       [
-        ['Download your data', 'Export applications (CSV/JSON) and apply inbox mail (CSV).', 'export download csv json backup'],
-        ['Plan and credits', 'Manage your subscription, Pro features, and AI credits.', 'billing subscription plan credits invoices', { flag: 'billing', focusable: false }],
-        ['Private workspace', 'Open your encrypted private job search archive.', 'encrypted private vault archive', { focusable: false }],
+        [
+          'Download your data',
+          'Export applications (CSV/JSON) and apply inbox mail (CSV).',
+          'export download csv json backup',
+        ],
+        [
+          'Plan and credits',
+          'Manage your subscription, Pro features, and AI credits.',
+          'billing subscription plan credits invoices',
+          { flag: 'billing', focusable: false },
+        ],
+        [
+          'Private workspace',
+          'Open your encrypted private job search archive.',
+          'encrypted private vault archive',
+          { focusable: false },
+        ],
       ],
       { requiresAuth: true },
     ),
@@ -188,8 +305,16 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'Company settings',
       `${JOBS_PATHS.employer}/settings#company-settings`,
       [
-        ['Organization profile & domain verification', 'Employer name, website, DNS TXT verification, team roles, and ERP HR link.', 'employer company domain dns team invite erp hiring'],
-        ['Employer hiring notifications', 'Per-organization applicant and interview alert preferences.', 'employer hiring notifications cadence alerts'],
+        [
+          'Organization profile & domain verification',
+          'Employer name, website, DNS TXT verification, team roles, and ERP HR link.',
+          'employer company domain dns team invite erp hiring',
+        ],
+        [
+          'Employer hiring notifications',
+          'Per-organization applicant and interview alert preferences.',
+          'employer hiring notifications cadence alerts',
+        ],
       ],
       { flag: 'hiring', requiresAuth: true, focusable: false },
     ),
@@ -197,10 +322,18 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'account',
       'LinearBits account',
       'Profile',
-      pagePath('profile'),
+      profilePathForMode('jobs'),
       [
-        ['Account notifications & email preferences', 'Platform-wide learning and account emails on your profile.', 'profile email account notifications'],
-        ['Personal Access Tokens & MCP Playground', 'External MCP servers, PATs, and storage providers on Profile → Integrations.', 'pat tokens integrations external mcp playground'],
+        [
+          'Account notifications & email preferences',
+          'Account and Linear Jobs notification emails on your profile.',
+          'profile email account notifications',
+        ],
+        [
+          'Personal Access Tokens & MCP Playground',
+          'External MCP servers, PATs, and storage providers on Profile → Integrations.',
+          'pat tokens integrations external mcp playground',
+        ],
       ],
       { requiresAuth: true, focusable: false },
     ),

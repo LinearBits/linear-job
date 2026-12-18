@@ -4,7 +4,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
-import { AppHeaderModuleNav, useAppHeaderModuleNavAvailable } from '@/shell/AppHeaderContext';
+import { AppHeaderActions, useAppHeaderActionsAvailable } from '@/shell/AppHeaderContext';
 import { useJobSearchPrefsSync } from '@/surfaces/account/settings/useJobSearchPrefsSync';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
@@ -15,7 +15,9 @@ import { JobsRightRail } from '@jobs/shell/studio/JobsRightRail';
 import { JobsNavDrawer } from '@jobs/shell/studio/JobsNavDrawer';
 import { JobsStudioBar } from '@jobs/shell/studio/JobsStudioBar';
 import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
+import { JobsHeaderTools } from '@jobs/shell/studio/JobsHeaderTools';
 import { JobsTopBar } from '@jobs/shell/studio/JobsTopBar';
+import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { PrivateRemindersProvider } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
@@ -89,9 +91,9 @@ function JobsLayoutContent() {
   const { prefs } = useJobsUiPrefs();
   const { pathname } = useLocation();
   const accessDenied = useJobsAccessDenied();
-  const navInHeader = useAppHeaderModuleNavAvailable();
+  const actionsInHeader = useAppHeaderActionsAvailable();
   const signedIn = Boolean(auth.configured && !auth.loading && userId && !auth.isAnonymous);
-  const railTools = useJobsRailToolsMode(navInHeader ? 'header' : 'page', signedIn);
+  const railTools = useJobsRailToolsMode(actionsInHeader ? 'header' : 'page', signedIn);
   const { hue } = resolveJobsRoute(pathname);
   // Board preferences are a Learn preference; carry them on the account here too.
   useJobSearchPrefsSync();
@@ -111,18 +113,21 @@ function JobsLayoutContent() {
         data-hue={hue}
         className="jobs-app flex min-h-0 flex-1 flex-col bg-studio text-foreground"
       >
-        {navInHeader ? (
-          <AppHeaderModuleNav>
+        {actionsInHeader ? (
+          <AppHeaderActions>
             {/* Jobs styles are scoped to .jobs-app; the portal leaves its subtree. */}
             <div
               data-density={density}
               data-jobs-ui-density={prefs.density}
               data-hue={hue}
-              className="jobs-app flex min-w-0 flex-1 items-center"
+              className="jobs-app flex min-w-0 items-center gap-1"
             >
-              <JobsTopBar placement="header" />
+              {signedIn && !accessDenied ? (
+                <RoleSwitcher className="jobs-topbar-role" quiet />
+              ) : null}
+              <JobsHeaderTools signedIn={signedIn} />
             </div>
-          </AppHeaderModuleNav>
+          </AppHeaderActions>
         ) : (
           <JobsTopBar placement="page" />
         )}

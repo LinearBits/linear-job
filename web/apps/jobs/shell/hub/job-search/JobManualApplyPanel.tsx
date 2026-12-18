@@ -2,13 +2,24 @@ import { useState } from 'react';
 import { Check, CheckCircle2, Copy, ExternalLink, FileText, Mail, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
+import {
+  companionCanOpenJob,
+  isPlainPrimaryClick,
+  openJobWithCompanion,
+} from '@jobs/shell/hub/shared/companionCapabilities';
+import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Answer, CoverLetter } from '../auto-apply/autoApplyApi';
 import type { AtsInfo } from './atsTargeting';
 
 interface JobManualApplyPanelProps {
+  jobId?: string | undefined;
+  applicationId?: string | undefined;
   applyUrl?: string | null | undefined;
   jobTitle: string;
   companyName: string;
+  employmentType?: string | undefined;
+  contractType?: string | undefined;
+  resumeId?: string | undefined;
   detectedAts: AtsInfo | null;
   resumeText?: string;
   coverLetter?: CoverLetter | null;
@@ -29,9 +40,14 @@ const ATS_TIPS: Record<string, string> = {
 };
 
 export function JobManualApplyPanel({
+  jobId,
+  applicationId,
   applyUrl,
   jobTitle,
   companyName,
+  employmentType,
+  contractType,
+  resumeId,
   detectedAts,
   resumeText,
   coverLetter,
@@ -41,6 +57,7 @@ export function JobManualApplyPanel({
   onMarkApplied,
   onClose,
 }: JobManualApplyPanelProps) {
+  const companion = useCompanionBridge();
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [openedExternal, setOpenedExternal] = useState(false);
 
@@ -105,7 +122,25 @@ export function JobManualApplyPanel({
               href={safeUrl}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => setOpenedExternal(true)}
+              onClick={(event) => {
+                setOpenedExternal(true);
+                if (
+                  companionCanOpenJob(companion.state, safeUrl) &&
+                  isPlainPrimaryClick(event)
+                ) {
+                  event.preventDefault();
+                  void openJobWithCompanion(companion.openJob, safeUrl, {
+                    jobId,
+                    applicationId,
+                    title: jobTitle,
+                    company: companyName,
+                    employmentType,
+                    contractType,
+                    resumeId,
+                    tab: 'apply',
+                  });
+                }
+              }}
               className="inline-flex items-center gap-1.5 rounded-md bg-[var(--jh-ink)] px-2.5 py-1 text-[length:var(--fs-2xs)] font-semibold text-panel transition hover:opacity-90"
             >
               Open posting

@@ -164,7 +164,14 @@ export function AIApplySettingsPage() {
             onSettings={(patch) => void handleSettings(patch)}
           />
           <IdentityCard overview={overview} onChanged={() => void load()} />
-          <AccountsCard accounts={overview.accounts} onChanged={() => void load()} />
+          <AccountsCard
+            accounts={overview.accounts}
+            hasSharedPassword={Boolean(
+              overview.identity.hasCustomPassword && !overview.identity.sharedPasswordWeak,
+            )}
+            secretsReady={overview.identity.secretsReady}
+            onChanged={() => void load()}
+          />
           <SettingsSection
             id="skip-rules"
             title="Skip rules"

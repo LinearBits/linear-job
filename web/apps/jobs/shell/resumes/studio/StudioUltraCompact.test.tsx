@@ -24,7 +24,13 @@ vi.mock('@/platform/session/authContext', () => ({
 }));
 
 const SAMPLE: ResumeMapping = {
-  contact: { name: 'Ada Lovelace', email: 'ada@example.com', phone: '', location: 'London', links: [] },
+  contact: {
+    name: 'Ada Lovelace',
+    email: 'ada@example.com',
+    phone: '',
+    location: 'London',
+    links: [],
+  },
   summary: 'Staff backend engineer building distributed Go and Kafka pipelines.',
   skills: [
     { name: 'k8s', category: '', tags: [], weight: 1 },
@@ -66,7 +72,9 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
       </StudioDock>,
     );
 
-    expect(screen.getByRole('tab', { name: 'Encyclopedia' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Encyclopedia' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
     const resizer = screen.getByRole('separator', { name: 'Resize studio panel' });
     fireEvent.keyDown(resizer, { key: 'ArrowLeft' });
     expect(Number(window.localStorage.getItem('jobs.resume.dockWidth.v1'))).toBe(344);
@@ -166,7 +174,10 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
                 {
                   ...SAMPLE.experience[0]!,
                   bullets: [
-                    { text: 'Architected high-throughput Kafka and PostgreSQL services on K8s.', tags: [] },
+                    {
+                      text: 'Architected high-throughput Kafka and PostgreSQL services on K8s.',
+                      tags: [],
+                    },
                     SAMPLE.experience[0]!.bullets[1]!,
                   ],
                 },
@@ -191,7 +202,9 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
       </ToastProvider>,
     );
 
-    expect(screen.getByText(/reused 91% similar tailoring \(Stripe Backend\) · 0 tokens/i)).toBeTruthy();
+    expect(
+      screen.getByText(/reused 91% similar tailoring \(Stripe Backend\) · 0 tokens/i),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Run fresh AI pass/ }));
     expect(onRegenerateFresh).toHaveBeenCalledTimes(1);
 
@@ -409,7 +422,12 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
     fireEvent.click(screen.getByRole('button', { name: /Platform Engineer/i }));
     fireEvent.click(screen.getByRole('button', { name: /Tailor & save 1 variant/i }));
     await waitFor(() => expect(customizeSpy).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(onVariantSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'var-2' })));
-    expect(onTokenSavings).toHaveBeenCalledWith(expect.objectContaining({ savedTokens: 1500 }), true);
+    await waitFor(() =>
+      expect(onVariantSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'var-2' })),
+    );
+    expect(onTokenSavings).toHaveBeenCalledWith(
+      expect.objectContaining({ savedTokens: 1500 }),
+      true,
+    );
   });
 });

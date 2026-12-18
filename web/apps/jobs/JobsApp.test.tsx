@@ -343,9 +343,9 @@ describe('Jobs navigation', () => {
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
     const pages = screen.getByRole('dialog', { name: 'Comp Lab' });
-    expect(within(pages).getByRole('link', { name: 'Comp Bands' }).getAttribute('aria-current')).toBe(
-      'page',
-    );
+    expect(
+      within(pages).getByRole('link', { name: 'Comp Bands' }).getAttribute('aria-current'),
+    ).toBe('page');
     expect(screen.queryByRole('complementary', { name: /navigation sidebar/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     fireEvent.click(within(pages).getByRole('link', { name: 'Offer Lab' }));

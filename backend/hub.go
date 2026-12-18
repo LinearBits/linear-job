@@ -82,6 +82,7 @@ func New(deps Deps, cfg Config) *Hub {
 	}
 
 	resumeHandler := resume.NewHandler(resumeRepo, deps.Profiles, deps.Auth, deps.AI)
+	jobsHandler.SetResumeUploader(resumeHandler)
 	resumeHandler.SetEntitlementEngine(deps.Entitlements)
 	resumeHandler.SetHostedDraftPilot(deps.HostedDraftSpendGuard)
 	if deps.HostedDraftSpendGuard != nil {

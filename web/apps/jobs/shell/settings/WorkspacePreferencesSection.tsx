@@ -1,6 +1,6 @@
 import { ArrowUpRight, Layers } from 'lucide-react';
 import { FormItemLayout } from '@linearbits/sdk/ui';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
@@ -49,7 +49,7 @@ export function WorkspacePreferencesSection({ readOnly }: { readOnly: boolean })
               Your profile saves the sort order, work mode and posting filters.
             </p>
           </div>
-          <LearnLink href={`${pagePath('profile')}#jobs`} className="jobs-btn-soft">
+          <LearnLink href={`${profilePathForMode('jobs')}#jobs`} className="jobs-btn-soft">
             Board preferences
             <ArrowUpRight aria-hidden className="size-3.5" />
           </LearnLink>

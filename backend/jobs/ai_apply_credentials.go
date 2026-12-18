@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -293,9 +295,8 @@ func (h *Handler) handleRevealAIApplyDefaultPassword(w http.ResponseWriter, r *h
 
 // handleCreateSiteAccount lets a candidate pre-save or override credentials for
 // a specific employer portal (for example, an existing Workday or iCIMS login)
-// before AI Apply visits that site.
+// before AI Apply visits that site or after manual sign-up.
 func (h *Handler) handleCreateSiteAccount(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
 		return
@@ -303,23 +304,49 @@ func (h *Handler) handleCreateSiteAccount(w http.ResponseWriter, r *http.Request
 	if h.refuseWhileImpersonating(w, r) {
 		return
 	}
+	h.createSiteAccountForProfile(w, r, p.ID, false)
+}
+
+func validSiteAccountKey(key string) bool {
+	if len(key) == 0 || len(key) > 300 || strings.HasPrefix(key, "/") || strings.HasPrefix(key, "\\") {
+		return false
+	}
+	for _, r := range key {
+		if unicode.IsSpace(r) || unicode.IsControl(r) || r > 0x7e {
+			return false
+		}
+		isAlnum := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+		if !isAlnum && !strings.ContainsRune(".:_/@+-", r) {
+			return false
+		}
+	}
+	return true
+}
+
+func (h *Handler) createSiteAccountForProfile(w http.ResponseWriter, r *http.Request, profileID string, requireVaultForShared bool) {
+	ctx := r.Context()
 	store, ok := h.aiApplyStore(w)
 	if !ok {
 		return
 	}
 	var body struct {
-		SiteKey    string `json:"siteKey"`
-		SiteLabel  string `json:"siteLabel"`
-		LoginURL   string `json:"loginUrl"`
-		Username   string `json:"username"`
-		LoginEmail string `json:"loginEmail"`
-		Password   string `json:"password"`
+		SiteKey           string `json:"siteKey"`
+		SiteLabel         string `json:"siteLabel"`
+		LoginURL          string `json:"loginUrl"`
+		Username          string `json:"username"`
+		LoginEmail        string `json:"loginEmail"`
+		Password          string `json:"password"`
+		UseSharedPassword bool   `json:"useSharedPassword"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
+	if body.UseSharedPassword && requireVaultForShared {
+		writeInsufficientScope(w, scopeVaultRead)
+		return
+	}
 	loginURL := stripQuery(safeApplyURL(body.LoginURL))
-	siteKey := clampLen(strings.TrimSpace(body.SiteKey), 300)
+	siteKey := strings.TrimSpace(body.SiteKey)
 	if siteKey == "" && loginURL != "" {
 		ats := detectApplyATS(loginURL, "")
 		siteKey = aiApplySiteKey(loginURL, ats)
@@ -328,20 +355,45 @@ func (h *Handler) handleCreateSiteAccount(w http.ResponseWriter, r *http.Request
 		httputil.WriteErr(w, http.StatusBadRequest, "provide a valid portal loginUrl or siteKey")
 		return
 	}
+	if strings.EqualFold(siteKey, aiApplySharedPasswordSiteKey) {
+		httputil.WriteErr(w, http.StatusBadRequest, "reserved siteKey")
+		return
+	}
+	if !validSiteAccountKey(siteKey) {
+		httputil.WriteErr(w, http.StatusBadRequest, "invalid siteKey format")
+		return
+	}
 	username := clampLen(strings.TrimSpace(body.Username), 160)
 	if username == "" {
 		httputil.WriteErr(w, http.StatusBadRequest, "username or email required")
-		return
-	}
-	if l := len(body.Password); l < 6 || l > 200 {
-		httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
 		return
 	}
 	if !sharedcrypto.SecretsEncryptionConfigured() {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "secure storage unavailable")
 		return
 	}
-	enc, err := sharedcrypto.EncryptSecretScoped(body.Password, AIApplySiteAccountScope(p.ID, siteKey))
+	password := body.Password
+	if password == "" && body.UseSharedPassword {
+		sharedPlain, found, derr := h.defaultSitePassword(ctx, profileID)
+		if derr != nil {
+			httputil.LogAndWriteErr(w, derr, http.StatusInternalServerError, "shared password unavailable")
+			return
+		}
+		if !found || sharedPlain == "" {
+			httputil.WriteErr(w, http.StatusBadRequest, "no shared portal password configured")
+			return
+		}
+		if problem := sharedPasswordProblem(sharedPlain); problem != "" {
+			httputil.WriteErr(w, http.StatusBadRequest, problem)
+			return
+		}
+		password = sharedPlain
+	}
+	if utf8.RuneCountInString(password) < 6 || len(password) > 200 {
+		httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
+		return
+	}
+	enc, err := sharedcrypto.EncryptSecretScoped(password, AIApplySiteAccountScope(profileID, siteKey))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "secure storage unavailable")
 		return
@@ -355,11 +407,13 @@ func (h *Handler) handleCreateSiteAccount(w http.ResponseWriter, r *http.Request
 		loginEmail = username
 	}
 	if loginEmail == "" {
-		if vault, verr := h.ensureApplyInbox(ctx, p.ID); verr == nil {
+		if vault, verr := h.ensureApplyInbox(ctx, profileID); verr != nil {
+			slog.Warn("jobs: apply inbox lookup failed while creating site account", "profile", profileID, "error", verr)
+		} else {
 			loginEmail = vault.ApplyInboxAddress
 		}
 	}
-	saved, err := store.UpsertSiteAccount(ctx, p.ID, SiteAccountInput{
+	saved, err := store.UpsertSiteAccount(ctx, profileID, SiteAccountInput{
 		SiteKey:     siteKey,
 		SiteLabel:   siteLabel,
 		LoginURL:    loginURL,

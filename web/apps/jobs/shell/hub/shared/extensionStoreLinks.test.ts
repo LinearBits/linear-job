@@ -86,6 +86,10 @@ describe('extensionStoreLinks', () => {
       { label: 'Edge', href: EDGE },
     ]);
 
+    // An explicit empty string clears the store even when the build sets a URL.
+    expect(publishedExtensionStoreLinks({ chrome: '' })).toEqual([{ label: 'Edge', href: EDGE }]);
+    expect(publishedExtensionStoreLinks({ chrome: '   ' })).toEqual([{ label: 'Edge', href: EDGE }]);
+
     // An operator's own listing wins over the build's.
     const operatorEdge = 'https://microsoftedge.microsoft.com/addons/detail/operator/xyz';
     expect(

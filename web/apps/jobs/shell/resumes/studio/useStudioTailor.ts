@@ -161,14 +161,30 @@ export function useStudioTailor({
   );
 
   /** Instant, deterministic: lead with the posting's skills (or the focus track). */
-  const runRules = useCallback(async () => {
-    if (!(await confirmDropDraft())) return;
-    const keys = target.keywords.map((keyword) => keyword.label);
-    const next = keys.length
-      ? reorderForKeywords(mapping, keys)
-      : reorderMappingForFocus(mapping, target.target.focus || target.target.role);
-    setDraft({ mapping: next, label, origin: 'rules', session: nextSession() });
-  }, [confirmDropDraft, label, mapping, target.keywords, target.target.focus, target.target.role]);
+  const runRules = useCallback(() => {
+    const apply = () => {
+      const keys = target.keywords.map((keyword) => keyword.label);
+      const next = keys.length
+        ? reorderForKeywords(mapping, keys)
+        : reorderMappingForFocus(mapping, target.target.focus || target.target.role);
+      setDraft({ mapping: next, label, origin: 'rules', session: nextSession() });
+    };
+    if (!isPrecious(draft)) {
+      apply();
+      return;
+    }
+    void confirmDropDraft().then((ok) => {
+      if (ok) apply();
+    });
+  }, [
+    confirmDropDraft,
+    draft,
+    label,
+    mapping,
+    target.keywords,
+    target.target.focus,
+    target.target.role,
+  ]);
 
   /** AI tailoring on the server: distilled JD + resume-first prefix cache + >=85% similarity reuse. */
   const runAi = useCallback(
@@ -235,7 +251,10 @@ export function useStudioTailor({
         });
       } catch (err) {
         if (activeResume.current === resumeId) {
-          toast(err instanceof Error && err.message ? err.message : 'Could not tailor résumé.', 'bad');
+          toast(
+            err instanceof Error && err.message ? err.message : 'Could not tailor résumé.',
+            'bad',
+          );
         }
       } finally {
         aiInFlight.current = false;
@@ -282,9 +301,15 @@ export function useStudioTailor({
 
   const discardDraft = useCallback(() => setDraft(null), []);
   /** Back to the base résumé from a menu, asking first if the draft is precious. */
-  const closeDraft = useCallback(async () => {
-    if (await confirmDropDraft('Close')) setDraft(null);
-  }, [confirmDropDraft]);
+  const closeDraft = useCallback(() => {
+    if (!isPrecious(draft)) {
+      setDraft(null);
+      return;
+    }
+    void confirmDropDraft('Close').then((ok) => {
+      if (ok) setDraft(null);
+    });
+  }, [confirmDropDraft, draft]);
 
   const saveDraft = useCallback(async () => {
     if (!draft || !canSaveVariants || busy) return;
@@ -334,21 +359,30 @@ export function useStudioTailor({
   }, [addVariant, busy, canSaveVariants, draft, resumeId, target, toast]);
 
   const openVariant = useCallback(
-    async (variant: ResumeVariant) => {
-      if (draft?.variantId === variant.id || !(await confirmDropDraft())) return;
-      setDraft({
-        mapping: {
-          ...variant.mapping,
-          templateId: variant.mapping.templateId ?? mapping.templateId,
-          presentation: variant.mapping.presentation ?? mapping.presentation,
-        },
-        label: variant.label || variant.targetRole || variant.focus,
-        origin: 'variant',
-        variantId: variant.id,
-        session: nextSession(),
+    (variant: ResumeVariant) => {
+      if (draft?.variantId === variant.id) return;
+      const open = () => {
+        setDraft({
+          mapping: {
+            ...variant.mapping,
+            templateId: variant.mapping.templateId ?? mapping.templateId,
+            presentation: variant.mapping.presentation ?? mapping.presentation,
+          },
+          label: variant.label || variant.targetRole || variant.focus,
+          origin: 'variant',
+          variantId: variant.id,
+          session: nextSession(),
+        });
+      };
+      if (!isPrecious(draft)) {
+        open();
+        return;
+      }
+      void confirmDropDraft().then((ok) => {
+        if (ok) open();
       });
     },
-    [confirmDropDraft, draft?.variantId, mapping.presentation, mapping.templateId],
+    [confirmDropDraft, draft, mapping.presentation, mapping.templateId],
   );
 
   const removeVariant = useCallback(

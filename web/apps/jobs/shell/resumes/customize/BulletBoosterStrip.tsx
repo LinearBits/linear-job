@@ -26,7 +26,11 @@ function readSelectedBulletText(mapping: ResumeMapping, target: ResumeEditTarget
   return '';
 }
 
-function appendTermToBullet(mapping: ResumeMapping, target: BulletTarget, term: string): ResumeMapping {
+function appendTermToBullet(
+  mapping: ResumeMapping,
+  target: BulletTarget,
+  term: string,
+): ResumeMapping {
   const cleanTerm = term.trim();
   if (!cleanTerm) return mapping;
   const merge = (raw: string) => {

@@ -1153,26 +1153,40 @@ role title and company identify exactly one of the candidate's recent applicatio
 unmatched mail remains in the inbox for review. A failed stage write leaves the message unlabeled
 and returns a retryable webhook error instead of acknowledging a lost update.
 
-Every candidate signs up on employer sites with one identity: the apply-inbox email, one stable
-username (`jobtrace_ai_apply_settings.site_username`, their name plus digits) for forms that ask for a
-username too, and a new random password per site. The `jobs-apply-identity` worker gives every member
-(a profile with an email) the email and username within ten minutes of sign-up, and backfills existing
-members; guests get theirs when they first open Jobs. AI Apply → Setup
-shows the email and username; Site accounts reveals each site's password.
-Candidates can update a saved employer-site password after changing it on the site; the next runner
-sign-in uses the new encrypted value.
+Every candidate signs up on employer sites with one centralized identity: the apply-inbox email,
+one stable username (`jobtrace_ai_apply_settings.site_username`, their name plus digits) for forms
+that ask for a username too, and either their envelope-encrypted shared portal password
+(`PUT /api/jobs/ai-apply/credentials`) or a strong random per-site password when no shared password
+is set (or when an employer portal rejects the shared password policy). The `jobs-apply-identity`
+worker gives every member (a profile with an email) the email and username within ten minutes of
+sign-up, and backfills existing members; guests get theirs when they first open Jobs.
+`/jobs/settings/pipeline` (`GET /api/jobs/portal-identity`, available to every signed-in account
+regardless of AI Apply entitlement) hosts the Apply inbox, portal email/username/shared password,
+and saved `jobtrace_site_accounts`, synced with **AI Apply → Setup** and each application's
+**Employer portal** card (expanded by default with its own **Portal** jump tab in
+Application Detail). Job Companion exposes the same identity (`GET /api/extension/v1/credentials`,
+explicit audited `POST /api/extension/v1/credentials/reveal`, `POST /api/extension/v1/accounts`
+with optional `useSharedPassword`, requiring `vault:read` when copying the shared password),
+catalog matching (`POST /api/extension/v1/catalog/match`, strictly scoped to public catalog rows
+plus the caller's own clips), résumé upload (`POST /api/extension/v1/resumes`, requiring
+`applications:write` and `vault:read` and delegating to `resume.Handler`), and full plain-text Apply Inbox reader
+(`GET /api/extension/v1/inbox/threads`, `GET /api/extension/v1/inbox/threads/{id}`,
+`POST /api/extension/v1/inbox/threads/{id}/read`) so manual Chrome applications and AI Apply share
+one identity, login vault, and inbox. Candidates can update a saved employer-site password after
+changing it on the site; the next runner sign-in and extension fill use the new encrypted value.
 Apply-inbox MX health is cached per handler for five minutes when healthy and 30 seconds when
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.
 
-On `/jobs`, `JobsLayout` renders `JobsTopBar` in the main header row between the app identity
-and global controls through `AppHeaderModuleNav` in `../linear-bits/web/src/shell/AppHeaderContext.tsx`.
-This slot is separate from the page toolbar. Embeds without a shell header keep navigation in the page.
+On `/jobs`, `JobsLayout` portals only compact workspace utilities (`RoleSwitcher` and
+`JobsHeaderTools`, which carries the Jobs nav drawer and command jump trigger) into `AppHeaderActions`,
+leaving `AppHeader`'s center empty while the persistent platform rail hosts desktop navigation.
+Standalone embeds without `AppHeader` keep the full `JobsTopBar` in page flow.
 The interview date ("Set your interview") lives in Job tracker › Interviews and the Home
 interviews card, not in the header. The scheduler is part of Jobs mode: for viewers Jobs is open to,
-Learn's `/calendly` (Dev › Scheduling, Profile, Interview Room) hands off to
+Collaboration Scheduling (`/interviews/scheduling`, plus legacy `/calendly` redirects) hands off to
 `/jobs/pipeline/scheduler`, carrying the tab or booking in the hash
-(`../linear-bits/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits/web/src/lib/navigation/calendlyRoute.ts`); everyone else keeps
-`/calendly`.
+(`../linear-bits/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits/web/src/lib/navigation/calendlyRoute.ts`); everyone else sees Scheduling inside
+`/interviews/scheduling`.
 
 Every Jobs page uses one compact frame (`web/apps/jobs/shell/layout/JobsSectionFrame.tsx`): a 40px
 section bar with the area's sub-pages and actions, then a body that owns its scrolling (Learn's

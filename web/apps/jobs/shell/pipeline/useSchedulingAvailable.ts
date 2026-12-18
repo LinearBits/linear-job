@@ -17,7 +17,7 @@ interface SchedulingAccess {
 export function useSchedulingAccess(): SchedulingAccess {
   const gate = useFeatureGate();
   const { open } = useFeaturePlanAccess('scheduling');
-  if (!gate(ROUTE_FLAG_GATES.calendly.keys)) return { available: false, reason: 'flag-off' };
+  if (!gate(ROUTE_FLAG_GATES.interviews.keys)) return { available: false, reason: 'flag-off' };
   if (!open) return { available: false, reason: 'plan' };
   return { available: true, reason: null };
 }

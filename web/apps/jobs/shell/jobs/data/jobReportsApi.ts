@@ -19,9 +19,12 @@ export interface JobReportResult {
 
 /** Reports a catalog posting. One report per member and posting; sending again replaces the reason. */
 export function reportJobPosting(jobId: string, reason: JobReportReason, details: string) {
-  return platformFetchResult<JobReportResult>(`/api/jobs/jobs/${encodeURIComponent(jobId)}/report`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason, details: details.trim() }),
-  });
+  return platformFetchResult<JobReportResult>(
+    `/api/jobs/jobs/${encodeURIComponent(jobId)}/report`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, details: details.trim() }),
+    },
+  );
 }

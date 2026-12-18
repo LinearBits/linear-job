@@ -45,11 +45,7 @@ vi.mock('./WorkSearchExportDialog', () => ({
 
 import { WorkSearchPage } from './WorkSearchPage';
 import { todayIso } from './LogActivityModal';
-import {
-  GUEST_OWNER,
-  readManualActivities,
-  saveManualActivity,
-} from './manualActivities';
+import { GUEST_OWNER, readManualActivities, saveManualActivity } from './manualActivities';
 import { WORK_SEARCH_STATE_LIST } from './stateRegistry';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { AuthContext, type AuthApi } from '@/platform/session/authContext';

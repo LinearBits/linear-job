@@ -158,7 +158,14 @@ values ($1, $2::uuid, $3, $4, $5, $6, $7)`, clientID, profileID, accessHash, new
 	return scope, true, false, tx.Commit(ctx)
 }
 
-func (r *Repository) RevokeByRefresh(ctx context.Context, refreshHash string) error {
+func (r *Repository) RevokeByRefresh(ctx context.Context, refreshHash, clientID string) error {
+	if clientID != "" {
+		_, err := r.db.Pool().Exec(ctx, `
+update linear_job.jobtrace_oauth_tokens t set revoked_at = now()
+  from linear_job.jobtrace_oauth_tokens s
+ where s.refresh_hash = $1 and s.client_id = $2 and t.profile_id = s.profile_id and t.client_id = s.client_id and t.revoked_at is null`, refreshHash, clientID)
+		return err
+	}
 	_, err := r.db.Pool().Exec(ctx, `
 update linear_job.jobtrace_oauth_tokens t set revoked_at = now()
   from linear_job.jobtrace_oauth_tokens s

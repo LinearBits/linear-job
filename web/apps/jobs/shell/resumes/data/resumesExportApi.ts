@@ -77,7 +77,14 @@ export async function downloadResumeSource(
 
 /** What one line of the uploaded page does on it. */
 export type SourceLineRole =
-  'name' | 'headline' | 'contact' | 'heading' | 'entry' | 'date' | 'bullet' | 'body';
+  | 'name'
+  | 'headline'
+  | 'contact'
+  | 'heading'
+  | 'entry'
+  | 'date'
+  | 'bullet'
+  | 'body';
 
 /** A line of the uploaded file as drawn: points, origin top-left (flow pages have no geometry). */
 export interface SourceLine {

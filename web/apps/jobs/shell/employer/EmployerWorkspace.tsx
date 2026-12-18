@@ -552,11 +552,16 @@ function HiringBar({ nav, tools }: { nav?: ReactNode; tools?: ReactNode }) {
     >
       <div className={cn('flex min-w-0 shrink-0 items-center gap-2', nav && 'max-lg:sr-only')}>
         <Briefcase className="size-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
-        <h1 className="truncate text-[13px] font-semibold tracking-tight text-foreground">Hiring</h1>
+        <h1 className="truncate text-[13px] font-semibold tracking-tight text-foreground">
+          Hiring
+        </h1>
       </div>
       {nav ? (
         <>
-          <span aria-hidden className="hidden h-5 w-px shrink-0 self-center bg-border-default lg:block" />
+          <span
+            aria-hidden
+            className="hidden h-5 w-px shrink-0 self-center bg-border-default lg:block"
+          />
           <div className="min-w-0 flex-1">{nav}</div>
         </>
       ) : (

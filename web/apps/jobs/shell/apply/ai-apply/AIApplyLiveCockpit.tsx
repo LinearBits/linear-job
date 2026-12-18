@@ -428,9 +428,7 @@ export function AIApplyLiveCockpit({
 
       {expandedTrace ? (
         <ol ref={streamRef} className="ai-console__stream space-y-1">
-          {liveActive?.url ? (
-            <li className="truncate text-ink3">URL {liveActive.url}</li>
-          ) : null}
+          {liveActive?.url ? <li className="truncate text-ink3">URL {liveActive.url}</li> : null}
           {liveLog.length === 0 ? (
             <li className="text-ink3">Waiting for runner telemetry…</li>
           ) : (

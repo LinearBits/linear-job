@@ -19,6 +19,7 @@ import {
   type JobsCredits,
   type KitReadiness,
 } from '../../auto-apply/autoApplyApi';
+import { encodeCompanionResumeId } from '@jobs/shell/hub/shared/companionCapabilities';
 import { OutOfCreditsNotice } from '@jobs/shell/hub/shared/creditsRefill';
 import { buildAutofillBookmarklet, hasAutofillData } from '../../resume-lab/autofillBookmarklet';
 import type { AtsInfo } from '../atsTargeting';
@@ -492,9 +493,17 @@ export function JobApplicationKitPanel({
       )}
       {!firstPartyJob && manualApplyOpen && canApply && (
         <JobManualApplyPanel
+          jobId={job.id}
+          applicationId={application.id}
           applyUrl={job.applyUrl}
           jobTitle={job.title}
           companyName={job.companyName}
+          employmentType={job.employmentType}
+          contractType={job.contractType}
+          resumeId={
+            chosenResumeId ||
+            encodeCompanionResumeId(application.resumeId, application.resumeVariantId)
+          }
           detectedAts={detectedAts}
           coverLetter={
             coverLetters.find((c) => c.id === selectedCoverLetterId) ?? coverLetters[0] ?? null

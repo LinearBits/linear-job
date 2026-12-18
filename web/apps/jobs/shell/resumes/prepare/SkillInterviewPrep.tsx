@@ -1,15 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import {
-  ArrowUpRight,
-  ChevronDown,
-  CircleCheck,
-  Loader2,
-  MessageCircleQuestion,
-  Sparkles,
-} from 'lucide-react';
+import { ChevronDown, CircleCheck, Loader2, MessageCircleQuestion, Sparkles } from 'lucide-react';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { encyclopediaHref } from '@jobs/shell/jobs/detail/TechSkillHover';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
   evaluateSkillAnswer,
@@ -328,14 +319,12 @@ function SkillCard({
   onToggle,
   practised,
   onPractised,
-  encyclopediaOn,
 }: {
   item: ResumeSkillPrepItem;
   expanded: boolean;
   onToggle: () => void;
   practised: Set<string>;
   onPractised: (id: string) => void;
-  encyclopediaOn: boolean;
 }) {
   const bodyId = useId();
   const { skill } = item;
@@ -395,12 +384,6 @@ function SkillCard({
               </ul>
             </div>
           ) : null}
-          {encyclopediaOn ? (
-            <LearnLink href={encyclopediaHref(skill.id)} className="resume-prepare__skill-link">
-              Read {skill.name} in the encyclopedia
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
-            </LearnLink>
-          ) : null}
           <ol className="skill-prep__questions" aria-label={`Interview questions on ${skill.name}`}>
             {item.questions.map((question) => (
               <QuestionCard
@@ -429,14 +412,12 @@ export function SkillInterviewPrep({
   role,
   jobDescription,
   canUseAi = false,
-  encyclopediaOn = true,
 }: {
   resumeId: string;
   mapping: ResumeMapping;
   role: string;
   jobDescription: string;
   canUseAi?: boolean;
-  encyclopediaOn?: boolean;
 }) {
   const headingId = useId();
   const { state, stale, refresh, sharpenWithAi } = useSkillPrepPlan(
@@ -562,7 +543,6 @@ export function SkillInterviewPrep({
               onToggle={() => setExpanded((cur) => (cur === item.skill.id ? null : item.skill.id))}
               practised={practised}
               onPractised={markPractised}
-              encyclopediaOn={encyclopediaOn}
             />
           ))}
         </ul>

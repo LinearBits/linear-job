@@ -156,7 +156,9 @@ export function AIApplyControlRail({
       <section className="ai-controls__section" aria-label="Automation controls">
         <div className="ai-controls__heading">
           <span>Engine</span>
-          <span className={cn('font-mono text-[11px]', settings.enabled ? 'text-good' : 'text-warn')}>
+          <span
+            className={cn('font-mono text-[11px]', settings.enabled ? 'text-good' : 'text-warn')}
+          >
             {settings.enabled ? 'ACTIVE' : 'PAUSED'}
           </span>
         </div>
@@ -247,7 +249,11 @@ export function AIApplyControlRail({
             <Puzzle
               className={cn(
                 'size-3.5 shrink-0',
-                browserRunnerOn ? 'text-good' : readyBridge || runner.connected ? 'text-ink3' : 'text-warn',
+                browserRunnerOn
+                  ? 'text-good'
+                  : readyBridge || runner.connected
+                    ? 'text-ink3'
+                    : 'text-warn',
               )}
               aria-hidden
             />
@@ -297,7 +303,10 @@ export function AIApplyControlRail({
           <span>Guardrails</span>
         </div>
         <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span className="min-w-0 truncate text-ink2" title="Pause before Submit to review AI-written answers">
+          <span
+            className="min-w-0 truncate text-ink2"
+            title="Pause before Submit to review AI-written answers"
+          >
             Review before Submit
           </span>
           <SettingsSwitch
@@ -308,7 +317,10 @@ export function AIApplyControlRail({
           />
         </div>
         <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span className="min-w-0 truncate text-ink2" title="Reorder résumé toward each posting and draft cover letter">
+          <span
+            className="min-w-0 truncate text-ink2"
+            title="Reorder résumé toward each posting and draft cover letter"
+          >
             Auto-tailor résumé
           </span>
           <SettingsSwitch
@@ -319,7 +331,10 @@ export function AIApplyControlRail({
           />
         </div>
         <div className="flex items-center justify-between gap-2 text-[12px]">
-          <span className="min-w-0 truncate text-ink2" title="Clear required privacy notices automatically">
+          <span
+            className="min-w-0 truncate text-ink2"
+            title="Clear required privacy notices automatically"
+          >
             Privacy notices
           </span>
           <SettingsSwitch
@@ -388,7 +403,10 @@ export function AIApplyControlRail({
               className="h-1 w-full overflow-hidden rounded-full bg-[var(--jobs-muted-fill)]"
             >
               <span
-                className={cn('block h-full rounded-full', pacingPct >= 100 ? 'bg-warn' : 'bg-accent')}
+                className={cn(
+                  'block h-full rounded-full',
+                  pacingPct >= 100 ? 'bg-warn' : 'bg-accent',
+                )}
                 style={{ width: `${Math.min(100, pacingPct)}%` }}
               />
             </div>
@@ -403,7 +421,10 @@ export function AIApplyControlRail({
         {!unlimited && balance != null ? (
           <div className="flex items-center justify-between text-[11px] text-ink3">
             <span>1 credit per submit</span>
-            <a href={CREDIT_PLANS_HREF} className="font-medium text-ink2 hover:text-ink hover:underline">
+            <a
+              href={CREDIT_PLANS_HREF}
+              className="font-medium text-ink2 hover:text-ink hover:underline"
+            >
               Get credits
             </a>
           </div>

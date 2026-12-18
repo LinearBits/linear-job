@@ -1706,6 +1706,8 @@ describe('MailThreadsPanel redesign pass', () => {
     render(<MailThreadsPanel />);
     fireEvent.click(await screen.findByText('Backend Engineer'));
     await screen.findByText('Following up on my application.');
-    expect(screen.getByText(/Bounced: 550 5\.1\.1 The email account does not exist\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Bounced: 550 5\.1\.1 The email account does not exist\./),
+    ).toBeTruthy();
   });
 });

@@ -1,0 +1,40 @@
+# golangci-lint configuration for Linear Jobs backend
+run:
+  timeout: 5m
+  modules-download-mode: readonly
+
+linters:
+  enable:
+    - bodyclose
+    - errcheck
+    - errorlint
+    - gofmt
+    - gosec
+    - gosimple
+    - govet
+    - ineffassign
+    - misspell
+    - nilerr
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unconvert
+    - unused
+
+linters-settings:
+  gosec:
+    excludes:
+      - G104 # covered by errcheck
+      - G115 # integer overflow conversions audited per call site
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  exclude-use-default: true
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - bodyclose
+        - gosec
+        - noctx

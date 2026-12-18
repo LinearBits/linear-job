@@ -7,7 +7,6 @@ import {
   Eye,
   EyeOff,
   Globe2,
-  GraduationCap,
   MessagesSquare,
   Pin,
   PinOff,
@@ -15,14 +14,12 @@ import {
   Star,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { CompanyPopoverBody } from '@jobs/shell/jobs/company/CompanyPopover';
 import { jobSearchPath } from '@jobs/shell/market/marketPaths';
 import { trackMarket } from '@jobs/shell/market/marketAnalytics';
 import { CompanyLogo, formatCount, formatShare } from '@jobs/shell/market/marketUi';
 import { roleLabel, type RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
 import type { DirectoryCompany } from './companyDirectoryApi';
-import { companyPrepHref } from './companyPrep';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
 import { useJobsStudioStore } from '@jobs/shell/studio/studioStore';
@@ -84,7 +81,6 @@ export function CompanyCard({
   hiddenFromSearch?: boolean;
   onToggleHidden?: ((company: DirectoryCompany) => void) | undefined;
 }) {
-  const prepHref = companyPrepHref(company);
   const roles = company.openRoles === 1 ? 'role' : 'roles';
   const remoteFriendly = company.remoteShare >= REMOTE_NOTE_SHARE;
   const starKey = company.slug || company.id;
@@ -181,18 +177,6 @@ export function CompanyCard({
               </ProfileOnOpen>
             )}
           </FilterDropdown>
-        ) : null}
-        {prepHref ? (
-          <LearnLink
-            href={prepHref}
-            onClick={() => trackMarket('company_prep')}
-            aria-label={`Prepare for ${company.name} interviews`}
-            title="Interview prep on Learn"
-            className={cn(QUIET_BTN, 'gap-1 px-1.5 text-[length:var(--fs-xs,0.75rem)] font-medium')}
-          >
-            <GraduationCap className="size-3.5" aria-hidden />
-            Prep
-          </LearnLink>
         ) : null}
         <span className="ml-auto flex shrink-0 items-center gap-0.5">
           {onToggleStar ? (

@@ -505,12 +505,12 @@ export function ResumeExportDialog({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
-                    disabled={storageExporting || savingAndExporting || Boolean(serverExportBlocked)}
+                    disabled={
+                      storageExporting || savingAndExporting || Boolean(serverExportBlocked)
+                    }
                     title={serverExportBlocked}
                     onClick={() =>
-                      void ensureSavedThen(() =>
-                        onExportStorage(storageFormat, { redactContact }),
-                      )
+                      void ensureSavedThen(() => onExportStorage(storageFormat, { redactContact }))
                     }
                     className="rstudio-export-tile rstudio-export-tile--row flex-1"
                   >
@@ -528,7 +528,11 @@ export function ResumeExportDialog({
                       </small>
                     </span>
                   </button>
-                  <div className="inline-flex rounded-lg border border-edge bg-panel p-0.5 text-[11px]" role="group" aria-label="Storage format">
+                  <div
+                    className="inline-flex rounded-lg border border-edge bg-panel p-0.5 text-[11px]"
+                    role="group"
+                    aria-label="Storage format"
+                  >
                     {(['docx', 'pdf'] as const).map((fmt) => (
                       <button
                         key={fmt}

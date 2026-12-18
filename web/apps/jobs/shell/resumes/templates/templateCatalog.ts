@@ -44,7 +44,14 @@ export type TemplateCategory = 'classic' | 'modern' | 'executive' | 'technical' 
 export type TemplateLayout = 'single' | 'sidebar-left' | 'sidebar-right' | 'gutter';
 export type TemplateHeader = 'left' | 'center' | 'band' | 'split';
 export type TemplateHeading =
-  'rule' | 'double' | 'dashed' | 'bar' | 'box' | 'plain' | 'ornament' | 'numbered';
+  | 'rule'
+  | 'double'
+  | 'dashed'
+  | 'bar'
+  | 'box'
+  | 'plain'
+  | 'ornament'
+  | 'numbered';
 /** Dates flush right, inline in the meta line, or in a column of their own (a timeline draws a line through it). */
 export type TemplateDates = 'right' | 'inline' | 'gutter' | 'timeline';
 /** Harvard-style entries lead with the firm and its place, then the role and dates. */

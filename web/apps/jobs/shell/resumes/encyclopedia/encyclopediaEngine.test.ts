@@ -81,7 +81,10 @@ describe('Encyclopedia Studio engine', () => {
         { name: 'CustomProprietaryTool', category: '', tags: [], weight: 1 },
       ],
     };
-    const { mapping, changedCount } = canonicalizeSkillsWithEncyclopedia(mappingWithCustom, CATALOG);
+    const { mapping, changedCount } = canonicalizeSkillsWithEncyclopedia(
+      mappingWithCustom,
+      CATALOG,
+    );
     expect(changedCount).toBeGreaterThan(0);
     const names = mapping.skills.map((s) => s.name);
     expect(names).toContain('Kubernetes');

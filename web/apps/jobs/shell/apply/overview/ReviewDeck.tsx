@@ -10,12 +10,7 @@ import { countLabel } from '@/lib/utils/plural';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { APPLY_BTN_SECONDARY, ApplyErrorNotice } from '../applyUi';
 import { useSwipeCard } from './useSwipeCard';
-import {
-  fitPercent,
-  MATCH_FLOOR_FILTERS,
-  type DeclinedCard,
-  type Fly,
-} from './reviewDeckHelpers';
+import { fitPercent, MATCH_FLOOR_FILTERS, type DeclinedCard, type Fly } from './reviewDeckHelpers';
 import { DeckAction, ReviewDeckGameCard } from './ReviewDeckGameCard';
 import { DeclineReasonStrip, UpNext } from './ReviewDeckRails';
 import { useReviewDeckActions } from './useReviewDeckActions';

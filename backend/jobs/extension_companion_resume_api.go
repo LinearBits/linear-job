@@ -5,11 +5,31 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
+
+// handleExtensionUploadResume delegates multipart résumé uploads from Job
+// Companion to the résumé handler under the caller's token profile. Requires
+// vault:read in addition to the route's applications:write scope.
+func (h *Handler) handleExtensionUploadResume(w http.ResponseWriter, r *http.Request) {
+	conn, ok := h.requireExtensionConnection(w, r)
+	if !ok {
+		return
+	}
+	if !slices.Contains(conn.Scopes, scopeVaultRead) {
+		writeInsufficientScope(w, scopeVaultRead)
+		return
+	}
+	if h.resumeUploader == nil {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume upload unavailable")
+		return
+	}
+	h.resumeUploader.ExtensionUploadResume(w, r, conn.ProfileID)
+}
 
 // handleExtensionDownloadResume streams the owner's résumé file or rendered
 // variant document (PDF/DOCX) for instant 1-click download or attachment.

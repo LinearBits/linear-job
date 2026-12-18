@@ -13,7 +13,6 @@ import {
   revealAIApplyDefaultPassword,
   revealSiteAccountPassword,
   updateAIApplyCredentials,
-  updateSiteAccount,
   updateSiteAccountPassword,
   type AIApplyOverview,
   type SiteAccount,
@@ -90,7 +89,7 @@ export function AIApplySetupPanel({
           {automation}
           {extension}
           <IdentityCard overview={overview} onChanged={onReload} />
-          <AccountsCard accounts={overview.accounts} onChanged={onReload} />
+          <AccountsCard accounts={overview.accounts} hasSharedPassword={Boolean(overview.identity.hasCustomPassword && !overview.identity.sharedPasswordWeak)} secretsReady={overview.identity.secretsReady} onChanged={onReload} />
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <div
@@ -130,7 +129,7 @@ export function IdentityCard({
   overview,
   onChanged,
 }: {
-  overview: AIApplyOverview;
+  overview: Pick<AIApplyOverview, 'identity' | 'accountSites'>;
   onChanged: () => void;
 }) {
   const { identity, accountSites } = overview;
@@ -152,7 +151,7 @@ export function IdentityCard({
     try {
       await updateAIApplyCredentials({ clearPassword: true });
       setCredRevision((v) => v + 1);
-      setCredSuccess('Cleared. AI Apply makes a new random password for each site.');
+      setCredSuccess('Cleared. New employer portal accounts get their own random password.');
       onChanged();
     } catch (err) {
       setCredError(errorText(err, 'Could not clear the shared password.'));
@@ -188,9 +187,7 @@ export function IdentityCard({
       setPasswordInput('');
       setEditingCreds(false);
       setCredRevision((v) => v + 1);
-      setCredSuccess(
-        'Saved. AI Apply uses them on employer portals, per-site if a portal refuses them.',
-      );
+      setCredSuccess('Saved. Used in Job Companion and AI Apply (per-site if a portal refuses them).');
       onChanged();
     } catch (err) {
       setCredError(errorText(err, 'Could not save portal credentials.'));
@@ -203,7 +200,7 @@ export function IdentityCard({
     <SettingsSection
       id="apply-identity"
       title="Applies as"
-      help="The sign-up identity and shared portal credentials AI Apply uses on employer sites."
+      help="Your shared sign-up email, username, and portal password for employer sites — used in Job Companion and AI Apply."
     >
       <SettingsRow
         label="Apply email"
@@ -222,7 +219,7 @@ export function IdentityCard({
                   {' '}
                   and{' '}
                   <Link
-                    to={`${JOBS_PATHS.settings}#mailbox`}
+                    to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#inbox-forwarding`}
                     className="font-medium text-ink2 hover:text-ink hover:underline"
                   >
                     forward to {identity.forwardsTo}
@@ -254,8 +251,7 @@ export function IdentityCard({
         description={
           !identity.secretsReady ? (
             <span className="text-warn">
-              AI Apply can&apos;t create employer site accounts right now. When a site asks for one,
-              the application pauses so you can sign in yourself.
+              Encrypted password storage is unavailable right now. You can still use your apply email and username.
             </span>
           ) : weakPassword ? (
             <span className="text-warn">
@@ -265,7 +261,7 @@ export function IdentityCard({
           ) : identity.hasCustomPassword ? (
             `Used to sign up and sign in on employer portals (${sites}).`
           ) : (
-            `When a site needs an account (${sites}), AI Apply creates one with this email and username and a new random password for that site alone.`
+            `When a site needs an account (${sites}), you can use this email and username with a new random password for that site alone.`
           )
         }
       >
@@ -453,9 +449,13 @@ function CopyField({
 
 export function AccountsCard({
   accounts,
+  hasSharedPassword = false,
+  secretsReady = true,
   onChanged,
 }: {
   accounts: SiteAccount[];
+  hasSharedPassword?: boolean;
+  secretsReady?: boolean;
   onChanged: () => void;
 }) {
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -466,10 +466,10 @@ export function AccountsCard({
   const [newSiteLabel, setNewSiteLabel] = useState('');
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [newUseShared, setNewUseShared] = useState(hasSharedPassword);
   const [accountQuery, setAccountQuery] = useState('');
   const [visibleAccountCount, setVisibleAccountCount] = useState(20);
   const [password, setPassword] = useState('');
-  const [editUsername, setEditUsername] = useState('');
   const [saving, setSaving] = useState(false);
   const [passwordRevision, setPasswordRevision] = useState(0);
   const [accountError, setAccountError] = useState('');
@@ -477,35 +477,22 @@ export function AccountsCard({
   const filteredAccounts = useMemo(() => {
     const needle = accountQuery.trim().toLocaleLowerCase();
     return needle
-      ? accounts.filter((account) =>
-          `${account.siteLabel} ${account.siteKey} ${account.username}`
-            .toLocaleLowerCase()
-            .includes(needle),
-        )
+      ? accounts.filter((a) => `${a.siteLabel} ${a.siteKey} ${a.username} ${a.loginEmail ?? ''}`.toLocaleLowerCase().includes(needle))
       : accounts;
   }, [accountQuery, accounts]);
   const visibleAccounts = filteredAccounts.slice(0, visibleAccountCount);
 
   const savePassword = async (id: string) => {
     const hasPw = password.length >= 6 && password.length <= 200;
-    const trimmedUser = editUsername.trim();
-    if ((!hasPw && !trimmedUser) || saving) return;
+    if (!secretsReady || !hasPw || saving) return;
     setSaving(true);
     setAccountError('');
     try {
-      if (hasPw && !trimmedUser) {
-        await updateSiteAccountPassword(id, password);
-      } else {
-        await updateSiteAccount(id, {
-          ...(hasPw ? { password } : {}),
-          ...(trimmedUser ? { username: trimmedUser } : {}),
-        });
-      }
+      await updateSiteAccountPassword(id, password);
       setPassword('');
-      setEditUsername('');
       setEditing(null);
       setPasswordRevision((value) => value + 1);
-      setAccountSuccess('Site password updated. AI Apply will use it on the next sign-in.');
+      setAccountSuccess('Site password updated. Job Companion and AI Apply will use it on the next sign-in.');
       onChanged();
     } catch (err) {
       setAccountError(errorText(err, 'Could not update the site password.'));
@@ -515,7 +502,8 @@ export function AccountsCard({
   };
 
   const addPortalAccount = async () => {
-    if (saving || !newLoginUrl.trim() || !newUsername.trim() || newPassword.length < 6) return;
+    const useShared = hasSharedPassword && newUseShared;
+    if (!secretsReady || saving || !newLoginUrl.trim() || !newUsername.trim() || (!useShared && newPassword.length < 6)) return;
     setSaving(true);
     setAccountError('');
     setAccountSuccess('');
@@ -524,36 +512,28 @@ export function AccountsCard({
         loginUrl: newLoginUrl.trim(),
         ...(newSiteLabel.trim() ? { siteLabel: newSiteLabel.trim() } : {}),
         username: newUsername.trim(),
-        password: newPassword,
+        ...(useShared ? { useSharedPassword: true } : { password: newPassword }),
       });
-      setNewLoginUrl('');
-      setNewSiteLabel('');
-      setNewUsername('');
-      setNewPassword('');
+      setNewLoginUrl(''); setNewSiteLabel(''); setNewUsername(''); setNewPassword('');
       setAddingAccount(false);
-      setAccountSuccess('Portal login saved. AI Apply will sign in with it on that employer site.');
+      setAccountSuccess('Portal login saved. Available in Job Companion, Application Detail, and AI Apply.');
       onChanged();
-    } catch (err) {
-      setAccountError(errorText(err, 'Could not save the portal login.'));
-    } finally {
-      setSaving(false);
-    }
+    } catch (err) { setAccountError(errorText(err, 'Could not save the portal login.')); } finally { setSaving(false); }
   };
 
   return (
     <SettingsSection
       id="site-accounts"
       title="Site accounts"
-      help="Employer accounts AI Apply created or signs in to, plus any per-site logins you add."
+      help="Employer portal logins saved from Job Companion or Linear Jobs, or created by AI Apply."
       actions={
-        !addingAccount ? (
+        secretsReady && !addingAccount ? (
           <button
             type="button"
             className={APPLY_BTN_SOFT}
             onClick={() => {
-              setAddingAccount(true);
-              setAccountError('');
-              setAccountSuccess('');
+              setAddingAccount(true); setNewUseShared(hasSharedPassword);
+              setAccountError(''); setAccountSuccess('');
             }}
           >
             <Plus className="size-3.5" aria-hidden />
@@ -562,7 +542,8 @@ export function AccountsCard({
         ) : null
       }
     >
-      {addingAccount ? (
+      {!secretsReady ? <SettingsBlock><p className="text-[length:var(--fs-2xs)] text-warn">Encrypted password storage is unavailable right now. You can view and forget saved sites, but adding, revealing, or updating passwords is turned off.</p></SettingsBlock> : null}
+      {secretsReady && addingAccount ? (
         <SettingsBlock>
           <form
             className="grid gap-2 sm:grid-cols-2"
@@ -612,29 +593,35 @@ export function AccountsCard({
                 type="password"
                 className={APPLY_INPUT}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={hasSharedPassword && newUseShared ? undefined : 6}
                 maxLength={200}
                 value={newPassword}
-                required
-                disabled={saving}
+                placeholder={hasSharedPassword && newUseShared ? 'Using your shared password' : undefined}
+                required={!(hasSharedPassword && newUseShared)}
+                disabled={saving || (hasSharedPassword && newUseShared)}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
             </label>
+            {hasSharedPassword ? (
+              <label className="flex items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink2 sm:col-span-2"><input type="checkbox" checked={newUseShared} disabled={saving} onChange={(e) => setNewUseShared(e.target.checked)} />Use my shared Linear Jobs portal password</label>
+            ) : null}
             <div className="flex flex-wrap justify-end gap-1.5 sm:col-span-2">
               <button
                 type="button"
                 className={APPLY_BTN_SOFT}
                 disabled={saving}
-                onClick={() => setAddingAccount(false)}
+                onClick={() => {
+                  setAddingAccount(false);
+                  setNewPassword('');
+                  setAccountError('');
+                }}
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 className={APPLY_BTN_PRIMARY}
-                disabled={
-                  saving || !newLoginUrl.trim() || !newUsername.trim() || newPassword.length < 6
-                }
+                disabled={saving || !newLoginUrl.trim() || !newUsername.trim() || (!(hasSharedPassword && newUseShared) && newPassword.length < 6)}
               >
                 {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
                 Save portal login
@@ -698,11 +685,11 @@ export function AccountsCard({
                     )}
                   </p>
                   <p className="truncate text-[12px] text-ink3">
-                    {account.username} · {siteAccountStatusLabel(account)}
+                    {account.username}{account.loginEmail && account.loginEmail !== account.username ? ` (${account.loginEmail})` : ''} · {siteAccountStatusLabel(account)}
                     {account.lastUsedAt ? ` · used ${timeAgo(account.lastUsedAt)}` : ''}
                   </p>
                 </div>
-                {editing !== account.id ? (
+                {secretsReady && editing !== account.id ? (
                   <button
                     type="button"
                     className="shrink-0 text-[12px] font-medium text-ink2 hover:text-ink hover:underline"
@@ -730,7 +717,7 @@ export function AccountsCard({
                           .then(() => {
                             setConfirming(null);
                             setAccountSuccess(
-                              `Forgot ${account.siteLabel || account.siteKey}. AI Apply signs up again the next time that site asks.`,
+                              `Forgot ${account.siteLabel || account.siteKey}. A fresh login can be saved the next time that site asks.`,
                             );
                             onChanged();
                           })
@@ -762,12 +749,14 @@ export function AccountsCard({
                   </button>
                 )}
               </div>
-              <AIApplySecretValue
-                key={`${account.id}:${account.updatedAt}:${passwordRevision}`}
-                label={`password for ${account.siteLabel || account.siteKey}`}
-                load={() => revealSiteAccountPassword(account.id)}
-              />
-              {editing === account.id ? (
+              {secretsReady ? (
+                <AIApplySecretValue
+                  key={`${account.id}:${account.updatedAt}:${passwordRevision}`}
+                  label={`password for ${account.siteLabel || account.siteKey}`}
+                  load={() => revealSiteAccountPassword(account.id)}
+                />
+              ) : null}
+              {secretsReady && editing === account.id ? (
                 <form
                   className="flex flex-wrap items-end gap-1.5"
                   onSubmit={(event) => {
@@ -797,6 +786,7 @@ export function AccountsCard({
                     onClick={() => {
                       setEditing(null);
                       setPassword('');
+                      setAccountError('');
                     }}
                   >
                     Cancel

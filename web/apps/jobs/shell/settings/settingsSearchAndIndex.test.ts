@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildJobsFeatureConfiguration,
-  type JobsSettingsFlags,
-} from './featureConfiguration';
+import { buildJobsFeatureConfiguration, type JobsSettingsFlags } from './featureConfiguration';
 import { buildJobsSettingsIndex, visibleJobsSettings } from './settingsIndex';
 import {
   JOBS_SETTINGS_SUBPATHS,
@@ -48,6 +45,12 @@ describe('settingsPaths', () => {
       '/jobs/settings/pipeline#pipeline-rules',
     );
     expect(resolveLegacySettingsHash('#mailbox', '')).toBe('/jobs/settings/pipeline#mailbox');
+    expect(resolveLegacySettingsHash('#apply-identity', '')).toBe(
+      '/jobs/settings/pipeline#apply-identity',
+    );
+    expect(resolveLegacySettingsHash('#site-accounts', '')).toBe(
+      '/jobs/settings/pipeline#site-accounts',
+    );
     expect(resolveLegacySettingsHash('#workspace-prefs', '')).toBe(
       '/jobs/settings/search#workspace-prefs',
     );
@@ -99,9 +102,7 @@ describe('settingsIndex & settingsSearch', () => {
 
   it('builds ?find= links only for focusable settings while preserving hashes', () => {
     const focusable = catalog.find((entry) => entry.label === 'Undo send')!;
-    expect(settingHref(focusable)).toBe(
-      '/jobs/settings/pipeline?find=Undo%20send#inbox-signature',
-    );
+    expect(settingHref(focusable)).toBe('/jobs/settings/pipeline?find=Undo%20send#inbox-signature');
     const nonFocusable = catalog.find((entry) => entry.label === 'Guided setup checklist')!;
     expect(settingHref(nonFocusable)).toBe('/jobs/settings/getting-started');
   });

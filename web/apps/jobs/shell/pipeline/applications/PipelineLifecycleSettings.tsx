@@ -56,8 +56,8 @@ export function PipelineLifecycleForm({
 
   const dirty = Boolean(
     policy &&
-      baseline &&
-      (policy.autoClose !== baseline.autoClose || days !== String(baseline.noResponseDays)),
+    baseline &&
+    (policy.autoClose !== baseline.autoClose || days !== String(baseline.noResponseDays)),
   );
   useEffect(() => {
     onDirtyChange?.(dirty);

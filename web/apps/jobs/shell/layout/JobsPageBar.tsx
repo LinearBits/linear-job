@@ -48,9 +48,14 @@ export function JobsPageBar({
           </span>
         ) : null}
         {eyebrow && title ? (
-          <span aria-hidden className="hidden h-3 w-px shrink-0 self-center bg-border-default sm:inline-block" />
+          <span
+            aria-hidden
+            className="hidden h-3 w-px shrink-0 self-center bg-border-default sm:inline-block"
+          />
         ) : null}
-        {title ? <p className="heading-default min-w-0 break-words text-foreground">{title}</p> : null}
+        {title ? (
+          <p className="heading-default min-w-0 break-words text-foreground">{title}</p>
+        ) : null}
       </div>
       {actions ? (
         <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2">

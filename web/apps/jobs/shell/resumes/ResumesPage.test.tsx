@@ -246,7 +246,9 @@ vi.mock('@jobs/store/guestPersistence', () => ({
 
 vi.mock('./data/resumesApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data/resumesApi')>()),
-  getResumeAiRoute: vi.fn().mockResolvedValue({ ok: true, data: { available: true, source: 'byok' } }),
+  getResumeAiRoute: vi
+    .fn()
+    .mockResolvedValue({ ok: true, data: { available: true, source: 'byok' } }),
   createResumeFromMapping: mockCreateResumeFromMapping,
   createResumeSnapshot: vi.fn().mockResolvedValue({ ok: false, error: 'offline' }),
   listResumeVariants: vi.fn().mockResolvedValue([]),
@@ -816,7 +818,9 @@ describe('ResumesPage', () => {
       expect(mockDeleteGuestResume).toHaveBeenCalledWith('local-resume-1');
       expect(mockDeleteGuestResumeFile).toHaveBeenCalledWith('local-resume-1');
       expect(screen.queryByRole('dialog', { name: 'Delete résumé?' })).toBeNull();
-      expect(await screen.findByRole('heading', { name: 'Sign in to import a résumé' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { name: 'Sign in to import a résumé' }),
+      ).toBeTruthy();
     });
 
     it('removes guest resume metadata before its stored file', async () => {
@@ -870,7 +874,9 @@ describe('ResumesPage', () => {
 
       renderResumes();
       await waitFor(() => expect(mockListGuestResumeSummaries).toHaveBeenCalled());
-      expect(await screen.findByRole('heading', { name: 'Sign in to import a résumé' })).toBeTruthy();
+      expect(
+        await screen.findByRole('heading', { name: 'Sign in to import a résumé' }),
+      ).toBeTruthy();
       expect(screen.getByText('Saved on this device')).toBeTruthy();
     });
 

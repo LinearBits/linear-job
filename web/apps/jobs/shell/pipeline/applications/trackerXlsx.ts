@@ -250,7 +250,9 @@ export async function parseXlsxWorkbook(buffer: ArrayBuffer): Promise<ParsedXlsx
       ? `${sheetDir}/_rels/${sheetFileName}.rels`
       : `_rels/${sheetFileName}.rels`;
     const sheetRelsFile = zip.file(sheetRelsPath);
-    const sheetHyperlinks = sheetRelsFile ? parseRelationships(await sheetRelsFile.async('text')) : {};
+    const sheetHyperlinks = sheetRelsFile
+      ? parseRelationships(await sheetRelsFile.async('text'))
+      : {};
 
     const parsed = parseSheetCells(await sheetFile.async('text'), sharedStrings, sheetHyperlinks);
     sheetNames.push(name);

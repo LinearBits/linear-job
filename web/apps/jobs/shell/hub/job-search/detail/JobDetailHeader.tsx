@@ -33,6 +33,7 @@ import { WORK_MODE_LABELS, type JobWorkMode } from '@jobs/shell/jobs/data/jobLoc
 import { CompanyHoverTrigger } from '@jobs/shell/jobs/company/CompanyPopover';
 import { APPLICATION_STATUSES, statusLabel } from '../../applications/pipelineMeta';
 import { MenuItem, MoreMenu } from '../../shared/JobsCondense';
+import { isPlainPrimaryClick } from '../../shared/companionCapabilities';
 import { CompanyAvatar, MatchRing, sourceLabel } from '../../shared/hubUi';
 import type { AtsInfo } from '../atsTargeting';
 import { jobAccent } from '../JobRoleArt';
@@ -443,6 +444,12 @@ export function JobDetailHeader({
               href={job.applyUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={(event) => {
+                if (canOpenWithCompanion && isPlainPrimaryClick(event)) {
+                  event.preventDefault();
+                  onOpenWithCompanion();
+                }
+              }}
               className={cn(
                 PRIMARY_BTN,
                 'h-8 justify-center gap-1.5 whitespace-nowrap px-3.5 max-sm:ml-auto',

@@ -111,11 +111,7 @@ export function AIApplyOverlays({
         />
       ) : null}
       {proofRunId ? (
-        <AIApplyProofModal
-          runId={proofRunId}
-          isOpen={Boolean(proofRunId)}
-          onClose={onCloseProof}
-        />
+        <AIApplyProofModal runId={proofRunId} isOpen={Boolean(proofRunId)} onClose={onCloseProof} />
       ) : null}
     </>
   );

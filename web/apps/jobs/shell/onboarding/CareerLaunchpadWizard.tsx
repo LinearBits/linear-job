@@ -3,8 +3,7 @@ import { useAuthOptional } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
 import { Link } from 'react-router-dom';
 import { BriefcaseBusiness, CheckCircle2, FileText, Loader2, Rocket, Sparkles } from 'lucide-react';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { JOBS_PATHS, LEARN_LINKS } from '@jobs/jobsPaths';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   getApplyPreferences,
   getEnrichmentSummary,
@@ -407,9 +406,9 @@ export function CareerLaunchpadWizard({
               <BriefcaseBusiness className="size-3.5" aria-hidden />
               Open Company Radar
             </Link>
-            <LearnLink href={LEARN_LINKS.practice()} className="jobs-btn-soft">
-              Start practising in Learn
-            </LearnLink>
+            <Link to={JOBS_PATHS.mockInterviews} className="jobs-btn-soft">
+              Open Mock Interviews
+            </Link>
           </div>
         </div>
       ) : null}

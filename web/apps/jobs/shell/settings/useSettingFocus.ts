@@ -88,8 +88,7 @@ export function useSettingFocus(): void {
     if (!find) return undefined;
     const started = Date.now();
     const timer = window.setInterval(() => {
-      const root =
-        document.querySelector<HTMLElement>('.jobs-settings-body') ?? document.body;
+      const root = document.querySelector<HTMLElement>('.jobs-settings-body') ?? document.body;
       const hit = findLabel(root, find);
       if (!hit && Date.now() - started < WAIT_MS) return;
       window.clearInterval(timer);
@@ -103,8 +102,7 @@ export function useSettingFocus(): void {
       );
       if (!hit) return;
       openAncestors(hit);
-      const box =
-        hit.closest<HTMLElement>('label, .settings-row, .jobs-card, section') ?? hit;
+      const box = hit.closest<HTMLElement>('label, .settings-row, .jobs-card, section') ?? hit;
       const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       box.scrollIntoView({ block: 'center', behavior: reduced ? 'auto' : 'smooth' });
       flash(box);

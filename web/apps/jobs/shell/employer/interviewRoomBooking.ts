@@ -7,7 +7,9 @@ import { EmployerApiError, type EmployerInterview } from '@jobs/platform/api/emp
  * another.
  */
 export type RoomSettlement =
-  { kind: 'scheduled'; interview: EmployerInterview } | { kind: 'removed' } | { kind: 'kept' };
+  | { kind: 'scheduled'; interview: EmployerInterview }
+  | { kind: 'removed' }
+  | { kind: 'kept' };
 
 /** A 4xx (other than a proxy timeout) is the server refusing: nothing was saved. */
 function interviewWasRefused(error: unknown): boolean {

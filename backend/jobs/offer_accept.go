@@ -11,7 +11,6 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
@@ -405,52 +404,8 @@ func (h *Handler) handleApplicationPortal(w http.ResponseWriter, r *http.Request
 		siteKey = aiApplySiteKey(portalURL, provider)
 	}
 
-	var portalAccount *SiteAccount
-	if store, ok := h.repo.(aiApplyStore); ok {
-		if siteKey != "" {
-			if acct, aerr := store.GetSiteAccountByKey(ctx, p.ID, siteKey); aerr == nil && acct != nil {
-				portalAccount = acct
-			}
-		}
-		if portalAccount == nil {
-			if run, rerr := store.GetOpenAIApplyRunForApplication(ctx, p.ID, appID); rerr == nil && run != nil && run.SiteKey != "" {
-				siteKey = run.SiteKey
-				if acct, aerr := store.GetSiteAccountByKey(ctx, p.ID, run.SiteKey); aerr == nil && acct != nil {
-					portalAccount = acct
-				}
-			}
-		}
-		if portalAccount == nil && app.JobCompany != "" {
-			// Match by company name in siteLabel if URL differed from redirected portal host.
-			if all, lerr := store.ListSiteAccounts(ctx, p.ID); lerr == nil {
-				needle := strings.ToLower(strings.TrimSpace(app.JobCompany))
-				for i := range all {
-					if needle != "" && strings.Contains(strings.ToLower(all[i].SiteLabel), needle) {
-						portalAccount = &all[i]
-						if siteKey == "" {
-							siteKey = all[i].SiteKey
-						}
-						break
-					}
-				}
-			}
-		}
-	}
-
-	vault, _ := h.ensureApplyInbox(ctx, p.ID)
-	defaultUsername := ""
-	hasCustomPassword := false
-	if credStore, ok := h.aiApplyCredentialsStore(); ok {
-		if rec, cerr := credStore.GetAIApplyCredentials(ctx, p.ID); cerr == nil {
-			defaultUsername = rec.Username
-			hasCustomPassword = len(rec.PasswordEnc) > 0
-		}
-	}
-	if defaultUsername == "" {
-		if store, ok := h.repo.(aiApplyStore); ok {
-			defaultUsername, _ = h.aiApplySiteUsername(ctx, store, p.ID, firstNonBlank(vault.FullName, p.DisplayName))
-		}
-	}
+	siteKey, portalAccount := h.findSiteAccountForPortal(ctx, p.ID, siteKey, appID, app.JobCompany)
+	_, identity := h.buildPortalIdentity(ctx, p.ID, p.DisplayName, p.Email)
 
 	siteLabel := ""
 	if portalAccount != nil && portalAccount.SiteLabel != "" {
@@ -466,10 +421,11 @@ func (h *Handler) handleApplicationPortal(w http.ResponseWriter, r *http.Request
 		"atsProvider":   provider,
 		"portalAccount": portalAccount,
 		"defaultCredentials": map[string]any{
-			"email":             vault.ApplyInboxAddress,
-			"username":          defaultUsername,
-			"hasCustomPassword": hasCustomPassword,
-			"secretsReady":      sharedcrypto.SecretsEncryptionConfigured(),
+			"email":              identity.Email,
+			"username":           identity.Username,
+			"hasCustomPassword":  identity.HasCustomPassword,
+			"sharedPasswordWeak": identity.SharedPasswordWeak,
+			"secretsReady":       identity.SecretsReady,
 		},
 	})
 }

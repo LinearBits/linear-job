@@ -37,6 +37,7 @@ var extensionRouteScopes = map[string]string{
 	"GET /api/extension/v1/bootstrap":                  scopeApplicationsRead,
 	"POST /api/extension/v1/applications/status":       scopeApplicationsRead,
 	"POST /api/extension/v1/applications/batch-status": scopeApplicationsRead,
+	"POST /api/extension/v1/catalog/match":             scopeApplicationsRead,
 	"GET /api/extension/v1/applications":               scopeApplicationsRead,
 	"GET /api/extension/v1/resumes":                    scopeApplicationsRead,
 	"POST /api/extension/v1/resumes/recommend":         scopeApplicationsRead,
@@ -54,17 +55,24 @@ var extensionRouteScopes = map[string]string{
 	"PUT /api/extension/v1/applications/by-url":     scopeApplicationsWrite,
 	"PATCH /api/extension/v1/applications/{id}":     scopeApplicationsWrite,
 	"PUT /api/extension/v1/resumes/active":          scopeApplicationsWrite,
+	"POST /api/extension/v1/resumes":                scopeApplicationsWrite,
 	"POST /api/extension/v1/answers":                scopeApplicationsWrite,
 	"POST /api/extension/v1/contacts":               scopeApplicationsWrite,
 	"POST /api/extension/v1/contacts/{id}/outreach": scopeApplicationsWrite,
-	"POST /api/extension/v1/follow-ups/act":         scopeApplicationsWrite,
-	"PUT /api/extension/v1/goal":                    scopeApplicationsWrite,
+	"POST /api/extension/v1/follow-ups/act":           scopeApplicationsWrite,
+	"PUT /api/extension/v1/goal":                      scopeApplicationsWrite,
+	"POST /api/extension/v1/accounts":                 scopeApplicationsWrite,
+	"POST /api/extension/v1/inbox/threads/{id}/read":  scopeApplicationsWrite,
 
 	"GET /api/extension/v1/resumes/{id}/file":       scopeVaultRead,
 	"POST /api/extension/v1/answers/suggest":        scopeVaultRead,
 	"POST /api/extension/v1/cover-letters/generate": scopeVaultRead,
+	"GET /api/extension/v1/credentials":             scopeVaultRead,
+	"POST /api/extension/v1/credentials/reveal":     scopeVaultRead,
 
-	"GET /api/extension/v1/inbox/summary": scopeMailRead,
+	"GET /api/extension/v1/inbox/summary":      scopeMailRead,
+	"GET /api/extension/v1/inbox/threads":      scopeMailRead,
+	"GET /api/extension/v1/inbox/threads/{id}": scopeMailRead,
 }
 
 var extensionScopeDenials = map[string]string{

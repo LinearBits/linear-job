@@ -700,10 +700,7 @@ export function JobsSettingsPanel({
                 label="Tracked applications"
                 value={kpis ? kpis.candidates.applications.toLocaleString() : '—'}
               />
-              <Stat
-                label="Résumés"
-                value={kpis ? kpis.candidates.resumes.toLocaleString() : '—'}
-              />
+              <Stat label="Résumés" value={kpis ? kpis.candidates.resumes.toLocaleString() : '—'} />
               <Stat
                 label="Extension keys"
                 value={kpis ? kpis.candidates.activeExtensionTokens.toLocaleString() : '—'}

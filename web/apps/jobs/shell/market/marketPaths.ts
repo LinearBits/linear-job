@@ -1,4 +1,4 @@
-import { JOBS_PATHS, LEARN_LINKS } from '@jobs/jobsPaths';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 
 type SearchValue = string | number | null | undefined;
 
@@ -20,9 +20,4 @@ export function jobSearchPath(params: Readonly<Record<string, SearchValue>>): st
 /** Salaries focused on one role category. */
 export function salariesForRolePath(role: string): string {
   return `${JOBS_PATHS.salaries}?role=${encodeURIComponent(role)}`;
-}
-
-/** Learn's Tech Encyclopedia entry for a skill id (outside the Jobs router). */
-export function techEncyclopediaHref(skillId: string): string {
-  return `${LEARN_LINKS.encyclopedia()}/${encodeURIComponent(skillId)}`;
 }

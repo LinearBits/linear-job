@@ -263,14 +263,41 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 					httputil.WriteErr(w, http.StatusServiceUnavailable, "resume store not available")
 					return
 				}
-				owned, err := h.resumes.ResumeVariantOwnedBy(r.Context(), vid, profileID)
-				if err != nil {
-					httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume variant lookup failed")
+				targetResumeID := ""
+				if upd.SetResume {
+					if upd.ResumeID == nil {
+						httputil.WriteErr(w, http.StatusBadRequest, "resumeVariantId requires a matching resumeId")
+						return
+					}
+					targetResumeID = *upd.ResumeID
+				} else if existing, gerr := h.repo.GetApplication(r.Context(), id, profileID); gerr != nil {
+					httputil.LogAndWriteErr(w, gerr, http.StatusInternalServerError, "application lookup failed")
 					return
+				} else if existing != nil && existing.ResumeID != nil {
+					targetResumeID = strings.TrimSpace(*existing.ResumeID)
 				}
-				if !owned {
-					httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+				if parentID, checked, parentFound, perr := h.variantParentResumeID(r.Context(), vid, profileID); perr != nil {
+					httputil.LogAndWriteErr(w, perr, http.StatusInternalServerError, "resume variant lookup failed")
 					return
+				} else if checked {
+					if !parentFound {
+						httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+						return
+					}
+					if targetResumeID != "" && parentID != targetResumeID {
+						httputil.WriteErr(w, http.StatusBadRequest, "resumeVariantId does not belong to resumeId")
+						return
+					}
+				} else {
+					owned, err := h.resumes.ResumeVariantOwnedBy(r.Context(), vid, profileID)
+					if err != nil {
+						httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "resume variant lookup failed")
+						return
+					}
+					if !owned {
+						httputil.WriteErr(w, http.StatusNotFound, "resume variant not found")
+						return
+					}
 				}
 				upd.ResumeVariantID = &vid
 			}

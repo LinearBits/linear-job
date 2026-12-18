@@ -1,9 +1,7 @@
 /**
  * Skill marks + the shared hover panel for job detail, matches and résumé
- * intel. Every mark resolves to a Tech Encyclopedia skill: its name, Learn's
- * TechSkillIcon, and — while Learn's `tech` flag is on — the encyclopedia's
- * summary, review points and an "Open in encyclopedia" link. With the flag off
- * nothing is fetched and the popover says only what the posting says.
+ * intel. Every mark resolves to a skill entry (its name, icon, summary,
+ * review points, interview angles and cheat sheet) without leaving Jobs.
  */
 
 import {
@@ -20,7 +18,6 @@ import {
 } from 'react';
 import {
   AlertTriangle,
-  ArrowUpRight,
   BookOpen,
   CheckCircle2,
   Info,
@@ -29,11 +26,9 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { useLiveTechSkills } from '@/content/techSkillsLive';
-import { pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import {
   HoverCardPanel,
   useHoverCardController,
@@ -62,11 +57,6 @@ export function useSkillVocabulary(): { version: number; encyclopediaOn: boolean
   // Re-renders when the encyclopedia's entries land or change.
   useLiveTechSkills();
   return { version: skillVocabularyVersion(), encyclopediaOn };
-}
-
-/** The encyclopedia page for a skill, as a root-relative Learn href. */
-export function encyclopediaHref(skillId: string): string {
-  return `${pagePath('tech')}/${encodeURIComponent(skillId)}`;
 }
 
 type HoverTab = 'overview' | 'interview' | 'cheatsheet';
@@ -312,20 +302,8 @@ export function TechSkillHoverBody({
       ) : null}
 
       {/* Footer Actions */}
-      <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-edge/60">
-        {entry ? (
-          <LearnLink
-            href={encyclopediaHref(entry.id)}
-            className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink hover:underline focus-visible:underline"
-          >
-            Open in encyclopedia
-            <ArrowUpRight className="h-3 w-3" aria-hidden />
-          </LearnLink>
-        ) : (
-          <span />
-        )}
-
-        {onAddSkill && !inResume ? (
+      {onAddSkill && !inResume ? (
+        <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-edge/60">
           <button
             type="button"
             onClick={() => onAddSkill(label)}
@@ -334,8 +312,8 @@ export function TechSkillHoverBody({
             <Plus className="h-3 w-3" aria-hidden />
             Add to Résumé
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 }

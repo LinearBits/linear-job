@@ -40,7 +40,8 @@ export interface DirectoryQuery {
 export const DIRECTORY_KEYS_LIMIT = 50;
 
 export type DirectoryResult =
-  { ok: true; companies: DirectoryCompany[]; total: number } | { ok: false };
+  | { ok: true; companies: DirectoryCompany[]; total: number }
+  | { ok: false };
 
 function count(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;

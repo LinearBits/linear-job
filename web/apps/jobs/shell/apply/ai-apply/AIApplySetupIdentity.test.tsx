@@ -62,7 +62,7 @@ describe('AI Apply shared portal password', () => {
     expect(screen.getByText(/too short or too common/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Clear it' }));
 
-    expect(await screen.findByText(/new random password for each site/)).toBeTruthy();
+    expect(await screen.findByText(/get their own random password/)).toBeTruthy();
     expect(updateAIApplyCredentials).toHaveBeenCalledWith({ clearPassword: true });
     expect(onReload).toHaveBeenCalled();
   });

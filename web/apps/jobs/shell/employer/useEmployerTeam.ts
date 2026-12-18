@@ -1,4 +1,11 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent, type MutableRefObject } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MutableRefObject,
+} from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   EMPLOYER_ROLES,

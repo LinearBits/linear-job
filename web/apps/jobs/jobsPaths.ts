@@ -17,8 +17,8 @@ export const JOBS_PATHS = {
   scheduler: `/jobs${JOBS_SCHEDULER_SUBPATH}`,
   network: '/jobs/pipeline/network',
   resumes: '/jobs/resumes',
-  resumeParser: '/jobs/resume-parser',
-  resumeParserTemplates: '/jobs/resume-parser/templates',
+  resumeParser: '/jobs/resumes?view=parser',
+  resumeParserTemplates: '/jobs/resumes?view=templates',
   apply: '/jobs/apply',
   applyAI: '/jobs/apply/ai',
   applyProfile: '/jobs/apply/profile',
@@ -68,7 +68,14 @@ export function inboxThreadPath(threadId: string): string {
 
 /** Inbox folders reachable by link (`?folder=`). */
 export type InboxFolderParam =
-  'inbox' | 'unread' | 'starred' | 'snoozed' | 'awaiting' | 'sent' | 'archived' | 'trash';
+  | 'inbox'
+  | 'unread'
+  | 'starred'
+  | 'snoozed'
+  | 'awaiting'
+  | 'sent'
+  | 'archived'
+  | 'trash';
 
 /**
  * The inbox opened on a folder, filtered to one application (`app`), or with
@@ -108,18 +115,6 @@ export function templatesPath(options: { family?: string; template?: string } = 
 export function resumeMatchesPath(): string {
   return `${JOBS_PATHS.resumes}?panel=matches`;
 }
-
-/** Learn pages Jobs links into, as root-relative hrefs (they leave the Jobs router). */
-export const LEARN_LINKS = {
-  certifications: () => pagePath('certifications'),
-  practice: () => pagePath('workspace'),
-  plans: () => pagePath('plans'),
-  encyclopedia: () => pagePath('tech'),
-  interviewRoom: () => pagePath('interviews'),
-  profile: () => pagePath('profile'),
-  profileNotifications: () => `${pagePath('profile')}#notifications`,
-  profileIntegrations: () => `${pagePath('profile')}#integrations`,
-} as const;
 
 /**
  * Auto-apply cards that links open directly: the card's element `id` on its

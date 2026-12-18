@@ -203,7 +203,10 @@ export function DisplayPreferencesPage() {
           padded
         >
           <p className="sr-only">Home cards visibility and order</p>
-          <ul aria-label="Home cards" className="m-0 flex list-none flex-col divide-y divide-edge p-0">
+          <ul
+            aria-label="Home cards"
+            className="m-0 flex list-none flex-col divide-y divide-edge p-0"
+          >
             {homeLayout.order.map((id, index) => {
               const card = HOME_CARDS.find((item) => item.id === id);
               if (!card) return null;
@@ -303,7 +306,9 @@ export function DisplayPreferencesPage() {
               }}
             />
             <div className="settings-row flex flex-col gap-1.5 border-t border-edge pt-3">
-              <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
+              <span
+                className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}
+              >
                 <PanelRight aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
                 Default dock tab
               </span>

@@ -3,16 +3,33 @@ import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { eligibleOnlyActive } from './boardEligibilityState';
 
 export type JobSort =
-  'relevance' | 'fresh' | 'posted' | 'salary' | 'match' | 'ghost' | 'company' | 'distance';
+  | 'relevance'
+  | 'fresh'
+  | 'posted'
+  | 'salary'
+  | 'match'
+  | 'ghost'
+  | 'company'
+  | 'distance';
 export type JobFreshness = 'any' | '1' | '3' | '7' | '30';
 export type JobPostingAge = 'any' | 'hour' | '1' | '3' | '7' | '14' | '30';
 export type JobGhostRisk = 'any' | 'fresh' | 'aging' | 'stale';
 export type JobMatchFloor = 'any' | '40' | '60' | '80';
 export type JobWorkMode = '' | 'remote' | 'hybrid' | 'on_site';
 export type JobEmploymentType =
-  '' | 'full_time' | 'part_time' | 'contract' | 'temporary' | 'internship';
+  | ''
+  | 'full_time'
+  | 'part_time'
+  | 'contract'
+  | 'temporary'
+  | 'internship';
 export type JobContractType =
-  'w2' | 'c2c' | '1099' | 'contract_to_hire' | 'freelance' | 'fractional';
+  | 'w2'
+  | 'c2c'
+  | '1099'
+  | 'contract_to_hire'
+  | 'freelance'
+  | 'fractional';
 export type JobPayPeriod = 'year' | 'hour';
 export type JobPayUnit = '' | 'hour' | 'day' | 'week' | 'month' | 'year';
 export type JobApplicationChannel = '' | 'internal' | 'email' | 'external';

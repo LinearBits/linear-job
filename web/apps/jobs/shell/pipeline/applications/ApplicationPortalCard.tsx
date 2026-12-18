@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Copy, ExternalLink, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import {
   createSiteAccount,
   getApplicationPortal,
@@ -33,18 +35,24 @@ export function ApplicationPortalCard({
 }) {
   const [info, setInfo] = useState<ApplicationPortalInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [loginUrl, setLoginUrl] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [useSharedPassword, setUseSharedPassword] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setLoading(true);
+    setLoadError('');
     try {
       const data = await getApplicationPortal(applicationId);
+      if (requestId !== requestIdRef.current) return;
       setInfo(data);
       setLoginUrl(data.portalAccount?.loginUrl || data.portalUrl || '');
       setUsername(
@@ -53,15 +61,25 @@ export function ApplicationPortalCard({
           data.defaultCredentials.email ||
           '',
       );
-    } catch {
+      setUseSharedPassword(
+        !data.portalAccount &&
+          data.defaultCredentials.hasCustomPassword &&
+          !data.defaultCredentials.sharedPasswordWeak,
+      );
+    } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setInfo(null);
+      setLoadError(errorText(err, 'Could not load employer portal login details.'));
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [applicationId]);
 
   useEffect(() => {
     void load();
+    return () => {
+      requestIdRef.current += 1;
+    };
   }, [load]);
 
   const copyValue = (key: string, value: string) => {
@@ -73,8 +91,17 @@ export function ApplicationPortalCard({
     });
   };
 
+  const urlRequired = !info?.siteKey;
+
   const handleSavePortal = async () => {
-    if (saving || !username.trim() || password.length < 6) return;
+    if (
+      saving ||
+      !info?.defaultCredentials.secretsReady ||
+      (urlRequired && !loginUrl.trim()) ||
+      !username.trim() ||
+      (!useSharedPassword && password.length < 6)
+    )
+      return;
     setSaving(true);
     setSaveError('');
     try {
@@ -83,7 +110,7 @@ export function ApplicationPortalCard({
         ...(info?.siteKey ? { siteKey: info.siteKey } : {}),
         ...(info?.siteLabel ? { siteLabel: info.siteLabel } : {}),
         username: username.trim(),
-        password,
+        ...(useSharedPassword ? { useSharedPassword: true } : { password }),
       });
       setPassword('');
       setAdding(false);
@@ -103,6 +130,9 @@ export function ApplicationPortalCard({
       </div>
     );
   }
+  if (loadError) {
+    return <JobsInlineError message={loadError} onRetry={() => void load()} />;
+  }
   if (!info) return null;
 
   const account = info.portalAccount;
@@ -110,6 +140,12 @@ export function ApplicationPortalCard({
   const activeUsername =
     account?.username || info.defaultCredentials.username || info.defaultCredentials.email;
   const inboxEmail = account?.loginEmail || info.defaultCredentials.email;
+  const weakSharedPassword = Boolean(
+    !account &&
+      info.defaultCredentials.secretsReady &&
+      info.defaultCredentials.hasCustomPassword &&
+      info.defaultCredentials.sharedPasswordWeak,
+  );
 
   return (
     <div className="grid gap-2.5 rounded-xl border border-edge bg-panel2/40 p-3 text-xs">
@@ -119,9 +155,17 @@ export function ApplicationPortalCard({
           <span className="truncate font-semibold text-ink">
             {info.siteLabel || 'Employer portal'}
           </span>
-          {account ? (
+          {!info.defaultCredentials.secretsReady ? (
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-warn">
+              Email only
+            </span>
+          ) : account ? (
             <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink2">
               {siteAccountStatusLabel(account)}
+            </span>
+          ) : weakSharedPassword ? (
+            <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-warn">
+              Weak password
             </span>
           ) : (
             <span className="rounded-full bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink3">
@@ -198,26 +242,45 @@ export function ApplicationPortalCard({
           </div>
         ) : null}
 
-        {account ? (
+        {!info.defaultCredentials.secretsReady ? (
+          <p className="text-[11px] text-warn">
+            Encrypted portal password storage is unavailable right now. You can still use your
+            apply email and username above.
+          </p>
+        ) : account ? (
           <AIApplySecretValue
             key={`portal-pw:${account.id}:${account.updatedAt}`}
             label={`password for ${info.siteLabel || account.siteKey}`}
             load={() => revealSiteAccountPassword(account.id)}
           />
         ) : info.defaultCredentials.hasCustomPassword ? (
-          <AIApplySecretValue
-            key={`portal-shared:${applicationId}`}
-            label="shared portal password"
-            load={() => revealAIApplyDefaultPassword()}
-          />
+          <>
+            {weakSharedPassword ? (
+              <p className="text-[11px] text-warn">
+                This shared password is too short or too common. Update it in{' '}
+                <Link
+                  to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#apply-identity`}
+                  className="font-medium underline"
+                >
+                  Pipeline &amp; inbox settings
+                </Link>{' '}
+                or save a stronger login for this site.
+              </p>
+            ) : null}
+            <AIApplySecretValue
+              key={`portal-shared:${applicationId}`}
+              label="shared portal password"
+              load={() => revealAIApplyDefaultPassword()}
+            />
+          </>
         ) : (
           <p className="text-[11px] text-ink3">
-            No site-specific login saved yet. Configure your shared credentials in{' '}
+            No site-specific login saved yet. Set your shared email &amp; password in{' '}
             <Link
-              to={`${JOBS_PATHS.applyAI}?view=setup`}
+              to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#apply-identity`}
               className="font-medium text-ink2 underline"
             >
-              AI Apply Setup
+              Pipeline &amp; inbox settings
             </Link>{' '}
             or save a portal login below.
           </p>
@@ -226,19 +289,23 @@ export function ApplicationPortalCard({
 
       {!adding ? (
         <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-ink2 hover:text-ink hover:underline"
-            onClick={() => {
-              setSaveError('');
-              setAdding(true);
-            }}
-          >
-            <Plus className="h-3 w-3" aria-hidden />
-            {account ? 'Update portal login' : 'Save portal login'}
-          </button>
+          {info.defaultCredentials.secretsReady ? (
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-ink2 hover:text-ink hover:underline"
+              onClick={() => {
+                setSaveError('');
+                setAdding(true);
+              }}
+            >
+              <Plus className="h-3 w-3" aria-hidden />
+              {account ? 'Update portal login' : 'Save portal login'}
+            </button>
+          ) : (
+            <span />
+          )}
           <Link
-            to={`${JOBS_PATHS.applyAI}?view=setup`}
+            to={`${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#site-accounts`}
             className="text-[11px] text-ink3 hover:text-ink hover:underline"
           >
             Manage all portals
@@ -263,6 +330,7 @@ export function ApplicationPortalCard({
               type="url"
               className={APPLY_INPUT}
               value={loginUrl}
+              required={urlRequired}
               placeholder="https://company.wd5.myworkdayjobs.com/…"
               disabled={saving}
               onChange={(e) => setLoginUrl(e.target.value)}
@@ -286,20 +354,38 @@ export function ApplicationPortalCard({
                 type="password"
                 className={APPLY_INPUT}
                 autoComplete="new-password"
-                minLength={6}
+                minLength={useSharedPassword ? undefined : 6}
                 maxLength={200}
                 value={password}
-                required
-                disabled={saving}
+                placeholder={useSharedPassword ? 'Using your shared password' : undefined}
+                required={!useSharedPassword}
+                disabled={saving || useSharedPassword}
                 onChange={(e) => setPassword(e.target.value)}
               />
             </label>
           </div>
+          {info.defaultCredentials.hasCustomPassword &&
+          !info.defaultCredentials.sharedPasswordWeak ? (
+            <label className="flex items-center gap-1.5 text-[11px] text-ink2">
+              <input
+                type="checkbox"
+                checked={useSharedPassword}
+                disabled={saving}
+                onChange={(e) => setUseSharedPassword(e.target.checked)}
+              />
+              Use my shared Linear Jobs portal password
+            </label>
+          ) : null}
           <div className="flex items-center gap-1.5">
             <button
               type="submit"
               className={APPLY_BTN_PRIMARY}
-              disabled={saving || !username.trim() || password.length < 6}
+              disabled={
+                saving ||
+                (urlRequired && !loginUrl.trim()) ||
+                !username.trim() ||
+                (!useSharedPassword && password.length < 6)
+              }
             >
               {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
               Save login
@@ -308,7 +394,11 @@ export function ApplicationPortalCard({
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={saving}
-              onClick={() => setAdding(false)}
+              onClick={() => {
+                setAdding(false);
+                setPassword('');
+                setSaveError('');
+              }}
             >
               Cancel
             </button>

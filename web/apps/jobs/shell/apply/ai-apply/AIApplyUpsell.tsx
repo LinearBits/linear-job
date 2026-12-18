@@ -39,10 +39,30 @@ const EXAMPLE_RUNS = [
 ] as const;
 
 const EXAMPLE_LOG = [
-  { time: '+0.4s', tag: 'OPEN', text: 'Detected Workday multi-step form (Contoso)', tone: 'text-ink2' },
-  { time: '+2.1s', tag: 'FILL', text: 'Filled 11 profile fields · attached tailored résumé', tone: 'text-ink2' },
-  { time: '+3.8s', tag: '2FA', text: 'Resolved verification code from apply inbox', tone: 'text-ink' },
-  { time: '+5.2s', tag: 'PROOF', text: 'Receipt + screenshot saved (GH-CONF-8412)', tone: 'text-good' },
+  {
+    time: '+0.4s',
+    tag: 'OPEN',
+    text: 'Detected Workday multi-step form (Contoso)',
+    tone: 'text-ink2',
+  },
+  {
+    time: '+2.1s',
+    tag: 'FILL',
+    text: 'Filled 11 profile fields · attached tailored résumé',
+    tone: 'text-ink2',
+  },
+  {
+    time: '+3.8s',
+    tag: '2FA',
+    text: 'Resolved verification code from apply inbox',
+    tone: 'text-ink',
+  },
+  {
+    time: '+5.2s',
+    tag: 'PROOF',
+    text: 'Receipt + screenshot saved (GH-CONF-8412)',
+    tone: 'text-good',
+  },
 ] as const;
 
 function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) {

@@ -1,7 +1,4 @@
-import type {
-  EmployerRole,
-  NotificationPreference,
-} from '@jobs/platform/api/employerApi';
+import type { EmployerRole, NotificationPreference } from '@jobs/platform/api/employerApi';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { localTimezone } from '@jobs/lib/format';
 import { readSessionDraftParsed } from '@jobs/lib/persistence/sessionDraft';

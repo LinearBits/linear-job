@@ -168,6 +168,10 @@ const aiApplyApiMocks = vi.hoisted(() => ({
   getAIApplyOverview: vi.fn(),
   saveAIApplySettings: vi.fn(),
 }));
+const portalIdentityMocks = vi.hoisted(() => ({
+  getPortalIdentity: vi.fn(),
+}));
+vi.mock('@jobs/shell/settings/portalIdentityApi', () => portalIdentityMocks);
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@jobs/shell/apply/ai-apply/aiApplyApi')>();
   return { ...actual, ...aiApplyApiMocks };
@@ -239,17 +243,19 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       aiAvailable: true,
       counts: { queued: 0 },
     });
-    aiApplyApiMocks.saveAIApplySettings.mockImplementation(async (patch: Record<string, unknown>) => ({
-      enabled: true,
-      mode: 'hybrid',
-      autoThreshold: 75,
-      reviewQueueCap: 15,
-      reapplyCooldownDays: 90,
-      consentToAutoSubmit: true,
-      consentToCreateAccounts: true,
-      reviewBeforeSubmit: false,
-      ...patch,
-    }));
+    aiApplyApiMocks.saveAIApplySettings.mockImplementation(
+      async (patch: Record<string, unknown>) => ({
+        enabled: true,
+        mode: 'hybrid',
+        autoThreshold: 75,
+        reviewQueueCap: 15,
+        reapplyCooldownDays: 90,
+        consentToAutoSubmit: true,
+        consentToCreateAccounts: true,
+        reviewBeforeSubmit: false,
+        ...patch,
+      }),
+    );
     pipelinePolicy.mockResolvedValue({ ok: true, data: { autoClose: true, noResponseDays: 45 } });
     autoApplyMocks.getApplyInboxHealth.mockResolvedValue({
       address: 'alex@careers.linearbits.com',
@@ -274,6 +280,18 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       dailyCap: 15,
       weeklyGoal: 10,
       autopilotEnabled: true,
+    });
+    portalIdentityMocks.getPortalIdentity.mockResolvedValue({
+      identity: {
+        email: 'alex@careers.linearbits.com',
+        username: 'alex.rivera',
+        inboxStatus: 'active',
+        secretsReady: true,
+        hasCustomPassword: true,
+        sharedPasswordWeak: false,
+      },
+      accounts: [],
+      accountSites: ['Workday', 'iCIMS'],
     });
     mailMocks.getMailSignature.mockResolvedValue('Alex Rivera\nStaff Engineer');
     mailMocks.saveMailSignature.mockImplementation(async (value: string) => value);
@@ -332,9 +350,7 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
 
     const descriptions = screen.getByRole('switch', { name: 'Descriptions' });
     fireEvent.click(descriptions);
-    expect(
-      screen.getByText('Switch Jobs spacing between Compact and Comfortable.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Switch Jobs spacing between Compact and Comfortable.')).toBeTruthy();
 
     const input = screen.getByRole('combobox', { name: 'Find a setting' });
     fireEvent.change(input, { target: { value: 'Workspace density' } });
@@ -496,7 +512,9 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
 
     cleanup();
     renderSettings('/jobs/settings/matching');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Match preferences' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Match preferences' }),
+    ).toBeTruthy();
     const titlesInput = (await screen.findByLabelText(/Target titles/)) as HTMLInputElement;
     expect(titlesInput.value).toBe('Staff Engineer, Backend Engineer');
 
@@ -506,9 +524,15 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     expect(await screen.findByText('Learned decline patterns')).toBeTruthy();
     expect(screen.getByText('ATS board reliability')).toBeTruthy();
 
-    // Non-entitled member sees the Pro gate inside AI Apply settings.
+    // Non-entitled member sees portal login & site accounts under Pipeline & inbox.
     cleanup();
     state.entitled = false;
+    renderSettings('/jobs/settings/pipeline');
+    expect(await screen.findByRole('heading', { name: 'Applies as' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Site accounts' })).toBeTruthy();
+
+    // Non-entitled member sees the Pro gate inside AI Apply settings.
+    cleanup();
     renderSettings('/jobs/settings/ai-apply');
     expect(await screen.findByText('Upgrade to LinearBits Pro for AI Apply')).toBeTruthy();
 
@@ -518,7 +542,9 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     state.impersonating = true;
     renderSettings('/jobs/settings/ai-apply');
     expect(
-      await screen.findByText(/AI Apply automation and saved employer portal credentials are private/),
+      await screen.findByText(
+        /AI Apply automation and saved employer portal credentials are private/,
+      ),
     ).toBeTruthy();
   });
 });

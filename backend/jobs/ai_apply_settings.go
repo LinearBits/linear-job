@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
@@ -25,13 +26,7 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	vault, err := h.ensureApplyInbox(ctx, p.ID)
-	if err != nil {
-		slog.Warn("jobs: AI Apply inbox unavailable", "profile", p.ID, "error", err)
-		if existing, readErr := h.repo.GetApplicantProfile(ctx, p.ID); readErr == nil && existing != nil {
-			vault = *existing
-		}
-	}
+	vault, identity := h.buildPortalIdentity(ctx, p.ID, p.DisplayName, p.Email)
 	settings, err := store.GetAIApplySettings(ctx, p.ID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "settings query failed")
@@ -54,38 +49,6 @@ func (h *Handler) handleAIApplyOverview(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "accounts query failed")
 		return
-	}
-	siteUsername := ""
-	hasCustomPassword, sharedPasswordWeak := false, false
-	var passwordSetAt *time.Time
-	if credStore, ok := h.aiApplyCredentialsStore(); ok {
-		if rec, cerr := credStore.GetAIApplyCredentials(ctx, p.ID); cerr == nil {
-			siteUsername = rec.Username
-			hasCustomPassword = len(rec.PasswordEnc) > 0
-			sharedPasswordWeak = storedSharedPasswordWeak(p.ID, rec.PasswordEnc)
-			passwordSetAt = rec.PasswordSetAt
-		}
-	}
-	if siteUsername == "" {
-		generated, gerr := h.aiApplySiteUsername(ctx, store, p.ID, firstNonBlank(vault.FullName, p.DisplayName))
-		if gerr != nil {
-			slog.Warn("jobs: AI Apply site username unavailable", "profile", p.ID, "error", gerr)
-		} else {
-			siteUsername = generated
-		}
-	}
-	health := h.currentApplyInboxHealth(ctx, &vault, p.Email)
-	identity := aiApplyIdentity{
-		Email:              vault.ApplyInboxAddress,
-		Username:           siteUsername,
-		InboxStatus:        health.Status,
-		SecretsReady:       sharedcrypto.SecretsEncryptionConfigured(),
-		HasCustomPassword:  hasCustomPassword,
-		PasswordSetAt:      passwordSetAt,
-		SharedPasswordWeak: sharedPasswordWeak,
-	}
-	if p.Email != "" {
-		identity.ForwardsTo = p.Email
 	}
 	runner := h.extensionRunner(ctx, p.ID)
 	balance, err := h.availableCredits(ctx, p)
@@ -310,7 +273,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 	if body.Password != nil {
-		if l := len(*body.Password); l < 6 || l > 200 {
+		if utf8.RuneCountInString(*body.Password) < 6 || len(*body.Password) > 200 {
 			httputil.WriteErr(w, http.StatusBadRequest, "password must be 6–200 characters")
 			return
 		}
@@ -358,6 +321,7 @@ func (h *Handler) handleUpdateSiteAccount(w http.ResponseWriter, r *http.Request
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "account save failed")
 		return
 	}
+	w.Header().Set("Cache-Control", "no-store")
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"account": saved})
 }
 

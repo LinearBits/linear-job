@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PageKitProvider, usePageShortcuts } from '@linearbits/sdk/ui';
-import { takeApplicantHandoff } from '@/lib/resume/applicantHandoff';
 import { parseResume } from '../engine';
 import { SAMPLE_RESUME } from '../lib/resumeUtils';
 import { applyAnalysis, resetParserSession } from '../lib/session';
@@ -12,8 +11,6 @@ import ParserPage from './ParserPage';
 
 const libraryList = vi.fn();
 const libraryLoad = vi.fn();
-let erpOn = true;
-let signedIn = true;
 const broken = vi.hoisted(() => ({ profile: false }));
 const crash = vi.hoisted(() => vi.fn());
 
@@ -28,10 +25,6 @@ vi.mock('../components/ResumeDetails', async (importOriginal) => {
   };
 });
 
-vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => signedIn }));
-vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
-  useFeatureFlag: (flag: string) => flag === 'erp' && erpOn,
-}));
 vi.mock('../lib/jobsResumeBridge', () => ({
   listJobsResumeLibrary: () => libraryList() as Promise<unknown>,
   loadJobsResumeIntoParser: (id: string) => libraryLoad(id) as Promise<unknown>,
@@ -68,8 +61,6 @@ async function parseSample() {
 }
 
 beforeEach(() => {
-  erpOn = true;
-  signedIn = true;
   broken.profile = false;
   crash.mockClear();
   localStorage.clear();
@@ -160,34 +151,11 @@ describe('ParserPage', () => {
     expect(await screen.findByRole('button', { name: 'Try a sample' })).toBeTruthy();
   });
 
-  it('hands the parsed résumé to ERP Recruitment’s intake', async () => {
-    const assign = vi.fn();
-    vi.stubGlobal('location', { ...window.location, assign });
-    renderPage();
-    await parseSample();
-    fireEvent.click(screen.getByRole('button', { name: 'Add as applicant' }));
-
-    expect(assign).toHaveBeenCalledWith('/erp/recruitment/intake');
-    expect(takeApplicantHandoff()).toMatchObject({
-      candidateName: 'Maya Chen',
-      candidateEmail: 'maya.chen@example.com',
-      source: 'Sample résumé',
-    });
-    vi.unstubAllGlobals();
-  });
-
-  it('offers "Add as applicant" only to a signed-in member with the ERP on', async () => {
-    erpOn = false;
+  it('keeps parser actions inside Jobs without cross-mode ERP intake handoff', async () => {
     renderPage();
     await parseSample();
     expect(screen.queryByRole('button', { name: 'Add as applicant' })).toBeNull();
-    cleanup();
-    resetParserSession();
-    erpOn = true;
-    signedIn = false;
-    renderPage();
-    await parseSample();
-    expect(screen.queryByRole('button', { name: 'Add as applicant' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Linear Jobs library' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Download' })).toBeTruthy();
   });
 

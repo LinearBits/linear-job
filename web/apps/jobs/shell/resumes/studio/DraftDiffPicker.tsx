@@ -127,9 +127,15 @@ export function DraftDiffPicker({
       });
     });
     return pairs;
-  }, [baseMapping.experience, baseMapping.projects, draft.mapping.experience, draft.mapping.projects]);
+  }, [
+    baseMapping.experience,
+    baseMapping.projects,
+    draft.mapping.experience,
+    draft.mapping.projects,
+  ]);
 
-  const summaryChanged = (baseMapping.summary ?? '').trim() !== (draft.mapping.summary ?? '').trim();
+  const summaryChanged =
+    (baseMapping.summary ?? '').trim() !== (draft.mapping.summary ?? '').trim();
   const baseSkillNames = useMemo(
     () => (baseMapping.skills ?? []).map((s) => s.name.trim()).filter(Boolean),
     [baseMapping.skills],
@@ -266,10 +272,7 @@ export function DraftDiffPicker({
               </div>
               <div className="grid gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
                 <p className="rounded bg-panel2/70 p-1.5 text-ink3 line-through">{pair.before}</p>
-                <ArrowRight
-                  className="mt-1.5 hidden h-3.5 w-3.5 text-ink3 sm:block"
-                  aria-hidden
-                />
+                <ArrowRight className="mt-1.5 hidden h-3.5 w-3.5 text-ink3 sm:block" aria-hidden />
                 <p className="rounded bg-good/10 p-1.5 text-ink">{pair.after}</p>
               </div>
             </li>

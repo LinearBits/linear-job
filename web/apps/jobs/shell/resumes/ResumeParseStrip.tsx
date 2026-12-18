@@ -159,7 +159,8 @@ export function ResumeParseStrip({
   } = state;
   const resolvedAi = aiAvailable ?? canUseAI;
   const canReparse = canProcessResume && recoverableParseStatus;
-  const canSyncVault = !isGuest && !readOnly && !guestEmpty && !guestTextOnly && resume.parseStatus !== 'processing';
+  const canSyncVault =
+    !isGuest && !readOnly && !guestEmpty && !guestTextOnly && resume.parseStatus !== 'processing';
   const copy = stripCopy(state, resolvedAi, canReparse);
 
   return (

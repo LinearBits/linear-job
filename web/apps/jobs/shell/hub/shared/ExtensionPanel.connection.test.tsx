@@ -219,7 +219,7 @@ describe('ExtensionPanel connection state', () => {
     });
     renderPanel({ userId: profileId, isAnonymous: false });
 
-    const connect = await screen.findByRole('button', { name: 'Connect this Chrome' });
+    const connect = await screen.findByRole('button', { name: 'Connect this browser' });
     fireEvent.click(connect);
     expect(
       (await screen.findAllByText(/Confirm in the Job Companion window/)).length,

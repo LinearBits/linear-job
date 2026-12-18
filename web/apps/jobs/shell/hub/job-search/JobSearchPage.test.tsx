@@ -216,7 +216,8 @@ const mockPlatformFetchResult = vi.mocked(platformFetchResult);
 const EMPTY_APPLICATIONS_PAGE = { applications: [], total: 0, limit: 30, offset: 0 };
 
 type TransportOutcome =
-  { ok: true; status: number; data: unknown } | { ok: false; status: number; error: string };
+  | { ok: true; status: number; data: unknown }
+  | { ok: false; status: number; error: string };
 
 /** Applications resolve from the transport; every other path keeps the offline default. */
 function stubApplicationsTransport(respond: (attempt: number) => TransportOutcome) {
@@ -707,7 +708,7 @@ describe('JobSearchPage', () => {
   });
 
   it.each([true, false])(
-    'links only live skills in the preview (Tech Prep enabled: %s)',
+    'keeps preview skills inside Jobs without Learn encyclopedia links (Tech Prep enabled: %s)',
     async (enabled) => {
       mockDesktop();
       vi.spyOn(features, 'useFeatureFlag').mockImplementation((name) => name !== 'tech' || enabled);
@@ -735,10 +736,8 @@ describe('JobSearchPage', () => {
         await screen.findByRole('complementary', { name: 'Quick job preview' }),
       );
       expect(preview.getByText('Java')).toBeTruthy();
-      expect(
-        preview.queryByRole('link', { name: 'Review Java in Tech Prep' })?.getAttribute('href'),
-      ).toBe(enabled ? '/learn/tech/java' : undefined);
-      expect(preview.queryByRole('link', { name: 'Review Go in Tech Prep' })).toBeNull();
+      expect(preview.queryByRole('link', { name: /Review Java in Tech Prep/ })).toBeNull();
+      expect(preview.queryByRole('link', { name: /Review Go in Tech Prep/ })).toBeNull();
     },
   );
 

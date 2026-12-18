@@ -10,10 +10,7 @@ import { certList, type ResumeMapping } from '../data/resumesApi';
 import { bulletList } from '../resumeEditorHelpers';
 import type { OutlineSectionId } from '../ResumeOutline';
 import type { TargetKeyword } from '../studio/targetJob';
-import {
-  resolveEncyclopediaSkill,
-  type EncyclopediaCatalog,
-} from './encyclopediaLoader';
+import { resolveEncyclopediaSkill, type EncyclopediaCatalog } from './encyclopediaLoader';
 
 export interface AuditedSkill {
   readonly id: string;
@@ -96,8 +93,8 @@ function collectEvidenceSlices(mapping: ResumeMapping): TextSlice[] {
 }
 
 function skillAppearsInText(entry: TechSkillDef, text: string): boolean {
-  const names = [entry.lexiconName, entry.name, ...(entry.aliases ?? [])].filter(
-    (n): n is string => Boolean(n && n.trim().length >= 2),
+  const names = [entry.lexiconName, entry.name, ...(entry.aliases ?? [])].filter((n): n is string =>
+    Boolean(n && n.trim().length >= 2),
   );
   for (const name of names) {
     const trimmed = name.trim();
@@ -220,7 +217,9 @@ export function auditResumeWithEncyclopedia(
       implicitSkills.push({ entry, mentions: info.count, samplePath: info.samplePath });
     }
   }
-  implicitSkills.sort((a, b) => b.mentions - a.mentions || a.entry.name.localeCompare(b.entry.name));
+  implicitSkills.sort(
+    (a, b) => b.mentions - a.mentions || a.entry.name.localeCompare(b.entry.name),
+  );
 
   const detectedSkillIds = new Set<string>([...listedIds, ...bulletMentionsById.keys()]);
 
@@ -229,7 +228,11 @@ export function auditResumeWithEncyclopedia(
   const seenMissingIds = new Set<string>();
   for (const kw of missingTargetKeywords) {
     const missingEntry = resolveEncyclopediaSkill(kw.label, catalog);
-    if (!missingEntry || detectedSkillIds.has(missingEntry.id) || seenMissingIds.has(missingEntry.id)) {
+    if (
+      !missingEntry ||
+      detectedSkillIds.has(missingEntry.id) ||
+      seenMissingIds.has(missingEntry.id)
+    ) {
       continue;
     }
     seenMissingIds.add(missingEntry.id);

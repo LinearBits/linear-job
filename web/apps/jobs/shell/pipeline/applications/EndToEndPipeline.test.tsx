@@ -342,6 +342,65 @@ describe('End-to-end Senior SWE job pipeline UI', () => {
     expect(screen.getByRole('link', { name: /Portal emails/i })).toBeTruthy();
   });
 
+  it('shows retry error, Email only, and Weak password states in ApplicationPortalCard', async () => {
+    apiMocks.getApplicationPortal.mockRejectedValueOnce(new Error('network down'));
+    const { rerender } = render(
+      <MemoryRouter>
+        <ApplicationPortalCard applicationId="app-err" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+
+    apiMocks.getApplicationPortal.mockResolvedValueOnce({
+      siteKey: '',
+      siteLabel: 'Employer portal',
+      portalUrl: '',
+      atsProvider: '',
+      portalAccount: null,
+      defaultCredentials: {
+        email: 'ahmed@careers.linearbits.com',
+        username: 'ahmed.swe',
+        hasCustomPassword: false,
+        sharedPasswordWeak: false,
+        secretsReady: false,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Email only')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Save portal login/i })).toBeNull();
+
+    apiMocks.getApplicationPortal.mockResolvedValueOnce({
+      siteKey: '',
+      siteLabel: 'Acme portal',
+      portalUrl: '',
+      atsProvider: '',
+      portalAccount: null,
+      defaultCredentials: {
+        email: 'ahmed@careers.linearbits.com',
+        username: 'ahmed.swe',
+        hasCustomPassword: true,
+        sharedPasswordWeak: true,
+        secretsReady: true,
+      },
+    });
+    rerender(
+      <MemoryRouter>
+        <ApplicationPortalCard applicationId="app-weak" />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Weak password')).toBeTruthy();
+    expect(screen.getByText(/too short or too common/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Save portal login/i }));
+    const urlInput = screen.getByLabelText('Portal URL') as HTMLInputElement;
+    expect(urlInput.required).toBe(true);
+    const pwInput = screen.getByLabelText('Password') as HTMLInputElement;
+    fireEvent.change(pwInput, { target: { value: 'temp-secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: /Save portal login/i }));
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
+  });
+
   it('completes the search with AcceptOfferDialog and summarizes résumé performance', async () => {
     apiMocks.acceptApplicationOffer.mockResolvedValue({
       application: makeApp({ status: 'accepted' }),

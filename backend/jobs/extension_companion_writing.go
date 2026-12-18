@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-job/internal/jobai"
@@ -474,7 +476,8 @@ func displaySkillName(token string) string {
 	if t != strings.ToLower(t) {
 		return t
 	}
-	return strings.ToUpper(t[:1]) + t[1:]
+	r, size := utf8.DecodeRuneInString(t)
+	return string(unicode.ToUpper(r)) + t[size:]
 }
 
 // joinEnglish writes "a", "a and b" or "a, b and c".

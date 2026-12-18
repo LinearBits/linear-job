@@ -3,14 +3,11 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Award,
   BellRing,
   CalendarClock,
-  Code2,
   Hourglass,
   Inbox,
   MessageSquareReply,
-  MonitorPlay,
   Plus,
   Send,
   UserRoundCheck,
@@ -19,19 +16,17 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useFeatureGate, type FeatureFlagKey } from '@/platform/config/useSiteConfigFeatures';
+import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsStatPills } from '@jobs/design/components/JobsCommandRow';
 import type { JobsHue } from '@jobs/design/jobsHue';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { JOBS_PATHS, LEARN_LINKS, inboxThreadPath } from '@jobs/jobsPaths';
+import { JOBS_PATHS, inboxThreadPath } from '@jobs/jobsPaths';
 import { formatMediumDateTime } from '@jobs/lib/format/formatDate';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { stageOf, statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
-import { useInterviewPrep } from '@jobs/shell/pipeline/interviews/InterviewSidebar';
 import {
   applicationCompany,
   applicationTitle,
@@ -293,11 +288,7 @@ function NextActions({
                 <Link to={action.to} data-option className={className}>
                   {body}
                 </Link>
-              ) : (
-                <LearnLink href={action.href} data-option className={className}>
-                  {body}
-                </LearnLink>
-              )}
+              ) : null}
               {onDismiss ? (
                 <button
                   type="button"
@@ -656,59 +647,21 @@ export function WatchlistCard({
 }
 
 function NoInterviews() {
-  const prep = useInterviewPrep();
-  const gate = useFeatureGate();
   const scheduling = useSchedulingAvailable();
-  if (!gate(['learn']) || !prep) {
-    if (!scheduling)
-      return (
-        <CompactPrompt
-          title="No interviews scheduled"
-          hint="New interview requests will appear here."
-        />
-      );
+  if (!scheduling) {
     return (
       <CompactPrompt
         title="No interviews scheduled"
-        hint="Share a booking link to arrange a time."
-        action={<ActionLink to={JOBS_PATHS.scheduler}>Open scheduler</ActionLink>}
+        hint="New interview requests will appear here."
+        action={<ActionLink to={JOBS_PATHS.mockInterviews}>Mock interviews</ActionLink>}
       />
-    );
-  }
-  // A date set for Learn practice is an interview too: show it instead of "none".
-  if (prep?.label) {
-    return (
-      <div className="flex min-w-0 items-center gap-2.5">
-        <CalendarClock className="size-3.5 shrink-0 text-ink3" aria-hidden />
-        <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] font-medium text-ink">
-          {prep.label}
-        </span>
-        <button type="button" onClick={prep.practice} className={cn(cardLinkClass, 'shrink-0')}>
-          Practice
-          <ArrowRight className="h-3 w-3" aria-hidden />
-        </button>
-        <button
-          type="button"
-          onClick={prep.setUp}
-          aria-label="Change your interview"
-          className={cn(cardLinkClass, 'shrink-0')}
-        >
-          Change
-        </button>
-      </div>
     );
   }
   return (
     <CompactPrompt
       title="No interviews scheduled"
-      hint="Employer requests land here."
-      action={
-        prep ? (
-          <button type="button" onClick={prep.setUp} className={cardLinkClass}>
-            Set a date
-          </button>
-        ) : undefined
-      }
+      hint="Share a booking link or rehearse in Mock Interviews."
+      action={<ActionLink to={JOBS_PATHS.scheduler}>Open scheduler</ActionLink>}
     />
   );
 }
@@ -779,15 +732,15 @@ export function InterviewsCard({
                         Reply
                         <ArrowRight className="size-3" aria-hidden />
                       </Link>
-                    ) : !waiting && gate(['learn']) ? (
-                      <LearnLink
-                        href={LEARN_LINKS.practice()}
+                    ) : !waiting && gate(['jobs_interviews']) ? (
+                      <Link
+                        to={JOBS_PATHS.mockInterviews}
                         className={cn(cardLinkClass, 'shrink-0')}
                         aria-label={`Practice for ${event.title}`}
                       >
                         Practice
                         <ArrowRight className="h-3 w-3" aria-hidden />
-                      </LearnLink>
+                      </Link>
                     ) : (
                       <Link
                         to={JOBS_PATHS.interviews}
@@ -898,57 +851,64 @@ export function ResumeCard({
   );
 }
 
-const LEARN_ITEMS: readonly {
-  flags: FeatureFlagKey[];
-  label: string;
-  detail: string;
-  href: () => string;
-  icon: LucideIcon;
-}[] = [
-  {
-    label: 'Practice problems',
-    flags: ['learn'],
-    detail: 'Timed coding by pattern',
-    href: LEARN_LINKS.practice,
-    icon: Code2,
-  },
-  {
-    label: 'Interview rooms',
-    flags: ['interview'],
-    detail: 'Rehearse with a partner',
-    href: LEARN_LINKS.interviewRoom,
-    icon: MonitorPlay,
-  },
-  {
-    label: 'Certifications',
-    flags: ['learn', 'certifications'],
-    detail: 'Shareable credentials',
-    href: LEARN_LINKS.certifications,
-    icon: Award,
-  },
-];
-
-export function LearnCard({ className }: { className?: string | undefined }) {
-  const gate = useFeatureGate();
+export function OutreachCard({
+  pipeline,
+  unread,
+  awaitingReplies,
+  now,
+  onRetry,
+  className,
+}: {
+  pipeline: Tile<PipelineTile>;
+  unread: number;
+  awaitingReplies: number;
+  now: number;
+  onRetry: () => void;
+  className?: string | undefined;
+}) {
+  const signedIn = useSignedIn();
+  const dueCount =
+    pipeline.status === 'ready'
+      ? pipeline.data.followUps.filter((item) => {
+          const at = Date.parse(item.followUpAt);
+          return !Number.isFinite(at) || at <= now;
+        }).length
+      : 0;
+  const summaryPills = [
+    { id: 'unread', label: unread === 1 ? 'unread message' : 'unread messages', value: unread, hue: (unread > 0 ? 'indigo' : 'sage') as JobsHue, to: JOBS_PATHS.inbox },
+    { id: 'awaiting', label: 'awaiting reply', value: awaitingReplies, hue: (awaitingReplies > 0 ? 'amber' : 'sage') as JobsHue, to: `${JOBS_PATHS.inbox}?status=awaiting_reply` },
+    { id: 'follow-ups', label: dueCount === 1 ? 'follow-up due' : 'follow-ups due', value: dueCount, hue: (dueCount > 0 ? 'amber' : 'sage') as JobsHue, to: JOBS_PATHS.pipeline },
+  ];
   return (
-    <HomeCard id="home-learn" title="Get interview-ready" className={className}>
-      <ul className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-x-4">
-        {LEARN_ITEMS.filter(({ flags }) => gate(flags)).map(
-          ({ label, detail, href, icon: Icon }) => (
-            <li key={label} className="min-w-0">
-              <LearnLink href={href()} title={detail} className={rowLinkClass}>
-                <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[length:var(--fs-sm)] font-medium text-ink">
-                    {label}
-                  </span>
-                  <span className={cn(metaClass, 'block truncate')}>{detail}</span>
-                </span>
-              </LearnLink>
-            </li>
-          ),
+    <HomeCard id="home-outreach" title="Inbox & Follow-ups" className={className} action={signedIn ? { label: 'Open inbox', to: JOBS_PATHS.inbox } : undefined}>
+      <TileBody tile={pipeline} signedOut="Sign in to track hiring replies and follow-ups." onRetry={onRetry}>
+        {(data) => (
+          <div className="flex flex-col gap-3">
+            <JobsStatPills label="Outreach summary" items={summaryPills} />
+            {data.followUps.length > 0 ? (
+              <ul aria-label="Outreach follow-ups" className="grid grid-cols-[minmax(0,1fr)] divide-y divide-[color:var(--jobs-hairline)]">
+                {data.followUps.slice(0, 3).map((item) => (
+                  <li key={item.id} className="py-1.5 first:pt-0 last:pb-0">
+                    <Link to={item.applicationId ? trackerCardPath(item.applicationId) : JOBS_PATHS.pipeline} className={rowLinkClass}>
+                      <span className="jobs-dot jobs-dot--warn" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] text-ink">
+                        Follow up with <span className="font-medium">{item.contactName || item.companyName || 'your contact'}</span>
+                      </span>
+                      <span className={cn(metaClass, 'shrink-0 tabular-nums')}>{followUpDue(item.followUpAt, now)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <CompactPrompt
+                title={unread > 0 || awaitingReplies > 0 ? 'Conversations waiting in inbox' : 'All caught up on outreach'}
+                hint={unread > 0 ? `${unread} unread ${unread === 1 ? 'message' : 'messages'} in your hiring inbox.` : 'No follow-ups due right now.'}
+                action={<ActionLink to={JOBS_PATHS.inbox}>Review inbox</ActionLink>}
+              />
+            )}
+          </div>
         )}
-      </ul>
+      </TileBody>
     </HomeCard>
   );
 }

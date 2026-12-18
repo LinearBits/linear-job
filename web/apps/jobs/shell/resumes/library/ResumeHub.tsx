@@ -54,6 +54,7 @@ export interface LibraryView {
 export interface ResumeHubProps {
   resumes: readonly ResumeSummary[];
   insights: Readonly<Record<string, ResumeCardInsight | undefined>>;
+  views?: ReactNode;
   notices?: ReactNode;
   /** The account's recently deleted résumés, under the slots. */
   recentlyDeleted?: ReactNode;
@@ -175,6 +176,7 @@ export function ResumeHub(props: ResumeHubProps) {
           headingLevel={1}
           hue="indigo"
           className="resume-hub__bar"
+          views={props.views}
           status={
             (!fetching && !listError) || hasResumes ? (
               <span

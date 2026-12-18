@@ -6,6 +6,9 @@ import (
 	"encoding/json"
 	"time"
 
+	"net/http"
+
+	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
@@ -140,11 +143,16 @@ const (
 	ModeBackground = "background"
 )
 
+type extensionResumeUploader interface {
+	ExtensionUploadResume(w http.ResponseWriter, r *http.Request, profileID string)
+}
+
 // Handler holds the HTTP handlers for the jobs domain.
 type Handler struct {
 	repo                Store
 	auth                jobcontract.Authenticator
 	resumes             ResumeSource
+	resumeUploader      extensionResumeUploader
 	profiles            AIKeyStore
 	ai                  *resumeopenai.Client
 	hostedCoverLetters  HostedCoverLetterPilot
@@ -163,6 +171,12 @@ type Handler struct {
 
 	bg  *handlerBackgroundTasks
 	ext extensionRuntime
+}
+
+func (h *Handler) SetResumeUploader(u extensionResumeUploader) {
+	if h != nil {
+		h.resumeUploader = u
+	}
 }
 
 func (h *Handler) SetMCPFlags(flags jobcontract.FeatureGate) { h.mcpFlags = flags }
@@ -234,7 +248,10 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("PUT /api/extension/v1/applications/by-url", h.handleUpsertExtensionApplication)
 	mux.HandleFunc("GET /api/extension/v1/applications", h.handleExtensionListApplications)
 	mux.HandleFunc("PATCH /api/extension/v1/applications/{id}", h.handleExtensionPatchApplication)
+	mux.HandleFunc("POST /api/extension/v1/catalog/match", h.handleExtensionCatalogMatch)
 	mux.HandleFunc("GET /api/extension/v1/resumes", h.handleExtensionListResumes)
+	resumeUploads := httproute.With(mux, httproute.Timeout(httproute.UploadTimeout), httproute.MaxBody((25<<20)+(512<<10)))
+	resumeUploads.HandleFunc("POST /api/extension/v1/resumes", h.handleExtensionUploadResume)
 	mux.HandleFunc("PUT /api/extension/v1/resumes/active", h.handleExtensionSetActiveResume)
 	mux.HandleFunc("POST /api/extension/v1/resumes/recommend", h.handleExtensionRecommendResumes)
 	mux.HandleFunc("GET /api/extension/v1/resumes/{id}/file", h.handleExtensionDownloadResume)
@@ -255,6 +272,12 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/extension/v1/fast-track/playbook", h.handleExtensionRoleFastTrackPlaybook)
 	mux.HandleFunc("PUT /api/extension/v1/goal", h.handleExtensionPutWeeklyGoal)
 	mux.HandleFunc("GET /api/extension/v1/inbox/summary", h.handleExtensionInboxSummary)
+	mux.HandleFunc("GET /api/extension/v1/inbox/threads", h.handleExtensionListInboxThreads)
+	mux.HandleFunc("GET /api/extension/v1/inbox/threads/{id}", h.handleExtensionGetInboxThread)
+	mux.HandleFunc("POST /api/extension/v1/inbox/threads/{id}/read", h.handleExtensionMarkInboxThreadRead)
+	mux.HandleFunc("GET /api/extension/v1/credentials", h.handleExtensionCredentials)
+	mux.HandleFunc("POST /api/extension/v1/credentials/reveal", h.handleExtensionRevealCredential)
+	mux.HandleFunc("POST /api/extension/v1/accounts", h.handleExtensionCreateSiteAccount)
 
 	mux.HandleFunc("POST /api/jobs/ats-score", h.handleATSScore)
 	mux.HandleFunc("POST /api/jobs/resumes/recommend", h.handleRecommendResumes)
@@ -379,6 +402,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/ai-apply/history", h.handleAIApplyHistory)
 	mux.HandleFunc("GET /api/jobs/ai-apply/search", h.handleAIApplySearch)
 	mux.HandleFunc("PUT /api/jobs/ai-apply/settings", h.handlePutAIApplySettings)
+	mux.HandleFunc("GET /api/jobs/portal-identity", h.handleGetPortalIdentity)
 	mux.HandleFunc("PUT /api/jobs/ai-apply/credentials", h.handlePutAIApplyCredentials)
 	mux.HandleFunc("GET /api/jobs/ai-apply/credentials/password", h.handleRevealAIApplyDefaultPassword)
 	mux.HandleFunc("POST /api/jobs/ai-apply/accounts", h.handleCreateSiteAccount)

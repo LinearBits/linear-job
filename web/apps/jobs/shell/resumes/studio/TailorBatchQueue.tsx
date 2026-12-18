@@ -4,11 +4,7 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
-import {
-  customizeResume,
-  type ResumeVariant,
-  type TokenSavingsStats,
-} from '../data/resumesApi';
+import { customizeResume, type ResumeVariant, type TokenSavingsStats } from '../data/resumesApi';
 import { StudioCard } from '../workspace/ResumeStudioPanels';
 
 const MAX_BATCH_JOBS = 5;
@@ -72,7 +68,9 @@ function TailorBatchQueueBody({
       .catch((err) => {
         if (!alive) return;
         setApps([]);
-        setLoadError(err instanceof Error && err.message ? err.message : 'Could not load tracked jobs.');
+        setLoadError(
+          err instanceof Error && err.message ? err.message : 'Could not load tracked jobs.',
+        );
       });
     return () => {
       alive = false;

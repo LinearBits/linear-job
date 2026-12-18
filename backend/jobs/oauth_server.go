@@ -44,6 +44,14 @@ var (
 	customSchemeRe = regexp.MustCompile(`^[a-z][a-z0-9+.-]*\.[a-z0-9+.-]+$`)
 )
 
+// allowedDesktopRedirectSchemes enumerates known desktop MCP IDE schemes permitted
+// alongside RFC 8252 reverse-domain private-use schemes.
+var allowedDesktopRedirectSchemes = map[string]struct{}{
+	"cursor": {}, "vscode": {}, "vscode-insiders": {}, "windsurf": {}, "zed": {},
+	"claude": {}, "raycast": {}, "warp": {}, "kiro": {}, "trae": {},
+	"antigravity": {}, "cline": {}, "void": {}, "codium": {}, "positron": {},
+}
+
 // OAuthClient is a registered connector.
 type OAuthClient struct {
 	ClientID        string   `json:"client_id"`
@@ -114,7 +122,7 @@ type oauthStore interface {
 	LookupAccessToken(ctx context.Context, accessHash string) (*tokenGrant, error)
 	ListConnectedApps(ctx context.Context, profileID string) ([]ConnectedApp, error)
 	RevokeConnectedApp(ctx context.Context, profileID, clientID string) (bool, error)
-	RevokeByRefresh(ctx context.Context, refreshHash string) error
+	RevokeByRefresh(ctx context.Context, refreshHash, clientID string) error
 }
 
 func (h *Handler) oauth() (oauthStore, bool) {
@@ -223,14 +231,18 @@ func validRedirectURI(raw string) bool {
 	if err != nil || strings.Contains(raw, "#") || u.Scheme == "" || u.User != nil || strings.Contains(raw, "\\") {
 		return false
 	}
-	switch u.Scheme {
+	scheme := strings.ToLower(u.Scheme)
+	switch scheme {
 	case "https":
 		return u.Host != ""
 	case "http":
 		host := u.Hostname()
 		return host == "localhost" || host == "127.0.0.1" || host == "::1"
 	}
-	return customSchemeRe.MatchString(u.Scheme)
+	if _, allowed := allowedDesktopRedirectSchemes[scheme]; allowed {
+		return true
+	}
+	return len(scheme) <= 64 && customSchemeRe.MatchString(scheme)
 }
 
 func oauthError(w http.ResponseWriter, status int, code, description string) {
@@ -402,7 +414,7 @@ func (h *Handler) handleOAuthAuthorize(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusBadRequest, "the app must use PKCE with S256")
 		return
 	}
-	if body.Resource != "" && body.Resource != apiBaseURL(r)+"/api/mcp" {
+	if body.Resource != "" && strings.TrimRight(strings.TrimSpace(body.Resource), "/") != apiBaseURL(r)+"/api/mcp" {
 		httputil.WriteErr(w, http.StatusBadRequest, "unknown resource")
 		return
 	}
@@ -488,7 +500,7 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	}
 	// All issued tokens have a single audience. Older clients can omit the
 	// indicator, but an explicit target must identify this exact server.
-	if targets := r.PostForm["resource"]; len(targets) != 0 && (len(targets) != 1 || targets[0] != apiBaseURL(r)+"/api/mcp") {
+	if targets := r.PostForm["resource"]; len(targets) != 0 && (len(targets) != 1 || strings.TrimRight(strings.TrimSpace(targets[0]), "/") != apiBaseURL(r)+"/api/mcp") {
 		oauthError(w, http.StatusBadRequest, "invalid_target", "use the advertised MCP resource")
 		return
 	}
@@ -556,15 +568,22 @@ func (h *Handler) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
 	store, ok := h.oauth()
 	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
 	if ok && r.ParseForm() == nil {
-		if !allowOAuthEndpoint("revoke", oauthClientRateLimitKey(r, r.PostForm.Get("client_id")), 60, time.Minute, time.Now()) {
+		clientID := strings.TrimSpace(r.PostForm.Get("client_id"))
+		if !allowOAuthEndpoint("revoke", oauthClientRateLimitKey(r, clientID), 60, time.Minute, time.Now()) {
 			oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many revocation requests; try later")
 			return
 		}
-		token := r.PostForm.Get("token")
+		token := strings.TrimSpace(r.PostForm.Get("token"))
+		if token == "" {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
 		if grant, err := store.LookupAccessToken(r.Context(), hashSecret(token)); err == nil && grant != nil {
-			_, _ = store.RevokeConnectedApp(r.Context(), grant.ProfileID, grant.ClientID)
+			if clientID == "" || grant.ClientID == clientID {
+				_, _ = store.RevokeConnectedApp(r.Context(), grant.ProfileID, grant.ClientID)
+			}
 		} else {
-			_ = store.RevokeByRefresh(r.Context(), hashSecret(token))
+			_ = store.RevokeByRefresh(r.Context(), hashSecret(token), clientID)
 		}
 	}
 	w.WriteHeader(http.StatusOK)

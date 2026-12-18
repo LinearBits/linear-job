@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { apiUrl } from '@linearbits/shared/api/request';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
@@ -86,7 +86,7 @@ export function DataPrivacySettingsPage() {
       sections={sections}
       relatedLinks={RELATED}
       actions={
-        <LearnLink href={pagePath('profile')} className="jobs-btn-soft">
+        <LearnLink href={profilePathForMode('jobs')} className="jobs-btn-soft">
           <UserCircle className="size-3.5" aria-hidden />
           <span>Account profile</span>
         </LearnLink>
@@ -143,7 +143,7 @@ export function DataPrivacySettingsPage() {
                   Billing, plan upgrades, and AI credits are managed centrally on your LinearBits
                   account page.
                 </p>
-                <LearnLink href={`${pagePath('profile')}#billing`} className="jobs-btn-soft">
+                <LearnLink href={`${profilePathForMode('jobs')}#billing`} className="jobs-btn-soft">
                   <CreditCard className="size-3.5" aria-hidden />
                   Manage plan and credits
                 </LearnLink>

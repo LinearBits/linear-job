@@ -59,7 +59,10 @@ export function ExtensionSection({
     >
       <header className="flex items-center gap-3">
         <ExtensionIcon size="sm">{icon}</ExtensionIcon>
-        <h2 id={`${id}-title`} className="min-w-0 text-pretty break-words text-base font-semibold leading-6 text-ink">
+        <h2
+          id={`${id}-title`}
+          className="min-w-0 text-pretty break-words text-base font-semibold leading-6 text-ink"
+        >
           {title}
         </h2>
       </header>

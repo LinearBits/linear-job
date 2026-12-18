@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+inheritance: false
+
+reviews:
+  high_level_summary: false
+  path_filters:
+    - '!**/go.sum'
+    - '!backend/internal/jobdb/postgres/**'
+    - '!**/*.generated.ts'
+    - '!**/node_modules/**'
+    - '!**/dist/**'
+    - '!**/coverage/**'
+
+  path_instructions:
+    - path: 'web/**/*.{tsx,jsx,css}'
+      instructions: |
+        Import only host seams (@/lib, @/platform, @/shell/<slice>) plus
+        @linearbits/design, @linearbits/shared, and @linearbits/sdk; never add
+        new imports to scripts/hostImportBaseline.json. Flag missing aria-live
+        status updates, pointer-only non-interactive controls, and await before
+        navigator.clipboard.writeText.
+    - path: 'backend/**/*.go'
+      instructions: |
+        Import only github.com/LinearBits/linear-bits/shared/* from the host.
+        Handlers call store interfaces (never Pool() outside repositories or
+        *Repository downcasts). Delete unused sqlc queries instead of keeping
+        them for tests (check-sqlc-unused.mjs). Lower shrink-only baselines in
+        backend/internal/archtest/testdata/.
+    - path: 'backend/db/sqlc/queries/**'
+      instructions: |
+        Keep every named query referenced by production Go code, qualify tables
+        under the linear_job schema, and avoid referencing Linear Learn public
+        tables.

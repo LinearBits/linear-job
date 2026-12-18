@@ -85,7 +85,11 @@ describe('job application eligibility', () => {
         },
         now,
       ),
-    ).toMatchObject({ category: 'evergreen', canApply: true, label: 'Evergreen · confirmed active' });
+    ).toMatchObject({
+      category: 'evergreen',
+      canApply: true,
+      label: 'Evergreen · confirmed active',
+    });
     expect(
       jobEligibility(
         {

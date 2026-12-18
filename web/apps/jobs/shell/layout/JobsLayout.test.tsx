@@ -24,9 +24,8 @@ vi.mock('@/platform/session/authContext', () => ({
   useAuthOptional: () => auth,
 }));
 vi.mock('@/shell/AppHeaderContext', () => ({
-  AppHeaderModuleNav: ({ children }: { children: ReactNode }) =>
-    header.available ? children : null,
-  useAppHeaderModuleNavAvailable: () => header.available,
+  AppHeaderActions: ({ children }: { children: ReactNode }) => (header.available ? children : null),
+  useAppHeaderActionsAvailable: () => header.available,
 }));
 vi.mock('@/lib/utils/useMediaQuery', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/utils/useMediaQuery')>()),
@@ -43,6 +42,12 @@ vi.mock('@jobs/shell/studio/JobsTopBar', () => ({
   JobsTopBar: ({ placement }: { placement: string }) => (
     <div data-testid="jobs-topbar" data-placement={placement} />
   ),
+}));
+vi.mock('@jobs/shell/studio/JobsHeaderTools', () => ({
+  JobsHeaderTools: () => <div data-testid="jobs-header-tools" />,
+}));
+vi.mock('@jobs/shell/roles/RoleSwitcher', () => ({
+  RoleSwitcher: () => <div data-testid="jobs-role-switcher" />,
 }));
 vi.mock('@jobs/shell/studio/JobsRightRail', () => ({ JobsRightRail: () => null }));
 vi.mock('@jobs/shell/studio/JobsNavDrawer', () => ({
@@ -111,11 +116,13 @@ describe('JobsLayout', () => {
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
   });
 
-  it('drops the nav drawer beside the unified rail, which lists every workspace', () => {
+  it('drops the nav drawer and keeps tools in AppHeaderActions beside the rail', () => {
     signIn();
     header.available = true;
     render(tree());
-    expect(screen.getByTestId('jobs-topbar').getAttribute('data-placement')).toBe('header');
+    expect(screen.queryByTestId('jobs-topbar')).toBeNull();
+    expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
+    expect(screen.getByTestId('jobs-role-switcher')).toBeTruthy();
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
 
     act(() => setUnifiedRailVisible(true));

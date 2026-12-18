@@ -12,7 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
@@ -299,7 +299,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
               {configuredProviders.length} connected
             </span>
           ) : null}
-          <LearnLink href={`${pagePath('profile')}#integrations`} className="jobs-btn-soft">
+          <LearnLink href={`${profilePathForMode('jobs')}#integrations`} className="jobs-btn-soft">
             Account integrations
             <ArrowUpRight className="size-3.5" aria-hidden />
           </LearnLink>

@@ -292,21 +292,22 @@ describe('JobsHome', () => {
     expect(listInterviewEvents).not.toHaveBeenCalled();
     expect(getMailCounts).not.toHaveBeenCalled();
     expect(screen.queryByText('Get interview-ready')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Inbox & Follow-ups' })).toBeNull();
     const menu = openCustomize();
     expect(within(menu).queryByText('Upcoming interviews')).toBeNull();
     expect(within(menu).queryByText('Résumé readiness')).toBeNull();
-    expect(within(menu).queryByText('Get interview-ready')).toBeNull();
+    expect(within(menu).queryByText('Inbox & Follow-ups')).toBeNull();
     expect(screen.queryByRole('link', { name: 'My résumés' })).toBeNull();
     expect(screen.queryByText('Top matches')).toBeNull();
   });
 
-  it('keeps interviews accessible in Jobs when only interview rooms are available for prep', async () => {
+  it('keeps interviews routed within Jobs even when Learn is disabled', async () => {
     render(<HomeWithFlags flags={{ learn: false, interview: true, jobs_interviews: true }} />);
-    const view = await screen.findByRole('link', { name: 'View Platform onsite' });
-    expect(view.getAttribute('href')).toBe('/jobs/pipeline/interviews');
+    const practice = await screen.findByRole('link', { name: 'Practice for Platform onsite' });
+    expect(practice.getAttribute('href')).toBe('/jobs/pipeline/interviews/mock');
+    expect(screen.queryByText('Get interview-ready')).toBeNull();
     expect(screen.queryByText('Practice problems')).toBeNull();
     expect(screen.queryByText('Certifications')).toBeNull();
-    expect(screen.getByRole('link', { name: /Interview rooms/ })).toBeTruthy();
   });
 
   it('shows the next steps, pipeline, interviews, and résumé readiness', async () => {
@@ -324,7 +325,10 @@ describe('JobsHome', () => {
       within(interviews)
         .getByRole('link', { name: /^Practice for / })
         .getAttribute('href'),
-    ).toBe('/learn/problems');
+    ).toBe('/jobs/pipeline/interviews/mock');
+
+    const outreach = screen.getByRole('region', { name: 'Inbox & Follow-ups' });
+    expect(within(outreach).getByText('unread messages')).toBeTruthy();
 
     const resume = screen.getByRole('region', { name: 'Résumé readiness' });
     expect(await within(resume).findByText('Backend CV')).toBeTruthy();
@@ -651,16 +655,16 @@ describe('JobsHome', () => {
       'home-interviews',
       'home-resume',
       'home-alerts',
-      'home-learn',
+      'home-outreach',
     ]);
 
     let list = openCustomize();
     fireEvent.click(within(list).getByRole('checkbox', { name: /Upcoming interviews/ }));
     expect(screen.queryByRole('region', { name: 'Upcoming interviews' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Customize Home, 1 card hidden' })).toBeTruthy();
-    fireEvent.click(within(list).getByRole('button', { name: 'Move Get interview-ready up' }));
+    fireEvent.click(within(list).getByRole('button', { name: 'Move Inbox & Follow-ups up' }));
     fireEvent.click(within(list).getByRole('button', { name: 'Move Job tracker down' }));
-    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-learn', 'home-alerts']);
+    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-outreach', 'home-alerts']);
     // The list follows the new order; the first card cannot move up.
     expect(
       within(list)
@@ -670,11 +674,17 @@ describe('JobsHome', () => {
 
     const stored = JSON.parse(localStorage.getItem('linearbits:jobs:ui-prefs:v1') ?? '{}');
     expect(stored.homeHiddenCards).toEqual(['interviews']);
-    expect(stored.homeCardOrder).toEqual(['interviews', 'pipeline', 'resume', 'learn', 'alerts']);
+    expect(stored.homeCardOrder).toEqual([
+      'interviews',
+      'pipeline',
+      'resume',
+      'outreach',
+      'alerts',
+    ]);
 
     view.unmount();
     renderHome();
-    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-learn', 'home-alerts']);
+    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-outreach', 'home-alerts']);
 
     list = openCustomize();
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
@@ -683,7 +693,7 @@ describe('JobsHome', () => {
       'home-interviews',
       'home-resume',
       'home-alerts',
-      'home-learn',
+      'home-outreach',
     ]);
     expect(
       within(list)
@@ -837,7 +847,7 @@ describe('JobsHome', () => {
     localStorage.setItem(
       'linearbits:jobs:ui-prefs:v1',
       JSON.stringify({
-        homeHiddenCards: ['pipeline', 'interviews', 'resume', 'alerts', 'learn'],
+        homeHiddenCards: ['pipeline', 'interviews', 'resume', 'alerts', 'outreach'],
       }),
     );
     renderHome();

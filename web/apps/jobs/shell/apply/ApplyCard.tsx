@@ -39,11 +39,7 @@ export function ApplyCard({
         {Icon ? <Icon className="size-3.5 shrink-0 text-foreground-lighter" aria-hidden /> : null}
         {/* A phone wraps the hint instead of cutting it off mid-sentence. */}
         <div className="min-w-[min(100%,12rem)] flex-1">
-          <h2
-            id={headingId}
-            title={title}
-            className="heading-default truncate text-foreground"
-          >
+          <h2 id={headingId} title={title} className="heading-default truncate text-foreground">
             {title}
           </h2>
           {hint ? (

@@ -13,7 +13,12 @@ export type EmployerRole = (typeof EMPLOYER_ROLES)[number];
 export type EmployerJobStatus = 'draft' | 'published' | 'paused' | 'closed';
 export type ApplicantStage = (typeof APPLICANT_STAGES)[number];
 export type OrganizationVerificationStatus =
-  'unverified' | 'pending' | 'manual_pending' | 'verified' | 'manual_verified' | 'rejected';
+  | 'unverified'
+  | 'pending'
+  | 'manual_pending'
+  | 'verified'
+  | 'manual_verified'
+  | 'rejected';
 
 /** A hiring-team seat offered to the signed-in account, waiting for an answer. */
 export interface EmployerInvitation {

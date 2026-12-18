@@ -1,7 +1,13 @@
 import { AlarmClock, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { PIPELINE_STAGES, stageOf } from '@jobs/shell/hub/applications/pipelineMeta';
+import {
+  companionCanOpenJob,
+  encodeCompanionResumeId,
+  openJobWithCompanion,
+} from '@jobs/shell/hub/shared/companionCapabilities';
 import { MenuItem, MenuLabel, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { applicationCompany, applicationTitle } from './applicationText';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { SNOOZE_OPTIONS } from './trackerSnooze';
@@ -25,6 +31,7 @@ export function ApplicationActionsMenu({
   onSnooze?: ((app: Application, days: number) => void) | undefined;
   className?: string;
 }) {
+  const companion = useCompanionBridge();
   const sourceUrl = safeExternalUrl(app.sourceUrl);
   const steps = Boolean(onStep) && (canStepBack || canStepForward);
   // Name the column a step lands in, so the reader knows where the role goes.
@@ -49,7 +56,22 @@ export function ApplicationActionsMenu({
               label="Open the posting"
               hint={new URL(sourceUrl).hostname.replace(/^www\./, '')}
               close={close}
-              onClick={() => window.open(sourceUrl, '_blank', 'noopener,noreferrer')}
+              onClick={() => {
+                if (companionCanOpenJob(companion.state, sourceUrl)) {
+                  void openJobWithCompanion(companion.openJob, sourceUrl, {
+                    jobId: app.jobId || undefined,
+                    applicationId: app.id,
+                    title,
+                    company,
+                    employmentType: app.employmentType || app.job?.employmentType,
+                    contractType: app.contractType || app.job?.contractType,
+                    resumeId: encodeCompanionResumeId(app.resumeId, app.resumeVariantId),
+                    tab: 'job',
+                  });
+                } else {
+                  window.open(sourceUrl, '_blank', 'noopener,noreferrer');
+                }
+              }}
             />
           ) : null}
           {steps && canStepForward && nextStage ? (

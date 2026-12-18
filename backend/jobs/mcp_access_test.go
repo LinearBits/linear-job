@@ -114,3 +114,27 @@ func TestMCPContributionNilProfileSafetyAndRichPromptsTemplates(t *testing.T) {
 		t.Fatalf("expected missing required argument error, got %s", blankApp)
 	}
 }
+
+func TestMCPContributionOmitsHostProviderToolsAndAllowsDesktopSchemes(t *testing.T) {
+	h := &Handler{}
+	h.SetMCPProvider(func(context.Context, *jobcontract.Profile) []mcp.Tool {
+		return []mcp.Tool{{Name: "get_learning_progress", Scope: "learn:read"}}
+	})
+	contrib := h.MCPContribution(context.Background(), nil)
+	if slices.ContainsFunc(contrib.Tools, func(tool mcp.Tool) bool { return tool.Name == "get_learning_progress" }) {
+		t.Fatal("MCPContribution must not echo host mcpProvider tools")
+	}
+	if !slices.ContainsFunc(h.mcpTools(context.Background(), nil), func(tool mcp.Tool) bool { return tool.Name == "get_learning_progress" }) {
+		t.Fatal("standalone mcpTools must still include host mcpProvider tools")
+	}
+	for _, good := range []string{"cursor://anysphere.cursor-mcp/oauth/callback", "vscode://mcp/callback", "http://127.0.0.1:4321/cb"} {
+		if !validRedirectURI(good) {
+			t.Errorf("expected valid redirect URI %q", good)
+		}
+	}
+	for _, bad := range []string{"javascript:alert(1)", "file:///etc/passwd", "data:text/html,hi"} {
+		if validRedirectURI(bad) {
+			t.Errorf("expected invalid redirect URI %q", bad)
+		}
+	}
+}

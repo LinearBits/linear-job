@@ -9,7 +9,8 @@ export interface ServerNote<T> {
 
 export type NoteRead<T> = { ok: true; note: ServerNote<T> | null } | { ok: false; error: string };
 export type NoteWrite<T> =
-  { ok: true; note: ServerNote<T> | null } | { ok: false; error: string; status: number };
+  | { ok: true; note: ServerNote<T> | null }
+  | { ok: false; error: string; status: number };
 
 interface RoleNoteJson {
   jobId?: unknown;

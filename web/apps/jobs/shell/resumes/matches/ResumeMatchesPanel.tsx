@@ -130,10 +130,7 @@ function MatchCard({
           <p className="text-xs leading-relaxed text-ink2 [overflow-wrap:anywhere]">{why}</p>
         ) : null}
         {explanation.lines.length > 0 ? (
-          <p
-            data-testid="match-breakdown-summary"
-            className="text-[11px] leading-4 text-ink3"
-          >
+          <p data-testid="match-breakdown-summary" className="text-[11px] leading-4 text-ink3">
             {explanation.lines.slice(0, 3).join(' · ')}
           </p>
         ) : null}

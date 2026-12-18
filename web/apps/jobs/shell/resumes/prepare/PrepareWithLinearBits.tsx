@@ -164,7 +164,7 @@ export function PrepareWithLinearBits({
     [learnResume, deferredTarget, catalog.items],
   );
 
-  const practiceOn = featureGate(ROUTE_FLAG_GATES.problems.keys);
+  const practiceOn = featureGate(ROUTE_FLAG_GATES.workspace.keys);
   const boardOn = featureGate(ROUTE_FLAG_GATES.interview.keys);
   const scratchOn = featureGate(ROUTE_FLAG_GATES.scratch.keys);
   const mockOn = featureGate(['resume_studio', ...ROUTE_FLAG_GATES.interview.keys]);

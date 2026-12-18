@@ -7,6 +7,9 @@ export const PipelineLayout = lazy(() =>
 export const ApplicationsPage = lazy(() =>
   import('./applications/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })),
 );
+export const FollowUpsPage = lazy(() =>
+  import('./followUps/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })),
+);
 export const InboxPage = lazy(() =>
   import('./inbox/InboxPage').then((m) => ({ default: m.InboxPage })),
 );

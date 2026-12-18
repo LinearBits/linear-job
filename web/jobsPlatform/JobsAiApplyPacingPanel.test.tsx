@@ -8,7 +8,7 @@ import {
   resetTestUnsavedChanges,
   TestJobsAdminHostProvider,
 } from './testHost.testSupport';
-import { JobsAiApplyPacingPanel } from './JobsAiApplyPacingPanel';
+import { clampPacingNumber, JobsAiApplyPacingPanel } from './JobsAiApplyPacingPanel';
 import * as api from './adminAiApplyPacingApi';
 import type { AdminPacingResponse, PacingConfig, PacingMode } from './adminAiApplyPacingApi';
 
@@ -77,5 +77,59 @@ describe('JobsAiApplyPacingPanel', () => {
     await waitFor(() => expect(saveButton.disabled).toBe(false));
     expect((screen.getByLabelText('Manual Per day') as HTMLInputElement).value).toBe('42');
     expect(hasAdminUnsavedChanges()).toBe(true);
+  });
+
+  it('guards against "-" and non-numeric input so NaN never enters state or serializes null limits', async () => {
+    expect(clampPacingNumber('-', 500, 40)).toBe(40);
+    expect(clampPacingNumber('abc', 120, 10)).toBe(10);
+    expect(clampPacingNumber('1e999', 500, 25)).toBe(25);
+    expect(clampPacingNumber('', 500, 40)).toBe(0);
+    expect(clampPacingNumber('9999', 500, 40)).toBe(500);
+
+    // Also guard non-finite initial state values on controlled inputs.
+    const malformed = config(40);
+    malformed.modes.manual.dailyMax = Number.NaN;
+    malformed.site.siteMinGapSeconds = Number.NaN;
+    vi.spyOn(api, 'fetchAIApplyPacing').mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { config: malformed, defaults: config(25), cooldowns: [] },
+    });
+    const saveSpy = vi.spyOn(api, 'saveAIApplyPacing').mockResolvedValue(response(40));
+
+    render(
+      <TestJobsAdminHostProvider>
+        <JobsAiApplyPacingPanel />
+      </TestJobsAdminHostProvider>,
+    );
+
+    const manualDaily = (await screen.findByLabelText('Manual Per day')) as HTMLInputElement;
+    const siteGap = screen.getByLabelText(/Gap at one employer/) as HTMLInputElement;
+    expect(manualDaily.value).toBe('0');
+    expect(siteGap.value).toBe('0');
+
+    fireEvent.change(manualDaily, { target: { value: '45' } });
+    expect(manualDaily.value).toBe('45');
+
+    // Simulate non-numeric raw value "-" (both when raw "-" reaches onChange and
+    // under HTML5 number-input sanitization) and verify state stays finite.
+    manualDaily.type = 'text';
+    fireEvent.change(manualDaily, { target: { value: '-' } });
+    expect(manualDaily.value).toBe('45');
+    manualDaily.type = 'number';
+
+    fireEvent.change(siteGap, { target: { value: '30' } });
+    siteGap.type = 'text';
+    fireEvent.change(siteGap, { target: { value: '--' } });
+    expect(siteGap.value).toBe('30');
+    siteGap.type = 'number';
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save pacing' }));
+    await waitFor(() => expect(saveSpy).toHaveBeenCalledTimes(1));
+    const savedPayload = saveSpy.mock.calls[0]?.[0];
+    expect(savedPayload?.modes.manual.dailyMax).toBe(45);
+    expect(savedPayload?.site.siteMinGapSeconds).toBe(30);
+    const serialized = JSON.stringify(savedPayload);
+    expect(serialized).not.toContain('null');
   });
 });

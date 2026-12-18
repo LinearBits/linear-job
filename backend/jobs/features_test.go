@@ -54,6 +54,31 @@ func (f *fakeFeatureStore) ExportApplications(_ context.Context, _, status strin
 func (f *fakeFeatureStore) GetApplication(_ context.Context, _, _ string) (*Application, error) {
 	return f.appByID, nil
 }
+func (f *fakeFeatureStore) ListApplicationsByIDs(_ context.Context, _ string, ids []string) ([]Application, error) {
+	if len(f.apps) > 0 {
+		want := make(map[string]bool, len(ids))
+		for _, id := range ids {
+			want[id] = true
+		}
+		out := make([]Application, 0, len(ids))
+		for _, app := range f.apps {
+			if want[app.ID] {
+				out = append(out, app)
+			}
+		}
+		return out, nil
+	}
+	if f.appByID != nil {
+		out := make([]Application, 0, len(ids))
+		for _, id := range ids {
+			cp := *f.appByID
+			cp.ID = id
+			out = append(out, cp)
+		}
+		return out, nil
+	}
+	return nil, nil
+}
 func (f *fakeFeatureStore) CreateApplication(_ context.Context, _ string, jobID, status, title, company string) (*Application, bool, error) {
 	a := &Application{ID: "99999999-9999-9999-9999-999999999999", JobID: jobID, Status: status, JobTitle: title, JobCompany: company}
 	return a, true, nil

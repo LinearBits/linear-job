@@ -13,6 +13,18 @@ export interface ApplicationUrlInput {
   status?: Extract<ApplicationStatus, 'saved' | 'applied'>;
   /** ISO time the role was applied to, when known (spreadsheet imports). */
   appliedAt?: string;
+  notes?: string;
+  priority?: string;
+  leadSource?: string;
+  employmentType?: string;
+  contractType?: string;
+  workMode?: string;
+  compMin?: number;
+  compMax?: number;
+  compCurrency?: string;
+  compUnit?: string;
+  nextFollowUpAt?: string;
+  nextAction?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,6 +100,18 @@ export async function upsertApplicationByUrl(
         ...(input.resumeVariantId ? { resumeVariantId: input.resumeVariantId } : {}),
         status: input.status ?? 'saved',
         ...(input.appliedAt ? { appliedAt: input.appliedAt } : {}),
+        ...(input.notes !== undefined ? { notes: input.notes } : {}),
+        ...(input.priority ? { priority: input.priority } : {}),
+        ...(input.leadSource ? { leadSource: input.leadSource } : {}),
+        ...(input.employmentType ? { employmentType: input.employmentType } : {}),
+        ...(input.contractType ? { contractType: input.contractType } : {}),
+        ...(input.workMode ? { workMode: input.workMode } : {}),
+        ...(input.compMin !== undefined ? { compMin: input.compMin } : {}),
+        ...(input.compMax !== undefined ? { compMax: input.compMax } : {}),
+        ...(input.compCurrency ? { compCurrency: input.compCurrency } : {}),
+        ...(input.compUnit ? { compUnit: input.compUnit } : {}),
+        ...(input.nextFollowUpAt ? { nextFollowUpAt: input.nextFollowUpAt } : {}),
+        ...(input.nextAction ? { nextAction: input.nextAction } : {}),
       }),
     },
   );

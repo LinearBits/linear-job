@@ -483,30 +483,14 @@ func StartTelegramWorker(ctx context.Context, h *Handler, enabled access.Switch)
 
 // RunTelegramSummaries sends the summaries due at now's hour. Each is claimed
 // for the day before it is sent, so every replica can run this worker without
-// sending one twice. Known temporary provider failures release the claim.
+// sending one twice. Transient failures and shutdown cancellation release claims.
 func RunTelegramSummaries(ctx context.Context, h *Handler, bot *telegramBot, store telegramStore, now time.Time) {
 	due, err := store.ClaimTelegramSummaries(ctx, now.Hour(), now)
 	if err != nil {
 		slog.Warn("jobs: telegram summaries claim failed", "error", err)
 		return
 	}
-	for _, d := range due {
-		if ctx.Err() != nil {
-			return
-		}
-		if p, err := h.profileByID(ctx, d.ProfileID); err != nil || !h.connectorAllowed(ctx, p) {
-			continue
-		}
-		if err := h.sendTelegramSummary(ctx, bot, d.ProfileID, d.ChatID); err != nil {
-			slog.Warn("jobs: telegram summary failed", "profile", d.ProfileID, "error", err)
-			var response telegramHTTPError
-			if errors.As(err, &response) && (response.status == http.StatusTooManyRequests || response.status >= 500) {
-				if err := store.ReleaseTelegramSummary(ctx, d, now); err != nil {
-					slog.Warn("jobs: telegram summary retry could not be scheduled", "profile", d.ProfileID, "error", err)
-				}
-			}
-		}
-	}
+	h.processClaimedTelegramSummaries(ctx, bot, store, due, now)
 }
 
 // --- Repository ---

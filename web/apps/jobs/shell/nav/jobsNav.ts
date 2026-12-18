@@ -172,6 +172,15 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         badge: 'activeApplications',
       },
       {
+        id: 'follow-ups',
+        label: 'Follow-ups',
+        subtitle: 'Due, upcoming & outreach history',
+        keywords: 'followups reminders outreach history overdue',
+        to: JOBS_PATHS.followUps,
+        icon: CalendarClock,
+        end: true,
+      },
+      {
         id: 'inbox',
         flag: 'jobs_inbox',
         label: 'Inbox',

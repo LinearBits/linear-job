@@ -107,6 +107,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     expect(menu.getByRole('link', { name: 'Inbox' }).getAttribute('aria-current')).toBe('page');
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/jobs/pipeline',
+      '/jobs/pipeline/follow-ups',
       '/jobs/pipeline/inbox',
       '/jobs/pipeline/interviews',
       '/jobs/work-search',
@@ -149,6 +150,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     const menu = within(screen.getByRole('dialog', { name: 'Pipeline' }));
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'Applications',
+      'Follow-ups',
       'Work Search Log',
       'Network & Referrals',
     ]);

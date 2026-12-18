@@ -79,6 +79,7 @@ vi.mock('@jobs/shell/pipeline', async () => {
   return {
     PipelineLayout: Outlet,
     ApplicationsPage: probe('applications', useLocation),
+    FollowUpsPage: probe('follow-ups', useLocation),
     InboxPage: probe('inbox', useLocation),
     InterviewsHubPage: MockInterviewsHubPage,
     InterviewRequestsPage: InterviewsProbe,

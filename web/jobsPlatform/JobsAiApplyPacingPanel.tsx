@@ -62,6 +62,37 @@ const SITE_FIELDS: { key: keyof PacingSitePolicy; label: string; hint: string; m
   { key: 'maxCooldownMins', label: 'Longest rest (min)', hint: 'Cap for doubling.', max: 10080 },
 ];
 
+export function clampPacingNumber(raw: string, max: number, fallback = 0): number {
+  const trimmed = raw.trim();
+  if (trimmed === '') return 0;
+  const n = Number(trimmed);
+  if (!Number.isFinite(n)) {
+    const safeFallback = Number.isFinite(fallback) ? fallback : 0;
+    return Math.max(0, Math.min(max, Math.round(safeFallback)));
+  }
+  return Math.max(0, Math.min(max, Math.round(n)));
+}
+
+function sanitizePacingConfig(cfg: PacingConfig): PacingConfig {
+  const modes = { ...cfg.modes };
+  for (const m of MODES) {
+    const cur = modes[m.id];
+    if (!cur) continue;
+    const next = { ...cur };
+    for (const f of MODE_FIELDS) {
+      const v = next[f.key];
+      next[f.key] = Number.isFinite(v) ? Math.max(0, Math.min(f.max, Math.round(v))) : 0;
+    }
+    modes[m.id] = next;
+  }
+  const site = { ...cfg.site };
+  for (const f of SITE_FIELDS) {
+    const v = site[f.key];
+    site[f.key] = Number.isFinite(v) ? Math.max(0, Math.min(f.max, Math.round(v))) : 0;
+  }
+  return { modes, site };
+}
+
 function NumberField({
   label,
   value,
@@ -75,6 +106,7 @@ function NumberField({
   hint?: string;
   onChange: (value: number) => void;
 }) {
+  const safeValue = Number.isFinite(value) ? value : 0;
   return (
     <label className="flex flex-col gap-1">
       <span className="text-[11px] font-medium text-ink2">{label}</span>
@@ -83,8 +115,14 @@ function NumberField({
         min={0}
         max={max}
         className={cn(inputCls, 'tabular-nums')}
-        value={Number.isFinite(value) ? value : 0}
-        onChange={(e) => onChange(Math.max(0, Math.min(max, Math.round(Number(e.target.value)))))}
+        value={safeValue}
+        onChange={(e) =>
+          onChange(
+            e.target.validity?.badInput
+              ? safeValue
+              : clampPacingNumber(e.target.value, max, safeValue),
+          )
+        }
       />
       {hint ? <span className="text-[11px] text-ink3">{hint}</span> : null}
     </label>
@@ -115,8 +153,8 @@ export function JobsAiApplyPacingPanel() {
       return;
     }
     editsRef.current += 1;
-    setDraft(res.data.config);
-    setDefaults(res.data.defaults);
+    setDraft(sanitizePacingConfig(res.data.config));
+    setDefaults(sanitizePacingConfig(res.data.defaults));
     setCooldowns(res.data.cooldowns ?? []);
     setDirty(false);
   }, [toast]);
@@ -249,25 +287,32 @@ export function JobsAiApplyPacingPanel() {
                 <th scope="row" className="px-3 py-2 text-left font-medium text-ink">
                   {m.label}
                 </th>
-                {MODE_FIELDS.map((f) => (
-                  <td key={f.key} className="px-2 py-1.5">
-                    <input
-                      type="number"
-                      min={0}
-                      max={f.max}
-                      aria-label={`${m.label} ${f.label}`}
-                      className={cn(inputCls, 'w-24 tabular-nums')}
-                      value={draft.modes[m.id]?.[f.key] ?? 0}
-                      onChange={(e) =>
-                        setMode(
-                          m.id,
-                          f.key,
-                          Math.max(0, Math.min(f.max, Math.round(Number(e.target.value)))),
-                        )
-                      }
-                    />
-                  </td>
-                ))}
+                {MODE_FIELDS.map((f) => {
+                  const rawVal = draft.modes[m.id]?.[f.key];
+                  const safeVal =
+                    typeof rawVal === 'number' && Number.isFinite(rawVal) ? rawVal : 0;
+                  return (
+                    <td key={f.key} className="px-2 py-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        max={f.max}
+                        aria-label={`${m.label} ${f.label}`}
+                        className={cn(inputCls, 'w-24 tabular-nums')}
+                        value={safeVal}
+                        onChange={(e) =>
+                          setMode(
+                            m.id,
+                            f.key,
+                            e.target.validity?.badInput
+                              ? safeVal
+                              : clampPacingNumber(e.target.value, f.max, safeVal),
+                          )
+                        }
+                      />
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>

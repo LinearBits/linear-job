@@ -101,8 +101,15 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 	}
 	// A first-time user may have neither a vault row nor a provisioned inbox.
 	// The authenticated connection still identifies the owner of local drafts.
+	// When no dedicated apply-inbox alias is provisioned (for instance in local
+	// or self-hosted deployments), keep the saved personal email rather than
+	// blanking it out during interactive browser autofill.
 	provisioned.ProfileID = profileID
-	resp["profile"] = h.extensionVaultProfile(ctx, profileID, applicantProfileForApplication(provisioned))
+	bootstrapProfile := provisioned
+	if strings.TrimSpace(bootstrapProfile.ApplyInboxAddress) != "" {
+		bootstrapProfile = applicantProfileForApplication(provisioned)
+	}
+	resp["profile"] = h.extensionVaultProfile(ctx, profileID, bootstrapProfile)
 	resp["answers"], resp["applyInboxAddress"] = answers, provisioned.ApplyInboxAddress
 	return true
 }

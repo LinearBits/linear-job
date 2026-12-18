@@ -10,6 +10,7 @@ export const JOBS_PATHS = {
   overview: '/jobs/overview',
   search: '/jobs/search',
   pipeline: '/jobs/pipeline',
+  followUps: '/jobs/pipeline/follow-ups',
   inbox: '/jobs/pipeline/inbox',
   interviews: '/jobs/pipeline/interviews',
   mockInterviews: '/jobs/pipeline/interviews/mock',

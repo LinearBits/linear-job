@@ -4,7 +4,13 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 )
+
+func sanitizeOutboundDeliveryReason(reason string) string {
+	return clampLen(pgtext.Text(strings.TrimSpace(reason)), 500)
+}
 
 // RecordOutboundEmailDeliveryStatus persists Resend delivery telemetry
 // (bounced, complained, delayed) on outbound apply-mail messages and
@@ -21,10 +27,7 @@ func (r *Repository) RecordOutboundEmailDeliveryStatus(
 	if pid == "" || st == "" {
 		return nil
 	}
-	errText := strings.TrimSpace(reason)
-	if len(errText) > 500 {
-		errText = errText[:500]
-	}
+	errText := sanitizeOutboundDeliveryReason(reason)
 	nowISO := time.Now().UTC().Format(time.RFC3339)
 	if _, err := r.db.Pool().Exec(ctx, `
 update linear_job.jobtrace_email_messages

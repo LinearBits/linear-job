@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema-jsonc.json",
+  "ignoreExportsUsedInFile": true,
+  "entry": [
+    "web/apps/jobs/JobsApp.tsx!",
+    "web/jobsPlatform/index.ts!",
+    "web/modules/*/*/module.ts!"
+  ],
+  "project": [
+    "web/**/*.{ts,tsx}!",
+    "!web/**/*.test.{ts,tsx}!",
+    "!web/**/*.spec.{ts,tsx}!",
+    "!web/**/*.testSupport.{ts,tsx}!"
+  ],
+  "ignore": ["backend/**"]
+}

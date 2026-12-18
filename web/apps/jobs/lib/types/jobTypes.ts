@@ -543,12 +543,7 @@ export interface InterviewEvent {
 }
 
 export type AnswerCategory =
-  | 'general'
-  | 'work_auth'
-  | 'compensation'
-  | 'relocation'
-  | 'motivation'
-  | 'eeo';
+  'general' | 'work_auth' | 'compensation' | 'relocation' | 'motivation' | 'eeo';
 
 export interface Answer {
   id: string;

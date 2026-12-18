@@ -33,7 +33,11 @@ import { ResumePopover } from '../workspace/ResumePopover';
 import { MAX_JOB_DESCRIPTION, tailoringChecklist } from './targetJob';
 import type { TargetJobState } from './useTargetJob';
 import type { StudioTailorState } from './useStudioTailor';
-import { TailorTokenHud, TailorTransferableSkills, type TailorDepthMode } from './TailorTokenHud';
+import {
+  TailorTokenHud,
+  TailorTransferableSkills,
+  type TailorDepthMode,
+} from './TailorTokenHud';
 import { TailorBatchQueue } from './TailorBatchQueue';
 
 const FIELD =
@@ -431,20 +435,11 @@ export function TailorPanel({
                 ) : null}
               </div>
               {!readOnly && coverage.missing.length > 1 ? (
-                <button
-                  type="button"
-                  className="rstudio-link"
-                  title="Add only the ones you really have."
-                  onClick={() => onAddSkills(coverage.missing.map((k) => k.label))}
-                >
+                <button type="button" className="rstudio-link" title="Add only the ones you really have." onClick={() => onAddSkills(coverage.missing.map((k) => k.label))}>
                   Add all {coverage.missing.length}
                 </button>
               ) : null}
-              <TailorTransferableSkills
-                mapping={mapping}
-                missingKeywords={coverage.missing}
-                onInspectSkill={onInspectSkill}
-              />
+              <TailorTransferableSkills mapping={mapping} missingKeywords={coverage.missing} onInspectSkill={onInspectSkill} />
             </div>
           ) : null}
           {coverage.covered.length > 0 ? (
@@ -490,14 +485,7 @@ export function TailorPanel({
             lastCached={tailor.draft?.cached}
           />
           <div className="rstudio-actions mt-2" role="group" aria-label="Tailor this résumé">
-            <button
-              type="button"
-              className="rstudio-action-row"
-              data-active={depth === 'rules' ? '' : undefined}
-              onClick={tailor.runRules}
-              disabled={!target.isSet && !target.target.focus}
-              title="Lead with matching skills and bullets. No AI, no cost."
-            >
+            <button type="button" className="rstudio-action-row" data-active={depth === 'rules' ? '' : undefined} onClick={tailor.runRules} disabled={!target.isSet && !target.target.focus} title="Lead with matching skills and bullets. No AI, no cost.">
               <Zap className="h-3.5 w-3.5" aria-hidden />
               <strong>Instant reorder</strong>
               <span>{depth === 'rules' ? 'Selected · 0 tokens' : 'No AI, no cost'}</span>
@@ -511,59 +499,23 @@ export function TailorPanel({
                 if (depth === 'rules') setDepth('lean');
                 void tailor.runAi(false, false, aiDepth);
               }}
-              disabled={
-                !tailor.canSaveVariants || (aiReady && (!target.isSet || tailor.busy === 'ai'))
-              }
-              title={
-                !tailor.canSaveVariants
-                  ? 'Sign in to tailor with AI'
-                  : aiReady
-                    ? 'Distilled JD + resume prefix cache + ≥85% auto-reuse.'
-                    : 'AI tailoring runs on your own provider key.'
-              }
+              disabled={!tailor.canSaveVariants || (aiReady && (!target.isSet || tailor.busy === 'ai'))}
+              title={!tailor.canSaveVariants ? 'Sign in to tailor with AI' : aiReady ? 'Distilled JD + resume prefix cache + ≥85% auto-reuse.' : 'AI tailoring runs on your own provider key.'}
             >
-              {tailor.busy === 'ai' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-              ) : aiReady ? (
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
-              ) : (
-                <KeyRound className="h-3.5 w-3.5" aria-hidden />
-              )}
-              <strong>
-                {aiReady
-                  ? depth === 'full'
-                    ? 'Tailor with AI (Full)'
-                    : 'Tailor with AI (Lean)'
-                  : 'Add your AI key'}
-              </strong>
-              <span>
-                {aiReady
-                  ? depth === 'full'
-                    ? 'Full RAG rewrite'
-                    : 'Low-token delta'
-                  : 'For AI tailoring'}
-              </span>
+              {tailor.busy === 'ai' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : aiReady ? <Sparkles className="h-3.5 w-3.5" aria-hidden /> : <KeyRound className="h-3.5 w-3.5" aria-hidden />}
+              <strong>{aiReady ? (depth === 'full' ? 'Tailor with AI (Full)' : 'Tailor with AI (Lean)') : 'Add your AI key'}</strong>
+              <span>{aiReady ? (depth === 'full' ? 'Full RAG rewrite' : 'Low-token delta') : 'For AI tailoring'}</span>
             </button>
             {hostedDrafts && !isGuest ? (
-              <button
-                type="button"
-                className="rstudio-action-row"
-                onClick={() => void tailor.runAi(false, true, 'full')}
-                disabled={!description || !tailor.canSaveVariants || tailor.busy === 'ai'}
-                title="Sends matching résumé sections and the job description to LinearBits’ AI provider for a draft you review."
-              >
+              <button type="button" className="rstudio-action-row" onClick={() => void tailor.runAi(false, true, 'full')} disabled={!description || !tailor.canSaveVariants || tailor.busy === 'ai'} title="Sends matching résumé sections and the job description to LinearBits’ AI provider for a draft you review.">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden />
                 <strong>Generate hosted draft</strong>
-                <span>
-                  {hostedDrafts.remaining} of {hostedDrafts.limit} left
-                </span>
+                <span>{hostedDrafts.remaining} of {hostedDrafts.limit} left</span>
               </button>
             ) : null}
           </div>
           {!hostedDrafts && !isGuest && !aiReady ? (
-            <p data-testid="tailor-hosted-pro-preview" className="resume-panel__hint">
-              Your own AI key is free to use. Pro adds 20 hosted drafts a month.
-            </p>
+            <p data-testid="tailor-hosted-pro-preview" className="resume-panel__hint">Your own AI key is free to use. Pro adds 20 hosted drafts a month.</p>
           ) : null}
         </StudioCard>
       ) : null}
@@ -658,28 +610,8 @@ export function TailorPanel({
                             disabled={tailor.exporting !== null}
                             onClick={() => void tailor.exportVariant(variant, 'docx')}
                           />
-                          <MenuItem
-                            icon={CloudUpload}
-                            label="Save DOCX to storage"
-                            close={close}
-                            disabled={tailor.exporting !== null}
-                            onClick={() =>
-                              void tailor.exportVariant(variant, 'storage', {
-                                storageFormat: 'docx',
-                              })
-                            }
-                          />
-                          <MenuItem
-                            icon={CloudUpload}
-                            label="Save PDF to storage"
-                            close={close}
-                            disabled={tailor.exporting !== null}
-                            onClick={() =>
-                              void tailor.exportVariant(variant, 'storage', {
-                                storageFormat: 'pdf',
-                              })
-                            }
-                          />
+                          <MenuItem icon={CloudUpload} label="Save DOCX to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'docx' })} />
+                          <MenuItem icon={CloudUpload} label="Save PDF to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'pdf' })} />
                           <MenuItem
                             icon={Trash2}
                             label="Delete variant"

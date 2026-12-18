@@ -344,8 +344,7 @@ export async function listApplicationsForJobs(jobIds: string[]): Promise<Applica
 }
 
 export type AllApplicationsResult =
-  | { ok: true; applications: Application[]; total: number }
-  | { ok: false; error: string };
+  { ok: true; applications: Application[]; total: number } | { ok: false; error: string };
 
 const STRICT_PAGE_SIZE = 100; // server caps larger limits silently
 const STRICT_MAX_PAGES = 50;
@@ -444,8 +443,7 @@ interface FirstPartyApplicationResult {
 }
 
 export type FirstPartyApplyResult =
-  | { ok: true; data: FirstPartyApplicationResult }
-  | JobsRequestError;
+  { ok: true; data: FirstPartyApplicationResult } | JobsRequestError;
 
 export async function applyToPlatformJob(
   jobId: string,

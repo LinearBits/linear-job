@@ -84,15 +84,7 @@ export function AIApplySetupPanel({
 
   return (
     <SettingsLayout groups={groups} wide>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-1.5 text-[length:var(--fs-xs)]">
-        <span className="text-ink2">Synced with Jobs Settings.</span>
-        <Link
-          to={jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.aiApply)}
-          className="font-medium text-[var(--jh-ink)] underline"
-        >
-          Open in Jobs Settings
-        </Link>
-      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius)] border border-edge bg-panel2/50 px-3 py-1.5 text-[length:var(--fs-xs)]"><span className="text-ink2">Synced with Jobs Settings.</span><Link to={jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.aiApply)} className="font-medium text-[var(--jh-ink)] underline">Open in Jobs Settings</Link></div>
       <div className="grid w-full min-w-0 items-start gap-6 pb-6 2xl:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-6">
           {automation}

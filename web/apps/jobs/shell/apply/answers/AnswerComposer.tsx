@@ -1,8 +1,8 @@
 import { useId, useRef, useState, type RefObject } from 'react';
+import { Link } from 'react-router-dom';
 import { FileText, ListChecks, Loader2, Plus, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { LEARN_LINKS, templatesPath } from '@jobs/jobsPaths';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
+import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { StarterPicker } from '../StarterPicker';
@@ -333,12 +333,12 @@ export function AnswerComposer({
               {...(isOpenAIKeyError(aiError)
                 ? {
                     actions: (
-                      <LearnLink
-                        href={LEARN_LINKS.profileIntegrations()}
+                      <Link
+                        to={`${JOBS_PATHS.settings}#ai-keys`}
                         className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"
                       >
-                        Open Profile integrations
-                      </LearnLink>
+                        Open Jobs AI settings
+                      </Link>
                     ),
                   }
                 : {})}

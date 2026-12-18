@@ -8,13 +8,13 @@ import {
   Clock,
   Copy,
   Link2,
+  MessagesSquare,
   Star,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { useLiveCatalog } from '@/content/catalogStore';
 import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
 import { calendlyHashBody } from '@/lib/navigation/calendlyRoute';
 import {
@@ -23,91 +23,46 @@ import {
   publicBookingUrl,
 } from '@/surfaces/career/calendly/calendlyUi';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { normalizeLearningProfile } from '@/surfaces/learning/learn/dashboard/learningInsights';
-import { interviewChipLabel } from '@/surfaces/learning/learn/interview-setup/interviewSetup';
-import { openInterviewSetup } from '@/surfaces/learning/learn/interview-setup/interviewSetupStore';
-import { nextCompanyTemplateItemId } from '@/surfaces/learning/learn/plans/data/companyPlanTemplates';
-import { useDeviceLearnProfile } from '@/store/persistence/learnProfile';
-import { useProgressStats } from '@/store/persistence/progress';
-import { useWorkspaceNavigation } from '@/store/workspace';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
 import { useSyncedInterviewPad } from '@jobs/shell/deviceNotes/useSyncedNotes';
 import { SideSheet } from '../SideSheet';
 import { useSchedulingAvailable } from '../useSchedulingAvailable';
 import { useBookingLinks } from './useBookingLinks';
-import {
-  adoptJobsInterview,
-  learnProfileMatches,
-  useNextJobsInterview,
-  type JobsInterviewForLearn,
-} from './learnInterviewBridge';
+import { useNextJobsInterview, type UpcomingJobsInterview } from './learnInterviewBridge';
 
 const MAX_LINKS = 3;
-const PREP_FLAGS = ['learn', 'interview_setup'] as const;
+const PREP_FLAGS = ['jobs_interviews'] as const;
 
-/**
- * The interview the learner is preparing for — what the old header chip held.
- * `null` while `interview_setup` is off: the setup dialog is not mounted then.
- */
-export function useInterviewPrep() {
-  const gate = useFeatureGate();
-  const stored = useDeviceLearnProfile();
-  const stats = useProgressStats();
-  const catalog = useLiveCatalog();
-  const { openProblem, enterLearn } = useWorkspaceNavigation();
-  if (!gate(PREP_FLAGS)) return null;
-  const profile = normalizeLearningProfile(stored.profile);
-  const companyId = profile.targetCompanyId;
-  const nextId =
-    companyId &&
-    nextCompanyTemplateItemId(companyId, (id) => {
-      if (!catalog.getItem(id)) return true;
-      const stat = stats[id];
-      return Boolean(stat?.runPassed || stat?.mastered);
-    });
-
-  return {
-    profile,
-    label: interviewChipLabel(profile),
-    setUp: () => openInterviewSetup({ source: 'chip' }),
-    practiceLabel: nextId ? 'Practice the next problem' : 'Open Learn',
-    practice: () => (nextId ? openProblem(nextId) : enterLearn()),
-  };
-}
-
-/** Offers the next scheduled Jobs interview as Learn's interview, when they differ. */
-function JobsInterviewSuggestion({ next }: { next: JobsInterviewForLearn }) {
-  const when = new Date(next.startsAt).toLocaleString(undefined, {
-    weekday: 'short',
+/** Upcoming scheduled interview card linking directly into Jobs Mock Interviews. */
+function UpcomingInterviewCallout({ next }: { next: UpcomingJobsInterview }) {
+  const when = new Intl.DateTimeFormat(undefined, {
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
     minute: '2-digit',
-    timeZoneName: 'short',
-  });
+  }).format(new Date(next.startsAt));
+
   return (
     <div
       role="note"
       className="grid min-w-0 gap-2 rounded-theme border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] p-2.5 text-xs leading-5 text-ink2 [overflow-wrap:anywhere]"
     >
-      <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="font-medium text-ink">{next.companyName || next.title}</p>
-        <time dateTime={next.startsAt}>{when}</time>
+        {next.countdownLabel ? (
+          <span className="text-[11px] font-medium text-accent">{next.countdownLabel}</span>
+        ) : null}
       </div>
-      <p>
-        {next.learnCompanyId
-          ? 'Use this company and date for your practice plan in Learn.'
-          : 'Use this date in Learn. Your practice company stays the same.'}
-      </p>
-      <Button
-        size="xs"
-        variant="primary"
-        className="justify-self-start"
-        onClick={() => adoptJobsInterview(next)}
-      >
-        <CalendarClock className="h-3 w-3" aria-hidden />
-        Prepare for this interview
+      <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-ink3">
+        <time dateTime={next.startsAt}>{when}</time>
+        {next.location ? <span>· {next.location}</span> : null}
+      </div>
+      <Button size="xs" variant="primary" className="justify-self-start" asChild>
+        <Link to={JOBS_PATHS.mockInterviews}>
+          <MessagesSquare className="h-3 w-3" aria-hidden />
+          Practice in Mock Interviews
+        </Link>
       </Button>
     </div>
   );
@@ -141,55 +96,25 @@ function RailSection({
   );
 }
 
-/** Your interview: company and countdown, the next problem for it, and setup. */
-function InterviewDateSection() {
-  const prep = useInterviewPrep();
+/** Mock interview practice within Jobs + countdown to the soonest scheduled round. */
+function MockPracticeSection() {
   const next = useNextJobsInterview();
-  if (!prep) return null;
-  const { label, setUp, practice } = prep;
-  const suggestion = next && !learnProfileMatches(prep.profile, next) ? next : null;
 
   return (
-    <RailSection
-      id="interview-prep-date"
-      icon={CalendarClock}
-      title="Practice in Learn"
-      actions={
-        label || suggestion ? (
-          <Button
-            variant="quiet"
-            size="xs"
-            aria-label={label ? 'Change your interview' : 'Set manually'}
-            onClick={setUp}
-          >
-            {label ? 'Change' : 'Set manually'}
-          </Button>
-        ) : null
-      }
-    >
-      {label ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p
-            role="status"
-            className="min-w-0 text-[length:var(--fs-sm)] font-semibold tracking-tight text-ink"
-          >
-            {label}
-          </p>
-          <Button size="xs" onClick={practice}>
-            {prep.practiceLabel}
-            <ArrowRight className="h-3 w-3" aria-hidden />
-          </Button>
-        </div>
-      ) : suggestion ? null : (
+    <RailSection id="interview-prep-mock" icon={CalendarClock} title="Mock interviews">
+      {next ? (
+        <UpcomingInterviewCallout next={next} />
+      ) : (
         <div className="flex flex-wrap items-center justify-between gap-2 text-[length:var(--fs-xs)] text-ink3">
-          <span className="min-w-0">Set a date and company to plan your practice.</span>
-          <Button size="xs" onClick={setUp}>
-            <CalendarClock className="h-3 w-3" aria-hidden />
-            Set your interview
+          <span className="min-w-0">Rehearse interview rounds and feedback inside Jobs.</span>
+          <Button size="xs" asChild>
+            <Link to={JOBS_PATHS.mockInterviews}>
+              <MessagesSquare className="h-3 w-3" aria-hidden />
+              Open Mock Interviews
+            </Link>
           </Button>
         </div>
       )}
-      {suggestion ? <JobsInterviewSuggestion next={suggestion} /> : null}
     </RailSection>
   );
 }
@@ -460,7 +385,7 @@ export function InterviewSidebar({ leading }: { leading?: ReactNode } = {}) {
             leading && 'border-t border-[var(--jobs-hairline)] md:border-t-0 xl:border-t',
           )}
         >
-          {setup ? <InterviewDateSection /> : null}
+          {setup ? <MockPracticeSection /> : null}
           {scheduling ? <BookingLinksSection /> : null}
           <div className="flex items-center gap-2 px-3 py-2">
             <ClipboardList className="size-3.5 shrink-0 text-ink3" aria-hidden />

@@ -1,12 +1,9 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Star, TrendingDown, TrendingUp } from 'lucide-react';
+import { Star, TrendingDown, TrendingUp } from 'lucide-react';
 import { useLiveTechSkills } from '@/content/techSkillsLive';
 import { cn } from '@/lib/utils/cn';
-import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { loadSkillVocabulary, skillEntryFor, skillLabel } from '@jobs/shell/jobs/data/skillSpans';
-import { jobSearchPath, techEncyclopediaHref } from '../marketPaths';
+import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
+import { jobSearchPath } from '../marketPaths';
 import { trackMarket } from '../marketAnalytics';
 import { CardEmpty, formatCount } from '../marketUi';
 import type { PulseSkill } from './marketPulseApi';
@@ -29,22 +26,6 @@ function SkillDelta({ delta, days }: { delta: number | null; days: number }) {
       {formatCount(Math.abs(rounded))}
       <span className="sr-only"> roles versus the {days} days before</span>
     </span>
-  );
-}
-
-/** "Learn" link into the Tech Encyclopedia, shown only when Learn has an entry. */
-function EncyclopediaLink({ skill }: { skill: string }) {
-  const entry = skillEntryFor(skill);
-  if (!entry) return <span aria-hidden className="size-10 shrink-0 sm:size-6" />;
-  return (
-    <LearnLink
-      href={techEncyclopediaHref(entry.id)}
-      onClick={() => trackMarket('learn_skill')}
-      aria-label={`Learn ${entry.name} in the Tech Encyclopedia`}
-      className="inline-flex size-10 shrink-0 items-center justify-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] sm:size-6"
-    >
-      <BookOpen className="size-3.5" aria-hidden />
-    </LearnLink>
   );
 }
 
@@ -86,12 +67,6 @@ export function PulseSkills({
   isWatched?: (skill: string) => boolean;
   onToggleWatch?: (skill: string) => void;
 }) {
-  // Learn's Tech Encyclopedia names each skill and backs its link; the shared
-  // vocabulary loads once per tab, and only while the encyclopedia is open.
-  const encyclopediaOpen = useFeatureFlag('tech');
-  useEffect(() => {
-    if (encyclopediaOpen) loadSkillVocabulary();
-  }, [encyclopediaOpen]);
   useLiveTechSkills();
 
   if (skills.length === 0) {
@@ -143,7 +118,6 @@ export function PulseSkills({
               onToggle={onToggleWatch}
             />
           ) : null}
-          {encyclopediaOpen ? <EncyclopediaLink skill={entry.skill} /> : null}
         </li>
       ))}
     </ol>

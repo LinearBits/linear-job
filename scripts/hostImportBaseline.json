@@ -30,18 +30,8 @@
   "apps/jobs/shell/market/pulse/PulseSkills.tsx": ["@/content"],
   "apps/jobs/shell/pipeline/applications/ApplicationDetail.tsx": ["@/hooks"],
   "apps/jobs/shell/pipeline/applications/ApplicationsPage.tsx": ["@/hooks"],
-  "apps/jobs/shell/pipeline/interviews/InterviewSidebar.tsx": [
-    "@/content",
-    "@/hooks",
-    "@/store",
-    "@/surfaces"
-  ],
+  "apps/jobs/shell/pipeline/interviews/InterviewSidebar.tsx": ["@/hooks", "@/surfaces"],
   "apps/jobs/shell/pipeline/interviews/ScheduleInterviewDrawer.tsx": ["@/surfaces"],
-  "apps/jobs/shell/pipeline/interviews/learnInterviewBridge.ts": [
-    "@/content",
-    "@/store",
-    "@/surfaces"
-  ],
   "apps/jobs/shell/pipeline/scheduler/SchedulerPage.tsx": ["@/surfaces"],
   "apps/jobs/shell/pipeline/useSchedulingAvailable.ts": ["@/surfaces"],
   "apps/jobs/shell/resumes/ResumeEditorActionBar.tsx": ["@/surfaces"],
@@ -49,12 +39,6 @@
   "apps/jobs/shell/resumes/ai/ConnectAIProviderDialog.tsx": ["@/components", "@/hooks"],
   "apps/jobs/shell/resumes/history/resumeHistory.ts": ["@/store"],
   "apps/jobs/shell/resumes/intel/SkillIntelCard.tsx": ["@/surfaces"],
-  "apps/jobs/shell/resumes/prepare/PrepareWithLinearBits.tsx": [
-    "@/content",
-    "@/store",
-    "@/surfaces"
-  ],
-  "apps/jobs/shell/resumes/prepare/prepareBridge.ts": ["@/content", "@/surfaces"],
   "apps/jobs/shell/resumes/resumeScore.ts": ["@/surfaces"],
   "apps/jobs/shell/resumes/share/PublicResumePage.tsx": ["@/hooks"],
   "apps/jobs/shell/resumes/useAiResumeAccess.ts": ["@/store"],

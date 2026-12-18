@@ -4,9 +4,8 @@ import {
   CheckCircle2,
   Circle,
   ClipboardCheck,
-  ExternalLink,
   MailCheck,
-  Sparkles,
+  MessagesSquare,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
@@ -255,24 +254,18 @@ export function InterviewLoopsPanel() {
               </div>
             ) : null}
 
-            {loop.recommendedProblems.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--jobs-hairline)] pt-2">
-                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3">
-                  <Sparkles className="h-3 w-3" aria-hidden />
-                  Drills
-                </span>
-                {loop.recommendedProblems.map((prob) => (
-                  <a
-                    key={prob.problemId}
-                    href={prob.path}
-                    className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel px-2 py-0.5 text-[11px] font-medium text-ink2 hover:border-edge2 hover:text-ink"
-                  >
-                    {prob.title}
-                    <ExternalLink className="h-2.5 w-2.5 opacity-60" aria-hidden />
-                  </a>
-                ))}
-              </div>
-            ) : null}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3">
+                <MessagesSquare className="h-3 w-3" aria-hidden />
+                Practice inside Jobs
+              </span>
+              <Link
+                to={JOBS_PATHS.mockInterviews}
+                className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel px-2 py-0.5 text-[11px] font-medium text-ink2 hover:border-edge2 hover:text-ink"
+              >
+                Open Mock Interviews
+              </Link>
+            </div>
           </div>
         ))}
       </div>

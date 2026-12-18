@@ -1,4 +1,4 @@
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { JobsSettingsFlags } from './featureConfiguration';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from './settingsPaths';
@@ -197,9 +197,9 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       'account',
       'LinearBits account',
       'Profile',
-      pagePath('profile'),
+      profilePathForMode('jobs'),
       [
-        ['Account notifications & email preferences', 'Platform-wide learning and account emails on your profile.', 'profile email account notifications'],
+        ['Account notifications & email preferences', 'Account and Linear Jobs notification emails on your profile.', 'profile email account notifications'],
         ['Personal Access Tokens & MCP Playground', 'External MCP servers, PATs, and storage providers on Profile → Integrations.', 'pat tokens integrations external mcp playground'],
       ],
       { requiresAuth: true, focusable: false },

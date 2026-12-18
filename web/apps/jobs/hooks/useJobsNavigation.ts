@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { JOBS_PATHS, LEARN_LINKS } from '@jobs/jobsPaths';
+import { profilePathForMode, rememberProfileOriginMode } from '@/lib/navigation/productMode';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 
 /** Global market by default; empty string means all countries worldwide. */
 export const JOBS_COUNTRY = '';
@@ -10,7 +11,7 @@ export interface JobsNavigation {
   enterResumes: () => void;
   /** Jobs Settings' AI keys card, without leaving the app. */
   openSettings: () => void;
-  /** Export storage lives on the Learn Profile's Integrations card. */
+  /** Export storage lives on the shared Profile's Integrations card (scoped to Jobs). */
   openStorageSettings: () => void;
 }
 
@@ -22,7 +23,10 @@ export function useJobsNavigation(): JobsNavigation {
       goHome: () => void navigate(JOBS_PATHS.home),
       enterResumes: () => void navigate(JOBS_PATHS.resumes),
       openSettings: () => void navigate(`${JOBS_PATHS.settings}#ai-keys`),
-      openStorageSettings: () => window.location.assign(LEARN_LINKS.profileIntegrations()),
+      openStorageSettings: () => {
+        rememberProfileOriginMode('jobs');
+        window.location.assign(`${profilePathForMode('jobs')}#integrations`);
+      },
     }),
     [navigate],
   );

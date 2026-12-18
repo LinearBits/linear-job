@@ -4,7 +4,7 @@ import {
   CalendarCheck2,
   ChevronDown,
   ChevronUp,
-  GraduationCap,
+  Inbox,
   Kanban,
   RotateCcw,
   SlidersHorizontal,
@@ -22,7 +22,7 @@ export const HOME_CARDS = [
   { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
   { id: 'resume', title: 'Résumé readiness', icon: Sparkles },
   { id: 'alerts', title: 'Company watchlist', icon: Star },
-  { id: 'learn', title: 'Get interview-ready', icon: GraduationCap },
+  { id: 'outreach', title: 'Inbox & Follow-ups', icon: Inbox },
 ] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id'];
@@ -48,7 +48,7 @@ export function useHomeLayout() {
       DEFAULT_ORDER.filter((id) => {
         if (id === 'resume') return gate(['jobs_resumes']);
         if (id === 'interviews') return gate(['jobs_interviews']);
-        if (id === 'learn') return gate(['learn']) || gate(['interview']);
+        if (id === 'outreach') return gate(['jobs_inbox']);
         return true;
       }),
     [gate],

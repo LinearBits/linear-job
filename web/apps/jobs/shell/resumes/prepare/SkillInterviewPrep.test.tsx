@@ -99,9 +99,7 @@ describe('SkillInterviewPrep', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Go/ }));
     expect(screen.getByText('How does the Go scheduler work?')).toBeTruthy();
     expect(screen.getByText('Engineer · Datacore')).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: /Read Go in the encyclopedia/ }).getAttribute('href'),
-    ).toBe('/learn/tech/go');
+    expect(screen.queryByRole('link', { name: /Read Go in the encyclopedia/ })).toBeNull();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Show answer' })[0]!);
     expect(screen.getByText('The runtime schedules goroutines onto threads.')).toBeTruthy();

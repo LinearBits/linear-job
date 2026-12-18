@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Award, BadgeCheck, ExternalLink } from 'lucide-react';
+import { Award, BadgeCheck } from 'lucide-react';
 import { absoluteVerifyUrl } from '@linearbits/shared/api/appLinks';
 import { listCredentials, type Credential } from '@linearbits/shared/api/credentialsApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { LEARN_LINKS } from '@jobs/jobsPaths';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 
 const KIND_LABEL: Record<Credential['subjectKind'], string> = {
   certification: 'Certification',
@@ -82,13 +80,6 @@ export function CredentialPicker({
           <Award className="h-3.5 w-3.5" aria-hidden />
           {open ? 'Hide credentials' : 'Attach a credential'}
         </Button>
-        <LearnLink
-          href={LEARN_LINKS.certifications()}
-          className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3 hover:text-accent"
-        >
-          Manage in Certifications
-          <ExternalLink className="h-3 w-3" aria-hidden />
-        </LearnLink>
       </div>
       {open ? (
         state.phase === 'loading' ? (
@@ -99,7 +90,7 @@ export function CredentialPicker({
           </p>
         ) : state.credentials.length === 0 ? (
           <p className="text-[length:var(--fs-xs)] text-ink3">
-            You have no issued credentials yet. Earn one in Certifications, then attach it here.
+            No issued credentials found for your account yet.
           </p>
         ) : (
           <ul className="divide-y divide-[var(--jobs-hairline)]" aria-label="Your credentials">

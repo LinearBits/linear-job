@@ -21,12 +21,12 @@ export default defineModule({
   featureFlag: 'jobs',
   access: 'jobs',
   backendModules: [],
-  basePath: '/jobs/resume-parser',
+  basePath: '/jobs/resumes',
   pages: [
-    { path: '', href: '/jobs/resume-parser', title: 'Parser', icon: ScanText },
+    { path: '', href: '/jobs/resumes?view=parser', title: 'Parser', icon: ScanText },
     {
       path: 'templates',
-      href: '/jobs/resume-parser/templates',
+      href: '/jobs/resumes?view=templates',
       title: 'Templates',
       icon: LayoutTemplate,
     },

@@ -707,7 +707,7 @@ describe('JobSearchPage', () => {
   });
 
   it.each([true, false])(
-    'links only live skills in the preview (Tech Prep enabled: %s)',
+    'keeps preview skills inside Jobs without Learn encyclopedia links (Tech Prep enabled: %s)',
     async (enabled) => {
       mockDesktop();
       vi.spyOn(features, 'useFeatureFlag').mockImplementation((name) => name !== 'tech' || enabled);
@@ -735,10 +735,8 @@ describe('JobSearchPage', () => {
         await screen.findByRole('complementary', { name: 'Quick job preview' }),
       );
       expect(preview.getByText('Java')).toBeTruthy();
-      expect(
-        preview.queryByRole('link', { name: 'Review Java in Tech Prep' })?.getAttribute('href'),
-      ).toBe(enabled ? '/learn/tech/java' : undefined);
-      expect(preview.queryByRole('link', { name: 'Review Go in Tech Prep' })).toBeNull();
+      expect(preview.queryByRole('link', { name: /Review Java in Tech Prep/ })).toBeNull();
+      expect(preview.queryByRole('link', { name: /Review Go in Tech Prep/ })).toBeNull();
     },
   );
 

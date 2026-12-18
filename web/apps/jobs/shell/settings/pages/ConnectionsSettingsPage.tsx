@@ -1,5 +1,5 @@
 import { Bot, LifeBuoy, Plug, ShieldCheck } from 'lucide-react';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { ExtensionPanel } from '@jobs/shell/hub/shared/ExtensionPanel';
@@ -62,7 +62,7 @@ export function ConnectionsSettingsPage() {
       sections={signedIn ? sections : undefined}
       relatedLinks={RELATED}
       actions={
-        <LearnLink href={`${pagePath('profile')}#integrations`} className="jobs-btn-soft">
+        <LearnLink href={`${profilePathForMode('jobs')}#integrations`} className="jobs-btn-soft">
           Account integrations
         </LearnLink>
       }

@@ -1,6 +1,6 @@
 import type { ResumeEditorTab } from './workspace/resumeWorkspaceTypes';
 
-export type ResumeStudioView = 'hub' | 'matches' | 'editor' | 'directory';
+export type ResumeStudioView = 'hub' | 'matches' | 'editor' | 'directory' | 'parser' | 'templates';
 /** `tailor` opens the same studio with its Tailor panel out. */
 export type ResumeOpenTarget = 'editor' | 'tailor';
 
@@ -19,6 +19,8 @@ export function viewFromSearch(params: URLSearchParams): ResumeStudioView {
   const raw = params.get('view');
   const resumeId = params.get('resume')?.trim();
   if (raw === 'editor' && resumeId) return 'editor';
+  if (raw === 'parser') return 'parser';
+  if (raw === 'templates') return 'templates';
   if (directoryFromSearch(params)) return 'directory';
   if (params.get('panel') === 'matches') return 'matches';
   return 'hub';
@@ -68,6 +70,10 @@ export function buildResumeSearch(opts: {
   q?: string;
 }): URLSearchParams {
   const next = new URLSearchParams();
+  if (opts.view === 'parser' || opts.view === 'templates') {
+    next.set('view', opts.view);
+    return next;
+  }
   if (opts.view === 'directory') {
     next.set('view', 'directory');
     const trimmed = opts.q?.trim();

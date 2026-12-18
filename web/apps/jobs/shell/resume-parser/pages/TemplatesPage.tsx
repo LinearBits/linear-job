@@ -66,7 +66,7 @@ const VIEW_OPTIONS: readonly ViewToggleOption<GalleryView>[] = [
  * every download uses. The search (`?q=`) and category (`?category=`) live in
  * the URL.
  */
-export default function TemplatesPage() {
+export default function TemplatesPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const { result } = useParserSession();
   const { preferences, template: activeTemplate, choose } = useActiveTemplate();
   const [search, setSearch] = useQueryText('q');
@@ -87,21 +87,8 @@ export default function TemplatesPage() {
     setCategory('all');
   };
 
-  return (
-    <PageFrame
-      icon={LayoutTemplate}
-      title="Templates"
-      description="Every template uses the same parsed result, so design changes never alter the source."
-      actions={
-        <ButtonLink
-          to={JOBS_PATHS.resumeParser}
-          icon={<ScanText aria-hidden="true" className="size-3.5" />}
-        >
-          {result ? 'Back to the résumé' : 'Parse a résumé'}
-        </ButtonLink>
-      }
-    >
-      <PageStack className="erp-resume-parser">
+  const stack = (
+    <PageStack className="erp-resume-parser">
         <PageToolbar
           label="Template filters"
           sticky
@@ -217,6 +204,25 @@ export default function TemplatesPage() {
           </PanelBoundary>
         </SplitView>
       </PageStack>
+  );
+
+  if (embedded) return stack;
+
+  return (
+    <PageFrame
+      icon={LayoutTemplate}
+      title="Templates"
+      description="Every template uses the same parsed result, so design changes never alter the source."
+      actions={
+        <ButtonLink
+          to={JOBS_PATHS.resumeParser}
+          icon={<ScanText aria-hidden="true" className="size-3.5" />}
+        >
+          {result ? 'Back to the résumé' : 'Parse a résumé'}
+        </ButtonLink>
+      }
+    >
+      {stack}
     </PageFrame>
   );
 }

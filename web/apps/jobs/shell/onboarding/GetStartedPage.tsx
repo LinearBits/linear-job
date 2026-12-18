@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -313,7 +313,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
               Unlock AI Apply with Pro
             </button>
           ) : (
-            <a href={`${pagePath('profile')}#billing`} className="jobs-btn-hue">
+            <a href={`${profilePathForMode('jobs')}#billing`} className="jobs-btn-hue">
               See Pro plans
             </a>
           )}
@@ -373,7 +373,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
         <p role="alert" className="text-[length:var(--fs-xs)] text-[var(--bad)]">
           {error.text}{' '}
           {error.plan ? (
-            <a href={`${pagePath('profile')}#billing`} className="underline">
+            <a href={`${profilePathForMode('jobs')}#billing`} className="underline">
               See plans
             </a>
           ) : null}

@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  ArrowRight,
-  ArrowUpRight,
   Check,
   CheckCircle2,
   Copy,
@@ -9,8 +7,6 @@ import {
 } from 'lucide-react';
 import type { TechSkillDef } from '@/lib/utils/encyclopediaCatalog';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { encyclopediaHref } from '@jobs/shell/jobs/detail/TechSkillHover';
 import type { EncyclopediaCatalog } from './encyclopediaLoader';
 
 type DetailTab = 'vocab' | 'compare' | 'playbooks';
@@ -76,10 +72,6 @@ export function EncyclopediaSkillDetail({
               On CV
             </span>
           ) : null}
-          <LearnLink href={encyclopediaHref(skill.id)} className="jobs-btn-soft rstudio-mini">
-            Full guide
-            <ArrowUpRight className="h-3 w-3" aria-hidden />
-          </LearnLink>
         </div>
       </div>
 
@@ -245,23 +237,6 @@ export function EncyclopediaSkillDetail({
                 {pf.detail ? <p className="text-ink2">{pf.detail}</p> : null}
               </div>
             ))
-          ) : null}
-          {skill.courseLinks && skill.courseLinks.length > 0 ? (
-            <div className="space-y-1 pt-1">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                Related LinearBits courses
-              </p>
-              {skill.courseLinks.slice(0, 3).map((cl) => (
-                <LearnLink
-                  key={cl.path}
-                  href={cl.path}
-                  className="flex items-center justify-between gap-2 rounded-md border border-edge bg-panel px-2 py-1 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
-                >
-                  <span className="truncate">{cl.title}</span>
-                  <ArrowRight className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
-                </LearnLink>
-              ))}
-            </div>
           ) : null}
         </div>
       ) : null}

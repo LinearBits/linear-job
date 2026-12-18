@@ -6,3 +6,7 @@ coverage/
 *.out
 .tmp/
 .local/
+
+# Local agent skills
+.agents/
+skills-lock.json

@@ -8,7 +8,6 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
-  ArrowUpRight,
   Banknote,
   BookOpen,
   Building2,
@@ -23,7 +22,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { SkillChip } from '@jobs/shell/hub/shared/hubUi';
 import {
   skillDedupKey,
@@ -31,7 +29,7 @@ import {
   skillIdFor,
   skillLabel,
 } from '@jobs/shell/jobs/data/skillSpans';
-import { encyclopediaHref, useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
+import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import { useSkillIntel } from './intelCache';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
@@ -393,12 +391,6 @@ export function SkillIntelCard({
             Browse {label} jobs
             <ArrowRight className="h-3 w-3" aria-hidden />
           </Link>
-          {kb ? (
-            <LearnLink href={encyclopediaHref(kb.id)} className={intelCtaClass}>
-              Open in encyclopedia
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
-            </LearnLink>
-          ) : null}
         </div>
 
         <AnalysisDebugFooter

@@ -1164,15 +1164,16 @@ sign-in uses the new encrypted value.
 Apply-inbox MX health is cached per handler for five minutes when healthy and 30 seconds when
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.
 
-On `/jobs`, `JobsLayout` renders `JobsTopBar` in the main header row between the app identity
-and global controls through `AppHeaderModuleNav` in `../linear-bits/web/src/shell/AppHeaderContext.tsx`.
-This slot is separate from the page toolbar. Embeds without a shell header keep navigation in the page.
+On `/jobs`, `JobsLayout` portals only compact workspace utilities (`RoleSwitcher` and
+`JobsHeaderTools`, which carries the Jobs nav drawer and command jump trigger) into `AppHeaderActions`,
+leaving `AppHeader`'s center empty while the persistent platform rail hosts desktop navigation.
+Standalone embeds without `AppHeader` keep the full `JobsTopBar` in page flow.
 The interview date ("Set your interview") lives in Job tracker › Interviews and the Home
 interviews card, not in the header. The scheduler is part of Jobs mode: for viewers Jobs is open to,
-Learn's `/calendly` (Dev › Scheduling, Profile, Interview Room) hands off to
+Collaboration Scheduling (`/interviews/scheduling`, plus legacy `/calendly` redirects) hands off to
 `/jobs/pipeline/scheduler`, carrying the tab or booking in the hash
-(`../linear-bits/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits/web/src/lib/navigation/calendlyRoute.ts`); everyone else keeps
-`/calendly`.
+(`../linear-bits/web/src/surfaces/career/calendly/CalendlyRoute.tsx`, `../linear-bits/web/src/lib/navigation/calendlyRoute.ts`); everyone else sees Scheduling inside
+`/interviews/scheduling`.
 
 Every Jobs page uses one compact frame (`web/apps/jobs/shell/layout/JobsSectionFrame.tsx`): a 40px
 section bar with the area's sub-pages and actions, then a body that owns its scrolling (Learn's

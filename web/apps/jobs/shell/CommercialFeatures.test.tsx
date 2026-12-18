@@ -57,7 +57,6 @@ import { WeeklyCareerReportDialog } from '@jobs/shell/dashboard/WeeklyCareerRepo
 import { InterviewLoopsPanel } from '@jobs/shell/pipeline/interviews/InterviewLoopsPanel';
 import { CareerLaunchpadWizard } from '@jobs/shell/onboarding/CareerLaunchpadWizard';
 import {
-  buildStudyRoadmapForSkillGap,
   loadRoleReadinessSnapshot,
   saveRoleReadinessSnapshot,
 } from '@jobs/shell/hub/job-search/jobStudyRoadmap';
@@ -272,13 +271,7 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     expect(screen.getByRole('heading', { name: 'Weekly report' })).toBeTruthy();
   });
 
-  it('#12 maps missing job skills to verified study problems & persists readiness', () => {
-    const roadmap = buildStudyRoadmapForSkillGap(['Redis caching', 'PostgreSQL window queries']);
-    expect(roadmap.some((r) => r.problemId === 'prep-design-lru-cache')).toBe(true);
-    expect(roadmap.some((r) => r.problemId === 'prep-database-department-top-three-salaries')).toBe(
-      true,
-    );
-
+  it('#12 persists role readiness scoped by account without leaking across viewers', () => {
     saveRoleReadinessSnapshot(
       'job-42',
       {
@@ -397,7 +390,10 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     );
     expect(await screen.findByText(/Stripe/)).toBeTruthy();
     expect(screen.getByText(/Architecture Panel/)).toBeTruthy();
-    expect(screen.getByText('Design LRU Cache')).toBeTruthy();
+    expect(screen.queryByText('Design LRU Cache')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Open Mock Interviews' }).getAttribute('href'),
+    ).toBe('/jobs/pipeline/interviews/mock');
   });
 
   it('saves only selected targeting fields, preserves the draft on failure and links to Radar', async () => {

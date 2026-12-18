@@ -2,7 +2,6 @@ import { type MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
-  Brain,
   BriefcaseBusiness,
   CalendarCheck2,
   FileText,
@@ -54,8 +53,8 @@ const CAPABILITIES = [
   },
   {
     id: 'interviews',
-    title: 'Interviews & Prep Bridge',
-    summary: 'Schedule upcoming rounds and jump straight into matching LinearBits Learn problems.',
+    title: 'Interviews & Mock Practice',
+    summary: 'Schedule upcoming rounds, log round checklists, and practise inside Jobs.',
     href: JOBS_PATHS.interviews,
     icon: CalendarCheck2,
   },
@@ -116,8 +115,7 @@ export function JobsOverviewPage() {
                 </h1>
                 <p className="lb-hero-lede">
                   Capture openings from Company Radar, tailor résumés and cover letters to each job
-                  description, manage your pipeline, and link interviews straight to LinearBits
-                  Learn.
+                  description, manage your pipeline, and coordinate interviews from one workspace.
                 </p>
 
                 <div className="lb-hero-actions">
@@ -224,39 +222,6 @@ export function JobsOverviewPage() {
                     </LandingLink>
                   );
                 })}
-              </div>
-            </div>
-          </section>
-
-          <section className="lb-band" aria-labelledby="jobs-learn-bridge-title">
-            <div className="lb-landing__container">
-              <div className="lb-card flex flex-wrap items-center justify-between gap-5 p-6">
-                <div className="flex items-start gap-3.5 max-w-2xl">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-border-brand bg-surface-75 text-accent">
-                    <Brain className="size-5" aria-hidden="true" />
-                  </span>
-                  <div>
-                    <p className="lb-eyebrow mb-1">Connected to LinearBits Learn</p>
-                    <h2 id="jobs-learn-bridge-title" className="text-lg font-bold text-foreground">
-                      Turn every interview invite into a targeted study plan
-                    </h2>
-                    <p className="mt-1 text-sm text-foreground-light">
-                      Your LinearBits account links your target roles directly to Memory Rooms,
-                      algorithm animations, and company prep tracks so you walk into each round
-                      sharp.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <LandingLink
-                    href={viewer.signedIn ? '/learn' : '/home'}
-                    onNavigate={onNavigate}
-                    className="lb-btn lb-btn--ghost"
-                  >
-                    {viewer.signedIn ? 'Open My Learning' : 'Explore Learn'}
-                    <ArrowRight className="size-4" aria-hidden="true" />
-                  </LandingLink>
-                </div>
               </div>
             </div>
           </section>

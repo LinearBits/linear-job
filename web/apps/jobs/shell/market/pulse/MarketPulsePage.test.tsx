@@ -133,7 +133,7 @@ describe('MarketPulsePage', () => {
     expect(await screen.findByRole('heading', { name: 'Job search' })).toBeTruthy();
   });
 
-  it('links top companies to search and skills to search and the Tech Encyclopedia', async () => {
+  it('links top companies and trending skills strictly inside Jobs search without Learn links', async () => {
     renderAt();
     await screen.findByText('1,200');
     const hiring = section('Who is hiring');
@@ -147,15 +147,12 @@ describe('MarketPulsePage', () => {
     expect(within(skills).getByRole('link', { name: 'Kubernetes' }).getAttribute('href')).toBe(
       '/jobs/search?skills=Kubernetes',
     );
-    // The vocabulary loads from an effect after the first paint.
-    await waitFor(() => expect(loadSkillVocabulary).toHaveBeenCalled());
-    const learn = within(skills).getByRole('link', {
-      name: 'Learn Kubernetes in the Tech Encyclopedia',
-    });
-    expect(learn.getAttribute('href')).toBe('/learn/tech/kubernetes');
-    fireEvent.click(learn);
-    expect(navigateToAppUrl).toHaveBeenCalledWith('/learn/tech/kubernetes');
-    // Lowercase lexicon tokens are shown with their display label.
+    expect(
+      within(skills).queryByRole('link', { name: 'Learn Kubernetes in the Tech Encyclopedia' }),
+    ).toBeNull();
+    expect(loadSkillVocabulary).not.toHaveBeenCalled();
+    expect(navigateToAppUrl).not.toHaveBeenCalled();
+    // Lowercase lexicon tokens keep their raw search query link.
     expect(within(skills).getByRole('link', { name: 'Cobol' }).getAttribute('href')).toBe(
       '/jobs/search?skills=cobol',
     );
@@ -164,8 +161,8 @@ describe('MarketPulsePage', () => {
     expect(within(skills).getByText('−12')).toBeTruthy();
   });
 
-  it('skips encyclopedia lookups while the Tech Encyclopedia is closed', async () => {
-    encyclopedia.open = false;
+  it('never links trending skills to Tech Encyclopedia even when encyclopedia is enabled', async () => {
+    encyclopedia.open = true;
     renderAt();
     await screen.findByText('1,200');
     expect(loadSkillVocabulary).not.toHaveBeenCalled();

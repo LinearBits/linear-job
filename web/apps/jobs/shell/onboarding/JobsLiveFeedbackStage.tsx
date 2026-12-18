@@ -14,8 +14,7 @@ const DEMO_ROLES = [
     skills: ['Go', 'PostgreSQL', 'gRPC', 'Distributed Systems'],
     baseMatch: 75,
     tailoredMatch: 94,
-    learnTitle: 'LRU Cache & Hash Map patterns',
-    learnHref: '/learn/studio?item=two-sum-sorted',
+    interviewNote: 'System Architecture & API Reliability Mock',
   },
   {
     id: 'platform',
@@ -25,8 +24,7 @@ const DEMO_ROLES = [
     skills: ['TypeScript', 'React', 'SQL', 'System Design'],
     baseMatch: 71,
     tailoredMatch: 92,
-    learnTitle: 'System Design Track',
-    learnHref: '/learn/map/design',
+    interviewNote: 'Product & Technical Deep-Dive Mock',
   },
 ] as const;
 
@@ -128,7 +126,7 @@ export function JobsLiveFeedbackStage({
 
         <LandingFeedbackBadge tone={tailored || stageIdx > 0 ? 'success' : 'info'}>
           {stage === 'Interview'
-            ? `Interview stage active — linked directly to ${role.learnTitle} in LinearBits Learn.`
+            ? `Interview stage active — ${role.interviewNote} queued in Jobs Interviews.`
             : tailored
               ? `Tailored bullets raised role match to ${role.tailoredMatch}% and drafted your cover letter.`
               : 'Click Tailor résumé or Advance stage to preview live pipeline feedback.'}
@@ -136,11 +134,11 @@ export function JobsLiveFeedbackStage({
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-muted pt-3 text-xs">
           <LandingLink
-            href={role.learnHref}
+            href={JOBS_PATHS.mockInterviews}
             onNavigate={onNavigate}
             className="font-medium text-foreground-light hover:text-foreground"
           >
-            Prep in Learn: {role.learnTitle} →
+            Rehearse in Mock Interviews →
           </LandingLink>
           <LandingLink
             href={signedIn ? JOBS_PATHS.pipeline : JOBS_PATHS.search}

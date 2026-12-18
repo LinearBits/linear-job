@@ -42,8 +42,8 @@ import { HomeSearchPanel } from './HomeSearchPanel';
 import { useHomeDiscover } from './useHomeDiscover';
 import {
   InterviewsCard,
-  LearnCard,
   NeedsAttentionMenu,
+  OutreachCard,
   PipelineCard,
   ResumeCard,
   WatchlistCard,
@@ -251,7 +251,7 @@ function JobsHomeContent() {
   );
   const readiness = resume.status === 'ready' ? resumeReadiness(resume.data?.resume ?? null) : null;
   const actionInput: HomeActionInput = {
-    canPractice: gate(['learn']),
+    canPractice: gate(['jobs_interviews']),
     hasInbox: gate(['jobs_inbox']),
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
     followUps: pipeline.status === 'ready' ? pipeline.data.followUps : null,
@@ -354,7 +354,17 @@ function JobsHomeContent() {
       />
     ),
     alerts: <WatchlistCard key="alerts" data={discover} className={grid.spans.alerts} />,
-    learn: <LearnCard key="learn" className={grid.spans.learn} />,
+    outreach: (
+      <OutreachCard
+        key="outreach"
+        pipeline={pipeline}
+        unread={unread}
+        awaitingReplies={mailAwaiting}
+        now={now}
+        onRetry={retry}
+        className={grid.spans.outreach}
+      />
+    ),
   };
 
   const cockpit = (

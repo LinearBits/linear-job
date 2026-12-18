@@ -135,7 +135,7 @@ function HubQuestions({ telegram }: { readonly telegram: boolean }) {
   const questions = [
     {
       q: 'What can an assistant see?',
-      a: 'You choose which information to share from Jobs, Learn, and ERP. Check the permissions listed under each connected assistant.',
+      a: 'You choose which information to share from your Linear Jobs workspace. Check the permissions listed under each connected assistant.',
     },
     {
       q: 'What does approving a match cost?',

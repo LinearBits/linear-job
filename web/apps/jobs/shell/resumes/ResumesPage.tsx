@@ -44,7 +44,12 @@ import {
 } from './library/createOwnedResume';
 import { ResumeAddDialog } from './library/ResumeAddDialog';
 import { ResumeHub, type LibraryView } from './library/ResumeHub';
-import { ResumeStatusBanner } from './library/ResumeLanding';
+import {
+  ResumeStudioNotices,
+  ResumeStudioParserView,
+  ResumeStudioSectionTabs,
+  type ResumeStudioTabId,
+} from './library/ResumeStudioParserView';
 import type { RoleBlueprint } from './library/roleBlueprints';
 import { summaryOf } from './library/resumeSummary';
 import { ResumeSwitcher } from './library/ResumeSwitcher';
@@ -815,8 +820,19 @@ export function ResumesPage() {
   const showFocused = focusedView && Boolean(activeResume) && (!switching || keepShowing);
   const hubWaiting =
     view === 'matches' && (!listLoaded || fetching || (openable.length > 0 && !listError));
-  const showLanding = !loading && !focusedView && view !== 'directory' && !hubWaiting;
+  const isParserView = view === 'parser' || view === 'templates';
+  const showLanding = !loading && !focusedView && view !== 'directory' && !hubWaiting && !isParserView;
   const showOpeningLoader = !loading && ((focusedView && !showFocused) || hubWaiting);
+
+  const activeStudioTab: ResumeStudioTabId =
+    view === 'parser' ? 'parser' : view === 'templates' ? 'templates' : 'hub';
+  const studioTabs = (
+    <ResumeStudioSectionTabs
+      activeTab={activeStudioTab}
+      onSelectHub={openHub}
+      onSelectParserView={(next) => syncResumeSearch({ view: next })}
+    />
+  );
 
   useEffect(() => {
     if (showFocused && activeResume && !switching) {
@@ -902,56 +918,25 @@ export function ResumesPage() {
   ) : null;
 
   const notices = (
-    <>
-      {deleteSuccess ? (
-        <ResumeStatusBanner
-          tone="good"
-          onDismiss={dismissDeleteNotice}
-          action={
-            deleteUndo
-              ? {
-                  label: 'Undo',
-                  busy: restoringId === deleteUndo.id,
-                  onClick: () => void restoreDeleted(deleteUndo),
-                }
-              : undefined
-          }
-        >
-          <p
-            ref={deleteSuccessRef}
-            role="status"
-            tabIndex={-1}
-            className="min-w-0 flex-1 outline-none"
-          >
-            {deleteSuccess}
-          </p>
-        </ResumeStatusBanner>
-      ) : null}
-      {openError ? (
-        <ResumeStatusBanner tone="bad" onDismiss={() => setOpenError('')}>
-          <p role="alert" className="min-w-0 flex-1">
-            {openError}
-          </p>
-        </ResumeStatusBanner>
-      ) : null}
-      {opening && !showOpeningLoader ? (
-        <p role="status" className="resume-banner" data-tone="info">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">
-            Opening “{resumes.find((summary) => summary.id === opening.id)?.title ?? 'résumé'}”…
-          </span>
-          <button type="button" onClick={cancelOpen} className="resume-banner__dismiss">
-            Cancel
-          </button>
-        </p>
-      ) : null}
-      {creatingBlank && !showLanding ? (
-        <p role="status" className="resume-banner" data-tone="info">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-          Creating a blank résumé…
-        </p>
-      ) : null}
-    </>
+    <ResumeStudioNotices
+      deleteSuccess={deleteSuccess}
+      deleteSuccessRef={deleteSuccessRef}
+      canUndoDelete={Boolean(deleteUndo)}
+      undoBusy={Boolean(deleteUndo && restoringId === deleteUndo.id)}
+      onUndoDelete={() => {
+        if (deleteUndo) void restoreDeleted(deleteUndo);
+      }}
+      onDismissDeleteNotice={dismissDeleteNotice}
+      openError={openError}
+      onDismissOpenError={() => setOpenError('')}
+      openingTitle={
+        opening && !showOpeningLoader
+          ? (resumes.find((summary) => summary.id === opening.id)?.title ?? 'résumé')
+          : null
+      }
+      onCancelOpen={cancelOpen}
+      creatingBlankBanner={creatingBlank && !showLanding}
+    />
   );
   const hasNotices = Boolean(
     deleteSuccess || openError || (opening && !showOpeningLoader) || creatingBlank,
@@ -978,7 +963,7 @@ export function ResumesPage() {
         // next one lands.
         {...(keepShowing ? { inert: true, 'aria-busy': true } : {})}
       >
-        {showLanding ? null : <h1 className="sr-only">{headerTitle}</h1>}
+        {showLanding || isParserView ? null : <h1 className="sr-only">{headerTitle}</h1>}
         {loading || showOpeningLoader ? (
           <div
             className="flex flex-1 flex-col items-center justify-center gap-3 text-center"
@@ -1038,10 +1023,16 @@ export function ResumesPage() {
               setResumes((prev) => prev.map((s) => (s.id === r.id ? summaryOf(r) : s)));
             }}
           />
+        ) : isParserView ? (
+          <ResumeStudioParserView
+            mode={view === 'templates' ? 'templates' : 'parser'}
+            views={studioTabs}
+          />
         ) : showLanding ? (
           <ResumeHub
             resumes={sortedResumes}
             insights={insights}
+            views={studioTabs}
             notices={notices}
             recentlyDeleted={
               <RecentlyDeleted

@@ -8,7 +8,6 @@ import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsLayout';
 import { JobsModuleGate } from '@jobs/shell/layout/JobsModuleGate';
 import { JobsRootLayout } from '@jobs/shell/onboarding/JobsRootLayout';
-import { ResumeParserRoot } from '@jobs/shell/resume-parser/ResumeParserRoot';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsHubLayout } from '@jobs/shell/dashboard/JobsHubLayout';
 import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
@@ -60,8 +59,6 @@ const JobsOverviewPage = lazy(() =>
 const ResumesPage = lazy(() =>
   import('@jobs/shell/resumes/ResumesPage').then((m) => ({ default: m.ResumesPage })),
 );
-const ResumeParserPage = lazy(() => import('@jobs/shell/resume-parser/pages/ParserPage'));
-const ResumeTemplatesPage = lazy(() => import('@jobs/shell/resume-parser/pages/TemplatesPage'));
 const MarketLayout = lazy(() =>
   import('@jobs/shell/market').then((m) => ({ default: m.MarketLayout })),
 );
@@ -194,21 +191,10 @@ export function JobsRoutes() {
             </JobsModuleGate>
           }
         />
-        <Route
-          path="resume-parser"
-          element={
-            <ResumeParserRoot>
-              <ResumeParserPage />
-            </ResumeParserRoot>
-          }
-        />
+        <Route path="resume-parser" element={<JobsRedirect to={JOBS_PATHS.resumeParser} />} />
         <Route
           path="resume-parser/templates"
-          element={
-            <ResumeParserRoot>
-              <ResumeTemplatesPage />
-            </ResumeParserRoot>
-          }
+          element={<JobsRedirect to={JOBS_PATHS.resumeParserTemplates} />}
         />
         <Route path="cover-letters" element={<JobsRedirect to={JOBS_PATHS.applyCoverLetters} />} />
         <Route path="interviews" element={<JobsRedirect to={JOBS_PATHS.interviews} />} />

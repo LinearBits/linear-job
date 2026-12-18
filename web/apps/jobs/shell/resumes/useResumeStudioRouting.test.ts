@@ -31,6 +31,13 @@ describe('résumé home routing', () => {
     expect(buildResumeSearch({ view: 'hub' }).toString()).toBe('');
   });
 
+  it('routes parser and templates views under ?view= in the hub', () => {
+    expect(viewFromSearch(params('view=parser'))).toBe('parser');
+    expect(viewFromSearch(params('view=templates'))).toBe('templates');
+    expect(buildResumeSearch({ view: 'parser' }).toString()).toBe('view=parser');
+    expect(buildResumeSearch({ view: 'templates' }).toString()).toBe('view=templates');
+  });
+
   it('reads the studio panel a reload should reopen, ignoring unknown ones', () => {
     expect(panelFromSearch(params('view=editor&resume=r1&panel=history'))).toBe('history');
     expect(panelFromSearch(params('view=editor&resume=r1&panel=nope'))).toBeNull();

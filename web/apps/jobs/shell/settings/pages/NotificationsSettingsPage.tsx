@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BellRing, Briefcase, Inbox, UserCircle } from 'lucide-react';
-import { pagePath } from '@/lib/navigation/appRoute';
+import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JobsNotificationPreferencesSection } from '@/shell/jobsSettingsSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
@@ -57,7 +57,7 @@ export function NotificationsSettingsPage() {
       sections={signedIn ? sections : undefined}
       relatedLinks={RELATED}
       actions={
-        <LearnLink href={`${pagePath('profile')}#notifications`} className="jobs-btn-soft">
+        <LearnLink href={`${profilePathForMode('jobs')}#notifications`} className="jobs-btn-soft">
           <UserCircle className="size-3.5" aria-hidden />
           <span>Account emails</span>
         </LearnLink>

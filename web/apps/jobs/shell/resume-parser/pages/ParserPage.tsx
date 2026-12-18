@@ -10,9 +10,6 @@ import {
   usePageKeys,
   useQueryParam,
 } from '@linearbits/sdk/ui';
-import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
-import { applicantIntakeHref, stashApplicantHandoff } from '@/lib/resume/applicantHandoff';
-import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { IntakePanel, type IntakeStage } from '../components/IntakePanel';
 import { JobsResumeBridgeSheet } from '../components/JobsResumeBridgeSheet';
 import { ModelSelector } from '../components/ModelSelector';
@@ -25,7 +22,6 @@ import { ResumeEditor } from '../components/ResumeEditor';
 import { SourceSummary } from '../components/SourceSummary';
 import { PARSER_CATALOG, parseResume } from '../engine';
 import { ExtractionError, extractResumeFile } from '../extract';
-import { applicantHandoff } from '../lib/applicant';
 import { errorMessage } from '../lib/errorMessage';
 import {
   buildAcceptAttribute,
@@ -72,7 +68,7 @@ const nextFrame = () => new Promise<void>((resolve) => window.setTimeout(resolve
  * ERP on, hand it to Recruitment's intake to file as an applicant. The result
  * view lives in the URL (`?view=json`), and `e` opens the editor.
  */
-export default function ParserPage() {
+export default function ParserPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
   const session = useParserSession();
   const { result, originalResult, resumeText, sourceFile, sourceLabel, corrections } = session;
   const [selectedParserId, setSelectedParserId] = useState(() =>
@@ -81,7 +77,7 @@ export default function ParserPage() {
   const [workState, setWorkState] = useState<WorkState>('idle');
   const [error, setError] = useState<string | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  const [view, setView] = useQueryParam<ResumeView>('view', 'profile', {
+  const [view, setView] = useQueryParam<ResumeView>(embedded ? 'parserView' : 'view', 'profile', {
     allowed: RESUME_VIEWS,
   });
   const [editorOpen, setEditorOpen] = useState(false);
@@ -94,9 +90,6 @@ export default function ParserPage() {
   const extractAbort = useRef<AbortController | null>(null);
   const profileHeadingRef = useRef<HTMLHeadingElement>(null);
   const focusProfile = useRef(false);
-  const erpOn = useFeatureFlag('erp');
-  const signedIn = useSignedIn();
-  const canAddApplicant = erpOn && signedIn;
 
   const selectedParser = PARSER_CATALOG.find((parser) => parser.id === selectedParserId);
   const hasCorrections = corrections !== null;
@@ -248,32 +241,17 @@ export default function ParserPage() {
   const fileName = sourceLabel || sourceFile?.file.name || pendingFile?.name || 'Résumé';
   const modelName = selectedParser?.name ?? 'the selected model';
 
-  const addApplicant = () => {
-    if (!result) return;
-    if (!stashApplicantHandoff(applicantHandoff(result.resume, fileName))) {
-      announce('This browser tab could not hand the résumé to Recruitment.');
-      return;
-    }
-    window.location.assign(applicantIntakeHref());
-  };
+  const actions = (
+    <ParserActions
+      result={result}
+      busy={busy}
+      onNewResume={() => (hasUnkeptCorrections(session) ? setConfirmReset(true) : reset())}
+      onOpenJobsLibrary={() => setJobsLibraryOpen(true)}
+    />
+  );
 
-  return (
-    <PageFrame
-      icon={ScanText}
-      title="Résumé parser"
-      description="Correct any mistakes, then download a formatted résumé or copy the details as JSON."
-      actions={
-        <ParserActions
-          result={result}
-          busy={busy}
-          canAddApplicant={canAddApplicant}
-          onNewResume={() => (hasUnkeptCorrections(session) ? setConfirmReset(true) : reset())}
-          onOpenJobsLibrary={() => setJobsLibraryOpen(true)}
-          onAddApplicant={addApplicant}
-        />
-      }
-    >
-      <PageStack className="erp-resume-parser">
+  const stack = (
+    <PageStack className="erp-resume-parser">
         {result ? (
           <>
             <PageToolbar
@@ -399,6 +377,25 @@ export default function ParserPage() {
           onClose={() => setJobsLibraryOpen(false)}
         />
       </PageStack>
+  );
+
+  if (embedded) {
+    return (
+      <>
+        <div className="mb-3 flex flex-wrap items-center justify-end gap-2">{actions}</div>
+        {stack}
+      </>
+    );
+  }
+
+  return (
+    <PageFrame
+      icon={ScanText}
+      title="Résumé parser"
+      description="Correct any mistakes, then download a formatted résumé or copy the details as JSON."
+      actions={actions}
+    >
+      {stack}
     </PageFrame>
   );
 }

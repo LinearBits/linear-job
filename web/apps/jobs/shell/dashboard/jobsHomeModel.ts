@@ -1,7 +1,7 @@
 import type { Application, ApplicationStatus, InterviewEvent } from '@jobs/lib/types/jobTypes';
 import type { ApplicationCounts, FollowUp, SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
-import { inboxPath, inboxThreadPath, JOBS_PATHS, LEARN_LINKS, searchPath } from '@jobs/jobsPaths';
+import { inboxPath, inboxThreadPath, JOBS_PATHS, searchPath } from '@jobs/jobsPaths';
 import { trackerCardPath } from '@jobs/shell/pipeline/applications/applicationText';
 
 const DAY_MS = 86_400_000;
@@ -198,13 +198,14 @@ export function resumeReadiness(resume: ResumeSummary | null): ResumeReadiness {
   }
 }
 
-/** One suggested next step; `to` is an in-module path, `href` a Learn page, `signIn` opens sign-in. */
+/** One suggested next step within Linear Jobs. */
 export type HomeAction = {
   id: string;
   title: string;
   detail: string;
   cta: string;
-} & ({ to: string } | { href: string });
+  to: string;
+};
 
 export interface HomeActionInput {
   canPractice?: boolean;
@@ -256,9 +257,9 @@ export function nextActions(
             to: JOBS_PATHS.interviews,
           }
         : {
-            detail: 'Warm up with a few timed problems before the interview.',
-            cta: 'Practice now',
-            href: LEARN_LINKS.practice(),
+            detail: 'Warm up in Mock Interviews before the conversation.',
+            cta: 'Mock practice',
+            to: JOBS_PATHS.mockInterviews,
           }),
     });
   }

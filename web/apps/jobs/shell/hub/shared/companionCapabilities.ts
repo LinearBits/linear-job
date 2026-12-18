@@ -60,25 +60,97 @@ export function companionCanOpenJob(
   return state.installed && state.connected && companionCan(state, 'openJob') && isSafeHttpUrl(url);
 }
 
+/** Encodes a résumé + optional variant into the Companion's `resumeId::variantId` handoff format. */
+export function encodeCompanionResumeId(
+  resumeId: string | null | undefined,
+  variantId?: string | null | undefined,
+): string | undefined {
+  const base = resumeId?.trim();
+  if (!base) return undefined;
+  const variant = variantId?.trim();
+  if (!variant || base.includes('::')) return base;
+  return `${base}::${variant}`;
+}
+
+/** Builds a Companion handoff payload from a posting and optional tracker application. */
+export function jobCompanionHandoff(
+  job: {
+    id: string;
+    title: string;
+    companyName: string;
+    employmentType?: string | undefined;
+    contractType?: string | undefined;
+  },
+  application?: {
+    id?: string | undefined;
+    resumeId?: string | null | undefined;
+    resumeVariantId?: string | null | undefined;
+  } | null,
+  opts?: {
+    tab?: CompanionJobHandoff['tab'];
+    resumeId?: string | null | undefined;
+    fallbackResumeId?: string | null | undefined;
+  },
+): CompanionJobHandoff {
+  return {
+    jobId: job.id,
+    applicationId: application?.id,
+    title: job.title,
+    company: job.companyName,
+    employmentType: job.employmentType,
+    contractType: job.contractType,
+    resumeId:
+      opts?.resumeId ||
+      encodeCompanionResumeId(application?.resumeId, application?.resumeVariantId) ||
+      opts?.fallbackResumeId ||
+      undefined,
+    tab: opts?.tab,
+  };
+}
+
+/** True for an unmodified primary click (lets Cmd/Ctrl/Shift/middle-click open a plain new tab). */
+export function isPlainPrimaryClick(event: {
+  button: number;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): boolean {
+  return (
+    event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
+  );
+}
+
 /**
- * The `openJob` message. A Companion that takes handoffs also gets the
- * application and catalog job ids at the top level: it files a capture from the
- * opened tab under that application only when it is the same posting (same URL,
- * same catalog job, or the same company and title after a hop to the
+ * The `openJob` message. A Companion that supports `openJob` handoffs also gets
+ * the application and catalog job ids at the top level: it files a capture from
+ * the opened tab under that application only when it is the same posting (same
+ * URL, same catalog job, or the same company and title after a hop to the
  * employer's own apply site), so the handoff always carries title and company.
+ * Only `openFastTrack` is gated on the `fastTrack` capability.
  */
 export function openJobPayload(
   url: string,
   handoff: CompanionJobHandoff | undefined,
   capabilities: readonly string[],
 ): Record<string, unknown> {
-  if (!handoff || !capabilities.includes('fastTrack')) return { url };
+  const supportsHandoff =
+    capabilities.includes('openJob') || capabilities.includes('fastTrack');
+  if (!handoff || !supportsHandoff) return { url };
   const text = (value: string | undefined) => value?.trim() || undefined;
   const applicationId = text(handoff.applicationId);
   const catalogJobId = text(handoff.jobId);
+  const normalizedHandoff: CompanionJobHandoff = {
+    ...handoff,
+    title: text(handoff.title) ?? '',
+    company: text(handoff.company) ?? '',
+  };
+  if (!capabilities.includes('fastTrack')) {
+    delete normalizedHandoff.openFastTrack;
+  }
   return {
     url,
-    handoff: { ...handoff, title: text(handoff.title) ?? '', company: text(handoff.company) ?? '' },
+    handoff: normalizedHandoff,
     ...(applicationId ? { applicationId } : {}),
     ...(catalogJobId ? { catalogJobId } : {}),
   };

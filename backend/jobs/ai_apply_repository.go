@@ -61,11 +61,12 @@ const (
 	maxPersonalDailyLimit = 500
 )
 
-// SiteAccount is one employer/ATS account AI Apply signs in with. The password
-// never leaves the server except through the explicit reveal endpoint and the
-// runner's claim packet.
+// SiteAccount is one employer/ATS account AI Apply signs in with. LoginEmail
+// (serialized as json:"loginEmail,omitempty") is returned alongside the other
+// non-secret metadata; the password never leaves the server except through the
+// explicit reveal endpoint and the runner's claim packet.
 type SiteAccount struct {
-	LoginEmail  string     `json:"-"`
+	LoginEmail  string     `json:"loginEmail,omitempty"`
 	ID          string     `json:"id"`
 	SiteKey     string     `json:"siteKey"`
 	SiteLabel   string     `json:"siteLabel"`

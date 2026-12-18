@@ -60,13 +60,17 @@ function AIApplyWorkspace() {
   );
   const tabRef = useRef(tab);
   tabRef.current = tab;
+  const location = useLocation();
+  const ownRewrite =
+    (location.state as typeof AI_APPLY_OWN_REWRITE | null)?.aiApplyRewrite === true;
 
   useEffect(() => {
     const fromUrl = tabFromUrl(viewParam);
     if (fromUrl !== tabRef.current) setTab(fromUrl);
     if (viewParam === 'deck' || viewParam === 'discover') setStage('discover');
-    if (viewParam === 'saved') setStage('saved');
-  }, [viewParam, runParam]);
+    else if (viewParam === 'saved') setStage('saved');
+    else if (fromUrl === 'apply' && !ownRewrite) setStage('inspector');
+  }, [location.key, ownRewrite, viewParam, runParam]);
 
   useEffect(() => {
     const wantView = tab === 'apply' ? (stage === 'inspector' ? null : stage) : tab;
@@ -91,9 +95,6 @@ function AIApplyWorkspace() {
     'all' | 'queued' | 'needs_user' | 'running'
   >('all');
   const [selectedRunId, setSelectedRunId] = useState<string | null>(runParam);
-  const location = useLocation();
-  const ownRewrite =
-    (location.state as typeof AI_APPLY_OWN_REWRITE | null)?.aiApplyRewrite === true;
   useEffect(() => {
     if (runParam && !ownRewrite) {
       setSelectedRunId(runParam);

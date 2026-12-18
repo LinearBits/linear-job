@@ -7,7 +7,8 @@ import {
   type ExtensionStoreKey,
   type ExtensionStoreLabel,
 } from '@/lib/integrations/extensionStores';
-import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
+import { DEFAULT_JOBS_SITE_CONFIG, DEFAULT_SITE_CONFIG } from '@/lib/siteConfig';
+import { useSiteConfig } from '@/platform/config/siteConfigContext';
 import { useJobsSiteConfig } from '@jobs/hooks/useJobsSiteConfig';
 import {
   companionStoreBrowser,
@@ -37,13 +38,13 @@ function buildTimeStoreHref(key: ExtensionStoreKey): string | undefined {
 }
 
 /**
- * One store's listing: the operator's URL from Site Config → Jobs, then the
- * build's `VITE_JOB_EXTENSION_*_URL`, then the built-in default (Chrome only).
- * A configured value equal to the built-in default counts as "left empty" —
- * the normalizer fills that default in for an empty store, so it says nothing
- * about the operator's choice.
+ * One store's listing: the operator's URL from Site Config → Jobs (including an
+ * explicit empty string to suppress a store), then the build's
+ * `VITE_JOB_EXTENSION_*_URL`, then any static default in
+ * `DEFAULT_JOBS_SITE_CONFIG.extensionStores`.
  */
 function resolveStoreHref(key: ExtensionStoreKey, configured: string | undefined) {
+  if (typeof configured === 'string' && !configured.trim()) return undefined;
   const builtIn = DEFAULT_JOBS_SITE_CONFIG.extensionStores[key] || undefined;
   const fromConfig = trustedStoreHref(key, configured);
   if (fromConfig && fromConfig !== builtIn) return fromConfig;
@@ -52,7 +53,7 @@ function resolveStoreHref(key: ExtensionStoreKey, configured: string | undefined
 
 /** The marketplace listings to publish, Chrome first, each on its own store's host. */
 export function publishedExtensionStoreLinks(
-  stores: ExtensionStoreUrls = DEFAULT_JOBS_SITE_CONFIG.extensionStores,
+  stores: ExtensionStoreUrls = {},
 ): ExtensionStoreLink[] {
   return EXTENSION_STORE_KEYS.flatMap((key) => {
     const href = resolveStoreHref(key, stores[key]);
@@ -60,10 +61,36 @@ export function publishedExtensionStoreLinks(
   });
 }
 
-/** The published listings under the live site config. */
+/**
+ * The published listings under the live site config. Preserves an operator's
+ * explicit empty string (e.g. clearing Chrome in Site Config) while letting
+ * unset stores fall back to `VITE_JOB_EXTENSION_*_URL` and then the normalized
+ * origin default.
+ */
 export function useExtensionStoreLinks(): ExtensionStoreLink[] {
+  const rawJobs = useSiteConfig().config.jobs;
+  const rawStores = (
+    rawJobs && rawJobs !== DEFAULT_SITE_CONFIG.jobs && rawJobs !== DEFAULT_JOBS_SITE_CONFIG
+      ? rawJobs.extensionStores
+      : undefined
+  ) as ExtensionStoreUrls | undefined;
   const { extensionStores } = useJobsSiteConfig();
-  return useMemo(() => publishedExtensionStoreLinks(extensionStores), [extensionStores]);
+  return useMemo(() => {
+    const merged: ExtensionStoreUrls = {};
+    for (const key of EXTENSION_STORE_KEYS) {
+      const rawHref = rawStores?.[key];
+      if (typeof rawHref === 'string' && !rawHref.trim()) {
+        merged[key] = '';
+      } else if (trustedStoreHref(key, rawHref)) {
+        merged[key] = rawHref;
+      } else {
+        merged[key] = trustedStoreHref(key, buildTimeStoreHref(key))
+          ? undefined
+          : extensionStores[key] || undefined;
+      }
+    }
+    return publishedExtensionStoreLinks(merged);
+  }, [rawStores, extensionStores]);
 }
 
 /** Whether this browser runs the Companion, counting the listings the operator publishes. */

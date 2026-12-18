@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { privateItems, type PrivateItem } from '@jobs/shell/privateWorkspace/privateFollowUps';
 import { FollowUpQueueDialog } from './FollowUpQueueDialog';
@@ -181,10 +181,12 @@ describe('private reminders in the follow-up queue', () => {
     const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByText('Close application'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    await act(async () => {});
     expect(workspace.act).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByText('Close application'));
-    expect(confirm).toHaveBeenCalledTimes(2);
-    expect(workspace.act).toHaveBeenLastCalledWith(9, { kind: 'close' });
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(workspace.act).toHaveBeenLastCalledWith(9, { kind: 'close' }));
     expect(api.actOnFollowUp).not.toHaveBeenCalled();
   });
 

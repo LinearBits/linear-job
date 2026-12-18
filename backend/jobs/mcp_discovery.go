@@ -48,7 +48,7 @@ func mcpSearchJobs(_ context.Context, _ *Handler, _ *jobcontract.Profile, args m
 func mcpGetJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
 	id := argString(args, "jobId")
 	if _, err := database.ParseUUID(id); err != nil {
-		return nil, mcpUserError{"Give a job id from search_jobs."}
+		return nil, mcpUserError{"Give a valid job id."}
 	}
 	// GetJob can resolve a duplicate to its canonical posting. Check the
 	// requested row and the resolved owner before returning any of its data.

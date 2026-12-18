@@ -19,10 +19,7 @@ import {
 } from '@jobs/shell/jobs/data/jobsApi';
 import { jobsHref, searchJobPath } from '@jobs/jobsPaths';
 import { recordRecentJob, recordViewedJob } from '@jobs/hooks/useJobsUiPrefs';
-import {
-  companionCanOpenJob,
-  openJobWithCompanion,
-} from '@jobs/shell/hub/shared/companionCapabilities';
+import { companionCanOpenJob, isPlainPrimaryClick, jobCompanionHandoff, openJobWithCompanion } from '@jobs/shell/hub/shared/companionCapabilities';
 import { RoleFastTrackPlaybookPanel } from '@jobs/shell/hub/shared/RoleFastTrackPlaybookPanel';
 import { detectAts } from './atsTargeting';
 import { JobIntelligenceSections } from './JobIntelligenceSections';
@@ -190,6 +187,10 @@ export function JobDetailDrawer({
   const country = job ? primaryCountry(job.location) : '';
   const canOpenWithCompanion =
     actions.canOpenPosting && companionCanOpenJob(actions.companion.state, job?.applyUrl);
+  const openPostingWithCompanion = (tab: 'apply' | 'job' = 'apply') => {
+    if (!job) return;
+    void openJobWithCompanion(actions.companion.openJob, job.applyUrl, jobCompanionHandoff(job, application, { tab, resumeId: actions.chosenResumeId, fallbackResumeId: activeResumeId }));
+  };
 
   const loadJob = async () => {
     actions.setNotice(null);
@@ -467,18 +468,7 @@ export function JobDetailDrawer({
               onPrepareInterview={onPrepareInterview}
               onScheduleMeeting={onScheduleMeeting}
               canOpenWithCompanion={canOpenWithCompanion}
-              onOpenWithCompanion={() => {
-                void openJobWithCompanion(actions.companion.openJob, job.applyUrl, {
-                  jobId: job.id,
-                  applicationId: application?.id,
-                  title: job.title,
-                  company: job.companyName,
-                  employmentType: job.employmentType,
-                  contractType: job.contractType,
-                  resumeId: activeResumeId ?? undefined,
-                  tab: 'apply',
-                });
-              }}
+              onOpenWithCompanion={() => openPostingWithCompanion('apply')}
               onNotInterested={onNotInterested}
               shortcutsOpen={shortcutsOpen}
               shortcutsId={shortcutsId}
@@ -731,6 +721,12 @@ export function JobDetailDrawer({
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="jobs-card__link mt-2"
+                                  onClick={(event) => {
+                                    if (canOpenWithCompanion && isPlainPrimaryClick(event)) {
+                                      event.preventDefault();
+                                      openPostingWithCompanion('job');
+                                    }
+                                  }}
                                 >
                                   Read the posting
                                   <ExternalLink className="h-3 w-3" aria-hidden />

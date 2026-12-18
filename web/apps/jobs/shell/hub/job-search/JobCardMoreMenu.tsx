@@ -13,7 +13,13 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import type { Application, JobMatch, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { jobEligibility } from '../../jobs/data/jobEligibility';
+import {
+  companionCanOpenJob,
+  encodeCompanionResumeId,
+  openJobWithCompanion,
+} from '../shared/companionCapabilities';
 import { sourceLabel } from '../shared/hubUi';
+import { useCompanionBridge } from '../shared/useCompanionBridge';
 import { jobsHref, searchJobPath } from '@jobs/jobsPaths';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
 import { useJobsStudioStore } from '@jobs/shell/studio/studioStore';
@@ -110,6 +116,7 @@ function CardMoreItems({
   close,
 }: CardMoreItemsProps) {
   const { push: toast } = useToast();
+  const companion = useCompanionBridge();
   const studio = useJobsStudioOptional();
   const fallbackStore = useJobsStudioStore();
   const pins = (studio?.prefs ?? fallbackStore.prefs).pins;
@@ -180,8 +187,24 @@ function CardMoreItems({
           hint={job.source ? `On ${sourceLabel(job.source)}` : undefined}
           close={close}
           onClick={() => {
-            if (jobEligibility(job).canApply)
+            if (!jobEligibility(job).canApply) return;
+            if (companionCanOpenJob(companion.state, job.applyUrl)) {
+              void openJobWithCompanion(companion.openJob, job.applyUrl, {
+                jobId: job.id,
+                applicationId: application?.id,
+                title: job.title,
+                company: job.companyName,
+                employmentType: job.employmentType,
+                contractType: job.contractType,
+                resumeId: encodeCompanionResumeId(
+                  application?.resumeId,
+                  application?.resumeVariantId,
+                ),
+                tab: 'job',
+              });
+            } else {
               window.open(job.applyUrl, '_blank', 'noopener,noreferrer');
+            }
           }}
         />
       ) : null}

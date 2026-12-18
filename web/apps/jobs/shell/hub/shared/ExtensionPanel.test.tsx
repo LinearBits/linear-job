@@ -336,11 +336,11 @@ describe('ExtensionPanel', () => {
 
     try {
       render(<ExtensionPanel />);
-      const pairBtn = await screen.findByRole('button', { name: /Connect this Chrome/i });
+      const pairBtn = await screen.findByRole('button', { name: /Connect this browser/i });
       fireEvent.click(pairBtn);
 
       await waitFor(() => expect(mockCreate).toHaveBeenCalledWith('This Chrome'));
-      expect(await screen.findByText(/This Chrome is now connected to Linear Job/i)).toBeTruthy();
+      expect(await screen.findByText(/This browser is now connected to Linear Jobs/i)).toBeTruthy();
       expect(await screen.findByRole('button', { name: /Open Side Panel/i })).toBeTruthy();
       expect(screen.queryByDisplayValue('ljx_one-click-token')).toBeNull();
     } finally {
@@ -378,7 +378,7 @@ describe('ExtensionPanel', () => {
 
     try {
       render(<ExtensionPanel />);
-      fireEvent.click(await screen.findByRole('button', { name: /Connect this Chrome/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Connect this browser/i }));
 
       expect(await screen.findByText('Pairing was refused')).toBeTruthy();
       await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith('device-orphan'));
@@ -418,7 +418,7 @@ describe('ExtensionPanel', () => {
     try {
       const posted = vi.spyOn(window, 'postMessage');
       render(<ExtensionPanel />);
-      fireEvent.click(await screen.findByRole('button', { name: /Connect this Chrome/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Connect this browser/i }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalled());
       await act(async () => {
         await vi.advanceTimersByTimeAsync(20_000);
@@ -432,7 +432,7 @@ describe('ExtensionPanel', () => {
       expect(screen.getByText('Slow Chrome')).toBeTruthy();
       expect(mockRevoke).not.toHaveBeenCalled();
 
-      fireEvent.click(screen.getByRole('button', { name: /Connect this Chrome/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Connect this browser/i }));
       await waitFor(() =>
         expect(
           posted.mock.calls.filter(([msg]) => (msg as { type?: string }).type === 'pair'),
@@ -485,7 +485,7 @@ describe('ExtensionPanel', () => {
     try {
       const posted = vi.spyOn(window, 'postMessage');
       render(<ExtensionPanel />);
-      fireEvent.click(await screen.findByRole('button', { name: /Connect this Chrome/i }));
+      fireEvent.click(await screen.findByRole('button', { name: /Connect this browser/i }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalled());
       await act(async () => {
         await vi.advanceTimersByTimeAsync(20_000);
@@ -494,7 +494,7 @@ describe('ExtensionPanel', () => {
       await waitFor(() => expect(mockRevoke).toHaveBeenCalledWith('device-held'));
       await waitFor(() => expect(screen.queryByText('Held Chrome')).toBeNull());
 
-      fireEvent.click(screen.getByRole('button', { name: /Connect this Chrome/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Connect this browser/i }));
       await waitFor(() => expect(mockCreate).toHaveBeenCalledTimes(2));
       await waitFor(() =>
         expect(

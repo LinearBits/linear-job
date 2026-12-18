@@ -212,7 +212,7 @@ describe('EmailComposeDialog', () => {
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(confirm).toHaveBeenCalledWith('Discard this message?');
-    expect(restoredDraftsSnapshot()).toEqual([]);
+    await waitFor(() => expect(restoredDraftsSnapshot()).toEqual([]));
     vi.unstubAllGlobals();
   });
 
@@ -257,17 +257,18 @@ describe('EmailComposeDialog', () => {
     await waitFor(() => expect(handlers.onClose).toHaveBeenCalled());
   });
 
-  it('asks before Cancel throws away a written message', () => {
+  it('asks before Cancel throws away a written message', async () => {
     const confirm = vi.fn(() => false);
     vi.stubGlobal('confirm', confirm);
     const handlers = renderDialog();
     fill('dana@umbrella.test', 'Hello', 'Hi Dana.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(confirm).toHaveBeenCalledWith('Discard this message?');
+    await act(async () => {});
     expect(handlers.onClose).not.toHaveBeenCalled();
     confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(handlers.onClose).toHaveBeenCalled();
+    await waitFor(() => expect(handlers.onClose).toHaveBeenCalled());
     vi.unstubAllGlobals();
   });
 

@@ -33,7 +33,7 @@ func argInt(args map[string]any, key string, def, lo, hi int) int {
 	return def
 }
 
-func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.Tool {
+func (h *Handler) jobsMCPTools(ctx context.Context, p *jobcontract.Profile) []mcp.Tool {
 	tools := []mcp.Tool{}
 	add := func(t mcp.Tool, run func(context.Context, *Handler, *jobcontract.Profile, map[string]any) (any, error), flags ...jobcontract.FeatureFlagKey) {
 		for _, flag := range flags {
@@ -58,12 +58,12 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 		}
 		tools = append(tools, t)
 	}
-	jobID := mcp.Text("Job ID from search_jobs.", 36)
+	jobID := mcp.Text("Job ID from list_applications or Job Companion.", 36)
 	applicationID := mcp.Text("Application ID from list_applications or list_matches.", 36)
 	ai := jobcontract.FlagJobsAiApply
 	add(mcp.Tool{
-		Name: "search_jobs", Title: "Search jobs",
-		Description: "Find active postings, newest first by default. Use nextOffset as offset for the next page, and get_job for skills and details.",
+		Name: "search_jobs", Title: "Search jobs (deprecated)",
+		Description: "Deprecated: the central crawled job board has been retired, so this always returns an empty list. Use list_applications to inspect tracked roles or Company Radar / Job Companion.",
 		InputSchema: mcp.Input(mcp.Fields{
 			"query":            mcp.Text("Match title, company or description.", maxBoardTextRunes),
 			"location":         mcp.Text("Location text.", maxBoardTextRunes),
@@ -140,11 +140,16 @@ func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.To
 		}, "applicationId", "decision"),
 	}, mcpDecideMatch, ai)
 	add(mcp.Tool{
-		Name: "set_autopilot", Title: "Pause or resume matching", Scope: scopeWrite, Annotations: mcp.Hints{Idempotent: true},
-		Description: "Pause or resume the daily matching pass after confirmation.",
-		InputSchema: mcp.Input(mcp.Fields{"running": mcp.Bool("True resumes matching. False pauses it.")}, "running"),
+		Name: "set_autopilot", Title: "Pause legacy matching (deprecated)", Scope: scopeWrite, Annotations: mcp.Hints{Idempotent: true},
+		Description: "Deprecated: job-board autopilot has been retired. Only running=false is supported to pause legacy matching; queue saved roles with Assisted AI Apply instead.",
+		InputSchema: mcp.Input(mcp.Fields{"running": mcp.Bool("False pauses legacy matching. True returns a retirement notice.")}, "running"),
 	}, mcpSetAutopilot, ai)
 	h.mcpExtendedTools(ctx, p, add)
+	return tools
+}
+
+func (h *Handler) mcpTools(ctx context.Context, p *jobcontract.Profile) []mcp.Tool {
+	tools := h.jobsMCPTools(ctx, p)
 	if h.mcpProvider != nil {
 		tools = append(tools, h.mcpProvider(ctx, p)...)
 	}
@@ -169,6 +174,10 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	contrib := h.MCPContribution(ctx, p)
+	tools := contrib.Tools
+	if h.mcpProvider != nil {
+		tools = append(slices.Clone(tools), h.mcpProvider(ctx, p)...)
+	}
 	prompts := contrib.Prompts
 	if h.mcpProvider != nil {
 		prompts = append(slices.Clone(prompts), mcp.Prompt{
@@ -179,7 +188,7 @@ func (h *Handler) handleMCP(w http.ResponseWriter, r *http.Request) {
 	}
 	server := mcp.Server{
 		Scopes:            grant.Scopes,
-		Tools:             contrib.Tools,
+		Tools:             tools,
 		Resources:         contrib.Resources,
 		ResourceTemplates: contrib.ResourceTemplates,
 		Prompts:           prompts,
@@ -298,7 +307,7 @@ func mcpListUnreadMail(ctx context.Context, h *Handler, p *jobcontract.Profile, 
 func mcpSaveJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args map[string]any) (any, error) {
 	jobID := argString(args, "jobId")
 	if _, err := database.ParseUUID(jobID); err != nil {
-		return nil, mcpUserError{"Give a job id from search_jobs."}
+		return nil, mcpUserError{"Give a valid job id (UUID)."}
 	}
 	jobs, err := h.listJobsForMatch(ctx, []string{jobID}, p.ID)
 	if err != nil {

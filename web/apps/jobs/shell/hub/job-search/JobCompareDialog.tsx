@@ -32,7 +32,9 @@ import { comparisonModel, type ComparePriority } from './comparisonModel';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import type { Application, JobSummary, MatchMap } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '../applications/pipelineMeta';
+import { companionCanOpenJob, isPlainPrimaryClick, jobCompanionHandoff, openJobWithCompanion } from '../shared/companionCapabilities';
 import { CompanyAvatar, ghostLabel } from '../shared/hubUi';
+import { useCompanionBridge } from '../shared/useCompanionBridge';
 import { daysSince } from '@jobs/lib/format';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
@@ -118,6 +120,7 @@ export function JobCompareDialog({
   onOpen: (id: string) => void;
   onSave: (jobId: string) => Promise<string | null>;
 }) {
+  const companion = useCompanionBridge();
   const [saving, setSaving] = useState<Set<string>>(new Set());
   const [priority, setPriority] = useState<ComparePriority>('overall');
   const [now, setNow] = useState(Date.now);
@@ -547,9 +550,10 @@ export function JobCompareDialog({
                       <a
                         href={job.applyUrl}
                         onClick={(event) => {
-                          if (!jobEligibility(job).canApply) {
+                          if (!jobEligibility(job).canApply) { event.preventDefault(); setNow(Date.now()); return; }
+                          if (companionCanOpenJob(companion.state, job.applyUrl) && isPlainPrimaryClick(event)) {
                             event.preventDefault();
-                            setNow(Date.now());
+                            void openJobWithCompanion(companion.openJob, job.applyUrl, jobCompanionHandoff(job, app, { tab: 'apply' }));
                           }
                         }}
                         target="_blank"

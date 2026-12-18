@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
@@ -105,13 +106,42 @@ func (h *Handler) handleCreateResume(w http.ResponseWriter, r *http.Request) {
 	h.readResumeUpload(w, r, false)
 }
 
-func (h *Handler) readResumeUpload(w http.ResponseWriter, r *http.Request, preview bool) {
+// ExtensionUploadResume handles an owner-scoped résumé upload authenticated
+// via a Jobs extension token rather than a browser session cookie.
+func (h *Handler) ExtensionUploadResume(w http.ResponseWriter, r *http.Request, profileID string) {
 	ctx := r.Context()
-	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
+	loader, ok := h.profiles.(shareOwnerLoader)
+	if !ok {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "profile lookup unavailable")
+		return
+	}
+	p, err := loader.ProfileByID(ctx, strings.TrimSpace(profileID))
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "profile lookup failed")
+		return
+	}
+	if p == nil {
+		httputil.WriteErr(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if p.IsSuspended() {
+		httputil.WriteErr(w, http.StatusForbidden, "account suspended")
+		return
+	}
+	h.readResumeUploadForProfile(w, r, p, false)
+}
+
+func (h *Handler) readResumeUpload(w http.ResponseWriter, r *http.Request, preview bool) {
+	p, code, msg := h.auth.ProfileFromRequest(r.Context(), r)
 	if code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return
 	}
+	h.readResumeUploadForProfile(w, r, p, preview)
+}
+
+func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Request, p *jobcontract.Profile, preview bool) {
+	ctx := r.Context()
 	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
 		httputil.WriteErr(w, code, msg)
 		return

@@ -29,6 +29,7 @@ import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsA
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
 import { salaryLabel } from '@jobs/lib/format/formatSalary';
+import { isPlainPrimaryClick } from '@jobs/shell/hub/shared/companionCapabilities';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
   APPLICATION_STATUSES,
@@ -294,7 +295,17 @@ export function ApplicationDetailOverview({
             </Button>
           ) : sourceUrl ? (
             <Button asChild size="sm">
-              <a href={sourceUrl} target="_blank" rel="noreferrer noopener">
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                onClick={(event) => {
+                  if (companionReady && isPlainPrimaryClick(event)) {
+                    event.preventDefault();
+                    onOpenWithCompanion();
+                  }
+                }}
+              >
                 Open listing
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>

@@ -36,7 +36,7 @@ import {
   useExtensionStoreLinks,
   type ExtensionStoreLabel,
 } from './extensionStoreLinks';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 
 export { trustedStoreHref } from './extensionStoreLinks';
@@ -87,17 +87,18 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   const thisBrowserId =
     bridge.state.connected && !bridge.state.accountMismatch ? bridge.state.connectionId : null;
 
+  const location = useLocation();
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('companion') === 'pair' || window.location.hash === '#extension') {
-      setPairHighlight(true);
+    const params = new URLSearchParams(location.search);
+    const highlighted = params.get('companion') === 'pair' || location.hash === '#extension';
+    setPairHighlight(highlighted);
+    if (highlighted) {
       const node = document.getElementById('extension');
       if (node && typeof node.scrollIntoView === 'function') {
         node.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     }
-  }, []);
+  }, [location.search, location.hash]);
 
   const mint = (name: string) =>
     aiApply ? createExtensionDevice(name, { aiApply: true }) : createExtensionDevice(name);
@@ -199,7 +200,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       setPairedNotice(
         out.pending
           ? CONFIRM_IN_COMPANION
-          : 'This Chrome is now connected to Linear Job. The side panel, ATS keyword check and autofill are ready.',
+          : 'This browser is now connected to Linear Jobs. The side panel, ATS keyword check and autofill are ready.',
       );
     } else {
       setError(out.error);
@@ -215,7 +216,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     if (
       !(await requestConfirm({
         title: 'Revoke other connected browsers?',
-        body: 'Revoke every other connected browser and AI Apply worker? They stop syncing until they are connected again. This Chrome stays connected.',
+        body: 'Revoke every other connected browser and AI Apply worker? They stop syncing until they are connected again. This browser stays connected.',
         confirmLabel: 'Revoke others',
       }))
     )
@@ -245,7 +246,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Click the Linear Job Companion icon in your Chrome toolbar to open the Side Panel.',
+          : 'Click the Linear Job Companion icon in your browser toolbar to open the Side Panel.',
       );
     }
   };
@@ -299,8 +300,8 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                       className={`jobs-dot ${bridge.state.connected && !issue ? 'jobs-dot--good' : 'jobs-dot--info'}`}
                     />
                     {bridge.state.connected && !issue
-                      ? 'Connected in this Chrome'
-                      : 'Installed in this Chrome'}
+                      ? 'Connected in this browser'
+                      : 'Installed in this browser'}
                     {bridge.state.version ? ` · v${bridge.state.version}` : ''}
                   </span>
                 )}
@@ -408,7 +409,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               <p className="text-[length:var(--fs-xs)] font-semibold text-ink">
                 {bridge.state.connected && !issue
                   ? 'Companion active in this browser'
-                  : 'Extension detected in this Chrome'}
+                  : 'Extension detected in this browser'}
               </p>
               <p className="text-[length:var(--fs-2xs)] text-ink3">
                 {bridge.state.connected && !issue
@@ -447,7 +448,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                 ) : (
                   <Zap className="h-3.5 w-3.5" aria-hidden />
                 )}
-                {bridge.state.connected ? 'Re-pair this Chrome' : 'Connect this Chrome'}
+                {bridge.state.connected ? 'Re-pair this browser' : 'Connect this browser'}
               </button>
             </div>
           </div>

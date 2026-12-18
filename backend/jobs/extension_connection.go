@@ -33,6 +33,7 @@ const (
 // extensionCapabilities tells the extension which server features it can use.
 var extensionCapabilities = []string{
 	"scopes", "conflicts", "pairing-codes", "live-sync", "token-rotation", "review-before-submit", "connection-info",
+	"portal-credentials", "inbox-threads",
 }
 
 var extensionClientBuilds = []string{"store", "dev", "workspace", "worker"}

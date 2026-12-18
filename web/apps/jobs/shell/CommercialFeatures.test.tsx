@@ -20,7 +20,12 @@ const apiMocks = vi.hoisted(() => ({
 const saveTargets = vi.hoisted(() => vi.fn());
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/hub/auto-apply/autoApplyApi')>()),
+  getApplyPreferences: vi.fn().mockResolvedValue(null),
   saveApplyPreferences: saveTargets,
+}));
+vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
+  updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
 const shareMocks = vi.hoisted(() => ({
@@ -46,6 +51,24 @@ vi.mock('@linearbits/shared/ui/toast', () => ({
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({
   useSignedIn: () => true,
+}));
+
+vi.mock('@/platform/session/authContext', () => ({
+  useAuth: () => ({
+    loading: false,
+    impersonating: false,
+    userId: 'u-1',
+    isAnonymous: false,
+    configured: true,
+  }),
+  useAuthOptional: () => ({
+    loading: false,
+    impersonating: false,
+    userId: 'u-1',
+    isAnonymous: false,
+    configured: true,
+    profile: { id: 'u-1' },
+  }),
 }));
 
 import { PipelineVelocityDialog } from '@jobs/shell/pipeline/applications/PipelineVelocityDialog';

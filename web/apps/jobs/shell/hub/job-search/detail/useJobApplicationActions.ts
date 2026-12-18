@@ -34,6 +34,7 @@ import {
 import type { ResumeRecommendation } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { outOfCreditsTitle } from '@jobs/shell/hub/shared/creditsRefill';
+import { companionCanOpenJob, jobCompanionHandoff, openJobWithCompanion } from '@jobs/shell/hub/shared/companionCapabilities';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { notifyCreditsChanged, useCreditsVersion } from '@jobs/shell/hub/shared/creditsSignal';
 import {
@@ -357,12 +358,12 @@ export function useJobApplicationActions({
       !canOpenPosting
     )
       return;
-    const employerTab = window.open('about:blank', '_blank');
-    if (!employerTab || employerTab.closed) {
-      setNotice({ kind: 'err', text: 'Allow pop-ups for Jobs and try assisted apply again.' });
-      return;
+    const companionReady = companionCanOpenJob(companion.state, job.applyUrl);
+    const employerTab = companionReady ? null : window.open('about:blank', '_blank');
+    if (!companionReady && (!employerTab || employerTab.closed)) {
+      return setNotice({ kind: 'err', text: 'Allow pop-ups for Jobs and try assisted apply again.' });
     }
-    employerTab.opener = null;
+    if (employerTab) employerTab.opener = null;
     const forJob = jobId;
     applyInFlight.current = true;
     setApplying(true);
@@ -372,14 +373,13 @@ export function useJobApplicationActions({
       onApplicationUpdated?.(res.application);
       track('jobs_apply', { signed_in: 'yes' });
       const employerUrl = res.applyUrl && isSafeHttpUrl(res.applyUrl) ? res.applyUrl : job.applyUrl;
-      if (!employerTab.closed) employerTab.location.replace(employerUrl);
+      if (companionReady) {
+        void openJobWithCompanion(companion.openJob, employerUrl, jobCompanionHandoff(job, res.application, { tab: 'apply', resumeId: chosenResumeId, fallbackResumeId: activeResumeId }));
+      } else if (employerTab && !employerTab.closed) employerTab.location.replace(employerUrl);
       if (leftRole(forJob)) return;
-      setNotice({
-        kind: 'ok',
-        text: 'Assisted apply recorded. Finish and submit the form on the employer’s site.',
-      });
+      setNotice({ kind: 'ok', text: 'Assisted apply recorded. Finish and submit the form on the employer’s site.' });
     } catch (err) {
-      employerTab.close();
+      employerTab?.close();
       if (leftRole(forJob)) return;
       setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Apply failed' });
     } finally {

@@ -45,6 +45,12 @@ describe('settingsPaths', () => {
       '/jobs/settings/pipeline#pipeline-rules',
     );
     expect(resolveLegacySettingsHash('#mailbox', '')).toBe('/jobs/settings/pipeline#mailbox');
+    expect(resolveLegacySettingsHash('#apply-identity', '')).toBe(
+      '/jobs/settings/pipeline#apply-identity',
+    );
+    expect(resolveLegacySettingsHash('#site-accounts', '')).toBe(
+      '/jobs/settings/pipeline#site-accounts',
+    );
     expect(resolveLegacySettingsHash('#workspace-prefs', '')).toBe(
       '/jobs/settings/search#workspace-prefs',
     );

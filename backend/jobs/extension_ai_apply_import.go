@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -39,9 +40,20 @@ func (h *Handler) applyResumeSelection(ctx context.Context, profileID, appID str
 	}
 	if varID != "" {
 		if _, err := database.ParseUUID(varID); err == nil {
-			if owned, oerr := h.resumes.ResumeVariantOwnedBy(ctx, varID, profileID); oerr == nil && owned {
-				update.SetResumeVariant = true
-				update.ResumeVariantID = &varID
+			targetResumeID := resID
+			if targetResumeID == "" && currentResumeID != nil {
+				targetResumeID = strings.TrimSpace(*currentResumeID)
+			}
+			if parentID, checked, parentFound, perr := h.variantParentResumeID(ctx, varID, profileID); perr == nil && checked {
+				if parentFound && (targetResumeID == "" || parentID == targetResumeID) {
+					update.SetResumeVariant = true
+					update.ResumeVariantID = &varID
+				}
+			} else if perr == nil {
+				if owned, oerr := h.resumes.ResumeVariantOwnedBy(ctx, varID, profileID); oerr == nil && owned {
+					update.SetResumeVariant = true
+					update.ResumeVariantID = &varID
+				}
 			}
 		}
 	}
@@ -90,10 +102,11 @@ func resumeSelectionChanges(ctx context.Context, repo Store, appID, profileID st
 // and queues an AI Apply run in one step.
 func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	profileID, ok := h.requireExtensionProfile(w, r)
+	conn, ok := h.requireExtensionConnection(w, r)
 	if !ok {
 		return
 	}
+	profileID := conn.ProfileID
 	extStore, ok := h.extensionStore(w)
 	if !ok {
 		return
@@ -133,7 +146,12 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		// ConfirmNotSubmitted overrides the possible-previous-submit refusal.
 		ConfirmNotSubmitted bool `json:"confirmNotSubmitted"`
 	}
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&body); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10)).Decode(&body); err != nil {
+		var maxErr *http.MaxBytesError
+		if errors.As(err, &maxErr) {
+			httputil.WriteErr(w, http.StatusRequestEntityTooLarge, "request body too large")
+			return
+		}
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
@@ -240,7 +258,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		return
 	}
 	if created {
-		h.recordApplicationStageEvent(ctx, app.ID, profileID, "stage_change", "", app.Status, trackedStageNote(app.Status))
+		h.recordWriterStageEvent(ctx, extensionWriter(conn), app.ID, "", app.Status, trackedStageNote(app.Status))
 	}
 	chosenResumeID, _ := h.applyResumeSelection(ctx, profileID, app.ID, app.ResumeID, body.ResumeID, body.ResumeVariantID, JobMatchData{
 		ID:          app.JobID,

@@ -29,7 +29,7 @@ func (h *Handler) MCPContribution(ctx context.Context, p *jobcontract.Profile) j
 		return jobcontract.MCPContribution{}
 	}
 	return jobcontract.MCPContribution{
-		Tools:             h.mcpTools(ctx, p),
+		Tools:             h.jobsMCPTools(ctx, p),
 		Resources:         h.mcpResources(ctx, p),
 		ResourceTemplates: h.mcpResourceTemplates(ctx, p),
 		Prompts:           h.mcpPrompts(),
@@ -211,13 +211,13 @@ func (h *Handler) mcpPrompts() []mcp.Prompt {
 		{
 			Name: "prepare_for_role", Title: "Prepare for a role",
 			Description: "Turn a job's requirements into a study plan using LinearBits Learn.",
-			Requires:    []string{"get_job", "search_jobs", "search_learning", "get_learning_progress"},
+			Requires:    []string{"get_job", "search_learning", "get_learning_progress"},
 			Arguments: []mcp.PromptArgument{
 				{Name: "role", Description: "Optional target role or job ID to prepare for.", Required: false},
 			},
 			Render: func(_ context.Context, args map[string]string) (string, error) {
 				if role := strings.TrimSpace(args["role"]); role != "" {
-					return "Use search_jobs / get_job for \"" + role + "\". Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records.", nil
+					return "Use get_job for \"" + role + "\". Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records.", nil
 				}
 				return "Ask which job I want to prepare for if unclear. Compare its listed skills with my learning progress, distinguish evidence from assumptions, and use search_learning to find relevant exercises. Propose a seven-day plan with links and one practice interview question. Do not change any records.", nil
 			},

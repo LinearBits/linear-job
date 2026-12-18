@@ -24,7 +24,14 @@ import {
 import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
 import { useRegisterStudioInspector } from '@jobs/shell/studio/JobsStudioContext';
 import { statusLabel } from '../applications/pipelineMeta';
+import {
+  companionCanOpenJob,
+  encodeCompanionResumeId,
+  isPlainPrimaryClick,
+  openJobWithCompanion,
+} from '../shared/companionCapabilities';
 import { CompanyAvatar, fmtDate, ghostLabel, MatchRing, sourceLabel } from '../shared/hubUi';
+import { useCompanionBridge } from '../shared/useCompanionBridge';
 import type { JobCardProps, JobCardSignalVisibility } from './JobCard';
 import { aiApplyEligible } from './JobCardMoreMenu';
 import { jobLogoUrl } from './jobLogo';
@@ -138,6 +145,7 @@ function PreviewActions({
 
 export function JobPreview(props: PreviewProps) {
   const { docked, job, index, count, onNavigate, onClose, application, signals } = props;
+  const companion = useCompanionBridge();
   const match = signals.match ? props.match : null;
   const fit = signals.match
     ? displayMatchScore(
@@ -268,7 +276,29 @@ export function JobPreview(props: PreviewProps) {
               aria-label={`Open original posting on ${sourceLabel(job.source)} for ${job.title}`}
               className="inline-flex items-center gap-1 underline decoration-edge2 underline-offset-2 hover:text-ink"
               onClick={(event) => {
-                if (!jobEligibility(job).canApply) event.preventDefault();
+                if (!jobEligibility(job).canApply) {
+                  event.preventDefault();
+                  return;
+                }
+                if (
+                  companionCanOpenJob(companion.state, job.applyUrl) &&
+                  isPlainPrimaryClick(event)
+                ) {
+                  event.preventDefault();
+                  void openJobWithCompanion(companion.openJob, job.applyUrl, {
+                    jobId: job.id,
+                    applicationId: application?.id,
+                    title: job.title,
+                    company: job.companyName,
+                    employmentType: job.employmentType,
+                    contractType: job.contractType,
+                    resumeId: encodeCompanionResumeId(
+                      application?.resumeId,
+                      application?.resumeVariantId,
+                    ),
+                    tab: 'job',
+                  });
+                }
               }}
             >
               {sourceLabel(job.source)} <ExternalLink className="size-3 shrink-0" aria-hidden />

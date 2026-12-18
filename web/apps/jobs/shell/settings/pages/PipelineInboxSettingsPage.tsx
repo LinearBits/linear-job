@@ -1,10 +1,11 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BellRing, Inbox, Kanban, Loader2, ScrollText, Workflow } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { useScrollToHashCard } from '@jobs/shell/apply/ApplyCard';
 import { PipelineLifecycleForm } from '@jobs/shell/pipeline/applications/PipelineLifecycleSettings';
 import { MailForwardingFields } from '@jobs/shell/pipeline/inbox/MailForwardingMenu';
 import {
@@ -18,6 +19,7 @@ import {
   setUndoSeconds,
 } from '@jobs/shell/pipeline/inbox/mailOutbox';
 import { ApplyInboxSection } from '../ApplyInboxSection';
+import { PortalIdentitySettingsSection } from '../PortalIdentitySettingsSection';
 import {
   GuestAccountNotice,
   JobsSettingsPageShell,
@@ -219,16 +221,25 @@ export function PipelineInboxSettingsPage() {
   const { signedIn, readOnly, flags } = useJobsSettingsEnvironment();
   const [policyDirty, setPolicyDirty] = useState(false);
   const [sigDirty, setSigDirty] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
+  const markPortalReady = useCallback(() => setPortalReady(true), []);
+  useScrollToHashCard(!signedIn || readOnly || portalReady);
   const prompt = useJobsSettingsDraftGuard(
     policyDirty || sigDirty,
     'Your changes to pipeline or inbox settings have not been saved.',
   );
 
   const sections: SectionJumpLink[] = [
-    { id: 'pipeline-rules', label: 'Pipeline rules' },
-    ...(flags.inbox
+    ...(!readOnly ? [{ id: 'pipeline-rules', label: 'Pipeline rules' }] : []),
+    ...(flags.inbox ? [{ id: 'mailbox', label: 'Apply inbox' }] : []),
+    ...(!readOnly
       ? [
-          { id: 'mailbox', label: 'Apply inbox' },
+          { id: 'apply-identity', label: 'Portal login' },
+          { id: 'site-accounts', label: 'Site accounts' },
+        ]
+      : []),
+    ...(flags.inbox && !readOnly
+      ? [
           { id: 'inbox-signature', label: 'Signature & send' },
           { id: 'inbox-forwarding', label: 'Forwarding' },
         ]
@@ -241,8 +252,8 @@ export function PipelineInboxSettingsPage() {
       title="Pipeline & inbox"
       description={
         flags.inbox
-          ? 'Automatic closing rules for quiet applications, plus your dedicated Apply inbox address, signature, undo send, and forwarding.'
-          : 'Automatic closing rules for applications without recent activity.'
+          ? 'Your dedicated Apply email, shared employer-portal login & password, saved site accounts, inbox signature, forwarding, and pipeline rules.'
+          : 'Your shared employer-portal login & password, saved site accounts, and automatic closing rules.'
       }
       sections={signedIn ? sections : undefined}
       relatedLinks={RELATED}
@@ -288,6 +299,8 @@ export function PipelineInboxSettingsPage() {
           )}
 
           {flags.inbox ? <ApplyInboxSection readOnly={readOnly} /> : null}
+
+          {!readOnly ? <PortalIdentitySettingsSection onSettled={markPortalReady} /> : null}
 
           {flags.inbox && !readOnly ? (
             <>

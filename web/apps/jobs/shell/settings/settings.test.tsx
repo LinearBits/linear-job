@@ -71,6 +71,20 @@ vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
     useEntitlements: () => ({ can: () => true }),
   };
 });
+vi.mock('./portalIdentityApi', () => ({
+  getPortalIdentity: vi.fn(async () => ({
+    identity: {
+      email: 'sam@careers.linearbits.com',
+      username: 'sam.dev',
+      inboxStatus: 'active',
+      secretsReady: true,
+      hasCustomPassword: false,
+      sharedPasswordWeak: false,
+    },
+    accounts: [],
+    accountSites: ['Workday', 'iCIMS'],
+  })),
+}));
 vi.mock('@jobs/shell/pipeline/inbox/MailForwardingMenu', () => ({
   MailForwardingMenu: () => <button type="button">Forwarding</button>,
   MailForwardingFields: () => <div>Forwarding fields</div>,
@@ -147,6 +161,7 @@ import { ConnectAppPage, denialUrl, redirectUriMatches } from './ConnectAppPage'
 import { JobsSettingsPage } from './JobsSettingsPage';
 import { SettingsLayout } from './SettingsLayout';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { getPortalIdentity } from './portalIdentityApi';
 
 function LocationProbe() {
   const loc = useLocation();
@@ -733,6 +748,82 @@ describe('Jobs settings', () => {
     expect(await screen.findByText(/Pipeline rules and private Apply inbox controls/)).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Pipeline rules' })).toBeNull();
     expect(pipelinePolicy).not.toHaveBeenCalled();
+    const pageNav = screen.getByRole('navigation', { name: 'On this page' });
+    expect(within(pageNav).queryByRole('link', { name: 'Pipeline rules' })).toBeNull();
+    expect(within(pageNav).queryByRole('link', { name: 'Signature & send' })).toBeNull();
+    expect(within(pageNav).queryByRole('link', { name: 'Forwarding' })).toBeNull();
+  });
+
+  it('gates site-account secret controls when secretsReady is false and scrolls to #site-accounts after load', async () => {
+    const scrollIntoView = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    vi.mocked(getPortalIdentity).mockResolvedValueOnce({
+      identity: {
+        email: 'sam@careers.linearbits.com',
+        username: 'sam.dev',
+        inboxStatus: 'active',
+        secretsReady: false,
+        hasCustomPassword: false,
+        sharedPasswordWeak: false,
+      },
+      accounts: [
+        {
+          id: 'acct-1',
+          siteKey: 'workday:acme',
+          siteLabel: 'Acme (Workday)',
+          loginUrl: 'https://acme.wd5.myworkdayjobs.com/',
+          username: 'sam.dev',
+          status: 'active',
+          updatedAt: '2026-11-01T00:00:00Z',
+        },
+      ],
+      accountSites: ['Workday'],
+    });
+    renderAt('/jobs/settings/pipeline#site-accounts', <JobsSettingsPage />);
+    const accounts = within(await screen.findByRole('region', { name: 'Site accounts' }));
+    expect(accounts.getByText('Acme (Workday)')).toBeTruthy();
+    expect(accounts.getByText(/Encrypted password storage is unavailable/)).toBeTruthy();
+    expect(accounts.queryByRole('button', { name: /Add portal login/ })).toBeNull();
+    expect(accounts.queryByRole('button', { name: 'Update password' })).toBeNull();
+    expect(accounts.queryByRole('button', { name: /Show password/ })).toBeNull();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+  });
+
+  it('passes hasSharedPassword to AccountsCard only when the shared password is strong', async () => {
+    vi.mocked(getPortalIdentity).mockResolvedValueOnce({
+      identity: {
+        email: 'sam@careers.linearbits.com',
+        username: 'sam.dev',
+        inboxStatus: 'active',
+        secretsReady: true,
+        hasCustomPassword: true,
+        sharedPasswordWeak: true,
+      },
+      accounts: [],
+      accountSites: ['Workday'],
+    });
+    renderAt('/jobs/settings/pipeline#apply-identity', <JobsSettingsPage />);
+    const accounts = within(await screen.findByRole('region', { name: 'Site accounts' }));
+    fireEvent.click(accounts.getByRole('button', { name: /Add portal login/ }));
+    expect(accounts.queryByLabelText(/Use my shared Linear Jobs portal password/)).toBeNull();
+
+    cleanup();
+    vi.mocked(getPortalIdentity).mockResolvedValueOnce({
+      identity: {
+        email: 'sam@careers.linearbits.com',
+        username: 'sam.dev',
+        inboxStatus: 'active',
+        secretsReady: true,
+        hasCustomPassword: true,
+        sharedPasswordWeak: false,
+      },
+      accounts: [],
+      accountSites: ['Workday'],
+    });
+    renderAt('/jobs/settings/pipeline#site-accounts', <JobsSettingsPage />);
+    const strongAccounts = within(await screen.findByRole('region', { name: 'Site accounts' }));
+    fireEvent.click(strongAccounts.getByRole('button', { name: /Add portal login/ }));
+    expect(strongAccounts.getByLabelText(/Use my shared Linear Jobs portal password/)).toBeTruthy();
   });
 
   it('updates the anchor offset when the sticky section rail changes height in SettingsLayout', () => {

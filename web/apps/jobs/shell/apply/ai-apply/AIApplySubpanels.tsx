@@ -370,7 +370,15 @@ export function AIApplyGatedWorkspace({
             </SettingsSection>
           ) : null}
           {savedAccounts.length > 0 ? (
-            <AccountsCard accounts={savedAccounts} onChanged={() => void loadSavedOverview()} />
+            <AccountsCard
+              accounts={savedAccounts}
+              hasSharedPassword={Boolean(
+                savedOverview?.identity.hasCustomPassword &&
+                  !savedOverview?.identity.sharedPasswordWeak,
+              )}
+              secretsReady={savedOverview?.identity.secretsReady ?? false}
+              onChanged={() => void loadSavedOverview()}
+            />
           ) : null}
         </section>
       ) : null}

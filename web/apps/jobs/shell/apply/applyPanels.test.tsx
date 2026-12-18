@@ -469,7 +469,9 @@ describe('AnswerLibraryPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Suggest with AI/ }));
 
     expect(await screen.findByText('AI provider not configured')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open Profile integrations' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open Jobs AI settings' }).getAttribute('href')).toBe(
+      '/jobs/settings#ai-keys',
+    );
   });
 });
 

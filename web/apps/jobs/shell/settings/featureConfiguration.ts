@@ -219,7 +219,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
         description: 'Active queue, match deck, and live run inspector.',
       },
       {
-        href: `${S(P.aiApply)}#site-accounts`,
+        href: `${S(P.pipeline)}#site-accounts`,
         title: 'Employer site accounts',
         description: 'Saved Workday, iCIMS, and portal credentials.',
       },

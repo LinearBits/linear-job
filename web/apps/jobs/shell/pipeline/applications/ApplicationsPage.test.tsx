@@ -602,6 +602,7 @@ describe('ApplicationsPage', () => {
     ).toEqual([
       'Overview',
       'Notes',
+      'Portal',
       'Messages',
       'Timeline',
       'Contacts',

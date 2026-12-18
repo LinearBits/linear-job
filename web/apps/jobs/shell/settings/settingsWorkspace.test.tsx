@@ -168,6 +168,10 @@ const aiApplyApiMocks = vi.hoisted(() => ({
   getAIApplyOverview: vi.fn(),
   saveAIApplySettings: vi.fn(),
 }));
+const portalIdentityMocks = vi.hoisted(() => ({
+  getPortalIdentity: vi.fn(),
+}));
+vi.mock('@jobs/shell/settings/portalIdentityApi', () => portalIdentityMocks);
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@jobs/shell/apply/ai-apply/aiApplyApi')>();
   return { ...actual, ...aiApplyApiMocks };
@@ -276,6 +280,18 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
       dailyCap: 15,
       weeklyGoal: 10,
       autopilotEnabled: true,
+    });
+    portalIdentityMocks.getPortalIdentity.mockResolvedValue({
+      identity: {
+        email: 'alex@careers.linearbits.com',
+        username: 'alex.rivera',
+        inboxStatus: 'active',
+        secretsReady: true,
+        hasCustomPassword: true,
+        sharedPasswordWeak: false,
+      },
+      accounts: [],
+      accountSites: ['Workday', 'iCIMS'],
     });
     mailMocks.getMailSignature.mockResolvedValue('Alex Rivera\nStaff Engineer');
     mailMocks.saveMailSignature.mockImplementation(async (value: string) => value);
@@ -508,9 +524,15 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     expect(await screen.findByText('Learned decline patterns')).toBeTruthy();
     expect(screen.getByText('ATS board reliability')).toBeTruthy();
 
-    // Non-entitled member sees the Pro gate inside AI Apply settings.
+    // Non-entitled member sees portal login & site accounts under Pipeline & inbox.
     cleanup();
     state.entitled = false;
+    renderSettings('/jobs/settings/pipeline');
+    expect(await screen.findByRole('heading', { name: 'Applies as' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Site accounts' })).toBeTruthy();
+
+    // Non-entitled member sees the Pro gate inside AI Apply settings.
+    cleanup();
     renderSettings('/jobs/settings/ai-apply');
     expect(await screen.findByText('Upgrade to LinearBits Pro for AI Apply')).toBeTruthy();
 

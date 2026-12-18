@@ -808,6 +808,9 @@ describe('AIApplyPage', () => {
     expect(
       await screen.findByText('Older queued role', undefined, { timeout: SLOW_RENDER_MS }),
     ).toBeTruthy();
+    // findBy* resolves on paint, one flush before the passive effect that
+    // re-subscribes the visibility listener with the expanded limit.
+    await act(async () => {});
 
     await act(async () => {
       fireEvent(document, new Event('visibilitychange'));
@@ -1177,7 +1180,7 @@ describe('AIApplyPage', () => {
     expect(await screen.findByText('samrivera4821')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy apply email' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy username' })).toBeTruthy();
-    expect(screen.getByText(/creates one with this email and\s+username/)).toBeTruthy();
+    expect(screen.getByText(/use this email and\s+username/)).toBeTruthy();
   });
 
   it('reveals a site account password only on request, and offers no shared password', async () => {

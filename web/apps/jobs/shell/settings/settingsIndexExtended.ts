@@ -104,10 +104,10 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
       { flag: 'aiApply', requiresAuth: true },
     ),
     ...buildEntryGroup(
-      'aiapply.identity',
-      'AI Apply',
+      'pipeline.identity',
+      'Pipeline & inbox',
       'Applies as',
-      `${aiApplyTo}#apply-identity`,
+      `${S(P.pipeline)}#apply-identity`,
       [
         [
           'Shared portal password',
@@ -116,12 +116,12 @@ export function buildExtendedSettingsEntries(): JobsSettingsEntry[] {
         ],
         [
           'Site accounts',
-          'Per-employer portal logins AI Apply created or uses.',
+          'Per-employer portal logins you saved or AI Apply created.',
           'portal logins accounts workday passwords',
           { focusable: false },
         ],
       ],
-      { flag: 'aiApply', requiresAuth: true },
+      { requiresAuth: true },
     ),
     ...buildEntryGroup(
       'aiapply.skip',

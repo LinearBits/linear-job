@@ -9,12 +9,14 @@ import (
 )
 
 var (
-	jobsMigrationFK    = regexp.MustCompile(`(?im)\bFOREIGN\s+KEY\s*\(\s*"?([a-z_][a-z0-9_]*)"?\s*\)\s*REFERENCES\b`)
-	jobsMigrationIndex = regexp.MustCompile(`(?im)\bCREATE\s+(?:UNIQUE\s+)?INDEX\b[^\n;]*\(([^)]+)\)`)
+	jobsMigrationInlineFK = regexp.MustCompile(`(?im)^\s*"?([a-z_][a-z0-9_]*)"?\s+[a-z0-9_\[\]() ]+\bREFERENCES\b`)
+	jobsMigrationTableFK  = regexp.MustCompile(`(?im)\bFOREIGN\s+KEY\s*\(\s*"?([a-z_][a-z0-9_]*)"?\s*\)\s*REFERENCES\b`)
+	jobsMigrationIndex    = regexp.MustCompile(`(?im)\bCREATE\s+(?:UNIQUE\s+)?INDEX\b[^\n;]*\(([^)]+)\)`)
 )
 
 // TestFKIndexGate_JobsMigrations audits foreign-key columns inside Jobs
-// migrations and logs any FK column missing a supporting index.
+// migrations (both inline and table-constraint syntax) and logs any FK column
+// missing a supporting leading-column index.
 func TestFKIndexGate_JobsMigrations(t *testing.T) {
 	migrationsDir := filepath.Join("..", "..", "..", "..", "linear-bits", "backend", "db", "migrations")
 	entries, err := os.ReadDir(migrationsDir)
@@ -44,18 +46,18 @@ func TestFKIndexGate_JobsMigrations(t *testing.T) {
 		indexed[firstCol] = true
 	}
 
-	checked := 0
-	for _, m := range jobsMigrationFK.FindAllStringSubmatch(sql, -1) {
-		col := strings.ToLower(m[1])
-		if col == "foreign" || col == "constraint" {
-			continue
-		}
-		checked++
-		if !indexed[col] {
-			t.Logf("advisory: FK column %q in jobs migrations has no leading-column index detected", col)
+	checked := map[string]bool{}
+	for _, pat := range []*regexp.Regexp{jobsMigrationInlineFK, jobsMigrationTableFK} {
+		for _, m := range pat.FindAllStringSubmatch(sql, -1) {
+			col := strings.ToLower(m[1])
+			if col == "foreign" || col == "constraint" || col == "alter" || col == "add" || checked[col] {
+				continue
+			}
+			checked[col] = true
+			if !indexed[col] {
+				t.Logf("advisory: FK column %q in jobs migrations has no leading-column index detected", col)
+			}
 		}
 	}
-	if checked == 0 {
-		t.Log("no inline FK columns matched in jobs migrations")
-	}
+	t.Logf("audited %d unique FK column(s) in jobs migrations", len(checked))
 }

@@ -26,6 +26,7 @@ const CADENCE_LABELS: Record<string, string> = {
   applied_checkin_14d: '14-day gentle nudge',
   interview_awaiting_reply: 'Awaiting round update',
   offer_checkin: 'Offer clarification',
+  in_progress_incomplete: 'In progress · finish applying',
   saved_lead_unapplied: 'Saved lead · apply next',
   contact_follow_up: 'Contact follow-up',
 };

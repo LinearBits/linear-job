@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { formatShortDate } from '@jobs/lib/format';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { applicationCompany, applicationTitle } from '../../applications/applicationText';
@@ -32,6 +33,35 @@ const STATUS_ORDER: Record<string, number> = { interviewing: 0, applied: 1, offe
 
 export function mockInterviewPath(id?: string): string {
   return id ? `${JOBS_PATHS.mockInterviews}/${encodeURIComponent(id)}` : JOBS_PATHS.mockInterviews;
+}
+
+function MockInterviewAILink() {
+  const connectAI = useJobsConnectAIOptional();
+  if (connectAI) {
+    return (
+      <button
+        type="button"
+        onClick={() =>
+          connectAI.openConnectAi({
+            reason: 'Connect your LLM provider for tailored mock interview questions on your own tokens.',
+          })
+        }
+        className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"
+      >
+        <KeyRound className="size-3" aria-hidden />
+        Connect LLM
+      </button>
+    );
+  }
+  return (
+    <Link
+      to={`${JOBS_PATHS.settings}#ai-keys`}
+      className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"
+    >
+      <KeyRound className="size-3" aria-hidden />
+      AI keys
+    </Link>
+  );
 }
 
 function scoreTone(score: number): string {
@@ -466,14 +496,8 @@ function NewMockInterviewForm() {
             {starting ? 'Writing your questions…' : 'Start mock interview'}
           </button>
           <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
-            <span>Uses your AI key when one is set; otherwise template questions.</span>
-            <Link
-              to={`${JOBS_PATHS.settings}#ai-keys`}
-              className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"
-            >
-              <KeyRound className="size-3" aria-hidden />
-              AI keys
-            </Link>
+            <span>Uses your connected LLM when set; otherwise template questions.</span>
+            <MockInterviewAILink />
           </p>
         </form>
       )}

@@ -11,6 +11,7 @@ import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { createOwnedResume } from './createOwnedResume';
 import { useResumeFormats } from '../useResumeFormats';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 
 /**
  * The one place a source résumé comes in: drop or choose a file the reader
@@ -57,10 +58,20 @@ export function ResumeIntake({
   const [dragOver, setDragOver] = useState(false);
   const { accept, catalog, extensionList, maxSizeLabel, validate } = useResumeFormats();
   const access = useResumeImportGate(!atLimit);
-  const blocked = disabled || atLimit || access.status !== 'ready';
-  if (!atLimit && access.status !== 'ready') {
-    return <ResumeImportGate access={access} onOpenSettings={onOpenSettings} compact={compact} />;
-  }
+  const connectAi = useJobsConnectAIOptional();
+  const openConnect = () => {
+    if (connectAi) {
+      connectAi.openConnectAi({
+        reason: 'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse uploaded résumés.',
+        onConnected: () => access.refresh(),
+      });
+      return;
+    }
+    onOpenSettings();
+  };
+  const blocked = disabled || atLimit;
+  const aiReady = access.status === 'ready';
+  const showConnectBanner = !atLimit && !aiReady;
 
   const handleFile = async (file: File) => {
     if (blocked || busyRef.current) return;
@@ -118,10 +129,19 @@ export function ResumeIntake({
         else onUploaded(res.resume);
         return;
       }
+      if (!aiReady) {
+        if (access.status === 'missing') {
+          openConnect();
+        } else {
+          setError('Sign in and connect an LLM provider to parse PDF, Word, or text résumés. JSON and Markdown files import directly.');
+        }
+        return;
+      }
       const res = await uploadResume(file);
       if (!res.ok) {
-        // Prefer the server's machine-readable code; fall back to the AI-error
-        // mapper for the upgrade/API-key families it already handles.
+        if (showProviderSettings(res.code) || isOpenAIKeyError(res.error)) {
+          openConnect();
+        }
         if (res.code) {
           const copy = extractionErrorCopy(
             res.code,
@@ -205,11 +225,11 @@ export function ResumeIntake({
       {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
         <button
           type="button"
-          onClick={onOpenSettings}
+          onClick={openConnect}
           className="inline-flex items-center gap-1.5 font-medium text-ink underline underline-offset-2"
         >
           <KeyRound className="h-3.5 w-3.5" aria-hidden />
-          Open AI provider settings
+          Connect LLM provider
         </button>
       ) : null}
     </div>
@@ -273,6 +293,9 @@ export function ResumeIntake({
             Paste text
           </button>
         </div>
+      ) : null}
+      {showConnectBanner ? (
+        <ResumeImportGate access={access} onOpenSettings={openConnect} compact />
       ) : null}
       {errorBlock}
     </section>

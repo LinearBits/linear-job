@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { JobsCommandRow, JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
+import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import {
   setHubActiveResume,
   useHubActiveResume,
@@ -405,7 +406,13 @@ export function ResumeHub(props: ResumeHubProps) {
                       onDelete={() => props.onDelete(summary)}
                       foldActions
                       isDefault={isDefault}
-                      onMakeDefault={() => setHubActiveResume(summary.id)}
+                      onMakeDefault={() => {
+                        setHubActiveResume(summary.id);
+                        void platformFetchResult('/api/jobs/resumes/active', {
+                          method: 'PUT',
+                          body: JSON.stringify({ resumeId: summary.id }),
+                        }).catch(() => {});
+                      }}
                       onInsights={
                         canCreate ? () => props.onOpen(summary, 'editor', 'meaning') : undefined
                       }

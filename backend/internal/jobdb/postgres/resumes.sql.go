@@ -331,7 +331,16 @@ insert into linear_job.resume_variants (
   mapping,
   job_id,
   job_title,
-  job_company
+  job_company,
+  base_mapping_version,
+  base_content_hash,
+  patch,
+  template_id,
+  presentation,
+  source_cache_key,
+  provider,
+  model,
+  is_materialized_legacy
 )
 values (
   $1::uuid,
@@ -343,7 +352,16 @@ values (
   $7,
   $8::uuid,
   $9,
-  $10
+  $10,
+  $11,
+  $12,
+  $13,
+  $14,
+  $15,
+  $16,
+  $17,
+  $18,
+  $19
 )
 returning
   id::text,
@@ -357,35 +375,62 @@ returning
   job_id,
   job_title,
   job_company,
+  base_mapping_version,
+  base_content_hash,
+  patch,
+  template_id,
+  presentation,
+  source_cache_key,
+  provider,
+  model,
+  is_materialized_legacy,
   created_at
 `
 
 type CreateResumeVariantParams struct {
-	ResumeID       pgtype.UUID `json:"resume_id"`
-	OwnerProfileID pgtype.UUID `json:"owner_profile_id"`
-	Label          string      `json:"label"`
-	Focus          string      `json:"focus"`
-	TargetRole     string      `json:"target_role"`
-	Mode           string      `json:"mode"`
-	Mapping        []byte      `json:"mapping"`
-	JobID          pgtype.UUID `json:"job_id"`
-	JobTitle       string      `json:"job_title"`
-	JobCompany     string      `json:"job_company"`
+	ResumeID             pgtype.UUID `json:"resume_id"`
+	OwnerProfileID       pgtype.UUID `json:"owner_profile_id"`
+	Label                string      `json:"label"`
+	Focus                string      `json:"focus"`
+	TargetRole           string      `json:"target_role"`
+	Mode                 string      `json:"mode"`
+	Mapping              []byte      `json:"mapping"`
+	JobID                pgtype.UUID `json:"job_id"`
+	JobTitle             string      `json:"job_title"`
+	JobCompany           string      `json:"job_company"`
+	BaseMappingVersion   pgtype.Int4 `json:"base_mapping_version"`
+	BaseContentHash      string      `json:"base_content_hash"`
+	Patch                []byte      `json:"patch"`
+	TemplateID           string      `json:"template_id"`
+	Presentation         []byte      `json:"presentation"`
+	SourceCacheKey       string      `json:"source_cache_key"`
+	Provider             string      `json:"provider"`
+	Model                string      `json:"model"`
+	IsMaterializedLegacy bool        `json:"is_materialized_legacy"`
 }
 
 type CreateResumeVariantRow struct {
-	ID             string             `json:"id"`
-	ResumeID       string             `json:"resume_id"`
-	OwnerProfileID string             `json:"owner_profile_id"`
-	Label          string             `json:"label"`
-	Focus          string             `json:"focus"`
-	TargetRole     string             `json:"target_role"`
-	Mode           string             `json:"mode"`
-	Mapping        []byte             `json:"mapping"`
-	JobID          pgtype.UUID        `json:"job_id"`
-	JobTitle       string             `json:"job_title"`
-	JobCompany     string             `json:"job_company"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ID                   string             `json:"id"`
+	ResumeID             string             `json:"resume_id"`
+	OwnerProfileID       string             `json:"owner_profile_id"`
+	Label                string             `json:"label"`
+	Focus                string             `json:"focus"`
+	TargetRole           string             `json:"target_role"`
+	Mode                 string             `json:"mode"`
+	Mapping              []byte             `json:"mapping"`
+	JobID                pgtype.UUID        `json:"job_id"`
+	JobTitle             string             `json:"job_title"`
+	JobCompany           string             `json:"job_company"`
+	BaseMappingVersion   pgtype.Int4        `json:"base_mapping_version"`
+	BaseContentHash      string             `json:"base_content_hash"`
+	Patch                []byte             `json:"patch"`
+	TemplateID           string             `json:"template_id"`
+	Presentation         []byte             `json:"presentation"`
+	SourceCacheKey       string             `json:"source_cache_key"`
+	Provider             string             `json:"provider"`
+	Model                string             `json:"model"`
+	IsMaterializedLegacy bool               `json:"is_materialized_legacy"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
 }
 
 func (q *Queries) CreateResumeVariant(ctx context.Context, arg CreateResumeVariantParams) (CreateResumeVariantRow, error) {
@@ -400,6 +445,15 @@ func (q *Queries) CreateResumeVariant(ctx context.Context, arg CreateResumeVaria
 		arg.JobID,
 		arg.JobTitle,
 		arg.JobCompany,
+		arg.BaseMappingVersion,
+		arg.BaseContentHash,
+		arg.Patch,
+		arg.TemplateID,
+		arg.Presentation,
+		arg.SourceCacheKey,
+		arg.Provider,
+		arg.Model,
+		arg.IsMaterializedLegacy,
 	)
 	var i CreateResumeVariantRow
 	err := row.Scan(
@@ -414,6 +468,15 @@ func (q *Queries) CreateResumeVariant(ctx context.Context, arg CreateResumeVaria
 		&i.JobID,
 		&i.JobTitle,
 		&i.JobCompany,
+		&i.BaseMappingVersion,
+		&i.BaseContentHash,
+		&i.Patch,
+		&i.TemplateID,
+		&i.Presentation,
+		&i.SourceCacheKey,
+		&i.Provider,
+		&i.Model,
+		&i.IsMaterializedLegacy,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -764,11 +827,16 @@ select
   v.target_role,
   v.mode,
   v.mapping,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.is_materialized_legacy,
   v.created_at,
   r.title as resume_title,
   r.original_filename,
   r.content_type,
-  r.raw_text
+  r.raw_text,
+  r.mapping as base_mapping
 from linear_job.resume_variants v
 join linear_job.resumes r on r.id = v.resume_id
 where v.id = $1::uuid
@@ -782,25 +850,29 @@ type GetResumeVariantForExportParams struct {
 }
 
 type GetResumeVariantForExportRow struct {
-	ID               string             `json:"id"`
-	ResumeID         string             `json:"resume_id"`
-	Label            string             `json:"label"`
-	Focus            string             `json:"focus"`
-	TargetRole       string             `json:"target_role"`
-	Mode             string             `json:"mode"`
-	Mapping          []byte             `json:"mapping"`
-	CreatedAt        pgtype.Timestamptz `json:"created_at"`
-	ResumeTitle      string             `json:"resume_title"`
-	OriginalFilename string             `json:"original_filename"`
-	ContentType      string             `json:"content_type"`
-	RawText          string             `json:"raw_text"`
+	ID                   string             `json:"id"`
+	ResumeID             string             `json:"resume_id"`
+	Label                string             `json:"label"`
+	Focus                string             `json:"focus"`
+	TargetRole           string             `json:"target_role"`
+	Mode                 string             `json:"mode"`
+	Mapping              []byte             `json:"mapping"`
+	Patch                []byte             `json:"patch"`
+	TemplateID           string             `json:"template_id"`
+	Presentation         []byte             `json:"presentation"`
+	IsMaterializedLegacy bool               `json:"is_materialized_legacy"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+	ResumeTitle          string             `json:"resume_title"`
+	OriginalFilename     string             `json:"original_filename"`
+	ContentType          string             `json:"content_type"`
+	RawText              string             `json:"raw_text"`
+	BaseMapping          []byte             `json:"base_mapping"`
 }
 
 // Everything needed to render a tailored variant to a file. GetResumeFileForVariant
 // deliberately returns the PARENT's bytes (the original upload); this returns the
-// variant's OWN mapping — the tailored content — plus the parent title/filename the
-// export needs to name the download. Without this, an export of a variant silently
-// ships the untailored parent. Owner-scoped.
+// variant's delta patch and template/presentation overrides alongside the parent
+// mapping so exports stay synced with template inheritance and base fixes.
 func (q *Queries) GetResumeVariantForExport(ctx context.Context, arg GetResumeVariantForExportParams) (GetResumeVariantForExportRow, error) {
 	row := q.db.QueryRow(ctx, getResumeVariantForExport, arg.ID, arg.OwnerProfileID)
 	var i GetResumeVariantForExportRow
@@ -812,11 +884,16 @@ func (q *Queries) GetResumeVariantForExport(ctx context.Context, arg GetResumeVa
 		&i.TargetRole,
 		&i.Mode,
 		&i.Mapping,
+		&i.Patch,
+		&i.TemplateID,
+		&i.Presentation,
+		&i.IsMaterializedLegacy,
 		&i.CreatedAt,
 		&i.ResumeTitle,
 		&i.OriginalFilename,
 		&i.ContentType,
 		&i.RawText,
+		&i.BaseMapping,
 	)
 	return i, err
 }
@@ -1135,25 +1212,34 @@ func (q *Queries) ListResumeSummaries(ctx context.Context, ownerProfileID pgtype
 
 const listResumeVariants = `-- name: ListResumeVariants :many
 select
-  id::text,
-  resume_id::text,
-  owner_profile_id::text,
-  label,
-  focus,
-  target_role,
-  mode,
-  mapping,
-  job_id,
-  job_title,
-  job_company,
-  created_at
+  v.id::text as id,
+  v.resume_id::text as resume_id,
+  v.owner_profile_id::text as owner_profile_id,
+  v.label,
+  v.focus,
+  v.target_role,
+  v.mode,
+  v.mapping,
+  v.job_id,
+  v.job_title,
+  v.job_company,
+  v.base_mapping_version,
+  v.base_content_hash,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.source_cache_key,
+  v.provider,
+  v.model,
+  v.is_materialized_legacy,
+  v.created_at,
+  r.mapping as base_mapping,
+  r.content_hash as current_base_content_hash
 from linear_job.resume_variants v
+join linear_job.resumes r on r.id = v.resume_id
 where v.resume_id = $1::uuid
   and v.owner_profile_id = $2::uuid
-  and exists (
-    select 1 from linear_job.resumes r
-    where r.id = v.resume_id and r.deleted_at is null
-  )
+  and r.deleted_at is null
 order by v.created_at desc
 limit 100
 `
@@ -1164,18 +1250,29 @@ type ListResumeVariantsParams struct {
 }
 
 type ListResumeVariantsRow struct {
-	ID             string             `json:"id"`
-	ResumeID       string             `json:"resume_id"`
-	OwnerProfileID string             `json:"owner_profile_id"`
-	Label          string             `json:"label"`
-	Focus          string             `json:"focus"`
-	TargetRole     string             `json:"target_role"`
-	Mode           string             `json:"mode"`
-	Mapping        []byte             `json:"mapping"`
-	JobID          pgtype.UUID        `json:"job_id"`
-	JobTitle       string             `json:"job_title"`
-	JobCompany     string             `json:"job_company"`
-	CreatedAt      pgtype.Timestamptz `json:"created_at"`
+	ID                     string             `json:"id"`
+	ResumeID               string             `json:"resume_id"`
+	OwnerProfileID         string             `json:"owner_profile_id"`
+	Label                  string             `json:"label"`
+	Focus                  string             `json:"focus"`
+	TargetRole             string             `json:"target_role"`
+	Mode                   string             `json:"mode"`
+	Mapping                []byte             `json:"mapping"`
+	JobID                  pgtype.UUID        `json:"job_id"`
+	JobTitle               string             `json:"job_title"`
+	JobCompany             string             `json:"job_company"`
+	BaseMappingVersion     pgtype.Int4        `json:"base_mapping_version"`
+	BaseContentHash        string             `json:"base_content_hash"`
+	Patch                  []byte             `json:"patch"`
+	TemplateID             string             `json:"template_id"`
+	Presentation           []byte             `json:"presentation"`
+	SourceCacheKey         string             `json:"source_cache_key"`
+	Provider               string             `json:"provider"`
+	Model                  string             `json:"model"`
+	IsMaterializedLegacy   bool               `json:"is_materialized_legacy"`
+	CreatedAt              pgtype.Timestamptz `json:"created_at"`
+	BaseMapping            []byte             `json:"base_mapping"`
+	CurrentBaseContentHash string             `json:"current_base_content_hash"`
 }
 
 func (q *Queries) ListResumeVariants(ctx context.Context, arg ListResumeVariantsParams) ([]ListResumeVariantsRow, error) {
@@ -1199,7 +1296,18 @@ func (q *Queries) ListResumeVariants(ctx context.Context, arg ListResumeVariants
 			&i.JobID,
 			&i.JobTitle,
 			&i.JobCompany,
+			&i.BaseMappingVersion,
+			&i.BaseContentHash,
+			&i.Patch,
+			&i.TemplateID,
+			&i.Presentation,
+			&i.SourceCacheKey,
+			&i.Provider,
+			&i.Model,
+			&i.IsMaterializedLegacy,
 			&i.CreatedAt,
+			&i.BaseMapping,
+			&i.CurrentBaseContentHash,
 		); err != nil {
 			return nil, err
 		}
@@ -1381,6 +1489,42 @@ func (q *Queries) UpdateResume(ctx context.Context, arg UpdateResumeParams) (int
 	return result.RowsAffected(), nil
 }
 
+const updateResumePresentation = `-- name: UpdateResumePresentation :execrows
+update linear_job.resumes
+set
+  template_id = $1,
+  presentation = $2,
+  mapping = $3,
+  updated_at = now()
+where id = $4::uuid
+  and owner_profile_id = $5::uuid
+  and deleted_at is null
+`
+
+type UpdateResumePresentationParams struct {
+	TemplateID     string      `json:"template_id"`
+	Presentation   []byte      `json:"presentation"`
+	Mapping        []byte      `json:"mapping"`
+	ID             pgtype.UUID `json:"id"`
+	OwnerProfileID pgtype.UUID `json:"owner_profile_id"`
+}
+
+// Updates only template_id/presentation (and keeps mapping in sync) without
+// changing mapping_version, content_hash, section_hashes, raw_text, or resume_chunks.
+func (q *Queries) UpdateResumePresentation(ctx context.Context, arg UpdateResumePresentationParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateResumePresentation,
+		arg.TemplateID,
+		arg.Presentation,
+		arg.Mapping,
+		arg.ID,
+		arg.OwnerProfileID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateResumeSnapshotMeta = `-- name: UpdateResumeSnapshotMeta :one
 update linear_job.resume_snapshots
 set
@@ -1442,6 +1586,105 @@ func (q *Queries) UpdateResumeSnapshotMeta(ctx context.Context, arg UpdateResume
 		&i.Kind,
 		&i.Note,
 		&i.Mapping,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const updateResumeVariantTemplate = `-- name: UpdateResumeVariantTemplate :one
+update linear_job.resume_variants v
+set
+  template_id = $1,
+  presentation = $2
+where v.id = $3::uuid
+  and v.resume_id = $4::uuid
+  and v.owner_profile_id = $5::uuid
+returning
+  v.id::text as id,
+  v.resume_id::text as resume_id,
+  v.owner_profile_id::text as owner_profile_id,
+  v.label,
+  v.focus,
+  v.target_role,
+  v.mode,
+  v.mapping,
+  v.job_id,
+  v.job_title,
+  v.job_company,
+  v.base_mapping_version,
+  v.base_content_hash,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.source_cache_key,
+  v.provider,
+  v.model,
+  v.is_materialized_legacy,
+  v.created_at
+`
+
+type UpdateResumeVariantTemplateParams struct {
+	TemplateID     string      `json:"template_id"`
+	Presentation   []byte      `json:"presentation"`
+	ID             pgtype.UUID `json:"id"`
+	ResumeID       pgtype.UUID `json:"resume_id"`
+	OwnerProfileID pgtype.UUID `json:"owner_profile_id"`
+}
+
+type UpdateResumeVariantTemplateRow struct {
+	ID                   string             `json:"id"`
+	ResumeID             string             `json:"resume_id"`
+	OwnerProfileID       string             `json:"owner_profile_id"`
+	Label                string             `json:"label"`
+	Focus                string             `json:"focus"`
+	TargetRole           string             `json:"target_role"`
+	Mode                 string             `json:"mode"`
+	Mapping              []byte             `json:"mapping"`
+	JobID                pgtype.UUID        `json:"job_id"`
+	JobTitle             string             `json:"job_title"`
+	JobCompany           string             `json:"job_company"`
+	BaseMappingVersion   pgtype.Int4        `json:"base_mapping_version"`
+	BaseContentHash      string             `json:"base_content_hash"`
+	Patch                []byte             `json:"patch"`
+	TemplateID           string             `json:"template_id"`
+	Presentation         []byte             `json:"presentation"`
+	SourceCacheKey       string             `json:"source_cache_key"`
+	Provider             string             `json:"provider"`
+	Model                string             `json:"model"`
+	IsMaterializedLegacy bool               `json:"is_materialized_legacy"`
+	CreatedAt            pgtype.Timestamptz `json:"created_at"`
+}
+
+func (q *Queries) UpdateResumeVariantTemplate(ctx context.Context, arg UpdateResumeVariantTemplateParams) (UpdateResumeVariantTemplateRow, error) {
+	row := q.db.QueryRow(ctx, updateResumeVariantTemplate,
+		arg.TemplateID,
+		arg.Presentation,
+		arg.ID,
+		arg.ResumeID,
+		arg.OwnerProfileID,
+	)
+	var i UpdateResumeVariantTemplateRow
+	err := row.Scan(
+		&i.ID,
+		&i.ResumeID,
+		&i.OwnerProfileID,
+		&i.Label,
+		&i.Focus,
+		&i.TargetRole,
+		&i.Mode,
+		&i.Mapping,
+		&i.JobID,
+		&i.JobTitle,
+		&i.JobCompany,
+		&i.BaseMappingVersion,
+		&i.BaseContentHash,
+		&i.Patch,
+		&i.TemplateID,
+		&i.Presentation,
+		&i.SourceCacheKey,
+		&i.Provider,
+		&i.Model,
+		&i.IsMaterializedLegacy,
 		&i.CreatedAt,
 	)
 	return i, err

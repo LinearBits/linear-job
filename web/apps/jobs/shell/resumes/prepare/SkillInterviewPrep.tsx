@@ -1,31 +1,26 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronDown, CircleCheck, Loader2, MessageCircleQuestion, Sparkles } from 'lucide-react';
+import {
+  ArrowUpRight,
+  ChevronDown,
+  KeyRound,
+  Loader2,
+  MessageCircleQuestion,
+  Sparkles,
+} from 'lucide-react';
+import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
-  evaluateSkillAnswer,
   fetchSkillPrep,
+  fetchSyncedTechPrepState,
+  toggleSyncedTechPrepQuestion,
   type ResumeSkillEvidence,
   type ResumeSkillPrepItem,
-  type SkillAnswerEvaluation,
-  type SkillInterviewQuestion,
   type SkillPrepPlan,
-  type SkillQuestionKind,
 } from './skillPrepApi';
+import { SkillPrepQuestionCard } from './SkillPrepQuestionCard';
 import './skillPrep.css';
-
-const KIND_LABEL: Record<SkillQuestionKind, string> = {
-  concept: 'How it works',
-  pitfall: 'Production pitfall',
-  tradeoff: 'Trade-off',
-  resume_experience: 'From your résumé',
-};
-
-const DIFFICULTY_LABEL: Record<SkillInterviewQuestion['difficulty'], string> = {
-  core: 'Core',
-  production: 'Production',
-  staff: 'Staff',
-};
 
 const PRACTISED_KEY = 'jobs.resume.skillprep.practised.v1.';
 
@@ -132,185 +127,12 @@ function useSkillPrepPlan(
   return { state, stale, refresh, sharpenWithAi };
 }
 
-function EvaluationResult({ evaluation }: { evaluation: SkillAnswerEvaluation }) {
-  const star = evaluation.starPresent;
-  const beats: [string, boolean][] = [
-    ['Situation', star.situation],
-    ['Task', star.task],
-    ['Action', star.action],
-    ['Result', star.result],
-  ];
-  return (
-    <div className="skill-prep__eval" aria-live="polite">
-      <p className="skill-prep__eval-score">
-        <strong className="tabular-nums">{evaluation.score}/100</strong>
-        <span data-verdict={evaluation.verdict}>{evaluation.verdict}</span>
-      </p>
-      <ul className="skill-prep__star" aria-label="STAR structure">
-        {beats.map(([label, present]) => (
-          <li key={label} data-present={present ? '' : undefined}>
-            {label}
-            <span className="sr-only">{present ? ' present' : ' missing'}</span>
-          </li>
-        ))}
-      </ul>
-      {evaluation.coveredPoints.length > 0 ? (
-        <div>
-          <p className="skill-prep__label">You covered</p>
-          <ul className="skill-prep__points" data-tone="good">
-            {evaluation.coveredPoints.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {evaluation.missedPoints.length > 0 ? (
-        <div>
-          <p className="skill-prep__label">Add next time</p>
-          <ul className="skill-prep__points" data-tone="miss">
-            {evaluation.missedPoints.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-      {evaluation.matchedTerms.length > 0 ? (
-        <p className="skill-prep__feedback">
-          <span className="skill-prep__label">Terms you used: </span>
-          {evaluation.matchedTerms.join(', ')}
-        </p>
-      ) : null}
-      {evaluation.feedback ? <p className="skill-prep__feedback">{evaluation.feedback}</p> : null}
-      {evaluation.improvedAnswer ? (
-        <div>
-          <p className="skill-prep__label">A stronger answer</p>
-          <p className="skill-prep__feedback">{evaluation.improvedAnswer}</p>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function QuestionCard({
-  question,
-  practised,
-  onPractised,
-}: {
-  question: SkillInterviewQuestion;
-  practised: boolean;
-  onPractised: (id: string) => void;
-}) {
-  const answerId = useId();
-  const [open, setOpen] = useState<'answer' | 'practice' | null>(null);
-  const [draft, setDraft] = useState('');
-  const [checking, setChecking] = useState(false);
-  const [evaluation, setEvaluation] = useState<SkillAnswerEvaluation | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const check = async () => {
-    if (!draft.trim() || checking) return;
-    setChecking(true);
-    setError(null);
-    const res = await evaluateSkillAnswer(question, draft);
-    setChecking(false);
-    if (!res.ok) {
-      setError('Couldn’t check this answer right now — try again.');
-      return;
-    }
-    setEvaluation(res.data);
-    onPractised(question.id);
-  };
-
-  return (
-    <li className="skill-prep__question" data-kind={question.kind}>
-      <p className="skill-prep__question-meta">
-        <span>{KIND_LABEL[question.kind] ?? question.kind}</span>
-        <span aria-hidden>·</span>
-        <span>{DIFFICULTY_LABEL[question.difficulty] ?? question.difficulty}</span>
-        {practised ? (
-          <span className="skill-prep__done">
-            <CircleCheck className="h-3 w-3" aria-hidden />
-            Practised
-          </span>
-        ) : null}
-      </p>
-      <p className="skill-prep__question-text">{question.question}</p>
-      {question.whyAsked ? <p className="skill-prep__why">{question.whyAsked}</p> : null}
-      <div className="skill-prep__question-actions">
-        <button
-          type="button"
-          className="skill-prep__toggle"
-          aria-expanded={open === 'answer'}
-          onClick={() => setOpen((v) => (v === 'answer' ? null : 'answer'))}
-        >
-          {open === 'answer' ? 'Hide answer' : 'Show answer'}
-        </button>
-        <button
-          type="button"
-          className="skill-prep__toggle"
-          aria-expanded={open === 'practice'}
-          onClick={() => setOpen((v) => (v === 'practice' ? null : 'practice'))}
-        >
-          Practise
-        </button>
-      </div>
-      {open === 'answer' ? (
-        <div className="skill-prep__reveal">
-          <p className="skill-prep__label">Points to hit</p>
-          <ul className="skill-prep__points">
-            {question.keyPoints.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
-          <p className="skill-prep__label">A strong answer</p>
-          <p className="skill-prep__model">{question.modelAnswer}</p>
-          {question.followUps.length > 0 ? (
-            <>
-              <p className="skill-prep__label">Likely follow-ups</p>
-              <ul className="skill-prep__points">
-                {question.followUps.map((follow) => (
-                  <li key={follow}>{follow}</li>
-                ))}
-              </ul>
-            </>
-          ) : null}
-        </div>
-      ) : null}
-      {open === 'practice' ? (
-        <div className="skill-prep__reveal">
-          <label htmlFor={answerId} className="skill-prep__label">
-            Your answer
-          </label>
-          <textarea
-            id={answerId}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            rows={5}
-            maxLength={12000}
-            placeholder="Answer as you would out loud. For résumé questions: situation, task, what you did, and the result."
-            className="resume-prepare__input resize-y"
-          />
-          <div className="skill-prep__question-actions">
-            <button
-              type="button"
-              className="skill-prep__check"
-              onClick={() => void check()}
-              disabled={!draft.trim() || checking}
-            >
-              {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
-              Check my answer
-            </button>
-          </div>
-          {error ? (
-            <p className="skill-prep__note" role="alert">
-              {error}
-            </p>
-          ) : null}
-          {evaluation ? <EvaluationResult evaluation={evaluation} /> : null}
-        </div>
-      ) : null}
-    </li>
-  );
+function openEncyclopediaRoute(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  navigateToAppUrl(href);
 }
 
 function SkillCard({
@@ -318,18 +140,22 @@ function SkillCard({
   expanded,
   onToggle,
   practised,
+  onTogglePractised,
   onPractised,
 }: {
   item: ResumeSkillPrepItem;
   expanded: boolean;
   onToggle: () => void;
   practised: Set<string>;
-  onPractised: (id: string) => void;
+  onTogglePractised: (skillId: string, questionId: string) => void;
+  onPractised: (skillId: string, questionId: string) => void;
 }) {
   const bodyId = useId();
   const { skill } = item;
   const done = item.questions.filter((q) => practised.has(q.id)).length;
   const points = skill.reviewPoints?.slice(0, 3) ?? [];
+  const techHref = `${pagePath('tech')}/${encodeURIComponent(skill.id)}`;
+  const drillBankHref = `${pagePath('tech')}?mode=questions&skills=${encodeURIComponent(skill.id)}`;
   return (
     <li className="skill-prep__skill" data-expanded={expanded ? '' : undefined}>
       <button
@@ -358,6 +184,24 @@ function SkillCard({
       {expanded ? (
         <div id={bodyId} className="skill-prep__skill-body">
           {skill.summary ? <p className="skill-prep__summary">{skill.summary}</p> : null}
+          <div className="flex flex-wrap items-center gap-3 text-[11px]">
+            <a
+              href={techHref}
+              onClick={(e) => openEncyclopediaRoute(e, techHref)}
+              className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+            >
+              Open in Encyclopedia
+              <ArrowUpRight className="h-3 w-3" aria-hidden />
+            </a>
+            <a
+              href={drillBankHref}
+              onClick={(e) => openEncyclopediaRoute(e, drillBankHref)}
+              className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
+            >
+              Drill in Interview Bank
+              <ArrowUpRight className="h-3 w-3" aria-hidden />
+            </a>
+          </div>
           {item.evidence.length > 0 ? (
             <div>
               <p className="skill-prep__label">Where your résumé shows it</p>
@@ -386,10 +230,11 @@ function SkillCard({
           ) : null}
           <ol className="skill-prep__questions" aria-label={`Interview questions on ${skill.name}`}>
             {item.questions.map((question) => (
-              <QuestionCard
+              <SkillPrepQuestionCard
                 key={question.id}
                 question={question}
                 practised={practised.has(question.id)}
+                onTogglePractised={onTogglePractised}
                 onPractised={onPractised}
               />
             ))}
@@ -428,19 +273,57 @@ export function SkillInterviewPrep({
   );
   const [expanded, setExpanded] = useState<string | null>(null);
   const [practised, setPractised] = useState<Set<string>>(() => readPractised(resumeId));
+  const practisedRef = useRef(practised);
+  practisedRef.current = practised;
   const [postingOnly, setPostingOnly] = useState(false);
+  const connectAi = useJobsConnectAIOptional();
 
-  useEffect(() => setPractised(readPractised(resumeId)), [resumeId]);
+  useEffect(() => {
+    setPractised(readPractised(resumeId));
+    const controller = new AbortController();
+    void fetchSyncedTechPrepState(controller.signal).then((cloudIds) => {
+      if (controller.signal.aborted || !cloudIds || cloudIds.length === 0) return;
+      setPractised((prev) => {
+        const next = new Set(prev);
+        let changed = false;
+        for (const id of cloudIds) {
+          if (!next.has(id)) {
+            next.add(id);
+            changed = true;
+          }
+        }
+        if (changed) writePractised(resumeId, next);
+        return changed ? next : prev;
+      });
+    });
+    return () => controller.abort();
+  }, [resumeId]);
 
   const markPractised = useCallback(
-    (id: string) =>
+    (skillId: string, questionId: string) => {
       setPractised((prev) => {
-        if (prev.has(id)) return prev;
+        if (prev.has(questionId)) return prev;
         const next = new Set(prev);
-        next.add(id);
+        next.add(questionId);
         writePractised(resumeId, next);
         return next;
-      }),
+      });
+      void toggleSyncedTechPrepQuestion(skillId, questionId, true);
+    },
+    [resumeId],
+  );
+
+  const togglePractised = useCallback(
+    (skillId: string, questionId: string) => {
+      const nextPractised = !practisedRef.current.has(questionId);
+      const next = new Set(practisedRef.current);
+      if (nextPractised) next.add(questionId);
+      else next.delete(questionId);
+      practisedRef.current = next;
+      writePractised(resumeId, next);
+      setPractised(next);
+      void toggleSyncedTechPrepQuestion(skillId, questionId, nextPractised);
+    },
     [resumeId],
   );
 
@@ -480,8 +363,7 @@ export function SkillInterviewPrep({
         </p>
       ) : null}
 
-      {postingCount > 0 ||
-      (canUseAi && plan && items.length > 0 && plan.source !== 'encyclopedia+ai') ? (
+      {postingCount > 0 || (plan && items.length > 0 && plan.source !== 'encyclopedia+ai') ? (
         <div className="skill-prep__toolbar">
           {postingCount > 0 ? (
             <button
@@ -503,6 +385,20 @@ export function SkillInterviewPrep({
             >
               <Sparkles className="h-3 w-3" aria-hidden />
               Sharpen with AI
+            </button>
+          ) : !canUseAi && connectAi && plan && items.length > 0 && plan.source !== 'encyclopedia+ai' ? (
+            <button
+              type="button"
+              className="skill-prep__toggle"
+              onClick={() =>
+                connectAi.openConnectAi({
+                  reason: 'Connect your LLM provider to sharpen interview questions with your résumé.',
+                  onConnected: () => sharpenWithAi(),
+                })
+              }
+            >
+              <KeyRound className="h-3 w-3" aria-hidden />
+              Connect LLM to sharpen
             </button>
           ) : null}
         </div>
@@ -542,6 +438,7 @@ export function SkillInterviewPrep({
               expanded={expanded === item.skill.id}
               onToggle={() => setExpanded((cur) => (cur === item.skill.id ? null : item.skill.id))}
               practised={practised}
+              onTogglePractised={togglePractised}
               onPractised={markPractised}
             />
           ))}

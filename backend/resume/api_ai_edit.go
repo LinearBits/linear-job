@@ -130,7 +130,7 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		writeAIRouteErr(w, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {
@@ -156,13 +156,28 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 		Scope: scope, Section: body.Section, Focus: body.Focus, TargetRole: body.TargetRole,
 		JobDescription: body.JobDescription, Chunks: selected, Payload: payload,
 	})
+	var promptCachedTokens int
+	_, _, contentHash, _ := extractResumeStructure(resume.Mapping)
+	promptCacheKey := "lb-res-" + resume.ID + "-" + contentHash
+	if len(promptCacheKey) > 64 {
+		promptCacheKey = promptCacheKey[:64]
+	}
 	var polished json.RawMessage
-	cached, err := h.runCachedResumeAI(ctx, p.ID, resume.ID, ai, aiCacheOpPolish, cacheKey, body.Fresh,
-		func() (json.RawMessage, error) {
+	cached, err := h.runCachedResumeAIWithUsage(ctx, p.ID, resume.ID, ai, aiCacheOpPolish, cacheKey, body.Fresh,
+		func() (json.RawMessage, int, int, error) {
 			if scope == "full" {
-				return jobai.PolishResume(ctx, ai, resume.Mapping, body.Focus)
+				raw, callErr := jobai.PolishResume(ctx, ai, resume.Mapping, body.Focus)
+				return raw, 0, 0, callErr
 			}
-			return jobai.PatchResumeChunks(ctx, ai, "polish", patchCtx, "", body.Focus, body.TargetRole, body.JobDescription, "")
+			res, callErr := jobai.PatchResumeChunksCached(
+				ctx, ai, "polish", patchCtx, "", body.Focus, body.TargetRole, body.JobDescription, "",
+				jobai.PatchResumeOptions{PromptCacheKey: promptCacheKey},
+			)
+			if callErr != nil {
+				return nil, 0, 0, callErr
+			}
+			promptCachedTokens = res.CachedPromptTokens
+			return res.Raw, res.PromptTokens, res.CompletionTokens, nil
 		},
 		func(raw json.RawMessage) error {
 			if scope == "full" {
@@ -182,6 +197,9 @@ func (h *Handler) handlePolishResume(w http.ResponseWriter, r *http.Request) {
 		status, msg := resumeopenai.ErrorResponse(err, "polish resume failed")
 		httputil.LogAndWriteErr(w, err, status, msg)
 		return
+	}
+	if !cached && promptCachedTokens > 0 {
+		tokenSavings.PromptCachedTokens = promptCachedTokens
 	}
 
 	polished = mergePresentationMetadata(resume.Mapping, polished)
@@ -260,7 +278,7 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		writeAIRouteErr(w, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {
@@ -290,13 +308,28 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		Scope: scope, Section: body.Section, Instruction: instruction, Focus: body.Focus,
 		TargetRole: body.TargetRole, JobDescription: body.JobDescription, Chunks: selected, Payload: payload,
 	})
+	var promptCachedTokens int
+	_, _, contentHash, _ := extractResumeStructure(resume.Mapping)
+	promptCacheKey := "lb-res-" + resume.ID + "-" + contentHash
+	if len(promptCacheKey) > 64 {
+		promptCacheKey = promptCacheKey[:64]
+	}
 	var edited json.RawMessage
-	cached, err := h.runCachedResumeAI(ctx, p.ID, resume.ID, ai, aiCacheOpEdit, cacheKey, body.Fresh,
-		func() (json.RawMessage, error) {
+	cached, err := h.runCachedResumeAIWithUsage(ctx, p.ID, resume.ID, ai, aiCacheOpEdit, cacheKey, body.Fresh,
+		func() (json.RawMessage, int, int, error) {
 			if scope == "full" {
-				return jobai.EditResume(ctx, ai, resume.Mapping, instruction)
+				raw, callErr := jobai.EditResume(ctx, ai, resume.Mapping, instruction)
+				return raw, 0, 0, callErr
 			}
-			return jobai.PatchResumeChunks(ctx, ai, patchMode, patchCtx, instruction, body.Focus, body.TargetRole, body.JobDescription, "")
+			res, callErr := jobai.PatchResumeChunksCached(
+				ctx, ai, patchMode, patchCtx, instruction, body.Focus, body.TargetRole, body.JobDescription, "",
+				jobai.PatchResumeOptions{PromptCacheKey: promptCacheKey},
+			)
+			if callErr != nil {
+				return nil, 0, 0, callErr
+			}
+			promptCachedTokens = res.CachedPromptTokens
+			return res.Raw, res.PromptTokens, res.CompletionTokens, nil
 		},
 		func(raw json.RawMessage) error {
 			if scope == "full" {
@@ -316,6 +349,9 @@ func (h *Handler) handleEditResume(w http.ResponseWriter, r *http.Request) {
 		status, msg := resumeopenai.ErrorResponse(err, "edit resume failed")
 		httputil.LogAndWriteErr(w, err, status, msg)
 		return
+	}
+	if !cached && promptCachedTokens > 0 {
+		tokenSavings.PromptCachedTokens = promptCachedTokens
 	}
 
 	edited = mergePresentationMetadata(resume.Mapping, edited)
@@ -389,7 +425,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		writeAIRouteErr(w, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {
@@ -403,7 +439,7 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 	scope := strings.ToLower(strings.TrimSpace(body.Scope))
 	query := strings.TrimSpace(strings.Join([]string{body.Instruction, body.Focus, body.TargetRole, body.JobDescription, body.TemplateHint}, " "))
 	selected, tokenSavings := SelectRelevantChunks(resume.Mapping, chunks, query, scope, body.Section, body.TopK, true)
-	patchCtx := BuildChunkPatchContext(origMapping, selected)
+	patchCtx := BuildChunkPatchContextWithTemplate(origMapping, selected)
 
 	redesignInstruction := strings.TrimSpace(body.Instruction)
 	if body.TemplateHint != "" {
@@ -416,12 +452,26 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 		TargetRole: body.TargetRole, JobDescription: body.JobDescription, TemplateHint: body.TemplateHint,
 		Chunks: selected, Payload: patchCtx,
 	})
+	var promptCachedTokens int
+	_, _, contentHash, _ := extractResumeStructure(resume.Mapping)
+	promptCacheKey := "lb-res-" + resume.ID + "-" + contentHash
+	if len(promptCacheKey) > 64 {
+		promptCacheKey = promptCacheKey[:64]
+	}
 	var patched Mapping
 	var designRec *ResumeDesignRecommendation
 	var redesignedBytes []byte
-	cached, err := h.runCachedResumeAI(ctx, p.ID, resume.ID, ai, aiCacheOpRedesign, cacheKey, body.Fresh,
-		func() (json.RawMessage, error) {
-			return jobai.PatchResumeChunks(ctx, ai, "redesign", patchCtx, redesignInstruction, body.Focus, body.TargetRole, body.JobDescription, body.TemplateHint)
+	cached, err := h.runCachedResumeAIWithUsage(ctx, p.ID, resume.ID, ai, aiCacheOpRedesign, cacheKey, body.Fresh,
+		func() (json.RawMessage, int, int, error) {
+			res, callErr := jobai.PatchResumeChunksCached(
+				ctx, ai, "redesign", patchCtx, redesignInstruction, body.Focus, body.TargetRole, body.JobDescription, body.TemplateHint,
+				jobai.PatchResumeOptions{PromptCacheKey: promptCacheKey},
+			)
+			if callErr != nil {
+				return nil, 0, 0, callErr
+			}
+			promptCachedTokens = res.CachedPromptTokens
+			return res.Raw, res.PromptTokens, res.CompletionTokens, nil
 		},
 		func(raw json.RawMessage) error {
 			var applyErr error
@@ -445,6 +495,9 @@ func (h *Handler) handleRedesignResume(w http.ResponseWriter, r *http.Request) {
 		status, msg := resumeopenai.ErrorResponse(err, "redesign resume failed")
 		httputil.LogAndWriteErr(w, err, status, msg)
 		return
+	}
+	if !cached && promptCachedTokens > 0 {
+		tokenSavings.PromptCachedTokens = promptCachedTokens
 	}
 
 	changes, hasPlaceholders, err := DiffResumeMappings(resume.Mapping, redesignedBytes)

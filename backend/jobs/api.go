@@ -358,6 +358,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/apply-preferences", h.handleGetApplyPreferences)
 	mux.HandleFunc("PUT /api/jobs/apply-preferences", h.handlePutApplyPreferences)
 	mux.HandleFunc("PUT /api/jobs/goal", h.handlePutWeeklyGoal)
+	mux.HandleFunc("PUT /api/jobs/resumes/active", h.handleSetActiveResume)
 	mux.HandleFunc("GET /api/jobs/credits", h.handleGetCredits)
 	mux.HandleFunc("GET /api/jobs/access", h.handleFeatureAccess)
 	mux.HandleFunc("GET /api/jobs/inbox", h.handleListInbox)

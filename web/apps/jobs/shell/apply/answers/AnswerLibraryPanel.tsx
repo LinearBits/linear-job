@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { formatResumeAiError } from '@jobs/shell/resumes/formatResumeAiError';
+import { formatResumeAiError, isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import {
   createAnswer,
   deleteAnswer,
@@ -32,6 +33,7 @@ export { sortFavoritesFirst };
 export function AnswerLibraryPanel() {
   const signedIn = useSignedIn();
   const { push: toast } = useToast();
+  const connectAI = useJobsConnectAIOptional();
   const [categoryFilter, setCategoryFilter] = useState<'all' | AnswerCategory>('all');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const { prefs: uiPrefs, update: updateUiPrefs } = useJobsUiPrefs();
@@ -189,7 +191,13 @@ export function AnswerLibraryPanel() {
       else setAiError('No grounded answer is available. Enter your own answer or use a sample.');
     } catch (err) {
       if (version === formRevision.current) {
-        setAiError(formatResumeAiError(err instanceof Error ? err.message : 'Suggestion failed'));
+        const raw = err instanceof Error ? err.message : 'Suggestion failed';
+        setAiError(formatResumeAiError(raw));
+        if (isOpenAIKeyError(raw)) {
+          connectAI?.openConnectAi({
+            reason: 'Connect your LLM provider to suggest screening answers on your own tokens.',
+          });
+        }
       }
     } finally {
       setSuggesting(false);

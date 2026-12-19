@@ -19,7 +19,7 @@ const EmailComposeDialog = lazy(() =>
   import('../inbox/EmailComposeDialog').then((m) => ({ default: m.EmailComposeDialog })),
 );
 
-type QueueFilter = 'all' | 'urgent' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
+type QueueFilter = 'all' | 'urgent' | 'in_progress' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
 
 export function FollowUpQueueDialog({
   open,
@@ -64,6 +64,7 @@ export function FollowUpQueueDialog({
     return {
       all: list,
       urgent: list.filter((it) => it.priority === 1),
+      in_progress: list.filter((it) => it.cadenceKind === 'in_progress_incomplete'),
       interviews: list.filter(
         (it) =>
           it.cadenceKind === 'post_interview_thank_you' ||
@@ -108,6 +109,7 @@ export function FollowUpQueueDialog({
   const filterTabs: { id: QueueFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'urgent', label: 'Due / Urgent' },
+    { id: 'in_progress', label: 'In progress' },
     { id: 'interviews', label: 'Interviews' },
     { id: 'applied', label: 'Applied' },
     { id: 'contacts', label: 'Contacts' },

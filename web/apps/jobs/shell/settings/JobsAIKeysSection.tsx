@@ -8,10 +8,7 @@ import {
   KeyRound,
   Loader2,
   ShieldCheck,
-  Sparkles,
-  Trash2,
 } from 'lucide-react';
-import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -24,7 +21,10 @@ import {
   activateAIProvider,
   connectAIProvider,
   disconnectAIProvider,
+  isCustomEndpointProvider,
+  isKeyOptionalProvider,
   updateAIFeatureRoutes,
+  updateAIProviderModel,
   verifyAIProvider,
   type AIProviderId,
 } from '@/platform/api/profileIntegrationsApi';
@@ -37,6 +37,7 @@ import {
 } from '@/components/shared/aiKeyProviders';
 import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
 import { SettingsCard } from './SettingsCard';
+import { AICustomEndpointForm, AIFeatureRoutesCard, AIModelOverrideRow, AISavedProviderBanner, isLoopbackEndpoint } from './AIModelOverrideRow';
 import { preferredAIProvider, useAIProviderStatus } from './useAIProviderStatus';
 
 const FEATURE_ROUTES = [
@@ -74,6 +75,10 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   const [showKey, setShowKey] = useState(false);
   const [model, setModel] = useState('');
   const [modelEdited, setModelEdited] = useState(false);
+  const [baseUrl, setBaseUrl] = useState('');
+  const [urlEdited, setUrlEdited] = useState(false);
+  const [label, setLabel] = useState('');
+  const [labelEdited, setLabelEdited] = useState(false);
   const [saving, setSaving] = useState(false);
   // Each save sends every route, built from the last saved set: one at a time.
   const [routeSaving, setRouteSaving] = useState(false);
@@ -85,20 +90,15 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   const keyRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const {
-    status,
-    setStatus,
-    providers,
-    loading,
-    loadFailed,
-    disabled: disabledSet,
-    savedFor,
-    reload: load,
-  } = useAIProviderStatus(true, (loaded) => {
-    const preferred = preferredAIProvider(loaded);
-    if (preferred) setSelectedId(preferred);
-  });
+  const { status, setStatus, providers, customPresets, localEndpointsAllowed, loading, loadFailed, disabled: disabledSet, savedFor, reload: load } =
+    useAIProviderStatus(true, (loaded) => {
+      const preferred = preferredAIProvider(loaded);
+      if (preferred) setSelectedId(preferred);
+    });
   const selected = providers.find((p) => p.id === selectedId) ?? providers[0]!;
+  const isCustomOrLocal = isCustomEndpointProvider(selected.id);
+  const keyOptional = isKeyOptionalProvider(selected.id);
+  const localBlocked = selected.category === 'local' && !localEndpointsAllowed && isLoopbackEndpoint(baseUrl || selected.defaultBaseUrl || '');
 
   const selectedSaved = savedFor(selected.id);
   const configuredProviders = useMemo(
@@ -107,9 +107,10 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   );
 
   useEffect(() => {
-    if (modelEdited) return;
-    setModel(selectedSaved?.model || selected.defaultModel);
-  }, [modelEdited, selected.defaultModel, selectedSaved?.model]);
+    if (!modelEdited) setModel(selectedSaved?.model || selected.defaultModel);
+    if (!urlEdited) setBaseUrl(selectedSaved?.baseUrl || selected.defaultBaseUrl || '');
+    if (!labelEdited) setLabel(selectedSaved?.label || '');
+  }, [labelEdited, modelEdited, selected.defaultBaseUrl, selected.defaultModel, selectedSaved?.baseUrl, selectedSaved?.label, selectedSaved?.model, urlEdited]);
 
   const formatHint = useMemo(
     () => validateKeyFormatHint(selected.id, apiKey),
@@ -124,8 +125,15 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     }
     const target = providers.find((p) => p.id === providerId) ?? selected;
     const cleanKey = normalizePastedApiKey(rawKey);
-    if (!cleanKey) {
+    const targetOptional = isKeyOptionalProvider(target.id);
+    const targetCustom = isCustomEndpointProvider(target.id);
+    const effectiveBaseUrl = baseUrl.trim() || target.defaultBaseUrl || '';
+    if (!cleanKey && !targetOptional) {
       setError(`Paste your ${target.label} API key first.`);
+      return;
+    }
+    if (targetCustom && !effectiveBaseUrl) {
+      setError('Enter the OpenAI-compatible base URL first.');
       return;
     }
     // Enter, a paste and the focus hand-off can all fire for one key: verify it once.
@@ -138,6 +146,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
       provider: target.id,
       apiKey: cleanKey,
       model: keepModel || savedFor(target.id)?.model || target.defaultModel,
+      ...(targetCustom ? { baseUrl: effectiveBaseUrl, label: label.trim() } : {}),
       activate: true,
     });
     connectingRef.current = false;
@@ -182,6 +191,8 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     setPicked(true);
     setSelectedId(id);
     setModelEdited(false);
+    setUrlEdited(false);
+    setLabelEdited(false);
     setError(null);
     setNote(null);
     if (openPortal) {
@@ -328,7 +339,6 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
               const saved = savedFor(entry.id);
               const off = disabledSet.has(entry.id);
               const current = entry.id === selected.id && (picked || Boolean(selectedSaved));
-              const appName = AI_PROVIDER_KEY_GUIDES[entry.id].appName;
               const state = off
                 ? 'disabled'
                 : saved?.active
@@ -342,8 +352,8 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                   type="button"
                   disabled={off || saving || (readOnly && !saved)}
                   aria-pressed={current}
-                  onClick={() => selectProvider(entry.id, !saved && !readOnly && !locked)}
-                  title={saved ? `${entry.label} is ${state}` : `Open ${appName} to create a key`}
+                  onClick={() => selectProvider(entry.id, false)}
+                  title={saved ? `${entry.label} is ${state}` : entry.description}
                   className={cn(
                     'flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-left text-[length:var(--fs-xs)] transition',
                     current
@@ -389,67 +399,52 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
               </div>
 
               {selectedSaved ? (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-2.5 py-1.5 text-[length:var(--fs-2xs)]">
-                  <div className="min-w-0">
-                    <span className="font-medium text-ink">
-                      Saved key {selectedSaved.hint ? <code>{selectedSaved.hint}</code> : null}
-                    </span>
-                    <span className="ml-1.5 text-ink3">
-                      · Model <code>{selectedSaved.model || selected.defaultModel}</code>
-                    </span>
-                    {verifiedAt[selected.id] ? (
-                      <span className="ml-1.5 text-good">· Verified {verifiedAt[selected.id]}</span>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {!selectedSaved.active ? (
-                      <button
-                        type="button"
-                        disabled={readOnly || saving}
-                        className="jobs-btn-soft"
-                        onClick={() => void handleActivate(selected.id)}
-                      >
-                        Set active
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      disabled={readOnly || verifying === selected.id}
-                      className="jobs-btn-soft"
-                      onClick={() => void handleVerify(selected.id)}
-                    >
-                      {verifying === selected.id ? (
-                        <Loader2 className="size-3 animate-spin" aria-hidden />
-                      ) : null}
-                      Verify
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={readOnly || saving}
-                      className="jobs-btn-soft"
-                      aria-label={`Remove ${selected.label} key`}
-                      onClick={() => setConfirmDelete(selected.id)}
-                    >
-                      <Trash2 className="size-3" aria-hidden />
-                      Remove
-                    </button>
-                    <ConfirmDialog
-                      restoreFocusTo={sectionRef}
-                      open={confirmDelete === selected.id && !readOnly}
-                      title={`Remove ${selected.label} key?`}
-                      body="Jobs and Learn will lose access to this saved key. You can add it again from your account."
-                      confirmLabel="Remove key"
-                      busy={saving}
-                      busyLabel="Removing…"
-                      onConfirm={() => void handleDisconnect(selected.id)}
-                      onClose={() => setConfirmDelete(null)}
-                    />
-                  </div>
-                </div>
+                <AISavedProviderBanner
+                  selected={selected}
+                  selectedSaved={selectedSaved}
+                  isCustomOrLocal={isCustomOrLocal}
+                  verifiedTime={verifiedAt[selected.id]}
+                  readOnly={readOnly}
+                  saving={saving}
+                  verifying={verifying === selected.id}
+                  confirmDelete={confirmDelete === selected.id}
+                  sectionRef={sectionRef}
+                  onActivate={() => void handleActivate(selected.id)}
+                  onVerify={() => void handleVerify(selected.id)}
+                  onRequestDelete={() => setConfirmDelete(selected.id)}
+                  onConfirmDelete={() => void handleDisconnect(selected.id)}
+                  onCancelDelete={() => setConfirmDelete(null)}
+                />
               ) : null}
 
-              {!readOnly && !disabledSet.has(selected.id) ? (
+              {!readOnly && !disabledSet.has(selected.id) && isCustomOrLocal ? (
+                <AICustomEndpointForm
+                  ids={ids}
+                  keyRef={keyRef}
+                  selected={selected}
+                  customPresets={customPresets}
+                  localBlocked={localBlocked}
+                  baseUrl={baseUrl}
+                  label={label}
+                  apiKey={apiKey}
+                  keyOptional={keyOptional}
+                  readOnly={readOnly}
+                  saving={saving}
+                  onApplyPreset={(preset) => {
+                    setUrlEdited(true);
+                    setModelEdited(true);
+                    setLabelEdited(true);
+                    setBaseUrl(preset.baseUrl);
+                    setModel(preset.defaultModel);
+                    setLabel(preset.label);
+                    setError(null);
+                  }}
+                  onBaseUrlChange={(v) => { setUrlEdited(true); setBaseUrl(v); setError(null); }}
+                  onLabelChange={(v) => { setLabelEdited(true); setLabel(v); }}
+                  onKeyChange={handleKeyInput}
+                  onConnect={() => void handleConnect()}
+                />
+              ) : !readOnly && !disabledSet.has(selected.id) ? (
                 <ProviderKeyHandoffSteps
                   provider={selected.id}
                   label={selected.label}
@@ -525,24 +520,46 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                   {error}
                 </p>
               ) : null}
-              <details className="text-[length:var(--fs-2xs)] text-ink3">
-                <summary className="cursor-pointer select-none">Model for {selected.label}</summary>
-                <div className="mt-1.5 flex items-center gap-2">
-                  <label htmlFor={`${ids}-model`}>Model</label>
-                  <input
-                    id={`${ids}-model`}
-                    value={model}
-                    spellCheck={false}
-                    disabled={readOnly || saving}
-                    placeholder={selected.defaultModel}
-                    onChange={(e) => {
-                      setModelEdited(true);
-                      setModel(e.target.value);
-                    }}
-                    className="min-w-0 flex-1 rounded-lg border border-edge bg-panel px-2 py-1 font-mono text-[length:var(--fs-2xs)] text-ink"
-                  />
-                </div>
-              </details>
+              <AIModelOverrideRow
+                id={`${ids}-model`}
+                selected={selected}
+                selectedSaved={selectedSaved}
+                model={model}
+                endpointChanged={
+                  isCustomOrLocal &&
+                  (baseUrl.trim() !== (selectedSaved?.baseUrl ?? '') ||
+                    label.trim() !== (selectedSaved?.label ?? ''))
+                }
+                alwaysOpen={isCustomOrLocal}
+                readOnly={readOnly}
+                saving={saving}
+                onModelChange={(value) => {
+                  setModelEdited(true);
+                  setModel(value);
+                }}
+                onSaveModel={() => {
+                  void (async () => {
+                    setSaving(true);
+                    setError(null);
+                    setNote(null);
+                    const res = await updateAIProviderModel(
+                      selected.id,
+                      model.trim(),
+                      isCustomOrLocal ? { baseUrl: baseUrl.trim(), label: label.trim() } : undefined,
+                    );
+                    setSaving(false);
+                    if (!res.ok) {
+                      setError(humanizeRequestError(res, 'Could not update model.'));
+                      return;
+                    }
+                    setStatus(res.data);
+                    setModelEdited(false);
+                    setUrlEdited(false);
+                    setLabelEdited(false);
+                    setNote(`Saved settings for ${selected.label}.`);
+                  })();
+                }}
+              />
               <p className="flex items-center gap-1 text-[length:var(--fs-2xs)] text-ink3">
                 <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
                 Verified with the provider, encrypted at rest, never shown again.
@@ -551,45 +568,16 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
           )}
 
           {configuredProviders.length > 0 && routes.length > 0 ? (
-            <div className="rounded-md border border-edge bg-panel2/40 p-2.5">
-              <p className="mb-1.5 flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                <Sparkles className="size-3.5 text-ink2" aria-hidden />
-                Which key each tool uses
-              </p>
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-2">
-                {routes.map((feat) => {
-                  // A route to a provider whose key was removed falls back to the active key.
-                  const routed = status?.ai?.routes?.[feat.key]?.provider ?? '';
-                  const current = configuredProviders.some((p) => p.id === routed) ? routed : '';
-                  return (
-                    <label
-                      key={feat.key}
-                      className="flex flex-col gap-1 text-[length:var(--fs-2xs)]"
-                    >
-                      <span className="font-medium text-ink2" title={feat.hint}>
-                        {feat.label}
-                      </span>
-                      <select
-                        aria-label={`${feat.label} provider`}
-                        disabled={readOnly}
-                        // Not `disabled` while saving: that drops keyboard focus out of the select.
-                        aria-disabled={routeSaving || undefined}
-                        value={current}
-                        onChange={(e) => void handleFeatureRouteChange(feat.key, e.target.value)}
-                        className="rounded-lg border border-edge bg-panel px-2 py-1 text-[length:var(--fs-xs)] text-ink aria-disabled:opacity-60"
-                      >
-                        <option value="">Active key</option>
-                        {configuredProviders.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
+            <AIFeatureRoutesCard
+              routes={routes}
+              configuredProviders={configuredProviders}
+              status={status}
+              readOnly={readOnly}
+              routeSaving={routeSaving}
+              onChange={(featureKey, providerId) =>
+                void handleFeatureRouteChange(featureKey, providerId)
+              }
+            />
           ) : null}
         </>
       )}

@@ -4,20 +4,16 @@ import {
   Check,
   ChevronRight,
   CircleDashed,
-  CloudUpload,
-  Download,
-  FileText,
   KeyRound,
   Loader2,
   Pencil,
   Plus,
   Search,
   Sparkles,
-  Trash2,
   X,
   Zap,
 } from 'lucide-react';
-import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { TailorVariantsCard } from './TailorVariantsCard';
 import { countLabel } from '@/lib/utils/plural';
 import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -561,73 +557,7 @@ export function TailorPanel({
         </ol>
       </StudioCard>
 
-      {tailor.canSaveVariants ? (
-        <StudioCard
-          title="Variants"
-          collapsible
-          defaultOpen={tailor.variants.length > 0}
-          summary={tailor.variants.length || 'None yet'}
-          aside={<span className="resume-studio-card__count">{tailor.variants.length}</span>}
-        >
-          {tailor.variants.length === 0 ? (
-            <p className="resume-panel__hint">Drafts you save as a variant appear here.</p>
-          ) : (
-            <ul className="rstudio-variants">
-              {tailor.variants.map((variant) => {
-                const open = tailor.draft?.variantId === variant.id;
-                const name = variant.label || variant.targetRole || variant.focus;
-                const busyHere = tailor.exporting?.startsWith(`${variant.id}:`) ?? false;
-                return (
-                  <li key={variant.id} data-open={open || undefined}>
-                    <button
-                      type="button"
-                      className="rstudio-variants__open"
-                      onClick={() => (open ? tailor.closeDraft() : tailor.openVariant(variant))}
-                      aria-pressed={open}
-                    >
-                      <span className="truncate">{name}</span>
-                      <span className="rstudio-variants__mode">
-                        {variant.mode === 'ai' ? 'AI' : 'Rules'}
-                      </span>
-                    </button>
-                    {busyHere ? (
-                      <Loader2 className="h-3 w-3 shrink-0 animate-spin text-ink3" aria-hidden />
-                    ) : null}
-                    <MoreMenu label={`More for ${name}`} iconOnly width={220} hue="indigo">
-                      {(close) => (
-                        <>
-                          <MenuItem
-                            icon={Download}
-                            label="Download PDF"
-                            close={close}
-                            disabled={tailor.exporting !== null}
-                            onClick={() => void tailor.exportVariant(variant, 'pdf')}
-                          />
-                          <MenuItem
-                            icon={FileText}
-                            label="Download Word (DOCX)"
-                            close={close}
-                            disabled={tailor.exporting !== null}
-                            onClick={() => void tailor.exportVariant(variant, 'docx')}
-                          />
-                          <MenuItem icon={CloudUpload} label="Save DOCX to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'docx' })} />
-                          <MenuItem icon={CloudUpload} label="Save PDF to storage" close={close} disabled={tailor.exporting !== null} onClick={() => void tailor.exportVariant(variant, 'storage', { storageFormat: 'pdf' })} />
-                          <MenuItem
-                            icon={Trash2}
-                            label="Delete variant"
-                            close={close}
-                            onClick={() => void tailor.removeVariant(variant)}
-                          />
-                        </>
-                      )}
-                    </MoreMenu>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </StudioCard>
-      ) : null}
+      <TailorVariantsCard tailor={tailor} />
     </div>
   );
 }

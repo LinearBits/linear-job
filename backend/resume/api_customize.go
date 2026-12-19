@@ -148,12 +148,30 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 
 	var customized json.RawMessage
 	var aiResult map[string]any
+	var variantMeta VariantMeta
 	if body.Mapping != nil {
 		if !json.Valid(body.Mapping) {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid mapping json")
 			return
 		}
 		customized = sanitizeMappingSourceStyle(body.Mapping)
+		if body.Save {
+			baseVer := resume.MappingVersion
+			baseTemplate, basePres, baseHash, _ := extractResumeStructure(resume.Mapping)
+			custTemplate, custPres, _, _ := extractResumeStructure(customized)
+			variantMeta = VariantMeta{
+				BaseMappingVersion: &baseVer,
+				BaseContentHash:    baseHash,
+				BaseMapping:        resume.Mapping,
+				Patch:              computeVariantPatch(resume.Mapping, customized),
+			}
+			if custTemplate != "" && custTemplate != baseTemplate {
+				variantMeta.TemplateID = custTemplate
+			}
+			if len(custPres) > 0 && string(custPres) != "{}" && sha256HexBytes(custPres) != sha256HexBytes(basePres) {
+				variantMeta.Presentation = custPres
+			}
+		}
 	} else {
 		switch mode {
 		case "ai":
@@ -188,11 +206,25 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			customized = tailored
+			baseVer := resume.MappingVersion
+			_, _, baseHash, _ := extractResumeStructure(resume.Mapping)
+			patch := computeVariantPatch(resume.Mapping, tailored)
+			variantMeta = VariantMeta{
+				BaseMappingVersion: &baseVer,
+				BaseContentHash:    baseHash,
+				BaseMapping:        resume.Mapping,
+				Patch:              patch,
+				SourceCacheKey:     savings.SourceCacheKey,
+				Provider:           aiClient.Provider(),
+				Model:              aiClient.Model(),
+			}
 			aiResult = map[string]any{
-				"tokenSavings": savings,
-				"cached":       cached,
-				"provider":     aiClient.Provider(),
-				"model":        aiClient.Model(),
+				"tokenSavings":   savings,
+				"cached":         cached,
+				"provider":       aiClient.Provider(),
+				"model":          aiClient.Model(),
+				"patch":          patch,
+				"sourceCacheKey": savings.SourceCacheKey,
 			}
 			if body.Hosted {
 				if allowance, err := h.hostedDraftAllowance(ctx, p); err == nil {
@@ -204,6 +236,16 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "customize failed")
 				return
+			}
+			if body.Save {
+				baseVer := resume.MappingVersion
+				_, _, baseHash, _ := extractResumeStructure(resume.Mapping)
+				variantMeta = VariantMeta{
+					BaseMappingVersion: &baseVer,
+					BaseContentHash:    baseHash,
+					BaseMapping:        resume.Mapping,
+					Patch:              computeVariantPatch(resume.Mapping, customized),
+				}
 			}
 		}
 	}
@@ -225,6 +267,10 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 		resp[key] = value
 	}
 
+	if changes, _, diffErr := DiffResumeMappings(resume.Mapping, customized); diffErr == nil && len(changes) > 0 {
+		resp["changes"] = changes
+	}
+
 	if body.Save {
 		label := strings.TrimSpace(body.Label)
 		if label == "" {
@@ -238,7 +284,14 @@ func (h *Handler) handleCustomize(w http.ResponseWriter, r *http.Request) {
 			Title:   strings.TrimSpace(body.JobTitle),
 			Company: strings.TrimSpace(body.JobCompany),
 		}
-		variant, err := h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, label, focus, targetRole, mode, customized, job)
+		var variant *ResumeVariant
+		if metaStore, ok := h.repo.(interface {
+			CreateResumeVariantWithMeta(ctx context.Context, resumeID, ownerID, label, focus, targetRole, mode string, mapping json.RawMessage, job VariantJob, meta VariantMeta) (*ResumeVariant, error)
+		}); ok {
+			variant, err = metaStore.CreateResumeVariantWithMeta(ctx, resume.ID, p.ID, label, focus, targetRole, mode, customized, job, variantMeta)
+		} else {
+			variant, err = h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, label, focus, targetRole, mode, customized, job)
+		}
 		if errors.Is(err, ErrVariantLimit) {
 			writeVariantLimit(w)
 			return
@@ -285,7 +338,13 @@ func (h *Handler) tailorResumeWithRAG(
 	var origMapping Mapping
 	_ = json.Unmarshal(resume.Mapping, &origMapping)
 	chunks := h.loadEmbeddedChunks(ctx, resume)
-	resumeHash := resumeContentFingerprint(chunks, resume.Mapping)
+	// Use career-evidence content hash (excludes contact, templateId, presentation)
+	// so fixing a phone number or switching templates never busts tailor reuse or
+	// provider prompt-cache keys.
+	_, _, resumeHash, _ := extractResumeStructure(resume.Mapping)
+	if resumeHash == "" {
+		resumeHash = resumeContentFingerprint(chunks, resume.Mapping)
+	}
 
 	jdMaxRunes := 2400
 	topK := 6
@@ -337,6 +396,7 @@ func (h *Handler) tailorResumeWithRAG(
 		if raw, hit := h.cachedAIResponse(ctx, resume.ID, profileID, cacheKey, false); hit {
 			if applyErr := applyPatch(raw); applyErr == nil {
 				tokenSavings.CacheHitKind = "exact"
+				tokenSavings.SourceCacheKey = cacheKey
 				tokenSavings.SimilarityPercent = 100
 				tokenSavings.SentChunkTokens = 0
 				tokenSavings.SavedTokens = tokenSavings.TotalResumeTokens + distilled.OriginalTokens
@@ -348,6 +408,9 @@ func (h *Handler) tailorResumeWithRAG(
 		if simHit, ok := h.findSimilarCachedTailor(ctx, resume.ID, profileID, resumeHash, depth, distilled.Fingerprint); ok {
 			if applyErr := applyPatch(simHit.Patch); applyErr == nil {
 				tokenSavings.CacheHitKind = "similar"
+				tokenSavings.SourceCacheKey = simHit.CacheKey
+				tokenSavings.ReusedProvider = simHit.Provider
+				tokenSavings.ReusedModel = simHit.Model
 				tokenSavings.SimilarityPercent = simHit.SimilarityPercent
 				tokenSavings.MatchedFromLabel = simHit.MatchedLabel
 				tokenSavings.SentChunkTokens = 0
@@ -364,7 +427,7 @@ func (h *Handler) tailorResumeWithRAG(
 	}
 
 	var promptCachedTokens int
-	call := func(ctx context.Context) (json.RawMessage, error) {
+	call := func(ctx context.Context) (json.RawMessage, int, int, error) {
 		res, callErr := jobai.PatchResumeChunksCached(
 			ctx, ai, "tailor", patchCtx, "", focus, targetRole, distilled.Text, "",
 			jobai.PatchResumeOptions{
@@ -374,23 +437,27 @@ func (h *Handler) tailorResumeWithRAG(
 			},
 		)
 		if callErr != nil {
-			return nil, callErr
+			return nil, 0, 0, callErr
 		}
 		promptCachedTokens = res.CachedPromptTokens
-		return wrapCachedTailorResponse(resumeHash, depth, targetLabel, distilled.Fingerprint, res.Raw), nil
+		return wrapCachedTailorResponse(resumeHash, depth, targetLabel, distilled.Fingerprint, res.Raw), res.PromptTokens, res.CompletionTokens, nil
 	}
 
 	var cached bool
 	var err error
 	if hosted != nil {
-		cached, err = h.runHostedDraft(ctx, hosted, resume.ID, ai, cacheKey, call, applyPatch)
+		cached, err = h.runHostedDraft(ctx, hosted, resume.ID, ai, aiCacheOpCustomize, cacheKey, func(ctx context.Context) (json.RawMessage, error) {
+			raw, _, _, callErr := call(ctx)
+			return raw, callErr
+		}, applyPatch)
 	} else {
-		cached, err = h.runCachedResumeAI(ctx, profileID, resume.ID, ai, aiCacheOpCustomize, cacheKey, fresh,
-			func() (json.RawMessage, error) { return call(ctx) }, applyPatch)
+		cached, err = h.runCachedResumeAIWithUsage(ctx, profileID, resume.ID, ai, aiCacheOpCustomize, cacheKey, fresh,
+			func() (json.RawMessage, int, int, error) { return call(ctx) }, applyPatch)
 	}
 	if err != nil {
 		return nil, TokenSavingsStats{}, false, err
 	}
+	tokenSavings.SourceCacheKey = cacheKey
 	if cached {
 		tokenSavings.CacheHitKind = "exact"
 		tokenSavings.SimilarityPercent = 100
@@ -399,8 +466,10 @@ func (h *Handler) tailorResumeWithRAG(
 		tokenSavings.SavedPercent = 100
 	} else {
 		tokenSavings.PromptCachedTokens = promptCachedTokens
+		// Report RAG + JD distillation savings separately from provider prompt-cache
+		// hits so overlapping cached tokens are never double-counted in SavedTokens.
 		totalBaseline := tokenSavings.TotalResumeTokens + distilled.OriginalTokens
-		totalSaved := tokenSavings.SavedTokens + distilled.SavedTokens + promptCachedTokens
+		totalSaved := tokenSavings.SavedTokens + distilled.SavedTokens
 		if totalBaseline > 0 {
 			if totalSaved > totalBaseline {
 				totalSaved = totalBaseline

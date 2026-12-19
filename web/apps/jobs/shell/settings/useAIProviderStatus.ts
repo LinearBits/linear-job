@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AI_PROVIDER_CATALOG,
+  DEFAULT_CUSTOM_ENDPOINT_PRESETS,
   getIntegrationCatalog,
   getProfileIntegrations,
   type AIProviderDefinition,
   type AIProviderId,
   type AIProviderIntegrationStatus,
+  type CustomEndpointPreset,
   type ProfileIntegrations,
 } from '@/platform/api/profileIntegrationsApi';
 
@@ -29,6 +31,10 @@ export function useAIProviderStatus(
 ) {
   const [status, setStatus] = useState<ProfileIntegrations | null>(null);
   const [catalog, setCatalog] = useState<AIProviderDefinition[] | null>(null);
+  const [customPresets, setCustomPresets] = useState<CustomEndpointPreset[]>([
+    ...DEFAULT_CUSTOM_ENDPOINT_PRESETS,
+  ]);
+  const [localEndpointsAllowed, setLocalEndpointsAllowed] = useState(false);
   const [loading, setLoading] = useState(enabled);
   const [loadFailed, setLoadFailed] = useState(false);
   const generation = useRef(0);
@@ -49,14 +55,23 @@ export function useAIProviderStatus(
       onLoadRef.current?.(integrations.data);
     } else setLoadFailed(true);
     if (nextCatalog?.aiProviders.length) setCatalog(nextCatalog.aiProviders);
+    if (nextCatalog?.customPresets?.length) setCustomPresets(nextCatalog.customPresets);
+    if (typeof nextCatalog?.localEndpointsAllowed === 'boolean') {
+      setLocalEndpointsAllowed(nextCatalog.localEndpointsAllowed);
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => {
     if (!enabled) return;
     void reload();
+    const onChanged = () => {
+      void reload();
+    };
+    window.addEventListener('linearbits:ai-provider-changed', onChanged);
     return () => {
       generation.current += 1;
+      window.removeEventListener('linearbits:ai-provider-changed', onChanged);
     };
   }, [enabled, reload]);
 
@@ -80,5 +95,16 @@ export function useAIProviderStatus(
     [status],
   );
 
-  return { status, setStatus, providers, loading, loadFailed, disabled, savedFor, reload };
+  return {
+    status,
+    setStatus,
+    providers,
+    customPresets,
+    localEndpointsAllowed,
+    loading,
+    loadFailed,
+    disabled,
+    savedFor,
+    reload,
+  };
 }

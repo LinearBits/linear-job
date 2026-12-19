@@ -12,6 +12,7 @@ import {
   type ResumeDirectoryEntry,
   type ResumesApiResult,
   type ResumeSummary,
+  type ResumeVariant,
 } from './resumesApiClient';
 
 export type { ResumeFormatCatalog } from './resumeFormats';
@@ -340,4 +341,36 @@ export async function createResumeFromMapping(source: {
   if (!result.ok) return result;
   if (!result.data?.id) return { ok: false, error: 'Could not confirm that the résumé was saved.' };
   return { ok: true, resume: result.data };
+}
+
+/** Update only templateId / presentation on a base résumé (0 tokens, preserves cache). */
+export function updateResumePresentation(
+  id: string,
+  payload: { templateId?: string; presentation?: ResumeMapping['presentation'] },
+): Promise<ResumesApiResult<Resume>> {
+  return resumesFetch<Resume>(`/api/resumes/${encodeURIComponent(id)}/presentation`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
+/** Set or clear a variant's template override (0 tokens; inheritTemplate resets to base). */
+export function updateResumeVariantTemplate(
+  resumeId: string,
+  variantId: string,
+  payload: {
+    templateId?: string;
+    presentation?: ResumeMapping['presentation'];
+    inheritTemplate?: boolean;
+  },
+): Promise<ResumesApiResult<ResumeVariant>> {
+  return resumesFetch<ResumeVariant>(
+    `/api/resumes/${encodeURIComponent(resumeId)}/variants/${encodeURIComponent(variantId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    },
+  );
 }

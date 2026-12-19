@@ -83,14 +83,22 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
     setNonce((n) => n + 1);
   }, []);
 
-  // A key is added in Settings, often in another tab: ask again on return.
+  // A key may be added in Settings, the global connect dialog, or another tab.
   useEffect(() => {
     if (!enabled || account === 'guest') return;
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh();
     };
+    const onProviderChanged = () => {
+      routeByAccount.delete(account);
+      refresh();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
+    window.addEventListener('linearbits:ai-provider-changed', onProviderChanged);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('linearbits:ai-provider-changed', onProviderChanged);
+    };
   }, [account, refresh, enabled]);
   return {
     route: read?.account === account ? read.route : null,

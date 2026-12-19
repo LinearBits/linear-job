@@ -10,9 +10,27 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+func syncResumeStructureMeta(ctx context.Context, tx pgx.Tx, resumeID pgtype.UUID, mapping json.RawMessage) error {
+	templateID, presentation, contentHash, sectionHashes := extractResumeStructure(mapping)
+	hashesJSON, err := json.Marshal(sectionHashes)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `
+		update linear_job.resumes
+		set template_id = $2,
+		    presentation = $3::jsonb,
+		    content_hash = $4,
+		    section_hashes = $5::jsonb
+		where id = $1::uuid
+	`, resumeID, templateID, []byte(presentation), contentHash, hashesJSON)
+	return err
+}
 
 const MaxResumesPerOwner = 4
 
@@ -187,6 +205,9 @@ func (r *Repository) CreateResumeUpload(
 	}
 	resumeID, err := database.ParseUUID(row.ID)
 	if err != nil {
+		return nil, err
+	}
+	if err := syncResumeStructureMeta(ctx, tx, resumeID, mapping); err != nil {
 		return nil, err
 	}
 	chunks = EnsureLocalChunkEmbeddings(chunks)
@@ -377,17 +398,33 @@ for update`, resumeID, ownerUUID).Scan(&current)
 		return nil, false, err
 	}
 	if mapping != nil {
-		chunks := BuildResumeChunks(json.RawMessage(row.Mapping), row.RawText)
-		chunks, err = preserveResumeChunkEmbeddings(ctx, qtx, resumeID, chunks)
-		if err != nil {
+		var prevContentHash, prevHeadlineHash string
+		if err := tx.QueryRow(ctx, `
+			select content_hash, coalesce(section_hashes->>'headline', '')
+			from linear_job.resumes where id = $1::uuid
+		`, resumeID).Scan(&prevContentHash, &prevHeadlineHash); err != nil {
 			return nil, false, err
 		}
-		chunks = EnsureLocalChunkEmbeddings(chunks)
-		if err := qtx.DeleteResumeChunks(ctx, resumeID); err != nil {
+		_, _, newContentHash, newSectionHashes := extractResumeStructure(json.RawMessage(row.Mapping))
+		newHeadlineHash := newSectionHashes["headline"]
+		if err := syncResumeStructureMeta(ctx, tx, resumeID, json.RawMessage(row.Mapping)); err != nil {
 			return nil, false, err
 		}
-		if err := insertResumeChunks(ctx, tx, resumeID, chunks); err != nil {
-			return nil, false, err
+		// Skip chunk rebuild and embedding work when only non-headline contact
+		// details, templateId, or presentation changed.
+		if prevContentHash == "" || newContentHash == "" || prevContentHash != newContentHash || prevHeadlineHash != newHeadlineHash {
+			chunks := BuildResumeChunks(json.RawMessage(row.Mapping), row.RawText)
+			chunks, err = preserveResumeChunkEmbeddings(ctx, qtx, resumeID, chunks)
+			if err != nil {
+				return nil, false, err
+			}
+			chunks = EnsureLocalChunkEmbeddings(chunks)
+			if err := qtx.DeleteResumeChunks(ctx, resumeID); err != nil {
+				return nil, false, err
+			}
+			if err := insertResumeChunks(ctx, tx, resumeID, chunks); err != nil {
+				return nil, false, err
+			}
 		}
 		row, err = qtx.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{
 			ID: resumeID, OwnerProfileID: ownerUUID,
@@ -395,6 +432,70 @@ for update`, resumeID, ownerUUID).Scan(&current)
 		if err != nil {
 			return nil, false, err
 		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, false, err
+	}
+	res := resumeFromOwner(row)
+	return &res, true, nil
+}
+
+// UpdateResumePresentation updates only templateId and presentation metadata on
+// a résumé without touching content_hash, section_hashes, raw_text, or chunks.
+func (r *Repository) UpdateResumePresentation(
+	ctx context.Context,
+	id, ownerID, templateID string,
+	presentation json.RawMessage,
+) (*Resume, bool, error) {
+	resumeID, ok := database.ResourceUUID(id)
+	if !ok {
+		return nil, false, nil
+	}
+	ownerUUID, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return nil, false, err
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	qtx := r.db.Q.WithTx(tx)
+	var existingMapping []byte
+	err = tx.QueryRow(ctx, `
+		select mapping from linear_job.resumes
+		where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
+		for update
+	`, resumeID, ownerUUID).Scan(&existingMapping)
+	if database.IsNoRows(err) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	updatedMapping, err := applyPresentationToMapping(json.RawMessage(existingMapping), templateID, presentation)
+	if err != nil {
+		return nil, false, err
+	}
+	normTemplate, normPres, _, _ := extractResumeStructure(updatedMapping)
+	rows, err := qtx.UpdateResumePresentation(ctx, postgres.UpdateResumePresentationParams{
+		TemplateID:     normTemplate,
+		Presentation:   []byte(normPres),
+		Mapping:        []byte(updatedMapping),
+		ID:             resumeID,
+		OwnerProfileID: ownerUUID,
+	})
+	if err != nil {
+		return nil, false, err
+	}
+	if rows == 0 {
+		return nil, false, nil
+	}
+	row, err := qtx.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{
+		ID: resumeID, OwnerProfileID: ownerUUID,
+	})
+	if err != nil {
+		return nil, false, err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, false, err

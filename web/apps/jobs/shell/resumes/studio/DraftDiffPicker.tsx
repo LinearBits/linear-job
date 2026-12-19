@@ -21,33 +21,54 @@ function revertBulletInMapping(
   baseMapping: ResumeMapping,
   pair: BulletDiffPair,
 ): ResumeMapping {
+  // Match by the displayed `before` text first, falling back to deleting a
+  // newly inserted bullet if there was no base bullet to restore.
+  const isNewBullet = pair.before === '(New bullet)';
   if (pair.section === 'experience') {
-    const baseText = baseMapping.experience?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text;
-    if (baseText === undefined) return draftMapping;
-    const experience = (draftMapping.experience ?? []).map((role, ri) =>
-      ri !== pair.itemIndex
-        ? role
-        : {
-            ...role,
-            bullets: (role.bullets ?? []).map((b, bi) =>
-              bi !== pair.bulletIndex ? b : { ...b, text: baseText },
-            ),
-          },
-    );
+    const baseText = isNewBullet
+      ? undefined
+      : (baseMapping.experience?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text ?? pair.before);
+    const experience = (draftMapping.experience ?? []).map((role, ri) => {
+      if (ri !== pair.itemIndex) return role;
+      const bullets = role.bullets ?? [];
+      if (isNewBullet) {
+        return { ...role, bullets: bullets.filter((b) => (b.text ?? '').trim() !== pair.after) };
+      }
+      const nextText = baseText ?? pair.before;
+      return {
+        ...role,
+        bullets: bullets.map((b, bi) => {
+          if ((b.text ?? '').trim() === pair.after) return { ...b, text: nextText };
+          if (bi === pair.bulletIndex && !bullets.some((x) => (x.text ?? '').trim() === pair.after)) {
+            return { ...b, text: nextText };
+          }
+          return b;
+        }),
+      };
+    });
     return { ...draftMapping, experience };
   }
-  const baseText = baseMapping.projects?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text;
-  if (baseText === undefined) return draftMapping;
-  const projects = (draftMapping.projects ?? []).map((proj, pi) =>
-    pi !== pair.itemIndex
-      ? proj
-      : {
-          ...proj,
-          bullets: (proj.bullets ?? []).map((b, bi) =>
-            bi !== pair.bulletIndex ? b : { ...b, text: baseText },
-          ),
-        },
-  );
+  const baseText = isNewBullet
+    ? undefined
+    : (baseMapping.projects?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text ?? pair.before);
+  const projects = (draftMapping.projects ?? []).map((proj, pi) => {
+    if (pi !== pair.itemIndex) return proj;
+    const bullets = proj.bullets ?? [];
+    if (isNewBullet) {
+      return { ...proj, bullets: bullets.filter((b) => (b.text ?? '').trim() !== pair.after) };
+    }
+    const nextText = baseText ?? pair.before;
+    return {
+      ...proj,
+      bullets: bullets.map((b, bi) => {
+        if ((b.text ?? '').trim() === pair.after) return { ...b, text: nextText };
+        if (bi === pair.bulletIndex && !bullets.some((x) => (x.text ?? '').trim() === pair.after)) {
+          return { ...b, text: nextText };
+        }
+        return b;
+      }),
+    };
+  });
   return { ...draftMapping, projects };
 }
 
@@ -231,9 +252,27 @@ export function DraftDiffPicker({
             ) : null}
           </div>
           <p className="text-[11px] text-ink2">
-            <span className="font-medium text-ink">Tailored:</span>{' '}
-            {draftSkillNames.slice(0, 12).join(', ')}
-            {draftSkillNames.length > 12 ? ` (+${draftSkillNames.length - 12} more)` : ''}
+            {(() => {
+              const baseSet = new Set(baseMapping.skills.map((s) => s.name.trim().toLowerCase()));
+              const draftSet = new Set(draftSkillNames.map((n) => n.trim().toLowerCase()));
+              const added = draftSkillNames.filter((n) => !baseSet.has(n.trim().toLowerCase()));
+              const removed = baseMapping.skills
+                .map((s) => s.name)
+                .filter((n) => !draftSet.has(n.trim().toLowerCase()));
+              return (
+                <>
+                  <span className="font-medium text-ink">Tailored:</span>{' '}
+                  {draftSkillNames.slice(0, 12).join(', ')}
+                  {draftSkillNames.length > 12 ? ` (+${draftSkillNames.length - 12} more)` : ''}
+                  {added.length > 0 ? (
+                    <span className="ml-1.5 text-good">+{added.length} added ({added.slice(0, 4).join(', ')})</span>
+                  ) : null}
+                  {removed.length > 0 ? (
+                    <span className="ml-1.5 text-ink3">−{removed.length} removed</span>
+                  ) : null}
+                </>
+              );
+            })()}
           </p>
         </div>
       ) : null}
@@ -254,18 +293,26 @@ export function DraftDiffPicker({
                     <Check className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
                     {pair.status === 'rewritten' ? 'Rewritten' : 'Reordered'}
                   </span>
-                  {!readOnly && pair.before !== '(New bullet)' ? (
+                  {!readOnly ? (
                     <button
                       type="button"
                       className="jobs-btn-soft rstudio-mini"
                       onClick={() =>
                         onUpdateDraft(revertBulletInMapping(draft.mapping, baseMapping, pair))
                       }
-                      aria-label={`Revert bullet in ${pair.role}`}
-                      title="Keep original bullet from base résumé"
+                      aria-label={
+                        pair.before === '(New bullet)'
+                          ? `Remove new bullet in ${pair.role}`
+                          : `Revert bullet in ${pair.role}`
+                      }
+                      title={
+                        pair.before === '(New bullet)'
+                          ? 'Remove this newly added bullet'
+                          : 'Keep original bullet from base résumé'
+                      }
                     >
                       <RotateCcw className="h-2.5 w-2.5" aria-hidden />
-                      Revert
+                      {pair.before === '(New bullet)' ? 'Remove' : 'Revert'}
                     </button>
                   ) : null}
                 </div>

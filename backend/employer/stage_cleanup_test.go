@@ -49,7 +49,7 @@ func TestTerminalApplicantAllowsOnlyInterviewCloseOut(t *testing.T) {
 }
 
 func TestKnownPreferenceEventPerWorkspace(t *testing.T) {
-	for _, event := range []string{"*", "reply", "interview", "stage_change", "job_match", "ai_apply_needs_you"} {
+	for _, event := range []string{"*", "reply", "interview", "stage_change", "job_match", "in_progress_reminder", "ai_apply_needs_you"} {
 		if !knownPreferenceEvent("candidate", event) {
 			t.Fatalf("candidate event %q rejected", event)
 		}

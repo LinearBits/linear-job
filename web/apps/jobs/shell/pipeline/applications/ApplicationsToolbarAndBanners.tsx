@@ -307,6 +307,7 @@ export function ApplicationsToolbarAndBanners({
                   Pick stage…
                 </option>
                 <option value="saved">Saved</option>
+                <option value="in_progress">In progress</option>
                 <option value="applied">Applied</option>
                 <option value="interviewing">Interviewing</option>
                 <option value="offer">Offer</option>

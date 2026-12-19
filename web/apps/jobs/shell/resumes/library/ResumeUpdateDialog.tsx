@@ -8,6 +8,7 @@ import { previewResumeFile, type ResumeMapping } from '../data/resumesApi';
 import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resumePortableImport';
 import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
@@ -75,7 +76,19 @@ export function ResumeUpdateDialog({
 }) {
   const titleId = useId();
   const access = useResumeImportGate(open);
-  const ready = open && access.status === 'ready';
+  const connectAi = useJobsConnectAIOptional();
+  const openConnect = useCallback(() => {
+    if (connectAi) {
+      connectAi.openConnectAi({
+        reason: 'Connect your LLM to parse PDF, Word, or text updates. JSON and Markdown files merge without an LLM.',
+        onConnected: () => access.refresh(),
+      });
+      return;
+    }
+    onOpenSettings();
+  }, [access, connectAi, onOpenSettings]);
+  const aiReady = open && access.status === 'ready';
+  const ready = open;
   const inputRef = useRef<HTMLInputElement>(null);
   const { accept, extensionSentence, validate } = useResumeFormats(open);
   const [parsing, setParsing] = useState(false);
@@ -139,10 +152,18 @@ export function ResumeUpdateDialog({
           setIncomingMapping(parsed.mapping);
           return;
         }
+        if (!aiReady) {
+          openConnect();
+          return;
+        }
         const res = await previewResumeFile(file, currentTitle);
         if (!current()) return;
         if (!res.ok) {
+          setIncomingName('');
           setError(res.error, res.code);
+          if (showProviderSettings(res.code) || isOpenAIKeyError(res.error)) {
+            openConnect();
+          }
           return;
         }
         if (
@@ -151,11 +172,15 @@ export function ResumeUpdateDialog({
           res.data.parseMode !== 'ai' ||
           !res.data.mapping
         ) {
-          setError(
+          setIncomingName('');
+          const msg =
             res.data.parseError ||
-              'AI could not read this résumé. Check your provider in Settings → AI and try again.',
-            res.data.parseErrorCode ?? 'resume_ai_parse_failed',
-          );
+            'AI could not read this résumé. Connect or verify your LLM and try again.';
+          const code = res.data.parseErrorCode ?? 'resume_ai_parse_failed';
+          setError(msg, code);
+          if (showProviderSettings(code) || isOpenAIKeyError(msg)) {
+            openConnect();
+          }
           return;
         }
         setIncomingMapping(res.data.mapping);
@@ -165,7 +190,7 @@ export function ResumeUpdateDialog({
         if (current()) setParsing(false);
       }
     },
-    [currentTitle, validate, ready],
+    [aiReady, currentTitle, openConnect, validate, ready],
   );
 
   // Reset state cleanly when closing, and auto-parse a dropped initialFile in an effect.
@@ -310,8 +335,8 @@ export function ResumeUpdateDialog({
           <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
             {error.message}
             {(showProviderSettings(error.code) || isOpenAIKeyError(error.message)) && (
-              <button type="button" className="ml-2 underline" onClick={onOpenSettings}>
-                Open AI settings
+              <button type="button" className="ml-2 underline" onClick={openConnect}>
+                Connect your LLM
               </button>
             )}
           </p>

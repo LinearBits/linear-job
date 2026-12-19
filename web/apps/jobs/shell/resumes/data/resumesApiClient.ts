@@ -76,6 +76,14 @@ export interface ResumeVariant {
   jobId?: string;
   jobTitle?: string;
   jobCompany?: string;
+  baseMappingVersion?: number;
+  baseContentHash?: string;
+  templateId?: string;
+  inheritsTemplate?: boolean;
+  baseChanged?: boolean;
+  provider?: string;
+  model?: string;
+  sourceCacheKey?: string;
   createdAt: string;
 }
 

@@ -9,7 +9,7 @@ import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
 export const LETTER_PAGE_SIZE = 12;
 export const JOB_SEARCH_PAGE_SIZE = 100;
 export const COVER_AI_ACCESS_ERROR =
-  'Connect an AI key in Settings, or choose a plan with platform AI.';
+  'Connect your LLM provider (Claude, ChatGPT, Gemini, Ollama, or any OpenAI-compatible endpoint) to generate letters.';
 /** AI keys live in Jobs settings — AI Apply is a Pro page and would dead-end a free account. */
 export const AI_KEYS_PATH = `${JOBS_PATHS.settings}#ai-keys`;
 

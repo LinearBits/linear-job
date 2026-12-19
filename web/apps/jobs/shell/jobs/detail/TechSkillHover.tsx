@@ -17,15 +17,17 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  AlertTriangle,
+  ArrowUpRight,
   BookOpen,
   CheckCircle2,
+  FileText,
   Info,
   MessageSquare,
   Plus,
   Sparkles,
 } from 'lucide-react';
 import { useLiveTechSkills } from '@/content/techSkillsLive';
+import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
@@ -42,6 +44,7 @@ import {
   skillLabel,
   skillVocabularyVersion,
 } from '@jobs/shell/jobs/data/skillSpans';
+import { TechSkillInterviewPanel, TechSkillSignalsPanel } from './TechSkillHoverPanels';
 import './TechSkillHover.css';
 
 /**
@@ -59,7 +62,15 @@ export function useSkillVocabulary(): { version: number; encyclopediaOn: boolean
   return { version: skillVocabularyVersion(), encyclopediaOn };
 }
 
-type HoverTab = 'overview' | 'interview' | 'cheatsheet';
+type HoverTab = 'overview' | 'signals' | 'interview' | 'cheatsheet';
+
+function openLearnRoute(event: MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  navigateToAppUrl(href);
+}
 
 /** Popover body: what the skill is, what to know about it, and where to read more. */
 export function TechSkillHoverBody({
@@ -84,15 +95,26 @@ export function TechSkillHoverBody({
   const entry = encyclopediaOn ? skillEntryFor(effectiveKey) : null;
   const label = entry?.name || skillLabel(effectiveKey);
   const summary = entry?.summary || `${label} — a technology this mentions.`;
+  const signals = entry?.resumeSignals ?? null;
   const reviewPoints = entry?.reviewPoints?.slice(0, 3) ?? [];
   const whenToUse = entry?.whenToUse?.slice(0, 2) ?? [];
+  const interviewQuestions = entry?.interviewQuestions?.slice(0, 3) ?? [];
   const interviewAngles = entry?.interviewAngles?.slice(0, 2) ?? [];
   const pitfalls = entry?.pitfalls?.slice(0, 2) ?? [];
   const cheatSheet = entry?.cheatSheet?.slice(0, 3) ?? [];
   const related = entry?.related?.slice(0, 5) ?? [];
 
-  const hasInterviewTab = interviewAngles.length > 0 || pitfalls.length > 0;
+  const hasSignalsTab = Boolean(
+    signals &&
+      (signals.expertiseLevels.length > 0 ||
+        signals.strongBulletPatterns.length > 0 ||
+        signals.weakBulletFlags.length > 0),
+  );
+  const hasInterviewTab =
+    interviewQuestions.length > 0 || interviewAngles.length > 0 || pitfalls.length > 0;
   const hasCheatSheetTab = cheatSheet.length > 0;
+  const techHref = entry ? `${pagePath('tech')}/${encodeURIComponent(entry.id)}` : null;
+  const practiceHref = techHref ? `${techHref}?tab=theory` : null;
 
   return (
     <div className="tech-skill-hover">
@@ -133,13 +155,17 @@ export function TechSkillHoverBody({
                   </span>
                 ))}
               </div>
+            ) : encyclopediaOn && !entry ? (
+              <div className="mt-0.5">
+                <span className="tech-skill-hover__cat-pill">Not in Encyclopedia yet</span>
+              </div>
             ) : null}
           </div>
         </div>
       </div>
 
       {/* Micro-tabs when rich encyclopedia data is present */}
-      {entry && (hasInterviewTab || hasCheatSheetTab) ? (
+      {entry && (hasSignalsTab || hasInterviewTab || hasCheatSheetTab) ? (
         <div className="tech-skill-hover__tabs" role="tablist" aria-label="Skill insights">
           <button
             type="button"
@@ -154,6 +180,21 @@ export function TechSkillHoverBody({
             <BookOpen className="h-3 w-3" aria-hidden />
             Overview
           </button>
+          {hasSignalsTab ? (
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'signals'}
+              onClick={() => setActiveTab('signals')}
+              className={cn(
+                'tech-skill-hover__tab',
+                activeTab === 'signals' && 'tech-skill-hover__tab--active',
+              )}
+            >
+              <FileText className="h-3 w-3" aria-hidden />
+              Resume Signals
+            </button>
+          ) : null}
           {hasInterviewTab ? (
             <button
               type="button"
@@ -246,44 +287,16 @@ export function TechSkillHoverBody({
         </>
       ) : null}
 
+      {/* Tab Body: Resume Signals */}
+      {activeTab === 'signals' && signals ? <TechSkillSignalsPanel signals={signals} /> : null}
+
       {/* Tab Body: Interview & Pitfalls */}
       {activeTab === 'interview' ? (
-        <div className="space-y-2.5">
-          {interviewAngles.length > 0 ? (
-            <div className="tech-skill-hover__section">
-              <span className="tech-skill-hover__know-label">Interview angles</span>
-              <div className="space-y-1.5">
-                {interviewAngles.map((ia) => (
-                  <div
-                    key={ia.prompt}
-                    className="rounded-md bg-panel2/70 p-2 border border-edge/60"
-                  >
-                    <div className="font-semibold text-ink text-[11px]">{ia.prompt}</div>
-                    {ia.notes ? (
-                      <div className="text-ink3 text-[10.5px] mt-0.5">{ia.notes}</div>
-                    ) : null}
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          {pitfalls.length > 0 ? (
-            <div className="tech-skill-hover__section">
-              <span className="tech-skill-hover__know-label">Common pitfalls</span>
-              <div className="space-y-1.5">
-                {pitfalls.map((pf) => (
-                  <div key={pf.title} className="flex items-start gap-1.5 text-[11px]">
-                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
-                    <div>
-                      <span className="font-semibold text-ink">{pf.title}</span>
-                      {pf.detail ? <span className="text-ink3"> — {pf.detail}</span> : null}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          ) : null}
-        </div>
+        <TechSkillInterviewPanel
+          interviewQuestions={interviewQuestions}
+          interviewAngles={interviewAngles}
+          pitfalls={pitfalls}
+        />
       ) : null}
 
       {/* Tab Body: Cheat Sheet */}
@@ -302,16 +315,40 @@ export function TechSkillHoverBody({
       ) : null}
 
       {/* Footer Actions */}
-      {onAddSkill && !inResume ? (
-        <div className="flex items-center justify-end gap-2 pt-1.5 border-t border-edge/60">
-          <button
-            type="button"
-            onClick={() => onAddSkill(label)}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[11px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink"
-          >
-            <Plus className="h-3 w-3" aria-hidden />
-            Add to Résumé
-          </button>
+      {(onAddSkill && !inResume) || (encyclopediaOn && techHref && practiceHref) ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-edge/60">
+          {encyclopediaOn && techHref && practiceHref ? (
+            <div className="flex items-center gap-2.5 text-[11px]">
+              <a
+                href={techHref}
+                onClick={(e) => openLearnRoute(e, techHref)}
+                className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
+              >
+                Open in Encyclopedia
+                <ArrowUpRight className="h-3 w-3" aria-hidden />
+              </a>
+              <a
+                href={practiceHref}
+                onClick={(e) => openLearnRoute(e, practiceHref)}
+                className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
+              >
+                Practice Qs
+                <ArrowUpRight className="h-3 w-3" aria-hidden />
+              </a>
+            </div>
+          ) : (
+            <span />
+          )}
+          {onAddSkill && !inResume ? (
+            <button
+              type="button"
+              onClick={() => onAddSkill(label)}
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[11px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink"
+            >
+              <Plus className="h-3 w-3" aria-hidden />
+              Add to Résumé
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

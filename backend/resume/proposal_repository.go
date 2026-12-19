@@ -128,6 +128,9 @@ update linear_job.resumes
 		[]byte(mapping), parseMode, encodeParseDiagnostics(diagnostics), resumeID, ownerUUID); err != nil {
 		return nil, false, err
 	}
+	if err := syncResumeStructureMeta(ctx, tx, resumeID, mapping); err != nil {
+		return nil, false, err
+	}
 	qtx := r.db.Q.WithTx(tx)
 	if _, err := qtx.CreateResumeSnapshot(ctx, postgres.CreateResumeSnapshotParams{
 		ResumeID:       resumeID,

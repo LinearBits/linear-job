@@ -88,18 +88,44 @@ type ResumeDirectoryEntry struct {
 // tracked job posting from the Hub, JobID/JobTitle/JobCompany link it back to
 // that job (JobID is nil for plain focus/role variants).
 type ResumeVariant struct {
-	ID             string          `json:"id"`
-	ResumeID       string          `json:"resumeId"`
-	OwnerProfileID string          `json:"ownerProfileId"`
-	Label          string          `json:"label"`
-	Focus          string          `json:"focus"`
-	TargetRole     string          `json:"targetRole"`
-	Mode           string          `json:"mode"`
-	Mapping        json.RawMessage `json:"mapping"`
-	JobID          *string         `json:"jobId,omitempty"`
-	JobTitle       string          `json:"jobTitle,omitempty"`
-	JobCompany     string          `json:"jobCompany,omitempty"`
-	CreatedAt      time.Time       `json:"createdAt"`
+	ID                   string          `json:"id"`
+	ResumeID             string          `json:"resumeId"`
+	OwnerProfileID       string          `json:"ownerProfileId"`
+	Label                string          `json:"label"`
+	Focus                string          `json:"focus"`
+	TargetRole           string          `json:"targetRole"`
+	Mode                 string          `json:"mode"`
+	Mapping              json.RawMessage `json:"mapping"`
+	JobID                *string         `json:"jobId,omitempty"`
+	JobTitle             string          `json:"jobTitle,omitempty"`
+	JobCompany           string          `json:"jobCompany,omitempty"`
+	BaseMappingVersion   *int            `json:"baseMappingVersion,omitempty"`
+	BaseContentHash      string          `json:"baseContentHash,omitempty"`
+	Patch                json.RawMessage `json:"patch,omitempty"`
+	TemplateID           string          `json:"templateId,omitempty"`
+	Presentation         json.RawMessage `json:"presentation,omitempty"`
+	SourceCacheKey       string          `json:"sourceCacheKey,omitempty"`
+	Provider             string          `json:"provider,omitempty"`
+	Model                string          `json:"model,omitempty"`
+	IsMaterializedLegacy bool            `json:"isMaterializedLegacy,omitempty"`
+	InheritsTemplate     bool            `json:"inheritsTemplate"`
+	BaseChanged          bool            `json:"baseChanged,omitempty"`
+	CreatedAt            time.Time       `json:"createdAt"`
+}
+
+// VariantMeta carries optional delta-storage, cache-provenance, and template
+// override fields when creating a resume variant.
+type VariantMeta struct {
+	BaseMappingVersion *int
+	BaseContentHash    string
+	BaseMapping        json.RawMessage
+	Patch              json.RawMessage
+	TemplateID         string
+	Presentation       json.RawMessage
+	SourceCacheKey     string
+	Provider           string
+	Model              string
+	KeepFullLegacy     bool
 }
 
 // VariantJob is the optional job-posting link supplied when tailoring a resume
@@ -213,18 +239,41 @@ func resumeFromOwner(row postgres.GetResumeByIDForOwnerRow) Resume {
 }
 
 func variantFromCreate(row postgres.CreateResumeVariantRow) ResumeVariant {
+	var baseVer *int
+	if row.BaseMappingVersion.Valid {
+		v := int(row.BaseMappingVersion.Int32)
+		baseVer = &v
+	}
+	var patch json.RawMessage
+	if len(row.Patch) > 0 && string(row.Patch) != "null" {
+		patch = json.RawMessage(row.Patch)
+	}
+	var pres json.RawMessage
+	if len(row.Presentation) > 0 && string(row.Presentation) != "null" {
+		pres = json.RawMessage(row.Presentation)
+	}
 	return ResumeVariant{
-		ID:             row.ID,
-		ResumeID:       row.ResumeID,
-		OwnerProfileID: row.OwnerProfileID,
-		Label:          row.Label,
-		Focus:          row.Focus,
-		TargetRole:     row.TargetRole,
-		Mode:           row.Mode,
-		Mapping:        json.RawMessage(row.Mapping),
-		JobID:          strPtrOrNil(database.PgUUIDString(row.JobID)),
-		JobTitle:       row.JobTitle,
-		JobCompany:     row.JobCompany,
-		CreatedAt:      database.PgTimestamptzTime(row.CreatedAt),
+		ID:                   row.ID,
+		ResumeID:             row.ResumeID,
+		OwnerProfileID:       row.OwnerProfileID,
+		Label:                row.Label,
+		Focus:                row.Focus,
+		TargetRole:           row.TargetRole,
+		Mode:                 row.Mode,
+		Mapping:              json.RawMessage(row.Mapping),
+		JobID:                strPtrOrNil(database.PgUUIDString(row.JobID)),
+		JobTitle:             row.JobTitle,
+		JobCompany:           row.JobCompany,
+		BaseMappingVersion:   baseVer,
+		BaseContentHash:      row.BaseContentHash,
+		Patch:                patch,
+		TemplateID:           row.TemplateID,
+		Presentation:         pres,
+		SourceCacheKey:       row.SourceCacheKey,
+		Provider:             row.Provider,
+		Model:                row.Model,
+		IsMaterializedLegacy: row.IsMaterializedLegacy,
+		InheritsTemplate:     row.TemplateID == "" && len(pres) == 0,
+		CreatedAt:            database.PgTimestamptzTime(row.CreatedAt),
 	}
 }

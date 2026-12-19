@@ -309,6 +309,9 @@ func (h *Hub) Workers() []Worker {
 		{Name: "jobs-interview-reminders", Run: func(ctx context.Context) {
 			h.jobs.RunInterviewReminderWorker(ctx, h.moduleActive(jobcontract.FlagJobsInterviews))
 		}},
+		{Name: "jobs-in-progress-reminders", Run: func(ctx context.Context) {
+			h.jobs.RunInProgressReminderWorker(ctx, h.active)
+		}},
 		{Name: "jobs-mail-forward", Run: func(ctx context.Context) { h.mailIn.RunForwardWorker(ctx, h.moduleActive(jobcontract.FlagJobsInbox)) }},
 		{Name: "jobs-telegram", Run: func(ctx context.Context) {
 			jobs.StartTelegramWorker(ctx, h.jobs, h.moduleActive(jobcontract.FlagJobsConnectors))

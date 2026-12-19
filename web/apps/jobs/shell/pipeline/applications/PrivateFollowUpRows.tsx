@@ -15,6 +15,7 @@ export function privateQueueGroups(items: PrivateItem[]) {
   return {
     all: due,
     urgent: due,
+    in_progress: [],
     interviews: due.filter((item) => ['Interview', 'Offer'].includes(item.stage)),
     applied: due.filter((item) => ['Applied', 'Waiting'].includes(item.stage)),
     saved: due.filter((item) => ['New', 'Verify'].includes(item.stage)),

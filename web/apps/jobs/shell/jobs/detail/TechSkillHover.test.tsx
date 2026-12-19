@@ -94,12 +94,57 @@ describe('SkillChipMark', () => {
 });
 
 describe('TechSkillHoverBody', () => {
-  it('shows the skill summary and review points inside the popover without linking to Learn', () => {
-    setLiveTechSkills({ skills: [JAVA], categories: [] });
+  it('shows the skill summary, resume signals, interview Qs, and encyclopedia links when the flag is on', () => {
+    setLiveTechSkills({
+      skills: [
+        {
+          ...JAVA,
+          resumeSignals: {
+            canonicalCategory: 'Languages',
+            typicalRoles: ['Backend Engineer'],
+            expertiseLevels: [{ level: 'senior', signals: ['Tuned G1/ZGC pause times'] }],
+            strongBulletPatterns: ['Cut p99 GC pause 70% tuning ZGC'],
+            weakBulletFlags: ['Listed Java with no JVM or production scale'],
+            verificationHints: ['Ask about happens-before'],
+            atsAliases: ['jdk'],
+          },
+          interviewQuestions: [
+            {
+              id: 'java-q1',
+              kind: 'concept',
+              difficulty: 'core',
+              question: 'Explain the Java Memory Model happens-before relation.',
+              whyAsked: 'Tests concurrency grounding.',
+              keyPoints: ['volatile', 'synchronized'],
+              conciseAnswer: 'Defines visibility ordering across threads.',
+              deepAnswer: 'Prevents instruction reordering across synchronization edges.',
+              redFlags: ['Thinking volatile makes ++ atomic'],
+              followUps: ['How does volatile differ from AtomicInteger?'],
+              source: 'curated',
+            },
+          ],
+        },
+      ],
+      categories: [],
+    });
     render(<TechSkillHoverBody skillKey="Java" />);
     expect(screen.getByText('Enterprise JVM language.')).toBeTruthy();
     expect(screen.getByText('Memory model')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Open in encyclopedia/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Open in Encyclopedia/ }).getAttribute('href')).toBe(
+      '/learn/tech/java',
+    );
+    expect(screen.getByRole('link', { name: /Practice Qs/ }).getAttribute('href')).toBe(
+      '/learn/tech/java?tab=theory',
+    );
+    expect(screen.getByRole('tab', { name: /Resume Signals/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /Interview & Pitfalls/ })).toBeTruthy();
+  });
+
+  it('shows Not in Encyclopedia yet for an unmatched skill while the flag is on', () => {
+    setLiveTechSkills({ skills: [JAVA], categories: [] });
+    render(<TechSkillHoverBody skillKey="ProprietaryFoo" />);
+    expect(screen.getByText('Not in Encyclopedia yet')).toBeTruthy();
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('loads the encyclopedia once while the flag is on', () => {

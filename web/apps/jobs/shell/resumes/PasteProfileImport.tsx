@@ -5,6 +5,7 @@ import { uploadResume, type Resume } from './data/resumesApi';
 import { showProviderSettings } from './data/resumeIntakeErrors';
 import { formatResumeAiError, isOpenAIKeyError } from './formatResumeAiError';
 import { ResumeImportGate, useResumeImportGate } from './library/ResumeImportGate';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 
 const MIN_LEN = 40;
 const TITLE_MAX = 60;
@@ -50,12 +51,23 @@ export function PasteProfileImport({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const access = useResumeImportGate();
+  const connectAi = useJobsConnectAIOptional();
+  const openConnect = () => {
+    if (connectAi) {
+      connectAi.openConnectAi({
+        reason: 'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse pasted résumé text.',
+        onConnected: () => access.refresh(),
+      });
+      return;
+    }
+    onOpenSettings();
+  };
   useEffect(() => {
     if (access.status === 'ready') textareaRef.current?.focus();
   }, [access.status]);
 
   if (access.status !== 'ready')
-    return <ResumeImportGate access={access} onOpenSettings={onOpenSettings} />;
+    return <ResumeImportGate access={access} onOpenSettings={openConnect} />;
 
   const trimmedLength = text.trim().length;
   const canImport = trimmedLength >= MIN_LEN && !busy && !disabled;
@@ -71,6 +83,9 @@ export function PasteProfileImport({
       const title = pastedProfileTitle(t);
       const res = await uploadResume(file, { title });
       if (!res.ok) {
+        if (showProviderSettings(res.code) || isOpenAIKeyError(res.error)) {
+          openConnect();
+        }
         setError({
           message: res.code ? res.error : formatResumeAiError(res.error),
           code: res.code,
@@ -139,11 +154,11 @@ export function PasteProfileImport({
           {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
             <button
               type="button"
-              onClick={onOpenSettings}
+              onClick={openConnect}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-ink underline underline-offset-2"
             >
               <KeyRound className="h-3.5 w-3.5" aria-hidden />
-              Open AI provider settings
+              Connect LLM provider
             </button>
           ) : null}
         </div>

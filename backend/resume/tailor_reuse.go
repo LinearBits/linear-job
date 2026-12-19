@@ -91,6 +91,7 @@ func resumeContentFingerprint(chunks []ResumeChunk, fallbackMapping []byte) stri
 
 type similarTailorHit struct {
 	Patch             json.RawMessage
+	CacheKey          string
 	SimilarityPercent int
 	MatchedLabel      string
 	Provider          string
@@ -128,6 +129,7 @@ func (h *Handler) findSimilarCachedTailor(
 			bestScore = score
 			best = similarTailorHit{
 				Patch:             patch,
+				CacheKey:          entry.Key,
 				SimilarityPercent: int(math.Round(score * 100)),
 				MatchedLabel:      strings.TrimSpace(env.Label),
 				Provider:          entry.Provider,

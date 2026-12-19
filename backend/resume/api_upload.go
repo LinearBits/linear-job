@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 
 	learnresume "github.com/LinearBits/linear-bits/shared/resumekit"
 )
@@ -172,12 +172,15 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	reading, err := client.ParseResume(ctx, extracted.Text)
+	parseStart := time.Now()
+	parseRes, err := client.ParseResumeWithUsage(ctx, extracted.Text)
+	h.recordResumeAIUsageTokens(ctx, p.ID, client, parseStart, parseRes.PromptTokens, parseRes.CompletionTokens, err)
 	if err != nil {
 		status, message := llm.ErrorResponse(err, "Your AI provider could not parse this résumé. Check the provider and model in Settings → AI, then try again.")
 		writeResumeExtractionErr(w, extractionOutcome{status, "resume_ai_parse_failed", message})
 		return
 	}
+	reading := parseRes.Raw
 	mapping, ok := storableResumeMapping(reading)
 	var sections Mapping
 	if !ok || json.Unmarshal(mapping, &sections) != nil || !usableAISections(sections) {
@@ -337,7 +340,6 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 	rawText := resume.RawText
 	fallbackMapping := resume.Mapping
 	parseMode := resume.ParseMode
-	var draft json.RawMessage
 	var extraction *ExtractionInfo
 	if resume.ParseDiagnostics != nil {
 		extraction = resume.ParseDiagnostics.Extraction
@@ -375,15 +377,9 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteErr(w, http.StatusUnprocessableEntity, "no readable resume text is available to process")
 			return
 		}
-		recoveredMapping, mapErr := BasicMappingFromText(extracted.Text, resume.Title)
-		if mapErr != nil {
-			httputil.LogAndWriteErr(w, mapErr, http.StatusInternalServerError, "mapping failed")
-			return
-		}
 		rawText = extracted.Text
-		// The stored mapping may hold the owner's edits: the fresh draft is only
-		// offered for review if no engine reads the file, never written over it.
-		draft = resumefocus.PreservePresentationMetadata(resume.Mapping, recoveredMapping)
+		// LLM-only parsing: never run deterministic heuristic structuring as a
+		// fallback draft when re-reading the source file.
 		extraction = extracted.Extraction
 	}
 	processing, current, err := ingestion.BeginResumeProcessing(
@@ -402,7 +398,7 @@ func (h *Handler) handleProcessResume(w http.ResponseWriter, r *http.Request) {
 	job := resumeProcessingJob{
 		kind: resumeProcessSource, resumeID: processing.ID, ownerID: p.ID,
 		expectedVersion: processing.MappingVersion, rawText: rawText,
-		mapping: fallbackMapping, draft: draft, parseMode: parseMode,
+		mapping: fallbackMapping, parseMode: parseMode,
 		useAI:         true,
 		initialUpload: initialEditable,
 		extraction:    extraction,

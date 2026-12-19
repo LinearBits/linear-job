@@ -261,7 +261,7 @@ describe('CoverLettersPanel', () => {
     fireEvent.change(screen.getByRole('combobox', { name: /^Job/ }), { target: { value: 'j1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Generate with AI' }));
     expect(
-      await screen.findByText('Connect an AI key in Settings, or choose a plan with platform AI.'),
+      await screen.findByText(/Connect your LLM provider/),
     ).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open AI keys' }).getAttribute('href')).toBe(
       '/jobs/settings#ai-keys',
@@ -303,7 +303,7 @@ describe('CoverLettersPanel', () => {
       target: { value: 'r1' },
     });
     fireEvent.change(screen.getByRole('combobox', { name: /^Job/ }), { target: { value: 'j1' } });
-    await screen.findByText(/Uses your active AI provider/);
+    await screen.findByText(/Uses your active LLM provider/);
     expect(
       (screen.getByRole('button', { name: 'Generate with AI' }) as HTMLButtonElement).disabled,
     ).toBe(false);
@@ -327,7 +327,7 @@ describe('CoverLettersPanel', () => {
     renderAt('/jobs/apply/cover-letters', <CoverLettersPanel resumes={[]} jobs={[]} />);
     await screen.findByRole('region', { name: 'New cover letter' });
     await waitFor(() => expect(mockGetIntegrations).toHaveBeenCalled());
-    expect(screen.getByText(/or choose a plan with platform AI/)).toBeTruthy();
+    expect(screen.getByText(/to generate letters on your own tokens/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Connect an AI key' }).getAttribute('href')).toBe(
       '/jobs/settings#ai-keys',
     );
@@ -343,7 +343,7 @@ describe('CoverLettersPanel', () => {
       data: { openai: { configured: true }, ai: { providers: [] } },
     });
     renderAt('/jobs/apply/cover-letters', <CoverLettersPanel resumes={[]} jobs={[]} />);
-    await screen.findByText(/Uses your active AI provider/);
+    await screen.findByText(/Uses your active LLM provider/);
     expect(screen.queryByRole('link', { name: 'Connect an AI key' })).toBeNull();
   });
 

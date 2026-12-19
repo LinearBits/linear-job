@@ -189,6 +189,9 @@ func (r *Repository) CompleteResumeProcessing(
 	if rows == 0 {
 		return nil, false, nil
 	}
+	if err := syncResumeStructureMeta(ctx, tx, resumeID, mapping); err != nil {
+		return nil, false, err
+	}
 	chunks, err = preserveResumeChunkEmbeddings(ctx, qtx, resumeID, chunks)
 	if err != nil {
 		return nil, false, err

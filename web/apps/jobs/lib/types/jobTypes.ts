@@ -327,6 +327,7 @@ export type FetchJobResult = { ok: true; job: JobDetail } | { ok: false; reason:
 export type ApplicationStatus =
   | 'tentative'
   | 'saved'
+  | 'in_progress'
   | 'applied'
   | 'interviewing'
   | 'offer'

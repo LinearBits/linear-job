@@ -9,6 +9,9 @@ import { TRANSLATE_LANGUAGES, translateResume } from './resumeShareApi';
  * Translates the résumé with AI into a saved tailored copy, so the original
  * stays as it is. Names, employers, dates and links keep their spelling.
  */
+import { isOpenAIKeyError } from '../formatResumeAiError';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
+
 export function ResumeTranslateDialog({
   resumeId,
   resumeTitle,
@@ -19,6 +22,7 @@ export function ResumeTranslateDialog({
   onClose: () => void;
 }) {
   const selectId = useId();
+  const connectAi = useJobsConnectAIOptional();
   const [language, setLanguage] = useState<string>('es');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,7 +37,14 @@ export function ResumeTranslateDialog({
       notifyResumeVariantSaved(resumeId, translated.variant);
       setDone(translated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Translation failed');
+      const msg = err instanceof Error ? err.message : 'Translation failed';
+      setError(msg);
+      if (connectAi && isOpenAIKeyError(msg)) {
+        connectAi.openConnectAi({
+          reason: 'Connect your LLM provider to translate this résumé.',
+          onConnected: () => void run(),
+        });
+      }
     } finally {
       setBusy(false);
     }
@@ -137,9 +148,23 @@ export function ResumeTranslateDialog({
           </>
         )}
         {error ? (
-          <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
-            {error}
-          </p>
+          <div role="alert" className="space-y-1">
+            <p className="text-[length:var(--fs-xs)] text-bad">{error}</p>
+            {connectAi && isOpenAIKeyError(error) ? (
+              <button
+                type="button"
+                className="jobs-btn-soft"
+                onClick={() =>
+                  connectAi.openConnectAi({
+                    reason: 'Connect your LLM provider to translate this résumé.',
+                    onConnected: () => void run(),
+                  })
+                }
+              >
+                Connect LLM provider
+              </button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </PipelineDialog>

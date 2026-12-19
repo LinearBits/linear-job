@@ -12,6 +12,7 @@ type ApplicationCounts struct {
 	Tentative     int `json:"tentative"`
 	NoResponse    int `json:"no_response"`
 	Saved         int `json:"saved"`
+	InProgress    int `json:"in_progress"`
 	Applied       int `json:"applied"`
 	Interviewing  int `json:"interviewing"`
 	Offer         int `json:"offer"`
@@ -36,6 +37,7 @@ func (r *Repository) ApplicationStats(ctx context.Context, profileID string) (Ap
 		Tentative:     int(row.Tentative),
 		NoResponse:    int(row.NoResponse),
 		Saved:         int(row.Saved),
+		InProgress:    int(row.InProgress),
 		Applied:       int(row.Applied),
 		Interviewing:  int(row.Interviewing),
 		Offer:         int(row.Offer),

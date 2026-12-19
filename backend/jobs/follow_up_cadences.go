@@ -163,11 +163,11 @@ left join lateral (
     and (e.kind in ('outreach', 'reminder') or (e.kind = 'note' and e.completed_at is not null))
 ) le on true
 where a.profile_id = $1
-  and a.status in ('saved', 'applied', 'interviewing', 'offer')
+  and a.status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
   and (a.snoozed_until is null or a.snoozed_until <= now())
 order by
   (least(a.next_follow_up_at, le.next_reminder_due_at) <= now() + interval '24 hours') desc nulls last,
-  (a.status in ('offer', 'interviewing')) desc,
+  (a.status in ('offer', 'interviewing', 'in_progress')) desc,
   (a.priority = 'high') desc,
   coalesce(a.pipeline_activity_at, a.applied_at, a.updated_at) asc
 limit 200`, pid)
@@ -237,7 +237,7 @@ left join lateral (
   from linear_job.jobtrace_applications a
   left join linear_job.jobtrace_application_contacts ac on ac.application_id = a.id and ac.contact_id = c.id
   where a.profile_id = c.profile_id
-    and a.status in ('saved', 'applied', 'interviewing', 'offer')
+    and a.status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
     and (a.id = lt.application_id or ac.contact_id is not null or (c.company_name <> '' and lower(trim(a.job_company)) = lower(trim(c.company_name))))
   order by (a.id = lt.application_id) desc, (ac.contact_id is not null) desc, a.updated_at desc
   limit 1
@@ -466,6 +466,11 @@ func buildUnifiedFollowUpQueue(rows []followUpCandidateRow, contactRows []follow
 				),
 				nil,
 			))
+		case row.Status == "in_progress" && daysSilent >= 1:
+			items = append(items, baseItem("in_progress_incomplete", 1, daysSilent,
+				fmt.Sprintf("Application in progress for %dd — finish submitting or update status", daysSilent),
+				fmt.Sprintf("Finish application — %s (%s)", row.Title, row.Company),
+				fmt.Sprintf("%s\n\nFollowing up on my %s application at %s.\n\nBest regards,\n%s", greeting, row.Title, row.Company, signOff), nil))
 		case row.Status == "saved" && daysSilent >= 3:
 			prio := 3
 			if row.LeadPriority == "high" {

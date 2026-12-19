@@ -907,19 +907,15 @@ func TestResumeProcessRetryReextractsWhenSavedTextIsNoise(t *testing.T) {
 	if !strings.Contains(snapshot.current.RawText, "Platform engineer") || strings.Contains(snapshot.current.RawText, "hhea") {
 		t.Fatalf("raw text = %q, want the stored file's text instead of the old noise", snapshot.current.RawText)
 	}
-	// No engine read the file, so the draft re-read from it waits for review
-	// beside the owner's mapping instead of being dropped.
-	if snapshot.completeCalls != 0 || snapshot.proposeCalls != 1 || snapshot.proposal == nil {
-		t.Fatalf("complete=%d propose=%d proposal=%v, want the re-read draft proposed", snapshot.completeCalls, snapshot.proposeCalls, snapshot.proposal)
+	// Strict LLM-only parsing: when the LLM fails, never fall back to a
+	// heuristic basic draft proposal; preserve the owner's mapping with needs_review.
+	if snapshot.completeCalls != 1 || snapshot.proposeCalls != 0 || snapshot.proposal != nil {
+		t.Fatalf("complete=%d propose=%d proposal=%v, want needs_review completion with no heuristic proposal", snapshot.completeCalls, snapshot.proposeCalls, snapshot.proposal)
 	}
-	if !strings.Contains(string(snapshot.proposal.Mapping), "Platform engineer") || snapshot.proposal.ParseMode != "basic" ||
-		snapshot.proposal.BasedOnVersion != 2 || !strings.Contains(snapshot.proposal.ReviewReason, "AI parsing failed") {
-		t.Fatalf("proposal = %+v (mapping %s)", snapshot.proposal, snapshot.proposal.Mapping)
-	}
-	if snapshot.current.ParseStatus != "needs_review" || snapshot.current.ParseError != snapshot.proposal.ReviewReason ||
-		string(snapshot.current.Mapping) != `{"contact":{"name":"Adobe UCS"}}` || snapshot.current.MappingVersion != 2 {
-		t.Fatalf("resume = status %q error %q mapping %s v%d, want the owner's mapping kept", snapshot.current.ParseStatus,
-			snapshot.current.ParseError, snapshot.current.Mapping, snapshot.current.MappingVersion)
+	if snapshot.current.ParseStatus != "needs_review" || !strings.Contains(snapshot.current.ParseError, "AI parsing failed") ||
+		string(snapshot.current.Mapping) != `{"contact":{"name":"Adobe UCS"}}` {
+		t.Fatalf("resume = status %q error %q mapping %s, want the owner's mapping kept with needs_review", snapshot.current.ParseStatus,
+			snapshot.current.ParseError, snapshot.current.Mapping)
 	}
 }
 

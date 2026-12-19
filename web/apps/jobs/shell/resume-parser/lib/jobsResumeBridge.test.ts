@@ -53,13 +53,20 @@ const sampleParsed: ParsedResume = {
 };
 
 describe('jobsResumeBridge', () => {
-  it('keeps the text on the device if there is no key for a file import', async () => {
-    const request = vi.spyOn(globalThis, 'fetch');
+  it('saves a new parsed résumé directly via /api/resumes/drafts without wasting LLM tokens', async () => {
+    const request = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 'res-draft-1', title: 'New' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
     try {
-      await expect(
-        saveParsedResumeToJobsLibrary({ title: 'New', parsed: sampleParsed }),
-      ).rejects.toThrow('Connect an AI key');
-      expect(request).not.toHaveBeenCalled();
+      const saved = await saveParsedResumeToJobsLibrary({ title: 'New', parsed: sampleParsed });
+      expect(saved.id).toBe('res-draft-1');
+      expect(request).toHaveBeenCalledTimes(1);
+      const [url, init] = request.mock.calls[0]!;
+      expect(String(url)).toContain('/api/resumes/drafts');
+      expect(init?.method).toBe('POST');
     } finally {
       request.mockRestore();
     }

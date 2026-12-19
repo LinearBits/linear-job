@@ -7,6 +7,7 @@ export { isStagePromotion };
 export const APPLICATION_STATUSES: ApplicationStatus[] = [
   'tentative',
   'saved',
+  'in_progress',
   'applied',
   'interviewing',
   'offer',
@@ -20,6 +21,7 @@ const STATUS_LABELS: Record<ApplicationStatus, string> = {
   tentative: 'Tentative · review',
   no_response: 'No response',
   saved: 'Saved',
+  in_progress: 'In progress',
   applied: 'Applied',
   interviewing: 'Interviewing',
   offer: 'Offer',
@@ -32,7 +34,13 @@ export function statusLabel(status: ApplicationStatus): string {
   return STATUS_LABELS[status] ?? status;
 }
 
-export type PipelineStageId = 'saved' | 'applied' | 'interviewing' | 'offer' | 'closed';
+export type PipelineStageId =
+  | 'saved'
+  | 'in_progress'
+  | 'applied'
+  | 'interviewing'
+  | 'offer'
+  | 'closed';
 
 export interface PipelineStage {
   id: PipelineStageId;
@@ -58,6 +66,15 @@ export const PIPELINE_STAGES: readonly PipelineStage[] = [
     hint: 'Roles you are considering',
     dot: 'bg-ink3',
     hue: 'sky',
+  },
+  {
+    id: 'in_progress',
+    label: 'In progress',
+    statuses: ['in_progress'],
+    target: 'in_progress',
+    hint: 'Applications started — finish submitting',
+    dot: 'bg-warn',
+    hue: 'amber',
   },
   {
     id: 'applied',
@@ -106,6 +123,7 @@ export function isActiveStatus(status: ApplicationStatus): boolean {
   return (
     status === 'tentative' ||
     status === 'saved' ||
+    status === 'in_progress' ||
     status === 'applied' ||
     status === 'interviewing' ||
     status === 'offer'

@@ -8,7 +8,6 @@ import {
   type ResumeMapping,
   type ResumeSummary,
 } from '@/platform/api/resumesApi';
-import { getResumeAiRoute } from '@jobs/shell/resumes/data/resumesApi';
 import type { ParsedResume } from './types';
 
 /**
@@ -250,40 +249,17 @@ export async function saveParsedResumeToJobsLibrary(input: {
     return (await updateRes.json()) as Resume;
   }
 
-  // A new library entry sends the résumé text as a file. An edit above only
-  // saves the mapping the owner has already reviewed.
-  const route = await getResumeAiRoute();
-  if (!route.ok) throw new Error(route.error);
-  if (!route.data.available || !['byok', 'platform'].includes(route.data.source)) {
-    throw new Error('Connect an AI key in Settings → AI before importing a résumé.');
-  }
-
-  const textBody = (input.resumeText?.trim() || synthesizedResumeText(input.parsed)).trim();
-  const form = new FormData();
-  const blob = new Blob([textBody || cleanTitle], { type: 'text/plain' });
-  form.append('file', blob, `${cleanTitle.replace(/[^A-Za-z0-9._-]+/g, '_') || 'resume'}.txt`);
-  form.append('title', cleanTitle);
-  form.append('isPublic', 'false');
-
-  const createRes = await fetch(apiUrl('/api/resumes'), {
+  // A new library entry saves the structured mapping directly via /drafts
+  // instead of uploading synthesized text to /api/resumes and wasting LLM tokens.
+  const createRes = await fetch(apiUrl('/api/resumes/drafts'), {
     method: 'POST',
     credentials: 'include',
-    body: form,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: cleanTitle, mapping, isPublic: false }),
   });
   if (!createRes.ok) {
     const payload = (await createRes.json().catch(() => null)) as { error?: string } | null;
     throw new Error(payload?.error || `Failed to create résumé (${createRes.status})`);
   }
-  const created = (await createRes.json()) as Resume;
-
-  const putRes = await fetch(apiUrl(`/api/resumes/${encodeURIComponent(created.id)}`), {
-    method: 'PUT',
-    credentials: 'include',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: cleanTitle, mapping }),
-  });
-  if (putRes.ok) {
-    return (await putRes.json()) as Resume;
-  }
-  return created;
+  return (await createRes.json()) as Resume;
 }

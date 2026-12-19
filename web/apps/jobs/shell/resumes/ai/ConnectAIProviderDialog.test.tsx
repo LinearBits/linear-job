@@ -43,7 +43,7 @@ function renderDialog() {
       onConnected={onConnected}
     />,
   );
-  return { onConnected, onClose, dialog: screen.getByRole('dialog', { name: 'Connect your AI' }) };
+  return { onConnected, onClose, dialog: screen.getByRole('dialog', { name: 'Connect your LLM' }) };
 }
 
 describe('ConnectAIProviderDialog', () => {
@@ -64,30 +64,33 @@ describe('ConnectAIProviderDialog', () => {
       }),
     });
     const { onConnected, dialog } = renderDialog();
-    const key = await within(dialog).findByLabelText('OpenAI API key');
-    fireEvent.change(key, { target: { value: 'sk-test-123' } });
+    const key = await within(dialog).findByLabelText('Claude (Anthropic) API key');
+    fireEvent.change(key, { target: { value: 'sk-proj-test-123' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Test and connect' }));
 
-    expect(await screen.findByRole('heading', { name: 'OpenAI is connected' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'ChatGPT (OpenAI) is connected' }),
+    ).toBeTruthy();
     expect(api.connectAIProvider).toHaveBeenCalledWith({
       provider: 'openai',
-      apiKey: 'sk-test-123',
+      apiKey: 'sk-proj-test-123',
       model: 'gpt-4o',
       activate: true,
     });
-    expect(onConnected).toHaveBeenCalledWith('OpenAI');
+    expect(onConnected).toHaveBeenCalledWith('ChatGPT (OpenAI)');
   });
 
   it('switches to the provider a pasted key belongs to', async () => {
     const { dialog } = renderDialog();
-    const key = await within(dialog).findByLabelText('OpenAI API key');
+    fireEvent.click(within(dialog).getByRole('button', { name: /^ChatGPT \(OpenAI\)/ }));
+    const key = await within(dialog).findByLabelText('ChatGPT (OpenAI) API key');
     fireEvent.change(key, { target: { value: 'sk-ant-abc' } });
     expect(
       within(dialog)
-        .getByRole('button', { name: /^Anthropic/ })
+        .getByRole('button', { name: /^Claude \(Anthropic\)/ })
         .getAttribute('aria-pressed'),
     ).toBe('true');
-    expect(within(dialog).getByText(/looks like an Anthropic key/)).toBeTruthy();
+    expect(within(dialog).getByText(/looks like a Claude \(Anthropic\) key/)).toBeTruthy();
     expect(
       within(dialog)
         .getAllByText('claude-sonnet-4-6')
@@ -114,8 +117,10 @@ describe('ConnectAIProviderDialog', () => {
     const { onConnected, dialog } = renderDialog();
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Use it' }));
     await waitFor(() => expect(api.activateAIProvider).toHaveBeenCalledWith('anthropic'));
-    expect(await screen.findByRole('heading', { name: 'Anthropic is connected' })).toBeTruthy();
-    expect(onConnected).toHaveBeenCalledWith('Anthropic');
+    expect(
+      await screen.findByRole('heading', { name: 'Claude (Anthropic) is connected' }),
+    ).toBeTruthy();
+    expect(onConnected).toHaveBeenCalledWith('Claude (Anthropic)');
   });
 
   it('keeps the form and explains when the provider rejects the key', async () => {
@@ -125,7 +130,7 @@ describe('ConnectAIProviderDialog', () => {
       error: 'The provider rejected this API key.',
     });
     const { onConnected, dialog } = renderDialog();
-    fireEvent.change(await within(dialog).findByLabelText('OpenAI API key'), {
+    fireEvent.change(await within(dialog).findByLabelText('Claude (Anthropic) API key'), {
       target: { value: 'sk-wrong' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Test and connect' }));
@@ -143,13 +148,25 @@ describe('ConnectAIProviderDialog', () => {
       }),
     });
     const { onConnected, dialog } = renderDialog();
-    fireEvent.change(await within(dialog).findByLabelText('OpenAI API key'), {
-      target: { value: 'sk-free-user' },
+    fireEvent.change(await within(dialog).findByLabelText('Claude (Anthropic) API key'), {
+      target: { value: 'sk-proj-free-user' },
     });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Test and connect' }));
-    expect(await screen.findByRole('heading', { name: 'OpenAI is connected' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'ChatGPT (OpenAI) is connected' }),
+    ).toBeTruthy();
     expect(api.connectAIProvider).toHaveBeenCalled();
-    expect(onConnected).toHaveBeenCalledWith('OpenAI');
+    expect(onConnected).toHaveBeenCalledWith('ChatGPT (OpenAI)');
+  });
+
+  it('selects Custom OpenAI-Compatible without crashing or stealing Base URL focus', async () => {
+    const { dialog } = renderDialog();
+    fireEvent.click(await within(dialog).findByRole('button', { name: /^Custom OpenAI-Compatible/ }));
+    const urlInput = within(dialog).getByLabelText('Base URL (OpenAI-compatible)') as HTMLInputElement;
+    urlInput.focus();
+    fireEvent.change(urlInput, { target: { value: 'https://api.together.xyz/v1' } });
+    expect(document.activeElement).toBe(urlInput);
+    expect(urlInput.value).toBe('https://api.together.xyz/v1');
   });
 
   it('asks guests to sign in before saving an AI key', async () => {

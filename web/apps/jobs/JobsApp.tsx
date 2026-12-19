@@ -11,6 +11,7 @@ import { JobsRootLayout } from '@jobs/shell/onboarding/JobsRootLayout';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { JobsHubLayout } from '@jobs/shell/dashboard/JobsHubLayout';
 import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
+import { JobsConnectAIProvider } from '@jobs/shell/settings/JobsConnectAIProvider';
 import {
   ApplicationsPage,
   FollowUpsPage,
@@ -263,9 +264,11 @@ export function JobsRoutes() {
  */
 export function JobsAppBody() {
   return (
-    <Suspense fallback={<JobsPageFallback />}>
-      <JobsRoutes />
-    </Suspense>
+    <JobsConnectAIProvider>
+      <Suspense fallback={<JobsPageFallback />}>
+        <JobsRoutes />
+      </Suspense>
+    </JobsConnectAIProvider>
   );
 }
 

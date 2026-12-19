@@ -1,4 +1,10 @@
-import type { ResumeEducation, ResumeMapping } from './data/resumesApi';
+import {
+  saveResumeEdits,
+  updateResumePresentation,
+  type Resume,
+  type ResumeMapping,
+} from './data/resumesApi';
+import type { ResumeEducation } from './data/resumesApi';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 
 export const RESUME_EDITOR_INPUT_CLS =
@@ -81,4 +87,49 @@ export function mappingForSave(m: ResumeMapping): ResumeMapping {
 /** Parsed/stored résumés may omit bullets (JSON null); always read via this. */
 export function bulletList<T>(raw: T[] | null | undefined): T[] {
   return raw ?? [];
+}
+
+/**
+ * Returns true when only `templateId` or `presentation` changed relative to
+ * `prevJson`, so the editor can call the 0-token presentation PATCH endpoint
+ * instead of PUTting the entire résumé mapping.
+ */
+export function isPresentationOnlyChange(prevJson: string, next: ResumeMapping): boolean {
+  try {
+    const prev = JSON.parse(prevJson) as Record<string, unknown>;
+    const curr = JSON.parse(JSON.stringify(next)) as Record<string, unknown>;
+    const hadMeta =
+      prev.templateId !== curr.templateId ||
+      JSON.stringify(prev.presentation ?? null) !== JSON.stringify(curr.presentation ?? null);
+    if (!hadMeta) return false;
+    delete prev.templateId;
+    delete prev.presentation;
+    delete curr.templateId;
+    delete curr.presentation;
+    return JSON.stringify(prev) === JSON.stringify(curr);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Persists via the 0-token presentation PATCH when only templateId/presentation
+ * changed, falling back to full PUT when content, title, or visibility changed.
+ */
+export async function saveResumeOrPresentation(
+  resumeId: string,
+  patch: { title: string; mapping: ResumeMapping; isPublic: boolean },
+  version: number | undefined,
+  presentationOnly: boolean,
+): Promise<{ ok: true; resume: Resume } | { ok: false; conflict: boolean; error?: string }> {
+  if (presentationOnly) {
+    const res = await updateResumePresentation(resumeId, {
+      ...(patch.mapping.templateId ? { templateId: patch.mapping.templateId } : {}),
+      ...(patch.mapping.presentation ? { presentation: patch.mapping.presentation } : {}),
+    });
+    return res.ok
+      ? { ok: true, resume: res.data }
+      : { ok: false, conflict: false, error: res.error };
+  }
+  return saveResumeEdits(resumeId, patch, version);
 }

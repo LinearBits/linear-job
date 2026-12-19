@@ -3,6 +3,7 @@ import type { PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta'
 
 export const STAGE_TONES = {
   saved: 'muted',
+  in_progress: 'warn',
   applied: 'accent',
   interviewing: 'warn',
   offer: 'good',

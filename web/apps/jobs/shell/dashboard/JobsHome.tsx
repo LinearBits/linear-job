@@ -411,7 +411,7 @@ function JobsHomeContent() {
                   icon={KeyRound}
                   hue="amber"
                   label="AI providers"
-                  hint="Connect OpenAI, Anthropic or Gemini"
+                  hint="Connect Claude, ChatGPT, Gemini, Ollama, or any LLM"
                   to={`${JOBS_PATHS.settings}#ai-keys`}
                   close={close}
                 />

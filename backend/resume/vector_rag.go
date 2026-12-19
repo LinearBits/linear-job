@@ -38,6 +38,9 @@ type TokenSavingsStats struct {
 	JDSavedTokens      int      `json:"jdSavedTokens,omitempty"`
 	PromptCachedTokens int      `json:"promptCachedTokens,omitempty"`
 	CacheHitKind       string   `json:"cacheHitKind,omitempty"` // "exact" | "similar"
+	SourceCacheKey     string   `json:"sourceCacheKey,omitempty"`
+	ReusedProvider     string   `json:"reusedProvider,omitempty"`
+	ReusedModel        string   `json:"reusedModel,omitempty"`
 	SimilarityPercent  int      `json:"similarityPercent,omitempty"`
 	MatchedFromLabel   string   `json:"matchedFromLabel,omitempty"`
 	TailorDepth        string   `json:"tailorDepth,omitempty"` // "lean" | "full"
@@ -151,6 +154,22 @@ func SelectRelevantChunks(
 	topK int,
 	includeCoreSections bool,
 ) ([]ResumeChunk, TokenSavingsStats) {
+	return SelectRelevantChunksWithQueryEmbedding(mapping, chunks, query, nil, scope, targetSection, topK, includeCoreSections)
+}
+
+// SelectRelevantChunksWithQueryEmbedding uses a supplied neural query embedding
+// when its dimensions match the stored chunk embeddings, falling back to the
+// deterministic local 256-dim embedding only for chunks without matching dims.
+func SelectRelevantChunksWithQueryEmbedding(
+	mapping json.RawMessage,
+	chunks []ResumeChunk,
+	query string,
+	queryEmbedding []float64,
+	scope string,
+	targetSection string,
+	topK int,
+	includeCoreSections bool,
+) ([]ResumeChunk, TokenSavingsStats) {
 	chunks = EnsureLocalChunkEmbeddings(chunks)
 	scope = strings.ToLower(strings.TrimSpace(scope))
 	if scope == "" {
@@ -224,7 +243,7 @@ func SelectRelevantChunks(
 		}
 	}
 
-	queryVec := ComputeLocalSemanticEmbedding(query)
+	localQueryVec := ComputeLocalSemanticEmbedding(query)
 	queryTerms := resumefocus.TokenizeSemanticTerms(query)
 	queryLower := strings.ToLower(query)
 
@@ -234,11 +253,16 @@ func SelectRelevantChunks(
 	}
 	scored := make([]scoredChunk, 0, len(chunks))
 	for _, ch := range chunks {
-		chunkVec := ch.Embedding
-		if len(chunkVec) != len(queryVec) {
-			chunkVec = ComputeLocalSemanticEmbedding(ch.Section + "\n" + ch.Content)
+		var cos float64
+		if len(queryEmbedding) > 0 && len(ch.Embedding) == len(queryEmbedding) {
+			cos = CosineSimilarity(queryEmbedding, ch.Embedding)
+		} else {
+			chunkVec := ch.Embedding
+			if len(chunkVec) != len(localQueryVec) {
+				chunkVec = ComputeLocalSemanticEmbedding(ch.Section + "\n" + ch.Content)
+			}
+			cos = CosineSimilarity(localQueryVec, chunkVec)
 		}
-		cos := CosineSimilarity(queryVec, chunkVec)
 		lex := resumefocus.LexicalOverlapScore(queryTerms, resumefocus.TokenizeSemanticTerms(ch.Section+" "+ch.Content))
 		boost := 0.0
 		if strings.Contains(queryLower, strings.ToLower(ch.Section)) {
@@ -298,10 +322,8 @@ func finalizeChunkSelection(
 	}
 	// Patch response only returns modified fields (~65% of sent chunk tokens),
 	// whereas full mode sends and echoes the entire ResumeMapping JSON.
+	// Never clamp down to fabricate savings when most or all chunks were sent.
 	ragCallTokens := sentTokens + int(math.Ceil(float64(sentTokens)*0.65))
-	if ragCallTokens >= totalFullCallTokens && totalFullCallTokens > 40 {
-		ragCallTokens = int(float64(totalFullCallTokens) * 0.62)
-	}
 	saved := totalFullCallTokens - ragCallTokens
 	if saved < 0 {
 		saved = 0

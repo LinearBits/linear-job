@@ -321,10 +321,10 @@ export function ResumeCard({
             {isDefault ? (
               <span
                 className="resume-card__chip resume-card__chip--default"
-                title="Job Search, Home and AI Apply use this résumé"
+                title="Main résumé — synced to Job Companion, Job Search, Home and AI Apply"
               >
                 <Star className="h-3 w-3" fill="currentColor" aria-hidden />
-                Default
+                Main
               </span>
             ) : null}
             {current ? (
@@ -430,8 +430,8 @@ export function ResumeCard({
                     {onMakeDefault && !isDefault ? (
                       <MenuItem
                         icon={Star}
-                        label="Make default"
-                        hint="Use for Job Search, Home and AI Apply"
+                        label="Set as main"
+                        hint="Sync to Job Companion, Job Search, Home and AI Apply"
                         close={close}
                         disabled={busy}
                         onClick={onMakeDefault}

@@ -11,6 +11,9 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-bits/shared/textutil"
 )
 
 const MaxExtensionURLLength = 4096
@@ -24,30 +27,11 @@ var (
 	forwardedLink  = regexp.MustCompile(`https?://[^\s<>"']+`)
 )
 
-// ClampLen truncates s to max runes, leaving it unchanged if already short
-// enough. Used for fields we choose to trim-and-accept rather than reject.
-func ClampLen(s string, max int) string {
-	// Byte length is an upper bound on rune count, so a short string needs no
-	// counting; only pay for the rune walk when truncation is actually in play.
-	if len(s) <= max {
-		return s
-	}
-	if utf8.RuneCountInString(s) <= max {
-		return s
-	}
-	return string([]rune(s)[:max])
-}
+// ClampLen truncates s to max runes, leaving it unchanged if already short enough.
+func ClampLen(s string, max int) string { return textutil.TruncateRunes(s, max) }
 
-// OneLineHeader collapses CR, LF and other control characters to spaces, so
-// an inbound subject can never break a reply or forward header.
-func OneLineHeader(s string) string {
-	return strings.Join(strings.Fields(strings.Map(func(r rune) rune {
-		if r < 0x20 || r == 0x7f {
-			return ' '
-		}
-		return r
-	}, s)), " ")
-}
+// OneLineHeader collapses CR, LF and other control characters to spaces.
+func OneLineHeader(s string) string { return sharedmail.OneLineHeader(s) }
 
 // InterviewStartText formats an interview start timestamp in its own IANA zone
 // (falling back to UTC when empty or invalid).

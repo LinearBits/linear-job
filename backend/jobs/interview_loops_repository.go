@@ -7,6 +7,8 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -59,8 +61,13 @@ where profile_id = $1 and id = any($2::uuid[])`, pid, uuids)
 	return out, rows.Err()
 }
 
-func (r *Repository) UpdateInterviewPrepExtras(
+type interviewPrepExtrasExec interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func updateInterviewPrepExtrasWith(
 	ctx context.Context,
+	exec interviewPrepExtrasExec,
 	noteID, profileID string,
 	setChecklist bool,
 	checklist []PrepChecklistItem,
@@ -98,7 +105,7 @@ func (r *Repository) UpdateInterviewPrepExtras(
 	var rawOut []byte
 	var outThank pgtype.Timestamptz
 	var outRec []string
-	err = r.db.Pool().QueryRow(ctx, `
+	err = exec.QueryRow(ctx, `
 update linear_job.jobtrace_interview_prep_notes
 set
   prep_checklist = case when $3 then $4::jsonb else prep_checklist end,
@@ -126,4 +133,99 @@ returning prep_checklist, thank_you_sent_at, recommended_problem_ids`,
 		ThankYouSentAt:        pgTimestamptzPtr(outThank),
 		RecommendedProblemIDs: outRec,
 	}, nil
+}
+
+func (r *Repository) UpdateInterviewPrepExtras(
+	ctx context.Context,
+	noteID, profileID string,
+	setChecklist bool,
+	checklist []PrepChecklistItem,
+	thankYouSentAt *time.Time,
+	clearThankYou bool,
+	setRecommended bool,
+	recommended []string,
+) (interviewPrepExtrasRow, error) {
+	return updateInterviewPrepExtrasWith(
+		ctx, r.db.Pool(), noteID, profileID,
+		setChecklist, checklist, thankYouSentAt, clearThankYou, setRecommended, recommended,
+	)
+}
+
+func (r *Repository) CreateInterviewPrepNoteWithExtras(
+	ctx context.Context,
+	profileID, applicationID, roundName, roundType, interviewers, questionsAsked, notes, outcome string,
+	scheduledAt *time.Time,
+	rating *int,
+	checklist []PrepChecklistItem,
+	recommended []string,
+) (InterviewPrepNoteDTO, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return InterviewPrepNoteDTO{}, err
+	}
+	aid, err := database.ParseUUID(applicationID)
+	if err != nil {
+		return InterviewPrepNoteDTO{}, err
+	}
+	var pgSched pgtype.Timestamptz
+	if scheduledAt != nil {
+		pgSched = pgtype.Timestamptz{Time: *scheduledAt, Valid: true}
+	}
+	tx, err := r.db.Pool().Begin(ctx)
+	if err != nil {
+		return InterviewPrepNoteDTO{}, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	row, err := r.db.Q.WithTx(tx).CreateInterviewPrepNote(ctx, postgres.CreateInterviewPrepNoteParams{
+		ProfileID:      pid,
+		ApplicationID:  aid,
+		RoundName:      roundName,
+		RoundType:      roundType,
+		ScheduledAt:    pgSched,
+		Interviewers:   interviewers,
+		QuestionsAsked: questionsAsked,
+		Notes:          notes,
+		Rating:         optInt2Ptr(rating),
+		Outcome:        outcome,
+	})
+	if err != nil {
+		return InterviewPrepNoteDTO{}, err
+	}
+	var ratPtr *int
+	if row.Rating.Valid {
+		v := int(row.Rating.Int16)
+		ratPtr = &v
+	}
+	note := InterviewPrepNoteDTO{
+		ID:             row.ID,
+		ApplicationID:  row.ApplicationID,
+		RoundName:      row.RoundName,
+		RoundType:      row.RoundType,
+		ScheduledAt:    pgTimestamptzPtr(row.ScheduledAt),
+		Interviewers:   row.Interviewers,
+		QuestionsAsked: row.QuestionsAsked,
+		Notes:          row.Notes,
+		Rating:         ratPtr,
+		Outcome:        row.Outcome,
+		CreatedAt:      database.PgTimestamptzTime(row.CreatedAt),
+		UpdatedAt:      database.PgTimestamptzTime(row.UpdatedAt),
+	}
+	setChecklist := len(checklist) > 0
+	setRecommended := len(recommended) > 0
+	if setChecklist || setRecommended {
+		ex, err := updateInterviewPrepExtrasWith(
+			ctx, tx, note.ID, profileID,
+			setChecklist, checklist, nil, false, setRecommended, recommended,
+		)
+		if err != nil {
+			return InterviewPrepNoteDTO{}, err
+		}
+		note.PrepChecklist = ex.Checklist
+		note.ThankYouSentAt = ex.ThankYouSentAt
+		note.RecommendedProblemIDs = ex.RecommendedProblemIDs
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return InterviewPrepNoteDTO{}, err
+	}
+	return note, nil
 }

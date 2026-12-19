@@ -83,3 +83,32 @@ func TestPreflightResumeChecksEverySelectedApplication(t *testing.T) {
 		t.Fatal("all selected attachments exist")
 	}
 }
+
+type countingAppPreflightStore struct {
+	*featureTestStore
+	calls int
+}
+
+func (s *countingAppPreflightStore) GetApplication(_ context.Context, id, _ string) (*Application, error) {
+	s.calls++
+	return &Application{ID: id, ResumeID: strPtr(id)}, nil
+}
+
+func TestPreflightResumeReusesLoadedApps(t *testing.T) {
+	t.Parallel()
+	store := &countingAppPreflightStore{featureTestStore: &featureTestStore{}}
+	src := &stubResumeSource{ownerFile: func(id string) (string, string, []byte, bool, error) {
+		return id + ".pdf", "application/pdf", []byte("%PDF-1.7"), true, nil
+	}}
+	h := &Handler{repo: store, resumes: src}
+	cached := map[string]*Application{
+		"a1": {ID: "a1", ResumeID: strPtr("r1")},
+	}
+	ok, _ := h.checkPreflightResumeWithApps(context.Background(), "p1", &ApplicantProfile{}, []string{"a1", "a2"}, cached)
+	if !ok {
+		t.Fatal("expected preflight resume check to pass")
+	}
+	if store.calls != 1 {
+		t.Fatalf("GetApplication calls=%d; want 1 (a1 served from cache, only a2 fetched)", store.calls)
+	}
+}

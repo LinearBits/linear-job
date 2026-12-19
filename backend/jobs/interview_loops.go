@@ -545,23 +545,49 @@ func (h *Handler) handleSavePrepFromSession(w http.ResponseWriter, r *http.Reque
 	notesText := clampLen(strings.TrimSpace(notesBuf.String()), 7900)
 	questionsText := clampLen(questionsAsked, 7900)
 
-	note, err := store.CreateInterviewPrepNote(
-		ctx, p.ID, appID, roundName, roundType,
-		"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
-	)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save session debrief")
-		return
-	}
 	recIDs := sanitizeProblemIDs(body.RecommendedProblemIDs)
 	if len(recIDs) == 0 {
 		for _, rec := range recommendPracticeItems(firstNonBlank(app.JobTitle, topic), []InterviewPrepNoteDTO{{RoundType: roundType}}) {
 			recIDs = append(recIDs, rec.ProblemID)
 		}
 	}
-	if err := h.applyInterviewPrepExtras(ctx, p.ID, &note, checklist, nil, false, recIDs); err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save interview checklist")
-		return
+	type interviewDebriefStore interface {
+		CreateInterviewPrepNoteWithExtras(
+			ctx context.Context,
+			profileID, applicationID, roundName, roundType, interviewers, questionsAsked, notes, outcome string,
+			scheduledAt *time.Time,
+			rating *int,
+			checklist []PrepChecklistItem,
+			recommended []string,
+		) (InterviewPrepNoteDTO, error)
+	}
+	var note InterviewPrepNoteDTO
+	if atomicStore, ok := h.repo.(interviewDebriefStore); ok {
+		note, err = atomicStore.CreateInterviewPrepNoteWithExtras(
+			ctx, p.ID, appID, roundName, roundType,
+			"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
+			checklist, recIDs,
+		)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save session debrief")
+			return
+		}
+	} else {
+		note, err = store.CreateInterviewPrepNote(
+			ctx, p.ID, appID, roundName, roundType,
+			"LinearBits AI Practice Interviewer", questionsText, notesText, outcome, nil, ratingPtr,
+		)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save session debrief")
+			return
+		}
+		if err := h.applyInterviewPrepExtras(ctx, p.ID, &note, checklist, nil, false, recIDs); err != nil {
+			if _, delErr := store.DeleteInterviewPrepNote(ctx, note.ID, p.ID); delErr != nil {
+				slog.Warn("jobs: failed to roll back orphaned session debrief", "noteId", note.ID, "error", delErr)
+			}
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not save interview checklist")
+			return
+		}
 	}
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"note": note})
 }

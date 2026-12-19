@@ -40,10 +40,4 @@ jobs/reapply_guard.go	pool-call 1
 jobs/usage_limits.go	pool-call 2
 jobs/weekly_report.go	pool-call 1
 ownership.go	pool-call 2
-resume/ai_cache.go	pool-call 2
-resume/history.go	pool-call 1
-resume/source_compaction.go	pool-call 2
-resume/source_compaction.go	repository-downcast 1
-resume/trash.go	pool-call 2
-resume/upload_budget.go	pool-call 1
 search.go	pool-call 2

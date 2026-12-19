@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { formatResumeAiError, isOpenAIKeyError, isUpgradeError } from './formatResumeAiError';
 
 const KEY_REMEDIATION =
-  'AI runs on your own provider key — add one in Settings → AI. Manual editing still works.';
+  'Connect your own LLM provider (Claude, ChatGPT, Gemini, DeepSeek, Ollama, or custom endpoint) to use AI here. Manual editing still works.';
 
 describe('isOpenAIKeyError', () => {
   it.each([

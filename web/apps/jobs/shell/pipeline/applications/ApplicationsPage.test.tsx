@@ -301,26 +301,23 @@ describe('ApplicationsPage', () => {
 
   it('moves a card optimistically and records the move', async () => {
     serve([app('a', 'saved')]);
-    api.updateApplication.mockResolvedValue({ ok: true, data: app('a', 'applied') });
+    api.updateApplication.mockResolvedValue({ ok: true, data: app('a', 'in_progress') });
     renderPage();
 
     const card = await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true });
 
-    expect(await screen.findByRole('button', { name: /^Role a at Acme, Applied/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Role a at Acme, In progress/ })).toBeTruthy();
     expect(api.updateApplication).toHaveBeenCalledWith('a', {
-      status: 'applied',
+      status: 'in_progress',
       expectedUpdatedAt: UPDATED_AT,
     });
     expect(api.track).toHaveBeenCalledWith('jobs_application_move', { signed_in: 'yes' });
-    expect(api.track).toHaveBeenCalledWith('jobs_apply', { signed_in: 'yes' });
+    expect(api.track).not.toHaveBeenCalledWith('jobs_apply', expect.anything());
 
-    // The first move to Applied dates the role on the server; a move back would
-    // not clear that date, so there is no Undo — the toast says what happened.
     await waitFor(() =>
-      expect(api.push).toHaveBeenCalledWith('Moved Role a to Applied and dated it today.', 'info'),
+      expect(api.push).toHaveBeenCalledWith('Moved Role a to In progress.', 'info'),
     );
-    expect(api.push.mock.calls[0]).toHaveLength(2);
   });
 
   it('says the stage set elsewhere was kept, with no Undo and no move recorded, when the member uses theirs', async () => {

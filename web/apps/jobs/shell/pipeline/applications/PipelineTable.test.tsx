@@ -90,7 +90,7 @@ describe('PipelineTable', () => {
     fireEvent.keyDown(moveTrigger, { key: 'ArrowRight', shiftKey: true });
     expect(onMoveToStage).toHaveBeenCalledWith(
       apps[0],
-      expect.objectContaining({ id: 'applied', target: 'applied' }),
+      expect.objectContaining({ id: 'in_progress', target: 'in_progress' }),
     );
   });
 

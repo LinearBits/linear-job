@@ -77,7 +77,7 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
   const playbooks = (plan.playbooks ?? []).filter(available);
   if (!tasks.length && !playbooks.length && !plan.appliedToday) return null;
 
-  const goal = ui.prefs.weeklyGoal > 0 ? ui.prefs.weeklyGoal : plan.weeklyGoal;
+  const goal = ui.effectiveGoal > 0 ? ui.effectiveGoal : plan.weeklyGoal;
   const pct =
     goal > 0
       ? Math.min(100, Math.round((plan.appliedThisWeek / goal) * 100))

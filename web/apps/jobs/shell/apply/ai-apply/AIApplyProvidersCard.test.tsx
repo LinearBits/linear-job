@@ -87,7 +87,7 @@ describe('AI Apply provider status', () => {
       data: { openai: { configured: false }, ai: { providers: [] } },
     });
     render(<AIApplyProvidersCard aiAvailable={false} />);
-    expect(await screen.findByText("AI isn't available right now")).toBeTruthy();
+    expect(await screen.findByText('No LLM connected')).toBeTruthy();
     expect(screen.getByText(/pauses on questions they do not cover/)).toBeTruthy();
     expect(screen.queryByText('LinearBits AI')).toBeNull();
   });
@@ -98,7 +98,7 @@ describe('AI Apply provider status', () => {
       data: { openai: { configured: true }, ai: { providers: [] } },
     });
     render(<AIApplyProvidersCard />);
-    expect(await screen.findByText('OpenAI · saved key')).toBeTruthy();
+    expect(await screen.findByText('ChatGPT (OpenAI) · saved key')).toBeTruthy();
     expect(screen.getByText('1 connected provider')).toBeTruthy();
     expect(screen.queryByText('LinearBits AI')).toBeNull();
   });
@@ -120,7 +120,7 @@ describe('AI Apply provider status', () => {
     render(<AIApplyProvidersCard />);
     const providers = await screen.findByRole('list', { name: 'Connected AI providers' });
     expect(within(providers).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(providers).getByText('OpenAI · active')).toBeTruthy();
+    expect(within(providers).getByText('ChatGPT (OpenAI) · active')).toBeTruthy();
     expect(within(providers).getByText('Google Gemini')).toBeTruthy();
   });
 
@@ -175,7 +175,7 @@ describe('AI Apply provider status', () => {
         data: { openai: { configured: false }, ai: { providers: [] } },
       }),
     );
-    expect(screen.getByText('LinearBits AI')).toBeTruthy();
+    expect(screen.getByText('Connect your LLM')).toBeTruthy();
     expect(screen.getByText('0 connected providers')).toBeTruthy();
     expect(screen.queryByText(/gpt-old/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save provider' })).toBeNull();

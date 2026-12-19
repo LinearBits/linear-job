@@ -244,6 +244,11 @@ vi.mock('@jobs/store/guestPersistence', () => ({
   updateGuestResume: vi.fn(),
 }));
 
+vi.mock('@jobs/platform/api/platformClient', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@jobs/platform/api/platformClient')>()),
+  platformFetchResult: vi.fn().mockResolvedValue({ ok: true, status: 200, data: {} }),
+}));
+
 vi.mock('./data/resumesApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./data/resumesApi')>()),
   getResumeAiRoute: vi
@@ -383,11 +388,11 @@ describe('ResumesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
     expect(screen.getByRole('article', { name: 'Resume 1' })).toBeTruthy();
 
-    // "Default" is the résumé matches and Home use, shared with the rest of Jobs.
+    // "Main" is the résumé matches, Job Companion, and Home use, shared with the rest of Jobs.
     const slot3 = screen.getByRole('article', { name: 'Resume 3' }).closest('.resume-hub__slot')!;
     fireEvent.click(screen.getByRole('button', { name: 'More actions for Resume 3' }));
-    fireEvent.click(await screen.findByRole('button', { name: /^Make default/ }));
-    expect(within(slot3 as HTMLElement).getByText('Default')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /^Set as main/ }));
+    expect(within(slot3 as HTMLElement).getByText('Main')).toBeTruthy();
     expect(screen.getAllByRole('article')[0]?.getAttribute('aria-labelledby')).toBe(
       within(slot3 as HTMLElement)
         .getByRole('article')

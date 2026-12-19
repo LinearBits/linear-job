@@ -387,7 +387,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
             <p className="text-[length:var(--fs-2xs)] text-ink3">
               {readOnly
                 ? 'No providers connected.'
-                : 'Choose a provider to open its key page. Copy a key there to connect it automatically when you return.'}
+                : 'Choose a provider to set it up or paste its API key.'}
             </p>
           ) : (
             <div className="flex flex-col gap-2 rounded-md border border-edge bg-panel2/30 p-2.5">

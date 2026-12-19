@@ -34,6 +34,7 @@ const STAGE_EVENT_VERB: Record<Application['status'], string> = {
   tentative: 'Tentative · review',
   no_response: 'Closed · no response',
   saved: 'Saved',
+  in_progress: 'In progress',
   applied: 'Applied',
   interviewing: 'Interviewing ·',
   offer: 'Offer ·',

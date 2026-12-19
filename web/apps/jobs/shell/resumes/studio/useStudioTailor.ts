@@ -359,8 +359,8 @@ export function useStudioTailor({
   }, [addVariant, busy, canSaveVariants, draft, resumeId, target, toast]);
 
   const openVariant = useCallback(
-    (variant: ResumeVariant) => {
-      if (draft?.variantId === variant.id) return;
+    (variant: ResumeVariant, force = false) => {
+      if (!force && draft?.variantId === variant.id) return;
       const open = () => {
         setDraft({
           mapping: {
@@ -374,7 +374,7 @@ export function useStudioTailor({
           session: nextSession(),
         });
       };
-      if (!isPrecious(draft)) {
+      if (force || !isPrecious(draft)) {
         open();
         return;
       }
@@ -461,6 +461,8 @@ export function useStudioTailor({
     tokenLedger,
     recordSavings,
     addVariant,
+    replaceVariant: (next: ResumeVariant) =>
+      setVariants((current) => current.map((v) => (v.id === next.id ? next : v))),
     editDraft,
     applyDraft,
     discardDraft,

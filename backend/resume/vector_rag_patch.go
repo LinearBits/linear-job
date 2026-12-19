@@ -26,7 +26,20 @@ type ChunkPatchContextPayload struct {
 }
 
 // BuildChunkPatchContext builds the compact JSON context from the selected chunks.
+// CurrentTemplate is intentionally omitted so switching templates never busts
+// exact resume_ai_cache hits or provider prompt prefix caching; use
+// BuildChunkPatchContextWithTemplate for redesign calls only.
 func BuildChunkPatchContext(m Mapping, selected []ResumeChunk) json.RawMessage {
+	return buildChunkPatchContext(m, selected, false)
+}
+
+// BuildChunkPatchContextWithTemplate includes the active templateId for redesign
+// recommendations that need to know what the résumé currently looks like.
+func BuildChunkPatchContextWithTemplate(m Mapping, selected []ResumeChunk) json.RawMessage {
+	return buildChunkPatchContext(m, selected, true)
+}
+
+func buildChunkPatchContext(m Mapping, selected []ResumeChunk, includeTemplate bool) json.RawMessage {
 	selectedPaths := make(map[string]bool, len(selected))
 	selectedSections := make(map[string]bool, len(selected))
 	for _, ch := range selected {
@@ -34,8 +47,9 @@ func BuildChunkPatchContext(m Mapping, selected []ResumeChunk) json.RawMessage {
 		selectedSections[ch.Section] = true
 	}
 
-	payload := ChunkPatchContextPayload{
-		CurrentTemplate: m.TemplateID,
+	payload := ChunkPatchContextPayload{}
+	if includeTemplate {
+		payload.CurrentTemplate = m.TemplateID
 	}
 	if selectedPaths["summary"] || selectedSections["summary"] {
 		payload.Summary = m.Summary
@@ -49,7 +63,7 @@ func BuildChunkPatchContext(m Mapping, selected []ResumeChunk) json.RawMessage {
 	}
 	for i, exp := range m.Experience {
 		path := fmt.Sprintf("experience[%d]", i)
-		if !selectedPaths[path] && len(selected) < len(m.Experience)+2 {
+		if !selectedPaths[path] {
 			continue
 		}
 		var bullets []string
@@ -135,8 +149,18 @@ func ApplyResumePatchOrFullMapping(
 	_, hasExpPatches := probe["experiencePatches"]
 	_, hasProjPatches := probe["projectPatches"]
 	_, hasDesign := probe["design"]
+	_, hasSummary := probe["summary"]
+	_, hasSkills := probe["skills"]
+	_, hasFullExp := probe["experience"]
+	_, hasFullProj := probe["projects"]
+	_, hasFullEdu := probe["education"]
+	_, hasFullCerts := probe["certifications"]
+	_, hasFullContact := probe["contact"]
+	looksLikeFullMapping := hasFullExp || hasFullProj || hasFullEdu || hasFullCerts || hasFullContact
 
-	if hasExpPatches || hasProjPatches || hasDesign {
+	// Treat summary/skills-only replies from non-strict LLMs as patches so we
+	// never accidentally wipe untouched experience/projects/education sections.
+	if hasExpPatches || hasProjPatches || hasDesign || ((hasSummary || hasSkills) && !looksLikeFullMapping) {
 		var patch ResumeChunkPatch
 		if err := json.Unmarshal(rawResponse, &patch); err != nil {
 			return original, nil, err
@@ -313,9 +337,11 @@ func HeuristicRedesignRecommendation(m Mapping, targetRole, focus, styleGoal str
 func sanitizeDesignRecommendation(rec ResumeDesignRecommendation, m Mapping) ResumeDesignRecommendation {
 	fallback := HeuristicRedesignRecommendation(m, "", "", rec.TemplateID)
 	validTemplates := map[string]bool{
-		"classic": true, "compact": true, "modern": true, "minimal": true,
-		"executive": true, "faang": true, "academic": true, "product": true,
-		classicSerifTemplateID: true,
+		"classic": true, classicSerifTemplateID: true, "ivy": true, "compact": true,
+		"executive": true, "modern": true, "minimal": true, "faang": true,
+		"academic": true, "product": true, "editorial": true, "swiss": true,
+		"slate": true, "mono": true, "atlas": true, "horizon": true,
+		"timeline": true, "bold": true, "elegant": true, "cascade": true,
 	}
 	tpl := strings.ToLower(strings.TrimSpace(rec.TemplateID))
 	if !validTemplates[tpl] {

@@ -1,10 +1,27 @@
 import { useMemo, useState } from 'react';
-import { Check, CheckCircle2, Copy, Plus } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Copy,
+  MessageSquareText,
+  Plus,
+} from 'lucide-react';
+import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import type { TechSkillDef } from '@/lib/utils/encyclopediaCatalog';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { EncyclopediaCatalog } from './encyclopediaLoader';
 
-type DetailTab = 'vocab' | 'compare' | 'playbooks';
+type DetailTab = 'vocab' | 'signals' | 'questions' | 'compare' | 'playbooks';
+
+function openEncyclopediaRoute(event: React.MouseEvent<HTMLAnchorElement>, href: string) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+    return;
+  }
+  event.preventDefault();
+  navigateToAppUrl(href);
+}
 
 export function EncyclopediaSkillDetail({
   skill,
@@ -25,6 +42,8 @@ export function EncyclopediaSkillDetail({
 }) {
   const { push: toast } = useToast();
   const [tab, setTab] = useState<DetailTab>('vocab');
+  const [openQ, setOpenQ] = useState<string | null>(null);
+  const [deepQ, setDeepQ] = useState<Record<string, boolean>>({});
   const comparisons = useMemo(
     () => catalog.comparisons.filter((c) => c.skillIds.includes(skill.id)),
     [catalog.comparisons, skill.id],
@@ -33,6 +52,10 @@ export function EncyclopediaSkillDetail({
     () => catalog.stacks.filter((s) => s.skillIds.includes(skill.id)).slice(0, 3),
     [catalog.stacks, skill.id],
   );
+  const signals = skill.resumeSignals;
+  const questions = skill.interviewQuestions ?? [];
+  const techHref = `${pagePath('tech')}/${encodeURIComponent(skill.id)}`;
+  const practiceHref = `${techHref}?tab=theory`;
   const copyTerm = (term: string) => {
     if (!navigator.clipboard?.writeText) return;
     void navigator.clipboard
@@ -97,6 +120,20 @@ export function EncyclopediaSkillDetail({
         <button type="button" aria-pressed={tab === 'vocab'} onClick={() => setTab('vocab')}>
           Vocabulary
         </button>
+        {signals ? (
+          <button type="button" aria-pressed={tab === 'signals'} onClick={() => setTab('signals')}>
+            Resume Signals
+          </button>
+        ) : null}
+        {questions.length > 0 ? (
+          <button
+            type="button"
+            aria-pressed={tab === 'questions'}
+            onClick={() => setTab('questions')}
+          >
+            Interview Qs ({questions.length})
+          </button>
+        ) : null}
         <button type="button" aria-pressed={tab === 'compare'} onClick={() => setTab('compare')}>
           Compare ({comparisons.length})
         </button>
@@ -108,6 +145,157 @@ export function EncyclopediaSkillDetail({
           Playbooks
         </button>
       </div>
+
+      {tab === 'signals' && signals ? (
+        <div className="space-y-2">
+          {signals.typicalRoles.length > 0 ? (
+            <div className="flex flex-wrap gap-1">
+              {signals.typicalRoles.map((role) => (
+                <span
+                  key={role}
+                  className="rounded border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2"
+                >
+                  {role}
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {signals.expertiseLevels.length > 0 ? (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+                Expertise signals by level
+              </p>
+              {signals.expertiseLevels.map((tier) => (
+                <div key={tier.level} className="rounded-md border border-edge bg-panel px-2 py-1.5">
+                  <p className="text-[11px] font-semibold capitalize text-ink">{tier.level}</p>
+                  <ul className="mt-0.5 space-y-0.5 text-[11px] leading-4 text-ink2">
+                    {tier.signals.map((s) => (
+                      <li key={s}>• {s}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          {signals.strongBulletPatterns.length > 0 ? (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+                Strong bullet patterns · click to copy
+              </p>
+              {signals.strongBulletPatterns.map((pat) => (
+                <button
+                  key={pat}
+                  type="button"
+                  onClick={() => copyTerm(pat)}
+                  className="flex w-full items-start gap-2 rounded-md border border-edge bg-panel px-2 py-1.5 text-left text-[11px] leading-4 text-ink2 transition hover:bg-[var(--jobs-muted-fill)]"
+                >
+                  <span className="min-w-0 flex-1">{pat}</span>
+                  <Copy className="mt-0.5 h-3 w-3 shrink-0 text-ink3" aria-hidden />
+                </button>
+              ))}
+            </div>
+          ) : null}
+
+          {signals.weakBulletFlags.length > 0 ? (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+                Weak bullet flags
+              </p>
+              <ul className="space-y-1 text-[11px] leading-4 text-ink2">
+                {signals.weakBulletFlags.map((flag) => (
+                  <li key={flag} className="flex items-start gap-1.5">
+                    <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
+                    <span>{flag}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {signals.verificationHints.length > 0 ? (
+            <div className="space-y-1">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-ink3">
+                Interviewer verification checks
+              </p>
+              <ul className="space-y-0.5 text-[11px] leading-4 text-ink2">
+                {signals.verificationHints.map((hint) => (
+                  <li key={hint}>• {hint}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {signals.atsAliases.length > 0 ? (
+            <p className="text-[11px] text-ink3">
+              <strong className="text-ink2">ATS aliases:</strong> {signals.atsAliases.join(', ')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === 'questions' && questions.length > 0 ? (
+        <div className="space-y-1.5">
+          {questions.map((q) => {
+            const expanded = openQ === q.id;
+            const showDeep = Boolean(deepQ[q.id]);
+            return (
+              <div key={q.id} className="rounded-lg border border-edge bg-panel p-2">
+                <div className="flex flex-wrap items-center gap-1 text-[10.5px] font-semibold text-ink3">
+                  <span className="capitalize">{q.kind}</span>
+                  <span aria-hidden>·</span>
+                  <span className="capitalize">{q.difficulty}</span>
+                  {q.source === 'curated' ? (
+                    <span className="rounded bg-[var(--jobs-muted-fill)] px-1 py-0.5 text-accent">
+                      Curated
+                    </span>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenQ((cur) => (cur === q.id ? null : q.id))}
+                  className="mt-1 flex w-full items-start justify-between gap-2 text-left text-[11px] font-semibold leading-4 text-ink hover:underline"
+                >
+                  <span>{q.question}</span>
+                  <MessageSquareText className="mt-0.5 h-3 w-3 shrink-0 text-ink3" aria-hidden />
+                </button>
+                {expanded ? (
+                  <div className="mt-1.5 space-y-1.5 border-t border-edge/60 pt-1.5 text-[11px] leading-4 text-ink2">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setDeepQ((d) => ({ ...d, [q.id]: false }))}
+                        className={`rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${!showDeep ? 'bg-[var(--jobs-muted-fill)] text-ink' : 'text-ink3'}`}
+                      >
+                        30s TL;DR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeepQ((d) => ({ ...d, [q.id]: true }))}
+                        className={`rounded px-1.5 py-0.5 text-[10.5px] font-semibold ${showDeep ? 'bg-[var(--jobs-muted-fill)] text-ink' : 'text-ink3'}`}
+                      >
+                        Deep dive
+                      </button>
+                    </div>
+                    <p>{showDeep ? q.deepAnswer : q.conciseAnswer}</p>
+                    {q.redFlags.length > 0 ? (
+                      <div className="border-l-2 border-[color-mix(in_oklab,var(--warn)_60%,transparent)] pl-2 text-[10.5px] text-ink3">
+                        <strong className="text-ink2">Red flags:</strong> {q.redFlags.join(' · ')}
+                      </div>
+                    ) : null}
+                    {q.followUps.length > 0 ? (
+                      <p className="text-[10.5px] text-ink3">
+                        <strong className="text-ink2">Follow-ups:</strong> {q.followUps.join(' · ')}
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       {tab === 'vocab' ? (
         <div className="space-y-2">
@@ -235,6 +423,25 @@ export function EncyclopediaSkillDetail({
             : null}
         </div>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-2 text-[11px]">
+        <a
+          href={techHref}
+          onClick={(e) => openEncyclopediaRoute(e, techHref)}
+          className="inline-flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
+        >
+          Open in Encyclopedia
+          <ArrowUpRight className="h-3 w-3" aria-hidden />
+        </a>
+        <a
+          href={practiceHref}
+          onClick={(e) => openEncyclopediaRoute(e, practiceHref)}
+          className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
+        >
+          Practice Qs
+          <ArrowUpRight className="h-3 w-3" aria-hidden />
+        </a>
+      </div>
     </div>
   );
 }

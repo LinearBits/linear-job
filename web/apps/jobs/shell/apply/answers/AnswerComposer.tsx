@@ -4,6 +4,7 @@ import { FileText, ListChecks, Loader2, Plus, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { StarterPicker } from '../StarterPicker';
 import { TemplateFieldGuide } from '../TemplateFieldGuide';
@@ -93,6 +94,7 @@ export function AnswerComposer({
   const answerCounterId = useId();
   const [showStar, setShowStar] = useState(false);
   const [starValue, setStarValue] = useState<KitValue>({});
+  const connectAi = useJobsConnectAIOptional();
 
   const answerChoices = answerStarters.find((starter) => starter.question === question)?.choices;
   const starQuality = answer.trim().length >= 16 ? evaluateAnswerStarQuality(answer) : null;
@@ -332,7 +334,19 @@ export function AnswerComposer({
               description={aiError}
               {...(isOpenAIKeyError(aiError)
                 ? {
-                    actions: (
+                    actions: connectAi ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          connectAi.openConnectAi({
+                            reason: 'Connect your LLM provider to suggest screening answers on your own tokens.',
+                          })
+                        }
+                        className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"
+                      >
+                        Connect LLM provider
+                      </button>
+                    ) : (
                       <Link
                         to={`${JOBS_PATHS.settings}#ai-keys`}
                         className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"

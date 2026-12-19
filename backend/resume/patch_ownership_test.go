@@ -45,7 +45,7 @@ func TestApplyFullResumeMappingOwnsSourceFallbacks(t *testing.T) {
 				t.Fatal(err)
 			}
 			patched, _, err := ApplyResumePatchOrFullMapping(original,
-				json.RawMessage(`{"summary":"Rewritten","skills":[]}`), applyDesign)
+				json.RawMessage(`{"summary":"Rewritten","skills":[],"experience":[]}`), applyDesign)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -54,7 +54,7 @@ func TestApplyFullResumeMappingOwnsSourceFallbacks(t *testing.T) {
 			}
 			if !applyDesign {
 				expected, err := json.Marshal(Mapping{
-					Summary: "Rewritten", Skills: []Skill{}, Contact: original.Contact,
+					Summary: "Rewritten", Skills: []Skill{}, Experience: []Experience{}, Contact: original.Contact,
 					TemplateID: original.TemplateID, Presentation: original.Presentation,
 				})
 				if err != nil {

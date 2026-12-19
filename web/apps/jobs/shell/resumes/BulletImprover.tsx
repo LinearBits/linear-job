@@ -12,6 +12,8 @@ import {
   quantificationTip,
 } from './bulletMetrics';
 import { rewriteBullet } from './data/resumesApi';
+import { isOpenAIKeyError } from './formatResumeAiError';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import type { ScoreTone } from './resumeScore';
 
 /**
@@ -53,6 +55,7 @@ export function BulletImprover({
   const [tipReady, setTipReady] = useState(false);
 
   const trimmed = text.trim();
+  const connectAi = useJobsConnectAIOptional();
   const suggestion = proposal?.for === trimmed ? proposal.text : null;
   const nudgeKey = metricNudgeKey(text);
   const shouldNudge = lacksMetric(text) && !isMetricNudgeDismissed(nudgeKey) && !dismissed;
@@ -86,7 +89,14 @@ export function BulletImprover({
     });
     setBusy(false);
     if (!res.ok) {
-      setError(res.error || 'Could not rewrite — please try again.');
+      const message = res.error || 'Could not rewrite — please try again.';
+      setError(message);
+      if (connectAi && isOpenAIKeyError(message)) {
+        connectAi.openConnectAi({
+          reason: 'Connect your LLM provider to rewrite résumé bullets.',
+          onConnected: () => void improve(),
+        });
+      }
       return;
     }
     setProposal({ for: trimmed, text: res.rewritten });

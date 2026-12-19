@@ -58,10 +58,7 @@ type resumeProcessingJob struct {
 	ownerID         string
 	expectedVersion int
 	rawText         string
-	mapping         json.RawMessage
-	// draft is a basic mapping freshly read from the stored file on a retry;
-	// it is offered for review when no engine can read the file.
-	draft         json.RawMessage
+	mapping       json.RawMessage
 	parseMode     string
 	useAI         bool
 	initialUpload bool
@@ -242,7 +239,10 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 		aiClient, aiErr = h.resolveAIFeatureClient(ctx, job.ownerID, profile.FeatureResume, profile.ModeBackground)
 	}
 	if aiErr == nil && aiClient != nil && aiClient.Enabled() {
-		aiMapping, err := aiClient.ParseResume(ctx, job.rawText)
+		parseStart := time.Now()
+		parseRes, err := aiClient.ParseResumeWithUsage(ctx, job.rawText)
+		h.recordResumeAIUsageTokens(ctx, job.ownerID, aiClient, parseStart, parseRes.PromptTokens, parseRes.CompletionTokens, err)
+		aiMapping := parseRes.Raw
 		var sections Mapping
 		switch {
 		case err != nil:
@@ -277,18 +277,13 @@ func (h *Handler) runResumeProcessing(ctx context.Context, store resumeIngestion
 	h.settleUnreadResumeJob(ctx, store, job, fallbackMode, parseErrAIKeyRequired, fallbackChunks)
 }
 
-// settleUnreadResumeJob ends a run no engine could read. A retry that had to
-// re-read the stored file offers that basic draft for review, as a proposal
-// beside the owner's mapping, never written over it; otherwise the mapping
-// stands with the message.
+// settleUnreadResumeJob ends a run the user's LLM could not read. Parsing is
+// strictly LLM-only, so the existing mapping is preserved with needs_review
+// instead of falling back to a heuristic basic-mapping draft.
 func (h *Handler) settleUnreadResumeJob(
 	ctx context.Context, store resumeIngestionStore, job resumeProcessingJob,
 	fallbackMode, message string, fallbackChunks []ResumeChunk,
 ) {
-	if len(job.draft) > 0 && !materiallyEmptyResumeMapping(job.draft) && !sameResumeContent(job.mapping, job.draft) {
-		h.proposeResumeJob(ctx, store, job, job.draft, "basic", nil, message, "needs_review", message)
-		return
-	}
 	h.completeResumeJob(
 		ctx, store, job, job.mapping, "needs_review", fallbackMode,
 		message, nil, fallbackChunks,

@@ -61,8 +61,11 @@ export function AIApplyProvidersCard({
     setCatalog(null);
     setManageOpen(false);
     void refresh();
+    const onChanged = () => void refresh();
+    window.addEventListener('linearbits:ai-provider-changed', onChanged);
     return () => {
       requestVersion.current += 1;
+      window.removeEventListener('linearbits:ai-provider-changed', onChanged);
     };
   }, [access.accountScope, refresh]);
 
@@ -86,14 +89,14 @@ export function AIApplyProvidersCard({
     ? active
       ? `${activeLabel} · ${legacyOpenAI ? 'saved key' : active.model}`
       : noAI
-        ? "AI isn't available right now"
-        : 'LinearBits AI'
+        ? 'No LLM connected'
+        : 'Connect your LLM'
     : 'Checking AI…';
 
   return (
     <SettingsSection
       title="AI connections"
-      help="Use LinearBits AI when your plan includes it, or connect your own provider account."
+      help="Connect your own LLM (Claude, ChatGPT, Gemini, DeepSeek, Ollama, or any OpenAI-compatible endpoint). Every call uses your own tokens."
       actions={
         <>
           <button
@@ -122,7 +125,7 @@ export function AIApplyProvidersCard({
         help={
           noAI
             ? undefined
-            : 'The active provider drafts screening answers. Without one, LinearBits AI is used when your plan includes it. Saved answers are tried first; AI never invents legal or demographic answers.'
+            : 'The active provider drafts screening answers using your own tokens. Saved answers are tried first; AI never invents legal or demographic answers.'
         }
         description={
           noAI

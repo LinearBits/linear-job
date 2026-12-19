@@ -16,6 +16,8 @@ sql:
       - "../../linear-bits/backend/db/migrations/20261215004100_jobs_board_restriction_flags.sql"
       - "../../linear-bits/backend/db/migrations/20261215005000_jobs_catalog_credibility_and_link_out.sql"
       - "../../linear-bits/backend/db/migrations/20261215005100_jobs_work_restrictions.sql"
+      - "../../linear-bits/backend/db/migrations/20261219162545_ai_providers_universal_endpoints.sql"
+      - "../../linear-bits/backend/db/migrations/20261219162546_jobs_resumes_structure_and_delta_variants.sql"
     gen:
       go:
         package: "postgres"

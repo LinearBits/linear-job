@@ -16,10 +16,11 @@ import (
 
 // Résumé AI operations whose provider output is cached (migration 401).
 const (
-	aiCacheOpPolish    = "polish"
-	aiCacheOpEdit      = "edit"
-	aiCacheOpRedesign  = "redesign"
-	aiCacheOpCustomize = "customize"
+	aiCacheOpPolish      = "polish"
+	aiCacheOpEdit        = "edit"
+	aiCacheOpRedesign    = "redesign"
+	aiCacheOpCustomize   = "customize"
+	aiCacheOpCoverLetter = "cover_letter"
 )
 
 // resumeAICacheKeyVersion is folded into every key, so a change to the prompt
@@ -155,14 +156,33 @@ func (h *Handler) runCachedResumeAI(
 	call func() (json.RawMessage, error),
 	finish func(json.RawMessage) error,
 ) (cached bool, err error) {
+	return h.runCachedResumeAIWithUsage(ctx, profileID, resumeID, ai, operation, key, fresh,
+		func() (json.RawMessage, int, int, error) {
+			raw, callErr := call()
+			return raw, 0, 0, callErr
+		}, finish)
+}
+
+// runCachedResumeAIWithUsage matches runCachedResumeAI while recording the
+// provider's real prompt/completion tokens in the single usage event alongside
+// the actual call latency.
+func (h *Handler) runCachedResumeAIWithUsage(
+	ctx context.Context,
+	profileID, resumeID string,
+	ai *resumeopenai.Client,
+	operation, key string,
+	fresh bool,
+	call func() (json.RawMessage, int, int, error),
+	finish func(json.RawMessage) error,
+) (cached bool, err error) {
 	if raw, hit := h.cachedAIResponse(ctx, resumeID, profileID, key, fresh); hit {
 		if finishErr := finish(raw); finishErr == nil {
 			return true, nil
 		}
 	}
 	start := time.Now()
-	raw, err := call()
-	h.recordResumeAIUsage(ctx, profileID, ai, start, err)
+	raw, promptTokens, completionTokens, err := call()
+	h.recordResumeAIUsageTokens(ctx, profileID, ai, start, promptTokens, completionTokens, err)
 	if err != nil {
 		return false, err
 	}
@@ -178,8 +198,20 @@ func (h *Handler) runCachedResumeAI(
 
 // recordResumeAIUsage writes the metadata-only usage event for one provider call.
 func (h *Handler) recordResumeAIUsage(ctx context.Context, profileID string, ai *resumeopenai.Client, start time.Time, err error) {
+	h.recordResumeAIUsageTokens(ctx, profileID, ai, start, 0, 0, err)
+}
+
+// recordResumeAIUsageTokens writes a usage event including reported token counts.
+func (h *Handler) recordResumeAIUsageTokens(
+	ctx context.Context,
+	profileID string,
+	ai *resumeopenai.Client,
+	start time.Time,
+	promptTokens, completionTokens int,
+	err error,
+) {
 	recorder, ok := h.profiles.(aiUsageRecorder)
-	if !ok {
+	if !ok || ai == nil {
 		return
 	}
 	status, errMsg := "ok", ""
@@ -187,12 +219,14 @@ func (h *Handler) recordResumeAIUsage(ctx context.Context, profileID string, ai 
 		status, errMsg = "error", err.Error()
 	}
 	_ = recorder.RecordAIUsageEvent(ctx, profile.AIUsageEvent{
-		ProfileID:    profileID,
-		Feature:      profile.FeatureResume,
-		Provider:     ai.Provider(),
-		Model:        ai.Model(),
-		Status:       status,
-		LatencyMs:    int(time.Since(start).Milliseconds()),
-		ErrorMessage: errMsg,
+		ProfileID:        profileID,
+		Feature:          profile.FeatureResume,
+		Provider:         ai.Provider(),
+		Model:            ai.Model(),
+		Status:           status,
+		PromptTokens:     promptTokens,
+		CompletionTokens: completionTokens,
+		LatencyMs:        int(time.Since(start).Milliseconds()),
+		ErrorMessage:     errMsg,
 	})
 }

@@ -197,6 +197,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/resumes/{id}/export", h.handleExportResume)
 	mux.HandleFunc("POST /api/resumes/{id}/export-to-storage", h.handleExportResumeToStorage)
 	mux.HandleFunc("PUT /api/resumes/{id}", h.handleUpdateResume)
+	mux.HandleFunc("PATCH /api/resumes/{id}/presentation", h.handleUpdateResumePresentation)
 	mux.HandleFunc("DELETE /api/resumes/{id}", h.handleDeleteResume)
 	mux.HandleFunc("POST /api/resumes/{id}/restore", h.handleRestoreResume)
 	mux.HandleFunc("POST /api/resumes/{id}/customize", h.handleCustomize)
@@ -216,6 +217,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/resumes/{id}/vector-status", h.handleGetResumeVectorStatus)
 	mux.HandleFunc("POST /api/resumes/{id}/vector-sync", h.handleSyncResumeVectors)
 	mux.HandleFunc("GET /api/resumes/{id}/variants", h.handleListVariants)
+	mux.HandleFunc("PATCH /api/resumes/{id}/variants/{variantID}", h.handleUpdateVariantTemplate)
 	mux.HandleFunc("GET /api/resumes/{id}/variants/{variantID}/export", h.handleExportVariant)
 	mux.HandleFunc("POST /api/resumes/{id}/variants/{variantID}/export-to-storage", h.handleExportVariantToStorage)
 	mux.HandleFunc("DELETE /api/resumes/{id}/variants/{variantID}", h.handleDeleteVariant)
@@ -236,33 +238,6 @@ func (h *Handler) resolveAIFeatureClient(ctx context.Context, profileID, feature
 
 func (h *Handler) resolveAIClient(ctx context.Context, profileID string) (*resumeopenai.Client, error) {
 	return h.resolveAIFeatureClient(ctx, profileID, jobcontract.FeatureResume, jobcontract.ModeUser)
-}
-
-func (h *Handler) resolveAIClientWithOverride(ctx context.Context, profileID, providerOverride, modelOverride string) (*resumeopenai.Client, error) {
-	providerOverride = strings.ToLower(strings.TrimSpace(providerOverride))
-	modelOverride = strings.TrimSpace(modelOverride)
-	if providerOverride != "" && providerOverride != "default" && h.profiles != nil {
-		if lookup, ok := h.profiles.(aiSpecificProviderLookup); ok {
-			cred, configured, err := lookup.GetAIProviderForProfile(ctx, profileID, providerOverride)
-			if err == nil && configured && strings.TrimSpace(cred.APIKey) != "" {
-				model := modelOverride
-				if model == "" {
-					model = cred.Model
-				}
-				if client, cErr := resumeopenai.NewClientForProvider(cred.Provider, cred.APIKey, model); cErr == nil && client != nil {
-					return client, nil
-				}
-			}
-		}
-	}
-	client, err := h.resolveAIFeatureClient(ctx, profileID, jobcontract.FeatureResume, jobcontract.ModeUser)
-	if err != nil || client == nil {
-		return client, err
-	}
-	if modelOverride != "" {
-		client = client.WithModel(modelOverride)
-	}
-	return client, nil
 }
 
 func (h *Handler) loadEmbeddedChunks(ctx context.Context, res *Resume) []ResumeChunk {

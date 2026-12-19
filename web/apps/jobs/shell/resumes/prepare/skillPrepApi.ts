@@ -25,6 +25,11 @@ export interface SkillInterviewQuestion {
   resumeHook?: string;
   keyPoints: string[];
   modelAnswer: string;
+  conciseAnswer?: string;
+  deepAnswer?: string;
+  redFlags?: string[];
+  roles?: string[];
+  source?: 'curated' | 'derived' | 'synthesized' | 'resume' | string;
   followUps: string[];
 }
 
@@ -137,4 +142,62 @@ export function evaluateSkillAnswer(question: SkillInterviewQuestion, answer: st
     modelAnswer: question.modelAnswer,
     answer,
   });
+}
+
+interface SyncedTechPrepSkillRow {
+  skillId: string;
+  practicedQuestionIds?: string[];
+}
+
+/**
+ * Fetches cloud-synced practiced interview question IDs shared with /learn/tech.
+ * Returns null silently for guests, Free plans (403), or offline sessions so
+ * SkillInterviewPrep degrades cleanly to localStorage.
+ */
+export async function fetchSyncedTechPrepState(signal?: AbortSignal): Promise<string[] | null> {
+  try {
+    const res = await fetch(`${apiServerHttpBase()}/api/learning/tech-prep/state`, {
+      method: 'GET',
+      credentials: 'include',
+      signal: signal ?? null,
+    });
+    if (!res.ok) return null;
+    const data = (await res.json().catch(() => null)) as {
+      skills?: SyncedTechPrepSkillRow[];
+    } | null;
+    if (!Array.isArray(data?.skills)) return null;
+    const ids = new Set<string>();
+    for (const row of data.skills) {
+      if (!Array.isArray(row?.practicedQuestionIds)) continue;
+      for (const id of row.practicedQuestionIds) {
+        if (typeof id === 'string' && id) ids.add(id);
+      }
+    }
+    return [...ids];
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Atomically syncs one practiced question toggle into Postgres so /learn/tech
+ * and Jobs stay aligned across sessions. Fails silently when unauthenticated or
+ * when cloud personalization sync is unavailable.
+ */
+export async function toggleSyncedTechPrepQuestion(
+  skillId: string,
+  questionId: string,
+  practiced: boolean,
+): Promise<boolean> {
+  try {
+    const res = await fetch(`${apiServerHttpBase()}/api/learning/tech-prep/questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ skillId, questionId, practiced }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

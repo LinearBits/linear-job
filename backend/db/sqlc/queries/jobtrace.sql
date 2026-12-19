@@ -110,6 +110,7 @@ select
   count(*) filter (where status='no_response')::bigint as no_response,
   count(*)::int as total,
   count(*) filter (where status = 'saved')::int as saved,
+  count(*) filter (where status = 'in_progress')::int as in_progress,
   count(*) filter (where status = 'applied')::int as applied,
   count(*) filter (where status = 'interviewing')::int as interviewing,
   count(*) filter (where status = 'offer')::int as offer,
@@ -268,6 +269,18 @@ set status            = coalesce(sqlc.narg(status), status),
     resume_id         = case when sqlc.arg(set_resume)::bool then sqlc.narg(resume_id)::uuid else resume_id end,
     resume_variant_id = case when sqlc.arg(set_resume_variant)::bool then sqlc.narg(resume_variant_id)::uuid else resume_variant_id end,
     applied_at        = case when coalesce(sqlc.narg(status), status) = 'applied' and applied_at is null then now() else applied_at end,
+    in_progress_started_at = case
+      when coalesce(sqlc.narg(status), status) = 'in_progress' and (status <> 'in_progress' or in_progress_started_at is null) then now()
+      else in_progress_started_at
+    end,
+    in_progress_reminded_at = case
+      when coalesce(sqlc.narg(status), status) <> status then null
+      else in_progress_reminded_at
+    end,
+    in_progress_reminder_count = case
+      when coalesce(sqlc.narg(status), status) <> status then 0
+      else in_progress_reminder_count
+    end,
     updated_at        = now()
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 returning id::text;

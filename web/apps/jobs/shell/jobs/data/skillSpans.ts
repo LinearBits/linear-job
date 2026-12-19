@@ -12,10 +12,15 @@
 
 import { escapeRegExp } from '@linearbits/shared/escapeRegExp';
 import {
+  getLiveTechSkillCategories,
   getLiveTechSkills,
   getTechSkillsGeneration,
   setLiveTechSkills,
+  useLiveTechSkills,
 } from '@/content/techSkillsLive';
+
+export { getLiveTechSkillCategories, getLiveTechSkills, useLiveTechSkills };
+export type { TechSkillDef };
 import type { TechSkillDef, TechSkillKind, TechSkillRelationKind } from '@/content/techSkills.data';
 import { pullTechSkills, type ApiTechSkillCatalog } from '@/platform/api/contentApi';
 

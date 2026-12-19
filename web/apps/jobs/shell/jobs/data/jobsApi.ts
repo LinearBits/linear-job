@@ -241,9 +241,7 @@ async function jobsRequest<T>(
 export interface ApplicationCounts {
   tentative?: number;
   no_response?: number;
-  total: number;
-  saved: number;
-  applied: number;
+  total: number; saved: number; in_progress?: number; applied: number;
   interviewing: number;
   offer: number;
   accepted?: number;

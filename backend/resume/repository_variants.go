@@ -9,7 +9,6 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-bits/shared/pgtext"
 )
 
 const (
@@ -34,7 +33,7 @@ func (r *Repository) CreateResumeVariantForJob(
 		ID:      jobID,
 		Title:   jobTitle,
 		Company: jobCompany,
-	}, 0)
+	}, VariantMeta{}, 0)
 	if err != nil || v == nil {
 		return "", err
 	}
@@ -49,7 +48,19 @@ func (r *Repository) CreateResumeVariant(
 	mapping json.RawMessage,
 	job VariantJob,
 ) (*ResumeVariant, error) {
-	return r.createResumeVariant(ctx, resumeID, ownerID, label, focus, targetRole, mode, mapping, job, maxSavedVariantsPerResume)
+	return r.createResumeVariant(ctx, resumeID, ownerID, label, focus, targetRole, mode, mapping, job, VariantMeta{}, maxSavedVariantsPerResume)
+}
+
+// CreateResumeVariantWithMeta saves a variant with delta patch storage,
+// base-version provenance, and template inheritance metadata.
+func (r *Repository) CreateResumeVariantWithMeta(
+	ctx context.Context,
+	resumeID, ownerID, label, focus, targetRole, mode string,
+	mapping json.RawMessage,
+	job VariantJob,
+	meta VariantMeta,
+) (*ResumeVariant, error) {
+	return r.createResumeVariant(ctx, resumeID, ownerID, label, focus, targetRole, mode, mapping, job, meta, maxSavedVariantsPerResume)
 }
 
 // createResumeVariant inserts a variant; limit > 0 counts the résumé's
@@ -60,6 +71,7 @@ func (r *Repository) createResumeVariant(
 	resumeID, ownerID, label, focus, targetRole, mode string,
 	mapping json.RawMessage,
 	job VariantJob,
+	meta VariantMeta,
 	limit int,
 ) (*ResumeVariant, error) {
 	rid, ok := database.ResourceUUID(resumeID)
@@ -70,30 +82,42 @@ func (r *Repository) createResumeVariant(
 	if err != nil {
 		return nil, err
 	}
-	// Labels and job fields arrive as caller JSON, which can carry a NUL that
-	// a text column refuses, and failed the save with a 500.
-	params := postgres.CreateResumeVariantParams{
-		ResumeID:       rid,
-		OwnerProfileID: uid,
-		Label:          clampRunes(pgtext.Text(label), maxVariantLabelRunes),
-		Focus:          clampRunes(pgtext.Text(focus), maxVariantTextRunes),
-		TargetRole:     clampRunes(pgtext.Text(targetRole), maxVariantTextRunes),
-		Mode:           mode,
-		Mapping:        []byte(mapping),
-		JobTitle:       clampRunes(pgtext.Text(job.Title), maxVariantTextRunes),
-		JobCompany:     clampRunes(pgtext.Text(job.Company), maxVariantTextRunes),
-	}
-	if job.ID != "" {
-		// Optional job link — demo/guest local-* ids are omitted, not 500s.
-		if jid, ok := database.ResourceUUID(job.ID); ok {
-			params.JobID = jid
-		}
-	}
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
+
+	baseMapping := meta.BaseMapping
+	baseContentHash := meta.BaseContentHash
+	baseVersion := meta.BaseMappingVersion
+	if len(baseMapping) == 0 && !meta.KeepFullLegacy {
+		var dbBase []byte
+		var dbVer int32
+		var dbHash string
+		if scanErr := tx.QueryRow(ctx, `
+			select mapping, mapping_version, content_hash
+			from linear_job.resumes
+			where id = $1::uuid and owner_profile_id = $2::uuid and deleted_at is null
+		`, rid, uid).Scan(&dbBase, &dbVer, &dbHash); scanErr != nil {
+			if database.IsNoRows(scanErr) {
+				return nil, nil
+			}
+			return nil, scanErr
+		}
+		baseMapping = json.RawMessage(dbBase)
+		v := int(dbVer)
+		if baseVersion == nil {
+			baseVersion = &v
+		}
+		if baseContentHash == "" {
+			baseContentHash = dbHash
+		}
+	}
+	params := buildVariantParams(
+		rid, uid, label, focus, targetRole, mode, mapping, job,
+		baseMapping, baseVersion, baseContentHash, meta,
+	)
 	if limit > 0 {
 		if _, err := tx.Exec(ctx, `select pg_advisory_xact_lock(hashtextextended('linear_job.resume_variants:' || $1::text, 0))`, rid); err != nil {
 			return nil, err
@@ -154,115 +178,55 @@ func (r *Repository) ListResumeVariants(ctx context.Context, resumeID, ownerID s
 	}
 	out := make([]ResumeVariant, len(rows))
 	for i, row := range rows {
-		out[i] = ResumeVariant{
-			ID:             row.ID,
-			ResumeID:       row.ResumeID,
-			OwnerProfileID: row.OwnerProfileID,
-			Label:          row.Label,
-			Focus:          row.Focus,
-			TargetRole:     row.TargetRole,
-			Mode:           row.Mode,
-			Mapping:        json.RawMessage(row.Mapping),
-			JobID:          strPtrOrNil(database.PgUUIDString(row.JobID)),
-			JobTitle:       row.JobTitle,
-			JobCompany:     row.JobCompany,
-			CreatedAt:      database.PgTimestamptzTime(row.CreatedAt),
+		var baseVer *int
+		if row.BaseMappingVersion.Valid {
+			v := int(row.BaseMappingVersion.Int32)
+			baseVer = &v
 		}
-	}
-	return out, nil
-}
-
-// ListResumeVariantsForResumes loads tailored variants for multiple owned,
-// non-deleted résumés in a single query, preserving ListResumeVariants'
-// newest-first ordering and 100-variant-per-résumé ceiling.
-func (r *Repository) ListResumeVariantsForResumes(
-	ctx context.Context,
-	ownerID string,
-	resumeIDs []string,
-) (map[string][]ResumeVariant, error) {
-	out := make(map[string][]ResumeVariant, len(resumeIDs))
-	if len(resumeIDs) == 0 {
-		return out, nil
-	}
-	uid, err := database.ParseUUID(ownerID)
-	if err != nil {
-		return nil, err
-	}
-	rids := make([]pgtype.UUID, 0, len(resumeIDs))
-	seen := make(map[pgtype.UUID]struct{}, len(resumeIDs))
-	for _, raw := range resumeIDs {
-		rid, ok := database.ResourceUUID(raw)
-		if !ok {
-			continue
+		var patch json.RawMessage
+		if len(row.Patch) > 0 && string(row.Patch) != "null" {
+			patch = json.RawMessage(row.Patch)
 		}
-		if _, dup := seen[rid]; dup {
-			continue
+		var pres json.RawMessage
+		if len(row.Presentation) > 0 && string(row.Presentation) != "null" {
+			pres = json.RawMessage(row.Presentation)
 		}
-		seen[rid] = struct{}{}
-		rids = append(rids, rid)
-	}
-	if len(rids) == 0 {
-		return out, nil
-	}
-	rows, err := r.db.Pool().Query(ctx, `
-select
-  v.id::text,
-  v.resume_id::text,
-  v.owner_profile_id::text,
-  v.label,
-  v.focus,
-  v.target_role,
-  v.mode,
-  v.mapping,
-  v.job_id,
-  v.job_title,
-  v.job_company,
-  v.created_at
-from linear_job.resume_variants v
-where v.owner_profile_id = $1
-  and v.resume_id = any($2::uuid[])
-  and exists (
-    select 1 from linear_job.resumes r
-    where r.id = v.resume_id and r.deleted_at is null
-  )
-order by v.created_at desc`, uid, rids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			v         ResumeVariant
-			mapping   []byte
-			jobID     pgtype.UUID
-			createdAt pgtype.Timestamptz
+		resolved := resolveVariantMapping(
+			json.RawMessage(row.BaseMapping),
+			json.RawMessage(row.Mapping),
+			patch,
+			row.TemplateID,
+			pres,
+			row.IsMaterializedLegacy,
 		)
-		if err := rows.Scan(
-			&v.ID,
-			&v.ResumeID,
-			&v.OwnerProfileID,
-			&v.Label,
-			&v.Focus,
-			&v.TargetRole,
-			&v.Mode,
-			&mapping,
-			&jobID,
-			&v.JobTitle,
-			&v.JobCompany,
-			&createdAt,
-		); err != nil {
-			return nil, err
+		baseChanged := row.BaseContentHash != "" &&
+			row.CurrentBaseContentHash != "" &&
+			row.BaseContentHash != row.CurrentBaseContentHash
+		out[i] = ResumeVariant{
+			ID:                   row.ID,
+			ResumeID:             row.ResumeID,
+			OwnerProfileID:       row.OwnerProfileID,
+			Label:                row.Label,
+			Focus:                row.Focus,
+			TargetRole:           row.TargetRole,
+			Mode:                 row.Mode,
+			Mapping:              resolved,
+			JobID:                strPtrOrNil(database.PgUUIDString(row.JobID)),
+			JobTitle:             row.JobTitle,
+			JobCompany:           row.JobCompany,
+			BaseMappingVersion:   baseVer,
+			BaseContentHash:      row.BaseContentHash,
+			Patch:                patch,
+			TemplateID:           row.TemplateID,
+			Presentation:         pres,
+			SourceCacheKey:       row.SourceCacheKey,
+			Provider:             row.Provider,
+			Model:                row.Model,
+			IsMaterializedLegacy: row.IsMaterializedLegacy,
+			InheritsTemplate:     row.TemplateID == "" && len(pres) == 0,
+			BaseChanged:          baseChanged,
+			CreatedAt:            database.PgTimestamptzTime(row.CreatedAt),
 		}
-		if len(out[v.ResumeID]) >= 100 {
-			continue
-		}
-		v.Mapping = json.RawMessage(mapping)
-		v.JobID = strPtrOrNil(database.PgUUIDString(jobID))
-		v.CreatedAt = database.PgTimestamptzTime(createdAt)
-		out[v.ResumeID] = append(out[v.ResumeID], v)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return out, nil
 }
@@ -346,13 +310,21 @@ func (r *Repository) GetResumeVariantExport(ctx context.Context, variantID, owne
 	if err != nil {
 		return nil, err
 	}
+	resolved := resolveVariantMapping(
+		json.RawMessage(row.BaseMapping),
+		json.RawMessage(row.Mapping),
+		json.RawMessage(row.Patch),
+		row.TemplateID,
+		json.RawMessage(row.Presentation),
+		row.IsMaterializedLegacy,
+	)
 	return &ResumeVariantExport{
 		ID:          row.ID,
 		ResumeID:    row.ResumeID,
 		Label:       row.Label,
 		TargetRole:  row.TargetRole,
 		Mode:        row.Mode,
-		Mapping:     json.RawMessage(row.Mapping),
+		Mapping:     resolved,
 		ResumeTitle: row.ResumeTitle,
 	}, nil
 }

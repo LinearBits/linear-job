@@ -300,6 +300,19 @@ where r.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
 order by r.deleted_at desc
 limit 64;
 
+-- name: UpdateResumePresentation :execrows
+-- Updates only template_id/presentation (and keeps mapping in sync) without
+-- changing mapping_version, content_hash, section_hashes, raw_text, or resume_chunks.
+update linear_job.resumes
+set
+  template_id = sqlc.arg(template_id),
+  presentation = sqlc.arg(presentation),
+  mapping = sqlc.arg(mapping),
+  updated_at = now()
+where id = sqlc.arg(id)::uuid
+  and owner_profile_id = sqlc.arg(owner_profile_id)::uuid
+  and deleted_at is null;
+
 -- name: CreateResumeVariant :one
 insert into linear_job.resume_variants (
   resume_id,
@@ -311,7 +324,16 @@ insert into linear_job.resume_variants (
   mapping,
   job_id,
   job_title,
-  job_company
+  job_company,
+  base_mapping_version,
+  base_content_hash,
+  patch,
+  template_id,
+  presentation,
+  source_cache_key,
+  provider,
+  model,
+  is_materialized_legacy
 )
 values (
   sqlc.arg(resume_id)::uuid,
@@ -323,7 +345,16 @@ values (
   sqlc.arg(mapping),
   sqlc.narg(job_id)::uuid,
   sqlc.arg(job_title),
-  sqlc.arg(job_company)
+  sqlc.arg(job_company),
+  sqlc.narg(base_mapping_version),
+  sqlc.arg(base_content_hash),
+  sqlc.narg(patch),
+  sqlc.arg(template_id),
+  sqlc.narg(presentation),
+  sqlc.arg(source_cache_key),
+  sqlc.arg(provider),
+  sqlc.arg(model),
+  sqlc.arg(is_materialized_legacy)
 )
 returning
   id::text,
@@ -337,31 +368,80 @@ returning
   job_id,
   job_title,
   job_company,
+  base_mapping_version,
+  base_content_hash,
+  patch,
+  template_id,
+  presentation,
+  source_cache_key,
+  provider,
+  model,
+  is_materialized_legacy,
   created_at;
 
 -- name: ListResumeVariants :many
 select
-  id::text,
-  resume_id::text,
-  owner_profile_id::text,
-  label,
-  focus,
-  target_role,
-  mode,
-  mapping,
-  job_id,
-  job_title,
-  job_company,
-  created_at
+  v.id::text as id,
+  v.resume_id::text as resume_id,
+  v.owner_profile_id::text as owner_profile_id,
+  v.label,
+  v.focus,
+  v.target_role,
+  v.mode,
+  v.mapping,
+  v.job_id,
+  v.job_title,
+  v.job_company,
+  v.base_mapping_version,
+  v.base_content_hash,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.source_cache_key,
+  v.provider,
+  v.model,
+  v.is_materialized_legacy,
+  v.created_at,
+  r.mapping as base_mapping,
+  r.content_hash as current_base_content_hash
 from linear_job.resume_variants v
+join linear_job.resumes r on r.id = v.resume_id
 where v.resume_id = sqlc.arg(resume_id)::uuid
   and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
-  and exists (
-    select 1 from linear_job.resumes r
-    where r.id = v.resume_id and r.deleted_at is null
-  )
+  and r.deleted_at is null
 order by v.created_at desc
 limit 100;
+
+-- name: UpdateResumeVariantTemplate :one
+update linear_job.resume_variants v
+set
+  template_id = sqlc.arg(template_id),
+  presentation = sqlc.narg(presentation)
+where v.id = sqlc.arg(id)::uuid
+  and v.resume_id = sqlc.arg(resume_id)::uuid
+  and v.owner_profile_id = sqlc.arg(owner_profile_id)::uuid
+returning
+  v.id::text as id,
+  v.resume_id::text as resume_id,
+  v.owner_profile_id::text as owner_profile_id,
+  v.label,
+  v.focus,
+  v.target_role,
+  v.mode,
+  v.mapping,
+  v.job_id,
+  v.job_title,
+  v.job_company,
+  v.base_mapping_version,
+  v.base_content_hash,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.source_cache_key,
+  v.provider,
+  v.model,
+  v.is_materialized_legacy,
+  v.created_at;
 
 -- name: DeleteResumeVariant :execrows
 delete from linear_job.resume_variants
@@ -399,9 +479,8 @@ where v.id = sqlc.arg(id)::uuid
 -- name: GetResumeVariantForExport :one
 -- Everything needed to render a tailored variant to a file. GetResumeFileForVariant
 -- deliberately returns the PARENT's bytes (the original upload); this returns the
--- variant's OWN mapping — the tailored content — plus the parent title/filename the
--- export needs to name the download. Without this, an export of a variant silently
--- ships the untailored parent. Owner-scoped.
+-- variant's delta patch and template/presentation overrides alongside the parent
+-- mapping so exports stay synced with template inheritance and base fixes.
 select
   v.id::text as id,
   v.resume_id::text as resume_id,
@@ -410,11 +489,16 @@ select
   v.target_role,
   v.mode,
   v.mapping,
+  v.patch,
+  v.template_id,
+  v.presentation,
+  v.is_materialized_legacy,
   v.created_at,
   r.title as resume_title,
   r.original_filename,
   r.content_type,
-  r.raw_text
+  r.raw_text,
+  r.mapping as base_mapping
 from linear_job.resume_variants v
 join linear_job.resumes r on r.id = v.resume_id
 where v.id = sqlc.arg(id)::uuid

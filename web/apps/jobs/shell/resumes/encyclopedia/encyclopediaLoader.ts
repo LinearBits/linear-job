@@ -1,4 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  getLiveTechSkillCategories,
+  getLiveTechSkills,
+  useLiveTechSkills,
+} from '@jobs/shell/jobs/data/skillSpans';
 import {
   loadEncyclopediaModules,
   type ReferenceStack,
@@ -95,50 +100,79 @@ export function resolveEncyclopediaSkill(
   return catalog.byKey.get(norm) ?? catalog.byKey.get(norm.replace(/\s+/g, '')) ?? null;
 }
 
-let cachedCatalog: EncyclopediaCatalog | null = null;
+let cachedStaticCatalog: EncyclopediaCatalog | null = null;
+let cachedLiveGenerationKey = '';
+let cachedLiveCatalog: EncyclopediaCatalog | null = null;
 let inflightCatalog: Promise<EncyclopediaCatalog> | null = null;
 
+function mergeWithLive(fallback: EncyclopediaCatalog): EncyclopediaCatalog {
+  const liveSkills = getLiveTechSkills();
+  if (liveSkills.length === 0) return fallback;
+  const liveCategories = getLiveTechSkillCategories();
+  const key = `${liveSkills.length}:${liveCategories.length}:${liveSkills[0]?.id ?? ''}:${liveSkills.at(-1)?.id ?? ''}`;
+  if (cachedLiveCatalog && cachedLiveGenerationKey === key) return cachedLiveCatalog;
+  cachedLiveCatalog = buildEncyclopediaCatalog(
+    liveSkills,
+    liveCategories.length > 0 ? liveCategories : fallback.categories,
+    fallback.comparisons,
+    fallback.stacks,
+  );
+  cachedLiveGenerationKey = key;
+  return cachedLiveCatalog;
+}
+
 export function loadEncyclopediaCatalog(): Promise<EncyclopediaCatalog> {
-  if (cachedCatalog) return Promise.resolve(cachedCatalog);
+  if (cachedStaticCatalog) return Promise.resolve(mergeWithLive(cachedStaticCatalog));
   if (inflightCatalog) return inflightCatalog;
   inflightCatalog = loadEncyclopediaModules()
     .then(([core, comp, stacks]) => {
-      cachedCatalog = buildEncyclopediaCatalog(
+      cachedStaticCatalog = buildEncyclopediaCatalog(
         core.TECH_SKILLS,
         core.TECH_SKILL_CATEGORIES,
         comp.TECH_COMPARISONS,
         stacks.REFERENCE_STACKS,
       );
-      return cachedCatalog;
+      return mergeWithLive(cachedStaticCatalog);
     })
-    .catch(() => EMPTY_CATALOG)
+    .catch(() => {
+      const liveSkills = getLiveTechSkills();
+      if (liveSkills.length > 0) {
+        return buildEncyclopediaCatalog(liveSkills, getLiveTechSkillCategories(), [], []);
+      }
+      return EMPTY_CATALOG;
+    })
     .finally(() => {
       inflightCatalog = null;
     });
   return inflightCatalog;
 }
 
-/** Lazy-loads the 160-entry Tech Encyclopedia catalog, comparisons, and reference stacks once. */
+/**
+ * Loads the Tech Encyclopedia catalog, preferring the live `/api/tech-skills`
+ * cache when populated and falling back to `@linearbits/encyclopedia` static
+ * data (plus comparisons and reference stacks) when live data is unavailable.
+ */
 export function useEncyclopediaCatalog(enabled = true): {
   catalog: EncyclopediaCatalog;
   ready: boolean;
 } {
-  const [catalog, setCatalog] = useState<EncyclopediaCatalog>(() =>
-    enabled && cachedCatalog ? cachedCatalog : EMPTY_CATALOG,
+  const live = useLiveTechSkills();
+  const [staticCatalog, setStaticCatalog] = useState<EncyclopediaCatalog>(() =>
+    enabled && cachedStaticCatalog ? cachedStaticCatalog : EMPTY_CATALOG,
   );
-  const [ready, setReady] = useState(() => Boolean(enabled && cachedCatalog));
+  const [ready, setReady] = useState(() => Boolean(enabled && cachedStaticCatalog));
 
   useEffect(() => {
     if (!enabled) return;
-    if (cachedCatalog) {
-      setCatalog(cachedCatalog);
+    if (cachedStaticCatalog) {
+      setStaticCatalog(cachedStaticCatalog);
       setReady(true);
       return;
     }
     let alive = true;
-    void loadEncyclopediaCatalog().then((loaded) => {
+    void loadEncyclopediaCatalog().then(() => {
       if (!alive) return;
-      setCatalog(loaded);
+      setStaticCatalog(cachedStaticCatalog ?? EMPTY_CATALOG);
       setReady(true);
     });
     return () => {
@@ -146,5 +180,18 @@ export function useEncyclopediaCatalog(enabled = true): {
     };
   }, [enabled]);
 
-  return { catalog, ready };
+  const catalog = useMemo(() => {
+    if (!enabled) return EMPTY_CATALOG;
+    if (live.skills.length > 0) {
+      return buildEncyclopediaCatalog(
+        live.skills,
+        live.categories.length > 0 ? live.categories : staticCatalog.categories,
+        staticCatalog.comparisons,
+        staticCatalog.stacks,
+      );
+    }
+    return staticCatalog;
+  }, [enabled, live, staticCatalog]);
+
+  return { catalog, ready: ready || (enabled && live.skills.length > 0) };
 }

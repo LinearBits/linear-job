@@ -100,9 +100,8 @@ type Querier interface {
 	GetResumeFileForVariant(ctx context.Context, arg GetResumeFileForVariantParams) (string, error)
 	// Everything needed to render a tailored variant to a file. GetResumeFileForVariant
 	// deliberately returns the PARENT's bytes (the original upload); this returns the
-	// variant's OWN mapping — the tailored content — plus the parent title/filename the
-	// export needs to name the download. Without this, an export of a variant silently
-	// ships the untailored parent. Owner-scoped.
+	// variant's delta patch and template/presentation overrides alongside the parent
+	// mapping so exports stay synced with template inheritance and base fixes.
 	GetResumeVariantForExport(ctx context.Context, arg GetResumeVariantForExportParams) (GetResumeVariantForExportRow, error)
 	ImportJobtraceWorkSearchActivities(ctx context.Context, arg ImportJobtraceWorkSearchActivitiesParams) ([]string, error)
 	InsertApplicationEvent(ctx context.Context, arg InsertApplicationEventParams) (InsertApplicationEventRow, error)
@@ -252,7 +251,11 @@ type Querier interface {
 	UpdateJobtraceCoverLetter(ctx context.Context, arg UpdateJobtraceCoverLetterParams) (UpdateJobtraceCoverLetterRow, error)
 	UpdateJobtraceWorkSearchActivity(ctx context.Context, arg UpdateJobtraceWorkSearchActivityParams) (LinearJobJobtraceWorkSearchActivity, error)
 	UpdateResume(ctx context.Context, arg UpdateResumeParams) (int64, error)
+	// Updates only template_id/presentation (and keeps mapping in sync) without
+	// changing mapping_version, content_hash, section_hashes, raw_text, or resume_chunks.
+	UpdateResumePresentation(ctx context.Context, arg UpdateResumePresentationParams) (int64, error)
 	UpdateResumeSnapshotMeta(ctx context.Context, arg UpdateResumeSnapshotMetaParams) (UpdateResumeSnapshotMetaRow, error)
+	UpdateResumeVariantTemplate(ctx context.Context, arg UpdateResumeVariantTemplateParams) (UpdateResumeVariantTemplateRow, error)
 	// Canonical deduplication, source provenance, and 20-feature Jobs queries.
 	UpsertJobSourceSighting(ctx context.Context, arg UpsertJobSourceSightingParams) error
 	UpsertJobtraceApplicantProfile(ctx context.Context, arg UpsertJobtraceApplicantProfileParams) (UpsertJobtraceApplicantProfileRow, error)

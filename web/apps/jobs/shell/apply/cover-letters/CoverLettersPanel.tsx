@@ -5,6 +5,7 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import type { HostedDraftAllowance, ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { useResumeAiRoute } from '@jobs/shell/resumes/studio/useStudioServices';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { formatResumeAiError, isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { getCachedCandidateEnrichment } from '@jobs/shell/hub/auto-apply/inferredAnswerStore';
@@ -52,6 +53,7 @@ export function CoverLettersPanel({
   const { push: toast } = useToast();
   const auth = useAuthOptional();
   const signedIn = useSignedIn();
+  const connectAI = useJobsConnectAIOptional();
 
   const library = useCoverLetterLibrary(signedIn);
   const jobSearchState = useTrackedJobSearch(signedIn);
@@ -102,19 +104,24 @@ export function CoverLettersPanel({
   useEffect(() => {
     if (!signedIn) return;
     let alive = true;
-    void getJobsFeatureState('ai_resume').then((state) => {
-      if (alive) setAiAccess(state);
-    });
-    void getProfileIntegrations().then((result) => {
-      if (!alive || !result.ok) return;
-      const { ai, openai } = result.data;
-      setHasPersonalAI(
-        Boolean(ai?.providers.some((provider) => provider.active && provider.configured)) ||
-          (openai.configured && !ai?.providers.length),
-      );
-    });
+    const loadAi = () => {
+      void getJobsFeatureState('ai_resume').then((state) => {
+        if (alive) setAiAccess(state);
+      });
+      void getProfileIntegrations().then((result) => {
+        if (!alive || !result.ok) return;
+        const { ai, openai } = result.data;
+        setHasPersonalAI(
+          Boolean(ai?.providers.some((provider) => provider.active && provider.configured)) ||
+            (openai.configured && !ai?.providers.length),
+        );
+      });
+    };
+    loadAi();
+    window.addEventListener('linearbits:ai-provider-changed', loadAi);
     return () => {
       alive = false;
+      window.removeEventListener('linearbits:ai-provider-changed', loadAi);
     };
   }, [signedIn]);
 
@@ -191,6 +198,11 @@ export function CoverLettersPanel({
       if (version === formRevision.current) {
         const raw = err instanceof Error ? err.message : 'Generation failed';
         setError(hosted ? formatResumeAiError(raw) : formatCoverLetterAiError(raw));
+        if (!hosted && isOpenAIKeyError(raw)) {
+          connectAI?.openConnectAi({
+            reason: 'Connect your LLM provider to generate cover letters on your own tokens.',
+          });
+        }
       }
     } finally {
       generatingRef.current = false;
@@ -226,6 +238,11 @@ export function CoverLettersPanel({
       if (version === formRevision.current) {
         const raw = err instanceof Error ? err.message : 'Refine failed';
         setError(formatCoverLetterAiError(raw));
+        if (isOpenAIKeyError(raw)) {
+          connectAI?.openConnectAi({
+            reason: 'Connect your LLM provider to refine cover letters on your own tokens.',
+          });
+        }
       }
     } finally {
       setRefining(false);

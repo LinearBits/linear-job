@@ -58,7 +58,7 @@ func (h *Handler) handleInferResume(w http.ResponseWriter, r *http.Request) {
 
 	ai, err := h.resolveAIClientWithOverride(ctx, p.ID, body.Provider, body.Model)
 	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		writeAIRouteErr(w, err)
 		return
 	}
 	if ai == nil || !ai.Enabled() {

@@ -129,7 +129,7 @@ func (h *Handler) WriteHostedDraftError(w http.ResponseWriter, err error) {
 	}
 }
 
-func (h *Handler) runHostedDraft(ctx context.Context, p *jobcontract.Profile, resumeID string, ai *resumeopenai.Client, key string,
+func (h *Handler) runHostedDraft(ctx context.Context, p *jobcontract.Profile, resumeID string, ai *resumeopenai.Client, operation, key string,
 	call func(context.Context) (json.RawMessage, error), finish func(json.RawMessage) error,
 ) (bool, error) {
 	// Keep the entire provider operation and all retries within the lease.
@@ -144,7 +144,7 @@ func (h *Handler) runHostedDraft(ctx context.Context, p *jobcontract.Profile, re
 	}
 	defer release()
 	var refund func()
-	cached, err := h.runCachedResumeAI(ctx, p.ID, resumeID, ai, aiCacheOpCustomize, key, false,
+	cached, err := h.runCachedResumeAI(ctx, p.ID, resumeID, ai, operation, key, false,
 		func() (json.RawMessage, error) {
 			var err error
 			refund, err = h.spendHostedDraft(ctx, p)
@@ -204,12 +204,12 @@ func (h *Handler) GenerateHostedCoverLetter(ctx context.Context, p *jobcontract.
 	chunks, _ := SelectRelevantChunks(resume.Mapping, h.loadEmbeddedChunks(ctx, resume), query, "", "", 0, true)
 	contextJSON := BuildChunkPatchContext(mapping, chunks)
 	key := resumeAICacheKey(resumeAICacheRequest{
-		Operation: aiCacheOpCustomize, Scope: "hosted_job_cover_letter", Provider: ai.Provider(), Model: ai.Model(),
+		Operation: aiCacheOpCoverLetter, Scope: "hosted_job_cover_letter", Provider: ai.Provider(), Model: ai.Model(),
 		Focus: in.Tone, TargetRole: in.Title, TemplateHint: in.Company, Instruction: in.Notes,
 		JobDescription: in.Description, Chunks: chunks, Payload: contextJSON,
 	})
 	var letter string
-	_, err = h.runHostedDraft(ctx, p, resume.ID, ai, key, func(ctx context.Context) (json.RawMessage, error) {
+	_, err = h.runHostedDraft(ctx, p, resume.ID, ai, aiCacheOpCoverLetter, key, func(ctx context.Context) (json.RawMessage, error) {
 		text, err := jobai.GenerateCoverLetterWithNotes(ctx, ai, contextJSON, in.Title, in.Company, in.Description, in.Tone, in.Notes)
 		if err != nil {
 			return nil, err

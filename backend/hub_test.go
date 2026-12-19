@@ -134,7 +134,7 @@ func TestZeroCrawlWorkersNeverRunIngestOrSnapshots(t *testing.T) {
 	}
 	transactional := []string{
 		"jobs-admin-tasks", "jobs-pipeline-lifecycle", "jobs-email-apply", "jobs-ai-apply-sweep", "jobs-apply-identity", "jobs-interview-reminders",
-		"jobs-mail-forward", "jobs-telegram", "jobs-resume-recovery", "jobs-erp-sync",
+		"jobs-in-progress-reminders", "jobs-mail-forward", "jobs-telegram", "jobs-resume-recovery", "jobs-erp-sync",
 	}
 	if got := names(Config{}); !slices.Equal(got, transactional) {
 		t.Fatalf("workers = %v, want %v", got, transactional)

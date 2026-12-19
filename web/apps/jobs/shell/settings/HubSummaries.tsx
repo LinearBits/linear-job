@@ -230,13 +230,13 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
               ? 'Sign in'
               : connectedKeys > 0
                 ? `${connectedKeys} ${connectedKeys === 1 ? 'provider' : 'providers'}`
-                : 'Platform AI'
+                : 'Not connected'
           }
           hint={
             !signedIn
               ? 'Connect keys and assistants'
               : [
-                  activeProvider ? `Active: ${activeProvider}` : 'No custom key',
+                  activeProvider ? `Active: ${activeProvider}` : 'Add your LLM key',
                   flags.companion
                     ? companion.connected
                       ? 'Companion linked'
@@ -414,7 +414,7 @@ export function ConnectionsCardSummary({ snapshot }: { readonly snapshot: HubLiv
   if (!signedIn) return <span className="text-ink3">Sign in to connect keys &amp; apps</span>;
   const keys = aiStatus?.ai?.providers?.filter((p) => p.configured).length ?? 0;
   const parts = [
-    keys > 0 ? `${keys} AI ${keys === 1 ? 'key' : 'keys'}` : 'Platform AI',
+    keys > 0 ? `${keys} AI ${keys === 1 ? 'key' : 'keys'}` : 'No LLM connected',
     flags.companion ? (companion.connected ? 'Companion linked' : 'Companion off') : null,
     flags.connectors && snapshot.apps
       ? `${snapshot.apps.length} ${snapshot.apps.length === 1 ? 'assistant' : 'assistants'}`

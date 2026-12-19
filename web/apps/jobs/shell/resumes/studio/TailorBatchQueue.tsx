@@ -34,6 +34,7 @@ function TailorBatchQueueBody({
   const [loadError, setLoadError] = useState('');
   const [loadTick, setLoadTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{
     done: number;
@@ -218,14 +219,31 @@ function TailorBatchQueueBody({
     );
   }
 
+  const needle = searchQuery.trim().toLowerCase();
+  const visibleApps = needle
+    ? apps.filter((app) =>
+        `${app.jobTitle} ${app.jobCompany}`.toLowerCase().includes(needle),
+      )
+    : apps;
+
   return (
     <div className="space-y-2 text-[11px]">
       <p className="text-[11px] text-ink3">
         Pick up to {MAX_BATCH_JOBS} tracked jobs. Job #1 warms the base-résumé prefix cache; similar
         roles (≥85%) auto-reuse at 0 tokens.
       </p>
-      <ul className="max-h-36 space-y-1 overflow-y-auto pr-0.5">
-        {apps.slice(0, 12).map((app) => {
+      {apps.length > 6 ? (
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Filter tracked jobs…"
+          aria-label="Filter tracked jobs"
+          className="w-full rounded border border-edge bg-panel px-2 py-1 text-[11px] text-ink"
+        />
+      ) : null}
+      <ul className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
+        {visibleApps.map((app) => {
           const checked = selectedIds.includes(app.id);
           return (
             <li key={app.id}>
@@ -247,6 +265,9 @@ function TailorBatchQueueBody({
             </li>
           );
         })}
+        {visibleApps.length === 0 ? (
+          <li className="px-2 py-1 text-[11px] text-ink3">No tracked jobs match “{searchQuery}”.</li>
+        ) : null}
       </ul>
 
       {progress ? (

@@ -12,11 +12,10 @@ import {
   Wand2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { pagePath } from '@/lib/navigation/appRoute';
 import { ProLockBadge } from '@linearbits/design/components/ProLockBadge';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { HostedDraftAllowance, ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import type { JobsFeatureState } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -148,36 +147,40 @@ export function CoverLetterComposer({
   const draftRef = useRef<HTMLTextAreaElement>(null);
   const [showKit, setShowKit] = useState(false);
   const [kitValue, setKitValue] = useState<KitValue>({});
+  const connectAi = useJobsConnectAIOptional();
+
+  const connectAction = connectAi ? (
+    <button
+      type="button"
+      onClick={() =>
+        connectAi.openConnectAi({
+          reason: 'Connect your LLM provider to draft and refine cover letters on your own tokens.',
+        })
+      }
+      className="font-medium text-accent hover:underline"
+    >
+      Connect an AI key
+    </button>
+  ) : (
+    <Link
+      to={AI_KEYS_PATH}
+      onClick={guardUnsavedLinkClick}
+      className="font-medium text-accent hover:underline"
+    >
+      Connect an AI key
+    </Link>
+  );
 
   const aiHint = hasPersonalAI ? (
-    'Uses your active AI provider, or write your own below.'
+    'Uses your active LLM provider, or write your own below.'
   ) : aiAccess === 'unavailable' ? (
-    <>
-      <Link
-        to={AI_KEYS_PATH}
-        onClick={guardUnsavedLinkClick}
-        className="font-medium text-accent hover:underline"
-      >
-        Connect an AI key
-      </Link>{' '}
-      to generate letters, or write one below.
-    </>
+    <>{connectAction} to generate letters, or write one below.</>
   ) : aiAccess === 'upgrade' ? (
     <>
-      <Link
-        to={AI_KEYS_PATH}
-        onClick={guardUnsavedLinkClick}
-        className="font-medium text-accent hover:underline"
-      >
-        Connect an AI key
-      </Link>{' '}
-      or choose a plan with platform AI.{' '}
-      <LearnLink href={pagePath('pricing')} className="font-medium text-accent hover:underline">
-        See plans
-      </LearnLink>
+      {connectAction} to generate letters on your own tokens, or write one below.
     </>
   ) : (
-    'Uses your AI key, or platform AI when available. You can also write one below.'
+    <>{connectAction} to generate letters on your own tokens, or write one below.</>
   );
 
   const cliches = draft.trim().length > 0 ? scanCoverLetterCliches(draft) : null;

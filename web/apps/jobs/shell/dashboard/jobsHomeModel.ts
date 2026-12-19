@@ -10,6 +10,7 @@ const DAY_MS = 86_400_000;
 export const PIPELINE_STAGES = [
   'tentative',
   'saved',
+  'in_progress',
   'applied',
   'interviewing',
   'offer',
@@ -40,7 +41,13 @@ function breakdown(
   rest: Omit<StageBreakdown, 'active' | 'stages'>,
 ): StageBreakdown {
   return {
-    active: stages.tentative + stages.saved + stages.applied + stages.interviewing + stages.offer,
+    active:
+      stages.tentative +
+      stages.saved +
+      stages.in_progress +
+      stages.applied +
+      stages.interviewing +
+      stages.offer,
     stages,
     ...rest,
   };
@@ -52,6 +59,7 @@ export function stagesFromCounts(counts: ApplicationCounts): StageBreakdown {
     {
       tentative: counts.tentative ?? 0,
       saved: counts.saved ?? 0,
+      in_progress: counts.in_progress ?? 0,
       applied: counts.applied ?? 0,
       interviewing: counts.interviewing ?? 0,
       offer: counts.offer ?? 0,
@@ -76,6 +84,7 @@ export function stagesFromApplications(
   const stages: Record<PipelineStage, number> = {
     tentative: 0,
     saved: 0,
+    in_progress: 0,
     applied: 0,
     interviewing: 0,
     offer: 0,
@@ -327,6 +336,16 @@ export function nextActions(
       detail: `${topSearch.hitCount} ${topSearch.hitCount === 1 ? 'role' : 'roles'} matched this search so far.`,
       cta: 'Review roles',
       to: savedSearchPath(topSearch.id),
+    });
+  }
+  if (input.stages && input.stages.stages.in_progress > 0) {
+    const inProgress = input.stages.stages.in_progress;
+    actions.push({
+      id: 'finish-in-progress',
+      title: `Finish ${inProgress} in-progress ${inProgress === 1 ? 'application' : 'applications'}`,
+      detail: 'Applications you started haven’t been marked applied yet.',
+      cta: 'Continue applying',
+      to: `${JOBS_PATHS.pipeline}?status=in_progress`,
     });
   }
   if (input.stages && input.stages.stages.saved > 0) {

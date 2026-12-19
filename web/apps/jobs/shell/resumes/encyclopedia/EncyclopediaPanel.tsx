@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping } from '../data/resumesApi';
 import type { TargetKeyword } from '../studio/targetJob';
+import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
 import { StudioCard } from '../workspace/ResumeStudioPanels';
 import {
   auditResumeWithEncyclopedia,
@@ -38,6 +39,7 @@ export function EncyclopediaPanel({
   initialSkillId?: string | null | undefined;
 }) {
   const { push: toast } = useToast();
+  useSkillVocabulary();
   const { catalog, ready } = useEncyclopediaCatalog(true);
   const deferredMapping = useDeferredValue(mapping);
   const [filter, setFilter] = useState<FilterMode>('resume');
@@ -100,7 +102,7 @@ export function EncyclopediaPanel({
   if (!ready) {
     return (
       <div className="resume-studio-panel text-[length:var(--fs-xs)] text-ink3">
-        Loading 160 Tech Encyclopedia entries…
+        Loading Tech Encyclopedia entries…
       </div>
     );
   }
@@ -304,7 +306,7 @@ export function EncyclopediaPanel({
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 160 tech skills, terms…"
+            placeholder={`Search ${catalog.skills.length} tech skills, terms…`}
             aria-label="Search Tech Encyclopedia"
           />
         </label>

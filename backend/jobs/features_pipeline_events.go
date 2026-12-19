@@ -27,6 +27,7 @@ import (
 var applicationStatusLabels = map[string]string{
 	"tentative":    "Tentative",
 	"saved":        "Saved",
+	"in_progress":  "In progress",
 	"applied":      "Applied",
 	"interviewing": "Interviewing",
 	"offer":        "Offer",

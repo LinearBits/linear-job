@@ -7,7 +7,12 @@ import type { ResumeMapping } from '../data/resumesApi';
 import type { SkillPrepPlan } from './skillPrepApi';
 import { SkillInterviewPrep } from './SkillInterviewPrep';
 
-const api = vi.hoisted(() => ({ fetchSkillPrep: vi.fn(), evaluateSkillAnswer: vi.fn() }));
+const api = vi.hoisted(() => ({
+  fetchSkillPrep: vi.fn(),
+  evaluateSkillAnswer: vi.fn(),
+  fetchSyncedTechPrepState: vi.fn(),
+  toggleSyncedTechPrepQuestion: vi.fn(),
+}));
 vi.mock('./skillPrepApi', () => api);
 
 const mapping: ResumeMapping = {
@@ -79,6 +84,8 @@ describe('SkillInterviewPrep', () => {
     vi.clearAllMocks();
     window.localStorage.clear();
     api.fetchSkillPrep.mockResolvedValue({ ok: true, data: plan });
+    api.fetchSyncedTechPrepState.mockResolvedValue(null);
+    api.toggleSyncedTechPrepQuestion.mockResolvedValue(true);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -99,10 +106,55 @@ describe('SkillInterviewPrep', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Go/ }));
     expect(screen.getByText('How does the Go scheduler work?')).toBeTruthy();
     expect(screen.getByText('Engineer · Datacore')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Read Go in the encyclopedia/ })).toBeNull();
+    expect(screen.getByRole('link', { name: /Open in Encyclopedia/ }).getAttribute('href')).toBe(
+      '/learn/tech/go',
+    );
+    expect(screen.getByRole('link', { name: /Drill in Interview Bank/ }).getAttribute('href')).toBe(
+      '/learn/tech?mode=questions&skills=go',
+    );
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Show answer' })[0]!);
     expect(screen.getByText('The runtime schedules goroutines onto threads.')).toBeTruthy();
+  });
+
+  it('merges cloud-synced practiced IDs and syncs manual toggles and graded answers', async () => {
+    const richPlan: SkillPrepPlan = {
+      ...plan,
+      items: [
+        {
+          ...plan.items[0]!,
+          questions: [
+            {
+              ...question('concept', 'How does the Go scheduler work?'),
+              source: 'curated',
+              conciseAnswer: 'M:N work-stealing scheduler.',
+              deepAnswer: 'GMP model with local run queues and sysmon preemption.',
+              redFlags: ['Confusing goroutines with OS threads'],
+            },
+            question('resume_experience', 'Walk me through the Go services at Datacore.'),
+          ],
+        },
+      ],
+    };
+    api.fetchSkillPrep.mockResolvedValue({ ok: true, data: richPlan });
+    api.fetchSyncedTechPrepState.mockResolvedValue(['tsq-go-resume_experience']);
+
+    render(<SkillInterviewPrep resumeId="r1" mapping={mapping} role="Backend" jobDescription="" />);
+    await settle();
+
+    expect(screen.getByText(/1 skill · 2 questions · 1 practised/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Go/ }));
+    expect(screen.getByText('Curated')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show answer' })[0]!);
+    expect(screen.getByText('M:N work-stealing scheduler.')).toBeTruthy();
+    expect(screen.getByText('Confusing goroutines with OS threads')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Deep dive' }));
+    expect(screen.getByText(/GMP model with local run queues/)).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mark practised' })[0]!);
+    expect(api.toggleSyncedTechPrepQuestion).toHaveBeenCalledWith('go', 'tsq-go-concept', true);
+    expect(screen.getByText(/1 skill · 2 questions · 2 practised/)).toBeTruthy();
   });
 
   it('grades a practice answer and remembers the question as practised', async () => {

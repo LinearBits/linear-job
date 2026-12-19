@@ -324,16 +324,36 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	}
 	err = r.db.Pool().QueryRow(ctx, `
 		insert into linear_job.jobtrace_applications (
-			profile_id, job_id, status, job_title, job_company, applied_at, apply_method,
+			profile_id, job_id, status, job_title, job_company, applied_at, in_progress_started_at, apply_method,
 			source_url, canonical_url, ats_provider, ats_tenant, external_job_id, capture_payload,
 			detection_payload, last_client_event_id
 		) values (
 			$1, null, $2, $3, $4,
 			case when $2 = 'applied' then coalesce($5, now()) end,
+			case when $2 = 'in_progress' then now() end,
 			'external', $6, $7, $8, $9, $10, $11, $12, $13
 		)
 		on conflict (profile_id, canonical_url) where canonical_url <> '' do update
-		set status = case when jobtrace_applications.status = 'saved' then excluded.status else jobtrace_applications.status end,
+		set status = case
+				when jobtrace_applications.status = 'saved' and excluded.status in ('in_progress', 'applied') then excluded.status
+				when jobtrace_applications.status = 'in_progress' and excluded.status = 'applied' then excluded.status
+				else jobtrace_applications.status
+			end,
+			in_progress_started_at = case
+				when excluded.status = 'in_progress' and jobtrace_applications.status = 'saved' then now()
+				when excluded.status = 'in_progress' and jobtrace_applications.status = 'in_progress' and jobtrace_applications.in_progress_started_at is null then now()
+				else jobtrace_applications.in_progress_started_at
+			end,
+			in_progress_reminded_at = case
+				when (jobtrace_applications.status = 'saved' and excluded.status in ('in_progress', 'applied'))
+					or (jobtrace_applications.status = 'in_progress' and excluded.status = 'applied') then null
+				else jobtrace_applications.in_progress_reminded_at
+			end,
+			in_progress_reminder_count = case
+				when (jobtrace_applications.status = 'saved' and excluded.status in ('in_progress', 'applied'))
+					or (jobtrace_applications.status = 'in_progress' and excluded.status = 'applied') then 0
+				else jobtrace_applications.in_progress_reminder_count
+			end,
 			job_title = case when jobtrace_applications.job_title in ('','Job application') and $14 <> '' then $14 else jobtrace_applications.job_title end,
 			job_company = case when jobtrace_applications.job_company = '' and $15 <> '' then $15 else jobtrace_applications.job_company end,
 			source_url = coalesce(nullif(excluded.source_url, ''), jobtrace_applications.source_url),
@@ -423,7 +443,24 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 			last_client_event_id = case when $8 <> '' then $8 else last_client_event_id end,
 			job_title = case when job_title in ('', 'Job application') and $9 <> '' then $9 else job_title end,
 			job_company = case when job_company = '' and $10 <> '' then $10 else job_company end,
-			status = case when not $15 and status = 'saved' then $11 else status end,
+			status = case
+				when not $15 and status = 'saved' and $11 in ('in_progress', 'applied') then $11
+				when not $15 and status = 'in_progress' and $11 = 'applied' then $11
+				else status
+			end,
+			in_progress_started_at = case
+				when not $15 and status = 'saved' and $11 = 'in_progress' then now()
+				when not $15 and status = 'in_progress' and $11 = 'in_progress' and in_progress_started_at is null then now()
+				else in_progress_started_at
+			end,
+			in_progress_reminded_at = case
+				when not $15 and ((status = 'saved' and $11 in ('in_progress', 'applied')) or (status = 'in_progress' and $11 = 'applied')) then null
+				else in_progress_reminded_at
+			end,
+			in_progress_reminder_count = case
+				when not $15 and ((status = 'saved' and $11 in ('in_progress', 'applied')) or (status = 'in_progress' and $11 = 'applied')) then 0
+				else in_progress_reminder_count
+			end,
 			applied_at = case when not $15 and $11 = 'applied' then coalesce(applied_at, $12, now()) else applied_at end,
 			capture_payload = capture_payload || coalesce((select jsonb_object_agg(field.key, field.value)
                 from jsonb_each($13::jsonb) as field

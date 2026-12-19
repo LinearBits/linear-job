@@ -401,7 +401,19 @@ func (h *Handler) handleTranslateResume(w http.ResponseWriter, r *http.Request) 
 	// order, hidden sections and current-role flags come back from the
 	// original.
 	translated = restoreTranslatedMetadata(mapping, resumefocus.PreservePresentationMetadata(mapping, translated))
-	variant, err := h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, language+" translation", "", "", "ai", translated, VariantJob{})
+	var variant *ResumeVariant
+	meta := VariantMeta{
+		BaseMapping: mapping,
+		Provider:    ai.Provider(),
+		Model:       ai.Model(),
+	}
+	if metaStore, ok := h.repo.(interface {
+		CreateResumeVariantWithMeta(ctx context.Context, resumeID, ownerID, label, focus, targetRole, mode string, mapping json.RawMessage, job VariantJob, meta VariantMeta) (*ResumeVariant, error)
+	}); ok {
+		variant, err = metaStore.CreateResumeVariantWithMeta(ctx, resume.ID, p.ID, language+" translation", "", "", "ai", translated, VariantJob{}, meta)
+	} else {
+		variant, err = h.repo.CreateResumeVariant(ctx, resume.ID, p.ID, language+" translation", "", "", "ai", translated, VariantJob{})
+	}
 	if errors.Is(err, ErrVariantLimit) {
 		writeVariantLimit(w)
 		return

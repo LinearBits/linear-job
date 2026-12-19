@@ -58,18 +58,20 @@ describe('ResumeIntake', () => {
     api.listResumeFormats.mockResolvedValue(DEGRADED_CATALOG);
   });
 
-  it('blocks file selection and drops without a key and opens settings', async () => {
+  it('keeps structured import available while prompting to connect a key for PDF uploads', async () => {
     api.getResumeAiRoute.mockResolvedValueOnce({
       ok: true,
       data: { available: false, source: 'none' },
     });
     const props = renderIntake();
-    expect(screen.queryByLabelText('Upload résumé file')).toBeNull();
     const connect = await screen.findByRole('button', { name: 'Connect AI key' });
-    expect(screen.queryByLabelText('Upload résumé file')).toBeNull();
-    fireEvent.drop(connect, { dataTransfer: { files: [new File(['cv'], 'cv.pdf')] } });
+    const fileInput = screen.getByLabelText('Upload résumé file') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['cv'], 'cv.pdf', { type: 'application/pdf' })] },
+    });
+    expect(props.onOpenSettings).toHaveBeenCalled();
     fireEvent.click(connect);
-    expect(props.onOpenSettings).toHaveBeenCalledOnce();
+    expect(props.onOpenSettings).toHaveBeenCalledTimes(2);
     expect(api.uploadResume).not.toHaveBeenCalled();
   });
 
@@ -79,8 +81,8 @@ describe('ResumeIntake', () => {
       .mockResolvedValueOnce({ ok: true, data: { available: true, source: 'platform' } });
     renderIntake();
     const retry = await screen.findByRole('button', { name: 'Try again' });
-    expect(screen.queryByLabelText('Upload résumé file')).toBeNull();
     fireEvent.click(retry);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull());
     expect(await screen.findByLabelText('Upload résumé file')).toBeTruthy();
   });
 
@@ -113,6 +115,9 @@ describe('ResumeIntake', () => {
     await screen.findByText(
       'PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default · parsed with your AI provider',
     );
+    await waitFor(() =>
+      expect(screen.queryByText('Checking your AI provider…')).toBeNull(),
+    );
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
       target: { files: [new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })] },
@@ -127,6 +132,9 @@ describe('ResumeIntake', () => {
     const props = renderIntake();
     await screen.findByText(
       'PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default · parsed with your AI provider',
+    );
+    await waitFor(() =>
+      expect(screen.queryByText('Checking your AI provider…')).toBeNull(),
     );
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {

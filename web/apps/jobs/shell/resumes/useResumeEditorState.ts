@@ -2,14 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isGuestResumeId } from '@jobs/store/guestPersistence';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import type { Resume, ResumeMapping } from './data/resumesApi';
-import { getResume, getResumeResult, processResume, saveResumeEdits } from './data/resumesApi';
+import { getResume, getResumeResult, processResume } from './data/resumesApi';
 import { bulletQuantification } from './resumeScore';
 import { stableMappingJson } from './history/resumeHistory';
 import { useAiResumeAccess } from './useAiResumeAccess';
-import { mappingForSave, RESUME_PROCESS_POLL_MS } from './resumeEditorHelpers';
+import { isPresentationOnlyChange, mappingForSave, RESUME_PROCESS_POLL_MS, saveResumeOrPresentation } from './resumeEditorHelpers';
 import { useResumeExports } from './useResumeExports';
 import { useResumeVaultSync } from './useResumeVaultSync';
 import { createResumeMappingMutators } from './useResumeMappingMutators';
+import { isOpenAIKeyError } from './formatResumeAiError';
+import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
 
 const PARSE_NOTICE_KEY = 'jobs.resume.parseNoticeDismissed.v1';
 
@@ -363,9 +365,10 @@ export function useResumeEditorState({
       try {
         const patch = { title, mapping: cleanedMapping, isPublic };
         const version = overwrite ? undefined : serverVersionRef.current;
+        const presOnly = Boolean(!persistResume && !overwrite && accepted && title === accepted.serverTitle && isPublic === resume.isPublic && isPresentationOnlyChange(accepted.sent, cleanedMapping));
         const result = persistResume
           ? { ok: true as const, resume: await persistResume(patch) }
-          : await saveResumeEdits(resume.id, patch, version);
+          : await saveResumeOrPresentation(resume.id, patch, version, presOnly);
         updated = result.ok ? result.resume : null;
         conflict = !result.ok && result.conflict;
       } catch {
@@ -428,6 +431,7 @@ export function useResumeEditorState({
   const saveMapping = useCallback((next: ResumeMapping) => persist(next), [persist]);
 
   const proposalWaiting = Boolean(resume.parseProposal);
+  const connectAi = useJobsConnectAIOptional();
   const handleProcessResume = useCallback(async () => {
     if (processBusy || !canProcessResume || !recoverableParseStatus) return;
     if (isDirty) {
@@ -445,7 +449,14 @@ export function useResumeEditorState({
     try {
       const result = await processResume(resume.id);
       if (!result.ok) {
-        setProcessError(result.error || 'Could not re-parse this résumé — please try again.');
+        const message = result.error || 'Could not re-parse this résumé — please try again.';
+        setProcessError(message);
+        if (connectAi && isOpenAIKeyError(message)) {
+          connectAi.openConnectAi({
+            reason: 'Connect your LLM provider to re-parse this résumé from its uploaded file.',
+            onConnected: () => void handleProcessResume(),
+          });
+        }
         return;
       }
       // The fields stay editable while the request runs: edits typed meanwhile
@@ -461,6 +472,7 @@ export function useResumeEditorState({
     adoptServerMeta,
     applyProcessedResume,
     canProcessResume,
+    connectAi,
     isDirty,
     processBusy,
     proposalWaiting,

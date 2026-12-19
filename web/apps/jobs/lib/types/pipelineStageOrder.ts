@@ -3,14 +3,15 @@ import type { ApplicationStatus } from './jobTypes';
 /** Pipeline order; closed outcomes share the last rank. */
 const STAGE_RANK: Record<ApplicationStatus, number> = {
   tentative: -1,
-  no_response: 4,
+  no_response: 5,
   saved: 0,
-  applied: 1,
-  interviewing: 2,
-  offer: 3,
-  accepted: 4,
-  rejected: 4,
-  withdrawn: 4,
+  in_progress: 1,
+  applied: 2,
+  interviewing: 3,
+  offer: 4,
+  accepted: 5,
+  rejected: 5,
+  withdrawn: 5,
 };
 
 /**

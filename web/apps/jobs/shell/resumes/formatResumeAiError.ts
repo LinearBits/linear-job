@@ -4,7 +4,7 @@ export function formatResumeAiError(error: string): string {
     return 'Upgrade to Pro for AI résumé tools.';
   }
   if (isOpenAIKeyError(error)) {
-    return 'AI runs on your own provider key — add one in Settings → AI. Manual editing still works.';
+    return 'Connect your own LLM provider (Claude, ChatGPT, Gemini, DeepSeek, Ollama, or custom endpoint) to use AI here. Manual editing still works.';
   }
   return error;
 }
@@ -20,6 +20,7 @@ export function isOpenAIKeyError(error: string): boolean {
     lower.includes('api key') ||
     lower.includes('ai is not configured') ||
     lower.includes('own provider key') ||
+    lower.includes('connect your own llm provider') ||
     lower.includes('provider not configured') ||
     lower.includes('connect an ai provider in profile integrations') ||
     lower.includes('401') ||

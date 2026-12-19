@@ -39,14 +39,14 @@ type ResumeSource interface {
 }
 
 var applicationStatuses = map[string]bool{
-	"saved": true, "applied": true, "interviewing": true,
+	"saved": true, "in_progress": true, "applied": true, "interviewing": true,
 	"offer": true, "accepted": true, "rejected": true, "withdrawn": true, "no_response": true, "tentative": true,
 }
 
 // applicationStageRank orders the open pipeline stages; accepted, rejected, and
 // withdrawn are terminal outcomes.
 var applicationStageRank = map[string]int{
-	"tentative": -1, "saved": 0, "applied": 1, "interviewing": 2, "offer": 3, "accepted": 4,
+	"tentative": -1, "saved": 0, "in_progress": 1, "applied": 2, "interviewing": 3, "offer": 4, "accepted": 5,
 }
 
 func terminalApplicationStatus(status string) bool {

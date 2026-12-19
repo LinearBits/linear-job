@@ -84,10 +84,11 @@ describe('pipeline stages', () => {
       application({ id: 'a4', status: 'tentative' }),
       application({ id: 'a5', status: 'no_response' }),
       application({ id: 'a6', status: 'accepted' }),
+      application({ id: 'a7', status: 'in_progress' }),
     ]);
     expect(stages).toEqual({
-      active: 3,
-      stages: { tentative: 1, saved: 1, applied: 1, interviewing: 0, offer: 0 },
+      active: 4,
+      stages: { tentative: 1, saved: 1, in_progress: 1, applied: 1, interviewing: 0, offer: 0 },
       closed: 3,
       appliedLast7: 0,
       appliedLast30: 0,

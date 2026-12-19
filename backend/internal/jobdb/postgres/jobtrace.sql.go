@@ -459,6 +459,7 @@ select
   count(*) filter (where status='no_response')::bigint as no_response,
   count(*)::int as total,
   count(*) filter (where status = 'saved')::int as saved,
+  count(*) filter (where status = 'in_progress')::int as in_progress,
   count(*) filter (where status = 'applied')::int as applied,
   count(*) filter (where status = 'interviewing')::int as interviewing,
   count(*) filter (where status = 'offer')::int as offer,
@@ -476,6 +477,7 @@ type JobtraceApplicationStatsRow struct {
 	NoResponse    int64 `json:"no_response"`
 	Total         int32 `json:"total"`
 	Saved         int32 `json:"saved"`
+	InProgress    int32 `json:"in_progress"`
 	Applied       int32 `json:"applied"`
 	Interviewing  int32 `json:"interviewing"`
 	Offer         int32 `json:"offer"`
@@ -497,6 +499,7 @@ func (q *Queries) JobtraceApplicationStats(ctx context.Context, profileID pgtype
 		&i.NoResponse,
 		&i.Total,
 		&i.Saved,
+		&i.InProgress,
 		&i.Applied,
 		&i.Interviewing,
 		&i.Offer,
@@ -802,6 +805,18 @@ set status            = coalesce($1, status),
     resume_id         = case when $3::bool then $4::uuid else resume_id end,
     resume_variant_id = case when $5::bool then $6::uuid else resume_variant_id end,
     applied_at        = case when coalesce($1, status) = 'applied' and applied_at is null then now() else applied_at end,
+    in_progress_started_at = case
+      when coalesce($1, status) = 'in_progress' and (status <> 'in_progress' or in_progress_started_at is null) then now()
+      else in_progress_started_at
+    end,
+    in_progress_reminded_at = case
+      when coalesce($1, status) <> status then null
+      else in_progress_reminded_at
+    end,
+    in_progress_reminder_count = case
+      when coalesce($1, status) <> status then 0
+      else in_progress_reminder_count
+    end,
     updated_at        = now()
 where id = $7::uuid and profile_id = $8::uuid
 returning id::text

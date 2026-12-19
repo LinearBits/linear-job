@@ -2,8 +2,11 @@ package resume
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
@@ -17,6 +20,22 @@ const (
 	aiRouteSourcePlatform = "platform"
 	aiRouteSourceNone     = "none"
 )
+
+var (
+	errAIProviderDisabled      = errors.New("AI provider is disabled by the platform administrator")
+	errAIProviderNotConfigured = errors.New("requested AI provider is not configured")
+)
+
+func writeAIRouteErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, errAIProviderDisabled):
+		httputil.WriteErr(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, errAIProviderNotConfigured):
+		httputil.WriteErr(w, http.StatusServiceUnavailable, err.Error())
+	default:
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+	}
+}
 
 // resumeAIRoute says which AI the studio's interactive calls (feature
 // "resume", user mode) would use. It never carries a key.
@@ -99,4 +118,53 @@ func (h *Handler) handleGetAIRoute(w http.ResponseWriter, r *http.Request) {
 	route.Provider = client.Provider()
 	route.Model = client.Model()
 	httputil.WriteJSON(w, http.StatusOK, route)
+}
+
+func (h *Handler) resolveAIClientWithOverride(ctx context.Context, profileID, providerOverride, modelOverride string) (*llm.Client, error) {
+	providerOverride = strings.ToLower(strings.TrimSpace(providerOverride))
+	modelOverride = strings.TrimSpace(modelOverride)
+	if providerOverride != "" && providerOverride != "default" && h.profiles != nil {
+		if settingsStore, ok := h.profiles.(interface {
+			GetPlatformAISettings(ctx context.Context) (entitlement.PlatformAISettings, error)
+		}); ok {
+			settings, err := settingsStore.GetPlatformAISettings(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, disabled := range settings.DisabledProviders {
+				if strings.EqualFold(strings.TrimSpace(disabled), providerOverride) {
+					return nil, fmt.Errorf("%w: %s", errAIProviderDisabled, providerOverride)
+				}
+			}
+		}
+		if lookup, ok := h.profiles.(aiSpecificProviderLookup); ok {
+			cred, configured, err := lookup.GetAIProviderForProfile(ctx, profileID, providerOverride)
+			if err != nil {
+				return nil, err
+			}
+			if !configured || (strings.TrimSpace(cred.APIKey) == "" && !llm.IsKeyOptionalProvider(cred.Provider)) {
+				return nil, fmt.Errorf("%w: %s", errAIProviderNotConfigured, providerOverride)
+			}
+			model := modelOverride
+			if model == "" {
+				model = cred.Model
+			}
+			return llm.NewClientForProviderWithConfig(llm.ProviderConfig{
+				Provider:   cred.Provider,
+				APIKey:     cred.APIKey,
+				Model:      model,
+				BaseURL:    cred.BaseURL,
+				AllowLocal: llm.LocalEndpointsAllowed(),
+			})
+		}
+		return nil, fmt.Errorf("%w: %s", errAIProviderNotConfigured, providerOverride)
+	}
+	client, err := h.resolveAIFeatureClient(ctx, profileID, entitlement.FeatureResume, entitlement.ModeUser)
+	if err != nil || client == nil {
+		return client, err
+	}
+	if modelOverride != "" {
+		client = client.WithModel(modelOverride)
+	}
+	return client, nil
 }

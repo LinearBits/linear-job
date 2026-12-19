@@ -463,15 +463,30 @@ func (h *Handler) handleExtensionListResumes(w http.ResponseWriter, r *http.Requ
 	})
 }
 
+// handleSetActiveResume lets the signed-in web app persist the user's Main
+// Résumé (activeResumeId / optional activeResumeVariantId) so Job Companion
+// and Linear Jobs share one source of truth.
+func (h *Handler) handleSetActiveResume(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.requireSignedIn(w, r)
+	if !ok {
+		return
+	}
+	h.setActiveResumeForProfile(w, r, p.ID)
+}
+
 // handleExtensionSetActiveResume persists the candidate's preferred active
 // résumé (and optional tailored variant) inside ApplicantProfile.Extra so
 // extension scoring, downloads, and bootstrap stay synchronized across tabs.
 func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
 	profileID, ok := h.requireExtensionProfile(w, r)
 	if !ok {
 		return
 	}
+	h.setActiveResumeForProfile(w, r, profileID)
+}
+
+func (h *Handler) setActiveResumeForProfile(w http.ResponseWriter, r *http.Request, profileID string) {
+	ctx := r.Context()
 	if h.resumes == nil || h.repo == nil {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "resume service unavailable")
 		return
@@ -538,9 +553,13 @@ func (h *Handler) handleExtensionSetActiveResume(w http.ResponseWriter, r *http.
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "save failed")
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+	resp := map[string]any{
 		"ok":                    true,
 		"activeResumeId":        resumeID,
 		"activeResumeVariantId": variantID,
-	})
+	}
+	if mainResume := h.buildMainResumeSnapshot(ctx, profileID, resumeID, variantID); mainResume != nil {
+		resp["mainResume"] = mainResume
+	}
+	httputil.WriteJSON(w, http.StatusOK, resp)
 }

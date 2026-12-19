@@ -62,12 +62,12 @@ describe('PipelineBoard', () => {
       const role = isWide ? 'region' : 'tab';
       expect(screen.queryByRole(role, { name: /^Saved/ })).toBeNull();
       expect(screen.queryByRole(role, { name: /^Closed/ })).toBeNull();
-      expect(screen.getAllByRole(role)).toHaveLength(3);
+      expect(screen.getAllByRole(role)).toHaveLength(4);
       fireEvent.click(screen.getByRole('button', { name: /Show Saved & Closed/ }));
-      expect(screen.getAllByRole(role)).toHaveLength(5);
+      expect(screen.getAllByRole(role)).toHaveLength(6);
       if (!isWide) fireEvent.click(screen.getByRole('tab', { name: /Closed/ }));
       fireEvent.click(screen.getByRole('button', { name: /Hide Saved & Closed/ }));
-      expect(screen.getAllByRole(role)).toHaveLength(3);
+      expect(screen.getAllByRole(role)).toHaveLength(4);
       expect(screen.getByRole('button', { name: /^Role b at Acme, Applied/ })).toBeTruthy();
     },
   );
@@ -85,7 +85,7 @@ describe('PipelineBoard', () => {
       />,
     );
     fireEvent.click(screen.getByRole('button', { name: /Hide Saved & Closed/ }));
-    expect(screen.getAllByRole('region')).toHaveLength(3);
+    expect(screen.getAllByRole('region')).toHaveLength(4);
   });
 
   it('honors a changed stage filter on phones after selecting another tab', () => {
@@ -123,12 +123,12 @@ describe('PipelineBoard', () => {
     });
     expect(onMove).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'b' }),
-      expect.objectContaining({ id: 'saved' }),
+      expect.objectContaining({ id: 'in_progress' }),
     );
-    expect(screen.getByRole('region', { name: 'Saved' })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'In progress' })).toBeTruthy();
   });
 
-  it('renders five stages with rejected and withdrawn together under Closed', () => {
+  it('renders six stages with rejected and withdrawn together under Closed', () => {
     render(
       <PipelineBoard
         showPeripheral
@@ -144,7 +144,7 @@ describe('PipelineBoard', () => {
     expect(within(closed).getAllByRole('listitem')).toHaveLength(2);
     expect(
       screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby')),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
   });
 
   it('moves a card to the next stage with Shift+→ and opens it on click', () => {
@@ -165,7 +165,7 @@ describe('PipelineBoard', () => {
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true });
     expect(onMove).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'a' }),
-      expect.objectContaining({ id: 'applied' }),
+      expect.objectContaining({ id: 'in_progress' }),
     );
 
     fireEvent.keyDown(card, { key: 'ArrowLeft', shiftKey: true });
@@ -196,10 +196,10 @@ describe('PipelineBoard', () => {
     let menu = await screen.findByRole('dialog', { name: 'More actions: Role a, Acme' });
     // Each step names the column it lands in.
     expect(within(menu).queryByRole('button', { name: /Move back to/ })).toBeNull();
-    fireEvent.click(within(menu).getByRole('button', { name: /Move to Applied/ }));
+    fireEvent.click(within(menu).getByRole('button', { name: /Move to In progress/ }));
     expect(onMove).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'a' }),
-      expect.objectContaining({ id: 'applied' }),
+      expect.objectContaining({ id: 'in_progress' }),
     );
 
     fireEvent.click(trigger);

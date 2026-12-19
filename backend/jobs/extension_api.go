@@ -216,6 +216,9 @@ func (h *Handler) handleExtensionBootstrap(w http.ResponseWriter, r *http.Reques
 		if activeVariantID != "" {
 			resp["activeResumeVariantId"] = activeVariantID
 		}
+		if mainResume := h.buildMainResumeSnapshot(r.Context(), profileID, activeID, activeVariantID); mainResume != nil {
+			resp["mainResume"] = mainResume
+		}
 	}
 	h.enrichExtensionBootstrap(r.Context(), profileID, planTimezone(r), resp)
 	if payload, merr := json.Marshal(resp); merr == nil {
@@ -387,8 +390,8 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	if body.Status == "" {
 		body.Status = "saved"
 	}
-	if body.Status != "saved" && body.Status != "applied" {
-		httputil.WriteErr(w, http.StatusBadRequest, "status must be saved or applied")
+	if body.Status != "saved" && body.Status != "in_progress" && body.Status != "applied" {
+		httputil.WriteErr(w, http.StatusBadRequest, "status must be saved, in_progress, or applied")
 		return
 	}
 	detection, ok := extensionDetection(body.Detection)

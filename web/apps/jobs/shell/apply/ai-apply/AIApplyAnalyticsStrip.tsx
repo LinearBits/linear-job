@@ -29,6 +29,33 @@ function formatSavedTime(minutes: number): string {
   return `${hours >= 10 ? Math.round(hours) : hours.toFixed(1)}h`;
 }
 
+function totalRunsSublabel(funnel: AIApplyAnalytics['funnel']): string {
+  if (funnel.queued > 0) return `${funnel.queued} queued`;
+  if (funnel.needsUser > 0) return `${funnel.needsUser} needs you`;
+  if (funnel.failed > 0) return `${funnel.failed} failed`;
+  return '0 queued';
+}
+
+function dailyBarTone(
+  pt: AIApplyAnalytics['dailyVelocity'][number],
+): 'empty' | 'submitted' | 'failed' | 'needs_user' | 'mixed' {
+  const total = pt.submitted + pt.failed + pt.needsUser + pt.queued;
+  if (total === 0) return 'empty';
+  if (pt.submitted > 0 && pt.failed === 0 && pt.needsUser === 0) return 'submitted';
+  if (pt.failed > 0 && pt.submitted === 0) return 'failed';
+  if (pt.needsUser > 0 && pt.submitted === 0) return 'needs_user';
+  return 'mixed';
+}
+
+function dailyBarTitle(pt: AIApplyAnalytics['dailyVelocity'][number]): string {
+  const parts: string[] = [];
+  if (pt.submitted > 0) parts.push(`${pt.submitted} sent`);
+  if (pt.needsUser > 0) parts.push(`${pt.needsUser} needs you`);
+  if (pt.failed > 0) parts.push(`${pt.failed} failed`);
+  if (pt.queued > 0) parts.push(`${pt.queued} queued`);
+  return parts.length > 0 ? `${pt.date}: ${parts.join(' · ')}` : `${pt.date}: no runs`;
+}
+
 /**
  * Compact Bloomberg-lite conversion funnel, velocity sparkline, and ATS pass-rate
  * breakdown rendered above Activity history.
@@ -154,7 +181,7 @@ export function AIApplyAnalyticsStrip({
               {
                 label: 'Total runs',
                 value: data.funnel.totalRuns,
-                sub: `${data.funnel.queued} queued`,
+                sub: totalRunsSublabel(data.funnel),
               },
               {
                 label: 'Submitted',
@@ -203,20 +230,26 @@ export function AIApplyAnalyticsStrip({
                 <p className="text-[11px] font-medium uppercase tracking-wider text-ink3">
                   Daily velocity ({data.dailyVelocity.length}d UTC)
                 </p>
-                <div className="ai-spark" role="img" aria-label="Daily application velocity">
+                <div
+                  className="ai-spark"
+                  role="img"
+                  aria-label={`Daily application velocity (${data.dailyVelocity.length}d UTC)`}
+                >
                   {data.dailyVelocity.map((pt) => {
                     const total = pt.submitted + pt.failed + pt.needsUser + pt.queued;
                     const heightPct =
                       total > 0 ? Math.max(12, Math.round((total / maxDay) * 100)) : 6;
+                    const tone = dailyBarTone(pt);
                     return (
                       <span
                         key={pt.date}
                         className="ai-spark__bar"
+                        data-tone={tone}
                         style={{
                           height: `${heightPct}%`,
-                          opacity: total > 0 ? 1 : 0.2,
+                          opacity: total > 0 ? 1 : 0.25,
                         }}
-                        title={`${pt.date}: ${pt.submitted} sent · ${pt.needsUser} needs you · ${pt.failed} failed`}
+                        title={dailyBarTitle(pt)}
                       />
                     );
                   })}
@@ -267,10 +300,14 @@ export function AIApplyAnalyticsStrip({
                 {data.topBlockers.slice(0, 5).map((blocker) => (
                   <li
                     key={blocker.reason}
-                    className="inline-flex items-center gap-1 rounded bg-warnbg px-1.5 py-0.5 text-[11px] tabular-nums text-warn"
+                    className="inline-flex max-w-full items-center gap-1.5 rounded border border-warn/20 bg-warnbg px-2 py-0.5 text-[11px] tabular-nums text-warn"
                   >
-                    <span className="font-medium">{blocker.label}</span>
-                    <span className="font-mono text-[11px] font-semibold">{blocker.count}</span>
+                    <span className="truncate font-medium" title={blocker.label}>
+                      {blocker.label}
+                    </span>
+                    <span className="shrink-0 rounded bg-warn/15 px-1 font-mono text-[10px] font-semibold leading-4">
+                      {blocker.count}
+                    </span>
                   </li>
                 ))}
               </ul>

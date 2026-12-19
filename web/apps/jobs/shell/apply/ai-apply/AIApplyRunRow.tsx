@@ -10,6 +10,7 @@ import {
   STEP_COPY,
   applyHost,
   canRetryRun,
+  displayRunCompany,
   extractUnknownFieldQuestion,
   needsReviewBeforeRetry,
   queuedRunDetail,
@@ -105,7 +106,7 @@ export function AIApplyRunRow({
   const pending = busy !== null;
   const title = run.jobTitle || 'Untitled role';
   const job = application?.job ?? null;
-  const company = run.jobCompany || application?.jobCompany || '';
+  const company = displayRunCompany(run.jobCompany, application?.jobCompany, run.applyUrl);
   const host = applyHost(run.applyUrl);
   const externalUrl = safeExternalUrl(run.applyUrl);
   const progress = runProgress(run);
@@ -194,7 +195,12 @@ export function AIApplyRunRow({
               <span className="min-w-0 truncate font-medium text-ink">{title}</span>
             )}
             {company ? (
-              <span className="shrink-0 truncate text-[12px] text-ink3">{company}</span>
+              <span
+                title={company}
+                className="min-w-0 max-w-[40%] shrink-0 truncate text-[12px] text-ink3"
+              >
+                {company}
+              </span>
             ) : null}
           </p>
           <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[12px] leading-4 tabular-nums text-ink3">

@@ -19,7 +19,7 @@ var (
 	dottedBoardTokenRe  = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9_-]|\.[A-Za-z0-9_-]){0,127}$`)
 	workdayBoardTokenRe = regexp.MustCompile(`^([a-z0-9][a-z0-9-]{0,62})\.(wd\d{1,3})/([A-Za-z0-9][A-Za-z0-9_-]{0,127})$`)
 
-	greenhouseBoardRe = regexp.MustCompile(`(?i)(?:boards(?:-api)?\.greenhouse\.io|job-boards\.greenhouse\.io)/(?:v1/boards/)?(?:embed/)?([a-zA-Z0-9_-]+)`)
+	greenhouseBoardRe = regexp.MustCompile(`(?i)(?:(?:job-)?boards(?:-api)?(?:\.eu)?\.greenhouse\.io)/(?:v1/boards/)?(?:embed/)?([a-zA-Z0-9_-]+)`)
 	leverBoardRe      = regexp.MustCompile(`(?i)jobs\.lever\.co/([a-zA-Z0-9._-]+)`)
 	ashbyBoardRe      = regexp.MustCompile(`(?i)(?:jobs\.ashbyhq\.com|api\.ashbyhq\.com/posting-api/job-board)/([a-zA-Z0-9._-]+)`)
 	workableBoardRe   = regexp.MustCompile(`(?i)(?:apply\.workable\.com|([a-zA-Z0-9-]+)\.workable\.com)`)

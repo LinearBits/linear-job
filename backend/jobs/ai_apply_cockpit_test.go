@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
 type cockpitTestStore struct {
@@ -278,5 +280,74 @@ func TestAIApplyReadinessSummary(t *testing.T) {
 	}
 	if out.Ready {
 		t.Fatalf("expected empty profile to report blockers, got ready=true (%+v)", out)
+	}
+}
+
+func TestAIApplyActivityFormattingHelpers(t *testing.T) {
+	if got := analyticsVelocityDays(7); got != 7 {
+		t.Fatalf("analyticsVelocityDays(7) = %d, want 7", got)
+	}
+	if got := analyticsVelocityDays(30); got != 30 {
+		t.Fatalf("analyticsVelocityDays(30) = %d, want 30", got)
+	}
+	if got := analyticsVelocityDays(0); got != 30 {
+		t.Fatalf("analyticsVelocityDays(0) = %d, want 30", got)
+	}
+
+	blockerCases := map[string]string{
+		aiApplyNeedsUserExpiredReason:         "Expired after 14d",
+		"expired after waiting 7 days for you": "Expired after 7d",
+		"error":                                "Page error",
+		"failed":                               "Did not finish",
+		"email-pending":                        "Email delivering",
+		"email-review":                         "Email review",
+		"max-pages":                            "Too many pages",
+		"no-form":                              "No form found",
+		"interrupted":                          "Extension restarted",
+		"invalid-url":                          "Invalid link",
+		"invalid-packet":                       "Incomplete details",
+		aiApplySkipPossibleSubmit:             "Verify submission",
+	}
+	for reason, want := range blockerCases {
+		if got := aiApplyBlockerLabel(reason); got != want {
+			t.Fatalf("aiApplyBlockerLabel(%q) = %q, want %q", reason, got, want)
+		}
+	}
+
+	companyCases := []struct {
+		company  string
+		applyURL string
+		want     string
+	}{
+		{"job-boards.greenhouse.io", "https://job-boards.greenhouse.io/northbeam/jobs/12345", "Northbeam"},
+		{"job-boards.eu.greenhouse.io", "https://job-boards.eu.greenhouse.io/acme-eu/jobs/42", "Acme Eu"},
+		{"boards.greenhouse.io", "https://boards.greenhouse.io/embed/job_app?for=northbeam&token=9", "Northbeam"},
+		{"job-boards.greenhouse.io", "", ""},
+		{"", "https://jobs.lever.co/stripe/abc", "Stripe"},
+		{"Programmers.io", "https://apply.j-vers.com/job/1", "Programmers.io"},
+		{"Northbeam", "https://tryremotely.com/jobs/123", "Northbeam"},
+		{"Workday", "https://workday.wd5.myworkdayjobs.com/Workday/job/1", "Workday"},
+	}
+	for _, tc := range companyCases {
+		if got := normalizeRunCompany(tc.company, tc.applyURL); got != tc.want {
+			t.Fatalf("normalizeRunCompany(%q, %q) = %q, want %q", tc.company, tc.applyURL, got, tc.want)
+		}
+	}
+
+	if ref, ok := jobparse.ParseATSBoardURL("https://job-boards.eu.greenhouse.io/northbeam/jobs/123"); !ok || ref.NameHint != "Northbeam" {
+		t.Fatalf("ParseATSBoardURL(EU greenhouse) = (%+v, %v), want Northbeam", ref, ok)
+	}
+
+	merged := mergeAIApplyBlockers([]AIApplyBlockerCount{
+		{Reason: "closed", Label: "Stopped / closed", Count: 1},
+		{Reason: "stopped", Label: "Stopped / closed", Count: 2},
+		{Reason: "captcha", Label: "CAPTCHA", Count: 2},
+		{Reason: "stuck", Label: "Form navigation", Count: 1},
+		{Reason: "changed-page", Label: "Form navigation", Count: 1},
+	}, 5)
+	if len(merged) != 3 || merged[0].Label != "Stopped / closed" || merged[0].Count != 3 || merged[0].Reason != "stopped" ||
+		merged[1].Label != "CAPTCHA" || merged[1].Count != 2 ||
+		merged[2].Label != "Form navigation" || merged[2].Count != 2 {
+		t.Fatalf("mergeAIApplyBlockers = %+v", merged)
 	}
 }

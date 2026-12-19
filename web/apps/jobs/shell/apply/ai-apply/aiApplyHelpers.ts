@@ -110,6 +110,8 @@ export function unmentionedProviders(step: { detail?: string; providers?: string
   );
 }
 
+export { aiApplyCountsKey, displayRunCompany, isAtsCompanyHostname } from './aiApplyCompany';
+
 /** An application system's name ("ashby" → "Ashby"); empty for none or the generic fallback. */
 export function atsProviderLabel(provider?: string): string {
   return provider && provider !== 'generic' ? sourceLabel(provider) : '';
@@ -205,6 +207,9 @@ export function runRootCause(run: AIApplyRun): { label: string; fix: string } {
   if (run.reason === 'review-before-submit') {
     return { label: 'Answers waiting for your approval', fix: '~1 min' };
   }
+  if (run.reason?.startsWith('expired after waiting ')) {
+    return { label: 'Expired while waiting for you', fix: '~1 min' };
+  }
   if (isAccountBlocker(run.reason)) return { label: 'Employer site credentials', fix: '~1 min' };
   if (run.reason === 'verification') return { label: 'Email verification code', fix: '~30 sec' };
   if (run.reason === 'captcha') return { label: 'Human verification / CAPTCHA', fix: '~1 min' };
@@ -219,6 +224,13 @@ export function blockerGuidance(run: AIApplyRun): BlockerGuidance {
       title: 'Employer form asked an unanswered question',
       actionHint:
         'Save an answer below so AI Apply can reuse it automatically, then retry or finish in the employer tab.',
+    };
+  }
+  if (reason.startsWith('expired after waiting ')) {
+    return {
+      title: needsUserReason(reason),
+      actionHint:
+        'This run waited past the limit and freed its credit. Retry to start a fresh run, or apply directly on the employer site.',
     };
   }
   switch (reason) {

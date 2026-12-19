@@ -408,10 +408,12 @@ export function ResumeHub(props: ResumeHubProps) {
                       isDefault={isDefault}
                       onMakeDefault={() => {
                         setHubActiveResume(summary.id);
-                        void platformFetchResult('/api/jobs/resumes/active', {
-                          method: 'PUT',
-                          body: JSON.stringify({ resumeId: summary.id }),
-                        }).catch(() => {});
+                        if (!props.useLocal) {
+                          void platformFetchResult('/api/jobs/resumes/active', {
+                            method: 'PUT',
+                            body: JSON.stringify({ resumeId: summary.id }),
+                          }).catch(() => {});
+                        }
                       }}
                       onInsights={
                         canCreate ? () => props.onOpen(summary, 'editor', 'meaning') : undefined

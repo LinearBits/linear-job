@@ -1,4 +1,4 @@
-import { type DragEvent, type RefObject, useId, useRef, useState } from 'react';
+import { type DragEvent, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ClipboardPaste, FileUp, KeyRound, Loader2 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { UploadGlyph } from './UploadGlyph';
@@ -43,6 +43,7 @@ export function ResumeIntake({
   const inputId = useId();
   const hintId = useId();
   const busyRef = useRef(false);
+  const pendingFileRef = useRef<File | null>(null);
   // Drag events fire for every child element, so a boolean flickers off as soon
   // as the pointer crosses an inner node. Counting enter/leave pairs keeps the
   // drop state stable across the whole zone.
@@ -53,13 +54,16 @@ export function ResumeIntake({
     message: string;
     code?: string | undefined;
   } | null>(null);
-  const setError = (message: string, title?: string, code?: string) =>
-    setErrorState(message ? { message, code, ...(title ? { title } : {}) } : null);
+  const setError = useCallback(
+    (message: string, title?: string, code?: string) =>
+      setErrorState(message ? { message, code, ...(title ? { title } : {}) } : null),
+    [],
+  );
   const [dragOver, setDragOver] = useState(false);
   const { accept, catalog, extensionList, maxSizeLabel, validate } = useResumeFormats();
   const access = useResumeImportGate(!atLimit);
   const connectAi = useJobsConnectAIOptional();
-  const openConnect = () => {
+  const openConnect = useCallback(() => {
     if (connectAi) {
       connectAi.openConnectAi({
         reason: 'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse uploaded résumés.',
@@ -68,20 +72,32 @@ export function ResumeIntake({
       return;
     }
     onOpenSettings();
-  };
+  }, [access, connectAi, onOpenSettings]);
   const blocked = disabled || atLimit;
   const aiReady = access.status === 'ready';
   const showConnectBanner = !atLimit && !aiReady;
 
-  const handleFile = async (file: File) => {
+  const handleFile = useCallback(async (file: File) => {
     if (blocked || busyRef.current) return;
     const lowerName = file.name.toLowerCase();
     // The empty-file and size checks apply to JSON and Markdown imports too.
     const validationError = validate(file);
     if (validationError) {
+      pendingFileRef.current = null;
       setError(validationError.message);
       return;
     }
+
+    const isStructured =
+      lowerName.endsWith('.json') || lowerName.endsWith('.md') || lowerName.endsWith('.markdown');
+    if (!isStructured && access.status === 'checking') {
+      pendingFileRef.current = file;
+      setError('');
+      setBusy(true);
+      onBusyChange?.(true);
+      return;
+    }
+    pendingFileRef.current = null;
 
     busyRef.current = true;
     setBusy(true);
@@ -163,7 +179,16 @@ export function ResumeIntake({
       setBusy(false);
       onBusyChange?.(false);
     }
-  };
+  }, [access, aiReady, blocked, catalog.formats, onBusyChange, onUploaded, openConnect, setError, validate]);
+
+  useEffect(() => {
+    if (access.status === 'checking' || !pendingFileRef.current) return;
+    const queued = pendingFileRef.current;
+    pendingFileRef.current = null;
+    setBusy(false);
+    onBusyChange?.(false);
+    void handleFile(queued);
+  }, [access.status, handleFile, onBusyChange]);
 
   const onDrop = (event: DragEvent<HTMLElement>) => {
     event.preventDefault();

@@ -1,5 +1,6 @@
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { IN_PROGRESS_TEMPLATES } from './inProgressTemplates';
 import {
   answerStarterCategories,
   answerStarters,
@@ -75,6 +76,7 @@ export const TEMPLATE_KIND_LABELS: Readonly<Record<TemplateKind, string>> = {
 
 const WRITTEN_TEMPLATES: readonly JobTemplate[] = [
   // ── Follow-ups ────────────────────────────────────────────────────────────
+  ...IN_PROGRESS_TEMPLATES,
   {
     id: 'follow-up/one-week',
     family: 'follow_up',

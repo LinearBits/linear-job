@@ -493,6 +493,8 @@ describe('Jobs settings', () => {
     renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const group = await screen.findByRole('group', { name: 'AI providers' });
     fireEvent.click(within(group).getByRole('button', { name: /Groq/ }));
+    expect(openSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Open Groq/i }));
     expect(openSpy).toHaveBeenCalledWith('https://console.groq.com/keys', 'linearbits_ai_key_groq');
     window.dispatchEvent(new Event('focus'));
     await waitFor(() =>
@@ -555,15 +557,17 @@ describe('Jobs settings', () => {
     renderAt('/jobs/settings/connections', <JobsSettingsPage />);
     const group = await screen.findByRole('group', { name: 'AI providers' });
     expect(screen.queryByRole('button', { name: /^Open OpenAI Platform/i })).toBeNull();
-    fireEvent.click(within(group).getByRole('button', { name: /OpenAI/ }));
+    fireEvent.click(within(group).getByRole('button', { name: /^ChatGPT \(OpenAI\)/ }));
+    expect(openSpy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: /Open OpenAI Platform/i }));
     expect(openSpy).toHaveBeenCalledWith(
       'https://platform.openai.com/api-keys',
       'linearbits_ai_key_openai',
     );
 
-    const input = screen.getByLabelText('OpenAI API key') as HTMLInputElement;
+    const input = screen.getByLabelText(/API key/i) as HTMLInputElement;
     fireEvent.change(input, { target: { value: '"sk-ant-test-key-1234567890"' } });
-    expect(screen.getByText(/Detected Anthropic key prefix/i)).toBeTruthy();
+    expect(screen.getByText(/Detected Claude \(Anthropic\) key prefix/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Connect$/ }));
     await waitFor(() =>
@@ -595,12 +599,12 @@ describe('Jobs settings', () => {
       data: { openai: { configured: false }, ai: { providers: [] } },
     });
     renderAt('/jobs/settings/connections', <JobsSettingsPage />);
-    const remove = await screen.findByRole('button', { name: 'Remove OpenAI key' });
+    const remove = await screen.findByRole('button', { name: 'Remove ChatGPT (OpenAI)' });
     expect(screen.queryByLabelText('AI Apply provider')).toBeNull();
     fireEvent.click(remove);
-    const dialog = screen.getByRole('alertdialog', { name: 'Remove OpenAI key?' });
+    const dialog = screen.getByRole('alertdialog', { name: 'Remove ChatGPT (OpenAI)?' });
     expect(integrationsApi.disconnectAIProvider).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove key' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() =>
       expect(integrationsApi.disconnectAIProvider).toHaveBeenCalledWith('openai'),
     );

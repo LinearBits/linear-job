@@ -1,4 +1,4 @@
-import { type MouseEvent } from 'react';
+import { type MouseEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -77,6 +77,14 @@ const CAPABILITIES = [
 export function JobsOverviewPage() {
   const navigate = useNavigate();
   const extensionOn = useFeatureFlag('jobs_extension');
+
+  useEffect(() => {
+    const previous = document.title;
+    document.title = 'Linear Jobs — Career OS · LinearBits';
+    return () => {
+      document.title = previous;
+    };
+  }, []);
 
   const onNavigate = (href: string, event?: MouseEvent<HTMLAnchorElement>) => {
     if (event) {

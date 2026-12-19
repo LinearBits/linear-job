@@ -16,6 +16,7 @@ import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { JobsRedirect } from '@jobs/shell/layout/JobsRedirect';
 import { JobsSectionFrame } from '@jobs/shell/layout/JobsSectionFrame';
 
 function guestGateCopy(pathname: string) {
@@ -93,6 +94,9 @@ export function ApplyKitLayout() {
   const signedIn = useSignedIn();
   const { loading, userId, impersonating } = useAuth();
   const { pathname } = useLocation();
+  if ((pathname.replace(/\/+$/, '') || '/') === JOBS_PATHS.apply) {
+    return <JobsRedirect to={JOBS_PATHS.applyAI} />;
+  }
   const gated = !loading && !signedIn;
   const accountKey = `${userId ?? 'anon'}:${impersonating ? 'imp' : 'self'}`;
   const gate = guestGateCopy(pathname);

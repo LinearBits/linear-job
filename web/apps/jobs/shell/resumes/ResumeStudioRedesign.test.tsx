@@ -261,10 +261,9 @@ describe('Résumé Studio Redesign components', () => {
         onApplyMerge={vi.fn()}
       />,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Connect AI key' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect your LLM' }));
     expect(openSettings).toHaveBeenCalledOnce();
     expect(previewResumeFile).not.toHaveBeenCalled();
-    expect(document.querySelector('input[type="file"]')).toBeNull();
   });
 
   it('does not offer to merge an incomplete AI preview', async () => {

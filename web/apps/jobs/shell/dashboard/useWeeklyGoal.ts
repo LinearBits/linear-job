@@ -46,5 +46,9 @@ export function useAdoptAccountGoal(accountGoal?: number) {
     lastAdoptedRef.current = accountGoal;
     if (accountGoal !== prefs.weeklyGoal) update({ weeklyGoal: accountGoal });
   }, [accountGoal, prefs.weeklyGoal, update]);
-  return ui;
+  const effectiveGoal =
+    accountGoal && accountGoal > 0 && accountGoal !== lastAdoptedRef.current
+      ? accountGoal
+      : prefs.weeklyGoal;
+  return { ...ui, effectiveGoal };
 }

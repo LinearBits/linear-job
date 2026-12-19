@@ -9,7 +9,7 @@ import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resu
 import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
-import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
+import { useResumeImportGate } from './ResumeImportGate';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 
 type MergeSection =
@@ -88,8 +88,8 @@ export function ResumeUpdateDialog({
     onOpenSettings();
   }, [access, connectAi, onOpenSettings]);
   const aiReady = open && access.status === 'ready';
-  const ready = open;
   const inputRef = useRef<HTMLInputElement>(null);
+  const pendingFileRef = useRef<File | null>(null);
   const { accept, extensionSentence, validate } = useResumeFormats(open);
   const [parsing, setParsing] = useState(false);
   const [error, setErrorState] = useState<{ message: string; code?: string | undefined } | null>(
@@ -115,17 +115,30 @@ export function ResumeUpdateDialog({
   const parseRun = useRef(0);
   const handleFile = useCallback(
     async (file: File) => {
-      if (!ready) return;
+      if (!open) return;
       const run = ++parseRun.current;
       const current = () => run === parseRun.current;
       const invalid = validate(file);
       if (invalid) {
+        pendingFileRef.current = null;
         setIncomingName('');
         setIncomingMapping(null);
         setError(invalid.message);
         setParsing(false);
         return;
       }
+      const lower = file.name.toLowerCase();
+      const isStructured =
+        lower.endsWith('.json') || lower.endsWith('.md') || lower.endsWith('.markdown');
+      if (!isStructured && access.status === 'checking') {
+        pendingFileRef.current = file;
+        setError('');
+        setIncomingName(file.name);
+        setIncomingMapping(null);
+        setParsing(true);
+        return;
+      }
+      pendingFileRef.current = null;
       setParsing(true);
       setError('');
       setIncomingName(file.name);
@@ -133,7 +146,6 @@ export function ResumeUpdateDialog({
       // if this one fails to parse.
       setIncomingMapping(null);
       try {
-        const lower = file.name.toLowerCase();
         if (lower.endsWith('.json')) {
           const text = await file.text();
           if (!current()) return;
@@ -153,7 +165,10 @@ export function ResumeUpdateDialog({
           return;
         }
         if (!aiReady) {
-          openConnect();
+          setError(
+            'Connect your own LLM provider to parse PDF, Word, or text updates. JSON and Markdown files merge without an LLM.',
+            'provider_key_required',
+          );
           return;
         }
         const res = await previewResumeFile(file, currentTitle);
@@ -190,15 +205,16 @@ export function ResumeUpdateDialog({
         if (current()) setParsing(false);
       }
     },
-    [aiReady, currentTitle, openConnect, validate, ready],
+    [access.status, aiReady, currentTitle, open, openConnect, validate],
   );
 
-  // Reset state cleanly when closing, and auto-parse a dropped initialFile in an effect.
+  // Reset state cleanly when closing, and auto-parse a dropped initialFile once access check settles.
   const processedInitialRef = useRef<File | null>(null);
   useEffect(() => {
-    if (!ready) {
+    if (!open) {
       parseRun.current += 1;
       processedInitialRef.current = null;
+      pendingFileRef.current = null;
       setIncomingName('');
       setIncomingMapping(null);
       setError('');
@@ -206,11 +222,17 @@ export function ResumeUpdateDialog({
       setDragOver(false);
       return;
     }
+    if (pendingFileRef.current && access.status !== 'checking') {
+      const queued = pendingFileRef.current;
+      pendingFileRef.current = null;
+      void handleFile(queued);
+      return;
+    }
     if (initialFile && processedInitialRef.current !== initialFile) {
       processedInitialRef.current = initialFile;
       void handleFile(initialFile);
     }
-  }, [handleFile, initialFile, ready]);
+  }, [access.status, handleFile, initialFile, open]);
 
   const changes = useMemo(() => {
     if (!incomingMapping) return [];
@@ -413,13 +435,7 @@ export function ResumeUpdateDialog({
         closeLabel="Close update dialog"
       />
 
-      {ready ? (
-        filePicker
-      ) : (
-        <div className="jobs-dialog__body">
-          <ResumeImportGate access={access} onOpenSettings={onOpenSettings} compact />
-        </div>
-      )}
+      {filePicker}
     </ResumeDialog>
   );
 }

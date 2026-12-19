@@ -126,7 +126,7 @@ describe('ApplicantProfilePanel', () => {
       target: { value: '1991-02-03' },
     });
     fireEvent.click(
-      within(screen.getByRole('radiogroup', { name: 'Driver’s licence?' })).getByRole('radio', {
+      within(screen.getByRole('radiogroup', { name: 'Driver’s license?' })).getByRole('radio', {
         name: 'Yes',
       }),
     );

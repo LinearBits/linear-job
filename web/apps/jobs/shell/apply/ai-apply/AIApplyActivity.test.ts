@@ -94,7 +94,7 @@ describe('AI Apply activity export', () => {
     expect(csv).toContain('"\'=HYPERLINK(');
     expect(csv).toContain('"\'+fill detail"');
     expect(csv).toContain('"The employer form needs your signature."');
-    expect(csv).toContain('"LinearBits AI, Anthropic"');
+    expect(csv).toContain('"LinearBits AI, Claude (Anthropic)"');
     expect(csv).toContain('"2","No"');
 
     render(
@@ -105,7 +105,7 @@ describe('AI Apply activity export', () => {
       ),
     );
     chooseRunAction(run.jobTitle, /^Steps/);
-    expect(screen.getByText(/AI: LinearBits AI, Anthropic/)).toBeTruthy();
+    expect(screen.getByText(/AI: LinearBits AI, Claude \(Anthropic\)/)).toBeTruthy();
 
     const proof = submittedProofCsv([
       {
@@ -992,7 +992,7 @@ describe('AI Apply run polling', () => {
     };
     expect(sameRunView(run, changed)).toBe(false);
     view.rerender(card(changed));
-    expect(screen.getByText(/AI: Anthropic/)).toBeTruthy();
+    expect(screen.getByText(/AI: Claude \(Anthropic\)/)).toBeTruthy();
     expect(screen.queryByText(/AI: LinearBits AI/)).toBeNull();
     expect(
       sameRunView(run, {

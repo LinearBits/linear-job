@@ -12,6 +12,7 @@ import {
   WandSparkles,
 } from 'lucide-react';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
+import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { LandingShell } from '@/shell/landing/LandingShell';
 import {
@@ -20,6 +21,7 @@ import {
   LandingSectionHeader,
 } from '@/shell/landing/LandingPrimitives';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { JobsCompanionSection } from './JobsCompanionSection';
 import { JobsLiveFeedbackStage } from './JobsLiveFeedbackStage';
 
 const CAPABILITIES = [
@@ -74,6 +76,7 @@ const CAPABILITIES = [
 
 export function JobsOverviewPage() {
   const navigate = useNavigate();
+  const extensionOn = useFeatureFlag('jobs_extension');
 
   const onNavigate = (href: string, event?: MouseEvent<HTMLAnchorElement>) => {
     if (event) {
@@ -82,7 +85,12 @@ export function JobsOverviewPage() {
       }
       event.preventDefault();
     }
-    if (href === JOBS_PATHS.home || href.startsWith(`${JOBS_PATHS.home}/`)) {
+    if (
+      href === JOBS_PATHS.home ||
+      href.startsWith(`${JOBS_PATHS.home}/`) ||
+      href.startsWith(`${JOBS_PATHS.home}?`) ||
+      href.startsWith(`${JOBS_PATHS.home}#`)
+    ) {
       void navigate(href);
     } else {
       navigateToAppUrl(href);
@@ -99,6 +107,7 @@ export function JobsOverviewPage() {
         { label: 'Find Jobs', href: JOBS_PATHS.search },
         { label: 'Résumés', href: JOBS_PATHS.resumes },
         { label: 'Pipeline', href: JOBS_PATHS.pipeline },
+        ...(extensionOn ? [{ label: 'Chrome Extension', href: '#job-companion' }] : []),
         { label: 'AI Apply', href: JOBS_PATHS.applyAI },
       ]}
       onNavigate={onNavigate}
@@ -229,6 +238,10 @@ export function JobsOverviewPage() {
               </div>
             </div>
           </section>
+
+          {extensionOn ? (
+            <JobsCompanionSection signedIn={viewer.signedIn} onNavigate={onNavigate} />
+          ) : null}
 
           {!viewer.loading && viewer.isPaidOrStaff ? (
             <LandingActivePlanPill isStaff={viewer.isStaff} onNavigate={onNavigate} />

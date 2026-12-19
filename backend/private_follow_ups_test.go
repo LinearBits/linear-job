@@ -9,6 +9,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/LinearBits/linear-job/internal/privateworkspace"
 )
 
 const (
@@ -25,7 +27,7 @@ const (
 	],"changes":[[2,6,"A","Private market"]]}`
 )
 
-var testTrackerFile = workspaceFile{
+var testTrackerFile = privateworkspace.File{
 	ID: testFileID, Path: "Private tracker.xlsx", Role: "tracker", Size: 12, SHA256: strings.Repeat("b", 64),
 }
 
@@ -33,7 +35,7 @@ func trackerBody(revision int, state string) string {
 	return fmt.Sprintf(`{"fileId":"%s","sha256":"%s","revision":%d,"state":%s}`, testFileID, testTrackerFile.SHA256, revision, state)
 }
 
-func installTracker(t *testing.T, archive *workspaceStore, files ...workspaceFile) {
+func installTracker(t *testing.T, archive *workspaceStore, files ...privateworkspace.File) {
 	t.Helper()
 	data, err := json.Marshal(map[string]any{"version": 1, "files": files})
 	if err != nil {
@@ -49,12 +51,12 @@ type trackerMemory struct {
 	block    bool
 }
 
-func (store *trackerMemory) load(context.Context, string) (int64, []byte, error) {
+func (store *trackerMemory) Load(context.Context, string) (int64, []byte, error) {
 	store.reads++
 	return store.revision, store.sealed, nil
 }
 
-func (store *trackerMemory) replace(_ context.Context, _ string, revision int64, sealed []byte) (bool, error) {
+func (store *trackerMemory) Replace(_ context.Context, _ string, revision int64, sealed []byte) (bool, error) {
 	if store.block || store.revision != revision {
 		return false, nil
 	}
@@ -66,7 +68,7 @@ func (store *trackerMemory) replace(_ context.Context, _ string, revision int64,
 func trackerMux(t *testing.T, auth fakeAuth, archive *workspaceStore, store *trackerMemory) *http.ServeMux {
 	t.Helper()
 	hub := New(Deps{Auth: &auth, PrivateWorkspace: archive.cfg}, Config{})
-	hub.workspace.tracker = store
+	hub.workspace.SetTracker(store)
 	mux := http.NewServeMux()
 	hub.Register(mux)
 	return mux
@@ -212,7 +214,7 @@ func TestPrivateTrackerRejectsMalformedInput(t *testing.T) {
 		{"2026-10-27", "bad"}, {"outreach", "invented"},
 		{`"ZZ"`, `"UPS"`}, {"Private company", strings.Repeat("a", 32768)},
 		{`[2,6,"A"`, `[2.5,6,"A"`}, {`[2,6,"A"`, `[2,6,"A",null`},
-		{`"changes"`, `"ignored"`}, {"Private market", strings.Repeat("x", privateTrackerLimit)},
+		{`"changes"`, `"ignored"`}, {"Private market", strings.Repeat("x", privateworkspace.MaxTrackerLimit)},
 	} {
 		trackerRequest(t, mux, owner.ID, privateQueueURL, strings.Replace(valid, replace[0], replace[1], 1), 400)
 	}
@@ -224,10 +226,10 @@ func TestPrivateTrackerRejectsMalformedInput(t *testing.T) {
 }
 
 func TestPrivateTrackerSkipsTerminalClosedStage(t *testing.T) {
-	if !isTerminalPrivateStage("Closed") || !isTerminalPrivateStage(" rejected ") || !isTerminalPrivateStage("withdrawn") {
+	if !privateworkspace.IsTerminalStage("Closed") || !privateworkspace.IsTerminalStage(" rejected ") || !privateworkspace.IsTerminalStage("withdrawn") {
 		t.Fatal("expected Closed/Rejected/Withdrawn to be terminal private stages")
 	}
-	if isTerminalPrivateStage("Waiting") {
+	if privateworkspace.IsTerminalStage("Waiting") {
 		t.Fatal("Waiting must not be terminal")
 	}
 	archive := configureWorkspace()

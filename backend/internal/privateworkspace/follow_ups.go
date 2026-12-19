@@ -1,4 +1,4 @@
-package jobhub
+package privateworkspace
 
 import (
 	"bytes"
@@ -17,8 +17,9 @@ import (
 )
 
 const (
-	privateTrackerLimit = 2 << 20
-	maxTrackerRevision  = 1<<53 - 1
+	// MaxTrackerLimit bounds the serialized private tracker snapshot size.
+	MaxTrackerLimit    = 2 << 20
+	maxTrackerRevision = 1<<53 - 1
 )
 
 type trackerEvent struct {
@@ -108,7 +109,9 @@ func (s *trackerState) valid() bool {
 	return true
 }
 
-func isTerminalPrivateStage(stage string) bool {
+// IsTerminalStage reports whether a private tracker stage no longer schedules
+// follow-up reminders.
+func IsTerminalStage(stage string) bool {
 	switch strings.ToLower(strings.TrimSpace(stage)) {
 	case "closed", "accepted", "rejected", "withdrawn":
 		return true
@@ -126,7 +129,7 @@ func (s *trackerState) counts(today string) (due, overdue int) {
 	for _, app := range s.Applications {
 		stage := strings.TrimSpace(app.cell("D"))
 		date := app.cell("E")
-		if strings.TrimSpace(app.cell("A")) == "" || stage == "" || isTerminalPrivateStage(stage) || date == "" || date > today {
+		if strings.TrimSpace(app.cell("A")) == "" || stage == "" || IsTerminalStage(stage) || date == "" || date > today {
 			continue
 		}
 		due++
@@ -137,7 +140,7 @@ func (s *trackerState) counts(today string) (due, overdue int) {
 	return due, overdue
 }
 
-func (file workspaceFile) trackerAAD(profile string, revision int64) []byte {
+func (file File) trackerAAD(profile string, revision int64) []byte {
 	return []byte(file.ID + file.SHA256 + profile + ":" + strconv.FormatInt(revision, 10))
 }
 
@@ -147,7 +150,7 @@ func readTrackerUpdate(w http.ResponseWriter, r *http.Request) (*trackerUpdate, 
 		httputil.WriteErr(w, http.StatusUnsupportedMediaType, "expected JSON")
 		return nil, false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, privateTrackerLimit))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxTrackerLimit))
 	var update trackerUpdate
 	decoder := json.NewDecoder(bytes.NewReader(body))
 	decoder.DisallowUnknownFields()
@@ -162,15 +165,15 @@ func readTrackerUpdate(w http.ResponseWriter, r *http.Request) (*trackerUpdate, 
 
 // Resolve the one current tracker from the authenticated manifest. Missing and
 // ambiguous tracker entries both fail closed.
-func (ws *privateWorkspace) currentTracker(ctx context.Context) (workspaceFile, bool) {
+func (ws *Workspace) currentTracker(ctx context.Context) (File, bool) {
 	_, index, ok := ws.readIndex(ctx)
-	var file workspaceFile
+	var file File
 	for _, f := range index {
 		if f.Role != "tracker" {
 			continue
 		}
 		if file.ID != "" {
-			return workspaceFile{}, false
+			return File{}, false
 		}
 		file = f
 	}
@@ -179,7 +182,7 @@ func (ws *privateWorkspace) currentTracker(ctx context.Context) (workspaceFile, 
 
 // The profile header prevents a stale page from reading or writing after a
 // cookie switch. It never grants authority, which comes from the live session.
-func (ws *privateWorkspace) privateTracker(reminders bool) http.HandlerFunc {
+func (ws *Workspace) privateTracker(reminders bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		admin := ws.administrator(r)
 		profiles := r.Header.Values("X-Jobs-Profile")
@@ -212,7 +215,7 @@ func (ws *privateWorkspace) privateTracker(reminders bool) http.HandlerFunc {
 			httputil.WriteErr(w, http.StatusNotFound, "not found")
 			return
 		}
-		revision, sealed, err := ws.tracker.load(ctx, admin)
+		revision, sealed, err := ws.tracker.Load(ctx, admin)
 		if err != nil {
 			unavailable()
 			return
@@ -234,12 +237,12 @@ func (ws *privateWorkspace) privateTracker(reminders bool) http.HandlerFunc {
 		}
 		if update != nil {
 			data, err := json.Marshal(update.State)
-			if err != nil || len(data) > privateTrackerLimit {
+			if err != nil || len(data) > MaxTrackerLimit {
 				httputil.WriteErr(w, http.StatusBadRequest, "invalid private tracker")
 				return
 			}
 			next := ws.followUps.Seal(nil, nil, data, file.trackerAAD(admin, revision+1))
-			written, err := ws.tracker.replace(ctx, admin, revision, next)
+			written, err := ws.tracker.Replace(ctx, admin, revision, next)
 			if err != nil {
 				unavailable()
 				return

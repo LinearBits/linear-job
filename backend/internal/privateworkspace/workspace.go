@@ -1,4 +1,4 @@
-package jobhub
+package privateworkspace
 
 import (
 	"context"
@@ -26,9 +26,10 @@ import (
 )
 
 const (
-	workspacePrefix    = "private/jobs-workspace/v1/"
-	manifestLimit      = 16 << 20
-	workspaceFileLimit = 96 << 20
+	workspacePrefix = "private/jobs-workspace/v1/"
+	manifestLimit   = 16 << 20
+	// MaxFileSize is the largest single archive file permitted in a manifest.
+	MaxFileSize = 96 << 20
 )
 
 var (
@@ -36,43 +37,46 @@ var (
 	workspaceDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
-// A separately provisioned, read-only archive. No profile, extension, or
-// résumé API can publish objects here or resolve keys from a supplied path.
-type privateWorkspace struct {
+// Workspace serves a separately provisioned, read-only archive. No profile,
+// extension, or résumé API can publish objects here or resolve keys from a
+// supplied path.
+type Workspace struct {
 	auth      jobcontract.HubAuthenticator
 	email     string
 	store     jobcontract.FileReader
 	aead      cipher.AEAD
 	drafts    cipher.AEAD
 	followUps cipher.AEAD
-	tracker   privateFollowUpStore
+	tracker   FollowUpStore
 }
 
-func newPrivateWorkspace(auth jobcontract.Authenticator, cfg jobcontract.PrivateWorkspace, tracker privateFollowUpStore) privateWorkspace {
+// New constructs a fail-closed Workspace. Any missing or malformed credential,
+// store, or key returns an inactive Workspace whose routes answer 404.
+func New(auth jobcontract.Authenticator, cfg jobcontract.PrivateWorkspace, tracker FollowUpStore) Workspace {
 	// The normal Jobs fallback for an authenticator without impersonation
 	// support cannot prove this is the administrator's own session.
 	session, ok := auth.(jobcontract.HubAuthenticator)
 	email := strings.TrimSpace(cfg.Email)
 	if !ok || email == "" || cfg.Store == nil {
-		return privateWorkspace{}
+		return Workspace{}
 	}
 	key, err := base64.StdEncoding.Strict().DecodeString(strings.TrimSpace(cfg.Key))
 	if err != nil || len(key) != 32 {
-		return privateWorkspace{}
+		return Workspace{}
 	}
 	aead, err := workspaceCipher(key)
 	if err != nil {
-		return privateWorkspace{}
+		return Workspace{}
 	}
 	drafts, err := workspaceSubkey(key, "tracker-drafts")
 	if err != nil {
-		return privateWorkspace{}
+		return Workspace{}
 	}
 	followUps, err := workspaceSubkey(key, "follow-ups")
 	if err != nil {
-		return privateWorkspace{}
+		return Workspace{}
 	}
-	return privateWorkspace{
+	return Workspace{
 		auth: session, email: email, store: cfg.Store, aead: aead,
 		drafts: drafts, followUps: followUps, tracker: tracker,
 	}
@@ -94,31 +98,28 @@ func workspaceCipher(key []byte) (cipher.AEAD, error) {
 	return cipher.NewGCMWithRandomNonce(block)
 }
 
-func (h *Hub) registerPrivateWorkspace(mux httproute.Router) {
-	// The member preview guard also admits extension tokens. This surface
-	// always checks the designated administrator's session, even in preview.
-	routes := guardedRouter{mux: mux, guard: func(next http.HandlerFunc) http.HandlerFunc {
-		released := h.releaseGuard(next)
-		return func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Cache-Control", "private, no-store")
-			w.Header().Set("X-Content-Type-Options", "nosniff")
-			w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
-			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-			w.Header().Set("Referrer-Policy", "no-referrer")
-			released(w, r)
-		}
-	}}
-	routes.HandleFunc("GET /api/jobs/private-workspace/access", h.workspace.access)
-	routes.HandleFunc("GET /api/jobs/private-workspace", h.workspace.content)
-	routes.HandleFunc("GET /api/jobs/private-workspace/files/{id}", h.workspace.content)
-	routes.HandleFunc("GET /api/jobs/private-workspace/follow-ups", h.workspace.privateTracker(false))
-	routes.HandleFunc("POST /api/jobs/private-workspace/follow-ups", h.workspace.privateTracker(false))
-	routes.HandleFunc("GET /api/jobs/private-workspace/reminders", h.workspace.privateTracker(true))
-	routes.HandleFunc("POST /api/jobs/private-workspace/tracker/{id}/seal", h.workspace.draft(false))
-	routes.HandleFunc("POST /api/jobs/private-workspace/tracker/{id}/open", h.workspace.draft(true))
+// SetTracker swaps the follow-up store (intended for unit tests).
+func (ws *Workspace) SetTracker(store FollowUpStore) {
+	ws.tracker = store
 }
 
-func (ws *privateWorkspace) administrator(r *http.Request) string {
+// Register mounts the private workspace HTTP routes behind wrap (which supplies
+// release gating and security response headers).
+func (ws *Workspace) Register(mux httproute.Router, wrap func(http.HandlerFunc) http.HandlerFunc) {
+	handle := func(pattern string, fn http.HandlerFunc) {
+		mux.HandleFunc(pattern, wrap(fn))
+	}
+	handle("GET /api/jobs/private-workspace/access", ws.access)
+	handle("GET /api/jobs/private-workspace", ws.content)
+	handle("GET /api/jobs/private-workspace/files/{id}", ws.content)
+	handle("GET /api/jobs/private-workspace/follow-ups", ws.privateTracker(false))
+	handle("POST /api/jobs/private-workspace/follow-ups", ws.privateTracker(false))
+	handle("GET /api/jobs/private-workspace/reminders", ws.privateTracker(true))
+	handle("POST /api/jobs/private-workspace/tracker/{id}/seal", ws.draft(false))
+	handle("POST /api/jobs/private-workspace/tracker/{id}/open", ws.draft(true))
+}
+
+func (ws *Workspace) administrator(r *http.Request) string {
 	if ws.auth == nil || ws.store == nil || ws.aead == nil || ws.drafts == nil ||
 		len(r.Header.Values("Authorization")) != 0 || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 		return ""
@@ -145,11 +146,12 @@ func (ws *privateWorkspace) administrator(r *http.Request) string {
 	return p.ID
 }
 
-func (ws *privateWorkspace) access(w http.ResponseWriter, r *http.Request) {
+func (ws *Workspace) access(w http.ResponseWriter, r *http.Request) {
 	httputil.WriteJSON(w, http.StatusOK, map[string]bool{"available": ws.administrator(r) != ""})
 }
 
-type workspaceFile struct {
+// File describes one validated manifest entry in the private archive.
+type File struct {
 	ID     string `json:"id"`
 	Path   string `json:"path"`
 	Size   int64  `json:"size"`
@@ -157,21 +159,22 @@ type workspaceFile struct {
 	Role   string `json:"role,omitempty"`
 }
 
-// Verify the index on every download. Only a current entry can name a file,
-// so a stale link cannot open a removed file even if the blob still exists.
-// Other fields are for the UI and are returned verbatim after authentication.
-func workspaceIndex(data []byte) (map[string]workspaceFile, bool) {
+// ParseIndex verifies the manifest on every download. Only a current entry can
+// name a file, so a stale link cannot open a removed file even if the blob
+// still exists. Other fields are for the UI and are returned verbatim after
+// authentication.
+func ParseIndex(data []byte) (map[string]File, bool) {
 	var manifest struct {
-		Version int             `json:"version"`
-		Files   []workspaceFile `json:"files"`
+		Version int    `json:"version"`
+		Files   []File `json:"files"`
 	}
 	if err := json.Unmarshal(data, &manifest); err != nil || manifest.Version != 1 || manifest.Files == nil {
 		return nil, false
 	}
-	index := make(map[string]workspaceFile, len(manifest.Files))
+	index := make(map[string]File, len(manifest.Files))
 	for _, f := range manifest.Files {
 		if !workspaceID.MatchString(f.ID) || f.Path == "." || !fs.ValidPath(f.Path) ||
-			f.Size < 0 || f.Size > workspaceFileLimit || !workspaceDigest.MatchString(f.SHA256) {
+			f.Size < 0 || f.Size > MaxFileSize || !workspaceDigest.MatchString(f.SHA256) {
 			return nil, false
 		}
 		if _, exists := index[f.ID]; exists {
@@ -182,16 +185,16 @@ func workspaceIndex(data []byte) (map[string]workspaceFile, bool) {
 	return index, true
 }
 
-func (ws *privateWorkspace) readIndex(ctx context.Context) ([]byte, map[string]workspaceFile, bool) {
+func (ws *Workspace) readIndex(ctx context.Context) ([]byte, map[string]File, bool) {
 	data, err := ws.decrypt(ctx, "manifest", manifestLimit)
 	if err != nil {
 		return nil, nil, false
 	}
-	index, ok := workspaceIndex(data)
+	index, ok := ParseIndex(data)
 	return data, index, ok
 }
 
-func (ws *privateWorkspace) content(w http.ResponseWriter, r *http.Request) {
+func (ws *Workspace) content(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	if ws.administrator(r) == "" || (id != "" && !workspaceID.MatchString(id)) {
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
@@ -234,7 +237,7 @@ func (ws *privateWorkspace) content(w http.ResponseWriter, r *http.Request) {
 
 // Objects use AES-256-GCM with a prefixed random 12-byte nonce. Bind each
 // ciphertext to the exact storage key, so swapping two objects fails closed.
-func (ws *privateWorkspace) decrypt(ctx context.Context, name string, limit int64) ([]byte, error) {
+func (ws *Workspace) decrypt(ctx context.Context, name string, limit int64) ([]byte, error) {
 	key := workspacePrefix + name
 	reader, err := ws.store.Download(ctx, key)
 	if err != nil {

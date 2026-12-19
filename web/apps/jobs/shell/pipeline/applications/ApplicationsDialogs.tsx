@@ -55,6 +55,7 @@ export function ApplicationsDialogs({
   onOpenApplication,
   onCloseDetail,
   onMoveSelected,
+  onRemoveSelected,
 }: {
   signedIn: boolean;
   canWrite: boolean;
@@ -85,6 +86,7 @@ export function ApplicationsDialogs({
   onOpenApplication: (id: string) => void;
   onCloseDetail: () => void;
   onMoveSelected: (app: Application, status: ApplicationStatus) => void;
+  onRemoveSelected?: (id: string) => ReturnType<PipelineApplications['remove']>;
 }) {
   const { push } = useToast();
 
@@ -141,7 +143,7 @@ export function ApplicationsDialogs({
           onOfferAccepted={pipeline.reload}
           onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
           onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
-          onRemove={() => pipeline.remove(selected.id)}
+          onRemove={() => (onRemoveSelected ? onRemoveSelected(selected.id) : pipeline.remove(selected.id))}
         />
       ) : null}
 

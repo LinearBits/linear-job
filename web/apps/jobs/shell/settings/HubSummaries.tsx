@@ -212,7 +212,11 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
       <StatTile
         label="Search & board"
         value={signedIn ? `${weeklyGoal} / week` : view === 'grid' ? 'Cards' : 'List'}
-        hint={`${view === 'grid' ? 'Cards' : 'List'} · ${SORT_SHORT[sort] ?? sort}`}
+        hint={
+          signedIn
+            ? `${view === 'grid' ? 'Cards' : 'List'} · ${SORT_SHORT[sort] ?? sort}`
+            : `Sorted by ${SORT_SHORT[sort] ?? sort}`
+        }
         to={S(P.search)}
       />
 

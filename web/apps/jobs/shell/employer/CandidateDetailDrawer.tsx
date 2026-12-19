@@ -604,7 +604,7 @@ export function CandidateDetailDrawer({
                                   >
                                     <option value="scheduled">Scheduled</option>
                                     <option value="completed">Completed</option>
-                                    <option value="cancelled">Cancelled</option>
+                                    <option value="cancelled">Canceled</option>
                                   </select>
                                 ) : (
                                   // Completed and cancelled are final; the server refuses to reopen them.

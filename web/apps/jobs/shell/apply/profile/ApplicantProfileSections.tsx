@@ -217,7 +217,7 @@ export function ApplicantProfileSections({
             onChange={(v) => set('willingToRelocate', v)}
           />
           <TriStateField
-            label="Driver’s licence?"
+            label="Driver’s license?"
             id={fieldId('driversLicense')}
             value={profile.driversLicense ?? null}
             onChange={(v) => set('driversLicense', v)}

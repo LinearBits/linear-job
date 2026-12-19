@@ -46,7 +46,7 @@ function PlanAction({
 export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
   const gate = useFeatureGate();
   const [plan, setPlan] = useState<DailyBattlePlan | null>(null);
-  useAdoptAccountGoal(plan?.weeklyGoal);
+  const ui = useAdoptAccountGoal(plan?.weeklyGoal);
 
   useEffect(() => {
     if (!signedIn) return;
@@ -77,9 +77,10 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
   const playbooks = (plan.playbooks ?? []).filter(available);
   if (!tasks.length && !playbooks.length && !plan.appliedToday) return null;
 
+  const goal = ui.prefs.weeklyGoal > 0 ? ui.prefs.weeklyGoal : plan.weeklyGoal;
   const pct =
-    plan.weeklyGoal > 0
-      ? Math.min(100, Math.round((plan.appliedThisWeek / plan.weeklyGoal) * 100))
+    goal > 0
+      ? Math.min(100, Math.round((plan.appliedThisWeek / goal) * 100))
       : 0;
 
   return (
@@ -103,10 +104,10 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
           {plan.appliedToday > 0 && (
             <span className="text-[var(--good-text)]">{plan.appliedToday} sent today</span>
           )}
-          {plan.weeklyGoal > 0 && (
+          {goal > 0 && (
             <span className="inline-flex items-center gap-1.5">
               <Target className="size-3.5 text-ink3" aria-hidden />
-              {plan.appliedThisWeek}/{plan.weeklyGoal} this week ({pct}%)
+              {plan.appliedThisWeek}/{goal} this week ({pct}%)
             </span>
           )}
         </div>
@@ -124,7 +125,11 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
             >
               <div className="grid min-w-0 flex-[1_1_15rem] gap-0.5">
                 <span className="font-medium text-ink">{task.title}</span>
-                <p className="text-ink3">{task.detail}</p>
+                <p className="text-ink3">
+                  {task.id === 'fresh-24h-apply' && goal > 0
+                    ? `${plan.appliedThisWeek} of ${goal} applications sent this week (${Math.max(0, goal - plan.appliedThisWeek)} to go). Check employer sites for openings that fit your goals.`
+                    : task.detail}
+                </p>
               </div>
               <PlanAction
                 label={task.actionLabel}

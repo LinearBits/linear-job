@@ -54,7 +54,7 @@ function FeatureList({ features }: { readonly features: readonly ConfigurationFe
             links={list.map((feature) => ({
               href: feature.href,
               title: feature.title,
-              description: `${feature.settings.length} settings · ${feature.records.length} workspaces & records`,
+              description: `${feature.settings.length} ${feature.settings.length === 1 ? 'setting' : 'settings'} · ${feature.records.length} ${feature.records.length === 1 ? 'workspace or record' : 'workspaces & records'}`,
             }))}
           />
         </SettingsPanel>

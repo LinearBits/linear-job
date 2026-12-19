@@ -16,7 +16,6 @@ import {
 } from '@jobs/shell/resumes/data/resumesApi';
 import { createAnswer, createCoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { upsertApplicationByUrl } from '@jobs/shell/pipeline/applications/applicationsByUrlApi';
-import { migrateSavedSearchesToAccount } from '@jobs/shell/hub/shared/savedSearchesSync';
 import { claimGuestNotes } from '@jobs/shell/deviceNotes/deviceNotesLocal';
 import { uploadAwaitingNotes } from '@jobs/shell/deviceNotes/deviceNotesSync';
 import {
@@ -506,9 +505,9 @@ export async function migrateGuestData(opts: MigrateGuestOptions): Promise<Migra
     const applications = await migrateApplications(resumeMigration.localToCloud, owner);
     const coverLetters = await migrateCoverLetters(owner);
     const answers = await migrateAnswers(owner);
-    const savedSearches = await migrateSavedSearchesToAccount(owner, pass.savedSearches, (id) =>
-      cloudResumeId(id, resumeMigration.localToCloud),
-    );
+    // Server-side saved searches were retired in Zero-Crawl Career OS; do not
+    // call the removed `/api/jobs/saved-searches` endpoint (404) on sign-in.
+    const savedSearches = 0;
     const notes = await uploadAwaitingNotes(owner).catch(() => ({
       uploaded: 0,
       failed: 1,

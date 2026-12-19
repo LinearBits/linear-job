@@ -20,7 +20,8 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
 vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({
   useGuestMigrationRefresh: () => undefined,
 }));
-vi.mock('./applicationEvents', () => ({
+vi.mock('./applicationEvents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./applicationEvents')>()),
   subscribeApplicationEvents: (listener: (message: ApplicationEventsMessage) => void) => {
     hoisted.events = listener;
     return () => {

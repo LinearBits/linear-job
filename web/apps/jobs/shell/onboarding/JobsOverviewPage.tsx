@@ -57,7 +57,7 @@ const CAPABILITIES = [
   {
     id: 'interviews',
     title: 'Interviews & Mock Practice',
-    summary: 'Schedule upcoming rounds, log round checklists, and practise inside Jobs.',
+    summary: 'Schedule upcoming rounds, log round checklists, and practice inside Jobs.',
     href: JOBS_PATHS.interviews,
     icon: CalendarCheck2,
   },

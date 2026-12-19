@@ -5,6 +5,10 @@ import { useEntitlements } from '@/hooks/useEntitlements';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
+import {
+  forgetApplicationDeletedLocally,
+  markApplicationDeletedLocally,
+} from './applicationEvents';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useTabImportFlow } from '@jobs/shell/hub/shared/TabImportDialog';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
@@ -94,6 +98,7 @@ function ApplicationsPageContent() {
   const listRef = useRef<HTMLDivElement>(null);
   const focusPageRef = useRef(false);
   const loadedOnceRef = useRef(false);
+  const removedIdsRef = useRef<Set<string>>(new Set());
   const { prefs, update: updateUiPrefs } = useJobsUiPrefs();
   const { snoozed, snooze, wake, wakeAll } = useApplicationSnooze();
 
@@ -145,9 +150,23 @@ function ApplicationsPageContent() {
     listed,
     signedIn,
     loading: pipeline.loading,
+    removedIdsRef,
     onDropAppParam: () => replaceParam('app', null),
     setLinked,
   });
+  const removeSelected = useCallback(
+    async (id: string) => {
+      removedIdsRef.current.add(id);
+      markApplicationDeletedLocally(id);
+      const result = await pipeline.remove(id);
+      if (!result.ok) {
+        removedIdsRef.current.delete(id);
+        forgetApplicationDeletedLocally(id);
+      }
+      return result;
+    },
+    [pipeline],
+  );
   const selected = listed ?? (linked && linked.id === selectedId ? linked : null);
 
   const view = useApplicationsViewModel({
@@ -294,7 +313,7 @@ function ApplicationsPageContent() {
               onOfferAccepted={pipeline.reload}
               onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
               onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
-              onRemove={() => pipeline.remove(selected.id)}
+              onRemove={() => removeSelected(selected.id)}
             />
           ),
         }
@@ -485,6 +504,7 @@ function ApplicationsPageContent() {
         onOpenApplication={(id) => openApplication(id)}
         onCloseDetail={() => openApplication(null)}
         onMoveSelected={(app, status) => void move(app, status)}
+        onRemoveSelected={removeSelected}
       />
     </div>
   );

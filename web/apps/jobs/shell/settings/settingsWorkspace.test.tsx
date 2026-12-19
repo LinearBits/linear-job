@@ -179,9 +179,6 @@ vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', async (importOriginal) => {
 vi.mock('@jobs/shell/apply/ai-apply/RejectionPatternsCard', () => ({
   RejectionPatternsCard: () => <div>Learned decline patterns</div>,
 }));
-vi.mock('@jobs/shell/apply/ai-apply/AIApplyBlockedMutesCard', () => ({
-  BlockedMutesCard: () => <div>Blocked companies and muted roles</div>,
-}));
 vi.mock('@jobs/shell/apply/ai-apply/ATSHealthStrip', () => ({
   ATSHealthStrip: () => <div>ATS board reliability</div>,
 }));
@@ -522,6 +519,7 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     renderSettings('/jobs/settings/ai-apply');
     expect(await screen.findByRole('heading', { level: 1, name: 'AI Apply' })).toBeTruthy();
     expect(await screen.findByText('Learned decline patterns')).toBeTruthy();
+    expect(screen.queryByText(/Muted roles and companies/i)).toBeNull();
     expect(screen.getByText('ATS board reliability')).toBeTruthy();
 
     // Non-entitled member sees portal login & site accounts under Pipeline & inbox.

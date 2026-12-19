@@ -40,8 +40,11 @@ export function useWeeklyGoal(): [number, ((goal: number) => void) | null] {
 export function useAdoptAccountGoal(accountGoal?: number) {
   const ui = useJobsUiPrefs();
   const { prefs, update } = ui;
+  const lastAdoptedRef = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (accountGoal && accountGoal !== prefs.weeklyGoal) update({ weeklyGoal: accountGoal });
+    if (!accountGoal || accountGoal === lastAdoptedRef.current) return;
+    lastAdoptedRef.current = accountGoal;
+    if (accountGoal !== prefs.weeklyGoal) update({ weeklyGoal: accountGoal });
   }, [accountGoal, prefs.weeklyGoal, update]);
   return ui;
 }

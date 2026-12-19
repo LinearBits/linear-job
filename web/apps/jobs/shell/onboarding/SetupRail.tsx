@@ -26,7 +26,7 @@ export const STEP_LABELS: Readonly<Record<SetupStep, string>> = {
   resume: 'Add your résumé',
   preferences: 'Say what you’re looking for',
   vault: 'Answer the form basics',
-  matching: 'Start getting matches',
+  matching: 'Set up AI Apply',
   companion: 'Connect Job Companion',
   kit: 'Make your first kit',
 };

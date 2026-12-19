@@ -4,6 +4,8 @@
  * marks conversations that hold one.
  */
 
+import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
+
 const PREFIX = 'jobs.mail.draft.';
 const MAX_DRAFT = 20_000;
 const listeners = new Set<() => void>();
@@ -67,3 +69,8 @@ export function subscribeDrafts(listener: () => void): () => void {
 export function draftsVersion(): number {
   return version;
 }
+
+onAccountStateCleared(() => {
+  version += 1;
+  listeners.forEach((listener) => listener());
+});

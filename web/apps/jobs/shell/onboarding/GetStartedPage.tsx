@@ -521,9 +521,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
               icon={<Sparkles className="size-3.5" />}
               title="Set up AI Apply"
               summary={
-                status.matching
-                  ? 'AI Apply is ready for roles you choose.'
-                  : 'Review saved roles before adding them to the queue.'
+                status.aiApplyEntitled === false ? 'AI Apply is a Pro feature. Upgrade to enable it for roles you choose.' : status.matching ? 'AI Apply is ready for roles you choose.' : 'Review saved roles before adding them to the queue.'
               }
             >
               <AIApplyStep entitled={status.aiApplyEntitled !== false} onSaved={refresh} />

@@ -55,7 +55,7 @@ export const RESUME_TEMPLATES: readonly ResumeTemplateEntry[] = [
   {
     id: 'original',
     label: 'Your original',
-    blurb: 'The fonts, sizes, colours and rules read from your file',
+    blurb: 'The fonts, sizes, colors and rules read from your file',
     category: 'classic',
     public: true,
   },

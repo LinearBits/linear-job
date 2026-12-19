@@ -94,6 +94,7 @@ export function useLinkedApplicationEffect({
   listed,
   signedIn,
   loading,
+  removedIdsRef,
   onDropAppParam,
   setLinked,
 }: {
@@ -101,6 +102,7 @@ export function useLinkedApplicationEffect({
   listed: Application | null;
   signedIn: boolean;
   loading: boolean;
+  removedIdsRef?: { readonly current: ReadonlySet<string> };
   onDropAppParam: () => void;
   setLinked: (app: Application | null) => void;
 }) {
@@ -113,6 +115,11 @@ export function useLinkedApplicationEffect({
       setLinked(null);
       return;
     }
+    if (removedIdsRef?.current.has(selectedId)) {
+      setLinked(null);
+      dropAppParam.current();
+      return;
+    }
     if (loading) return;
     let cancelled = false;
     void getApplication(selectedId).then(
@@ -122,7 +129,9 @@ export function useLinkedApplicationEffect({
           setLinked(app);
           return;
         }
-        push('That application is no longer on your tracker.', 'info');
+        if (!removedIdsRef?.current.has(selectedId)) {
+          push('That application is no longer on your tracker.', 'info');
+        }
         dropAppParam.current();
       },
       () => {
@@ -132,7 +141,7 @@ export function useLinkedApplicationEffect({
     return () => {
       cancelled = true;
     };
-  }, [selectedId, listed, signedIn, loading, push, setLinked]);
+  }, [selectedId, listed, signedIn, loading, removedIdsRef, push, setLinked]);
 }
 
 /** Derived snooze partitions, signal sets, filtered/sorted rows, and pagination state. */

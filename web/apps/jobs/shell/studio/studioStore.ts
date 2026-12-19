@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 
@@ -173,6 +174,11 @@ function writeStudioPrefs(next: JobsStudioPrefs): void {
     // Ignore storage quota or private-mode errors.
   }
 }
+
+// Re-read after sign-out so a mounted dock drops the departed account's scratchpad and pins.
+onAccountStateCleared(() => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(STUDIO_EVENT));
+});
 
 export function updateStudioPrefs(
   updater: (prev: JobsStudioPrefs) => JobsStudioPrefs,

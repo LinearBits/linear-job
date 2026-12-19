@@ -14,8 +14,9 @@ import (
 // Companion, and a first application kit (setupStepOrder). The MCP
 // get_setup_status tool and the Get started page share it.
 func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[string]any {
+	entitled := h.hasEntitlement(ctx, p, jobcontract.FlagAutoApply)
 	status := map[string]any{"resume": false, "preferences": false, "applyInbox": false,
-		"aiApply": false, "aiApplyMode": "", "aiApplyEntitled": h.hasEntitlement(ctx, p, jobcontract.FlagAutoApply),
+		"aiApply": false, "aiApplyMode": "", "aiApplyEntitled": entitled,
 		"matching": false, "kit": false, "vault": false, "vaultMissing": append([]string{}, vaultEssentials...),
 		"companion": false}
 	if h.resumes != nil {
@@ -38,7 +39,7 @@ func (h *Handler) setupStatus(ctx context.Context, p *jobcontract.Profile) map[s
 	if store, ok := h.repo.(aiApplyStore); ok {
 		if settings, err := store.GetAIApplySettings(ctx, p.ID); err == nil {
 			status["aiApply"] = settings.Enabled
-			status["matching"] = settings.Enabled
+			status["matching"] = settings.Enabled && entitled
 			status["aiApplyMode"] = settings.Mode
 		}
 	}

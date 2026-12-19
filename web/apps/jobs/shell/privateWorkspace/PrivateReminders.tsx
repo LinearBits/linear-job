@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { LockKeyhole } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { useWorkspaceIdentity } from './WorkspaceAccess';
+import { usePrivateWorkspaceAccessState, useWorkspaceIdentity } from './WorkspaceAccess';
 import { todayISO } from './TrackerBook';
 import { accessDenied, readReminders, type Reminders } from './privateTrackerApi';
 import { subscribePrivateChanges } from './privateTrackerEvents';
@@ -38,12 +38,14 @@ export const usePrivateReminders = () => useContext(Context);
 // these counts to the ordinary inbox badge, analytics or shared client caches.
 export function PrivateRemindersProvider({ children }: { children: ReactNode }) {
   const identity = useWorkspaceIdentity();
+  const accessState = usePrivateWorkspaceAccessState();
+  const available = accessState === 'available';
   const profileId = useAuthOptional()?.userId ?? null;
   const [summary, setSummary] = useState<Summary>();
   const [attempt, retry] = useState(0);
   useEffect(() => {
     setSummary(undefined);
-    if (!identity || !profileId) return;
+    if (!identity || !profileId || !available) return;
     const owner = profileId,
       session = identity;
     let request: AbortController | undefined;
@@ -97,7 +99,7 @@ export function PrivateRemindersProvider({ children }: { children: ReactNode }) 
       window.removeEventListener('pagehide', lock);
       window.removeEventListener('pageshow', restore);
     };
-  }, [identity, profileId, attempt]);
+  }, [identity, profileId, available, attempt]);
 
   // If a detail read or write loses authorization, hide the badge and Home
   // summary immediately, even when the last count request had succeeded.
@@ -116,7 +118,7 @@ export function PrivateRemindersProvider({ children }: { children: ReactNode }) 
         profileId,
         today: current?.today ?? '',
         reminders: current?.reminders,
-        status: current?.status ?? (identity ? 'loading' : 'hidden'),
+        status: current?.status ?? (identity && accessState !== 'hidden' ? 'loading' : 'hidden'),
         retry: () => retry((n) => n + 1),
         revoke,
       }}

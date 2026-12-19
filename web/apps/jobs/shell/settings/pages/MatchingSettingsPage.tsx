@@ -28,8 +28,8 @@ const RELATED: readonly RelatedSettingsLink[] = [
   },
   {
     to: JOBS_PATHS.search,
-    label: 'Find jobs',
-    description: 'Search open roles manually across all boards.',
+    label: 'Scout & Intake',
+    description: 'Capture roles from any careers page into your pipeline.',
     icon: Search,
   },
   {

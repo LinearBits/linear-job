@@ -394,7 +394,7 @@ export function CareerLaunchpadWizard({
               day. Tailor your résumé to the requirements and review it before applying.
             </li>
             <li>
-              Practise {result.focus} on {result.days} {result.days === 1 ? 'day' : 'days'} this
+              Practice {result.focus} on {result.days} {result.days === 1 ? 'day' : 'days'} this
               week.
               {result.skills.length
                 ? ` Prepare a project example using ${result.skills.slice(0, 3).join(', ')}.`

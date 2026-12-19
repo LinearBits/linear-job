@@ -7,10 +7,10 @@ package jobai
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-bits/shared/textutil"
 )
 
 // completeJSON asks for a JSON reply under the host's résumé-coach system
@@ -30,10 +30,5 @@ func truncate(s string, max int) string {
 }
 
 func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v)
-		}
-	}
-	return ""
+	return textutil.FirstNonEmpty(values...)
 }

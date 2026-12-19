@@ -1,4 +1,4 @@
-package jobhub
+package privateworkspace
 
 import (
 	"encoding/json"
@@ -9,12 +9,13 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 )
 
-const maxTrackerChanges = 256 << 10
+// MaxTrackerChanges bounds the unencrypted JSON cell-edit payload size.
+const MaxTrackerChanges = 256 << 10
 
 // The browser keeps a sealed set of cell edits. The server never persists
 // drafts, returns encryption keys or accepts a storage path from the browser.
 // Recheck the live manifest and the administrator on both operations.
-func (ws *privateWorkspace) draft(open bool) http.HandlerFunc {
+func (ws *Workspace) draft(open bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		admin := ws.administrator(r)
 		id := r.PathValue("id")
@@ -32,15 +33,15 @@ func (ws *privateWorkspace) draft(open bool) http.HandlerFunc {
 			Sealed  []byte          `json:"sealed"`
 		}
 		// Leave space for the base64 envelope and authentication tag.
-		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2*maxTrackerChanges))
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2*MaxTrackerChanges))
 		if err != nil || json.Unmarshal(body, &request) != nil {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid tracker draft")
 			return
 		}
 		size := len(request.Sealed) - ws.drafts.Overhead()
-		validEnvelope := len(request.Changes) == 0 && size >= 2 && size <= maxTrackerChanges
+		validEnvelope := len(request.Changes) == 0 && size >= 2 && size <= MaxTrackerChanges
 		validChanges := len(request.Sealed) == 0 && len(request.Changes) > 0 &&
-			len(request.Changes) <= maxTrackerChanges && request.Changes[0] == '['
+			len(request.Changes) <= MaxTrackerChanges && request.Changes[0] == '['
 		if (open && !validEnvelope) || (!open && !validChanges) {
 			httputil.WriteErr(w, http.StatusBadRequest, "invalid tracker draft")
 			return

@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/LinearBits/linear-job/access/accesstest"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/aispend"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-job/access/accesstest"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 func TestHostedDraftPilotReservesAndDeduplicatesJobDrafts(t *testing.T) {

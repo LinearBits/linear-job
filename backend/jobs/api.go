@@ -4,6 +4,7 @@ package jobs
 import (
 	"context"
 	"encoding/json"
+	"sync"
 	"time"
 
 	"net/http"
@@ -169,8 +170,9 @@ type Handler struct {
 	files               jobcontract.FileStore
 	hostManagedMCP      bool
 
-	bg  *handlerBackgroundTasks
-	ext extensionRuntime
+	bgMu sync.Mutex
+	bg   *handlerBackgroundTasks
+	ext  extensionRuntime
 }
 
 func (h *Handler) SetResumeUploader(u extensionResumeUploader) {

@@ -17,6 +17,19 @@ var (
 	caCountryCodeRe   = regexp.MustCompile(`(?i)\bca\b`)
 )
 
+// IsUSStateCode reports whether code is a two-letter US state or DC postal code.
+func IsUSStateCode(code string) bool { return usStateCodes[strings.ToUpper(strings.TrimSpace(code))] }
+
+// IsCanadaProvinceCode reports whether code is a two-letter Canadian province or territory code.
+func IsCanadaProvinceCode(code string) bool {
+	return canadaProvinceCodes[strings.ToUpper(strings.TrimSpace(code))]
+}
+
+var canadaProvinceCodes = map[string]bool{
+	"AB": true, "BC": true, "MB": true, "NB": true, "NL": true, "NS": true, "NT": true, "NU": true,
+	"ON": true, "PE": true, "QC": true, "SK": true, "YT": true,
+}
+
 var usStateCodes = map[string]bool{
 	"AL": true, "AK": true, "AZ": true, "AR": true, "CA": true, "CO": true,
 	"CT": true, "DE": true, "FL": true, "GA": true, "HI": true, "ID": true,

@@ -3,6 +3,8 @@ package jobs
 import (
 	"context"
 	"math"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -89,12 +91,7 @@ where r.profile_id = $1
 	}
 	out.EstimatedMinutesSaved = out.Funnel.Submitted * estimatedMinutesPerSubmission
 
-	velDays := 14
-	if windowDays == 7 {
-		velDays = 7
-	} else if windowDays == 0 {
-		velDays = 30
-	}
+	velDays := analyticsVelocityDays(windowDays)
 	dayRows, err := r.db.Pool().Query(ctx, `
 select
   to_char(date_trunc('day', queued_at at time zone 'UTC'), 'YYYY-MM-DD') as day,
@@ -150,7 +147,7 @@ where profile_id = $1
   and ($2 = 0 or queued_at >= now() - make_interval(days => $2))
   and status in ('submitted', 'failed', 'needs_user')
 group by 1
-order by 2 desc
+order by 2 desc, case when coalesce(nullif(trim(ats_provider), ''), 'other') in ('generic', 'other') then 1 else 0 end asc, 1 asc
 limit 8`, pid, windowDays)
 	if err != nil {
 		return nil, err
@@ -189,10 +186,11 @@ where profile_id = $1
   and trim(reason) <> ''
 group by 1
 order by 2 desc, 1 asc
-limit 5`, pid, windowDays)
+limit 20`, pid, windowDays)
 	if err != nil {
 		return nil, err
 	}
+	rawBlockers := make([]AIApplyBlockerCount, 0, 8)
 	for blockerRows.Next() {
 		var b AIApplyBlockerCount
 		if err := blockerRows.Scan(&b.Reason, &b.Count); err != nil {
@@ -200,18 +198,79 @@ limit 5`, pid, windowDays)
 			return nil, err
 		}
 		b.Label = aiApplyBlockerLabel(b.Reason)
-		out.TopBlockers = append(out.TopBlockers, b)
+		rawBlockers = append(rawBlockers, b)
 	}
 	blockerRows.Close()
 	if err := blockerRows.Err(); err != nil {
 		return nil, err
 	}
+	out.TopBlockers = mergeAIApplyBlockers(rawBlockers, 5)
 	return out, nil
+}
+
+func mergeAIApplyBlockers(rows []AIApplyBlockerCount, limit int) []AIApplyBlockerCount {
+	if len(rows) == 0 || limit <= 0 {
+		return []AIApplyBlockerCount{}
+	}
+	type merged struct {
+		count    int
+		reason   string
+		topCount int
+	}
+	byLabel := make(map[string]*merged, len(rows))
+	for _, row := range rows {
+		label := firstNonBlank(row.Label, aiApplyBlockerLabel(row.Reason))
+		if label == "" || row.Count <= 0 {
+			continue
+		}
+		entry, ok := byLabel[label]
+		if !ok {
+			byLabel[label] = &merged{count: row.Count, reason: row.Reason, topCount: row.Count}
+			continue
+		}
+		entry.count += row.Count
+		if row.Count > entry.topCount || (row.Count == entry.topCount && row.Reason < entry.reason) {
+			entry.reason = row.Reason
+			entry.topCount = row.Count
+		}
+	}
+	out := make([]AIApplyBlockerCount, 0, len(byLabel))
+	for label, entry := range byLabel {
+		out = append(out, AIApplyBlockerCount{Reason: entry.reason, Label: label, Count: entry.count})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Count != out[j].Count {
+			return out[i].Count > out[j].Count
+		}
+		if out[i].Label != out[j].Label {
+			return out[i].Label < out[j].Label
+		}
+		return out[i].Reason < out[j].Reason
+	})
+	if len(out) > limit {
+		return out[:limit]
+	}
+	return out
+}
+
+func analyticsVelocityDays(windowDays int) int {
+	if windowDays == 7 {
+		return 7
+	}
+	return 30
 }
 
 func aiApplyBlockerLabel(reason string) string {
 	code := strings.TrimSpace(reason)
 	switch {
+	case code == aiApplyNeedsUserExpiredReason:
+		return "Expired after " + strconv.Itoa(aiApplyNeedsUserExpiryDays) + "d"
+	case strings.HasPrefix(code, "expired after waiting ") && strings.HasSuffix(code, " days for you"):
+		days := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(code, "expired after waiting "), " days for you"))
+		if n, err := strconv.Atoi(days); err == nil && n > 0 {
+			return "Expired after " + strconv.Itoa(n) + "d"
+		}
+		return "Expired waiting"
 	case code == "captcha":
 		return "CAPTCHA"
 	case code == "unknown-field" || strings.HasPrefix(code, "unknown-field:"):
@@ -224,7 +283,7 @@ func aiApplyBlockerLabel(reason string) string {
 		return "Consent / signature"
 	case code == aiApplyReviewReason:
 		return "Answer review"
-	case code == "uncertain-submit":
+	case code == "uncertain-submit" || code == aiApplySkipPossibleSubmit:
 		return "Verify submission"
 	case code == "rate-limited":
 		return "Rate limited"
@@ -232,6 +291,24 @@ func aiApplyBlockerLabel(reason string) string {
 		return "Site blocked"
 	case code == "timeout":
 		return "Page timeout"
+	case code == "error":
+		return "Page error"
+	case code == "failed":
+		return "Did not finish"
+	case code == "email-pending":
+		return "Email delivering"
+	case code == "email-review":
+		return "Email review"
+	case code == "max-pages":
+		return "Too many pages"
+	case code == "no-form":
+		return "No form found"
+	case code == "interrupted":
+		return "Extension restarted"
+	case code == "invalid-url":
+		return "Invalid link"
+	case code == "invalid-packet":
+		return "Incomplete details"
 	case code == "no-submit-button" || code == "changed-page" || code == "stuck":
 		return "Form navigation"
 	case code == "stopped" || code == "closed":

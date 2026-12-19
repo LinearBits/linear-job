@@ -8,16 +8,17 @@ import (
 	"context"
 	"net/http"
 
-	"github.com/LinearBits/linear-job/employer"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/jobs"
-	"github.com/LinearBits/linear-job/mailinbound"
-	"github.com/LinearBits/linear-job/notify"
-	"github.com/LinearBits/linear-job/resume"
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-job/employer"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/privateworkspace"
+	"github.com/LinearBits/linear-job/jobs"
+	"github.com/LinearBits/linear-job/mailinbound"
+	"github.com/LinearBits/linear-job/notify"
+	"github.com/LinearBits/linear-job/resume"
 )
 
 // Aliases keep existing tests and callers ergonomic while satisfying jobcontract.Runtime directly.
@@ -31,20 +32,20 @@ type (
 
 // Hub composes the Jobs handlers and background workers.
 type Hub struct {
-	flags     jobcontract.FeatureGate
-	auth      jobcontract.HubAuthenticator
-	profiles  jobcontract.ProfileStore
-	db        *database.DB
-	ai        *resumeopenai.Client
-	mail      *mail.Service
-	cfg       Config
+	flags    jobcontract.FeatureGate
+	auth     jobcontract.HubAuthenticator
+	profiles jobcontract.ProfileStore
+	db       *database.DB
+	ai       *resumeopenai.Client
+	mail     *mail.Service
+	cfg      Config
 
 	jobsRepo  *jobs.Repository
 	jobs      *jobs.Handler
 	resumes   *resume.Handler
 	employer  *employer.Handler
 	mailIn    *mailinbound.Handler
-	workspace privateWorkspace
+	workspace privateworkspace.Workspace
 }
 
 // New wires the Jobs handlers onto Pad's host services.
@@ -110,7 +111,7 @@ func New(deps Deps, cfg Config) *Hub {
 		resumes:   resumeHandler,
 		employer:  employerHandler,
 		mailIn:    mailinbound.NewHandler(deps.Mail, jobsRepo, deps.Profiles, deps.AI),
-		workspace: newPrivateWorkspace(deps.Auth, deps.PrivateWorkspace, privateFollowUpRepository{db}),
+		workspace: privateworkspace.New(deps.Auth, deps.PrivateWorkspace, privateworkspace.NewFollowUpRepository(db)),
 	}
 	return hub
 }
@@ -239,7 +240,19 @@ func (h *Hub) Register(mux httproute.Router) {
 	h.jobs.RegisterExtensionConnection(member, publicRouter{mux: mux, hub: h})
 	h.resumes.Register(member)
 	h.employer.Register(member)
-	h.registerPrivateWorkspace(mux)
+	h.workspace.Register(mux, func(next http.HandlerFunc) http.HandlerFunc {
+		// The member preview guard also admits extension tokens. This surface
+		// always checks the designated administrator's session, even in preview.
+		released := h.releaseGuard(next)
+		return func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "private, no-store")
+			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
+			w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+			w.Header().Set("Referrer-Policy", "no-referrer")
+			released(w, r)
+		}
+	})
 	h.mailIn.Register(guardedRouter{mux: mux, guard: h.releaseGuard})
 }
 
@@ -284,8 +297,12 @@ func (h *Hub) Workers() []Worker {
 	workers := []Worker{
 		{Name: "jobs-admin-tasks", Run: func(ctx context.Context) { h.jobs.AwaitBackgroundTasks(ctx) }},
 		{Name: "jobs-pipeline-lifecycle", Run: func(ctx context.Context) { h.jobs.RunPipelineLifecycleWorker(ctx, h.active) }},
-		{Name: "jobs-email-apply", Run: func(ctx context.Context) { h.jobs.RunEmailApplyWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
-		{Name: "jobs-ai-apply-sweep", Run: func(ctx context.Context) { h.jobs.RunAIApplySweepWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply)) }},
+		{Name: "jobs-email-apply", Run: func(ctx context.Context) {
+			h.jobs.RunEmailApplyWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply))
+		}},
+		{Name: "jobs-ai-apply-sweep", Run: func(ctx context.Context) {
+			h.jobs.RunAIApplySweepWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply))
+		}},
 		{Name: "jobs-apply-identity", Run: func(ctx context.Context) {
 			h.jobs.RunApplyIdentityWorker(ctx, h.moduleActive(jobcontract.FlagJobsAiApply))
 		}},

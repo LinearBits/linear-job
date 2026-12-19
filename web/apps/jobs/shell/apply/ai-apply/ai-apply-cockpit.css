@@ -320,6 +320,8 @@
 /* ── Compact Funnel & Velocity Analytics Strip ── */
 .jobs-app .ai-analytics {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-inline-size: 0;
   gap: 0.5rem;
   padding: 0.625rem 0.75rem;
   border: 1px solid var(--jobs-hairline);
@@ -360,6 +362,31 @@
   border-radius: 2px 2px 0 0;
   background: color-mix(in oklab, var(--accent) 65%, transparent);
   transition: background-color 120ms ease;
+}
+
+.jobs-app .ai-spark__bar[data-tone='submitted'] {
+  background: color-mix(in oklab, var(--jobs-green) 78%, transparent);
+}
+.jobs-app .ai-spark__bar[data-tone='submitted']:hover {
+  background: var(--jobs-green);
+}
+.jobs-app .ai-spark__bar[data-tone='failed'] {
+  background: color-mix(in oklab, var(--bad) 75%, transparent);
+}
+.jobs-app .ai-spark__bar[data-tone='failed']:hover {
+  background: var(--bad);
+}
+.jobs-app .ai-spark__bar[data-tone='needs_user'] {
+  background: color-mix(in oklab, var(--warn) 78%, transparent);
+}
+.jobs-app .ai-spark__bar[data-tone='needs_user']:hover {
+  background: var(--warn);
+}
+.jobs-app .ai-spark__bar[data-tone='empty'] {
+  background: var(--jobs-hairline);
+}
+.jobs-app .ai-spark__bar[data-tone='empty']:hover {
+  background: var(--text-3);
 }
 
 .jobs-app .ai-spark__bar:hover {

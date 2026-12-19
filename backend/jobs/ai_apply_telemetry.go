@@ -63,7 +63,7 @@ from linear_job.jobtrace_ai_apply_runs
 where queued_at >= now() - interval '30 days'
   and status in ('submitted', 'failed', 'needs_user')
 group by 1
-order by total_runs desc
+order by total_runs desc, case when coalesce(nullif(trim(ats_provider), ''), 'other') in ('generic', 'other') then 1 else 0 end asc, 1 asc
 limit 25`)
 	if err != nil {
 		return nil, err
@@ -114,7 +114,15 @@ group by 1`)
 		providers[i].ActiveSites = cooling[providers[i].ATSProvider]
 	}
 	sort.SliceStable(providers, func(i, j int) bool {
-		return providers[i].TotalRuns > providers[j].TotalRuns
+		if providers[i].TotalRuns != providers[j].TotalRuns {
+			return providers[i].TotalRuns > providers[j].TotalRuns
+		}
+		iFallback := providers[i].ATSProvider == "generic" || providers[i].ATSProvider == "other"
+		jFallback := providers[j].ATSProvider == "generic" || providers[j].ATSProvider == "other"
+		if iFallback != jFallback {
+			return !iFallback
+		}
+		return providers[i].ATSProvider < providers[j].ATSProvider
 	})
 	return providers, nil
 }

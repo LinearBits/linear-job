@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-job/internal/resumedates"
 )
 
@@ -173,21 +174,6 @@ var (
 	mmYYYYRe       = regexp.MustCompile(`^(\d{1,2})[./]((?:19|20)\d{2})$`)
 	yyyyMMRe       = regexp.MustCompile(`^((?:19|20)\d{2})-(\d{1,2})`)
 )
-
-var usStateCodes = map[string]bool{
-	"AL": true, "AK": true, "AZ": true, "AR": true, "CA": true, "CO": true, "CT": true, "DE": true,
-	"FL": true, "GA": true, "HI": true, "ID": true, "IL": true, "IN": true, "IA": true, "KS": true,
-	"KY": true, "LA": true, "ME": true, "MD": true, "MA": true, "MI": true, "MN": true, "MS": true,
-	"MO": true, "MT": true, "NE": true, "NV": true, "NH": true, "NJ": true, "NM": true, "NY": true,
-	"NC": true, "ND": true, "OH": true, "OK": true, "OR": true, "PA": true, "RI": true, "SC": true,
-	"SD": true, "TN": true, "TX": true, "UT": true, "VT": true, "VA": true, "WA": true, "WV": true,
-	"WI": true, "WY": true, "DC": true,
-}
-
-var canadaProvinceCodes = map[string]bool{
-	"AB": true, "BC": true, "MB": true, "NB": true, "NL": true, "NS": true, "NT": true, "NU": true,
-	"ON": true, "PE": true, "QC": true, "SK": true, "YT": true,
-}
 
 var codingLanguageCandidates = []struct {
 	canonical string
@@ -442,9 +428,9 @@ func parseResumeLocation(loc string) (city, region, country string, remoteOnly b
 		second := parts[1]
 		upper := strings.ToUpper(second)
 		switch {
-		case usStateCodes[upper]:
+		case jobparse.IsUSStateCode(upper):
 			return city, upper, "United States", false
-		case canadaProvinceCodes[upper]:
+		case jobparse.IsCanadaProvinceCode(upper):
 			return city, upper, "Canada", false
 		default:
 			return city, "", clampLen(second, maxShortFieldLen), false
@@ -590,25 +576,4 @@ func extractGPAFromText(text string) (gpa float64, scale float64, ok bool) {
 		}
 	}
 	return 0, 0, false
-}
-
-func buildSmartSearchQuery(titles, skills []string) string {
-	var parts []string
-	if len(titles) > 0 {
-		if _, label := titleFamily(titles[0]); label != "" {
-			parts = append(parts, label)
-		} else {
-			parts = append(parts, titles[0])
-		}
-	}
-	for i, s := range skills {
-		if i >= 2 {
-			break
-		}
-		if len(parts) > 0 && strings.Contains(strings.ToLower(parts[0]), strings.ToLower(s)) {
-			continue
-		}
-		parts = append(parts, s)
-	}
-	return clampLen(strings.TrimSpace(strings.Join(parts, " ")), 100)
 }

@@ -245,7 +245,8 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 
 	// Real answer library + profile + optional AI resolution on realistic questions
 	library, _ := h.repo.ListAnswers(ctx, p.ID)
-	exactIndex := indexExactAnswers(library)
+	libraryIndex := indexAnswerLibrary(library)
+	exactIndex := libraryIndex.exact
 	questions := buildSimulationQuestions(job, company, atsProvider)
 
 	var aiDrafter func(context.Context, aiQuestion) string
@@ -299,7 +300,7 @@ func (h *Handler) handleAIApplySimulate(w http.ResponseWriter, r *http.Request) 
 		if src == "" {
 			if text, ok := answerFromProfile(q, vault, coverLetter); ok {
 				ans, src, conf = text, "profile", 0.99
-			} else if fuzzy, ok := answerFromLibrary(q, library); ok {
+			} else if fuzzy, ok := libraryIndex.lookup(q); ok {
 				ans, src, conf = fuzzy, "saved", 0.89
 			} else if aiDrafter != nil && canDraftAIApplyQuestion(q) {
 				if drafted := aiDrafter(aiCtx, q); drafted != "" && !hasUnresolvedTemplateFields(drafted) {

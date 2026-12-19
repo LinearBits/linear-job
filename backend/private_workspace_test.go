@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-job/internal/privateworkspace"
 )
 
 const (
@@ -204,8 +205,8 @@ func (s *workspaceStore) seal(t *testing.T, key string, data []byte) []byte {
 
 func workspaceManifest(t *testing.T, body []byte) []byte {
 	t.Helper()
-	file := workspaceFile{ID: testFileID, Path: "Folder/Document é.html", Size: int64(len(body)), SHA256: fmt.Sprintf("%x", sha256.Sum256(body))}
-	data, err := json.Marshal(map[string]any{"version": 1, "files": []workspaceFile{file}, "notes": []string{"extra fields stay intact"}})
+	file := privateworkspace.File{ID: testFileID, Path: "Folder/Document é.html", Size: int64(len(body)), SHA256: fmt.Sprintf("%x", sha256.Sum256(body))}
+	data, err := json.Marshal(map[string]any{"version": 1, "files": []privateworkspace.File{file}, "notes": []string{"extra fields stay intact"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,25 +307,25 @@ func TestPrivateWorkspaceRechecksAdministratorOnEachRead(t *testing.T) {
 }
 
 func TestPrivateWorkspaceRejectsUnsafeIndex(t *testing.T) {
-	file := workspaceFile{ID: testFileID, Path: "Sample.pdf", Size: 1, SHA256: strings.Repeat("a", 64)}
-	invalid := func(change func(*workspaceFile)) []workspaceFile {
+	file := privateworkspace.File{ID: testFileID, Path: "Sample.pdf", Size: 1, SHA256: strings.Repeat("a", 64)}
+	invalid := func(change func(*privateworkspace.File)) []privateworkspace.File {
 		f := file
 		change(&f)
-		return []workspaceFile{f}
+		return []privateworkspace.File{f}
 	}
-	for _, files := range [][]workspaceFile{
+	for _, files := range [][]privateworkspace.File{
 		{file, file},
-		invalid(func(f *workspaceFile) { f.ID = "../manifest" }),
-		invalid(func(f *workspaceFile) { f.Path = "../file" }),
-		invalid(func(f *workspaceFile) { f.Size = -1 }),
-		invalid(func(f *workspaceFile) { f.Size = workspaceFileLimit + 1 }),
-		invalid(func(f *workspaceFile) { f.SHA256 = strings.Repeat("x", 64) }),
+		invalid(func(f *privateworkspace.File) { f.ID = "../manifest" }),
+		invalid(func(f *privateworkspace.File) { f.Path = "../file" }),
+		invalid(func(f *privateworkspace.File) { f.Size = -1 }),
+		invalid(func(f *privateworkspace.File) { f.Size = privateworkspace.MaxFileSize + 1 }),
+		invalid(func(f *privateworkspace.File) { f.SHA256 = strings.Repeat("x", 64) }),
 	} {
 		data, err := json.Marshal(map[string]any{"version": 1, "files": files})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := workspaceIndex(data); ok {
+		if _, ok := privateworkspace.ParseIndex(data); ok {
 			t.Errorf("accepted invalid index: %v", files)
 		}
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/LinearBits/linear-job/internal/applymail"
 	"github.com/LinearBits/linear-job/internal/jobai"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
+	"github.com/LinearBits/linear-bits/shared/textutil"
 )
 
 // classify labels one inbound mail, returning "" when it cannot. Every failure
@@ -376,12 +377,7 @@ func normalizeAddress(raw string) string {
 }
 
 func firstNonEmpty(vals ...string) string {
-	for _, v := range vals {
-		if t := strings.TrimSpace(v); t != "" {
-			return t
-		}
-	}
-	return ""
+	return textutil.FirstNonEmpty(vals...)
 }
 
 var mailTextBlockBreakRe = regexp.MustCompile(`(?is)<(?:br\s*/?|/?(?:div|p|tr|blockquote))\b[^>]*>`)

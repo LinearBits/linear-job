@@ -94,7 +94,7 @@ func (h *Handler) notifySweptRun(ctx context.Context, swept aiApplySweptRun) {
 	h.PublishApplicationChange(ctx, swept.ProfileID, swept.ApplicationID, ApplicationChangeSourceAIApply)
 	run := &AIApplyRun{ID: swept.RunID, ApplicationID: swept.ApplicationID, JobID: swept.JobID}
 	title := firstNonBlank(swept.JobTitle, "an application")
-	company := firstNonBlank(swept.JobCompany, "the employer")
+	company := firstNonBlank(normalizeRunCompany(swept.JobCompany, swept.ApplyURL), "the employer")
 	switch {
 	case swept.Status == aiRunNeedsUser:
 		h.notifyRun(ctx, swept.ProfileID, run, "AI Apply needs you: "+title,

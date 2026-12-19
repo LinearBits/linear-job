@@ -10,6 +10,13 @@ import { AIApplyAnalyticsStrip } from './AIApplyAnalyticsStrip';
 import { AIApplyControlRail } from './AIApplyControlRail';
 import { AIApplyQueueRail } from './AIApplyQueueRail';
 import * as cockpitApi from './aiApplyCockpitApi';
+import { aiApplyCountsKey } from './aiApplyCompany';
+import {
+  blockerGuidance,
+  displayRunCompany,
+  isAtsCompanyHostname,
+  runRootCause,
+} from './aiApplyHelpers';
 
 afterEach(() => {
   cleanup();
@@ -331,5 +338,100 @@ describe('AIApplyAnalyticsStrip', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect(await screen.findByText('100% pass')).toBeTruthy();
+  });
+
+  it('shows failed sublabel, queued tooltip, and semantic velocity bar tones', async () => {
+    vi.spyOn(cockpitApi, 'getAIApplyAnalytics').mockResolvedValue({
+      window: '30d',
+      funnel: {
+        totalRuns: 2,
+        queued: 0,
+        running: 0,
+        needsUser: 0,
+        submitted: 0,
+        failed: 2,
+        canceled: 0,
+        replies: 0,
+        interviews: 0,
+        offers: 0,
+      },
+      rates: { submitRate: 0, replyRate: 0, interviewRate: 0, offerRate: 0 },
+      estimatedMinutesSaved: 0,
+      dailyVelocity: [
+        { date: '2026-12-01', submitted: 0, failed: 2, needsUser: 0, queued: 1 },
+        { date: '2026-12-02', submitted: 0, failed: 0, needsUser: 0, queued: 0 },
+      ],
+      byAts: [
+        {
+          atsProvider: 'greenhouse',
+          label: 'Greenhouse',
+          total: 1,
+          submitted: 0,
+          failed: 1,
+          needsUser: 0,
+          successRate: 0,
+        },
+      ],
+      topBlockers: [
+        {
+          reason: 'expired after waiting 14 days for you',
+          label: 'Expired after 14d',
+          count: 2,
+        },
+      ],
+    });
+
+    render(<AIApplyAnalyticsStrip />);
+    expect(await screen.findByText('2 failed')).toBeTruthy();
+    expect(screen.getByText('Expired after 14d')).toBeTruthy();
+    expect(screen.getByText('2', { selector: 'li span.font-mono' })).toBeTruthy();
+    const failedBar = screen.getByTitle('2026-12-01: 2 failed · 1 queued');
+    expect(failedBar.getAttribute('data-tone')).toBe('failed');
+    const emptyBar = screen.getByTitle('2026-12-02: no runs');
+    expect(emptyBar.getAttribute('data-tone')).toBe('empty');
+  });
+});
+
+describe('displayRunCompany and expired-run inspector guidance', () => {
+  it('recovers employer names from ATS hostnames without touching dotted company names', () => {
+    expect(isAtsCompanyHostname('job-boards.greenhouse.io')).toBe(true);
+    expect(isAtsCompanyHostname('Programmers.io')).toBe(false);
+    expect(isAtsCompanyHostname('Workday')).toBe(false);
+    expect(
+      displayRunCompany(
+        'job-boards.greenhouse.io',
+        'job-boards.greenhouse.io',
+        'https://job-boards.greenhouse.io/northbeam/jobs/12345',
+      ),
+    ).toBe('Northbeam');
+    expect(
+      displayRunCompany(
+        '',
+        'job-boards.greenhouse.io',
+        'https://boards.greenhouse.io/embed/job_app?for=northbeam&token=42',
+      ),
+    ).toBe('Northbeam');
+    expect(displayRunCompany('job-boards.greenhouse.io', '', '')).toBe('');
+    expect(displayRunCompany('Programmers.io', '', 'https://apply.j-vers.com/1')).toBe(
+      'Programmers.io',
+    );
+    expect(displayRunCompany('app.dover.io', '', 'https://app.dover.io/apply/linear/job-1')).toBe(
+      'Linear',
+    );
+    expect(
+      displayRunCompany('comeet.com', '', 'https://www.comeet.com/jobs/acme/north-beam/123'),
+    ).toBe('North Beam');
+    expect(aiApplyCountsKey({ failed: 2, queued: 0 })).toBe(
+      aiApplyCountsKey({ queued: 0, failed: 2, running: 0 }),
+    );
+  });
+
+  it('gives expired waiting runs accurate root-cause and guidance copy', () => {
+    const expired = makeRun({
+      status: 'failed',
+      reason: 'expired after waiting 14 days for you',
+    });
+    expect(runRootCause(expired).label).toBe('Expired while waiting for you');
+    expect(blockerGuidance(expired).actionHint).toMatch(/freed its credit/i);
   });
 });

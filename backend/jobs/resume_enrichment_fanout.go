@@ -550,3 +550,24 @@ func (h *Handler) handleGetEnrichmentSummary(w http.ResponseWriter, r *http.Requ
 		Metadata:  &meta,
 	})
 }
+
+func buildSmartSearchQuery(titles, skills []string) string {
+	var parts []string
+	if len(titles) > 0 {
+		if _, label := titleFamily(titles[0]); label != "" {
+			parts = append(parts, label)
+		} else {
+			parts = append(parts, titles[0])
+		}
+	}
+	for i, s := range skills {
+		if i >= 2 {
+			break
+		}
+		if len(parts) > 0 && strings.Contains(strings.ToLower(parts[0]), strings.ToLower(s)) {
+			continue
+		}
+		parts = append(parts, s)
+	}
+	return clampLen(strings.TrimSpace(strings.Join(parts, " ")), 100)
+}

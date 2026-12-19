@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/LinearBits/linear-job/internal/privateworkspace"
 )
 
 func requestDraft(t *testing.T, mux *http.ServeMux, operation, body string, headers http.Header, want int) string {
@@ -27,9 +29,9 @@ func TestPrivateWorkspaceTrackerDraft(t *testing.T) {
 	store := configureWorkspace()
 	session := &fakeAuth{p: verifiedWorkspaceProfile(owner)}
 	mux := workspaceMux(session, store, nil)
-	tracker := workspaceFile{ID: testFileID, Path: "Tracker.xlsx", Role: "tracker", Size: 12, SHA256: strings.Repeat("a", 64)}
+	tracker := privateworkspace.File{ID: testFileID, Path: "Tracker.xlsx", Role: "tracker", Size: 12, SHA256: strings.Repeat("a", 64)}
 	install := func() {
-		data, err := json.Marshal(map[string]any{"version": 1, "files": []workspaceFile{tracker}})
+		data, err := json.Marshal(map[string]any{"version": 1, "files": []privateworkspace.File{tracker}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +82,7 @@ func TestPrivateWorkspaceTrackerDraft(t *testing.T) {
 func TestPrivateWorkspaceInvalidTrackerDraft(t *testing.T) {
 	store := configureWorkspace()
 	mux := workspaceMux(fakeAuth{p: verifiedWorkspaceProfile(admin)}, store, nil)
-	for _, body := range []string{"{}", `{"changes":null}`, `{"changes":{}}`, `{"changes":[]}{}`, `{"changes":["` + strings.Repeat("a", maxTrackerChanges) + `"]}`} {
+	for _, body := range []string{"{}", `{"changes":null}`, `{"changes":{}}`, `{"changes":[]}{}`, `{"changes":["` + strings.Repeat("a", privateworkspace.MaxTrackerChanges) + `"]}`} {
 		requestDraft(t, mux, "seal", body, nil, 400)
 	}
 	requestDraft(t, mux, "open", `{"sealed":"aA=="}`, nil, 400)

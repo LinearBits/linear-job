@@ -31,19 +31,20 @@ var aiApplyNeedsUserExpiredReason = "expired after waiting " + strconv.Itoa(aiAp
 type aiApplySweptRun struct {
 	ProfileID, RunID, ApplicationID, JobID string
 	Status, Reason, JobTitle, JobCompany   string
+	ApplyURL                               string
 }
 
 const sweptRunSelect = `select s.id::text, s.profile_id::text, s.application_id::text, coalesce(s.job_id::text, ''),
-  s.status, s.reason, coalesce(a.job_title, ''), coalesce(a.job_company, '')
+  s.status, s.reason, coalesce(a.job_title, ''), coalesce(a.job_company, ''), coalesce(s.apply_url, '')
 from swept s left join linear_job.jobtrace_applications a on a.id = s.application_id`
 
 // releaseAllExpiredRunsSQL is the per-profile lease release for every profile.
 const releaseAllExpiredRunsSQL = `with swept as (` + releaseExpiredRunsUpdateSQL + `
-returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason
+returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason, r.apply_url
 ) ` + sweptRunSelect
 
 const releaseProfileExpiredRunsSQL = `with swept as (` + releaseExpiredRunsSQL + `
-returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason
+returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason, r.apply_url
 ) ` + sweptRunSelect
 
 // expireWaitingRunsSQL fails browser runs that waited on the candidate past
@@ -56,7 +57,7 @@ set status = 'failed', reason = $1, lease_expires_at = null, finished_at = now()
 where r.status = 'needs_user' and r.channel = 'browser'
   and r.updated_at <= now() - ` + aiApplyNeedsUserExpirySQL + `
   and r.reason <> 'uncertain-submit' and not ` + aiApplyPossibleSubmitSQL + `
-returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason
+returning r.id, r.profile_id, r.application_id, r.job_id, r.status, r.reason, r.apply_url
 ) ` + sweptRunSelect
 
 func scanSweptRuns(rows pgx.Rows, err error) ([]aiApplySweptRun, error) {
@@ -67,7 +68,7 @@ func scanSweptRuns(rows pgx.Rows, err error) ([]aiApplySweptRun, error) {
 	out := []aiApplySweptRun{}
 	for rows.Next() {
 		var s aiApplySweptRun
-		if err := rows.Scan(&s.RunID, &s.ProfileID, &s.ApplicationID, &s.JobID, &s.Status, &s.Reason, &s.JobTitle, &s.JobCompany); err != nil {
+		if err := rows.Scan(&s.RunID, &s.ProfileID, &s.ApplicationID, &s.JobID, &s.Status, &s.Reason, &s.JobTitle, &s.JobCompany, &s.ApplyURL); err != nil {
 			return nil, err
 		}
 		out = append(out, s)

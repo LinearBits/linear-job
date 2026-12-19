@@ -171,7 +171,8 @@ var atsLabels = map[string]string{
 	"breezy": "Breezy HR", "icims": "iCIMS", "taleo": "Taleo", "successfactors": "SuccessFactors",
 	"oraclehcm": "Oracle Cloud HCM", "rippling": "Rippling", "recruitee": "Recruitee",
 	"personio": "Personio", "eightfold": "Eightfold", "jobvite": "Jobvite", "gem": "Gem",
-	"amazon": "Amazon Jobs",
+	"amazon": "Amazon Jobs", "pinpoint": "Pinpoint", "teamtailor": "Teamtailor",
+	"dover": "Dover", "jazzhr": "JazzHR", "comeet": "Comeet",
 }
 
 // aiApplySiteKey identifies the account scope on an employer site: the ATS
@@ -427,93 +428,6 @@ func jobSpecificQuestion(label string) bool {
 		words["motivation"] || words["motivates"] || words["draws"] || words["attracts"]
 }
 
-func validExactAnswerKey(answer Answer) (string, bool) {
-	key := normalizeQuestion(answer.Question)
-	return key, key != "" && strings.TrimSpace(answer.Answer) != "" && !hasUnresolvedTemplateFields(answer.Answer)
-}
-
-func indexExactAnswers(answers []Answer) map[string]string {
-	index := make(map[string]string, len(answers))
-	for _, answer := range answers {
-		key, valid := validExactAnswerKey(answer)
-		if !valid {
-			continue
-		}
-		if _, found := index[key]; !found {
-			index[key] = answer.Answer
-		}
-	}
-	return index
-}
-
-func exactAnswerFromIndex(q aiQuestion, index map[string]string) (string, bool) {
-	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) {
-		return "", false
-	}
-	answer, found := index[normalizeQuestion(q.Label)]
-	return answer, found
-}
-
-// answerFromLibrary matches a question against the candidate's saved answers.
-func answerFromLibrary(q aiQuestion, answers []Answer) (string, bool) {
-	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) {
-		return "", false
-	}
-	target := normalizeQuestion(q.Label)
-	if target == "" {
-		return "", false
-	}
-	targetWords := wordSet(target)
-	best, bestScore := "", 0.0
-	strict := neverDraft(q.Label) || personalYesNoQuestion(q.Label) || jobSpecificQuestion(q.Label)
-	for _, a := range answers {
-		candidate := normalizeQuestion(a.Question)
-		if candidate == "" || strings.TrimSpace(a.Answer) == "" || hasUnresolvedTemplateFields(a.Answer) {
-			continue
-		}
-		if candidate == target {
-			return a.Answer, true
-		}
-		if strict {
-			continue
-		}
-		score := jaccard(targetWords, wordSet(candidate))
-		if len(candidate) >= 12 && (strings.Contains(target, candidate) || strings.Contains(candidate, target)) {
-			score = max(score, 0.8)
-		}
-		if score > bestScore {
-			best, bestScore = a.Answer, score
-		}
-	}
-	if bestScore >= 0.6 {
-		return best, true
-	}
-	return "", false
-}
-
-func wordSet(s string) map[string]bool {
-	out := map[string]bool{}
-	for _, w := range strings.Fields(s) {
-		if len(w) > 2 {
-			out[w] = true
-		}
-	}
-	return out
-}
-
-func jaccard(a, b map[string]bool) float64 {
-	if len(a) == 0 || len(b) == 0 {
-		return 0
-	}
-	inter := 0
-	for w := range a {
-		if b[w] {
-			inter++
-		}
-	}
-	return float64(inter) / float64(len(a)+len(b)-inter)
-}
-
 func yesNo(b *bool) (string, bool) {
 	if b == nil {
 		return "", false
@@ -533,12 +447,13 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 	// Facts the candidate saved in the vault for exactly these fields. They sit
 	// ahead of the attestation guard, which keeps the AI and fuzzy matches off
 	// the same topics; a signature or certification never reaches them.
-	if !signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) {
+	isSigOrCert := signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label)
+	if !isSigOrCert {
 		if answer, ok, handled := answerSavedFact(q, normalizeQuestion(q.Label), vault); handled {
 			return answer, ok
 		}
 	}
-	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) || thirdPartyFactRe.MatchString(q.Label) || (organizationRe.MatchString(q.Label) && contactFactRe.MatchString(q.Label)) || (isAttestation(q.Label) && !eeoRe.MatchString(q.Label)) {
+	if isSigOrCert || thirdPartyFactRe.MatchString(q.Label) || (organizationRe.MatchString(q.Label) && contactFactRe.MatchString(q.Label)) || (isAttestation(q.Label) && !eeoRe.MatchString(q.Label)) {
 		return "", false
 	}
 	label := normalizeQuestion(q.Label)

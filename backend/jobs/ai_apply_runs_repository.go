@@ -49,6 +49,7 @@ func scanAIApplyRun(row pgx.Row) (AIApplyRun, error) {
 			run.Steps = []AIApplyStep{}
 		}
 	}
+	run.JobCompany = normalizeRunCompany(run.JobCompany, run.ApplyURL)
 	return run, nil
 }
 

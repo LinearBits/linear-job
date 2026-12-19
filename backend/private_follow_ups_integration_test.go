@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/LinearBits/linear-job/internal/privateworkspace"
 	"github.com/google/uuid"
 )
 
@@ -55,15 +56,15 @@ func TestPrivateTrackerPostgres(t *testing.T) {
 			t.Fatalf("expected one writer at revision %d, got %d and %d", revision, first, second)
 		}
 	}
-	repo := privateFollowUpRepository{db: e.db}
-	revision, ciphertext, err := repo.load(e.ctx, id)
+	repo := privateworkspace.NewFollowUpRepository(e.db)
+	revision, ciphertext, err := repo.Load(e.ctx, id)
 	if err != nil || revision != 2 || len(ciphertext) <= 28 || bytes.Contains(ciphertext, []byte("Private company")) || bytes.Contains(ciphertext, []byte("2026-11-01")) {
 		t.Fatalf("expected encrypted revision 2, got revision %d, %v", revision, err)
 	}
 	// Bypass the HTTP read-before-write check to prove the database enforces
 	// compare-and-swap on both creation and replacement.
 	for _, stale := range []int64{0, 1} {
-		if ok, err := repo.replace(e.ctx, id, stale, ciphertext); err != nil || ok {
+		if ok, err := repo.Replace(e.ctx, id, stale, ciphertext); err != nil || ok {
 			t.Fatalf("stale write: %t, %v", ok, err)
 		}
 	}
@@ -89,7 +90,7 @@ select
 		t.Fatalf("expected no ordinary records or notifications, got %d, %v", publicRows, err)
 	}
 	erase()
-	if rev, data, err := repo.load(e.ctx, id); err != nil || rev != 0 || data != nil {
+	if rev, data, err := repo.Load(e.ctx, id); err != nil || rev != 0 || data != nil {
 		t.Fatalf("encrypted tracker survived profile deletion: %v", err)
 	}
 }

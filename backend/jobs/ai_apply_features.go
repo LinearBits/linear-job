@@ -1,12 +1,10 @@
 package jobs
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
-	"time"
 
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -203,7 +201,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	})
 
 	// 3. Target Job Breakdown (every target counted; the first 25 of each kind inspected)
-	summary := h.inspectPreflightTargets(ctx, p.ID, body.JobIDs, body.ApplicationIDs)
+	summary, loadedApps := h.inspectPreflightTargetsWithApps(ctx, p.ID, body.JobIDs, body.ApplicationIDs)
 	if summary.UnavailableCount > 0 {
 		blockers = append(blockers, fmt.Sprintf("%d selected jobs are old, closed, or unavailable. Remove them before applying.", summary.UnavailableCount))
 	}
@@ -212,9 +210,9 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	}
 
 	// 4. Real Document / Résumé Readiness
-	hasResume, resumeDetail := h.checkPreflightResume(ctx, p.ID, vault, body.ApplicationIDs)
+	hasResume, resumeDetail := h.checkPreflightResumeWithApps(ctx, p.ID, vault, body.ApplicationIDs, loadedApps)
 	if hasResume && len(body.JobIDs) > 0 && len(body.ApplicationIDs) > 0 {
-		if ok, detail := h.checkPreflightResume(ctx, p.ID, vault, nil); !ok {
+		if ok, detail := h.checkPreflightResumeWithApps(ctx, p.ID, vault, nil, nil); !ok {
 			hasResume, resumeDetail = false, detail
 		}
 	}
@@ -372,246 +370,4 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 		CreditsBalance:           creditsBalance,
 		RunnerConnected:          runnerConnected,
 	})
-}
-
-// Preflight reads up to maxPreflightInspected applications and as many jobs
-// one by one for the breakdown; past that it only counts distinct ids, up to
-// maxPreflightCounted, so a long queue costs no more reads.
-const (
-	maxPreflightInspected = 25
-	maxPreflightCounted   = 5000
-)
-
-func (h *Handler) inspectPreflightTargets(ctx context.Context, profileID string, jobIDs, appIDs []string) PreflightTargetSummary {
-	summary := PreflightTargetSummary{Providers: []string{}}
-	seenProvider := map[string]bool{}
-	addTarget := func(channel, provider string, hasTarget bool) {
-		summary.Total++
-		summary.Inspected++
-		if !hasTarget {
-			summary.MissingApplyURLCount++
-			return
-		}
-		if channel == "email" {
-			summary.EmailCount++
-		} else {
-			summary.BrowserCount++
-		}
-		if provider != "" && !seenProvider[provider] {
-			seenProvider[provider] = true
-			summary.Providers = append(summary.Providers, provider)
-		}
-	}
-
-	// Applications first: a job named both directly and through its
-	// application (the queue sends both) is one target, not two.
-	// Ids past the inspected ones are counted unread: an application's job is
-	// then unknown, so a client naming both for a long queue counts both.
-	seenApp := map[string]bool{}
-	coveredJob := map[string]bool{}
-	for _, aid := range appIDs {
-		aid = strings.TrimSpace(aid)
-		if aid == "" || seenApp[aid] {
-			continue
-		}
-		if len(seenApp) >= maxPreflightCounted {
-			break
-		}
-		seenApp[aid] = true
-		if len(seenApp) > maxPreflightInspected {
-			summary.Total++
-			continue
-		}
-		app, err := h.repo.GetApplication(ctx, aid, profileID)
-		if err != nil || app == nil {
-			summary.Total++
-			summary.Inspected++
-			summary.UnavailableCount++
-			continue
-		}
-		if app.JobID != "" {
-			coveredJob[app.JobID] = true
-		}
-		if reason, err := h.applicationEligibilityReason(ctx, app.JobID, profileID); err != nil || reason != "" {
-			summary.Total++
-			summary.Inspected++
-			summary.UnavailableCount++
-			continue
-		}
-		applyURL := firstNonBlank(app.SourceURL, app.CanonicalURL)
-		if app.Job != nil && app.Job.ApplyURL != "" {
-			applyURL = app.Job.ApplyURL
-		}
-		if h.employerApplyEmail(ctx, app, applyURL) != "" {
-			addTarget("email", "email", true)
-			continue
-		}
-		safe := safeApplyURL(applyURL)
-		source := app.ATSProvider
-		if app.Job != nil && app.Job.Source != "" {
-			source = app.Job.Source
-		}
-		provider := detectApplyATS(safe, source)
-		addTarget("browser", provider, safe != "")
-	}
-
-	seenJob := 0
-	for _, jid := range jobIDs {
-		jid = strings.TrimSpace(jid)
-		if jid == "" || coveredJob[jid] {
-			continue
-		}
-		if seenJob >= maxPreflightCounted {
-			break
-		}
-		coveredJob[jid] = true
-		seenJob++
-		if seenJob > maxPreflightInspected {
-			summary.Total++
-			continue
-		}
-		job, err := h.repo.GetJob(ctx, jid)
-		if err != nil || job == nil || (job.OwnerProfileID != "" && job.OwnerProfileID != profileID) || !job.applicationEligibility().CanApply {
-			summary.Total++
-			summary.Inspected++
-			summary.UnavailableCount++
-			continue
-		}
-		if ResolveApplyEmail(job.ApplyEmail, job.ApplyURL) != "" {
-			addTarget("email", "email", true)
-			continue
-		}
-		safe := safeApplyURL(job.ApplyURL)
-		provider := detectApplyATS(safe, job.Source)
-		addTarget("browser", provider, safe != "")
-	}
-
-	return summary
-}
-
-func (h *Handler) checkPreflightResume(ctx context.Context, profileID string, _ *ApplicantProfile, appIDs []string) (bool, string) {
-	if h.resumes == nil {
-		return false, "Résumé attachment service is unavailable"
-	}
-	// Each check loads (or, for a tailored variant, renders) a whole document
-	// and the page sends every open run, so like the target breakdown this
-	// checks the first aiApplyBatchLimit, each distinct résumé once.
-	checked, selected := 0, 0
-	seen := make(map[string]bool)
-	resolved := make(map[string]bool)
-	for _, aid := range appIDs {
-		aid = strings.TrimSpace(aid)
-		folded := strings.ToLower(aid)
-		if aid == "" || seen[folded] {
-			continue
-		}
-		seen[folded] = true
-		selected++
-		if checked >= aiApplyBatchLimit {
-			continue
-		}
-		app, err := h.repo.GetApplication(ctx, aid, profileID)
-		if err != nil || app == nil {
-			return false, "Could not verify a selected application's résumé; refresh and retry"
-		}
-		key := resumeSelectionKey(app)
-		if !resolved[key] {
-			if att := h.resolveResumeAttachment(ctx, profileID, app); att == nil || len(att.Content) == 0 {
-				return false, "A selected application has no usable résumé attachment; choose a résumé in its application kit"
-			}
-			resolved[key] = true
-		}
-		checked++
-	}
-	if checked > 0 && checked < selected {
-		return true, fmt.Sprintf("Résumé attachments available for the first %d of %d selected applications", checked, selected)
-	}
-	if checked > 0 {
-		return true, fmt.Sprintf("Résumé attachments available for all %d selected applications", checked)
-	}
-	if att := h.resolveResumeAttachment(ctx, profileID, &Application{}); att != nil && len(att.Content) > 0 {
-		return true, fmt.Sprintf("Primary résumé attachment available (%s)", att.Filename)
-	}
-	return false, "No usable résumé attachment found; upload or export one in Résumé Studio"
-}
-
-// resumeSelectionKey names the document resolveResumeAttachment picks for app.
-func resumeSelectionKey(app *Application) string {
-	switch {
-	case app.ResumeVariantID != nil && *app.ResumeVariantID != "":
-		return "variant:" + *app.ResumeVariantID
-	case app.ResumeID != nil && *app.ResumeID != "":
-		return "resume:" + *app.ResumeID
-	}
-	return "latest"
-}
-
-func (h *Handler) checkPreflightAnswers(ctx context.Context, profileID string) (int, int) {
-	answers, err := h.repo.ListAnswers(ctx, profileID)
-	answerCount := 0
-	if err == nil {
-		answerCount = len(answers)
-	}
-	openRequests := 0
-	if ls, ok := h.learningStore(); ok {
-		if reqs, err := ls.ListAnswerRequests(ctx, profileID, maxAnswerRequests, answeredRequestLabels(answers)...); err == nil {
-			openRequests = len(reqs)
-		}
-	}
-	return answerCount, openRequests
-}
-
-// extensionRunner reports whether a companion with an unexpired token is
-// paired, and when one was last used.
-func (h *Handler) extensionRunner(ctx context.Context, profileID string) aiApplyRunner {
-	runner := aiApplyRunner{}
-	ext, ok := h.repo.(extensionDataStore)
-	if !ok {
-		return runner
-	}
-	devices, err := ext.ListExtensionDevices(ctx, profileID)
-	if err != nil {
-		return runner
-	}
-	now := time.Now()
-	for _, d := range devices {
-		if !d.ExpiresAt.After(now) {
-			continue
-		}
-		runner.Connected = true
-		if d.LastUsedAt != nil && (runner.LastSeenAt == nil || d.LastUsedAt.After(*runner.LastSeenAt)) {
-			runner.LastSeenAt = d.LastUsedAt
-		}
-	}
-	return runner
-}
-
-func haveOrHas(n int) string {
-	if n == 1 {
-		return "has"
-	}
-	return "have"
-}
-
-func isOrAre(n int) string {
-	if n == 1 {
-		return "is"
-	}
-	return "are"
-}
-
-// aiApplyModeLabel names an AI Apply mode the way the settings card does.
-func aiApplyModeLabel(mode string) string {
-	switch mode {
-	case "manual":
-		return "Manual: you pick the jobs"
-	case "hybrid":
-		return "Hybrid: auto + review"
-	case "auto":
-		return "Automatic: picks for you"
-	case "disabled", "":
-		return "Off"
-	default:
-		return mode
-	}
 }

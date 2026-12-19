@@ -2,7 +2,11 @@ import { useEffect, useRef } from 'react';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
-import { subscribeApplicationEvents, type ApplicationChange } from './applicationEvents';
+import {
+  subscribeApplicationEvents,
+  wasApplicationDeletedLocally,
+  type ApplicationChange,
+} from './applicationEvents';
 
 /** Changes arriving together (the stream and the Companion report the same sync) are read once. */
 export const LIVE_SYNC_BATCH_MS = 250;
@@ -172,6 +176,7 @@ export function usePipelineLiveSync({
         return;
       }
       const { change } = message;
+      if (wasApplicationDeletedLocally(change.applicationId)) return;
       const shown = latest.current.rows.current.find((row) => row.id === change.applicationId);
       if (!alreadyShown(change, shown)) {
         queue([change.applicationId]);

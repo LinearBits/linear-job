@@ -787,7 +787,7 @@ describe('ResumeEditor workspace', () => {
 
     // One compact chip in the command row, tinted because nothing more can happen without a key.
     const chip = await screen.findByRole('button', { name: 'Draft status: Needs review' });
-    expect(chip.hasAttribute('data-critical')).toBe(true);
+    await vi.waitFor(() => expect(chip.hasAttribute('data-critical')).toBe(true));
     openDraftStatus();
     expect(
       await screen.findByText(

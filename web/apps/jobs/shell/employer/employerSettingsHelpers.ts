@@ -30,7 +30,7 @@ export const NOTIFICATION_EVENTS = [
   {
     event: 'interview',
     label: 'Interview updates',
-    description: 'An interview is booked, changed, or cancelled.',
+    description: 'An interview is booked, changed, or canceled.',
   },
   {
     event: 'stage_change',

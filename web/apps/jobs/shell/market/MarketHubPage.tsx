@@ -1,5 +1,5 @@
-import { useId, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { lazy, Suspense, useId, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Banknote, Calculator, Kanban, Scale, Sparkles } from 'lucide-react';
 import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -15,7 +15,11 @@ import {
   type CompRegion,
 } from '@jobs/lib/radar/staticCompBenchmarks';
 
-type LabView = 'calculator' | 'benchmarks';
+const OfferComparison = lazy(() =>
+  import('@jobs/shell/salaries/OfferComparison').then((m) => ({ default: m.OfferComparison })),
+);
+
+type LabView = 'calculator' | 'benchmarks' | 'offers';
 
 const VIEWS: readonly (JobsSegment<LabView> & { to: string })[] = [
   {
@@ -31,6 +35,13 @@ const VIEWS: readonly (JobsSegment<LabView> & { to: string })[] = [
     icon: Banknote,
     hue: 'emerald',
     to: JOBS_PATHS.salaries,
+  },
+  {
+    id: 'offers',
+    label: 'Compare Offers',
+    icon: Scale,
+    hue: 'violet',
+    to: `${JOBS_PATHS.market}?view=offers`,
   },
 ];
 
@@ -53,13 +64,19 @@ function fmtMoney(amount: number, currency = 'USD'): string {
  */
 export function MarketHubPage() {
   const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const baseId = useId();
-  const activeId: LabView = pathname.startsWith(JOBS_PATHS.salaries) ? 'benchmarks' : 'calculator';
+  const activeId: LabView = pathname.startsWith(JOBS_PATHS.salaries)
+    ? 'benchmarks'
+    : searchParams.get('view') === 'offers'
+      ? 'offers'
+      : 'calculator';
 
   const [role, setRole] = useState('backend');
   const [level, setLevel] = useState<CompLevel>('senior');
   const [region, setRegion] = useState<CompRegion>('us_tier1');
+  const [offersCurrency, setOffersCurrency] = useState<'USD' | 'EUR' | 'GBP' | 'CAD'>('USD');
 
   const [baseSalary, setBaseSalary] = useState(200_000);
   const [annualBonusPct, setAnnualBonusPct] = useState(10);
@@ -105,14 +122,10 @@ export function MarketHubPage() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge bg-panel p-5">
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
-            <Scale className="size-3.5 text-accent" aria-hidden />
-            Offer &amp; Comp Lab
-          </div>
           <h2 className="text-xl font-semibold tracking-tight text-ink">
             Model total compensation &amp; compare official bands
           </h2>
-          <p className="text-xs text-ink3">{STATIC_COMP_SNAPSHOT_LABEL} · 100% client-side</p>
+          <p className="text-xs text-ink3">{STATIC_COMP_SNAPSHOT_LABEL} · Saved offers sync to your account when signed in</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <JobsSegmented
@@ -332,6 +345,35 @@ export function MarketHubPage() {
             </div>
           </section>
         </div>
+      ) : activeId === 'offers' ? (
+        <section
+          id={`${baseId}-panel-offers`}
+          role="tabpanel"
+          aria-labelledby={`${baseId}-tab-offers`}
+          className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-5"
+        >
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <label className="inline-flex items-center gap-2 text-xs text-ink2">
+              <span>Currency</span>
+              <select
+                aria-label="Offer comparison currency"
+                value={offersCurrency}
+                onChange={(e) =>
+                  setOffersCurrency(e.target.value as 'USD' | 'EUR' | 'GBP' | 'CAD')
+                }
+                className="rounded-lg border border-edge bg-bg px-2 py-1 text-xs font-medium text-ink"
+              >
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+                <option value="CAD">CAD</option>
+              </select>
+            </label>
+          </div>
+          <Suspense fallback={<p className="text-xs text-ink3">Loading offer comparison…</p>}>
+            <OfferComparison currency={offersCurrency} bare />
+          </Suspense>
+        </section>
       ) : (
         <section
           id={`${baseId}-panel-benchmarks`}

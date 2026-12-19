@@ -9,7 +9,6 @@ const features = vi.hoisted(() => ({
   updateJobOffer: vi.fn(),
   deleteJobOffer: vi.fn(),
   listJobOffers: vi.fn(),
-  getCompBenchmark: vi.fn(),
 }));
 vi.mock('@jobs/shell/jobs/data/featuresApi', () => features);
 const auth = vi.hoisted(() => ({ signedIn: true }));
@@ -36,7 +35,6 @@ describe('OfferComparison', () => {
     vi.clearAllMocks();
     auth.signedIn = true;
     features.listJobOffers.mockResolvedValue([]);
-    features.getCompBenchmark.mockResolvedValue(null);
   });
   afterEach(() => {
     cleanup();
@@ -146,12 +144,6 @@ describe('OfferComparison', () => {
         finish = resolve;
       }),
     );
-    features.getCompBenchmark.mockResolvedValue({
-      currency: 'USD',
-      sampleSize: 40,
-      p50: 150_000,
-      offeredPercentile: 72,
-    });
     render(<OfferComparison currency="USD" />);
     type('Offer 1 name', 'Acme');
     type('Acme base salary', '160000');
@@ -160,7 +152,9 @@ describe('OfferComparison', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Syncing…' }));
     expect(features.createJobOffer).toHaveBeenCalledTimes(1);
     finish({ ok: true });
-    expect(await screen.findByText(/Top offer sits at the 72nd market percentile/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Top offer sits at the \d+(?:st|nd|rd|th) market percentile/),
+    ).toBeTruthy();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Sync & benchmark' })).toHaveProperty(
         'disabled',

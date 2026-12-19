@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import { XIcon, type LucideIcon } from 'lucide-react';
 import type { JobsHue } from '../jobsHue';
 import { IconChip } from './IconChip';
 
@@ -59,7 +59,7 @@ export function JobsDialogHeader({
           aria-label={closeLabel}
           className="grid size-8 shrink-0 place-items-center rounded-md text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
         >
-          <X className="h-4 w-4" aria-hidden />
+          <XIcon className="h-4 w-4" aria-hidden />
         </button>
       ) : null}
     </div>

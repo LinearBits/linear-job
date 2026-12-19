@@ -30,24 +30,35 @@ export function useWorkspaceIdentity() {
     : null;
 }
 
-export function WorkspaceLink({ close }: { close: () => void }) {
+export function usePrivateWorkspaceAccessState(): 'hidden' | 'loading' | 'available' {
   const identity = useWorkspaceIdentity();
-  const [allowed, setAllowed] = useState<string | null>(null);
+  const [state, setState] = useState<{ identity: string; available: boolean } | null>(null);
   useEffect(() => {
-    setAllowed(null);
+    setState(null);
     if (!identity) return;
     const request = new AbortController();
     checkAccess(request.signal)
       .then((data) => {
-        if (!request.signal.aborted && data?.available === true) setAllowed(identity);
+        if (!request.signal.aborted) {
+          setState({ identity, available: data?.available === true });
+        }
       })
       .catch(() => {
-        /* Hide the link if the server cannot confirm access. */
+        if (!request.signal.aborted) setState({ identity, available: false });
       });
     return () => request.abort();
   }, [identity]);
+  if (!identity) return 'hidden';
+  if (state?.identity !== identity) return 'loading';
+  return state.available ? 'available' : 'hidden';
+}
 
-  if (!identity || allowed !== identity) return null;
+export function usePrivateWorkspaceAvailable(): boolean {
+  return usePrivateWorkspaceAccessState() === 'available';
+}
+
+export function WorkspaceLink({ close }: { close: () => void }) {
+  if (!usePrivateWorkspaceAvailable()) return null;
   return (
     <MenuItem
       label="Private workspace"

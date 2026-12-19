@@ -1,5 +1,5 @@
 import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -46,14 +46,33 @@ export function CompaniesPage() {
 function RadarDirectory() {
   const { dataset, error, retry } = useCompanyRadar();
   const [params, setParams] = useSearchParams();
-  const query = params.get('q') ?? '';
+  const urlQuery = params.get('q') ?? '';
   const provider = params.get('provider') ?? '';
   const watchlistOnly = params.get('watchlist') === '1';
+  const [queryInput, setQueryInput] = useState(urlQuery);
+  const lastWrittenQueryRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastWrittenQueryRef.current === urlQuery) {
+      lastWrittenQueryRef.current = null;
+      return;
+    }
+    setQueryInput(urlQuery);
+  }, [urlQuery]);
+  const query = queryInput;
   const changeFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    setParams(next, { replace: true });
+    if (key === 'q') {
+      lastWrittenQueryRef.current = value;
+      setQueryInput(value);
+    }
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
     setVisibleCount(PAGE_SIZE);
   };
   const setQuery = (v: string) => changeFilter('q', v);
@@ -280,6 +299,8 @@ function RadarDirectory() {
           <button
             type="button"
             onClick={() => {
+              lastWrittenQueryRef.current = '';
+              setQueryInput('');
               setParams({}, { replace: true });
               setVisibleCount(PAGE_SIZE);
             }}
@@ -300,6 +321,8 @@ function RadarDirectory() {
                 className="jobs-card__link"
                 type="button"
                 onClick={() => {
+                  lastWrittenQueryRef.current = '';
+                  setQueryInput('');
                   setParams(watchlistOnly ? { watchlist: '1' } : {}, {
                     replace: true,
                   });

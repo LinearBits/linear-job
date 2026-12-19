@@ -28,7 +28,7 @@ describe('MockInterviewsGate', () => {
   it('asks a guest to sign in instead of showing a form that cannot save', () => {
     renderAs({ userId: 'anon-1', isAnonymous: true });
     expect(
-      screen.getByRole('heading', { name: 'Practise for the interview you have coming up' }),
+      screen.getByRole('heading', { name: 'Practice for the interview you have coming up' }),
     ).toBeTruthy();
     expect(screen.queryByText('mock list')).toBeNull();
   });

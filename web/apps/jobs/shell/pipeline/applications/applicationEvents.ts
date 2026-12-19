@@ -230,6 +230,41 @@ function onVisibility(): void {
  * stream that is open only while the tab is visible. The stream ends every
  * 70 s; it resumes from the last event id, so nothing in between is lost.
  */
+function onPageShow(): void {
+  if (!running || document.visibilityState === 'hidden') return;
+  healthy = false;
+  failures = 0;
+  void connect();
+}
+
+const recentlyDeletedLocally = new Map<string, number>();
+const LOCAL_DELETE_TTL_MS = 15_000;
+
+/** Remembers a delete initiated in this tab so its echoed SSE event skips a 404 refetch. */
+export function markApplicationDeletedLocally(id: string): void {
+  const now = Date.now();
+  recentlyDeletedLocally.set(id, now + LOCAL_DELETE_TTL_MS);
+  if (recentlyDeletedLocally.size > 50) {
+    for (const [key, expiresAt] of recentlyDeletedLocally) {
+      if (expiresAt <= now) recentlyDeletedLocally.delete(key);
+    }
+  }
+}
+
+export function wasApplicationDeletedLocally(id: string): boolean {
+  const expiresAt = recentlyDeletedLocally.get(id);
+  if (expiresAt === undefined) return false;
+  if (expiresAt <= Date.now()) {
+    recentlyDeletedLocally.delete(id);
+    return false;
+  }
+  return true;
+}
+
+export function forgetApplicationDeletedLocally(id: string): void {
+  recentlyDeletedLocally.delete(id);
+}
+
 export function subscribeApplicationEvents(listener: Listener): () => void {
   listeners.add(listener);
   if (!running && streamSupported()) {
@@ -239,6 +274,8 @@ export function subscribeApplicationEvents(listener: Listener): () => void {
     failures = 0;
     retryMs = DEFAULT_RETRY_MS;
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', disconnect);
+    window.addEventListener('pageshow', onPageShow);
     void connect();
   }
   return () => {
@@ -246,6 +283,8 @@ export function subscribeApplicationEvents(listener: Listener): () => void {
     if (listeners.size > 0 || !running) return;
     running = false;
     document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', disconnect);
+    window.removeEventListener('pageshow', onPageShow);
     disconnect();
     lastEventId = '';
   };

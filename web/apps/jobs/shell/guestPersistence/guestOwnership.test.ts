@@ -264,7 +264,7 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     releaseA({ applications: [] });
     void passA;
     await vi.waitFor(() => expect(api.createApplication).toHaveBeenCalledWith('job-1', 'saved'));
-    await vi.waitFor(() => expect(names(tables['profile-a'])).toEqual(['Search guest-1']));
+    expect(api.createSavedSearch).not.toHaveBeenCalled();
     expect(tables['profile-b']).toBeUndefined();
   });
 
@@ -310,56 +310,21 @@ describe('Jobs guest data left behind by a sign-in pass', () => {
     expect(localStorage.getItem('jobs.resume.draft.v1.local-resume-1')).toBeNull();
   });
 
-  it("moves the guest's saved searches, and the account's old settings presets, into the saved searches it lists", async () => {
+  it('skips uploading saved searches to the retired /api/jobs/saved-searches endpoint while keeping local ownership', async () => {
     seedGuestDevice();
     const m = await loadModules();
     everythingSaves();
     m.persistLocalSavedSearches([search('guest-1')]);
-    let who = 'profile-a';
     const tables: Record<string, Row[]> = { 'profile-a': [{ id: 'a-1', name: 'Search a-1' }] };
     const presets: Record<string, Row[]> = { 'profile-a': [search('old-1')] };
-    accountSearches(tables, presets, () => who);
+    accountSearches(tables, presets, () => 'profile-a');
 
     const forA = await m.migrateGuestData({ canResumes: true, userId: 'profile-a' });
-    expect(forA.savedSearches).toBe(1);
-    expect(names(tables['profile-a'])).toEqual(['Search a-1', 'Search guest-1', 'Search old-1']);
-    expect(presets['profile-a']).toEqual([]);
-    // Signed out again: the next guest sees no search of A's.
-    expect(m.loadLocalSavedSearches()).toEqual([]);
-    expect(m.loadLocalSavedSearches('profile-a')).toEqual([]);
-    expect(m.getPendingGuestCounts().savedSearches).toBe(0);
-
-    who = 'profile-b';
-    await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
-    expect(tables['profile-b']).toBeUndefined();
-  });
-
-  it('keeps a saved search whose create failed for its owner only, and moves it on their next pass', async () => {
-    seedGuestDevice();
-    const m = await loadModules();
-    everythingSaves();
-    m.persistLocalSavedSearches([search('guest-1')]);
-    let who = 'profile-a';
-    const tables: Record<string, Row[]> = {};
-    accountSearches(tables, {}, () => who);
-    api.createSavedSearch.mockResolvedValueOnce({ ok: false, status: 503, error: 'offline' });
-
-    expect(
-      (await m.migrateGuestData({ canResumes: true, userId: 'profile-a' })).savedSearches,
-    ).toBe(0);
+    expect(forA.savedSearches).toBe(0);
+    expect(api.createSavedSearch).not.toHaveBeenCalled();
     expect(m.loadLocalSavedSearches()).toEqual([]);
     expect(m.loadLocalSavedSearches('profile-a').map((s) => s.id)).toEqual(['guest-1']);
-
-    who = 'profile-b';
-    await m.migrateGuestData({ canResumes: true, userId: 'profile-b' });
-    expect(tables['profile-b']).toBeUndefined();
-
-    who = 'profile-a';
-    expect(
-      (await m.migrateGuestData({ canResumes: true, userId: 'profile-a' })).savedSearches,
-    ).toBe(1);
-    expect(names(tables['profile-a'])).toEqual(['Search guest-1']);
-    expect(m.loadLocalSavedSearches('profile-a')).toEqual([]);
+    expect(names(tables['profile-a'])).toEqual(['Search a-1']);
   });
 
   it('is hidden from the next guest, never migrated into another account, and still migrated by its owner', async () => {

@@ -21,7 +21,7 @@ export function MockInterviewsGate({ children }: { children: ReactNode }) {
       variant="pipeline"
       icon={<MessagesSquare className="h-6 w-6" strokeWidth={1.5} />}
       eyebrow="Mock interviews"
-      title="Practise for the interview you have coming up"
+      title="Practice for the interview you have coming up"
       lede="Sign in and get questions written for your résumé and the role, then feedback and a stronger version of every answer."
       features={[
         { icon: <Sparkles className="h-4 w-4" />, label: 'Questions for your role' },

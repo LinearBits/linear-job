@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
+import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { Guides } from './Guides';
@@ -19,12 +20,25 @@ type Target = { file: WorkspaceFile; anchor?: string };
 
 function Unavailable() {
   return (
-    <p role="status">
-      This page is unavailable.{' '}
-      <Link className="underline" to={JOBS_PATHS.home}>
-        Return to Jobs
-      </Link>
-    </p>
+    <JobsScrollFrame className="bg-studio">
+      <div className="grid flex-1 place-items-center p-6">
+        <div
+          role="status"
+          className="rounded-lg border border-border-default bg-surface-100 px-6 py-4"
+        >
+          <JobsEmptyState
+            art="search"
+            title="This page is unavailable"
+            hint="The private workspace is only available to authorized accounts when configured."
+            actions={
+              <Link className="jobs-btn-hue" to={JOBS_PATHS.home}>
+                Return to Jobs
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    </JobsScrollFrame>
   );
 }
 

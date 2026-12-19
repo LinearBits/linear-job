@@ -301,7 +301,9 @@ export function ResumeEditor({
           </div>
         ) : null}
 
-        <main
+        <div
+          role="region"
+          aria-label="Résumé canvas"
           className="rstudio-center"
           inert={narrow && Boolean(dockState.dock) && !view.focusMode}
         >
@@ -354,7 +356,7 @@ export function ResumeEditor({
               onZoomMeasured={view.setZoomScale}
             />
           )}
-        </main>
+        </div>
 
         {!view.focusMode ? (
           <StudioDock

@@ -15,15 +15,8 @@ import { cn } from '@/lib/utils/cn';
 import { randomId } from '@linearbits/shared/randomId';
 import { formatMoney } from '@jobs/lib/format';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import {
-  createJobOffer,
-  deleteJobOffer,
-  getCompBenchmark,
-  listJobOffers,
-  updateJobOffer,
-  type CompBenchmarkResult,
-  type JobOfferRecord,
-} from '@jobs/shell/jobs/data/featuresApi';
+import { createJobOffer, deleteJobOffer, listJobOffers, updateJobOffer, type JobOfferRecord } from '@jobs/shell/jobs/data/featuresApi';
+import { estimateBandPercentile, listStaticCompBands } from '@jobs/lib/radar/staticCompBenchmarks';
 import { MarketCard } from '@jobs/shell/market/marketUi';
 import { NegotiationPlanContent } from '@jobs/shell/pipeline/applications/ApplicationOfferCard';
 import {
@@ -298,7 +291,7 @@ export function OfferComparison({
 }) {
   const [offers, setOffers] = useState<OfferDraft[]>(readOffers);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
-  const [bench, setBench] = useState<CompBenchmarkResult | null>(null);
+  const [bench, setBench] = useState<{ offeredPercentile: number; p50: number; currency: string } | null>(null);
   const [syncing, setSyncing] = useState(false);
   // What Clear wiped, so one click can bring it back.
   const [cleared, setCleared] = useState<OfferDraft[] | null>(null);
@@ -376,8 +369,14 @@ export function OfferComparison({
       }
     }
     if (topAnnual > 0) {
-      const b = await getCompBenchmark({ currency, offered: topAnnual }).catch(() => null);
-      if (b && b.sampleSize > 0) setBench(b);
+      const band = listStaticCompBands('us_tier1').find(
+        (row) => row.role === 'backend' && row.level === 'senior' && row.currency === currency,
+      );
+      setBench(
+        band
+          ? { offeredPercentile: estimateBandPercentile(topAnnual, band), p50: band.p50, currency: band.currency }
+          : null,
+      );
     }
     if (!signedIn) {
       setSyncMsg('Sign in to save offers to your account. They stay on this device for now.');
@@ -391,7 +390,7 @@ export function OfferComparison({
   };
   const removeOffer = (offer: OfferDraft) => {
     const index = offers.findIndex((item) => item.id === offer.id);
-    setOffers((current) => current.filter((item) => item.id !== offer.id));
+    setOffers((current) => { const next = current.filter((item) => item.id !== offer.id); return next.length < MIN_OFFERS ? [...next, blankOffer()] : next; });
     if (!signedIn || !offer.serverId) return;
     void deleteJobOffer(offer.serverId)
       .then((res) => {
@@ -552,7 +551,7 @@ export function OfferComparison({
                         <Copy className="size-3" aria-hidden />
                       </button>
                     ) : null}
-                    {offers.length > MIN_OFFERS ? (
+                    {offers.length > MIN_OFFERS || offer.serverId ? (
                       <button
                         type="button"
                         aria-label={`Remove ${names[index]}`}

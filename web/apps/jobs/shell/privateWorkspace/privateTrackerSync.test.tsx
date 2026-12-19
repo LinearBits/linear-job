@@ -100,6 +100,8 @@ beforeEach(async () => {
   api.mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'https://example.test');
     const path = url.pathname.replace('/api/jobs/private-workspace/', '');
+    if (path === 'access')
+      return Response.json({ available: !denied && auth.userId === 'owner' });
     if (denied) return new Response(null, { status: 404 });
     if (path === 'files/' + file.id) return new Response(bytes);
     if (path === 'tracker/' + file.id + '/open')
@@ -238,7 +240,12 @@ describe('private tracker and queue integration', () => {
     revision++;
     await act(async () => vi.advanceTimersByTimeAsync(60_000));
     expect(screen.queryByRole('link')).toBeNull();
-    expect(api.mock.calls.every(([url]) => String(url).includes('/reminders?today='))).toBe(true);
+    expect(
+      api.mock.calls.every(([url]) => {
+        const s = String(url);
+        return s.includes('/reminders?today=') || s.endsWith('/access');
+      }),
+    ).toBe(true);
   });
 
   it('refreshes an open queue after another device snoozes the reminder and stops on revocation', async () => {

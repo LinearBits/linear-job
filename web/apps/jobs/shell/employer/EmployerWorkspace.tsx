@@ -181,7 +181,9 @@ export function EmployerWorkspace({
   );
   const activeOrganizationId = organization?.id;
   const activeOrganizationName = organization?.name;
-  const activity = useEmployerActivity(activeOrganizationId, refreshOrganizations);
+  const activityOrganizationId =
+    organization?.verificationStatus === 'verified' ? activeOrganizationId : undefined;
+  const activity = useEmployerActivity(activityOrganizationId, refreshOrganizations);
   const liveVersion = activity.liveVersion;
 
   useEffect(() => {

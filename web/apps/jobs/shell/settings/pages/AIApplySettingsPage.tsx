@@ -13,7 +13,6 @@ import {
 } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { AIApplyAutomationSection } from '@jobs/shell/apply/ai-apply/AIApplyControlCard';
 import { AccountsCard, IdentityCard } from '@jobs/shell/apply/ai-apply/AIApplySetupPanel';
-import { BlockedMutesCard } from '@jobs/shell/apply/ai-apply/AIApplyBlockedMutesCard';
 import { RejectionPatternsCard } from '@jobs/shell/apply/ai-apply/RejectionPatternsCard';
 import { ATSHealthStrip } from '@jobs/shell/apply/ai-apply/ATSHealthStrip';
 import { SettingsSection } from '@jobs/shell/apply/ai-apply/AIApplySettingsUI';
@@ -175,10 +174,9 @@ export function AIApplySettingsPage() {
           <SettingsSection
             id="skip-rules"
             title="Skip rules"
-            help="AI Apply and Autopick skip or score down jobs that match these. Declines teach it; you can add your own."
+            help="Review recurring reasons for declining a role. Add or remove patterns as your preferences change."
           >
             <RejectionPatternsCard />
-            <BlockedMutesCard onChanged={() => void load()} />
           </SettingsSection>
           <div id="ats-health" tabIndex={-1} className="min-w-0 scroll-mt-6">
             <ATSHealthStrip />

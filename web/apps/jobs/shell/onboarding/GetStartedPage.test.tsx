@@ -2,7 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -118,15 +118,17 @@ describe('Get started', () => {
     vi.restoreAllMocks();
   });
 
-  it('offers visitors job search and labels the signup action accurately', () => {
+  it('redirects visitors to the standalone Jobs overview without fetching setup status', () => {
     mocks.signedIn = false;
-    renderPage();
-    expect(screen.getByTestId('jobs-overview-page')).toBeTruthy();
-    expect(
-      screen.getAllByRole('link', { name: /Browse open roles/i })[0]?.getAttribute('href'),
-    ).toBe('/jobs/search');
-    fireEvent.click(screen.getByRole('button', { name: 'Create a free account' }));
-    expect(mocks.openAuthDialog).toHaveBeenCalledWith(expect.objectContaining({ tab: 'signup' }));
+    render(
+      <MemoryRouter initialEntries={['/jobs/get-started']}>
+        <Routes>
+          <Route path="/jobs/get-started" element={<GetStartedPage />} />
+          <Route path="/jobs/overview" element={<div data-testid="jobs-overview-redirect" />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByTestId('jobs-overview-redirect')).toBeTruthy();
     expect(mocks.getSetupStatus).not.toHaveBeenCalled();
   });
 
@@ -345,6 +347,10 @@ describe('Get started', () => {
       aiApplyEntitled: false,
     });
     renderPage();
+    expect(
+      await screen.findByText('AI Apply is a Pro feature. Upgrade to enable it for roles you choose.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('AI Apply is ready for roles you choose.')).toBeNull();
     expect(await screen.findByText(/AI Apply is part of/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'See Pro plans' })).toBeTruthy();
     fireEvent.click(screen.getByTestId('career-pro-preview-toggle'));

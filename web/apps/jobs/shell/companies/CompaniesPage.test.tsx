@@ -107,4 +107,16 @@ describe('CompaniesPage (Zero-Crawl Company Radar)', () => {
     expect(screen.getByRole('heading', { name: 'Anthropic' })).toBeTruthy();
     expect(screen.getByText(/Showing 1 of 1 employer/)).toBeTruthy();
   });
+
+  it('preserves every character typed rapidly into the search input', async () => {
+    renderRadar();
+    const search = (await screen.findByRole('searchbox', {
+      name: /Search companies/i,
+    })) as HTMLInputElement;
+    for (const prefix of ['S', 'St', 'Str', 'Stri', 'Strip', 'Stripe']) {
+      fireEvent.change(search, { target: { value: prefix } });
+    }
+    expect(search.value).toBe('Stripe');
+    expect(await screen.findByRole('heading', { name: 'Stripe' })).toBeTruthy();
+  });
 });

@@ -14,6 +14,7 @@ import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { applicationsExportPath } from '@jobs/shell/jobs/data/featuresApi';
+import { usePrivateWorkspaceAvailable } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
 import { DeviceDataSection } from '../DeviceDataSection';
 import {
   GuestAccountNotice,
@@ -45,6 +46,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
  */
 export function DataPrivacySettingsPage() {
   const { signedIn, readOnly, flags } = useJobsSettingsEnvironment();
+  const privateWorkspaceAvailable = usePrivateWorkspaceAvailable();
 
   const exportFiles = [
     {
@@ -75,14 +77,20 @@ export function DataPrivacySettingsPage() {
     { id: 'device-data', label: 'This device' },
     { id: 'export', label: 'Exports' },
     ...(signedIn && flags.billing ? [{ id: 'billing', label: 'Plan & credits' }] : []),
-    ...(signedIn ? [{ id: 'private-workspace', label: 'Private workspace' }] : []),
+    ...(signedIn && privateWorkspaceAvailable
+      ? [{ id: 'private-workspace', label: 'Private workspace' }]
+      : []),
   ];
 
   return (
     <JobsSettingsPageShell
       icon={Database}
       title="Privacy & data"
-      description="Clear local Jobs drafts on this browser, download your account records, manage your plan, or open your private workspace."
+      description={
+        privateWorkspaceAvailable
+          ? 'Clear local Jobs drafts on this browser, download your account records, manage your plan, or open your private workspace.'
+          : 'Clear local Jobs drafts on this browser, download your account records, or manage your plan.'
+      }
       sections={sections}
       relatedLinks={RELATED}
       actions={
@@ -151,23 +159,25 @@ export function DataPrivacySettingsPage() {
             </SettingsPanel>
           ) : null}
 
-          <SettingsPanel
-            id="private-workspace"
-            title="Private workspace"
-            description="Encrypted personal job search tracker and files stored privately."
-            padded
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className={cn(chromeText.xs, 'm-0 max-w-xl text-ink2')}>
-                Access your private tracker, notes, and imported records with session-verified
-                visibility protection.
-              </p>
-              <Link to={JOBS_PATHS.privateWorkspace} className="jobs-btn-soft">
-                <FolderLock className="size-3.5" aria-hidden />
-                Open private workspace
-              </Link>
-            </div>
-          </SettingsPanel>
+          {privateWorkspaceAvailable ? (
+            <SettingsPanel
+              id="private-workspace"
+              title="Private workspace"
+              description="Encrypted personal job search tracker and files stored privately."
+              padded
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className={cn(chromeText.xs, 'm-0 max-w-xl text-ink2')}>
+                  Access your private tracker, notes, and imported records with session-verified
+                  visibility protection.
+                </p>
+                <Link to={JOBS_PATHS.privateWorkspace} className="jobs-btn-soft">
+                  <FolderLock className="size-3.5" aria-hidden />
+                  Open private workspace
+                </Link>
+              </div>
+            </SettingsPanel>
+          ) : null}
         </>
       )}
     </JobsSettingsPageShell>

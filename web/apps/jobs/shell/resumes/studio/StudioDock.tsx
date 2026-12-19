@@ -77,7 +77,7 @@ const DOCK_PANELS: Record<
   },
   matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: Target },
   prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCap },
-  design: { label: 'Design', hint: 'Template, page fit, colour and type', icon: Palette },
+  design: { label: 'Design', hint: 'Template, page fit, color and type', icon: Palette },
   source: { label: 'File', hint: 'How we read your upload', icon: FileScan },
   history: { label: 'History', hint: 'Snapshots to restore or compare', icon: History },
 };

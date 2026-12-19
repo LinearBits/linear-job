@@ -456,7 +456,7 @@ export function StudioStage({
             <div className="rstudio-ats__head">
               <p>
                 <strong>What an ATS reads.</strong> Plain text, top to bottom — no columns, icons or
-                colour. If something is missing here, a parser misses it too.
+                color. If something is missing here, a parser misses it too.
               </p>
               <button type="button" className="jobs-btn-soft" onClick={copyAts}>
                 <ClipboardCopy className="h-3.5 w-3.5" aria-hidden />

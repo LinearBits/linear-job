@@ -2,7 +2,6 @@
 crossmodule_metrics.go	pool-call 2
 employer/erp_sync.go	pool-call 1
 employer/invite_email.go	pool-call 2
-employer/people_presence.go	pool-call 3
 hub.go	pool-call 1
 jobs/admin_ops.go	repository-downcast 1
 jobs/admin_stats.go	pool-call 1
@@ -43,8 +42,6 @@ jobs/weekly_report.go	pool-call 1
 ownership.go	pool-call 2
 resume/ai_cache.go	pool-call 2
 resume/history.go	pool-call 1
-resume/hosted_drafts.go	pool-call 2
-resume/original_cleanup.go	pool-call 2
 resume/source_compaction.go	pool-call 2
 resume/source_compaction.go	repository-downcast 1
 resume/trash.go	pool-call 2

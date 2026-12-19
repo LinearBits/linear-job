@@ -293,7 +293,7 @@ func (r *Repository) updateApplicantStage(ctx context.Context, organizationID, s
 		if _, err := tx.Exec(ctx, `
 			update linear_job.jobtrace_applications
 			set status=$2, updated_at=now()
-			where id=$1::uuid`, privateID, privateStatus); err != nil {
+			where id=$1::uuid and profile_id=$3::uuid`, privateID, privateStatus, candidateID); err != nil {
 			return false, err
 		}
 	}
@@ -506,7 +506,9 @@ func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submi
 	if err != nil {
 		return ApplicantNote{}, err
 	}
-	_ = tx.QueryRow(ctx, `select display_name from public.profiles where id=$1::uuid`, actorID).Scan(&note.AuthorName)
+	if err := tx.QueryRow(ctx, `select display_name from public.profiles where id=$1::uuid`, actorID).Scan(&note.AuthorName); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return ApplicantNote{}, err
+	}
 	if _, err := tx.Exec(ctx, `
 		insert into linear_job.employer_applicant_events(
 		  organization_id, submission_id, actor_profile_id, kind,

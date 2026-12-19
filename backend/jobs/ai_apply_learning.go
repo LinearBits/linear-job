@@ -536,41 +536,42 @@ func (h *Handler) autoTailorApplication(ctx context.Context, p *profile.Profile,
 	if !claimed {
 		return
 	}
-	go func() {
-		defer releaseSlot()
-		defer func() {
-			if rec := recover(); rec != nil {
-				slog.Error("jobs: AI Apply cover letter draft panicked", "profile", p.ID, "application", appID, "panic", rec)
+	started := h.spawnBackgroundTask(
+		autoTailorLetterTTL,
+		releaseSlot,
+		"jobs: AI Apply cover letter draft panicked",
+		[]any{"profile", p.ID, "application", appID},
+		func(draftCtx context.Context) {
+			select {
+			case autoTailorLetterSem <- struct{}{}:
+				defer func() { <-autoTailorLetterSem }()
+			case <-draftCtx.Done():
+				return
 			}
-		}()
-		draftCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), autoTailorLetterTTL)
-		defer cancel()
-		select {
-		case autoTailorLetterSem <- struct{}{}:
-			defer func() { <-autoTailorLetterSem }()
-		case <-draftCtx.Done():
-			return
-		}
-		start := time.Now()
-		text, err := jobai.GenerateCoverLetter(draftCtx, ai, letterMapping, title, company, description, "professional")
-		h.noteAIUsage(draftCtx, p.ID, ai, start, err)
-		if err != nil || strings.TrimSpace(text) == "" || hasUnresolvedTemplateFields(text) {
+			start := time.Now()
+			text, err := jobai.GenerateCoverLetter(draftCtx, ai, letterMapping, title, company, description, "professional")
+			h.noteAIUsage(draftCtx, p.ID, ai, start, err)
+			if err != nil || strings.TrimSpace(text) == "" || hasUnresolvedTemplateFields(text) {
+				if err != nil {
+					slog.Warn("jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
+				}
+				return
+			}
+			var jobRef *string
+			if jobID != "" {
+				jobRef = &jobID
+			}
+			letter, err := h.repo.CreateCoverLetter(draftCtx, p.ID, jobRef, company+" — "+title, title, company, text, "professional", "ai", ai.Provider()+"/"+ai.Model())
 			if err != nil {
-				slog.Warn("jobs: AI Apply cover letter draft failed", "profile", p.ID, "application", appID, "error", err)
+				slog.Warn("jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
+				return
 			}
-			return
-		}
-		var jobRef *string
-		if jobID != "" {
-			jobRef = &jobID
-		}
-		letter, err := h.repo.CreateCoverLetter(draftCtx, p.ID, jobRef, company+" — "+title, title, company, text, "professional", "ai", ai.Provider()+"/"+ai.Model())
-		if err != nil {
-			slog.Warn("jobs: AI Apply cover letter save failed", "profile", p.ID, "application", appID, "error", err)
-			return
-		}
-		if err := attacher.AttachCoverLetterIfMissing(draftCtx, p.ID, appID, letter.ID); err != nil {
-			slog.Warn("jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
-		}
-	}()
+			if err := attacher.AttachCoverLetterIfMissing(draftCtx, p.ID, appID, letter.ID); err != nil {
+				slog.Warn("jobs: AI Apply cover letter attach failed", "profile", p.ID, "application", appID, "error", err)
+			}
+		},
+	)
+	if !started {
+		releaseSlot()
+	}
 }

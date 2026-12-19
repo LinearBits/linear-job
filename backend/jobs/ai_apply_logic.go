@@ -171,7 +171,8 @@ var atsLabels = map[string]string{
 	"breezy": "Breezy HR", "icims": "iCIMS", "taleo": "Taleo", "successfactors": "SuccessFactors",
 	"oraclehcm": "Oracle Cloud HCM", "rippling": "Rippling", "recruitee": "Recruitee",
 	"personio": "Personio", "eightfold": "Eightfold", "jobvite": "Jobvite", "gem": "Gem",
-	"amazon": "Amazon Jobs",
+	"amazon": "Amazon Jobs", "pinpoint": "Pinpoint", "teamtailor": "Teamtailor",
+	"dover": "Dover", "jazzhr": "JazzHR", "comeet": "Comeet",
 }
 
 // aiApplySiteKey identifies the account scope on an employer site: the ATS
@@ -533,12 +534,13 @@ func answerFromProfile(q aiQuestion, vault *ApplicantProfile, coverLetter string
 	// Facts the candidate saved in the vault for exactly these fields. They sit
 	// ahead of the attestation guard, which keeps the AI and fuzzy matches off
 	// the same topics; a signature or certification never reaches them.
-	if !signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) {
+	isSigOrCert := signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label)
+	if !isSigOrCert {
 		if answer, ok, handled := answerSavedFact(q, normalizeQuestion(q.Label), vault); handled {
 			return answer, ok
 		}
 	}
-	if signatureRe.MatchString(q.Label) || certificationRe.MatchString(q.Label) || thirdPartyFactRe.MatchString(q.Label) || (organizationRe.MatchString(q.Label) && contactFactRe.MatchString(q.Label)) || (isAttestation(q.Label) && !eeoRe.MatchString(q.Label)) {
+	if isSigOrCert || thirdPartyFactRe.MatchString(q.Label) || (organizationRe.MatchString(q.Label) && contactFactRe.MatchString(q.Label)) || (isAttestation(q.Label) && !eeoRe.MatchString(q.Label)) {
 		return "", false
 	}
 	label := normalizeQuestion(q.Label)

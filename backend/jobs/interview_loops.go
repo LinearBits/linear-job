@@ -2,8 +2,8 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strings"
@@ -12,7 +12,6 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // PrepChecklistItem tracks a per-round preparation item.
@@ -102,117 +101,6 @@ func sanitizeProblemIDs(ids []string) []string {
 	return out
 }
 
-func (r *Repository) FetchInterviewPrepExtras(ctx context.Context, profileID string, noteIDs []string) (map[string]interviewPrepExtrasRow, error) {
-	out := map[string]interviewPrepExtrasRow{}
-	if len(noteIDs) == 0 {
-		return out, nil
-	}
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return nil, err
-	}
-	uuids := make([]pgtype.UUID, 0, len(noteIDs))
-	for _, id := range noteIDs {
-		if u, uerr := database.ParseUUID(id); uerr == nil {
-			uuids = append(uuids, u)
-		}
-	}
-	if len(uuids) == 0 {
-		return out, nil
-	}
-	rows, err := r.db.Pool().Query(ctx, `
-select id::text, prep_checklist, thank_you_sent_at, recommended_problem_ids
-from linear_job.jobtrace_interview_prep_notes
-where profile_id = $1 and id = any($2::uuid[])`, pid, uuids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var id string
-		var rawChecklist []byte
-		var thankAt pgtype.Timestamptz
-		var recIDs []string
-		if err := rows.Scan(&id, &rawChecklist, &thankAt, &recIDs); err != nil {
-			return nil, err
-		}
-		var checklist []PrepChecklistItem
-		if len(rawChecklist) > 0 {
-			_ = json.Unmarshal(rawChecklist, &checklist)
-		}
-		out[id] = interviewPrepExtrasRow{
-			Checklist:             checklist,
-			ThankYouSentAt:        pgTimestamptzPtr(thankAt),
-			RecommendedProblemIDs: recIDs,
-		}
-	}
-	return out, rows.Err()
-}
-
-func (r *Repository) UpdateInterviewPrepExtras(
-	ctx context.Context,
-	noteID, profileID string,
-	setChecklist bool,
-	checklist []PrepChecklistItem,
-	thankYouSentAt *time.Time,
-	clearThankYou bool,
-	setRecommended bool,
-	recommended []string,
-) (interviewPrepExtrasRow, error) {
-	nid, err := database.ParseUUID(noteID)
-	if err != nil {
-		return interviewPrepExtrasRow{}, err
-	}
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return interviewPrepExtrasRow{}, err
-	}
-	var checklistJSON []byte
-	if setChecklist {
-		checklistJSON, _ = json.Marshal(sanitizeChecklist(checklist))
-	}
-	var pgThank pgtype.Timestamptz
-	if thankYouSentAt != nil {
-		pgThank = pgtype.Timestamptz{Time: *thankYouSentAt, Valid: true}
-	}
-	var recParam []string
-	if setRecommended {
-		recParam = sanitizeProblemIDs(recommended)
-		if recParam == nil {
-			recParam = []string{}
-		}
-	}
-	var rawOut []byte
-	var outThank pgtype.Timestamptz
-	var outRec []string
-	err = r.db.Pool().QueryRow(ctx, `
-update linear_job.jobtrace_interview_prep_notes
-set
-  prep_checklist = case when $3 then $4::jsonb else prep_checklist end,
-  thank_you_sent_at = case when $5 then null when $6 then $7::timestamptz else thank_you_sent_at end,
-  recommended_problem_ids = case when $8 then $9::text[] else recommended_problem_ids end,
-  updated_at = now()
-where id = $1 and profile_id = $2
-returning prep_checklist, thank_you_sent_at, recommended_problem_ids`,
-		nid, pid,
-		setChecklist, checklistJSON,
-		clearThankYou, thankYouSentAt != nil, pgThank,
-		setRecommended, recParam,
-	).Scan(&rawOut, &outThank, &outRec)
-	if err != nil {
-		return interviewPrepExtrasRow{}, err
-	}
-	var parsedChecklist []PrepChecklistItem
-	if len(rawOut) > 0 {
-		_ = json.Unmarshal(rawOut, &parsedChecklist)
-	}
-	return interviewPrepExtrasRow{
-		Checklist:             parsedChecklist,
-		ThankYouSentAt:        pgTimestamptzPtr(outThank),
-		RecommendedProblemIDs: outRec,
-	}, nil
-}
-
 func (h *Handler) hydratePrepNoteSlice(ctx context.Context, profileID string, notes []InterviewPrepNoteDTO) {
 	if len(notes) == 0 {
 		return
@@ -227,6 +115,7 @@ func (h *Handler) hydratePrepNoteSlice(ctx context.Context, profileID string, no
 	}
 	extras, err := store.FetchInterviewPrepExtras(ctx, profileID, ids)
 	if err != nil {
+		slog.WarnContext(ctx, "jobs: failed to fetch interview prep extras", "profile_id", profileID, "error", err)
 		return
 	}
 	for i := range notes {
@@ -519,6 +408,7 @@ func (h *Handler) handleListInterviewLoops(w http.ResponseWriter, r *http.Reques
 	h.hydratePrepNoteSlice(ctx, p.ID, notes)
 	events, err := h.repo.ListInterviewEvents(ctx, p.ID, true)
 	if err != nil {
+		slog.WarnContext(ctx, "jobs: failed to list interview events for loops", "profile_id", p.ID, "error", err)
 		events = nil
 	}
 	apps, err := h.interviewLoopApplications(ctx, p.ID, notes, events)

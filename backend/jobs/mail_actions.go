@@ -180,8 +180,12 @@ func (h *Handler) handleLinkMailThread(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	thread, err := h.repo.GetEmailThread(r.Context(), threadID, profileID)
-	if err != nil || thread == nil {
+	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	if thread == nil {
+		httputil.WriteErr(w, http.StatusNotFound, "thread not found")
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"thread": thread})

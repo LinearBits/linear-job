@@ -47,6 +47,8 @@ func newHandlerBackgroundTasks() *handlerBackgroundTasks {
 }
 
 func (h *Handler) backgroundTasks() *handlerBackgroundTasks {
+	h.bgMu.Lock()
+	defer h.bgMu.Unlock()
 	if h.bg == nil {
 		h.bg = newHandlerBackgroundTasks()
 	}

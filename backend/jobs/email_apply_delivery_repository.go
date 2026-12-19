@@ -418,7 +418,7 @@ func (r *Repository) CompleteEmailApply(ctx context.Context, op EmailApplyOperat
 	if err != nil || tag.RowsAffected() == 0 {
 		return false, err
 	}
-	if err := settleEmailAIApplyRunTx(ctx, tx, op.ApplicationID, aiRunSubmitted, "",
+	if err := settleEmailAIApplyRunTx(ctx, tx, op.ApplicationID, op.ProfileID, aiRunSubmitted, "",
 		"Emailed "+op.ToAddress+" from your apply address with your résumé attached."); err != nil {
 		return false, err
 	}
@@ -513,7 +513,9 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		if audit.Resolution == EmailApplyConfirmedNotSent {
 			applicationState = "saved"
 		}
-		_ = tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications where id=$1::uuid`, audit.ApplicationID).Scan(&applicationState)
+		if err := tx.QueryRow(ctx, `select status from linear_job.jobtrace_applications where id=$1::uuid and profile_id=$2::uuid`, audit.ApplicationID, audit.ProfileID).Scan(&applicationState); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return EmailApplyResolutionResult{}, err
+		}
 		return EmailApplyResolutionResult{
 			OperationID: audit.OperationID, ApplicationID: audit.ApplicationID,
 			ProfileID: audit.ProfileID, Resolution: audit.Resolution, ProviderID: audit.ProviderID,
@@ -586,7 +588,7 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 		return EmailApplyResolutionResult{}, err
 	}
 	if resolution == EmailApplyConfirmedNotSent {
-		if err := settleEmailAIApplyRunTx(ctx, tx, op.ApplicationID, aiRunFailed, "email not sent", ""); err != nil {
+		if err := settleEmailAIApplyRunTx(ctx, tx, op.ApplicationID, op.ProfileID, aiRunFailed, "email not sent", ""); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
 	}
@@ -610,11 +612,15 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
       for update`, op.ApplicationID, op.ProfileID).Scan(&currentStatus, &applyMethod); err != nil {
 			return EmailApplyResolutionResult{}, err
 		}
-		if _, err := tx.Exec(ctx, `
+		tag, err := tx.Exec(ctx, `
       update linear_job.jobtrace_apply_credits
       set balance=balance+1, updated_at=now()
-      where profile_id=$1::uuid`, op.ProfileID); err != nil {
+      where profile_id=$1::uuid`, op.ProfileID)
+		if err != nil {
 			return EmailApplyResolutionResult{}, err
+		}
+		if tag.RowsAffected() == 0 {
+			return EmailApplyResolutionResult{}, errors.New("apply credits account missing for refund")
 		}
 		if _, err := tx.Exec(ctx, `
       insert into linear_job.jobtrace_credit_ledger (profile_id, delta, reason, ref_id)
@@ -656,14 +662,14 @@ func (r *Repository) ResolveEmailApply(ctx context.Context, in EmailApplyResolut
 // settleEmailAIApplyRunTx closes a deferred AI Apply email run that was left
 // waiting on its delivery (running or needs_user) once the delivery settles,
 // so it stops holding a credit reservation.
-func settleEmailAIApplyRunTx(ctx context.Context, tx pgx.Tx, applicationID, status, reason, confirmation string) error {
+func settleEmailAIApplyRunTx(ctx context.Context, tx pgx.Tx, applicationID, profileID, status, reason, confirmation string) error {
 	_, err := tx.Exec(ctx, `
     update linear_job.jobtrace_ai_apply_runs
-    set status = $2, reason = $3,
-        confirmation = case when $4 <> '' then $4 else confirmation end,
-        credit_charged = credit_charged or $2 = 'submitted',
+    set status = $3, reason = $4,
+        confirmation = case when $5 <> '' then $5 else confirmation end,
+        credit_charged = credit_charged or $3 = 'submitted',
         lease_expires_at = null, finished_at = now(), updated_at = now()
-    where application_id = $1::uuid and channel = 'email' and status in ('running', 'needs_user')`,
-		applicationID, status, reason, confirmation)
+    where application_id = $1::uuid and profile_id = $2::uuid and channel = 'email' and status in ('running', 'needs_user')`,
+		applicationID, profileID, status, reason, confirmation)
 	return err
 }

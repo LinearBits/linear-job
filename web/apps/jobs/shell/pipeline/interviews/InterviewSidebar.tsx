@@ -319,7 +319,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
                   aria-label={`Rate confidence ${rating} of 5`}
                   aria-pressed={pad.confidence === rating}
                   onClick={() => updatePad({ confidence: rating })}
-                  className="grid size-7 place-items-center rounded text-amber-500 hover:bg-panel2"
+                  className="grid size-7 place-items-center rounded text-warn hover:bg-panel2"
                 >
                   <Star
                     className="h-3.5 w-3.5"

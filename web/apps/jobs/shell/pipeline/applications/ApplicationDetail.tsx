@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, History, KeyRound, Link2, Users } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -149,16 +150,22 @@ export function ApplicationDetail({
     [app.notes, app.sourceUrl, app.canonicalUrl, title, company],
   );
 
-  const keepDraft = () =>
-    notesState.unsavedNotes && !window.confirm('Discard your unsaved changes?');
+  const keepDraft = async () =>
+    notesState.unsavedNotes &&
+    !(await requestConfirm({
+      title: 'Discard changes?',
+      body: 'Discard your unsaved changes?',
+      confirmLabel: 'Discard changes',
+      cancelLabel: 'Keep editing',
+    }));
 
-  const requestClose = () => {
-    if (notesState.savingNotes || removing || keepDraft()) return;
+  const requestClose = async () => {
+    if (notesState.savingNotes || removing || (await keepDraft())) return;
     onClose();
   };
 
-  const step = (direction: -1 | 1) => {
-    if (!nav || notesState.savingNotes || removing || keepDraft()) return;
+  const step = async (direction: -1 | 1) => {
+    if (!nav || notesState.savingNotes || removing || (await keepDraft())) return;
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };
@@ -537,7 +544,7 @@ export function ApplicationDetail({
         />
       }
       actions={detailActions}
-      onClose={requestClose}
+      onClose={() => void requestClose()}
       footer={detailFooter}
       size="lg"
     >

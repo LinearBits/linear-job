@@ -274,8 +274,9 @@ type deliveryTelemetryCall struct {
 
 type telemetryWebhookStore struct {
 	InboundStore
-	seen  map[string]bool
-	calls []deliveryTelemetryCall
+	seen      map[string]bool
+	calls     []deliveryTelemetryCall
+	recordErr error
 }
 
 func (s *telemetryWebhookStore) ResendWebhookEventProcessed(_ context.Context, eventID string) (bool, error) {
@@ -291,6 +292,9 @@ func (s *telemetryWebhookStore) TryRecordResendWebhookEvent(_ context.Context, e
 }
 
 func (s *telemetryWebhookStore) RecordOutboundEmailDeliveryStatus(_ context.Context, providerEmailID, status, reason string, recipients []string) error {
+	if s.recordErr != nil {
+		return s.recordErr
+	}
 	s.calls = append(s.calls, deliveryTelemetryCall{
 		providerID: providerEmailID,
 		status:     status,
@@ -341,6 +345,17 @@ func TestWebhookRecordsOutboundDeliveryTelemetry(t *testing.T) {
 
 	if len(store.calls) != 3 {
 		t.Fatalf("recorded calls = %d, want 3: %+v", len(store.calls), store.calls)
+	}
+
+	// A status that could not be stored must be redelivered.
+	const lost = `{"type":"email.bounced","data":{"email_id":"re_out_3","to":["hr@down.test"]}}`
+	store.recordErr = errors.New("database unavailable")
+	if code := send("svix-4", lost); code != http.StatusInternalServerError || store.seen["svix-4"] {
+		t.Fatalf("failed record status = %d, marked done = %v; want 500 and not done", code, store.seen["svix-4"])
+	}
+	store.recordErr = nil
+	if code := send("svix-4", lost); code != http.StatusOK || len(store.calls) != 4 || store.calls[3].providerID != "re_out_3" {
+		t.Fatalf("redelivery status = %d, calls = %+v", code, store.calls)
 	}
 	if store.calls[0].status != "bounced" || store.calls[0].reason != "550 user unknown" || store.calls[0].providerID != "re_out_1" {
 		t.Fatalf("unexpected bounce call: %+v", store.calls[0])

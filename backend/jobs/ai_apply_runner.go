@@ -323,21 +323,21 @@ func (h *Handler) handleRunnerClaim(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		reason, availabilityErr := h.applicationEligibilityReason(ctx, app.JobID, profileID)
-		if availabilityErr != nil || reason != "" {
-			if availabilityErr != nil {
-				reason = "Could not verify job availability. Retry later."
-			}
+		if availabilityErr != nil {
+			h.returnUncheckedRun(ctx, w, store, profileID, body.RunnerID, run, "Could not verify job availability. Retry later.", availabilityErr)
+			return
+		}
+		if reason != "" {
 			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, reason, "", false, []string{aiRunRunning}, body.RunnerID)
 			h.releaseRunStart(ctx, profileID, run)
 			continue
 		}
 		if reason, err := h.claimDuplicateReason(ctx, profileID, settings.ReapplyCooldownDays, run, app); reason != "" {
-			status := aiRunCanceled
 			if err != nil {
-				slog.Warn("jobs: AI Apply claim duplicate check failed", "run", run.ID, "error", err)
-				status = aiRunFailed
+				h.returnUncheckedRun(ctx, w, store, profileID, body.RunnerID, run, reason, err)
+				return
 			}
-			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, status, reason, "", false, []string{aiRunRunning}, body.RunnerID)
+			_, _ = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunCanceled, reason, "", false, []string{aiRunRunning}, body.RunnerID)
 			h.releaseRunStart(ctx, profileID, run)
 			continue
 		}

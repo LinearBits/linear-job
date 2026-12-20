@@ -47,9 +47,11 @@ func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey 
 	}
 	personal := 0
 	if settingsStore, ok := h.repo.(aiApplyStore); ok {
-		if settings, err := settingsStore.GetAIApplySettings(ctx, profileID); err == nil {
-			personal = settings.DailyLimit
+		settings, err := settingsStore.GetAIApplySettings(ctx, profileID)
+		if err != nil {
+			return nil, noop, err
 		}
+		personal = settings.DailyLimit
 	}
 	hold, err := store.TakeAIApplySlot(ctx, profileID, origin, siteKey, &aiApplyClaimPacing{Config: cfg, PersonalDaily: personal})
 	if err != nil || hold != nil {
@@ -134,14 +136,26 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		}
 		return run
 	}
+	retryLater := func(check string, err error) {
+		slog.Warn("jobs: AI Apply email run held after a failed check", "run", d.ID, "check", check, "error", err)
+		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+	}
 	settings, err := store.GetAIApplySettings(ctx, d.ProfileID)
-	if err == nil && !settings.Enabled {
+	if err != nil {
+		retryLater("settings", err)
+		return
+	}
+	if !settings.Enabled {
 		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldModePaused, time.Now().Add(time.Hour)})
 		return
 	}
 	p, err := h.profileByID(ctx, d.ProfileID)
-	if err != nil || p == nil {
+	if errors.Is(err, errProfileNotFound) {
 		finish(aiRunFailed, "profile unavailable", "", false)
+		return
+	}
+	if err != nil {
+		retryLater("profile", err)
 		return
 	}
 	if !h.hasEntitlement(ctx, p, entitlement.FlagAutoApply) {
@@ -151,7 +165,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 	// An application sent or tracked some other way since it was queued must
 	// not spend a pacing slot or report a second "Applied".
 	if app, err := h.repo.GetApplication(ctx, d.ApplicationID, d.ProfileID); err != nil {
-		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		retryLater("application", err)
 		return
 	} else if app == nil {
 		finish(aiRunCanceled, "application removed", "", false)
@@ -162,8 +176,7 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 	}
 	hold, release, err := h.takeEmailSlot(ctx, d.ProfileID, d.Origin, d.SiteKey)
 	if err != nil {
-		slog.Warn("jobs: AI Apply email slot failed", "run", d.ID, "error", err)
-		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		retryLater("pacing", err)
 		return
 	}
 	if hold != nil {

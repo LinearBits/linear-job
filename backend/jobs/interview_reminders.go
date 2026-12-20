@@ -18,6 +18,7 @@ import (
 const (
 	interviewReminderTick      = time.Minute
 	interviewActionFollowupAge = 24 * time.Hour
+	interviewActionReminderKey = "action_24h"
 )
 
 var defaultInterviewReminderLeads = []int{1440, 60}
@@ -147,13 +148,13 @@ func (h *Handler) runInterviewReminderPass(ctx context.Context, now time.Time, l
 		return
 	}
 	for _, event := range actions {
-		leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, "action_24h")
+		leaseToken, claimed, err := deliveryStore.AcquireInterviewReminder(ctx, event.ID, interviewActionReminderKey)
 		if err != nil {
 			slog.Warn("jobs: interview action reminder claim failed", "event", event.ID, "error", err)
 			continue
 		}
 		if claimed {
-			h.finishInterviewReminder(ctx, deliveryStore, event, "action_24h", leaseToken, true)
+			h.finishInterviewReminder(ctx, deliveryStore, event, interviewActionReminderKey, leaseToken, true)
 		}
 	}
 }

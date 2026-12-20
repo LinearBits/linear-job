@@ -283,19 +283,26 @@ select
 from linear_job.jobtrace_interview_events
 where status = 'action_required'
   and created_at <= $1::timestamptz
+  and not exists (
+    select 1 from linear_job.jobtrace_interview_event_reminders r
+    where r.event_id = jobtrace_interview_events.id
+      and r.reminder_key = $2
+      and r.delivered_at is not null
+  )
   and (
-    not $2::bool
+    not $3::bool
     or (created_at, id) > (
-      $3::timestamptz,
-      $4::uuid
+      $4::timestamptz,
+      $5::uuid
     )
   )
 order by created_at, id
-limit $5
+limit $6
 `
 
 type ListStaleJobtraceInterviewActionsParams struct {
 	Cutoff         pgtype.Timestamptz `json:"cutoff"`
+	ReminderKey    string             `json:"reminder_key"`
 	HasCursor      bool               `json:"has_cursor"`
 	AfterCreatedAt pgtype.Timestamptz `json:"after_created_at"`
 	AfterID        pgtype.UUID        `json:"after_id"`
@@ -326,6 +333,7 @@ type ListStaleJobtraceInterviewActionsRow struct {
 func (q *Queries) ListStaleJobtraceInterviewActions(ctx context.Context, arg ListStaleJobtraceInterviewActionsParams) ([]ListStaleJobtraceInterviewActionsRow, error) {
 	rows, err := q.db.Query(ctx, listStaleJobtraceInterviewActions,
 		arg.Cutoff,
+		arg.ReminderKey,
 		arg.HasCursor,
 		arg.AfterCreatedAt,
 		arg.AfterID,

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';
 import { useHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
@@ -428,7 +429,17 @@ export function ResumesPage() {
     if (creatingBlank || atResumeLimit) return;
     // Ask before the new résumé takes a slot, not after; discard only once it exists.
     const leaveMessage = pendingLeaveMessage();
-    if (leaveMessage && !window.confirm(leaveMessage)) return;
+    if (
+      leaveMessage &&
+      !(await requestConfirm({
+        title: 'Discard changes?',
+        body: leaveMessage,
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+      }))
+    ) {
+      return;
+    }
     setOpenError('');
     setCreatingBlank(true);
     const source = blueprint

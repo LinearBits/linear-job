@@ -514,10 +514,7 @@ export function WorkSearchExportDialog({
                         />
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 font-semibold">
-                            <FileSpreadsheet
-                              className="size-3.5 shrink-0 text-emerald-500"
-                              aria-hidden
-                            />
+                            <FileSpreadsheet className="size-3.5 shrink-0 text-good" aria-hidden />
                             Spreadsheet (CSV)
                           </span>
                           <span className="mt-0.5 block text-[length:var(--fs-xs)] text-ink3">

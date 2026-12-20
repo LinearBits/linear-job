@@ -64,8 +64,12 @@ func (h *Handler) sweepAIApplyRuns(ctx context.Context, store aiApplySweepStore)
 	if err != nil {
 		slog.Warn("jobs: AI Apply needs-user expiry failed", "error", err)
 	}
+	// The runs have already moved, so the candidate hears about them even when
+	// this pass is out of time or the server is shutting down.
+	notifyCtx, cancelNotify := context.WithTimeout(context.WithoutCancel(ctx), aiApplySweepTimeout)
+	defer cancelNotify()
 	for _, swept := range append(released, expired...) {
-		h.notifySweptRun(ctx, swept)
+		h.notifySweptRun(notifyCtx, swept)
 	}
 	h.sendNeedsYouDigests(ctx)
 }

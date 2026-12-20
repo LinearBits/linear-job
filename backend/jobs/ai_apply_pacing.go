@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 )
@@ -230,6 +231,9 @@ var pacingCache struct {
 	loaded     time.Time
 	generation uint64
 	inflight   *pacingLoad
+	// known says cfg was read at least once, so it can stand in for a failed
+	// read: the defaults would undo an admin pause.
+	known bool
 }
 
 // pacingLoad is one shared read of the configuration; done closes when cfg
@@ -280,13 +284,23 @@ func (h *Handler) aiApplyPacing(ctx context.Context) (AIApplyPacingConfig, aiApp
 		select {
 		case <-load.done:
 		case <-ctx.Done():
-			return defaultAIApplyPacing(), store, true
+			return lastKnownAIApplyPacing(), store, true
 		}
 	}
 	if load.err != nil {
-		return defaultAIApplyPacing(), store, true
+		slog.Warn("jobs: AI Apply pacing read failed; using the last known limits", "error", load.err)
+		return lastKnownAIApplyPacing(), store, true
 	}
 	return load.cfg, store, true
+}
+
+func lastKnownAIApplyPacing() AIApplyPacingConfig {
+	pacingCache.Lock()
+	defer pacingCache.Unlock()
+	if pacingCache.known {
+		return pacingCache.cfg
+	}
+	return defaultAIApplyPacing()
 }
 
 var errPacingLoadAborted = errors.New("AI Apply pacing read did not finish")
@@ -304,6 +318,7 @@ func loadAIApplyPacing(ctx context.Context, store aiApplyPacingStore, load *paci
 		if load.err == nil && pacingCache.generation == generation {
 			pacingCache.cfg = load.cfg
 			pacingCache.loaded = time.Now()
+			pacingCache.known = true
 		}
 		pacingCache.Unlock()
 		close(load.done)

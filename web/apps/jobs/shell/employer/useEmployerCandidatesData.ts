@@ -244,8 +244,11 @@ export function useEmployerCandidatesData({
       // One move per card at a time: a second drag raced the first on the
       // server and a late rollback could show a stage the server never kept.
       if (movingIdsRef.current.has(id)) return null;
-      if (!confirmFinalStage(stage, current.candidateName)) return null;
       movingIdsRef.current.add(id);
+      if (isTerminalStage(stage) && !(await confirmFinalStage(stage, current.candidateName))) {
+        movingIdsRef.current.delete(id);
+        return null;
+      }
       setMutating(`stage:${id}`);
       setActionError('');
       // Move the card at once; put it back if the server refuses.
@@ -321,7 +324,11 @@ export function useEmployerCandidatesData({
       return;
     }
     if (
-      !confirmFinalStage(stage, `${ids.length} selected applicant${ids.length === 1 ? '' : 's'}`)
+      isTerminalStage(stage) &&
+      !(await confirmFinalStage(
+        stage,
+        `${ids.length} selected applicant${ids.length === 1 ? '' : 's'}`,
+      ))
     ) {
       return;
     }

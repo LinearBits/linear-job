@@ -2,6 +2,8 @@ package jobs
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -106,23 +108,26 @@ type fakeOAuthStore struct {
 	revokeAppCalls   int
 	revokeRefCalls   int
 	revokeRefClient  string
+	lookupErr        error
+	revokeAppErr     error
+	revokeRefErr     error
 }
 
 func (f *fakeOAuthStore) LookupAccessToken(_ context.Context, _ string) (*tokenGrant, error) {
-	return f.grant, nil
+	return f.grant, f.lookupErr
 }
 
 func (f *fakeOAuthStore) RevokeConnectedApp(_ context.Context, profileID, clientID string) (bool, error) {
 	f.revokeAppCalls++
 	f.revokedProfileID = profileID
 	f.revokedClientID = clientID
-	return true, nil
+	return f.revokeAppErr == nil, f.revokeAppErr
 }
 
 func (f *fakeOAuthStore) RevokeByRefresh(_ context.Context, _, clientID string) error {
 	f.revokeRefCalls++
 	f.revokeRefClient = clientID
-	return nil
+	return f.revokeRefErr
 }
 
 func (f *fakeOAuthStore) TakeOAuthCode(_ context.Context, _ string) (string, string, string, string, string, bool, error) {
@@ -188,15 +193,6 @@ func TestValidRedirectURISchemes(t *testing.T) {
 func TestHandleOAuthRevokeAndResourceTrailingSlash(t *testing.T) {
 	t.Setenv("API_PUBLIC_URL", "https://api.linearbits.test")
 
-	postForm := func(h *Handler, path string, fn http.HandlerFunc, vals url.Values, ip string) *httptest.ResponseRecorder {
-		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(vals.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		req.RemoteAddr = ip + ":1234"
-		rec := httptest.NewRecorder()
-		fn(rec, req)
-		return rec
-	}
-
 	// Empty token returns 200 without touching store.
 	store := &fakeOAuthStore{grant: &tokenGrant{ProfileID: "prof-1", ClientID: "lbc_owner"}}
 	h := &Handler{repo: store}
@@ -248,5 +244,35 @@ func TestHandleOAuthRevokeAndResourceTrailingSlash(t *testing.T) {
 	}, "198.51.100.15")
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), `"invalid_target"`) {
 		t.Fatalf("wrong resource: code=%d body=%s; want 400 invalid_target", rec.Code, rec.Body.String())
+	}
+}
+
+func postForm(h *Handler, path string, fn http.HandlerFunc, vals url.Values, ip string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(vals.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.RemoteAddr = ip + ":1234"
+	rec := httptest.NewRecorder()
+	fn(rec, req)
+	return rec
+}
+
+func TestOAuthRevokeReportsAFailedRevocation(t *testing.T) {
+	down := errors.New("database unavailable")
+	grant := &tokenGrant{ProfileID: "prof-1", ClientID: "lbc_owner"}
+	for i, tc := range []struct {
+		name  string
+		store *fakeOAuthStore
+		want  int
+	}{
+		{"lookup failed", &fakeOAuthStore{lookupErr: down}, http.StatusServiceUnavailable},
+		{"access revoke failed", &fakeOAuthStore{grant: grant, revokeAppErr: down}, http.StatusServiceUnavailable},
+		{"refresh revoke failed", &fakeOAuthStore{revokeRefErr: down}, http.StatusServiceUnavailable},
+		{"unknown token", &fakeOAuthStore{}, http.StatusOK},
+	} {
+		h := newTestHandler(tc.store, nil, nil, nil, nil, nil)
+		rec := postForm(h, "/api/oauth/revoke", h.handleOAuthRevoke, url.Values{"token": {"lbj_tok"}, "client_id": {"lbc_owner"}}, fmt.Sprintf("198.51.100.%d", 40+i))
+		if rec.Code != tc.want {
+			t.Errorf("%s: status = %d: %s, want %d", tc.name, rec.Code, rec.Body.String(), tc.want)
+		}
 	}
 }

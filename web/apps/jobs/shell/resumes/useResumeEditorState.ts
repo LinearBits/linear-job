@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { isGuestResumeId } from '@jobs/store/guestPersistence';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import type { Resume, ResumeMapping } from './data/resumesApi';
@@ -6,7 +7,12 @@ import { getResume, getResumeResult, processResume } from './data/resumesApi';
 import { bulletQuantification } from './resumeScore';
 import { stableMappingJson } from './history/resumeHistory';
 import { useAiResumeAccess } from './useAiResumeAccess';
-import { isPresentationOnlyChange, mappingForSave, RESUME_PROCESS_POLL_MS, saveResumeOrPresentation } from './resumeEditorHelpers';
+import {
+  isPresentationOnlyChange,
+  mappingForSave,
+  RESUME_PROCESS_POLL_MS,
+  saveResumeOrPresentation,
+} from './resumeEditorHelpers';
 import { useResumeExports } from './useResumeExports';
 import { useResumeVaultSync } from './useResumeVaultSync';
 import { createResumeMappingMutators } from './useResumeMappingMutators';
@@ -365,7 +371,14 @@ export function useResumeEditorState({
       try {
         const patch = { title, mapping: cleanedMapping, isPublic };
         const version = overwrite ? undefined : serverVersionRef.current;
-        const presOnly = Boolean(!persistResume && !overwrite && accepted && title === accepted.serverTitle && isPublic === resume.isPublic && isPresentationOnlyChange(accepted.sent, cleanedMapping));
+        const presOnly = Boolean(
+          !persistResume &&
+          !overwrite &&
+          accepted &&
+          title === accepted.serverTitle &&
+          isPublic === resume.isPublic &&
+          isPresentationOnlyChange(accepted.sent, cleanedMapping),
+        );
         const result = persistResume
           ? { ok: true as const, resume: await persistResume(patch) }
           : await saveResumeOrPresentation(resume.id, patch, version, presOnly);
@@ -440,7 +453,12 @@ export function useResumeEditorState({
     }
     if (
       proposalWaiting &&
-      !window.confirm('A new reading is waiting for review — read the file again anyway?')
+      !(await requestConfirm({
+        title: 'Read the file again?',
+        body: 'A new reading is waiting for review — read the file again anyway?',
+        confirmLabel: 'Read again',
+        tone: 'primary',
+      }))
     ) {
       return;
     }
@@ -480,8 +498,18 @@ export function useResumeEditorState({
     resume.id,
   ]);
 
-  const handleCustomize = useCallback(() => {
-    if (isDirty && !window.confirm('Discard unsaved changes and continue?')) return;
+  const handleCustomize = useCallback(async () => {
+    if (
+      isDirty &&
+      !(await requestConfirm({
+        title: 'Discard changes?',
+        body: 'Discard unsaved changes and continue?',
+        confirmLabel: 'Discard changes',
+        cancelLabel: 'Keep editing',
+      }))
+    ) {
+      return;
+    }
     onCustomize?.();
   }, [isDirty, onCustomize]);
 

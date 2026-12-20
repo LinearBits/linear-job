@@ -50,6 +50,8 @@ type profileLoader interface {
 
 // profileByID loads a full profile for requests authenticated without a
 // session (extension token, background worker) so plan gates still apply.
+var errProfileNotFound = errors.New("profile not found")
+
 func (h *Handler) profileByID(ctx context.Context, id string) (*profile.Profile, error) {
 	loader, ok := h.profiles.(profileLoader)
 	if !ok {
@@ -60,7 +62,7 @@ func (h *Handler) profileByID(ctx context.Context, id string) (*profile.Profile,
 		return nil, err
 	}
 	if p == nil {
-		return nil, errors.New("profile not found")
+		return nil, errProfileNotFound
 	}
 	return p, nil
 }

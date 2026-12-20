@@ -205,16 +205,7 @@ func (h *Handler) startDeletedResumePurge(ctx context.Context) {
 		return
 	}
 	safe.Go(ctx, "resume.deleted_purge", func(ctx context.Context) {
-		h.purgeDeletedResumes(ctx, time.Now().UTC())
-		ticker := time.NewTicker(deletedResumePurgeInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case now := <-ticker.C:
-				h.purgeDeletedResumes(ctx, now.UTC())
-			}
-		}
+		sweepSafely(ctx, "resume.deleted_purge", time.Now().UTC(), h.purgeDeletedResumes)
+		repeatSweep(ctx, "resume.deleted_purge", deletedResumePurgeInterval, h.purgeDeletedResumes)
 	})
 }

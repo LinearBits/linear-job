@@ -128,6 +128,7 @@ type needsYouStore struct {
 	due    []needsYouRun
 	emails []notify.Params
 	links  map[string]*TelegramLink
+	ctxErr error
 }
 
 func (s *needsYouStore) ClaimNeedsYouDigests(context.Context, int) ([]needsYouRun, error) {
@@ -135,8 +136,9 @@ func (s *needsYouStore) ClaimNeedsYouDigests(context.Context, int) ([]needsYouRu
 	s.due = nil
 	return due, nil
 }
-func (s *needsYouStore) EnqueueNotificationEmail(_ context.Context, p notify.Params) (bool, error) {
+func (s *needsYouStore) EnqueueNotificationEmail(ctx context.Context, p notify.Params) (bool, error) {
 	s.emails = append(s.emails, p)
+	s.ctxErr = ctx.Err()
 	return true, nil
 }
 func (s *needsYouStore) GetTelegramLink(_ context.Context, profileID string) (*TelegramLink, error) {
@@ -184,6 +186,18 @@ func TestNeedsYouDigestIsOnePerAccountByEmailAndTelegram(t *testing.T) {
 	h.sendNeedsYouDigests(context.Background())
 	if len(store.emails) != 2 {
 		t.Fatal("a second pass with nothing claimed sent again")
+	}
+}
+
+func TestNeedsYouDigestIsSentDuringShutdown(t *testing.T) {
+	store := &needsYouStore{commercialTestStore: &commercialTestStore{fakeFeatureStore: &fakeFeatureStore{}},
+		due: []needsYouRun{{ProfileID: "p1", RunID: "r1", JobTitle: "Engineer", Reason: "captcha"}}}
+	h := newTestHandler(store, nil, nil, nil, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.sendNeedsYouDigests(ctx)
+	if len(store.emails) != 1 || store.ctxErr != nil {
+		t.Fatalf("emails = %d, context error = %v; want the claimed digest sent", len(store.emails), store.ctxErr)
 	}
 }
 

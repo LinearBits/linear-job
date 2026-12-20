@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AtSign,
@@ -11,11 +11,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
-import {
-  AutomaticModeIcon,
-  HybridModeIcon,
-  ManualModeIcon,
-} from '@jobs/design/components/AIApplyModeIcons';
 import type { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import {
@@ -23,226 +18,13 @@ import {
   aiApplyNeedsScope,
 } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT, APPLY_ICON_BTN } from '../applyUi';
-import type { AIApplyOverview, AIApplySettingsPatch } from './aiApplyApi';
-import { AUTO_THRESHOLD_DEFAULT } from './aiApplyApi';
+import type { AIApplyOverview } from './aiApplyApi';
 import { copyToClipboard, timeAgo } from './aiApplyHelpers';
 
 type BridgeState = ReturnType<typeof useCompanionBridge>['state'];
 
-type AIApplyModeId = AIApplyOverview['settings']['mode'];
-
-/** The mode's name everywhere it is shown: the engine pill, the radios, the cards. */
-export function modeLabel(mode: AIApplyModeId): string {
-  return mode === 'auto' ? 'Auto mode' : mode === 'hybrid' ? 'Hybrid mode' : 'Review mode';
-}
-
-interface AIApplyModeOption {
-  mode: AIApplyModeId;
-  title: string;
-  /** A few words for the compact radio. */
-  subtitle: string;
-  /** The sentence on the large card. */
-  description: string;
-  icon: typeof HybridModeIcon;
-}
-
-/** Hands-off to full control, in that order. */
-function modeOptions(threshold: number): readonly AIApplyModeOption[] {
-  return [
-    {
-      mode: 'auto',
-      title: 'Auto',
-      subtitle: 'Pick for me',
-      description:
-        'Fully hands-off. AI Apply finds matching jobs and applies to each new match for you.',
-      icon: AutomaticModeIcon,
-    },
-    {
-      mode: 'hybrid',
-      title: 'Hybrid',
-      subtitle: `Auto ${threshold}%+ · review the rest`,
-      description: `Speed with control. Matches at ${threshold}%+ fit are sent for you; you decide on the rest.`,
-      icon: HybridModeIcon,
-    },
-    {
-      mode: 'manual',
-      title: 'Review',
-      subtitle: 'I pick the jobs',
-      description:
-        'Full control. Nothing is sent until you approve it; AI Apply handles the application once you do.',
-      icon: ManualModeIcon,
-    },
-  ];
-}
-
-/**
- * Radio-group keys: one tab stop (the checked mode), arrows move to the next mode
- * and pick it. A busy save keeps focus where it is; the pick waits.
- */
-function modeRadioKeys(
-  event: KeyboardEvent<HTMLElement>,
-  modes: readonly AIApplyModeId[],
-  current: AIApplyModeId,
-  disabled: boolean,
-  onPick: (mode: AIApplyModeId) => void,
-): void {
-  const step =
-    event.key === 'ArrowRight' || event.key === 'ArrowDown'
-      ? 1
-      : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-        ? -1
-        : 0;
-  if (!step) return;
-  event.preventDefault();
-  if (disabled) return;
-  const index = modes.indexOf(current);
-  const next = modes[(index + step + modes.length) % modes.length];
-  if (!next) return;
-  onPick(next);
-  event.currentTarget.querySelector<HTMLElement>(`[role="radio"][data-mode="${next}"]`)?.focus();
-}
-
-/**
- * How jobs are picked, as three large cards (Auto · Hybrid · Review), each
- * saying what the mode does. Setup leads with them; the engine pill keeps the
- * compact radios below.
- */
-export function AIApplyModeCards({
-  settings,
-  disabled,
-  onSettings,
-}: {
-  settings: AIApplyOverview['settings'];
-  disabled: boolean;
-  onSettings: (patch: AIApplySettingsPatch) => void;
-}) {
-  const threshold = settings.autoThreshold ?? AUTO_THRESHOLD_DEFAULT;
-  const options = modeOptions(threshold);
-  const pick = (mode: AIApplyModeId) => {
-    if (!disabled && mode !== settings.mode) onSettings({ mode });
-  };
-  return (
-    <div
-      role="radiogroup"
-      aria-label="How jobs are picked"
-      aria-busy={disabled || undefined}
-      className="jobs-mode-cards"
-      onKeyDown={(event) =>
-        modeRadioKeys(
-          event,
-          options.map((o) => o.mode),
-          settings.mode,
-          disabled,
-          pick,
-        )
-      }
-    >
-      {options.map(({ mode, title, description, icon: ModeIcon }) => {
-        const checked = settings.mode === mode;
-        return (
-          <button
-            key={mode}
-            type="button"
-            role="radio"
-            data-mode={mode}
-            aria-checked={checked}
-            aria-disabled={disabled || undefined}
-            tabIndex={checked ? 0 : -1}
-            onClick={() => pick(mode)}
-            className="jobs-mode-card"
-          >
-            <ModeIcon className="jobs-mode-card__icon" aria-hidden />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[length:var(--fs-sm)] font-semibold text-ink">
-                {modeLabel(mode)}
-              </span>
-              <span className="mt-0.5 block text-[length:var(--fs-xs)] leading-snug text-ink2">
-                {description}
-              </span>
-              <span className="sr-only">{title}</span>
-            </span>
-            <span aria-hidden className="jobs-mode-card__check">
-              {checked ? <CheckCircle2 className="size-5" /> : null}
-            </span>
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/**
- * How jobs are picked, as three compact radios for the engine popover, in the
- * same order and words as the Setup cards.
- */
-export function AIApplyModeRadios({
-  settings,
-  disabled,
-  onSettings,
-}: {
-  settings: AIApplyOverview['settings'];
-  disabled: boolean;
-  onSettings: (patch: AIApplySettingsPatch) => void;
-}) {
-  const threshold = settings.autoThreshold ?? AUTO_THRESHOLD_DEFAULT;
-  const modes = modeOptions(threshold).map(
-    (option) =>
-      [option.mode, option.title, option.subtitle, option.description, option.icon] as const,
-  );
-  const pick = (mode: AIApplyModeId) => {
-    if (!disabled && mode !== settings.mode) onSettings({ mode });
-  };
-  return (
-    <div
-      role="radiogroup"
-      aria-label="How jobs are picked"
-      aria-busy={disabled || undefined}
-      className="grid gap-0.5"
-      onKeyDown={(event) =>
-        modeRadioKeys(
-          event,
-          modes.map(([mode]) => mode),
-          settings.mode,
-          disabled,
-          pick,
-        )
-      }
-    >
-      {modes.map(([mode, title, subtitle, hint, ModeIcon]) => {
-        const checked = settings.mode === mode;
-        return (
-          <button
-            key={mode}
-            type="button"
-            role="radio"
-            data-mode={mode}
-            aria-checked={checked}
-            aria-disabled={disabled || undefined}
-            tabIndex={checked ? 0 : -1}
-            title={hint}
-            onClick={() => pick(mode)}
-            className={cn(
-              'flex min-h-8 items-center gap-2 rounded-md px-2 text-left text-[length:var(--fs-xs)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)] aria-disabled:opacity-60',
-              checked
-                ? 'bg-[var(--jobs-muted-fill)] text-ink'
-                : 'text-ink2 hover:bg-[var(--jobs-muted-fill)]',
-            )}
-          >
-            <ModeIcon
-              className={cn('size-3.5 shrink-0', checked ? 'text-ink' : 'text-ink3')}
-              aria-hidden
-            />
-            <span className="font-medium">{title}</span>
-            <span className="min-w-0 truncate text-[12px] text-ink3">· {subtitle}</span>
-            {checked ? (
-              <CheckCircle2 className="ml-auto size-3.5 shrink-0 text-ink2" aria-hidden />
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
+export const YOU_PICK_THE_JOBS =
+  'You pick the jobs. AI Apply fills in and sends only the ones you choose.';
 
 /** The Chrome companion's state in a few words, with the one action that fixes it. */
 function CompanionRow({
@@ -277,7 +59,7 @@ function CompanionRow({
           ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
           : bridgeState.installed
             ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
-            : 'Browser applications run in the Linear Job Companion extension.';
+            : 'Browser applications run in the Linear Jobs Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
       <Puzzle
@@ -316,9 +98,9 @@ function CompanionRow({
 }
 
 /**
- * The AI Apply engine as one pill in the command row: its mode on the pill,
- * and in the popover how jobs are picked, the Chrome companion, the private
- * apply address, run capacity and a refresh. Everything else is in Setup.
+ * The AI Apply engine as one pill in the command row: on or paused, and in the
+ * popover the Chrome companion, the private apply address, run capacity and a
+ * refresh. Everything else is in Setup.
  */
 export function AIApplyEngineMenu({
   overview,
@@ -327,7 +109,6 @@ export function AIApplyEngineMenu({
   bridgeState,
   busy,
   onRefresh,
-  onSettings,
   onToggleBrowserRunner,
   onOpenSettings,
 }: {
@@ -337,21 +118,17 @@ export function AIApplyEngineMenu({
   bridgeState: BridgeState;
   busy: boolean;
   onRefresh: () => void;
-  onSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenSettings: () => void;
 }) {
   const [copiedEmail, setCopiedEmail] = useState(false);
   const { settings, identity, counts } = overview;
-  const engineLabel = settings.enabled
-    ? `Engine on · ${modeLabel(settings.mode)}`
-    : `Engine paused · ${modeLabel(settings.mode)}`;
+  const engineLabel = settings.enabled ? 'Engine on' : 'Engine paused';
 
   return (
     <FilterDropdown
       label={engineLabel}
-      // The pill always names the mode (as "Hybrid mode ▾"); lit means the engine is on.
-      value={modeLabel(settings.mode)}
+      value={engineLabel}
       active={settings.enabled}
       icon={Cpu}
       align="end"
@@ -362,7 +139,7 @@ export function AIApplyEngineMenu({
     >
       {(close) => (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-2 p-2.5 text-[length:var(--fs-xs)]">
-          <AIApplyModeRadios settings={settings} disabled={busy} onSettings={onSettings} />
+          <p className="text-ink2">{YOU_PICK_THE_JOBS}</p>
 
           <div className="grid gap-0.5 border-t border-[var(--jobs-hairline)] pt-1.5">
             <CompanionRow

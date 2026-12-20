@@ -344,6 +344,7 @@ describe('employer detail concurrency', () => {
     expect(confirm).toHaveBeenCalledWith(
       'Move Alice to Rejected? This is a final stage and cannot be reopened.',
     );
+    await act(async () => {});
     expect(apiMocks.updateApplicantStage).not.toHaveBeenCalled();
 
     confirm.mockReturnValue(true);

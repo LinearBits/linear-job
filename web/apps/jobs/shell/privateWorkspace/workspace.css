@@ -19,26 +19,11 @@
   outline: 2px solid var(--accent-text);
   outline-offset: 4px;
 }
-.jobs-app .jw-heading,
 .jobs-app .jw-nav {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-.jobs-app .jw-heading h1 {
-  margin-right: auto;
-  font-size: 21px;
-  letter-spacing: -0.025em;
-  font-weight: 500;
-}
-.jobs-app .jw-heading > svg {
-  color: var(--accent-text);
-}
-.jobs-app .jw-heading > span {
-  color: var(--text-2);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .jobs-app .jw-nav {
   gap: 4px;
@@ -89,9 +74,6 @@
   background: white;
 }
 @media (max-width: 480px) {
-  .jobs-app .jw-heading > span {
-    display: none;
-  }
   .jobs-app .jw-nav select {
     order: 1;
     width: 100%;

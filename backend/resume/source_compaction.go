@@ -48,23 +48,18 @@ func (h *Handler) startOriginalCompaction(ctx context.Context) {
 	if !ok || !canCompactOriginals(h.files) {
 		return
 	}
-	safe.Go(ctx, "resume.source_compaction", func(ctx context.Context) {
-		after := ""
-		ticker := time.NewTicker(time.Minute)
-		defer ticker.Stop()
-		for {
-			pass, cancel := context.WithTimeout(ctx, 2*time.Minute)
-			next, err := repo.compactOriginalBatch(pass, after)
-			cancel()
-			after = next
-			if err != nil {
-				slog.Warn("resume: original compaction pass failed", "error", err)
-			}
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-			}
+	after := ""
+	compact := func(ctx context.Context, _ time.Time) {
+		pass, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		defer cancel()
+		next, err := repo.compactOriginalBatch(pass, after)
+		after = next
+		if err != nil {
+			slog.Warn("resume: original compaction pass failed", "error", err)
 		}
+	}
+	safe.Go(ctx, "resume.source_compaction", func(ctx context.Context) {
+		sweepSafely(ctx, "resume.source_compaction", time.Now().UTC(), compact)
+		repeatSweep(ctx, "resume.source_compaction", time.Minute, compact)
 	})
 }

@@ -14,6 +14,7 @@ const (
 	featureUpgrade     = "upgrade"     // a plan grants it; the account's does not
 	featureUnavailable = "unavailable" // no plan grants it yet; upgrading would not help
 	featureSignIn      = "signin"      // a guest; signing in comes first
+	featureUnknown     = "unknown"     // the plan could not be read; ask again
 )
 
 // FeatureAccess is one Jobs feature gate as the server enforces it.
@@ -67,6 +68,6 @@ func featureAccessFrom(code int, message string) FeatureAccess {
 	case http.StatusForbidden:
 		return FeatureAccess{State: featureUnavailable, Message: message}
 	default:
-		return FeatureAccess{State: featureUnavailable, Message: "access could not be checked"}
+		return FeatureAccess{State: featureUnknown, Message: "access could not be checked"}
 	}
 }

@@ -66,6 +66,8 @@ const SKIP_COPY: Record<string, string> = {
     'only a job-board link (LinkedIn, Indeed, …) is known for this role; open the employer’s own site to apply',
   [SKIP_POSSIBLE_PREVIOUS_SUBMIT]:
     'an earlier AI Apply run may already have submitted this application; check the employer site and your email first',
+  reapply_cooldown:
+    'you applied to a matching role here recently; apply manually, or shorten the re-apply cooldown in AI Apply setup',
 };
 
 /** Why the queue skipped a job, as a clause ("AI Apply skipped: …."). */

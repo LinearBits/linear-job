@@ -4,36 +4,18 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/clientip"
 )
 
-var oauthEndpointLimit = struct {
-	sync.Mutex
-	seen map[string][]time.Time
-}{seen: map[string][]time.Time{}}
+// oauthLimitKeyCap bounds the counters: callers choose part of some keys.
+const oauthLimitKeyCap = 50_000
+
+var oauthEndpointLimit = newWindowLimiter(oauthLimitKeyCap)
 
 func allowOAuthEndpoint(bucket, key string, limit int, window time.Duration, now time.Time) bool {
-	oauthEndpointLimit.Lock()
-	defer oauthEndpointLimit.Unlock()
-	if len(oauthEndpointLimit.seen) > 5000 {
-		oauthEndpointLimit.seen = map[string][]time.Time{}
-	}
-	mapKey := bucket + ":" + key
-	recent := oauthEndpointLimit.seen[mapKey][:0]
-	for _, at := range oauthEndpointLimit.seen[mapKey] {
-		if now.Sub(at) < window {
-			recent = append(recent, at)
-		}
-	}
-	if len(recent) >= limit {
-		oauthEndpointLimit.seen[mapKey] = recent
-		return false
-	}
-	oauthEndpointLimit.seen[mapKey] = append(recent, now)
-	return true
+	return oauthEndpointLimit.allow(bucket+":"+key, limit, window, now)
 }
 
 func isLoopbackHostname(host string) bool {

@@ -30,13 +30,13 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'data',
     icon: <Database className="h-4 w-4" />,
     title: 'Data the extension handles',
-    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link, saved only when you save the job), locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill. While AI Apply is on, it also handles the queued job, your applicant vault, saved and generated screening answers, the cover letter, your résumé file, employer-site account credentials issued by Linear Jobs, and email verification codes or links read from your apply inbox.',
+    body: 'Job details visible on the page (on a LinkedIn hiring post, also the post author’s name, headline, and profile link, saved only when you save the job), the employer’s website when the page names it, locally inferred job signals such as workplace type, pay, deadline, seniority, skills, visa and on-site policy, and posting age, application status, a revocable connection token, queued updates, and applicant-vault fields requested when you choose Autofill. While AI Apply is on, it also handles the queued job, your applicant vault, saved and generated screening answers, the cover letter, your résumé file, employer-site account credentials issued by Linear Jobs, and email verification codes or links read from your apply inbox.',
   },
   {
     id: 'use',
     icon: <Workflow className="h-4 w-4" />,
     title: 'How the data is used',
-    body: 'Before you save, the job’s link, title, company, and location are checked against the LinearBits Jobs catalog so the popup can say whether the posting is already listed; that lookup is not stored. Job and application details sync only to your account for pipeline tracking, ATS keyword gap scoring, and opening Linear Job for full workflows such as cover letters, answer library, network CRM, and interview prep. Vault data fills matching fields after your explicit action (with optional dry-run preview and 1-click undo). Submit detection correlates a likely application form with a confirmation page; autofill and submit detection never submit a form.',
+    body: 'Before you save, the job’s link, title, company, and location are checked against the LinearBits Jobs catalog so the popup can say whether the posting is already listed; that lookup is not stored. Job and application details sync only to your account for pipeline tracking, ATS keyword gap scoring, and opening Linear Jobs for full workflows such as cover letters, answer library, network CRM, and interview prep. Vault data fills matching fields after your explicit action (with optional dry-run preview and 1-click undo). Submit detection correlates a likely application form with a confirmation page; autofill and submit detection never submit a form.',
   },
   {
     id: 'refresh',

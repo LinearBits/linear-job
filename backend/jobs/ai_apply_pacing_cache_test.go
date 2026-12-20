@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -131,4 +132,41 @@ func TestAIApplyPacingWaiterLeavesOnItsOwnContext(t *testing.T) {
 	}
 	close(store.release)
 	<-leader
+}
+
+type failingPacingStore struct {
+	Store
+	aiApplyPacingStore
+	cfg AIApplyPacingConfig
+	err error
+}
+
+func (s *failingPacingStore) LoadAIApplyPacing(context.Context) (AIApplyPacingConfig, error) {
+	return s.cfg, s.err
+}
+
+func TestAIApplyPacingKeepsTheLastLimitsWhenTheReadFails(t *testing.T) {
+	forget := func() {
+		invalidateAIApplyPacing()
+		pacingCache.Lock()
+		pacingCache.known = false
+		pacingCache.Unlock()
+	}
+	forget()
+	t.Cleanup(forget)
+	store := &failingPacingStore{cfg: defaultAIApplyPacing(), err: errors.New("database unavailable")}
+	store.cfg.Site.SiteMinGapSeconds = 987
+	h := &Handler{repo: store}
+	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site != defaultAIApplyPacing().Site {
+		t.Fatalf("never loaded = %+v, want the defaults", cfg.Site)
+	}
+	store.err = nil
+	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site.SiteMinGapSeconds != 987 {
+		t.Fatalf("loaded gap = %d", cfg.Site.SiteMinGapSeconds)
+	}
+	invalidateAIApplyPacing()
+	store.err = errors.New("database unavailable")
+	if cfg, _, _ := h.aiApplyPacing(context.Background()); cfg.Site.SiteMinGapSeconds != 987 {
+		t.Fatalf("gap after a failed read = %d, want the admin's last setting", cfg.Site.SiteMinGapSeconds)
+	}
 }

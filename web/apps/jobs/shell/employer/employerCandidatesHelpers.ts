@@ -1,3 +1,4 @@
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import type {
   ApplicantDetail,
   ApplicantStage,
@@ -24,13 +25,13 @@ export function isTerminalStage(stage: ApplicantStage): boolean {
   return TERMINAL_STAGES.has(stage);
 }
 
-export function confirmFinalStage(stage: ApplicantStage, who: string): boolean {
-  return (
-    !isTerminalStage(stage) ||
-    window.confirm(
-      `Move ${who} to ${STAGE_LABELS[stage]}? This is a final stage and cannot be reopened.`,
-    )
-  );
+/** Asks before a move to a final stage; callers check {@link isTerminalStage} first. */
+export function confirmFinalStage(stage: ApplicantStage, who: string): Promise<boolean> {
+  return requestConfirm({
+    title: `Move to ${STAGE_LABELS[stage]}?`,
+    body: `Move ${who} to ${STAGE_LABELS[stage]}? This is a final stage and cannot be reopened.`,
+    confirmLabel: `Move to ${STAGE_LABELS[stage]}`,
+  });
 }
 
 export type TriageFilter = 'all' | 'unassigned' | 'stale';

@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { RawJsonView } from '@linearbits/sdk/ui';
 import type { SavedSearchFeedConfig, WebhookTestResult } from '@jobs/shell/jobs/data/featuresApi';
 
 interface SavedSearchFeedEditorProps {
@@ -103,9 +104,11 @@ export function SavedSearchFeedEditor({
               Dismiss
             </button>
           </div>
-          <pre className="max-h-36 overflow-auto whitespace-pre-wrap font-mono text-[10.5px] text-ink3">
-            {JSON.stringify(webhookTest.payload, null, 2)}
-          </pre>
+          <RawJsonView
+            data={webhookTest.payload}
+            copyLabel="Copy webhook payload"
+            className="max-h-36"
+          />
         </div>
       ) : null}
       {feed?.rssFeedUrl && (

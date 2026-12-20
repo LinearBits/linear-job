@@ -59,7 +59,7 @@ describe('Company Radar static dataset', () => {
       { n: 'Airbnb', s: 'airbnb', p: 'greenhouse', t: 'airbnb' },
     ];
     expect(filterRadarCompanies(sample, { query: 'curs' }).map((c) => c.s)).toEqual(['cursor']);
-    expect(filterRadarCompanies(sample, { provider: 'greenhouse' }).map((c) => c.s)).toEqual([
+    expect(filterRadarCompanies(sample, { providers: ['greenhouse'] }).map((c) => c.s)).toEqual([
       'anthropic',
       'airbnb',
     ]);

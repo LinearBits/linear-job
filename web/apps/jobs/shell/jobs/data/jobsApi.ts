@@ -483,6 +483,8 @@ export interface ManualApplicationInput extends Omit<ApplicationLeadFields, 'sno
   url?: string;
   status?: ApplicationStatus;
   notes?: string;
+  /** The posting's text, kept with the role and scored against the main résumé. */
+  description?: string;
 }
 
 export async function createManualApplication(

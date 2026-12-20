@@ -398,7 +398,6 @@ function AIApplyWorkspace() {
         onOpenPreflight={() => setPreflightOpen(true)}
         onOpenSimulator={setSimulatorTarget}
         onRefresh={() => void load()}
-        onUpdateSettings={updateSettings}
         onToggleBrowserRunner={handleToggleBrowserRunner}
         onOpenAutomation={handleOpenAutomation}
         onChooseSaved={chooseSaved}

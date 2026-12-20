@@ -229,4 +229,16 @@ describe('proof screenshots in the run inspector', () => {
     );
     expect(screen.queryByRole('region', { name: 'Page captures' })).toBeNull();
   });
+
+  it('approves a whole cover letter, longer than an ordinary answer may be', async () => {
+    const letter = `Dear team, ${'I build reliable systems. '.repeat(150)}`.trim();
+    reviewApi.approveAIApplyRun.mockResolvedValue({ ok: true, run: heldRun() });
+    renderInspector(heldRun({ reviewAnswers: [{ question: 'Cover letter', answer: letter }] }));
+    fireEvent.click(screen.getByRole('button', { name: /Approve answers/ }));
+    await waitFor(() =>
+      expect(reviewApi.approveAIApplyRun).toHaveBeenCalledWith('run-1', [
+        { question: 'Cover letter', answer: letter },
+      ]),
+    );
+  });
 });

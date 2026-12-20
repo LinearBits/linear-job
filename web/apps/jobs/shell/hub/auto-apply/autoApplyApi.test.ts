@@ -12,6 +12,7 @@ import { getActiveRole, setActiveRole } from '@jobs/shell/roles/activeRole';
 import {
   fetchReviewDeck,
   getApplyPreferences,
+  getCandidateInboxActivity,
   getCandidateInboxUnread,
   getFirstPartyMessageThread,
   listFirstPartyMessageThreads,
@@ -186,6 +187,33 @@ describe('first-party candidate messaging api', () => {
 
     await expect(getCandidateInboxUnread()).resolves.toBe(155);
     expect(fetchMock).toHaveBeenCalledWith('/api/jobs/inbox?limit=1', expect.anything());
+  });
+
+  it('reads the newest notification before the thread counts that must include it', async () => {
+    const order: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        order.push(url);
+        await Promise.resolve();
+        return {
+          ok: true,
+          status: 200,
+          json: async () => {
+            order.push(`read ${url}`);
+            return url.includes('/api/jobs/inbox')
+              ? { notifications: [{ id: 42, kind: 'match' }], unread: 1, unreadUpdates: 1 }
+              : { threads: [], total: 0, unread: 1 };
+          },
+        };
+      }),
+    );
+
+    await expect(getCandidateInboxActivity()).resolves.toEqual({
+      unread: 3,
+      newestNotificationId: 42,
+    });
+    expect(order.slice(0, 2)).toEqual(['/api/jobs/inbox?limit=1', 'read /api/jobs/inbox?limit=1']);
   });
 
   it('requests only matching update pages', async () => {

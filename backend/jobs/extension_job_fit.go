@@ -112,7 +112,7 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 
 	if h.resumes != nil && (jd != "" || title != "") {
 		resolvedID, mapping, found, _ := h.resolveExtensionResumeMapping(r.Context(), profileID, strings.TrimSpace(body.ResumeID), strings.TrimSpace(body.VariantID))
-		if found && len(mapping) > 0 {
+		if found && resumeHasEvidence(mapping) {
 			eval := h.scoreFitOne(r.Context(), resolvedID, mapping, JobMatchData{
 				Title:       title,
 				CompanyName: company,
@@ -140,6 +140,12 @@ func (h *Handler) handleExtensionJobFit(w http.ResponseWriter, r *http.Request) 
 				Description: jd,
 			}); rec.RecommendedResumeID != "" {
 				resp["recommendedResumeId"] = rec.RecommendedResumeID
+				for _, candidate := range rec.Recommendations {
+					if candidate.ResumeID == resolvedID {
+						resp["resumeTitle"] = candidate.Title
+						break
+					}
+				}
 				if len(rec.Recommendations) > 0 {
 					resp["recommendedResumeTitle"] = rec.Recommendations[0].Title
 					resp["recommendedResumeScore"] = rec.Recommendations[0].Score

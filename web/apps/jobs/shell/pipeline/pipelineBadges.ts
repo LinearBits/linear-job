@@ -3,10 +3,13 @@ import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
+import {
+  subscribeNotificationEvents,
+  type LiveNotificationEvent,
+} from '@jobs/platform/api/notificationApi';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
-import { getCandidateInboxUnread } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { isActiveStatus } from '@jobs/shell/hub/applications/pipelineMeta';
 import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
 
@@ -106,30 +109,42 @@ const inboxWatchers = new Map<symbol, string>();
 let inboxAccountKey: string | null = null;
 let stopInboxWatch: (() => void) | null = null;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+/** Every notification up to this ID is already in the published count. */
+let countedThroughId = 0;
+/** Newest event waiting on the timer; Infinity for a tick that carries no ID. */
+let pendingEventId = 0;
 
 function refreshInboxUnread(): void {
   const accountKey = inboxAccountKey;
   if (!accountKey) return;
   const version = ++inboxRefreshVersion;
-  void getCandidateInboxUnread()
-    .then((count) => {
+  void getCandidateInboxActivity()
+    .then(({ unread, newestNotificationId }) => {
       if (
         version === inboxRefreshVersion &&
         inboxAccountKey === accountKey &&
         [...inboxWatchers.values()].includes(accountKey)
       ) {
-        publishInboxUnread(count);
+        countedThroughId = newestNotificationId;
+        publishInboxUnread(unread);
       }
     })
     .catch(() => undefined);
 }
 
-/** A burst of live events (a reconnect replays the backlog) costs one re-read. */
-function scheduleInboxRefresh(): void {
+/**
+ * A burst of live events costs one re-read. A new tab's stream replays the
+ * whole backlog in batches seconds apart, so events already counted cost none.
+ */
+function scheduleInboxRefresh(event: LiveNotificationEvent): void {
+  const eventId = event.scope === 'candidate' ? event.id : undefined;
+  pendingEventId = Math.max(pendingEventId, eventId ?? Infinity);
   if (refreshTimer) clearTimeout(refreshTimer);
   refreshTimer = setTimeout(() => {
     refreshTimer = null;
-    refreshInboxUnread();
+    const newest = pendingEventId;
+    pendingEventId = 0;
+    if (newest > countedThroughId) refreshInboxUnread();
   }, EVENT_REFRESH_MS);
 }
 
@@ -139,6 +154,8 @@ function watchInbox(accountKey: string): () => void {
   inboxWatchers.set(token, accountKey);
   if (inboxAccountKey !== accountKey) {
     inboxAccountKey = accountKey;
+    countedThroughId = 0;
+    pendingEventId = 0;
     if (refreshTimer) clearTimeout(refreshTimer);
     refreshTimer = null;
     stopInboxWatch?.();

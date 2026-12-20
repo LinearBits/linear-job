@@ -1,4 +1,5 @@
-import { ExternalLink, FileText } from 'lucide-react';
+import { FileText } from 'lucide-react';
+import { TextLink } from '@linearbits/sdk/ui';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 
 const SOURCE_NAMES: Record<string, string> = {
@@ -37,10 +38,9 @@ export function LinkOutNotice({ url }: { url: string }) {
         <p className="text-sm font-semibold tracking-[-0.01em] text-ink">
           This is an excerpt of the posting
         </p>
-        <a href={url} target="_blank" rel="noopener noreferrer" className="jobs-card__link mt-2">
+        <TextLink href={url} className="mt-2 text-sm">
           Read the full posting on {source}
-          <ExternalLink className="h-3 w-3" aria-hidden />
-        </a>
+        </TextLink>
       </div>
     </div>
   );

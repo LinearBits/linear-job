@@ -172,6 +172,27 @@ func stringValue(value *string) string {
 	return *value
 }
 
+// notificationPageSize is how many events of each scope one stream read returns.
+const notificationPageSize = 100
+
+// NotificationReplayStart returns the cursors from which the newest page of
+// each scope is replayed. A stream opened without a cursor would otherwise
+// replay the member's whole history, a page per poll.
+func (r *Repository) NotificationReplayStart(ctx context.Context, profileID, organizationID string) (candidateAfter, employerAfter int64, err error) {
+	err = r.db.Pool().QueryRow(ctx, `
+		select
+		  coalesce((
+		    select id from linear_job.jobtrace_notifications
+		    where profile_id=$1::uuid
+		    order by id desc offset $3 limit 1), 0),
+		  coalesce((
+		    select id from linear_job.employer_notifications
+		    where profile_id=$1::uuid and organization_id=nullif($2, '')::uuid
+		    order by id desc offset $3 limit 1), 0)`,
+		profileID, organizationID, notificationPageSize).Scan(&candidateAfter, &employerAfter)
+	return candidateAfter, employerAfter, err
+}
+
 func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, organizationID string, candidateAfter, employerAfter int64) ([]NotificationEvent, int64, int64, error) {
 	var active bool
 	if err := r.db.Pool().QueryRow(ctx, `
@@ -189,7 +210,7 @@ func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, orga
 		select id, kind, title, body, created_at
 		from linear_job.jobtrace_notifications
 		where profile_id=$1::uuid and id > $2
-		order by id limit 100`, profileID, candidateAfter)
+		order by id limit $3`, profileID, candidateAfter, notificationPageSize)
 	if err != nil {
 		return nil, candidateAfter, employerAfter, err
 	}
@@ -217,7 +238,7 @@ func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, orga
 		select id, organization_id::text, kind, title, body, created_at
 		from linear_job.employer_notifications
 		where profile_id=$1::uuid and organization_id=$2::uuid and id > $3
-		order by id limit 100`, profileID, organizationID, employerAfter)
+		order by id limit $4`, profileID, organizationID, employerAfter, notificationPageSize)
 	if err != nil {
 		return nil, candidateAfter, employerAfter, err
 	}

@@ -205,6 +205,12 @@ select
 from linear_job.jobtrace_interview_events
 where status = 'action_required'
   and created_at <= sqlc.arg(cutoff)::timestamptz
+  and not exists (
+    select 1 from linear_job.jobtrace_interview_event_reminders r
+    where r.event_id = jobtrace_interview_events.id
+      and r.reminder_key = sqlc.arg(reminder_key)
+      and r.delivered_at is not null
+  )
   and (
     not sqlc.arg(has_cursor)::bool
     or (created_at, id) > (

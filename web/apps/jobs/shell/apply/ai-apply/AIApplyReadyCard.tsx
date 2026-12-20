@@ -588,10 +588,6 @@ export function AIApplyReadyCard({
               No saved jobs waiting. Save roles from{' '}
               <Link to={JOBS_PATHS.search} className="font-medium text-ink2 hover:underline">
                 Find jobs
-              </Link>{' '}
-              or the{' '}
-              <Link to={JOBS_PATHS.applyAI} className="font-medium text-ink2 hover:underline">
-                match deck
               </Link>
               .
             </>

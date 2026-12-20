@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { PanelLoading } from '../PanelLoading';
 import {
-  Bot,
   Briefcase,
   Check,
   Crosshair,
@@ -54,7 +53,7 @@ import {
   type CsvField,
 } from './applyPreferencesModel';
 
-/** AI Apply preferences — targeting for the match deck. */
+/** Match preferences: the roles, places and pay the candidate wants. */
 export function ApplyPreferencesPanel({
   onDirtyChange,
 }: {
@@ -652,30 +651,6 @@ export function ApplyPreferencesPanel({
           </div>
         </details>
       </ApplyFormSection>
-
-      <label className="flex cursor-pointer items-start gap-2 border-t border-[var(--jobs-hairline)] pt-3">
-        <Bot className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span
-            id="apply-prefs-autopilot-label"
-            className="text-[length:var(--fs-xs)] font-semibold tracking-[-0.01em] text-ink"
-          >
-            Daily matches
-          </span>
-          <span id="apply-prefs-autopilot-hint" className="text-[12px] leading-4 text-ink3">
-            Adds new matches to your deck each day, up to the daily cap. Nothing is sent until you
-            review it.
-          </span>
-        </span>
-        <input
-          type="checkbox"
-          aria-labelledby="apply-prefs-autopilot-label"
-          aria-describedby="apply-prefs-autopilot-hint"
-          checked={prefs.autopilotEnabled}
-          onChange={(e) => set('autopilotEnabled', e.target.checked)}
-          className="mt-0.5 size-4 shrink-0 accent-[var(--accent)]"
-        />
-      </label>
 
       <div className="flex items-center gap-3 border-t border-[var(--jobs-hairline)] pt-3">
         <button

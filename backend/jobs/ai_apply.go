@@ -10,10 +10,10 @@ import (
 	"time"
 	"unicode/utf8"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	sharedcrypto "github.com/LinearBits/linear-bits/shared/crypto"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // AI Apply: the candidate picks jobs (or lets matching pick them), and an
@@ -48,6 +48,8 @@ type profileLoader interface {
 	ProfileByID(ctx context.Context, id string) (*profile.Profile, error)
 }
 
+var errProfileNotFound = errors.New("profile not found")
+
 // profileByID loads a full profile for requests authenticated without a
 // session (extension token, background worker) so plan gates still apply.
 func (h *Handler) profileByID(ctx context.Context, id string) (*profile.Profile, error) {
@@ -60,7 +62,7 @@ func (h *Handler) profileByID(ctx context.Context, id string) (*profile.Profile,
 		return nil, err
 	}
 	if p == nil {
-		return nil, errors.New("profile not found")
+		return nil, errProfileNotFound
 	}
 	return p, nil
 }

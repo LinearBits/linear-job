@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import {
   EmployerApiError,
@@ -247,9 +249,22 @@ export function EmployerJobs({
     }
     const problem = editor ? jobEditorProblem(editor) : '';
     if (dirty && !editor?.title.trim()) {
-      if (!window.confirm('Discard this untitled draft?')) return;
+      if (
+        !(await requestConfirm({
+          title: 'Discard draft?',
+          body: 'Discard this untitled draft?',
+          confirmLabel: 'Discard draft',
+          cancelLabel: 'Keep editing',
+        }))
+      ) {
+        return;
+      }
     } else if (dirty && problem) {
-      if (!window.confirm(`${problem}\n\nLeave and lose the changes that have not saved?`)) return;
+      if (
+        !(await confirmDiscard(`${problem}\n\nLeave and lose the changes that have not saved?`))
+      ) {
+        return;
+      }
     } else if (dirty) {
       const live = jobs.some((job) => job.id === editingId && job.status === 'published');
       if (live) {

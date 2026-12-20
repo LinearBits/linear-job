@@ -260,15 +260,16 @@ func TestAIApplyPreflightCountsAJobAndItsApplicationOnce(t *testing.T) {
 	}
 }
 
-// countingFeatureStore counts the per-target reads preflight makes.
+// countingFeatureStore counts the targets preflight reads.
 type countingFeatureStore struct {
 	*featureTestStore
-	appReads, jobReads int
+	appLookups, appReads, jobReads int
 }
 
-func (m *countingFeatureStore) GetApplication(ctx context.Context, id, profileID string) (*Application, error) {
-	m.appReads++
-	return m.featureTestStore.GetApplication(ctx, id, profileID)
+func (m *countingFeatureStore) ListApplicationsByIDs(ctx context.Context, profileID string, ids []string) ([]Application, error) {
+	m.appLookups++
+	m.appReads += len(ids)
+	return m.featureTestStore.ListApplicationsByIDs(ctx, profileID, ids)
 }
 
 func (m *countingFeatureStore) GetJob(ctx context.Context, id string) (*JobDetail, error) {
@@ -304,6 +305,9 @@ func TestAIApplyPreflightCountsALongQueueWithBoundedReads(t *testing.T) {
 	}
 	if store.appReads != maxPreflightInspected || store.jobReads != maxPreflightInspected {
 		t.Fatalf("reads: applications %d, jobs %d; want %d each", store.appReads, store.jobReads, maxPreflightInspected)
+	}
+	if store.appLookups != 1 {
+		t.Fatalf("application lookups = %d, want 1", store.appLookups)
 	}
 }
 

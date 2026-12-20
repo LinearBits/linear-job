@@ -15,6 +15,10 @@ vi.mock('@jobs/shell/hub/shared/extensionApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/hub/shared/extensionApi')>()),
   createExtensionDevice: (...args: unknown[]) => createExtensionDevice(...args),
 }));
+const plan = vi.hoisted(() => ({ aiApply: true }));
+vi.mock('@/hooks/useEntitlements', () => ({
+  useEntitlements: () => ({ can: () => plan.aiApply }),
+}));
 const siteConfig = vi.hoisted(() => ({ jobs: undefined as unknown }));
 vi.mock('@/platform/config/siteConfigContext', () => ({
   useSiteConfig: () => ({ config: { jobs: siteConfig.jobs } }),
@@ -140,6 +144,35 @@ describe('CompanionPanel pairing', () => {
     expect(screen.getByText('Connected')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
     expect(screen.getByRole('link', { name: /Open AI Apply/ })).toBeTruthy();
+  });
+});
+
+describe('CompanionPanel plan', () => {
+  const member = {
+    isAnonymous: false,
+    userId: 'member-1',
+    profile: { id: 'member-1' },
+  } as unknown as AuthApi;
+  const renderAs = (aiApply: boolean, state: Partial<CompanionBridgeState>) => {
+    plan.aiApply = aiApply;
+    return render(
+      <AuthContext.Provider value={member}>
+        <MemoryRouter>
+          <CompanionPanel bridge={bridgeWith(state)} />
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+  };
+
+  it('trusts the account over an extension that last saw the old plan', () => {
+    renderAs(true, { aiApplyEntitled: false, aiApplyPauseReason: 'pro', aiApplyEnabled: false });
+    expect(screen.queryByText(/AI Apply · Pro/)).toBeNull();
+    expect(screen.queryByText(/AI Apply requires Pro/)).toBeNull();
+  });
+
+  it('stays locked on a plan without AI Apply, whatever the extension last saw', () => {
+    renderAs(false, { aiApplyEntitled: true });
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
   });
 });
 

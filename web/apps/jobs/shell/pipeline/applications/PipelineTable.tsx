@@ -25,9 +25,11 @@ import {
 } from '@jobs/shell/hub/applications/pipelineMeta';
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { ApplicationActionsMenu } from './ApplicationActionsMenu';
+import { FitBadge } from './ApplicationFit';
 import { ApplicationMailBadge } from './ApplicationMailBadge';
 import {
   applicationCompany,
+  applicationPay,
   applicationPlace,
   applicationTitle,
   postingNotice,
@@ -36,8 +38,9 @@ import {
 import { interviewWhen, isStaleApplication, needsFollowUp } from './trackerSignals';
 import type { ApplicationMailIndex } from './useApplicationMail';
 import '../playCards.css';
+import './applicationFit.css';
 
-type SortKey = 'applied' | 'updated' | 'title' | 'company' | 'stage';
+type SortKey = 'applied' | 'updated' | 'title' | 'company' | 'stage' | 'match';
 
 export interface TableSort {
   key: SortKey;
@@ -45,7 +48,7 @@ export interface TableSort {
 }
 
 const DEFAULT_TABLE_SORT: TableSort = { key: 'updated', dir: 'desc' };
-const SORT_KEYS: readonly SortKey[] = ['updated', 'applied', 'title', 'company', 'stage'];
+const SORT_KEYS: readonly SortKey[] = ['updated', 'applied', 'title', 'company', 'stage', 'match'];
 
 /** A `?sort=company-asc` value back to a sort; anything unknown is the default. */
 export function parseTableSort(raw: string | null): TableSort {
@@ -63,7 +66,7 @@ export function tableSortParam(sort: TableSort): string | null {
 
 function nextTableSort(current: TableSort, key: SortKey): TableSort {
   if (current.key === key) return { key, dir: current.dir === 'asc' ? 'desc' : 'asc' };
-  return { key, dir: key === 'updated' || key === 'applied' ? 'desc' : 'asc' };
+  return { key, dir: key === 'updated' || key === 'applied' || key === 'match' ? 'desc' : 'asc' };
 }
 
 const updatedAt = (app: Application) => Date.parse(app.updatedAt) || 0;
@@ -83,6 +86,11 @@ export function sortApplications(
     if (key === 'stage') {
       const order = APPLICATION_STATUSES.indexOf(a.status) - APPLICATION_STATUSES.indexOf(b.status);
       return order !== 0 ? sign * order : updatedAt(b) - updatedAt(a) || tie();
+    }
+    if (key === 'match') {
+      if (!a.fit) return b.fit ? 1 : updatedAt(b) - updatedAt(a) || tie();
+      if (!b.fit) return -1;
+      return sign * (a.fit.score - b.fit.score) || tie();
     }
     if (key === 'applied') {
       const left = Date.parse(a.appliedAt ?? '');
@@ -264,6 +272,9 @@ export function PipelineTable({
               <th className="px-3 py-2 font-medium max-sm:hidden" aria-sort={ariaSort('company')}>
                 <SortButton label="Company" sortKey="company" sort={sort} onSort={toggleSort} />
               </th>
+              <th className="px-3 py-2 font-medium max-sm:hidden" aria-sort={ariaSort('match')}>
+                <SortButton label="Match" sortKey="match" sort={sort} onSort={toggleSort} />
+              </th>
               <th className="px-3 py-2 font-medium" aria-sort={ariaSort('stage')}>
                 <SortButton label="Stage" sortKey="stage" sort={sort} onSort={toggleSort} />
               </th>
@@ -293,6 +304,7 @@ export function PipelineTable({
               const title = applicationTitle(app);
               const company = applicationCompany(app);
               const place = applicationPlace(app);
+              const pay = applicationPay(app);
               const posting = postingNotice(app);
               const event = stageEvent(app);
               const stage = stageOf(app.status);
@@ -351,12 +363,12 @@ export function PipelineTable({
                       >
                         {title}
                       </span>
-                      {place ? (
+                      {place || pay ? (
                         <span
                           aria-hidden
-                          className="hidden max-w-full truncate text-ink3 xl:inline"
+                          className="hidden max-w-full truncate text-ink3 sm:inline"
                         >
-                          {place}
+                          {[place, pay].filter(Boolean).join(' · ')}
                         </span>
                       ) : null}
                       <span aria-hidden className="max-w-full truncate text-ink3 sm:hidden">
@@ -382,6 +394,9 @@ export function PipelineTable({
                         {company}
                       </span>
                     </div>
+                  </td>
+                  <td className={cn(CELL, 'max-sm:hidden')}>
+                    {app.fit ? <FitBadge fit={app.fit} /> : <span className="text-ink3">—</span>}
                   </td>
                   <td className={CELL}>
                     <div className="inline-flex items-center gap-1.5">

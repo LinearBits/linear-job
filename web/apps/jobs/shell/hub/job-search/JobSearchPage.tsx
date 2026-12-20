@@ -5,6 +5,7 @@ import { track } from '@/lib/analytics/track';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -111,7 +112,6 @@ export function JobSearchPage({
   const { push: toast } = useToast();
   const country = JOBS_COUNTRY;
   const { configured, userId, isAnonymous, impersonating, refreshProfile } = useAuth();
-  const { can } = useEntitlements();
   const signedIn = configured && !isAnonymous && !!userId;
   // Load the encyclopedia's skill vocabulary once for every card and the drawer.
   useSkillVocabulary();
@@ -122,9 +122,9 @@ export function JobSearchPage({
   const companion = useCompanionBridge();
   const [aiQueuedAppIds, setAiQueuedAppIds] = useState<Set<string>>(() => new Set());
   const [aiApplyingJobId, setAiApplyingJobId] = useState<string | null>(null);
-  const hasAutoApply = can('auto_apply');
+  const aiApplyPlan = useAiApplyPlan(useEntitlements().can);
   const canTriggerAIApply = useFeatureFlag('jobs_ai_apply') && signedIn && canWrite;
-  const aiApplyEnabledForUser = canTriggerAIApply && hasAutoApply;
+  const aiApplyEnabledForUser = canTriggerAIApply && aiApplyPlan === 'granted';
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'job-search');
 
@@ -496,7 +496,7 @@ export function JobSearchPage({
       if (!canTriggerAIApply || aiApplyingJobId) return;
       const existing = applicationsByJobRef.current.get(job.id);
       if (!aiApplyEligible(job, existing ?? null)) return;
-      if (!hasAutoApply) {
+      if (aiApplyPlan === 'locked') {
         if (aiApplyUpgradeAvailable) startAIApplyUpgrade();
         else toast('AI Apply is a Pro feature. Upgrade to Pro to automate applications.', 'info');
         return;
@@ -544,10 +544,10 @@ export function JobSearchPage({
     },
     [
       aiApplyingJobId,
+      aiApplyPlan,
       aiApplyUpgradeAvailable,
       canTriggerAIApply,
       companion,
-      hasAutoApply,
       navigate,
       refreshProductData,
       startAIApplyUpgrade,
@@ -856,7 +856,7 @@ export function JobSearchPage({
             onSelectedSaved={confirmSaved}
             onUnsave={handleUnsaveJob}
             {...(canTriggerAIApply ? { onAIApply: handleQuickAIApply } : {})}
-            aiApplyProLocked={!hasAutoApply}
+            aiApplyProLocked={aiApplyPlan === 'locked'}
             aiQueuedAppIds={aiQueuedAppIds}
             aiApplyingJobId={aiApplyingJobId}
           />

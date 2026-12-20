@@ -12,6 +12,7 @@ import { APPLY_BTN_SOFT, ApplyErrorNotice } from '../applyUi';
 import {
   cancelAIApplyRun,
   canceledReason,
+  completeAIApplyRun,
   getAIApplyActivity,
   getAIApplyOverview,
   getEmailApplyReviews,
@@ -242,24 +243,35 @@ export function AIApplyGatedWorkspace({
     [loadEmailReviews, removeEmailReview],
   );
 
-  const handleCancelDowngradedRun = useCallback(async (run: AIApplyRun) => {
-    if (actionPending.current) return;
-    actionPending.current = true;
-    setBusy(`cancel:${run.id}`);
-    try {
-      const canceled = await cancelAIApplyRun(run.id);
-      const replace = (item: AIApplyRun) => (item.id === run.id ? canceled : item);
-      setSavedOverview((value) => (value ? { ...value, runs: value.runs.map(replace) } : value));
-      setFallbackActivity((value) => (value ? { ...value, runs: value.runs.map(replace) } : value));
-      notifyCreditsChanged();
-      setActionError('');
-    } catch {
-      setActionError('Could not cancel that run. Try again.');
-    } finally {
-      actionPending.current = false;
-      setBusy(null);
-    }
-  }, []);
+  const handleDowngradedRun = useCallback(
+    async (run: AIApplyRun, action: 'cancel' | 'complete') => {
+      if (actionPending.current) return;
+      actionPending.current = true;
+      setBusy(`${action}:${run.id}`);
+      try {
+        const settled = await (action === 'cancel'
+          ? cancelAIApplyRun(run.id)
+          : completeAIApplyRun(run.id));
+        const replace = (item: AIApplyRun) => (item.id === run.id ? settled : item);
+        setSavedOverview((value) => (value ? { ...value, runs: value.runs.map(replace) } : value));
+        setFallbackActivity((value) =>
+          value ? { ...value, runs: value.runs.map(replace) } : value,
+        );
+        notifyCreditsChanged();
+        setActionError('');
+      } catch {
+        setActionError(
+          action === 'cancel'
+            ? 'Could not cancel that run. Try again.'
+            : 'Could not mark that run as applied. Try again.',
+        );
+      } finally {
+        actionPending.current = false;
+        setBusy(null);
+      }
+    },
+    [],
+  );
 
   const savedRuns = fallbackActivity?.runs ?? savedOverview?.runs ?? [];
   const savedAccounts = savedOverview?.accounts ?? [];
@@ -289,7 +301,7 @@ export function AIApplyGatedWorkspace({
       {showPlanGate ? (
         <AIApplyUpsell
           title="Unlock AI Apply"
-          lede="AI Apply finds roles that fit and applies on the employer's site for you, from your own apply address."
+          lede="You pick the jobs. AI Apply fills in and submits each application on the employer's site, from your own apply address."
         />
       ) : null}
       {showExtensionSetup ? (
@@ -341,12 +353,22 @@ export function AIApplyGatedWorkspace({
                             View proof
                           </button>
                         ) : null}
+                        {run.status === 'needs_user' && run.reason === 'uncertain-submit' ? (
+                          <button
+                            type="button"
+                            className={APPLY_BTN_SOFT}
+                            disabled={busy !== null}
+                            onClick={() => void handleDowngradedRun(run, 'complete')}
+                          >
+                            Mark as applied
+                          </button>
+                        ) : null}
                         {open ? (
                           <button
                             type="button"
                             className={APPLY_BTN_SOFT}
                             disabled={busy !== null}
-                            onClick={() => void handleCancelDowngradedRun(run)}
+                            onClick={() => void handleDowngradedRun(run, 'cancel')}
                           >
                             Cancel
                           </button>
@@ -374,7 +396,7 @@ export function AIApplyGatedWorkspace({
               accounts={savedAccounts}
               hasSharedPassword={Boolean(
                 savedOverview?.identity.hasCustomPassword &&
-                  !savedOverview?.identity.sharedPasswordWeak,
+                !savedOverview?.identity.sharedPasswordWeak,
               )}
               secretsReady={savedOverview?.identity.secretsReady ?? false}
               onChanged={() => void loadSavedOverview()}

@@ -470,8 +470,8 @@ export function matchingSiteAccount(
 
 const HOLD_COPY: Record<AIApplyHoldReason, string> = {
   personal_daily: 'Waiting: you reached your daily limit.',
-  mode_paused: 'Waiting: this mode is paused for now.',
-  daily: "Waiting: today's limit for this mode is used.",
+  mode_paused: 'Waiting: applications are paused for now.',
+  daily: "Waiting: today's limit is used.",
   hourly: "Waiting: this hour's limit is used.",
   gap: 'Spacing applications out.',
   site_daily: 'Waiting: already applied at this employer today.',

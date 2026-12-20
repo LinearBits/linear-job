@@ -123,17 +123,20 @@ select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_
 		return "", false, false, err
 	}
 	if revoked != nil {
+		// revoked_at is the database's clock; reading "now" from there too keeps a
+		// few milliseconds of skew from ending the grace window early.
 		var hasUnusedActiveSibling bool
+		var dbNow time.Time
 		if activeErr := tx.QueryRow(ctx, `
 select exists(
   select 1 from linear_job.jobtrace_oauth_tokens
    where profile_id = $1::uuid and client_id = $2
      and revoked_at is null and refresh_expires_at > now()
      and last_used_at is null
-)`, profileID, clientID).Scan(&hasUnusedActiveSibling); activeErr != nil {
+), clock_timestamp()`, profileID, clientID).Scan(&hasUnusedActiveSibling, &dbNow); activeErr != nil {
 			return "", false, false, activeErr
 		}
-		if shouldGraceConcurrentRefresh(revoked, refreshExpires, hasUnusedActiveSibling, time.Now()) {
+		if shouldGraceConcurrentRefresh(revoked, refreshExpires, hasUnusedActiveSibling, dbNow) {
 			return "", false, false, tx.Commit(ctx)
 		}
 		if _, err := tx.Exec(ctx, `

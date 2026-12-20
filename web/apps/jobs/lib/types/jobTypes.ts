@@ -1,3 +1,4 @@
+import type { ApplicationCapture } from './applicationCapture';
 import type { BoardEligibility, MatchCoverage, MatchScorerVersion } from './boardRankingTypes';
 import type { ApplicationLeadFields } from './applicationLeadTypes';
 import type { RoleCategory } from './roleTaxonomy';
@@ -338,7 +339,7 @@ export type ApplicationStatus =
 
 type ApplyMethod = 'assisted' | 'external' | 'manual' | 'email' | 'internal' | 'ai' | '';
 
-export interface Application extends ApplicationLeadFields {
+export interface Application extends ApplicationLeadFields, ApplicationCapture {
   captureSource?: string;
   forwardedEmail?: { sender: string; subject: string; date: string; messageId: number };
   pipelineActivityAt?: string;

@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Award,
@@ -12,6 +12,7 @@ import {
   Download,
   ExternalLink,
   FileText,
+  Globe,
   History,
   Link2,
   MapPin,
@@ -28,7 +29,7 @@ import { Button } from '@linearbits/shared/ui/formControls';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
-import { salaryLabel } from '@jobs/lib/format/formatSalary';
+import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { isPlainPrimaryClick } from '@jobs/shell/hub/shared/companionCapabilities';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
@@ -43,6 +44,8 @@ import { TentativeApplicationReview } from './TentativeApplicationReview';
 import type { NoteFactKey, ParsedNotes } from './applicationNotes';
 import { APPLY_METHOD_LABEL, exactDate, NOTE_ONLY_FACTS } from './applicationDetailParts';
 import { PostingNoticeTag } from './PostingNoticeTag';
+import { ApplicationJobBrief } from './ApplicationFit';
+import { applicationPay, linkHost, manualApplyUrl } from './applicationText';
 import { interviewWhen } from './trackerSignals';
 
 function buildApplicationGlanceItems({
@@ -70,7 +73,7 @@ function buildApplicationGlanceItems({
   });
   const channel = noteFact('channel');
   const method = APPLY_METHOD_LABEL[app.applyMethod ?? ''];
-  if (channel || method) {
+  if (channel || (method && app.status !== 'saved')) {
     glance.push({
       key: 'channel',
       icon: MousePointerClick,
@@ -111,7 +114,7 @@ function buildApplicationGlanceItems({
     });
   }
   const notePay = noteFact('salary');
-  const postedPay = app.job ? salaryLabel(app.job) : null;
+  const postedPay = applicationPay(app);
   if (notePay || postedPay) {
     glance.push({
       key: 'pay',
@@ -120,6 +123,33 @@ function buildApplicationGlanceItems({
       value: notePay?.value ?? postedPay,
       hint: !notePay ? 'As posted' : postedPay ? `Posted ${postedPay}` : undefined,
       fromNotes: Boolean(notePay),
+    });
+  }
+  const website = safeExternalUrl(app.companyWebsite);
+  if (website) {
+    glance.push({
+      key: 'website',
+      icon: Globe,
+      label: 'Company website',
+      value: (
+        <a
+          className="text-[var(--jh-ink)] hover:underline"
+          href={website}
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          {linkHost(website)}
+        </a>
+      ),
+    });
+  }
+  if (app.postedAt) {
+    glance.push({
+      key: 'posted',
+      icon: CalendarClock,
+      label: 'Posted',
+      value: relativeTime(app.postedAt),
+      title: exactDate(app.postedAt) ?? undefined,
     });
   }
   if (interview) {
@@ -169,13 +199,15 @@ function buildApplicationGlanceItems({
       fromNotes: true,
     });
   }
-  glance.push({
-    key: 'updated',
-    icon: History,
-    label: 'Last updated',
-    value: exactDate(app.updatedAt) ?? 'Not recorded',
-    hint: app.updatedAt ? relativeTime(app.updatedAt) : undefined,
-  });
+  if (app.status !== 'saved') {
+    glance.push({
+      key: 'updated',
+      icon: History,
+      label: 'Last updated',
+      value: exactDate(app.updatedAt) ?? 'Not recorded',
+      hint: app.updatedAt ? relativeTime(app.updatedAt) : undefined,
+    });
+  }
   return glance;
 }
 
@@ -220,13 +252,18 @@ export function ApplicationDetailOverview({
   onSendWithAIApply: () => void;
   onOpenComposer: () => void;
   onOpenScheduler: () => void;
-  onOpenWithCompanion: () => void;
+  onOpenWithCompanion: (url?: string) => void;
   onCopyTitle: () => void;
   onCopyLink: () => void;
   onConfirmRemove: () => void;
   onAddToCalendar: () => void;
 }) {
   const stageId = useId();
+  // Kept by id: the detail stays mounted while the reader steps between roles.
+  const [applyingId, setApplyingId] = useState<string | null>(null);
+  const applying = applyingId === app.id;
+  const applyUrl = manualApplyUrl(app);
+  const toApply = canWrite && (app.status === 'saved' || app.status === 'in_progress');
   const stage = stageOf(app.status);
   const glance = buildApplicationGlanceItems({ app, place, parsed, interview, onAddToCalendar });
   const channelText =
@@ -286,15 +323,50 @@ export function ApplicationDetailOverview({
         <StageTrack status={app.status} appliedAt={app.appliedAt} />
         <GlanceGrid items={glance} />
         <div className="flex flex-wrap items-center gap-2">
-          {app.job ? (
-            <Button asChild size="sm">
+          {signedIn && canWrite && app.status === 'saved' ? (
+            aiQueued ? (
+              <Button asChild size="sm" variant="primary">
+                <Link to={JOBS_PATHS.applyAI}>
+                  <Bot className="h-3.5 w-3.5" aria-hidden />
+                  Open AI Apply
+                </Link>
+              </Button>
+            ) : (
+              <Button size="sm" variant="primary" loading={queuingAI} onClick={onSendWithAIApply}>
+                <Bot className="h-3.5 w-3.5" aria-hidden />
+                {hasAutoApply ? 'AI Apply' : 'AI Apply · Pro'}
+              </Button>
+            )
+          ) : null}
+          {toApply && applyUrl ? (
+            <Button asChild size="sm" variant={app.status === 'saved' ? 'default' : 'primary'}>
+              <a
+                href={applyUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                title={`Opens ${linkHost(applyUrl)}`}
+                onClick={(event) => {
+                  setApplyingId(app.id);
+                  if (companionReady && isPlainPrimaryClick(event)) {
+                    event.preventDefault();
+                    onOpenWithCompanion(applyUrl);
+                  }
+                }}
+              >
+                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                Apply manually
+              </a>
+            </Button>
+          ) : null}
+          {app.job && app.job.source !== 'extension' ? (
+            <Button asChild size="sm" variant={toApply ? 'quiet' : 'default'}>
               <Link to={searchJobPath(app.job.id)}>
                 <FileText className="h-3.5 w-3.5" aria-hidden />
                 View posting
               </Link>
             </Button>
-          ) : sourceUrl ? (
-            <Button asChild size="sm">
+          ) : sourceUrl && !(toApply && applyUrl === sourceUrl) ? (
+            <Button asChild size="sm" variant={toApply ? 'quiet' : 'default'}>
               <a
                 href={sourceUrl}
                 target="_blank"
@@ -310,21 +382,6 @@ export function ApplicationDetailOverview({
                 <ExternalLink className="h-3.5 w-3.5" aria-hidden />
               </a>
             </Button>
-          ) : null}
-          {signedIn && canWrite && app.status === 'saved' ? (
-            aiQueued ? (
-              <Button asChild size="sm" variant="primary">
-                <Link to={JOBS_PATHS.applyAI}>
-                  <Bot className="h-3.5 w-3.5" aria-hidden />
-                  Open AI Apply
-                </Link>
-              </Button>
-            ) : (
-              <Button size="sm" variant="primary" loading={queuingAI} onClick={onSendWithAIApply}>
-                <Bot className="h-3.5 w-3.5" aria-hidden />
-                {hasAutoApply ? 'Send with AI Apply' : 'Send with AI Apply · Pro'}
-              </Button>
-            )
           ) : null}
           <Button size="sm" variant="quiet" onClick={onOpenComposer}>
             <PenLine className="h-3.5 w-3.5" aria-hidden />
@@ -355,7 +412,7 @@ export function ApplicationDetailOverview({
                     label="Open with Companion"
                     hint="The listing with the Companion side panel"
                     close={close}
-                    onClick={onOpenWithCompanion}
+                    onClick={() => onOpenWithCompanion()}
                   />
                 ) : null}
                 <MenuItem icon={Copy} label="Copy title" close={close} onClick={onCopyTitle} />
@@ -385,7 +442,26 @@ export function ApplicationDetailOverview({
             )}
           </MoreMenu>
         </div>
+        {applying && toApply ? (
+          <div role="status" className="ad-applied-check">
+            <span>Finished applying on the employer’s site?</span>
+            <Button
+              size="xs"
+              variant="primary"
+              onClick={() => {
+                setApplyingId(null);
+                onMove('applied');
+              }}
+            >
+              Mark applied
+            </Button>
+            <Button size="xs" variant="quiet" onClick={() => setApplyingId(null)}>
+              Not yet
+            </Button>
+          </div>
+        ) : null}
       </div>
+      <ApplicationJobBrief key={app.id} app={app} />
     </section>
   );
 }

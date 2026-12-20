@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, History, KeyRound, Link2, Users } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
@@ -55,6 +57,7 @@ import {
   type ApplicationDetailNav,
 } from './ApplicationDetailDialogs';
 import './applicationDetail.css';
+import './applicationFit.css';
 
 export type { ApplicationDetailNav };
 
@@ -89,13 +92,12 @@ export function ApplicationDetail({
   /** `base`: the row the edit started from, so a save notices changes made elsewhere meanwhile. */
   onSaveNotes: (notes: string, base?: Application) => Promise<PipelineMutationResult>;
   onPatch?:
-    | ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>)
-    | undefined;
+    ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
   const { push } = useToast();
   const { can } = useEntitlements();
-  const hasAutoApply = can('auto_apply');
+  const hasAutoApply = useAiApplyPlan(can) !== 'locked';
   const companion = useCompanionBridge();
   const contentRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -148,16 +150,16 @@ export function ApplicationDetail({
     [app.notes, app.sourceUrl, app.canonicalUrl, title, company],
   );
 
-  const keepDraft = () =>
-    notesState.unsavedNotes && !window.confirm('Discard your unsaved changes?');
+  const keepDraft = async () =>
+    notesState.unsavedNotes && !(await confirmDiscard('Discard your unsaved changes?'));
 
-  const requestClose = () => {
-    if (notesState.savingNotes || removing || keepDraft()) return;
+  const requestClose = async () => {
+    if (notesState.savingNotes || removing || (await keepDraft())) return;
     onClose();
   };
 
-  const step = (direction: -1 | 1) => {
-    if (!nav || notesState.savingNotes || removing || keepDraft()) return;
+  const step = async (direction: -1 | 1) => {
+    if (!nav || notesState.savingNotes || removing || (await keepDraft())) return;
     const target = nav.index + direction;
     if (target >= 0 && target < nav.total) nav.onStep(direction);
   };
@@ -320,9 +322,10 @@ export function ApplicationDetail({
         onSendWithAIApply={() => void sendWithAIApply()}
         onOpenComposer={() => setComposing(true)}
         onOpenScheduler={() => setScheduling(true)}
-        onOpenWithCompanion={() => {
-          if (!sourceUrl) return;
-          void openJobWithCompanion(companion.openJob, sourceUrl, {
+        onOpenWithCompanion={(applyUrl) => {
+          const url = applyUrl ?? sourceUrl;
+          if (!url) return;
+          void openJobWithCompanion(companion.openJob, url, {
             jobId: app.jobId || undefined,
             applicationId: app.id,
             title,
@@ -330,7 +333,7 @@ export function ApplicationDetail({
             employmentType: app.employmentType || app.job?.employmentType,
             contractType: app.contractType || app.job?.contractType,
             resumeId: encodeCompanionResumeId(app.resumeId, app.resumeVariantId),
-            tab: 'job',
+            tab: applyUrl ? 'apply' : 'job',
           });
         }}
         onCopyTitle={copyTitle}
@@ -535,7 +538,7 @@ export function ApplicationDetail({
         />
       }
       actions={detailActions}
-      onClose={requestClose}
+      onClose={() => void requestClose()}
       footer={detailFooter}
       size="lg"
     >

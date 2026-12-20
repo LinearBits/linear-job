@@ -474,6 +474,7 @@ func (r *Repository) ListStaleInterviewActions(ctx context.Context, cutoff time.
 	for {
 		rows, err := r.db.Q.ListStaleJobtraceInterviewActions(ctx, postgres.ListStaleJobtraceInterviewActionsParams{
 			Cutoff:         pgtype.Timestamptz{Time: cutoff.UTC(), Valid: true},
+			ReminderKey:    interviewActionReminderKey,
 			HasCursor:      hasCursor,
 			AfterCreatedAt: afterCreatedAt,
 			AfterID:        afterID,

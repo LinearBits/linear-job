@@ -133,12 +133,10 @@ describe('ApplyPreferencesPanel', () => {
     });
   });
 
-  it('names the daily-matches switch in plain words', async () => {
+  it('offers no daily-matches switch: nothing fills a deck any more', async () => {
     render(<ApplyPreferencesPanel />);
-    const toggle = (await screen.findByRole('checkbox', {
-      name: 'Daily matches',
-    })) as HTMLInputElement;
-    expect(toggle.checked).toBe(false);
+    await waitFor(() => expect(dailyCapInput()).toBeTruthy());
+    expect(screen.queryByRole('checkbox', { name: 'Daily matches' })).toBeNull();
   });
 });
 

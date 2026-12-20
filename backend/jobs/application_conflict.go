@@ -64,6 +64,7 @@ func (h *Handler) writeApplicationConflict(w http.ResponseWriter, ctx context.Co
 		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 		return
 	}
+	h.attachApplicationFits(ctx, profileID, []*Application{current})
 	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
 		"error":       applicationConflictMessage,
 		"code":        "conflict",

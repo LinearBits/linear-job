@@ -283,3 +283,82 @@ func TestAIApplyExpirySQLMatchesItsDays(t *testing.T) {
 		t.Fatal("the per-profile release and the sweep must share one update")
 	}
 }
+
+type claimRetryStore struct {
+	*claimPriorStore
+	attemptsLeft bool
+	requeued     []string
+}
+
+func (s *claimRetryStore) RequeueInterruptedAIApplyRun(_ context.Context, _, runID, _ string) (*AIApplyRun, error) {
+	if !s.attemptsLeft {
+		return nil, nil
+	}
+	s.requeued = append(s.requeued, runID)
+	return &AIApplyRun{ID: runID, Status: aiRunQueued}, nil
+}
+
+func TestRunnerClaimRequeuesARunItCannotCheck(t *testing.T) {
+	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
+	const token = "ljx_claim_unchecked"
+	p := proProfile()
+	for _, attemptsLeft := range []bool{true, false} {
+		run := func(id string) *AIApplyRun {
+			return &AIApplyRun{ID: id, ApplicationID: testAppID, Status: aiRunRunning, JobTitle: "Engineer",
+				ApplyURL: "https://boards.greenhouse.io/acme/jobs/1", ATSProvider: "greenhouse", SiteKey: "greenhouse:boards.greenhouse.io/acme"}
+		}
+		store := &claimRetryStore{attemptsLeft: attemptsLeft, claimPriorStore: &claimPriorStore{
+			jobBoardClaimStore: &jobBoardClaimStore{
+				commercialTestStore: &commercialTestStore{
+					fakeFeatureStore: &fakeFeatureStore{appByID: &Application{ID: testAppID, Status: "saved", JobTitle: "Engineer", JobCompany: "Acme"}},
+					extTokenHash:     extensionTokenHash(token),
+					aiSettings:       AIApplySettings{Enabled: true, Mode: "manual", ReapplyCooldownDays: 30},
+				},
+				claims: []*AIApplyRun{run("first"), run("second")},
+			},
+			err: errors.New("db down"),
+		}}
+		h := newTestHandler(store, fakeAuth{p: p}, nil, aiApplyProfiles{p: p}, nil, nil)
+		configureHealthyApplyInbox(h)
+		mux := http.NewServeMux()
+		h.Register(mux)
+		req := httptest.NewRequest(http.MethodPost, "/api/extension/v1/ai-apply/claim", strings.NewReader(`{"runnerId":"runner-1"}`))
+		req.Header.Set("Authorization", "Bearer "+token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusServiceUnavailable || len(store.claims) != 1 {
+			t.Fatalf("claim = %d: %s with %d runs left, want 503 and the second run untouched", rec.Code, rec.Body.String(), len(store.claims))
+		}
+		if attemptsLeft && (strings.Join(store.requeued, "|") != "first" || len(store.finished) != 0) {
+			t.Fatalf("requeued = %v, finished = %v; want the run back in the queue", store.requeued, store.finished)
+		}
+		if !attemptsLeft && strings.Join(store.finished, "|") != "first failed "+aiApplyDuplicateCheckFailed {
+			t.Fatalf("finished = %v; want a run out of attempts failed", store.finished)
+		}
+	}
+}
+
+type contextSweepStore struct {
+	*sweepTestStore
+	ctxErr error
+}
+
+func (s *contextSweepStore) CreateNotification(ctx context.Context, _, _, title, _ string, _, _ *string) (Notification, error) {
+	s.notifications = append(s.notifications, title)
+	s.ctxErr = errors.Join(s.ctxErr, ctx.Err())
+	return Notification{}, ctx.Err()
+}
+
+func TestAIApplySweepNotifiesDuringShutdown(t *testing.T) {
+	store := &contextSweepStore{sweepTestStore: &sweepTestStore{
+		possibleSubmitFinishStore: newPossibleSubmitFinishStore("ljx_sweep_shutdown"),
+		released:                  []aiApplySweptRun{{ProfileID: "p2", RunID: "r3", Status: aiRunFailed, Reason: "timeout", JobTitle: "Timed out"}},
+	}}
+	h := newTestHandler(store, nil, nil, nil, nil, nil)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	h.sweepAIApplyRuns(ctx, store)
+	if len(store.notifications) != 1 || store.ctxErr != nil {
+		t.Fatalf("notifications = %v, context error = %v; want the moved run announced", store.notifications, store.ctxErr)
+	}
+}

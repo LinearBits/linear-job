@@ -24,7 +24,26 @@ function makeApp(overrides: Partial<Application> = {}): Application {
   };
 }
 
+const fit = (score: number) => ({
+  score,
+  verdict: 'Good match',
+  matchedSkills: ['react', 'go'],
+  missingSkills: ['kafka'],
+});
+
 describe('PipelineTable', () => {
+  it('shows the résumé match and sorts unscored roles last either way', () => {
+    const apps = [
+      makeApp({ id: 'none' }),
+      makeApp({ id: 'low', fit: fit(40) }),
+      makeApp({ id: 'high', fit: fit(82) }),
+    ];
+    const ids = (dir: 'asc' | 'desc') =>
+      sortApplications(apps, { key: 'match', dir }).map((app) => app.id);
+    expect(ids('desc')).toEqual(['high', 'low', 'none']);
+    expect(ids('asc')).toEqual(['low', 'high', 'none']);
+  });
+
   it('flags applied and interviewing rows untouched for at least 14 days as stale', () => {
     const now = Date.parse('2026-11-12T00:00:00Z');
     expect(

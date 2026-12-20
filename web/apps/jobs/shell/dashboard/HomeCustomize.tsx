@@ -18,7 +18,7 @@ import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/Filte
 
 /** Home's cards in their default order; ids are what the prefs persist. */
 export const HOME_CARDS = [
-  { id: 'pipeline', title: 'Job tracker', icon: Kanban },
+  { id: 'pipeline', title: 'Pipeline', icon: Kanban },
   { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
   { id: 'resume', title: 'Résumé readiness', icon: Sparkles },
   { id: 'alerts', title: 'Company watchlist', icon: Star },

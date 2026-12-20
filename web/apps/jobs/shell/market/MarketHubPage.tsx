@@ -119,12 +119,10 @@ export function MarketHubPage() {
   const currency = selectedBand?.currency ?? 'USD';
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-      <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-edge bg-panel p-5">
-        <div className="min-w-0 flex-1 space-y-1">
-          <h2 className="text-xl font-semibold tracking-tight text-ink">
-            Model total compensation &amp; compare official bands
-          </h2>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_20rem]">
+          <h2 className="heading-title text-ink">Salaries &amp; offers</h2>
           <p className="text-xs text-ink3">{STATIC_COMP_SNAPSHOT_LABEL} · Saved offers sync to your account when signed in</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

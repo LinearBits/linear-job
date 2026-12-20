@@ -115,10 +115,10 @@ func runnerMayAttachScreenshot(run *AIApplyRun, runnerID string, now time.Time) 
 // handleRunnerProofScreenshot stores a page capture for a run: multipart
 // field image (PNG or JPEG, at most 1.5 MiB), kind review or confirmation,
 // and runnerId (or the X-AI-Apply-Runner-Id header). Re-sending the same
-// image is idempotent.
+// image is idempotent. Like finish, it does not check the plan.
 func (h *Handler) handleRunnerProofScreenshot(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	profileID, store, ok := h.runnerContext(w, r)
+	profileID, store, ok := h.runnerStatusContext(w, r)
 	if !ok {
 		return
 	}

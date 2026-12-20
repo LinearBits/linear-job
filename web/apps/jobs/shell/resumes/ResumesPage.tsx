@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
+import { confirmDiscard as askToDiscard } from '@jobs/hooks/confirmDiscard';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';
 import { useHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
@@ -96,6 +98,7 @@ function restoreErrorCopy(res: Extract<ResumesApiResult<unknown>, { ok: false }>
 export function ResumesPage() {
   const { configured, loading, profile, isAnonymous } = useAuth();
   const { can } = useEntitlements();
+  const aiApplyPlan = useAiApplyPlan(can);
   const { push: toast } = useToast();
   const { goHome, openSettings } = useJobsNavigation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -428,7 +431,9 @@ export function ResumesPage() {
     if (creatingBlank || atResumeLimit) return;
     // Ask before the new résumé takes a slot, not after; discard only once it exists.
     const leaveMessage = pendingLeaveMessage();
-    if (leaveMessage && !window.confirm(leaveMessage)) return;
+    if (leaveMessage && !(await askToDiscard(leaveMessage))) {
+      return;
+    }
     setOpenError('');
     setCreatingBlank(true);
     const source = blueprint
@@ -895,7 +900,7 @@ export function ResumesPage() {
       canDownloadSource={!useLocalResumes && !isAnonymous}
       canBrowseDirectory={configured && !loading}
       canAutoApply={!useLocalResumes && resumes.length > 0}
-      aiApplyProLocked={!can('auto_apply')}
+      aiApplyProLocked={aiApplyPlan === 'locked'}
       atLimit={atResumeLimit}
       creatingBlank={creatingBlank}
       onOpen={(summary, target) => openResume(summary, target)}

@@ -71,7 +71,7 @@ function LoadTracker(props: Session) {
         title="Couldn’t open the tracker"
         hint="Check your access and connection, then try again."
         actions={
-          <button type="button" className="jobs-btn-soft" onClick={reload}>
+          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={reload}>
             Retry
           </button>
         }
@@ -243,6 +243,7 @@ function Workbook({
       {error ? messages[error] : 'The tracker changed elsewhere.'}
       {(stale || error === 'conflict' || error === 'refresh') && (
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           disabled={busy}
@@ -270,6 +271,7 @@ function Workbook({
       <div className="jt-tools" role="group" aria-label="Tracker sheets">
         {all.map((s) => (
           <button
+            tabIndex={0}
             type="button"
             key={s.name}
             className="jobs-btn-soft"
@@ -297,6 +299,7 @@ function Workbook({
                 : 'Private tracker · Encrypted and synced'}
         </span>
         <button
+          tabIndex={0}
           className="jobs-btn-soft"
           type="button"
           disabled={busy}
@@ -305,6 +308,7 @@ function Workbook({
           Reset to original
         </button>
         <button
+          tabIndex={0}
           className="jobs-btn-soft"
           type="button"
           disabled={busy || invalid}
@@ -315,6 +319,7 @@ function Workbook({
         </button>
         {payDraft && (
           <button
+            tabIndex={0}
             className="jobs-btn-hue"
             type="button"
             disabled={busy || invalid}

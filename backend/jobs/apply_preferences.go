@@ -5,7 +5,6 @@ import (
 	"net/http"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	entitlement "github.com/LinearBits/linear-bits/shared/jobcontract"
 )
 
 var remotePrefValues = map[string]bool{"any": true, "remote": true, "onsite": true, "hybrid": true}
@@ -55,13 +54,7 @@ func (h *Handler) handlePutApplyPreferences(w http.ResponseWriter, r *http.Reque
 	if missingAny(sent, preferenceExtraKeys) {
 		keepOmittedPreferenceFields(&body, stored, sent)
 	}
-	if body.AutopilotEnabled {
-		if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); code != 0 {
-			httputil.WriteErr(w, code, msg)
-			return
-		}
-	}
-	// Job-board autopilot is retired in Zero-Crawl Career OS.
+	// Job-board autopilot is retired: the field is accepted and always stored off.
 	body.AutopilotEnabled = false
 	if !remotePrefValues[body.RemotePref] {
 		body.RemotePref = "any"

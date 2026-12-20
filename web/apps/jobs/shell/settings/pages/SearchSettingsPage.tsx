@@ -31,7 +31,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.matching),
     label: 'Match preferences',
-    description: 'Configure target titles, places, pay floor, and match deck rules.',
+    description: 'Configure target titles, places, and pay floor.',
     icon: Target,
   },
   {
@@ -85,7 +85,12 @@ export function SearchSettingsPage() {
       relatedLinks={RELATED}
       actions={
         signedIn ? (
-          <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-soft"
+            onClick={() => openRolesDialog(false)}
+          >
             <Layers className="size-3.5" aria-hidden />
             <span>Role searches</span>
           </button>
@@ -152,6 +157,7 @@ export function SearchSettingsPage() {
                 </p>
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 onClick={() => openRolesDialog(false)}
@@ -181,6 +187,7 @@ export function SearchSettingsPage() {
               </span>
               {prefs.starredCompanies.length > 0 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   disabled={readOnly}
                   className="jobs-btn-soft"
@@ -197,6 +204,7 @@ export function SearchSettingsPage() {
                     <span className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-ink2">
                       {company}
                       <button
+                        tabIndex={0}
                         type="button"
                         disabled={readOnly}
                         aria-label={`Remove ${company} from starred companies`}
@@ -224,6 +232,7 @@ export function SearchSettingsPage() {
               </span>
               {prefs.watchedSkills.length > 0 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   disabled={readOnly}
                   className="jobs-btn-soft"
@@ -240,6 +249,7 @@ export function SearchSettingsPage() {
                     <span className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-ink2">
                       {skill}
                       <button
+                        tabIndex={0}
                         type="button"
                         disabled={readOnly}
                         aria-label={`Stop watching ${skill}`}
@@ -267,6 +277,7 @@ export function SearchSettingsPage() {
               </span>
               {prefs.hiddenCompanies.length > 0 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   disabled={readOnly}
                   className="jobs-btn-soft"
@@ -283,6 +294,7 @@ export function SearchSettingsPage() {
                     <span className="inline-flex items-center gap-1 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-ink2">
                       {company}
                       <button
+                        tabIndex={0}
                         type="button"
                         disabled={readOnly}
                         aria-label={`Unhide ${company}`}
@@ -318,6 +330,7 @@ export function SearchSettingsPage() {
             <div className="flex flex-wrap gap-1.5">
               {prefs.payTarget ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   disabled={readOnly}
                   className="jobs-btn-soft"
@@ -328,6 +341,7 @@ export function SearchSettingsPage() {
               ) : null}
               {prefs.hiddenJobIds.length > 0 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   disabled={readOnly}
                   className="jobs-btn-soft"

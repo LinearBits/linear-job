@@ -44,6 +44,10 @@ func (h *Handler) sendNeedsYouDigests(ctx context.Context) {
 		slog.Warn("jobs: AI Apply needs-you digest claim failed", "error", err)
 		return
 	}
+	// Claiming marks the runs announced, so the digests go out even when the
+	// sweep is out of time or the server is shutting down.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), aiApplySweepTimeout)
+	defer cancel()
 	bot := telegramFromEnv()
 	for start := 0; start < len(runs); {
 		end := start + 1

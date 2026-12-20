@@ -899,81 +899,12 @@ export async function setAutopilot(action: 'pause' | 'resume'): Promise<Autopilo
   return request<AutopilotStatus>(`/api/jobs/autopilot/${action}`, { method: 'POST' });
 }
 
-// --- Feature access ---
-
-/** Why a Jobs feature is or is not open to this viewer (`GET /api/jobs/access`). */
-export type JobsFeatureState = 'granted' | 'upgrade' | 'unavailable' | 'signin';
-
-const FEATURE_STATES: ReadonlySet<string> = new Set([
-  'granted',
-  'upgrade',
-  'unavailable',
-  'signin',
-]);
-
-/** The server's verdict for one feature; null when it could not be read. */
-export async function getJobsFeatureState(
-  feature: 'ai_resume' | 'auto_apply' | 'resumes' | 'jobtrace',
-): Promise<JobsFeatureState | null> {
-  const res = await request<{ features?: Record<string, { state?: unknown }> }>(
-    '/api/jobs/access',
-  ).catch(() => null);
-  const state = res?.features?.[feature]?.state;
-  return typeof state === 'string' && FEATURE_STATES.has(state)
-    ? (state as JobsFeatureState)
-    : null;
-}
-
-// --- Credits ---
-
-/** `GET /api/jobs/credits` — the only source of the application-credit balance. */
-export interface JobsCredits {
-  /** Total credits, including credits held by open runs. */
-  balance: number;
-  availableBalance: number;
-  reserved: number;
-  /** Staff and unlimited plans: no balance applies. */
-  unlimited: boolean;
-  /** Credits granted each month on the current plan; null when the server omits it. */
-  monthlyAllowance: number | null;
-  ledger: CreditLedgerEntry[];
-  ledgerUnavailable: boolean;
-}
-
-export async function getCredits(applicationId?: string): Promise<JobsCredits> {
-  const path = applicationId
-    ? `/api/jobs/credits?applicationId=${encodeURIComponent(applicationId)}`
-    : '/api/jobs/credits';
-  const res = await request<{
-    balance?: unknown;
-    availableBalance?: unknown;
-    reserved?: unknown;
-    unlimited?: unknown;
-    monthlyAllowance?: unknown;
-    ledger?: unknown;
-    ledgerUnavailable?: unknown;
-  }>(path);
-  if (!res) throw new Error('Credits unavailable');
-  const raw = typeof res.balance === 'number' && Number.isFinite(res.balance) ? res.balance : 0;
-  const unlimited = res.unlimited === true;
-  return {
-    // Infinity, not 0, so a caller that only checks `balance === 0` never blocks staff.
-    balance: unlimited ? Number.POSITIVE_INFINITY : raw,
-    availableBalance: unlimited
-      ? Number.POSITIVE_INFINITY
-      : typeof res.availableBalance === 'number' && Number.isFinite(res.availableBalance)
-        ? res.availableBalance
-        : raw,
-    reserved: typeof res.reserved === 'number' && Number.isFinite(res.reserved) ? res.reserved : 0,
-    unlimited,
-    monthlyAllowance:
-      typeof res.monthlyAllowance === 'number' && Number.isFinite(res.monthlyAllowance)
-        ? res.monthlyAllowance
-        : null,
-    ledger: Array.isArray(res.ledger) ? (res.ledger as CreditLedgerEntry[]) : [],
-    ledgerUnavailable: res.ledgerUnavailable === true,
-  };
-}
+export {
+  getCredits,
+  getJobsFeatureState,
+  type JobsCredits,
+  type JobsFeatureState,
+} from './autoApplyAccountApi';
 
 // --- Inbox ---
 
@@ -1015,11 +946,21 @@ export async function markAllInboxRead(): Promise<void> {
   await request('/api/jobs/inbox/read-all', { method: 'POST' });
 }
 
-export async function getCandidateInboxUnread(): Promise<number> {
-  const [updates, mail, firstParty] = await Promise.all([
-    request<{ notifications: JobsNotification[]; unread: number; unreadUpdates?: number }>(
-      '/api/jobs/inbox?limit=1',
-    ),
+export interface CandidateInboxActivity {
+  unread: number;
+  /** Every notification up to this ID is in `unread`; 0 when there are none. */
+  newestNotificationId: number;
+}
+
+export async function getCandidateInboxActivity(): Promise<CandidateInboxActivity> {
+  // Read before the threads: a message is stored no later than its
+  // notification, so the counts below cover every ID this read returned.
+  const updates = await request<{
+    notifications: JobsNotification[];
+    unread: number;
+    unreadUpdates?: number;
+  }>('/api/jobs/inbox?limit=1');
+  const [mail, firstParty] = await Promise.all([
     request<{ threads: EmailThread[]; total: number; unread: number }>(
       '/api/jobs/mail/threads?limit=1',
     ),
@@ -1041,5 +982,12 @@ export async function getCandidateInboxUnread(): Promise<number> {
           notification.body.split('\n').some((line) => line.trim().startsWith('mail-thread:'))
         ) && !notification.readAt,
     ).length;
-  return updateUnread + mail.unread + firstParty.unread;
+  return {
+    unread: updateUnread + mail.unread + firstParty.unread,
+    newestNotificationId: updates.notifications[0]?.id ?? 0,
+  };
+}
+
+export async function getCandidateInboxUnread(): Promise<number> {
+  return (await getCandidateInboxActivity()).unread;
 }

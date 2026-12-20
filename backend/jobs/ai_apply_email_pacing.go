@@ -47,9 +47,11 @@ func (h *Handler) takeEmailSlot(ctx context.Context, profileID, origin, siteKey 
 	}
 	personal := 0
 	if settingsStore, ok := h.repo.(aiApplyStore); ok {
-		if settings, err := settingsStore.GetAIApplySettings(ctx, profileID); err == nil {
-			personal = settings.DailyLimit
+		settings, err := settingsStore.GetAIApplySettings(ctx, profileID)
+		if err != nil {
+			return nil, noop, err
 		}
+		personal = settings.DailyLimit
 	}
 	hold, err := store.TakeAIApplySlot(ctx, profileID, origin, siteKey, &aiApplyClaimPacing{Config: cfg, PersonalDaily: personal})
 	if err != nil || hold != nil {
@@ -134,24 +136,39 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		}
 		return run
 	}
+	retryLater := func(check string, err error) {
+		slog.Warn("jobs: AI Apply email run held after a failed check", "run", d.ID, "check", check, "error", err)
+		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+	}
 	settings, err := store.GetAIApplySettings(ctx, d.ProfileID)
-	if err == nil && !settings.Enabled {
+	if err != nil {
+		retryLater("settings", err)
+		return
+	}
+	if !settings.Enabled {
 		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldModePaused, time.Now().Add(time.Hour)})
 		return
 	}
 	p, err := h.profileByID(ctx, d.ProfileID)
-	if err != nil || p == nil {
+	if errors.Is(err, errProfileNotFound) {
 		finish(aiRunFailed, "profile unavailable", "", false)
 		return
 	}
-	if !h.hasEntitlement(ctx, p, entitlement.FlagAutoApply) {
+	if err != nil {
+		retryLater("profile", err)
+		return
+	}
+	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); planRefusal(code) {
 		finish(aiRunCanceled, "AI Apply is not included in your plan", "", false)
+		return
+	} else if code != 0 {
+		retryLater("plan", errors.New(msg))
 		return
 	}
 	// An application sent or tracked some other way since it was queued must
 	// not spend a pacing slot or report a second "Applied".
 	if app, err := h.repo.GetApplication(ctx, d.ApplicationID, d.ProfileID); err != nil {
-		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		retryLater("application", err)
 		return
 	} else if app == nil {
 		finish(aiRunCanceled, "application removed", "", false)
@@ -160,10 +177,14 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		finish(aiRunCanceled, "already applied", "", false)
 		return
 	}
+	run, err := store.GetAIApplyRun(ctx, d.ProfileID, d.ID)
+	if err != nil {
+		retryLater("run", err)
+		return
+	}
 	hold, release, err := h.takeEmailSlot(ctx, d.ProfileID, d.Origin, d.SiteKey)
 	if err != nil {
-		slog.Warn("jobs: AI Apply email slot failed", "run", d.ID, "error", err)
-		h.holdEmailRun(ctx, pacer, d, AIApplyHold{aiHoldSitePacing, time.Now().Add(aiApplyBusyRetry)})
+		retryLater("pacing", err)
 		return
 	}
 	if hold != nil {
@@ -171,11 +192,17 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		return
 	}
 	employer := strings.TrimPrefix(d.ApplyURL, "mailto:")
-	sent, _, sendErr := h.applyApplicationByEmail(ctx, p, d.ApplicationID)
+	sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, d.ApplicationID, emailApplyOptions{
+		Run: run, HoldDraftLetter: settings.ReviewBeforeSubmit,
+	})
 	if !emailSendMayHaveLeft(sendErr) {
 		release()
 	}
 	switch {
+	case errors.Is(sendErr, errCoverLetterNeedsReview):
+		if err := h.holdEmailRunForReview(ctx, store, d, run); err != nil {
+			retryLater("review", err)
+		}
 	case sendErr == nil && sent != nil && sent.ApplyMethod != "email":
 		finish(aiRunCanceled, "already applied", "", false)
 	case sendErr == nil && sent != nil:
@@ -217,6 +244,24 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 				"Retry it from AI Apply or apply yourself ("+reason+").")
 		}
 	}
+}
+
+// holdEmailRunForReview parks an email run until the candidate approves the
+// cover letter AI wrote; the approval queues it again with that letter.
+func (h *Handler) holdEmailRunForReview(ctx context.Context, store aiApplyStore, d dueEmailRun, run *AIApplyRun) error {
+	learning, ok := h.learningStore()
+	if !ok || run == nil {
+		return errors.New("email review unavailable")
+	}
+	pending, err := h.answersForReview(ctx, learning, d.ProfileID, run, true)
+	if err != nil {
+		return err
+	}
+	if len(pending) == 0 {
+		return errors.New("the cover letter changed while it was being checked")
+	}
+	_, err = h.stopRunForReview(ctx, store, d.ProfileID, run, aiApplyEmailPacer, pending)
+	return err
 }
 
 func (h *Handler) holdEmailRun(ctx context.Context, pacer aiApplyEmailPacingStore, d dueEmailRun, hold AIApplyHold) {

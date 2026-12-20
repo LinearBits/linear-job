@@ -167,7 +167,10 @@ export function EncyclopediaSkillDetail({
                 Expertise signals by level
               </p>
               {signals.expertiseLevels.map((tier) => (
-                <div key={tier.level} className="rounded-md border border-edge bg-panel px-2 py-1.5">
+                <div
+                  key={tier.level}
+                  className="rounded-md border border-edge bg-panel px-2 py-1.5"
+                >
                   <p className="text-[11px] font-semibold capitalize text-ink">{tier.level}</p>
                   <ul className="mt-0.5 space-y-0.5 text-[11px] leading-4 text-ink2">
                     {tier.signals.map((s) => (
@@ -402,13 +405,16 @@ export function EncyclopediaSkillDetail({
       {tab === 'playbooks' ? (
         <div className="space-y-2">
           {skill.incidentPlaybooks && skill.incidentPlaybooks.length > 0
-            ? skill.incidentPlaybooks.slice(0, 2).map((pb) => (
-                <div key={pb.symptom} className="rounded-lg border border-edge bg-panel p-2">
-                  <p className="font-semibold text-ink">{pb.symptom}</p>
-                  <p className="mt-0.5 text-[11px] text-ink3">Cause: {pb.rootCause}</p>
-                  <p className="mt-0.5 text-[11px] text-good">Fix: {pb.mitigation}</p>
-                </div>
-              ))
+            ? skill.incidentPlaybooks
+                .filter((pb) => pb.rootCause && pb.mitigation)
+                .slice(0, 2)
+                .map((pb) => (
+                  <div key={pb.symptom} className="rounded-lg border border-edge bg-panel p-2">
+                    <p className="font-semibold text-ink">{pb.symptom}</p>
+                    <p className="mt-0.5 text-[11px] text-ink3">Cause: {pb.rootCause}</p>
+                    <p className="mt-0.5 text-[11px] text-good">Fix: {pb.mitigation}</p>
+                  </div>
+                ))
             : null}
           {skill.pitfalls && skill.pitfalls.length > 0
             ? skill.pitfalls.slice(0, 3).map((pf) => (

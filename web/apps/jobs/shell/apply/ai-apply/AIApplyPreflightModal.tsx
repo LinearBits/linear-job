@@ -168,7 +168,7 @@ export function AIApplyPreflightModal({
       ),
       blockers: passed ? serverData.blockers : [...serverData.blockers, detail],
       warnings: superseded
-        ? serverData.warnings.filter((warning) => !/job companion extension/i.test(warning))
+        ? serverData.warnings.filter((warning) => !/jobs? companion extension/i.test(warning))
         : serverData.warnings,
     };
   }, [serverData, companion.connected, companion.aiApplyEnabled]);

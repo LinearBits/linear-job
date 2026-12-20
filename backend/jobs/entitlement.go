@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"time"
 
 	"github.com/LinearBits/linear-job/access"
@@ -24,6 +25,12 @@ func (h *Handler) requireEntitlement(ctx context.Context, p *jobcontract.Profile
 
 func (h *Handler) hasEntitlement(ctx context.Context, p *jobcontract.Profile, flag string) bool {
 	return access.Has(ctx, h.engine, p, flag)
+}
+
+// planRefusal reports a requireEntitlement code that says the plan does not
+// hold the feature; any other code means the plan could not be read.
+func planRefusal(code int) bool {
+	return code == http.StatusPaymentRequired || code == http.StatusForbidden
 }
 
 func (h *Handler) monthlyApplyCredits(ctx context.Context, p *jobcontract.Profile) int {

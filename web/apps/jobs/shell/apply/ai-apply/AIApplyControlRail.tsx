@@ -20,20 +20,14 @@ import {
   aiApplyNeedsScope,
 } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT, APPLY_INPUT } from '../applyUi';
-import {
-  AUTO_THRESHOLD_DEFAULT,
-  REVIEW_QUEUE_CAP_DEFAULT,
-  type AIApplyOverview,
-  type AIApplySettingsPatch,
-} from './aiApplyApi';
+import type { AIApplyOverview, AIApplySettingsPatch } from './aiApplyApi';
+import { YOU_PICK_THE_JOBS } from './AIApplyEngineBar';
 import type { AIApplyReadinessItem } from './aiApplyCockpitApi';
 import { copyToClipboard, formatHoldTime } from './aiApplyHelpers';
 import { SettingsSwitch } from './AIApplySettingsUI';
 import { reviewBeforeSubmitOn } from './AIApplyReviewSettings';
 
 const UNLIMITED_CREDITS = 100000;
-const AUTO_THRESHOLDS = [45, 55, 65, 75, 85, 95] as const;
-const REVIEW_CAPS = [5, 10, 15, 25, 50, 100] as const;
 const DAILY_LIMITS = [5, 10, 15, 20, 25, 35, 50, 75, 100] as const;
 const COOLDOWNS = [0, 30, 60, 90, 180] as const;
 
@@ -95,8 +89,6 @@ export function AIApplyControlRail({
   }, []);
   const { settings, identity, pacing, credits, runner } = overview;
 
-  const threshold = settings.autoThreshold ?? AUTO_THRESHOLD_DEFAULT;
-  const reviewCap = settings.reviewQueueCap ?? REVIEW_QUEUE_CAP_DEFAULT;
   const reviewOn = reviewBeforeSubmitOn(settings);
   const balance = credits.balance;
   const unlimited = balance != null && balance >= UNLIMITED_CREDITS;
@@ -152,7 +144,7 @@ export function AIApplyControlRail({
 
   return (
     <aside aria-label="AI Apply controls" className={cn('ai-controls', className)}>
-      {/* 1. Engine & Mode */}
+      {/* 1. Engine */}
       <section className="ai-controls__section" aria-label="Automation controls">
         <div className="ai-controls__heading">
           <span>Engine</span>
@@ -164,7 +156,7 @@ export function AIApplyControlRail({
         </div>
 
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-medium text-ink">Auto-apply engine</span>
+          <span className="text-[12px] font-medium text-ink">AI Apply engine</span>
           <SettingsSwitch
             checked={settings.enabled}
             disabled={busy}
@@ -173,75 +165,7 @@ export function AIApplyControlRail({
           />
         </div>
 
-        <div
-          role="radiogroup"
-          aria-label="Application mode"
-          className="grid grid-cols-3 gap-0.5 rounded-md bg-[var(--jobs-muted-fill)] p-0.5"
-        >
-          {(
-            [
-              ['auto', 'Auto'],
-              ['hybrid', 'Hybrid'],
-              ['manual', 'Review'],
-            ] as const
-          ).map(([id, label]) => {
-            const active = settings.mode === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                disabled={busy}
-                onClick={() => id !== settings.mode && onSettings({ mode: id })}
-                className={cn(
-                  'h-6 rounded text-[11px] font-medium transition-colors',
-                  active ? 'bg-panel text-ink shadow-sm' : 'text-ink3 hover:text-ink',
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-
-        {settings.mode === 'hybrid' ? (
-          <label className="flex items-center justify-between gap-2 text-[11px] text-ink2">
-            <span>Auto-apply at</span>
-            <select
-              aria-label="Auto-apply threshold"
-              className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[11px]')}
-              value={threshold}
-              disabled={busy}
-              onChange={(e) => onSettings({ autoThreshold: Number(e.target.value) })}
-            >
-              {AUTO_THRESHOLDS.map((v) => (
-                <option key={v} value={v}>
-                  {v}%+ fit
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
-
-        {settings.mode !== 'auto' ? (
-          <label className="flex items-center justify-between gap-2 text-[11px] text-ink2">
-            <span>Review queue cap</span>
-            <select
-              aria-label="Review queue cap"
-              className={cn(APPLY_INPUT, 'h-6 w-24 px-1.5 text-[11px]')}
-              value={reviewCap}
-              disabled={busy}
-              onChange={(e) => onSettings({ reviewQueueCap: Number(e.target.value) })}
-            >
-              {REVIEW_CAPS.map((v) => (
-                <option key={v} value={v}>
-                  Max {v}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
+        <p className="text-[11px] leading-4 text-ink3">{YOU_PICK_THE_JOBS}</p>
 
         {/* Chrome Companion live strip */}
         <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2 text-[11px]">
@@ -263,7 +187,7 @@ export function AIApplyControlRail({
                 : readyBridge
                   ? `Chrome v${bridgeState.version ?? '·'}`
                   : runner.connected
-                    ? 'Extension linked'
+                    ? 'Linked in another browser'
                     : 'No extension'}
             </span>
           </span>
@@ -286,7 +210,7 @@ export function AIApplyControlRail({
               to={APPLY_CARDS.extension.to}
               className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[11px]')}
             >
-              Connect
+              {runner.connected ? 'Set up here' : 'Connect'}
             </Link>
           )}
         </div>

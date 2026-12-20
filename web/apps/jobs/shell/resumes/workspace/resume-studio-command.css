@@ -2,6 +2,7 @@
 
 .jobs-app .resume-cmd {
   flex-shrink: 0;
+  border-bottom: 1px solid var(--jobs-hairline);
   margin: 0.5rem 0.75rem 0;
   padding: 0.25rem 0.375rem 0.25rem 0.25rem;
   row-gap: 0.375rem;
@@ -80,11 +81,6 @@
   color: var(--text);
   opacity: 1;
 }
-.jobs-app p.jobs-cmd__title {
-  min-width: 0;
-  padding: 0 0.375rem;
-}
-
 /* Save state / last update, inline after the switcher. */
 .jobs-app .resume-cmd__sub {
   display: inline-flex;

@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { NETWORK_ERROR_MESSAGE, SERVER_ERROR_MESSAGE } from '@linearbits/shared/api/request';
 import { Notice, Skeleton } from '@linearbits/design/components';
@@ -77,17 +78,13 @@ export function EmployerPageHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-border-default pb-2.5">
-      <div className="min-w-0 flex-1">
-        <h2 className="heading-subSection truncate text-foreground">{title}</h2>
-        {description ? (
-          <p className="line-clamp-2 text-[length:var(--fs-xs)] leading-snug text-foreground-lighter">
-            {description}
-          </p>
-        ) : null}
-      </div>
-      {action ? <div className="flex shrink-0 flex-wrap items-center gap-1.5">{action}</div> : null}
-    </header>
+    <WorkspacePageHeader
+      variant="section"
+      headingLevel={2}
+      title={title}
+      subtitle={description}
+      actions={action}
+    />
   );
 }
 

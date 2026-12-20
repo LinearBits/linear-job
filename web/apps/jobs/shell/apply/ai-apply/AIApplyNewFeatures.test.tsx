@@ -4,7 +4,6 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { AIApplyModeCards } from './AIApplyEngineBar';
 import { AIApplyLiveCockpit } from './AIApplyLiveCockpit';
 import { AIApplyPreflightModal } from './AIApplyPreflightModal';
 import { AIApplySimulatorModal } from './AIApplySimulatorModal';
@@ -328,38 +327,5 @@ describe('AI Apply World-Class Pipeline Suite', () => {
     expect(screen.getByText('Greenhouse')).toBeTruthy();
     expect(screen.getByText('Download')).toBeTruthy();
     expect(screen.getByText('Copy proof')).toBeTruthy();
-  });
-
-  describe('AIApplyModeCards', () => {
-    const settings = {
-      mode: 'hybrid',
-      autoThreshold: 80,
-    } as unknown as aiApplyApi.AIApplyOverview['settings'];
-
-    it('is one tab stop whose arrow keys move to and pick the next mode', () => {
-      const onSettings = vi.fn();
-      render(<AIApplyModeCards settings={settings} disabled={false} onSettings={onSettings} />);
-      const radios = screen.getAllByRole('radio');
-      expect(radios.map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '0', '-1']);
-
-      fireEvent.keyDown(radios[1] as HTMLElement, { key: 'ArrowRight' });
-      expect(onSettings).toHaveBeenCalledWith({ mode: 'manual' });
-      expect(document.activeElement).toBe(radios[2]);
-
-      // The saved mode is still Hybrid here, so ← steps back from it.
-      fireEvent.keyDown(radios[1] as HTMLElement, { key: 'ArrowLeft' });
-      expect(onSettings).toHaveBeenLastCalledWith({ mode: 'auto' });
-    });
-
-    it('keeps focus on the cards and ignores picks while a save is in flight', () => {
-      const onSettings = vi.fn();
-      render(<AIApplyModeCards settings={settings} disabled onSettings={onSettings} />);
-      const auto = screen.getByRole('radio', { name: /Auto mode/ });
-      expect(auto.hasAttribute('disabled')).toBe(false);
-      expect(auto.getAttribute('aria-disabled')).toBe('true');
-      fireEvent.click(auto);
-      fireEvent.keyDown(auto, { key: 'ArrowDown' });
-      expect(onSettings).not.toHaveBeenCalled();
-    });
   });
 });

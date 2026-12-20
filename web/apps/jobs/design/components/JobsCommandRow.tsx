@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { useScrollRow } from '@jobs/lib/dom/useScrollRow';
@@ -215,27 +216,24 @@ export function JobsCommandRow({
   /** Extra inline content after the views (search box, filters). */
   children?: ReactNode;
 }) {
-  const Heading = headingLevel === 1 ? 'h1' : 'h2';
   return (
-    <header
+    <WorkspacePageHeader
+      variant="inline"
       data-hue={hue}
-      className={cn('jobs-cmd', className)}
       {...(tourSection ? { 'data-tour': JOBS_SECTION_TOUR_ANCHOR } : {})}
+      headingLevel={headingLevel}
+      title={title}
+      meta={status}
+      subtitle={subtitle}
+      actions={actions}
+      innerClassName={cn('jobs-cmd', className)}
+      identityClassName="jobs-cmd__lead"
+      actionsClassName="jobs-cmd__actions"
     >
-      <div className="jobs-cmd__lead">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-2">
-            <Heading className="jobs-cmd__title heading-title">{title}</Heading>
-            {status}
-          </div>
-          {subtitle ? <p className="jobs-cmd__subtitle">{subtitle}</p> : null}
-        </div>
-      </div>
       {stats}
       {views}
       {children}
-      {actions ? <div className="jobs-cmd__actions">{actions}</div> : null}
-    </header>
+    </WorkspacePageHeader>
   );
 }
 

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
@@ -282,8 +283,12 @@ function Edit({
   const [dirty, setDirty] = useState(false);
   const [missingName, setMissingName] = useState(false);
   useProtectTrackerChanges(dirty);
-  function dismiss() {
-    if (!busy && (!dirty || window.confirm('Discard these unsaved changes?'))) close();
+  async function dismiss() {
+    if (busy) return;
+    if (dirty && !(await confirmDiscard('Discard these unsaved changes?'))) {
+      return;
+    }
+    close();
   }
   return (
     <SideSheet
@@ -293,7 +298,7 @@ function Edit({
           ? 'Applying changes updates your private follow-up queue and reminders.'
           : 'Applying changes saves this record in your private tracker.'
       }
-      onClose={dismiss}
+      onClose={() => void dismiss()}
       footer={
         <div className="jt-tools">
           {warning}

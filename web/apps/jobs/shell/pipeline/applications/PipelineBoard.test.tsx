@@ -41,7 +41,7 @@ describe('PipelineBoard', () => {
   afterEach(() => cleanup());
 
   it.each([true, false])(
-    'hides peripheral stages by default and toggles them at wide=%s',
+    'keeps Closed off the board by default and toggles them at wide=%s',
     (isWide) => {
       wide.value = isWide;
       render(
@@ -60,14 +60,15 @@ describe('PipelineBoard', () => {
         expect(board.style.gridTemplateColumns).toContain('14rem');
       }
       const role = isWide ? 'region' : 'tab';
-      expect(screen.queryByRole(role, { name: /^Saved/ })).toBeNull();
+      expect(screen.getByRole(role, { name: /^Saved/ })).toBeTruthy();
       expect(screen.queryByRole(role, { name: /^Closed/ })).toBeNull();
-      expect(screen.getAllByRole(role)).toHaveLength(4);
-      fireEvent.click(screen.getByRole('button', { name: /Show Saved & Closed/ }));
+      expect(screen.getAllByRole(role)).toHaveLength(5);
+      fireEvent.click(screen.getByRole('button', { name: /Show Closed/ }));
       expect(screen.getAllByRole(role)).toHaveLength(6);
       if (!isWide) fireEvent.click(screen.getByRole('tab', { name: /Closed/ }));
-      fireEvent.click(screen.getByRole('button', { name: /Hide Saved & Closed/ }));
-      expect(screen.getAllByRole(role)).toHaveLength(4);
+      fireEvent.click(screen.getByRole('button', { name: /Hide Closed/ }));
+      expect(screen.getAllByRole(role)).toHaveLength(5);
+      if (!isWide) fireEvent.click(screen.getByRole('tab', { name: /Applied/ }));
       expect(screen.getByRole('button', { name: /^Role b at Acme, Applied/ })).toBeTruthy();
     },
   );
@@ -84,8 +85,8 @@ describe('PipelineBoard', () => {
         onMoveToStage={() => {}}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Hide Saved & Closed/ }));
-    expect(screen.getAllByRole('region')).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: /Hide Closed/ }));
+    expect(screen.getAllByRole('region')).toHaveLength(5);
   });
 
   it('honors a changed stage filter on phones after selecting another tab', () => {

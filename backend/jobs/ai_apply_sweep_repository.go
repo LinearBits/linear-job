@@ -18,9 +18,10 @@ const (
 
 // aiApplyHoldsCreditSQL is whether an AI Apply run reserves one of the
 // profile's credits: queued and running runs do, and a needs_user run does
-// until it has waited aiApplyNeedsUserExpiryDays untouched. The columns are
-// unqualified, so it only goes in queries over the runs table alone.
-const aiApplyHoldsCreditSQL = `(status in ('queued', 'running') or (status = 'needs_user' and updated_at > now() - ` + aiApplyNeedsUserExpirySQL + `))`
+// until it has waited aiApplyNeedsUserExpiryDays untouched. An email run
+// waiting on its delivery holds none: PrepareEmailApply already spent it. The
+// columns are unqualified, so it only goes in queries over the runs table alone.
+const aiApplyHoldsCreditSQL = `(status in ('queued', 'running') or (status = 'needs_user' and reason not in ('email-pending', 'email-review') and updated_at > now() - ` + aiApplyNeedsUserExpirySQL + `))`
 
 // aiApplyNeedsUserExpiredReason is the reason on a waiting run the sweep
 // failed after aiApplyNeedsUserExpiryDays.

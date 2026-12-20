@@ -52,10 +52,13 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 	}
 	answerIndex := indexExactAnswers(library)
 	app, _ := h.repo.GetApplication(ctx, run.ApplicationID, profileID)
-	coverLetter := ""
-	if app != nil && app.CoverLetterID != nil && *app.CoverLetterID != "" {
-		if letter, err := h.repo.GetCoverLetter(ctx, *app.CoverLetterID, profileID); err == nil && letter != nil {
-			coverLetter = letter.Body
+	coverLetter, draftLetter := "", ""
+	if letter, err := h.applicationCoverLetter(ctx, profileID, app); err == nil {
+		// A letter AI wrote is an AI answer until the candidate approves it.
+		if text, draft := letterForRun(letter, run); draft {
+			draftLetter = text
+		} else {
+			coverLetter = text
 		}
 	}
 	aiBudget := aiApplyMaxAIAnswers
@@ -82,6 +85,8 @@ func (h *Handler) handleRunnerAnswers(w http.ResponseWriter, r *http.Request) {
 			}
 		} else if libraryMatched {
 			answer.Answer, answer.Source = libraryAnswer, "library"
+		} else if strings.TrimSpace(draftLetter) != "" && coverLetterTextField(q) {
+			answer.Answer, answer.Source = draftLetter, "ai"
 		} else if text, ok := answerFromProfile(q, vault, coverLetter); ok {
 			answer.Answer, answer.Source = text, "profile"
 		} else if canDraftAIApplyQuestion(q) && aiBudget > 0 {

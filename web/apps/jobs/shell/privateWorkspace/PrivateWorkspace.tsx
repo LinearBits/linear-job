@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderLock, LockKeyhole } from 'lucide-react';
+import { FolderLockIcon, LockKeyhole } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
@@ -77,19 +78,22 @@ function Content({ files }: { files: WorkspaceFile[] }) {
 
   return (
     <>
-      <div className="jw-heading">
-        <button
-          type="button"
-          className="sr-only focus:not-sr-only jobs-btn-soft"
-          onClick={() => body.current?.focus()}
-        >
-          Skip to workspace content
-        </button>
-        <FolderLock className="size-5" aria-hidden />
-        <h1>Private workspace</h1>
-        <span>{files.length.toLocaleString()} files</span>
-        {file && <OriginalDownload file={file} />}
-      </div>
+      <button
+        type="button"
+        tabIndex={0}
+        className="sr-only focus:not-sr-only jobs-btn-soft"
+        onClick={() => body.current?.focus()}
+      >
+        Skip to workspace content
+      </button>
+      <WorkspacePageHeader
+        variant="inline"
+        className="border-b-0 pb-0"
+        icon={<FolderLockIcon />}
+        title="Private workspace"
+        subtitle={`${files.length.toLocaleString()} files`}
+        actions={file ? <OriginalDownload file={file} /> : null}
+      />
       <nav className="jw-nav" aria-label="Private workspace">
         {nav(home, 'Start here')}
         {nav(tracker, 'Tracker')}

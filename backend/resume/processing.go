@@ -4,12 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
-	"runtime/debug"
 	"strings"
 	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/LinearBits/linear-bits/shared/safe"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
@@ -177,24 +177,31 @@ func (h *Handler) StartProcessingRecovery(ctx context.Context) {
 	if !ok {
 		return
 	}
-	h.recoverStaleResumeProcessing(ctx, store, time.Now().UTC())
-	go func() {
-		defer func() {
-			if rec := recover(); rec != nil {
-				slog.Error("resume: stale recovery loop panicked; recovered", "panic", rec, "stack", string(debug.Stack()))
-			}
-		}()
-		ticker := time.NewTicker(resumeRecoverySweepInterval)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case now := <-ticker.C:
-				h.recoverStaleResumeProcessing(ctx, store, now.UTC())
-			}
+	sweep := func(ctx context.Context, now time.Time) { h.recoverStaleResumeProcessing(ctx, store, now) }
+	sweepSafely(ctx, "resume.stale_recovery", time.Now().UTC(), sweep)
+	safe.Go(ctx, "resume.stale_recovery", func(ctx context.Context) {
+		repeatSweep(ctx, "resume.stale_recovery", resumeRecoverySweepInterval, sweep)
+	})
+}
+
+// repeatSweep runs sweep every interval until ctx ends. A sweep that panics
+// is reported and costs only that pass.
+func repeatSweep(ctx context.Context, name string, interval time.Duration, sweep func(context.Context, time.Time)) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case now := <-ticker.C:
+			sweepSafely(ctx, name, now.UTC(), sweep)
 		}
-	}()
+	}
+}
+
+func sweepSafely(ctx context.Context, name string, now time.Time, sweep func(context.Context, time.Time)) {
+	defer safe.Recover(ctx, name)
+	sweep(ctx, now)
 }
 
 func (h *Handler) recoverStaleResumeProcessing(

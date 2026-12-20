@@ -6,6 +6,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+	"strconv"
 	"strings"
 )
 
@@ -99,27 +100,29 @@ func mailFolderSQL(folder string) (string, string) {
 	return threadInInbox, `greatest(t.last_message_at, coalesce(t.snoozed_until, t.last_message_at)) desc, t.id desc`
 }
 
-// threadFrom joins what a thread row shows: the linked application, the
-// newest inbound label, the newest message (its id and direction), and
-// message counts. They run for every thread the filters consider, so the
-// preview is read in threadColumns, for the returned rows only.
-var threadFrom = `
-from linear_job.jobtrace_email_threads t
-left join linear_job.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id
+const threadTable = `
+from linear_job.jobtrace_email_threads t`
+
+// Per-thread message reads: the newest inbound label, the newest message (its
+// id and direction), and message counts.
+var (
+	threadLatestLabel = `
 left join lateral (
   select m.label
   from linear_job.jobtrace_email_messages m
   where m.thread_id = t.id and m.direction = 'inbound'
   order by m.received_at desc, m.id desc
   limit 1
-) latest on true
+) latest on true`
+	threadNewest = `
 left join lateral (
   select m.id, m.direction
   from linear_job.jobtrace_email_messages m
   where m.thread_id = t.id and not ` + forwardedCopy("m") + `
   order by m.received_at desc, m.id desc
   limit 1
-) newest on true
+) newest on true`
+	threadCounts = `
 left join lateral (
   select count(*) filter (where u.read_at is null and u.direction = 'inbound')::int as unread,
          count(*) filter (where u.direction = 'outbound' and not ` + forwardedCopy("u") + `)::int as outbound,
@@ -127,6 +130,16 @@ left join lateral (
   from linear_job.jobtrace_email_messages u
   where u.thread_id = t.id
 ) counts on true`
+)
+
+// threadJoins adds what a thread row shows to a set of threads t.
+var threadJoins = `
+left join linear_job.jobtrace_applications a on a.id = t.application_id and a.profile_id = t.profile_id` +
+	threadLatestLabel + threadNewest + threadCounts
+
+// threadFrom reads every thread with its joins. ListEmailThreads picks its
+// page first instead, so a long mailbox pays for the returned rows only.
+var threadFrom = threadTable + threadJoins
 
 const threadColumns = `
 select t.id::text, coalesce(t.application_id::text, ''), coalesce(t.job_id::text, ''), t.subject, t.counterpart,
@@ -186,34 +199,68 @@ func (r *Repository) ListEmailThreads(ctx context.Context, profileID string, f M
 		return nil, 0, err
 	}
 	folderWhere, order := mailFolderSQL(f.Folder)
+	args := []any{pid}
+	arg := func(value any) string {
+		args = append(args, value)
+		return "$" + strconv.Itoa(len(args))
+	}
+	where := `
+where t.profile_id = $1 and ` + folderWhere
 	// Matched literally: a % or _ in the search is not a wildcard.
-	q := likeEscaper.Replace(strings.TrimSpace(f.Q))
+	if q := likeEscaper.Replace(strings.TrimSpace(f.Q)); q != "" {
+		like := ` ilike '%' || ` + arg(q) + `::text || '%' escape '\'`
+		where += `
+  and (t.subject` + like + ` or t.counterpart` + like + `
+    or exists (
+      select 1 from linear_job.jobtrace_email_messages s
+      where s.thread_id = t.id
+        and (s.subject` + like + ` or s.body_text` + like + ` or s.from_address` + like + `)))`
+	}
 	label := strings.TrimSpace(f.Label)
-	from := likeEscaper.Replace(strings.TrimSpace(f.From))
-	where := threadFrom + `
-where t.profile_id = $1 and ` + folderWhere + `
-  and ($2 = '' or t.subject ilike '%' || $2 || '%' escape '\' or t.counterpart ilike '%' || $2 || '%' escape '\'
+	if label != "" {
+		where += `
+  and coalesce(t.user_label, latest.label, '') = ` + arg(label)
+	}
+	if f.UnreadOnly {
+		where += `
+  and coalesce(counts.unread, 0) > 0`
+	}
+	if appID.Valid {
+		where += `
+  and t.application_id = ` + arg(appID)
+	}
+	if from := likeEscaper.Replace(strings.TrimSpace(f.From)); from != "" {
+		like := ` ilike '%' || ` + arg(from) + `::text || '%' escape '\'`
+		where += `
+  and (t.counterpart` + like + `
     or exists (
       select 1 from linear_job.jobtrace_email_messages s
       where s.thread_id = t.id
-        and (s.subject ilike '%' || $2 || '%' escape '\' or s.body_text ilike '%' || $2 || '%' escape '\'
-          or s.from_address ilike '%' || $2 || '%' escape '\')))
-  and ($3 = '' or coalesce(t.user_label, latest.label, '') = $3)
-  and (not $4 or coalesce(counts.unread, 0) > 0)
-  and ($5::uuid is null or t.application_id = $5::uuid)
-  and ($6 = '' or t.counterpart ilike '%' || $6 || '%' escape '\'
-    or exists (
-      select 1 from linear_job.jobtrace_email_messages s
-      where s.thread_id = t.id
-        and (s.from_address ilike '%' || $6 || '%' escape '\' or coalesce(s.raw_payload->>'from', '') ilike '%' || $6 || '%' escape '\')))`
-	args := []any{pid, q, label, f.UnreadOnly, appID, from}
+        and (s.from_address` + like + ` or coalesce(s.raw_payload->>'from', '')` + like + `)))`
+	}
+	matching := threadTable
+	if label != "" {
+		matching += threadLatestLabel
+	}
+	if strings.Contains(folderWhere, "newest.") {
+		matching += threadNewest
+	}
+	if f.UnreadOnly || strings.Contains(folderWhere, "counts.") {
+		matching += threadCounts
+	}
+	matching += where
 	var total int
-	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int `+where, args...).Scan(&total); err != nil {
+	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int `+matching, args...).Scan(&total); err != nil {
 		return nil, 0, err
 	}
-	rows, err := r.db.Pool().Query(ctx, threadColumns+where+`
-order by `+order+`
-limit $7 offset $8`, append(args, limit, offset)...)
+	page := threadColumns + `
+from (
+  select t.* ` + matching + `
+  order by ` + order + `
+  limit ` + arg(limit) + ` offset ` + arg(offset) + `
+) t` + threadJoins + `
+order by ` + order
+	rows, err := r.db.Pool().Query(ctx, page, args...)
 	if err != nil {
 		return nil, 0, err
 	}

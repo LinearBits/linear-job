@@ -4,6 +4,7 @@ import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { customizeResume } from '@jobs/shell/resumes/data/resumesApi';
 import { writeTargetJob } from '@jobs/shell/resumes/studio/targetJob';
@@ -108,8 +109,7 @@ export function useJobApplicationActions({
   const [manualApplyOpen, setManualApplyOpen] = useState(false);
 
   const companion = useCompanionBridge();
-  const { can } = useEntitlements();
-  const hasAutoApply = can('auto_apply');
+  const hasAutoApply = useAiApplyPlan(useEntitlements().can) !== 'locked';
   const aiApplyEnabled = useFeatureFlag('jobs_ai_apply');
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'job-drawer');

@@ -411,23 +411,20 @@ export function JobsSettingsPanel({
                           setForm((current) => ({ ...current, defaultView: option.id }))
                         }
                         className={cn(
-                          'flex flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50',
+                          'flex flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                           selected
-                            ? 'border-sky-400/60 bg-sky-500/10'
-                            : 'border-edge bg-panel hover:border-sky-400/40',
+                            ? 'border-accent/60 bg-accent/10'
+                            : 'border-edge bg-panel hover:border-accent/40',
                         )}
                       >
                         <span className="flex w-full items-center gap-1.5 text-xs font-semibold text-ink">
                           <Icon
-                            className={cn('h-3.5 w-3.5', selected ? 'text-sky-500' : 'text-ink3')}
+                            className={cn('h-3.5 w-3.5', selected ? 'text-accent' : 'text-ink3')}
                             aria-hidden="true"
                           />
                           {option.label}
                           {selected ? (
-                            <Check
-                              className="ms-auto h-3.5 w-3.5 text-sky-500"
-                              aria-hidden="true"
-                            />
+                            <Check className="ms-auto h-3.5 w-3.5 text-accent" aria-hidden="true" />
                           ) : null}
                         </span>
                         <span className="text-[11px] leading-snug text-ink3">{option.hint}</span>
@@ -457,16 +454,16 @@ export function JobsSettingsPanel({
                         aria-checked={selected}
                         onClick={() => setForm((current) => ({ ...current, defaultSort: sort }))}
                         className={cn(
-                          'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/50',
+                          'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
                           selected
-                            ? 'border-sky-400/60 bg-sky-500/10'
-                            : 'border-edge bg-panel hover:border-sky-400/40',
+                            ? 'border-accent/60 bg-accent/10'
+                            : 'border-edge bg-panel hover:border-accent/40',
                         )}
                       >
                         <Icon
                           className={cn(
                             'h-3.5 w-3.5 shrink-0',
-                            selected ? 'text-sky-500' : 'text-ink3',
+                            selected ? 'text-accent' : 'text-ink3',
                           )}
                           aria-hidden="true"
                         />
@@ -479,7 +476,7 @@ export function JobsSettingsPanel({
                           </span>
                         </span>
                         {selected ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-sky-500" aria-hidden="true" />
+                          <Check className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
                         ) : null}
                       </button>
                     );
@@ -602,7 +599,7 @@ export function JobsSettingsPanel({
                   : value.trim()
                     ? { label: 'Listed', className: 'bg-good/10 text-good' }
                     : fallback
-                      ? { label: 'Published listing', className: 'bg-sky-500/10 text-sky-600' }
+                      ? { label: 'Published listing', className: 'bg-accent/10 text-accent' }
                       : { label: 'Hidden', className: 'bg-panel2 text-ink3' };
                 const inputId = `jobs-store-${store}`;
                 return (

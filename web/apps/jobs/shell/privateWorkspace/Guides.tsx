@@ -48,6 +48,7 @@ function LoadGuide({ files, file, readText, anchor, openFile }: GuideProps) {
         hint="Your original file is unchanged."
         actions={
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-soft"
             onClick={() => {
@@ -188,6 +189,7 @@ function Reader({
       <div className="jg-tools">
         {panels.map((view, i) => (
           <button
+            tabIndex={0}
             key={i}
             type="button"
             className="jobs-btn-soft"
@@ -199,6 +201,7 @@ function Reader({
         ))}
         {shortcuts.length > 0 && (
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-soft jg-jump"
             onClick={() => setPicker('jump')}
@@ -246,6 +249,7 @@ function Reader({
           </span>
           {(filtered || query) && (
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               onClick={() => {
@@ -257,7 +261,12 @@ function Reader({
             </button>
           )}
           {visible > 0 && folds.length > 0 && (
-            <button type="button" className="jobs-btn-soft" onClick={() => toggle(folds, allOpen)}>
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => toggle(folds, allOpen)}
+            >
               {allOpen ? 'Collapse all' : 'Expand all'}
             </button>
           )}
@@ -283,7 +292,12 @@ function Reader({
           reveal={target?.element ?? null}
         />
       )}
-      <button type="button" className="jobs-btn-soft" onClick={() => setTarget({ element: body })}>
+      <button
+        tabIndex={0}
+        type="button"
+        className="jobs-btn-soft"
+        onClick={() => setTarget({ element: body })}
+      >
         <ArrowUp size={14} aria-hidden /> Back to top
       </button>
       {picker && (

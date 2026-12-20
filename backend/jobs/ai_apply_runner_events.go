@@ -226,6 +226,9 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 		Detail    string   `json:"detail"`
 		URL       string   `json:"url"`
 		Providers []string `json:"providers"`
+		// CoverLetterField, on submit, is false when the form had no empty
+		// cover letter field. Older runners leave it out.
+		CoverLetterField *bool `json:"coverLetterField"`
 	}
 	if !decodeJSONBody(w, r, &body) {
 		return
@@ -246,7 +249,7 @@ func (h *Handler) handleRunnerEvent(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusConflict, "this run is "+run.Status)
 		return
 	}
-	if body.Step == "submit" && h.holdRunForReview(w, r, store, profileID, run, body.RunnerID) {
+	if body.Step == "submit" && h.holdRunForReview(w, r, store, profileID, run, body.RunnerID, body.CoverLetterField == nil || *body.CoverLetterField) {
 		return
 	}
 	updated, err := store.AppendAIApplyStep(r.Context(), profileID, run.ID, body.RunnerID, AIApplyStep{
@@ -274,10 +277,12 @@ func stripQuery(raw string) string {
 }
 
 // handleRunnerFinish closes a run. "submitted" marks the application applied
-// (apply method "ai") and spends one application credit.
+// (apply method "ai") and spends one application credit. It does not check the
+// plan: a run claimed on Pro may already have reached the employer, and its
+// result must be kept when Pro ends meanwhile.
 func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	profileID, store, ok := h.runnerContext(w, r)
+	profileID, store, ok := h.runnerStatusContext(w, r)
 	if !ok {
 		return
 	}
@@ -315,6 +320,13 @@ func (h *Handler) handleRunnerFinish(w http.ResponseWriter, r *http.Request) {
 	case aiRunSubmitted:
 		updated, err = h.finishSubmittedRun(ctx, store, profileID, run, body.RunnerID, confirmation, confirmationURL, confirmationSnippet, late)
 	case aiRunNeedsUser:
+		if held, herr := h.holdMissingCoverLetter(ctx, store, profileID, run, body.RunnerID, reason); herr != nil {
+			httputil.LogAndWriteErr(w, herr, http.StatusInternalServerError, "review hold failed")
+			return
+		} else if held != nil {
+			httputil.WriteJSON(w, http.StatusOK, map[string]any{"run": held})
+			return
+		}
 		updated, err = store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, reason, "", false, []string{aiRunRunning}, body.RunnerID)
 		if err == nil && updated != nil {
 			h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,

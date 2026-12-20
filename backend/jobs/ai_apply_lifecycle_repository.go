@@ -461,17 +461,19 @@ func (r *Repository) RequeueAIApplyRun(ctx context.Context, profileID, id string
 	defer func() { _ = tx.Rollback(ctx) }()
 	var applicationID string
 	var status, channel string
-	var holdsCredit bool
-	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`
-from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid).
-		Scan(&applicationID, &status, &channel, &holdsCredit)
+	var holdsCredit, approvedReview bool
+	err = tx.QueryRow(ctx, `select application_id::text, status, channel, `+aiApplyHoldsCreditSQL+`, approved and reason = $3
+from linear_job.jobtrace_ai_apply_runs where profile_id=$1 and id=$2 for update`, pid, rid, aiApplyReviewReason).
+		Scan(&applicationID, &status, &channel, &holdsCredit, &approvedReview)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if channel != "browser" || (status != aiRunFailed && status != aiRunCanceled && status != aiRunNeedsUser) {
+	// An email run goes back to the email worker only from an approved review.
+	if channel != "browser" && (status != aiRunNeedsUser || !approvedReview) ||
+		(status != aiRunFailed && status != aiRunCanceled && status != aiRunNeedsUser) {
 		return nil, nil
 	}
 	var applicationStatus string
@@ -519,7 +521,7 @@ set status = 'queued', reason = '',
     attempts = 0, runner_id = '', started_at = null,
     lease_expires_at = null, finished_at = null,
     queued_at = now(), updated_at = now()
-where r.profile_id = $1 and r.id = $2 and r.channel = 'browser'
+where r.profile_id = $1 and r.id = $2
   and r.status in ('failed', 'canceled', 'needs_user')
   and ($3 or (r.reason <> 'uncertain-submit' and not `+aiApplyPossibleSubmitSQL+`))`,
 		pid, rid, confirmedNotSubmitted, aiApplyMaxSteps)

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Copy, ExternalLink, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
+import { CheckCircle2, Copy, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
+import { TextLink } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
@@ -142,9 +143,9 @@ export function ApplicationPortalCard({
   const inboxEmail = account?.loginEmail || info.defaultCredentials.email;
   const weakSharedPassword = Boolean(
     !account &&
-      info.defaultCredentials.secretsReady &&
-      info.defaultCredentials.hasCustomPassword &&
-      info.defaultCredentials.sharedPasswordWeak,
+    info.defaultCredentials.secretsReady &&
+    info.defaultCredentials.hasCustomPassword &&
+    info.defaultCredentials.sharedPasswordWeak,
   );
 
   return (
@@ -176,17 +177,7 @@ export function ApplicationPortalCard({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {href ? (
-            <a
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-medium text-accent hover:underline"
-            >
-              Open portal
-              <ExternalLink className="h-3 w-3" aria-hidden />
-            </a>
-          ) : null}
+          {href ? <TextLink href={href}>Open portal</TextLink> : null}
           {!compact ? (
             <Link
               to={`${JOBS_PATHS.inbox}?app=${encodeURIComponent(applicationId)}`}
@@ -244,8 +235,8 @@ export function ApplicationPortalCard({
 
         {!info.defaultCredentials.secretsReady ? (
           <p className="text-[11px] text-warn">
-            Encrypted portal password storage is unavailable right now. You can still use your
-            apply email and username above.
+            Encrypted portal password storage is unavailable right now. You can still use your apply
+            email and username above.
           </p>
         ) : account ? (
           <AIApplySecretValue

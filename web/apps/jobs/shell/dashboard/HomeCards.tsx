@@ -33,6 +33,7 @@ import {
   stageEvent,
   trackerCardPath,
 } from '@jobs/shell/pipeline/applications/applicationText';
+import { FitBadge } from '@jobs/shell/pipeline/applications/ApplicationFit';
 import { followUpOverdueDays } from '@jobs/shell/pipeline/applications/trackerSignals';
 import type { InterviewEvent, JobSummary } from '@jobs/lib/types/jobTypes';
 import { CompanyLogo } from '@jobs/shell/market/marketUi';
@@ -49,6 +50,7 @@ import { WeeklyActivityChart } from './WeeklyActivityChart';
 import { WeeklyGoal, quietButtonClass } from './WeeklyGoal';
 import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import '@jobs/shell/pipeline/playCards.css';
+import '@jobs/shell/pipeline/applications/applicationFit.css';
 
 const cardLinkClass = 'jobs-card__link';
 
@@ -425,9 +427,9 @@ export function PipelineCard({
   return (
     <HomeCard
       id="home-pipeline"
-      title="Job tracker"
-      action={{ label: 'Open tracker', to: JOBS_PATHS.pipeline }}
-      className={className}
+      title="Pipeline"
+      action={{ label: 'Open pipeline', to: JOBS_PATHS.pipeline }}
+      className={cn('self-start', className)}
     >
       <TileBody tile={tile} signedOut="Sign in to track applications." onRetry={onRetry}>
         {(data) => {
@@ -557,6 +559,7 @@ export function PipelineCard({
                               </span>
                               <span className={cn(metaClass, 'block truncate')}>{company}</span>
                             </span>
+                            <FitBadge fit={application.fit} className="shrink-0" />
                             <span className="flex shrink-0 flex-col items-end gap-0.5">
                               <StatusText hue={stage.hue}>
                                 {statusLabel(application.status)}

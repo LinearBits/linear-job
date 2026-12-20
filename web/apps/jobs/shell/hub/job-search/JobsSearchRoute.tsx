@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,12 +8,11 @@ import {
   FileText,
   Kanban,
   Link2,
-  Plug,
   Radar,
   Search,
-  Sparkles,
 } from 'lucide-react';
-import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
@@ -27,16 +26,33 @@ import {
   radarBoardUrl,
   radarProviderLabel,
 } from '@jobs/lib/radar/radarIndex';
+import { JobBoardLauncher } from './JobBoardLauncher';
 
+const LinkedJobDrawer = lazy(() =>
+  import('./LinkedJobDrawer').then((m) => ({ default: m.LinkedJobDrawer })),
+);
+
+/**
+ * Find jobs (`/jobs/search`): opens a search on any job board, saves a posting by
+ * hand, and shows one posting when a link names it (`?job=`).
+ */
 export function JobsSearchRoute() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedJobId = searchParams.get('job');
+  const openJob = (id: string | null) =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (id) next.set('job', id);
+      else next.delete('job');
+      return next;
+    });
   const signedIn = useSignedIn();
 
   const [company, setCompany] = useState(() => searchParams.get('company') ?? '');
   const [title, setTitle] = useState(() => searchParams.get('q') ?? '');
   const [url, setUrl] = useState(() => searchParams.get('url') ?? '');
   const [location, setLocation] = useState('');
-  const [notes, setNotes] = useState('');
+  const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [savedApp, setSavedApp] = useState<{ id: string; title: string; company: string } | null>(
@@ -47,7 +63,7 @@ export function JobsSearchRoute() {
   const { dataset: radar, error: radarError, retry } = useCompanyRadar();
   const quickCompanies = useMemo(() => {
     if (!radar) return [];
-    return filterRadarCompanies(radar.companies, { query: radarQuery }).slice(0, 9);
+    return filterRadarCompanies(radar.companies, { query: radarQuery }).slice(0, 6);
   }, [radar, radarQuery]);
 
   const handleSubmit = async (e: FormEvent) => {
@@ -82,11 +98,13 @@ export function JobsSearchRoute() {
         status: 'saved' as const,
         ...(cleanUrl ? { url: cleanUrl } : {}),
         ...(location.trim() ? { location: location.trim() } : {}),
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
       };
       let id: string;
       if (signedIn) {
-        const res = await createManualApplication(input);
+        const res = await createManualApplication({
+          ...input,
+          ...(description.trim() ? { description: description.trim() } : {}),
+        });
         if (!res.ok) {
           setError(
             res.status === 409
@@ -101,13 +119,16 @@ export function JobsSearchRoute() {
           setError('This posting is already in Pipeline. Your saved notes are unchanged.');
           return;
         }
-        id = createGuestApplicationFromUrl(input).id;
+        id = createGuestApplicationFromUrl({
+          ...input,
+          ...(description.trim() ? { notes: description.trim() } : {}),
+        }).id;
       }
       setSavedApp({ id, title: cleanTitle, company: cleanCompany });
       setTitle('');
       setUrl('');
       setLocation('');
-      setNotes('');
+      setDescription('');
     } catch {
       setError('Couldn’t confirm the save. Check Pipeline before trying again.');
     } finally {
@@ -117,48 +138,45 @@ export function JobsSearchRoute() {
 
   return (
     <JobsScrollFrame width="wide">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-        <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-edge bg-panel p-4 sm:p-5">
-          <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel2 px-2.5 py-0.5 text-[11px] font-semibold text-ink2">
-              <Sparkles className="size-3.5 text-accent" aria-hidden />
-              Direct capture
-            </div>
-            <h1 className="text-xl font-semibold tracking-tight text-ink">
-              Save a role to your pipeline
-            </h1>
-            <p className="max-w-2xl text-sm text-ink2">
-              Add a posting from any careers page or enter the role by hand. You can tailor your
-              résumé and review the application later.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link to={JOBS_PATHS.applyAI} className="jobs-btn-hue inline-flex items-center gap-1.5">
-              <Bot className="size-4" aria-hidden />
-              AI Apply
-            </Link>
-            <Link
-              to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
-              className="jobs-btn-soft inline-flex items-center gap-1.5"
-            >
-              <Plug className="size-4" aria-hidden />
-              Install Job Companion
-            </Link>
-          </div>
-        </header>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
+        <WorkspacePageHeader
+          variant="inline"
+          title="Find jobs"
+          subtitle="Search any board, see how each posting matches your résumé, and save the good ones."
+          actions={
+            <>
+              <Link
+                to={JOBS_PATHS.pipeline}
+                className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+              >
+                <Kanban className="size-3.5" aria-hidden />
+                Pipeline
+              </Link>
+              <Link
+                to={JOBS_PATHS.applyAI}
+                className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+              >
+                <Bot className="size-3.5" aria-hidden />
+                AI Apply
+              </Link>
+            </>
+          }
+        />
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <JobBoardLauncher initialRole={searchParams.get('q') ?? ''} />
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <section
             aria-label="Capture role by URL or JD"
-            className="rounded-2xl border border-edge bg-panel p-4 sm:p-5"
+            className="rounded-xl border border-edge bg-panel p-4 sm:p-5"
           >
             <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
               <Link2 className="size-4 text-accent" aria-hidden />
-              Role details
+              Add a job by hand
             </h2>
             <p className="mt-1 text-xs text-ink3">
               {signedIn
-                ? 'Saving keeps this role private. It won’t send an application.'
+                ? 'For a posting the side panel can’t read. Saving is private and sends nothing.'
                 : 'Guest roles are stored in this browser until you sign in.'}
             </p>
 
@@ -181,7 +199,7 @@ export function JobsSearchRoute() {
                       value={company}
                       onChange={(e) => setCompany(e.target.value)}
                       placeholder="e.g. Anthropic, Stripe, Linear"
-                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                      className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                     />
                   </label>
                   <label className="grid gap-1 text-xs font-medium text-ink2">
@@ -193,14 +211,14 @@ export function JobsSearchRoute() {
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       placeholder="e.g. Senior Backend Engineer"
-                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                      className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                     />
                   </label>
                 </div>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-xs font-medium text-ink2">
-                    Live ATS / Job URL
+                    Job link
                     <input
                       name="url"
                       type="url"
@@ -238,7 +256,7 @@ export function JobsSearchRoute() {
                         }
                       }}
                       placeholder="https://jobs.ashbyhq.com/..."
-                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                      className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                     />
                   </label>
                   <label className="grid gap-1 text-xs font-medium text-ink2">
@@ -249,20 +267,20 @@ export function JobsSearchRoute() {
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       placeholder="Remote (US) or San Francisco, CA"
-                      className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                      className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                     />
                   </label>
                 </div>
 
                 <label className="grid gap-1 text-xs font-medium text-ink2">
-                  Job description or notes (optional)
+                  Job description (scores your match)
                   <textarea
-                    name="notes"
+                    name="description"
                     rows={4}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Paste key requirements, recruiter notes, or comp range…"
-                    className="rounded-xl border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Paste the posting to see matched and missing skills"
+                    className="rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
                   />
                 </label>
 
@@ -312,13 +330,6 @@ export function JobsSearchRoute() {
                     {saving ? 'Saving…' : 'Save to Pipeline'}
                   </button>
                   <Link
-                    to={JOBS_PATHS.pipeline}
-                    className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
-                  >
-                    <Kanban className="size-3.5" aria-hidden />
-                    Pipeline
-                  </Link>
-                  <Link
                     to={JOBS_PATHS.resumes}
                     className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
                   >
@@ -332,7 +343,7 @@ export function JobsSearchRoute() {
 
           <section
             aria-label="Quick Company Radar"
-            className="flex flex-col gap-3 rounded-2xl border border-edge bg-panel p-4 sm:p-5"
+            className="flex flex-col gap-3 rounded-xl border border-edge bg-panel p-4 sm:p-5"
           >
             <div className="flex items-center justify-between gap-2">
               <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
@@ -358,7 +369,7 @@ export function JobsSearchRoute() {
                 type="search"
                 value={radarQuery}
                 onChange={(e) => setRadarQuery(e.target.value)}
-                placeholder="Jump to a company’s live ATS board…"
+                placeholder="Find a company’s careers page"
                 className="w-full rounded-xl border border-edge bg-bg py-1.5 pl-8 pr-3 text-xs text-ink placeholder:text-ink3 focus:border-accent focus:outline-none"
               />
             </label>
@@ -383,7 +394,7 @@ export function JobsSearchRoute() {
                 return (
                   <li
                     key={item.s}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-edge bg-bg px-3 py-2"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-edge bg-bg px-3 py-2"
                   >
                     <div className="min-w-0">
                       <p className="truncate text-xs font-semibold text-ink">{item.n}</p>
@@ -411,7 +422,7 @@ export function JobsSearchRoute() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 rounded-lg border border-edge px-2 py-1 text-[11px] font-medium text-accent hover:bg-panel2"
                         >
-                          Board
+                          Careers
                           <ExternalLink className="size-3" aria-hidden />
                         </a>
                       ) : null}
@@ -423,6 +434,15 @@ export function JobsSearchRoute() {
           </section>
         </div>
       </div>
+      {linkedJobId ? (
+        <Suspense fallback={null}>
+          <LinkedJobDrawer
+            jobId={linkedJobId}
+            onClose={() => openJob(null)}
+            onSelectJob={openJob}
+          />
+        </Suspense>
+      ) : null}
     </JobsScrollFrame>
   );
 }

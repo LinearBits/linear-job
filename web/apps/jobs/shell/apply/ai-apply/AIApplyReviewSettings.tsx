@@ -46,7 +46,7 @@ export function AIApplyReviewSettings({
       <SettingsRow
         label={REVIEW_LABEL}
         inline
-        help="When AI Apply drafts a written answer (with AI or from a template), it stops before Submit and waits for you to approve or edit it. Answers from your profile and Answer Library go through as they are."
+        help="When AI Apply drafts a written answer (with AI or from a template) or AI writes your cover letter, it stops before Submit and waits for you to approve or edit it. Letters you wrote or edited, and answers from your profile and Answer Library, go through as they are."
         description={
           reviewOn
             ? 'On (recommended, and the default). Nothing AI wrote is sent until you approve it.'

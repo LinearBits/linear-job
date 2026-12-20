@@ -1,4 +1,6 @@
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { salaryLabel } from '@jobs/lib/format/formatSalary';
+import { safeExternalUrl } from '@jobs/lib/utils/url';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { countryNamed } from '@jobs/shell/jobs/data/jobGeo';
 import { WORK_MODE_LABELS, formatJobLocation } from '@jobs/shell/jobs/data/jobLocation';
@@ -7,8 +9,14 @@ export function applicationTitle(app: Application): string {
   return app.job?.title?.trim() || app.jobTitle?.trim() || 'Untitled role';
 }
 
+const HOSTNAME = /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/;
+
 export function applicationCompany(app: Application): string {
-  return app.job?.companyName?.trim() || app.jobCompany?.trim() || 'Unknown company';
+  const listed = app.job?.companyName?.trim() ?? '';
+  const saved = app.jobCompany?.trim() ?? '';
+  // Older captures stored the job board's host ("indeed.com") as the employer.
+  if (saved && HOSTNAME.test(listed)) return saved;
+  return listed || saved || 'Unknown company';
 }
 
 /** The catalog posting can no longer be applied to: closed, or its source can't confirm it. */
@@ -93,6 +101,31 @@ export function applicationPlace(app: Application): string {
     shortLocation(app.capturedLocation) ||
     shortLocation(app.job?.location, Boolean(app.job?.remote))
   );
+}
+
+/** Pay for the role: what was saved with the application, else the posting's. */
+export function applicationPay(app: Application): string | null {
+  const saved = salaryLabel({
+    compMin: app.compMin ?? null,
+    compMax: app.compMax ?? null,
+    compUnit: app.compUnit || 'year',
+    salaryCurrency: app.compCurrency || app.job?.salaryCurrency || null,
+  });
+  return saved ?? (app.job ? salaryLabel(app.job) : null);
+}
+
+/** Where to apply by hand: the employer's form when known, else the listing. */
+export function manualApplyUrl(app: Application): string | null {
+  return safeExternalUrl(app.applyUrl) || safeExternalUrl(app.sourceUrl) || null;
+}
+
+/** "acme.com" for a saved link. */
+export function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
 }
 
 /** Case-insensitive match on role, company, and location. */

@@ -246,7 +246,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       setError(
         err instanceof Error
           ? err.message
-          : 'Click the Linear Job Companion icon in your browser toolbar to open the Side Panel.',
+          : 'Click the Linear Jobs Companion icon in your browser toolbar to open the Side Panel.',
       );
     }
   };
@@ -292,7 +292,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-[13px] font-semibold text-ink">Linear Job Companion</h2>
+                <h2 className="text-[13px] font-semibold text-ink">Linear Jobs Companion</h2>
                 {bridge.state.installed && (
                   <span className="jobs-pill">
                     <span

@@ -36,5 +36,6 @@ describe('AI Apply reason copy', () => {
 
   it('keeps the server words for other skips', () => {
     expect(queueSkipReason('already applied')).toBe('already applied');
+    expect(queueSkipReason('reapply_cooldown')).toMatch(/applied to a matching role here recently/);
   });
 });

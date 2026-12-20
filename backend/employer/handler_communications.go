@@ -404,6 +404,19 @@ func (h *Handler) handleNotificationStream(w http.ResponseWriter, r *http.Reques
 		candidateAfter: parsePositiveInt64(r.URL.Query().Get("candidateAfter")),
 		employerAfter:  parsePositiveInt64(r.URL.Query().Get("employerAfter")),
 	}
+	if cursor.candidateAfter == 0 || (organizationID != "" && cursor.employerAfter == 0) {
+		candidateStart, employerStart, err := h.repo.NotificationReplayStart(r.Context(), p.ID, organizationID)
+		if err != nil {
+			writeRepositoryError(w, err)
+			return
+		}
+		if cursor.candidateAfter == 0 {
+			cursor.candidateAfter = candidateStart
+		}
+		if cursor.employerAfter == 0 {
+			cursor.employerAfter = employerStart
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")

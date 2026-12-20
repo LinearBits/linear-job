@@ -59,14 +59,6 @@ describe('Jobs design tokens', () => {
   });
 });
 
-describe('command row', () => {
-  it('keeps the page purpose line on phones, clamped to two lines', () => {
-    const base = blocksFor(command, '.jobs-app .jobs-cmd__subtitle')[0]!;
-    expect(base).not.toMatch(/display:\s*none/);
-    expect(base).toMatch(/line-clamp:\s*2/);
-  });
-});
-
 describe('buttons', () => {
   it('draw a solid focus ring in the theme focus colour, not a faint hue glow', () => {
     for (const selector of [

@@ -12,13 +12,13 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 )
@@ -196,29 +196,10 @@ func (h *Handler) handleAuthorizationServerMetadata(w http.ResponseWriter, r *ht
 }
 
 // registrationLimit keeps anonymous registration from filling the table.
-var registrationLimit = struct {
-	sync.Mutex
-	seen map[string][]time.Time
-}{seen: map[string][]time.Time{}}
+var registrationLimit = newWindowLimiter(oauthLimitKeyCap)
 
 func allowRegistration(key string, now time.Time) bool {
-	registrationLimit.Lock()
-	defer registrationLimit.Unlock()
-	if len(registrationLimit.seen) > 5000 {
-		registrationLimit.seen = map[string][]time.Time{}
-	}
-	recent := registrationLimit.seen[key][:0]
-	for _, at := range registrationLimit.seen[key] {
-		if now.Sub(at) < time.Hour {
-			recent = append(recent, at)
-		}
-	}
-	if len(recent) >= 20 {
-		registrationLimit.seen[key] = recent
-		return false
-	}
-	registrationLimit.seen[key] = append(recent, now)
-	return true
+	return registrationLimit.allow(key, 20, time.Hour, now)
 }
 
 // validRedirectURI accepts https, loopback http (any port) and reverse-domain
@@ -558,8 +539,9 @@ func (h *Handler) handleOAuthToken(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleOAuthRevoke revokes the app behind an access or refresh token. It
-// always answers 200, per RFC 7009.
+// handleOAuthRevoke revokes the app behind an access or refresh token. An
+// unknown token answers 200, per RFC 7009; a failed revocation answers 503 so
+// the client keeps the token and retries.
 func (h *Handler) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
 	if !allowOAuthEndpoint("revoke_ip", clientip.LimitKey(r), 240, time.Minute, time.Now()) {
 		oauthError(w, http.StatusTooManyRequests, "invalid_request", "too many revocation requests; try later")
@@ -578,15 +560,28 @@ func (h *Handler) handleOAuthRevoke(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
 			return
 		}
-		if grant, err := store.LookupAccessToken(r.Context(), hashSecret(token)); err == nil && grant != nil {
-			if clientID == "" || grant.ClientID == clientID {
-				_, _ = store.RevokeConnectedApp(r.Context(), grant.ProfileID, grant.ClientID)
-			}
-		} else {
-			_ = store.RevokeByRefresh(r.Context(), hashSecret(token), clientID)
+		if err := revokeOAuthToken(r.Context(), store, token, clientID); err != nil {
+			slog.Error("jobs: OAuth revocation failed", "error", err)
+			oauthError(w, http.StatusServiceUnavailable, "temporarily_unavailable", "the token was not revoked; try again")
+			return
 		}
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func revokeOAuthToken(ctx context.Context, store oauthStore, token, clientID string) error {
+	grant, err := store.LookupAccessToken(ctx, hashSecret(token))
+	if err != nil {
+		return err
+	}
+	if grant == nil {
+		return store.RevokeByRefresh(ctx, hashSecret(token), clientID)
+	}
+	if clientID != "" && grant.ClientID != clientID {
+		return nil
+	}
+	_, err = store.RevokeConnectedApp(ctx, grant.ProfileID, grant.ClientID)
+	return err
 }
 
 // bearerGrant resolves the request's access token, or writes 401 with the

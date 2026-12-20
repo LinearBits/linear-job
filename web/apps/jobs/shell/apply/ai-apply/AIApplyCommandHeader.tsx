@@ -23,7 +23,7 @@ import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/Jobs
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { cn } from '@/lib/utils/cn';
-import type { AIApplyOverview, AIApplyRun, AIApplySettingsPatch } from './aiApplyApi';
+import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyEngineMenu } from './AIApplyEngineBar';
 import type { AIApplyTab } from './useAIApplyData';
 
@@ -56,7 +56,6 @@ interface AIApplyCommandHeaderProps {
     applicationId?: string | undefined;
   }) => void;
   onRefresh: () => void;
-  onUpdateSettings: (patch: AIApplySettingsPatch) => void;
   onToggleBrowserRunner: (enabled: boolean) => void;
   onOpenAutomation: () => void;
   onChooseSaved: () => void;
@@ -86,7 +85,6 @@ export function AIApplyCommandHeader({
   onOpenPreflight,
   onOpenSimulator,
   onRefresh,
-  onUpdateSettings,
   onToggleBrowserRunner,
   onOpenAutomation,
   onChooseSaved,
@@ -247,7 +245,6 @@ export function AIApplyCommandHeader({
             bridgeState={bridgeState}
             busy={busy !== null}
             onRefresh={onRefresh}
-            onSettings={onUpdateSettings}
             onToggleBrowserRunner={onToggleBrowserRunner}
             onOpenSettings={onOpenAutomation}
           />

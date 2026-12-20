@@ -214,6 +214,8 @@ func (h *Handler) handleWebhook(w http.ResponseWriter, r *http.Request) {
 				if recErr := store.RecordOutboundEmailDeliveryStatus(r.Context(), data.EmailID, deliveryStatus, reason, data.To); recErr != nil {
 					slog.Warn("mailinbound: record delivery telemetry failed", "eventType", eventType, "emailId", data.EmailID, "error", recErr)
 					telemetry.Failure(r.Context(), "webhook.outbound_delivery", recErr, "eventType", eventType)
+					httputil.WriteErr(w, http.StatusInternalServerError, "webhook processing failed")
+					return
 				}
 			}
 		}

@@ -1,17 +1,17 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bell,
-  BellOff,
-  Columns3,
-  Eye,
-  EyeOff,
-  Globe2,
-  MessagesSquare,
-  Pin,
-  PinOff,
-  Sparkles,
-  Star,
+  BellIcon,
+  BellOffIcon,
+  Columns3Icon,
+  EyeIcon,
+  EyeOffIcon,
+  Globe2Icon,
+  MessagesSquareIcon,
+  PinIcon,
+  PinOffIcon,
+  SparklesIcon,
+  StarIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { CompanyPopoverBody } from '@jobs/shell/jobs/company/CompanyPopover';
@@ -188,7 +188,7 @@ export function CompanyCard({
               title={starred ? 'Starred: click to unstar' : 'Star this company'}
               className={cn(QUIET_BTN, 'w-7 justify-center', starred && 'text-ink')}
             >
-              <Star className={cn('size-3.5', starred && 'fill-current')} aria-hidden />
+              <StarIcon className={cn('size-3.5', starred && 'fill-current')} aria-hidden />
             </button>
           ) : null}
           <MoreMenu label={`More for ${company.name}`} iconOnly width={260}>
@@ -196,7 +196,7 @@ export function CompanyCard({
               <>
                 {onToggleCompare ? (
                   <MenuItem
-                    icon={Columns3}
+                    icon={Columns3Icon}
                     label={comparing ? 'Remove from compare' : 'Add to compare'}
                     hint={
                       comparing
@@ -211,7 +211,7 @@ export function CompanyCard({
                   />
                 ) : null}
                 <MenuItem
-                  icon={pinned ? PinOff : Pin}
+                  icon={pinned ? PinOffIcon : PinIcon}
                   label={pinned ? 'Unpin from the right dock' : 'Pin to Studio'}
                   close={close}
                   onClick={() =>
@@ -231,7 +231,7 @@ export function CompanyCard({
                 ) : null}
                 {company.newRoles7d > 0 ? (
                   <MenuItem
-                    icon={Sparkles}
+                    icon={SparklesIcon}
                     label="Posted this week"
                     hint={`${formatCount(company.newRoles7d)} new`}
                     to={jobSearchPath({ company: searchTarget, role, postedWithinDays: 7 })}
@@ -240,7 +240,7 @@ export function CompanyCard({
                 ) : null}
                 {company.remoteShare > 0 ? (
                   <MenuItem
-                    icon={Globe2}
+                    icon={Globe2Icon}
                     label="Remote roles"
                     hint={`${formatShare(company.remoteShare)} of open roles`}
                     to={jobSearchPath({ company: searchTarget, role, remote: 'true' })}
@@ -248,7 +248,7 @@ export function CompanyCard({
                   />
                 ) : null}
                 <MenuItem
-                  icon={MessagesSquare}
+                  icon={MessagesSquareIcon}
                   label="Practice mock interview"
                   hint={`Résumé-aware prep for ${company.name}`}
                   to={`${JOBS_PATHS.mockInterviews}?company=${encodeURIComponent(company.name)}`}
@@ -257,7 +257,7 @@ export function CompanyCard({
                 {onToggleWatch || onToggleHidden ? <MenuLabel>Your feed</MenuLabel> : null}
                 {onToggleWatch ? (
                   <MenuItem
-                    icon={watching ? BellOff : Bell}
+                    icon={watching ? BellOffIcon : BellIcon}
                     label={watching ? 'Stop new-role alerts' : 'Alert me to new roles'}
                     hint={
                       watching
@@ -270,7 +270,7 @@ export function CompanyCard({
                 ) : null}
                 {onToggleHidden ? (
                   <MenuItem
-                    icon={hiddenFromSearch ? Eye : EyeOff}
+                    icon={hiddenFromSearch ? EyeIcon : EyeOffIcon}
                     label={hiddenFromSearch ? 'Show in Find jobs' : 'Hide from Find jobs'}
                     hint={
                       hiddenFromSearch

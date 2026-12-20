@@ -11,10 +11,10 @@ import (
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log/slog"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type extensionBatchStatusMatch struct {
@@ -167,15 +167,21 @@ func (r *Repository) attachExtensionBatchNotes(ctx context.Context, pid pgtype.U
 
 var extSlugNonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
 
+// extensionCompanySlug names the company row captures share. A name with
+// letters the slug drops, or too long for it, also carries a hash, so
+// different companies do not meet on one row.
 func extensionCompanySlug(companyName string) string {
 	key := jobparse.CompanyNormalizedKey(companyName)
-	slug := extSlugNonAlnumRe.ReplaceAllString(strings.ToLower(key), "-")
-	slug = strings.Trim(slug, "-")
+	slug := strings.Trim(extSlugNonAlnumRe.ReplaceAllString(key, "-"), "-")
+	lossy := slug == "" || len(slug) > 52 || strings.ContainsFunc(key, func(r rune) bool { return r > unicode.MaxASCII })
+	if len(slug) > 52 {
+		slug = strings.Trim(slug[:52], "-")
+	}
 	if slug == "" {
 		slug = "employer"
 	}
-	if len(slug) > 52 {
-		slug = strings.Trim(slug[:52], "-")
+	if lossy {
+		slug += "-" + extensionShortHash(key)
 	}
 	return "ext-" + slug
 }
@@ -200,9 +206,7 @@ func (r *Repository) promoteOrLinkExtensionJob(ctx context.Context, pid pgtype.U
 	}
 	companyName := strings.TrimSpace(input.Company)
 	if companyName == "" && input.CanonicalURL != "" {
-		if parsed, perr := url.Parse(input.CanonicalURL); perr == nil {
-			companyName = strings.TrimPrefix(parsed.Hostname(), "www.")
-		}
+		companyName = captureCompanyFallback(input.CanonicalURL)
 	}
 
 	var currentJobID pgtype.UUID
@@ -291,7 +295,7 @@ select id from preferred where (select count(*) from preferred) = 1`, pid, canon
 insert into linear_job.jobtrace_companies
   (name, slug, ats_provider, board_token, poll_enabled, auto_created)
 values ($1, $2, 'extension', '', false, true)
-on conflict (slug) do update set name = excluded.name
+on conflict (slug) do update set slug = excluded.slug
 returning id`, companyName, compSlug).Scan(&compID); err != nil {
 		return
 	}

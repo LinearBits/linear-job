@@ -108,14 +108,10 @@ export function buildJobsSettingsIndex(): JobsSettingsEntry[] {
       'Targeting',
       matchingTo,
       [
-        [
-          'Target titles',
-          'Roles the match deck and AI Apply look for.',
-          'job titles roles keywords search',
-        ],
+        ['Target titles', 'The roles you are looking for.', 'job titles roles keywords search'],
         [
           'Excluded companies',
-          'Companies never recommended in your match deck.',
+          'Companies you do not want recommended.',
           'blocklist skip ignore employers',
         ],
       ],
@@ -192,11 +188,7 @@ export function buildJobsSettingsIndex(): JobsSettingsEntry[] {
           'Default remote/hybrid/on-site filter for matching.',
           'remote hybrid onsite any',
         ],
-        [
-          'Match floor',
-          'Minimum fit score required to enter your match deck.',
-          'threshold fit score percent minimum',
-        ],
+        ['Match floor', 'Minimum fit score for a match.', 'threshold fit score percent minimum'],
         [
           'Daily review cap',
           'Maximum new matches added to review each day (0–50).',
@@ -206,11 +198,6 @@ export function buildJobsSettingsIndex(): JobsSettingsEntry[] {
           'Trusted sources',
           'Limit recommendations to selected job boards.',
           'greenhouse lever ashby boards sources',
-        ],
-        [
-          'Daily matches',
-          'Automatically add new matches to your deck each day.',
-          'autopilot daily deck matching',
         ],
       ],
       { requiresAuth: true },

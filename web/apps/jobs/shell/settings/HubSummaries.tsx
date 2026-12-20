@@ -378,15 +378,9 @@ export function AIApplyCardSummary({ snapshot }: { readonly snapshot: HubLiveSna
   if (snapshot.setup.aiApplyEntitled === false) {
     return <span className="text-ink3">Pro feature · view plans</span>;
   }
-  const modeLabel =
-    snapshot.setup.aiApplyMode === 'auto'
-      ? 'Auto'
-      : snapshot.setup.aiApplyMode === 'hybrid'
-        ? 'Hybrid'
-        : 'Manual review';
   return (
     <span className="block truncate">
-      {`${snapshot.setup.matching ? 'Matching on' : 'Paused'} · ${modeLabel}`}
+      {`${snapshot.setup.aiApply ? 'On' : 'Paused'} · You pick the jobs`}
     </span>
   );
 }

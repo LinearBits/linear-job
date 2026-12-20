@@ -103,6 +103,18 @@ func (h *Handler) requeueInterruptedRun(ctx context.Context, profileID string, r
 	return requeued
 }
 
+// returnUncheckedRun answers a claim whose pre-apply check could not run: the
+// run goes back in the queue, and fails with reason only once out of attempts.
+func (h *Handler) returnUncheckedRun(ctx context.Context, w http.ResponseWriter, store aiApplyStore, profileID, runnerID string, run *AIApplyRun, reason string, checkErr error) {
+	if h.requeueInterruptedRun(ctx, profileID, run, runnerID) == nil {
+		if _, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunFailed, reason, "", false, []string{aiRunRunning}, runnerID); err != nil {
+			slog.Warn("jobs: AI Apply unchecked run close failed", "run", run.ID, "error", err)
+		}
+	}
+	h.releaseRunStart(ctx, profileID, run)
+	httputil.LogAndWriteErr(w, checkErr, http.StatusServiceUnavailable, "could not check the next application; try again shortly")
+}
+
 // claimDuplicateReason re-runs the reapply check when a runner claims a run,
 // so two saved copies of one role cannot both be submitted: it compares the
 // application with ones sent since the run was created and with other runs

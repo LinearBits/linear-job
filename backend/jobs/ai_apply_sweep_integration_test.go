@@ -390,3 +390,19 @@ func TestClaimPriorsTieBreakSimultaneousClaims(t *testing.T) {
 		t.Fatalf("simultaneous claims saw %d in-flight duplicates between them, want 1", got)
 	}
 }
+
+func TestDeliveringEmailRunsHoldNoSecondCredit(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	for _, reason := range []string{"email-pending", "email-review"} {
+		id := f.run(f.application(`{}`), aiRunNeedsUser)
+		f.exec(`update linear_job.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, id, reason)
+	}
+	if n, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || n != 0 {
+		t.Fatalf("holds = %d, %v; the send already spent these credits", n, err)
+	}
+	waiting := f.run(f.application(`{}`), aiRunNeedsUser, "fill")
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set reason = 'captcha' where id = $1`, waiting)
+	if n, err := f.repo.CountAIApplyCreditHolds(f.ctx, f.owner); err != nil || n != 1 {
+		t.Fatalf("holds with a captcha run = %d, %v; want 1", n, err)
+	}
+}

@@ -24,6 +24,7 @@ type ManualApplicationInput struct {
 	URL            string
 	Status         string
 	Notes          string
+	Description    string
 	EmploymentType string
 	ContractType   string
 	WorkMode       string
@@ -66,6 +67,9 @@ func (r *Repository) CreateManualApplication(ctx context.Context, profileID stri
 	}
 	if in.URL != "" {
 		capture["applyUrl"] = in.URL
+	}
+	if in.Description != "" {
+		capture["description"] = in.Description
 	}
 	captureJSON, _ := json.Marshal(capture)
 	var appliedAt pgtype.Timestamptz
@@ -123,13 +127,14 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		return
 	}
 	var body struct {
-		Title     string     `json:"title"`
-		Company   string     `json:"company"`
-		Location  string     `json:"location"`
-		URL       string     `json:"url"`
-		Status    string     `json:"status"`
-		Notes     string     `json:"notes"`
-		AppliedAt *time.Time `json:"appliedAt"`
+		Title       string     `json:"title"`
+		Company     string     `json:"company"`
+		Location    string     `json:"location"`
+		URL         string     `json:"url"`
+		Status      string     `json:"status"`
+		Notes       string     `json:"notes"`
+		Description string     `json:"description"`
+		AppliedAt   *time.Time `json:"appliedAt"`
 		applicationLeadPatchPayload
 	}
 	if !decodeJSONBody(w, r, &body) {
@@ -174,6 +179,7 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		URL:            cleanURL,
 		Status:         status,
 		Notes:          clampLen(strings.TrimSpace(pgtext.Text(body.Notes)), maxCoverLetterLen),
+		Description:    clampLen(strings.TrimSpace(pgtext.Text(body.Description)), aiApplyDescriptionLimit),
 		EmploymentType: derefOr(lead.EmploymentType, ""),
 		ContractType:   derefOr(lead.ContractType, ""),
 		WorkMode:       derefOr(lead.WorkMode, ""),
@@ -205,6 +211,7 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 		return
 	}
+	h.attachApplicationFits(ctx, p.ID, []*Application{app})
 	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
 	h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", "", app.Status, trackedStageNote(app.Status))
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"application": app, "created": true})

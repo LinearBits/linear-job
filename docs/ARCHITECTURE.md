@@ -428,6 +428,19 @@ a newer refresh, so late responses cannot repaint another account's navigation.
 An application update loses its unread badge only after the server acknowledges the read; a failed
 write stays unread and offers a retry in the reading pane.
 
+Every application response (list, changed rows, detail, create and patch) carries what the
+capture read off the posting, `companyWebsite`, `applyUrl` and `postedAt`, plus `fit`: the main
+résumé scored against the saved description (`jobs/application_fit.go`, the scorer behind the
+Companion's `POST /job-fit`, so both show one number). `fit` is computed on read, never stored,
+and is absent when there is no description or the résumé is empty. The pipeline table sorts on it,
+cards and Home show it, and the role's detail lists matched and missing skills beside **AI Apply**
+and **Apply manually** (the employer form when known, else the listing; the role becomes Applied
+only when the user confirms). A manual add may send `description`, which is scored the same way.
+
+`/jobs/search` (Find jobs) opens one search on LinkedIn, Indeed and other boards
+(`hub/job-search/JobBoardLauncher.tsx`); nothing is fetched from them. `/jobs/search?job=<id>`
+opens that posting, or the pipeline record when the Companion captured it privately.
+
 Job Companion saves and explicit **Update job details** use the same capture endpoint.
 `refreshOnly` requires an existing account-owned application and preserves its stage,
 applied date, notes, and résumé; a captured employer apply URL resolves to the original

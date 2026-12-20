@@ -78,7 +78,7 @@ describe('preflight live browser readiness', () => {
       ready: true,
       score: 50,
       targetJobs: 1,
-      warnings: ['Connect the Linear Job Companion extension and turn on its AI Apply runner'],
+      warnings: ['Connect the Linear Jobs Companion extension and turn on its AI Apply runner'],
       blockers: [],
       checks: [
         {
@@ -106,7 +106,7 @@ describe('preflight live browser readiness', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByText('Fix 1 blocker before AI Apply sends anything')).toBeTruthy();
-    expect(screen.queryByText(/Linear Job Companion extension/)).toBeNull();
+    expect(screen.queryByText(/Linear Jobs Companion extension/)).toBeNull();
     expect(screen.queryByText('Companion extension')).toBeNull();
     expect(screen.getByText('0 of 1 checks passed')).toBeTruthy();
   });

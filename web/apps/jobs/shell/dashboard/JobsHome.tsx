@@ -273,7 +273,7 @@ function JobsHomeContent() {
     if (pipeline.status === 'ready') {
       items.push({
         id: 'active',
-        label: 'active',
+        label: 'Active roles',
         value: pipeline.data.stages.active,
         title: 'Active roles in your tracker',
         icon: Kanban,
@@ -284,7 +284,7 @@ function JobsHomeContent() {
     if (applied7 != null) {
       items.push({
         id: 'goal',
-        label: 'applied in 7 days',
+        label: 'Applied in 7 days',
         value: applied7,
         title: 'Applications sent in the last 7 days, against your weekly goal',
         icon: Target,
@@ -295,7 +295,7 @@ function JobsHomeContent() {
     if (interviews.status === 'ready') {
       items.push({
         id: 'interviews',
-        label: upcoming.length === 1 ? 'interview' : 'interviews',
+        label: upcoming.length === 1 ? 'Interview' : 'Interviews',
         value: upcoming.length,
         title: upcoming[0]?.title ?? 'Scheduled interviews',
         icon: CalendarCheck2,

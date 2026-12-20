@@ -354,7 +354,7 @@ export function nextActions(
       id: 'apply-saved',
       title: `Apply to ${saved} saved ${saved === 1 ? 'role' : 'roles'}`,
       detail: 'Roles you saved are waiting for an application.',
-      cta: 'Open tracker',
+      cta: 'Open pipeline',
       to: `${JOBS_PATHS.pipeline}?stage=saved`,
     });
   }

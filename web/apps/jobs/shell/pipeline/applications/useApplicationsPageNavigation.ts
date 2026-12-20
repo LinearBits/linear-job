@@ -258,7 +258,7 @@ export function useApplicationsViewModel({
     if (shouldLoadMore) loadMoreApps();
   }, [shouldLoadMore, loadMoreApps]);
 
-  const expandedBoard = showPeripheral || activeStage === 'saved' || activeStage === 'closed';
+  const expandedBoard = showPeripheral || activeStage === 'closed';
   const ordered = useMemo(
     () =>
       pipelineView === 'table'

@@ -293,6 +293,7 @@ func (h *Handler) handleAcceptOffer(w http.ResponseWriter, r *http.Request) {
 		updated = app
 		updated.Status = "accepted"
 	}
+	h.attachApplicationFits(ctx, p.ID, []*Application{updated})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"application":    updated,
 		"acceptedAt":     acceptedAt,

@@ -1061,7 +1061,7 @@ describe('ApplicationsPage', () => {
     fireEvent.click(more);
 
     const dialog = await screen.findByRole('dialog', { name: 'Role a' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send with AI Apply' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'AI Apply' }));
 
     await waitFor(() => {
       expect(api.queueAIApply).toHaveBeenCalledWith({ applicationIds: ['a'], origin: 'manual' });
@@ -1079,7 +1079,7 @@ describe('ApplicationsPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: /^Role a at Acme/ }));
     const first = await screen.findByRole('dialog', { name: 'Role a' });
-    fireEvent.click(within(first).getByRole('button', { name: 'Send with AI Apply' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'AI Apply' }));
     await waitFor(() => expect(api.queueAIApply).toHaveBeenCalledTimes(1));
     fireEvent.click(within(first).getByRole('button', { name: 'Next application' }));
     const second = await screen.findByRole('dialog', { name: 'Role b' });
@@ -1092,7 +1092,7 @@ describe('ApplicationsPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(within(second).queryByRole('link', { name: 'Open AI Apply' })).toBeNull();
     expect(
-      (within(second).getByRole('button', { name: 'Send with AI Apply' }) as HTMLButtonElement)
+      (within(second).getByRole('button', { name: 'AI Apply' }) as HTMLButtonElement)
         .disabled,
     ).toBe(false);
   });
@@ -1516,7 +1516,7 @@ describe('ApplicationsPage', () => {
     );
     serve([app('a', 'saved'), app('b', 'saved')]);
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: /Show Saved & Closed/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Show Closed/ }));
 
     expect(await screen.findByRole('button', { name: /^Role b at Acme/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Role a at Acme/ })).toBeNull();
@@ -1740,7 +1740,7 @@ describe('ApplicationsPage', () => {
     api.updateApplication.mockResolvedValue({ ok: true, data: app('a', 'applied') });
     renderPage();
     fireEvent.click(await screen.findByRole('radio', { name: 'Board' }));
-    fireEvent.click(await screen.findByRole('button', { name: /Show Saved & Closed/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Show Closed/ }));
     try {
       fireEvent.click(await screen.findByRole('button', { name: /^Role a at Acme, Saved/ }));
       const dialog = await screen.findByRole('dialog', { name: 'Role a' });

@@ -421,6 +421,9 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 	if body.Company != "" {
 		captureFields["company"] = body.Company
 	}
+	if website := employerWebsite(body.CompanyURL); website != "" {
+		captureFields["companyWebsite"] = website
+	}
 	if body.Location != "" {
 		captureFields["location"] = body.Location
 	}
@@ -640,7 +643,7 @@ func (h *Handler) captureMatchScore(ctx context.Context, profileID, jobID, title
 		return nil, ""
 	}
 	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
-	if err != nil || !found || len(mapping) == 0 {
+	if err != nil || !found || !resumeHasEvidence(mapping) {
 		return nil, ""
 	}
 	res := evaluateJobMatch(mapping, JobMatchData{

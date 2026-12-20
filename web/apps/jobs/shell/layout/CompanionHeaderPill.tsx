@@ -270,7 +270,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
       setFeedback(
         err instanceof Error
           ? err.message
-          : 'Press Alt+Shift+K or click the Linear Job icon to open the side panel.',
+          : 'Press Alt+Shift+K or click the Linear Jobs icon to open the side panel.',
       );
     } finally {
       setBusy(null);

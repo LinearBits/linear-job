@@ -55,6 +55,7 @@ import {
   type ApplicationDetailNav,
 } from './ApplicationDetailDialogs';
 import './applicationDetail.css';
+import './applicationFit.css';
 
 export type { ApplicationDetailNav };
 
@@ -320,9 +321,10 @@ export function ApplicationDetail({
         onSendWithAIApply={() => void sendWithAIApply()}
         onOpenComposer={() => setComposing(true)}
         onOpenScheduler={() => setScheduling(true)}
-        onOpenWithCompanion={() => {
-          if (!sourceUrl) return;
-          void openJobWithCompanion(companion.openJob, sourceUrl, {
+        onOpenWithCompanion={(applyUrl) => {
+          const url = applyUrl ?? sourceUrl;
+          if (!url) return;
+          void openJobWithCompanion(companion.openJob, url, {
             jobId: app.jobId || undefined,
             applicationId: app.id,
             title,
@@ -330,7 +332,7 @@ export function ApplicationDetail({
             employmentType: app.employmentType || app.job?.employmentType,
             contractType: app.contractType || app.job?.contractType,
             resumeId: encodeCompanionResumeId(app.resumeId, app.resumeVariantId),
-            tab: 'job',
+            tab: applyUrl ? 'apply' : 'job',
           });
         }}
         onCopyTitle={copyTitle}

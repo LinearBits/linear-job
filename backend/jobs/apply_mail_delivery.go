@@ -120,6 +120,7 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 		"profileId", p.ID,
 		"applicationId", id,
 	)
+	h.attachApplicationFits(ctx, p.ID, []*Application{app})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"application":    app,
 		"creditsBalance": balance,

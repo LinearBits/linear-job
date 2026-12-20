@@ -244,6 +244,7 @@ func (h *Handler) handleWithdrawApplicationByEmail(w http.ResponseWriter, r *htt
 		}
 		h.publishApplication(p.ID, updated, ApplicationChangeSourceWeb)
 	}
+	h.attachApplicationFits(ctx, p.ID, []*Application{updated})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": updated, "message": msg, "to": target.address})
 }
 

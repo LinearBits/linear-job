@@ -148,6 +148,7 @@ func (h *Handler) executeFollowUpAction(w http.ResponseWriter, r *http.Request, 
 				httputil.WriteErr(w, http.StatusNotFound, "application not found")
 				return
 			}
+			h.attachApplicationFits(ctx, profileID, []*Application{updated})
 			httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "snoozedUntil": until, "application": updated})
 			return
 		}

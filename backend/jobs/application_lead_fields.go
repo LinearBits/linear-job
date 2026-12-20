@@ -333,9 +333,14 @@ select
   coalesce(j.contract_type, ''),
   coalesce(j.work_mode, ''),
   coalesce(j.seniority, ''),
-  j.posted_at
+  j.posted_at,
+  coalesce(nullif(a.capture_payload->>'companyWebsite', ''), nullif(c.domain, ''), a.detection_payload->'insights'->>'companyDomain', ''),
+  coalesce(nullif(a.capture_payload->>'applyUrl', ''), j.apply_url, ''),
+  coalesce(a.detection_payload->>'datePosted', ''),
+  case when coalesce(a.capture_payload->>'description', '') = '' then left(coalesce(j.description, ''), 20000) else '' end
 from linear_job.jobtrace_applications a
 left join linear_job.jobtrace_jobs j on j.id = a.job_id
+left join linear_job.jobtrace_companies c on c.id = j.company_id
 where a.id = any($1::uuid[])`, ids)
 	if err != nil {
 		slog.Warn("jobs: application lead fields lookup", "err", err)
@@ -352,6 +357,7 @@ where a.id = any($1::uuid[])`, ids)
 			nextFollowUpAt, snoozedUntil, postedAt pgtype.Timestamptz
 			nextAction                             string
 			jobEmp, jobContract, jobMode, jobSen   string
+			website, applyURL, datePosted, jobDesc string
 		)
 		if err := rows.Scan(
 			&id, &empType, &contractType, &workMode,
@@ -359,6 +365,7 @@ where a.id = any($1::uuid[])`, ids)
 			&priority, &leadSource, &tags,
 			&nextFollowUpAt, &nextAction, &snoozedUntil,
 			&jobEmp, &jobContract, &jobMode, &jobSen, &postedAt,
+			&website, &applyURL, &datePosted, &jobDesc,
 		); err != nil {
 			slog.Warn("jobs: application lead fields scan", "err", err)
 			return
@@ -388,6 +395,12 @@ where a.id = any($1::uuid[])`, ids)
 		app.NextFollowUpAt = pgTimestamptzPtr(nextFollowUpAt)
 		app.NextAction = nextAction
 		app.SnoozedUntil = pgTimestamptzPtr(snoozedUntil)
+		app.CompanyWebsite = employerWebsite(website)
+		app.ApplyURL = applyURL
+		app.jobDescription = jobDesc
+		if app.PostedAt = pgTimestamptzPtr(postedAt); app.PostedAt == nil {
+			app.PostedAt = capturedPostedAt(datePosted)
+		}
 		if app.Job != nil {
 			app.Job.PostedAt = pgTimestamptzPtr(postedAt)
 			eligibility := app.Job.applicationEligibility()

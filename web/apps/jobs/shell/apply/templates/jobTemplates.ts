@@ -76,7 +76,6 @@ export const TEMPLATE_KIND_LABELS: Readonly<Record<TemplateKind, string>> = {
 
 const WRITTEN_TEMPLATES: readonly JobTemplate[] = [
   // ── Follow-ups ────────────────────────────────────────────────────────────
-  ...IN_PROGRESS_TEMPLATES,
   {
     id: 'follow-up/one-week',
     family: 'follow_up',
@@ -153,6 +152,7 @@ const WRITTEN_TEMPLATES: readonly JobTemplate[] = [
     subject: 'Withdrawing from the {{role}} process',
     body: 'Hi {{contact}},\n\nThank you for the time you and the team have spent with me. I have decided to withdraw from the {{role}} process because [[brief, honest reason — e.g. I accepted another offer]].\n\nI appreciated learning about {{company}} and hope our paths cross again.\n\nBest regards,\n{{myName}}',
   },
+  ...IN_PROGRESS_TEMPLATES,
   {
     id: 'follow-up/feedback-request',
     family: 'follow_up',

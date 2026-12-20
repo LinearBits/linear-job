@@ -136,7 +136,7 @@ export function ApplicationsCommandBar({
 
   return (
     <JobsCommandRow
-      title="Tracker"
+      title="Pipeline"
       hue="amber"
       subtitle={
         empty

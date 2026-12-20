@@ -11,7 +11,6 @@ import (
 	"github.com/LinearBits/linear-job/jobs/policyrules"
 	"github.com/jackc/pgx/v5/pgtype"
 	"log/slog"
-	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -200,9 +199,7 @@ func (r *Repository) promoteOrLinkExtensionJob(ctx context.Context, pid pgtype.U
 	}
 	companyName := strings.TrimSpace(input.Company)
 	if companyName == "" && input.CanonicalURL != "" {
-		if parsed, perr := url.Parse(input.CanonicalURL); perr == nil {
-			companyName = strings.TrimPrefix(parsed.Hostname(), "www.")
-		}
+		companyName = captureCompanyFallback(input.CanonicalURL)
 	}
 
 	var currentJobID pgtype.UUID

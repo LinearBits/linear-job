@@ -133,6 +133,7 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		ExternalJobID   string          `json:"externalJobId"`
 		Title           string          `json:"title"`
 		Company         string          `json:"company"`
+		CompanyURL      string          `json:"companyUrl"`
 		Location        string          `json:"location"`
 		Description     string          `json:"description"`
 		Snapshot        string          `json:"snapshot"`
@@ -213,6 +214,9 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 	}
 	if body.Company != "" {
 		captureFields["company"] = body.Company
+	}
+	if website := employerWebsite(body.CompanyURL); website != "" {
+		captureFields["companyWebsite"] = website
 	}
 	if body.Location != "" {
 		captureFields["location"] = body.Location

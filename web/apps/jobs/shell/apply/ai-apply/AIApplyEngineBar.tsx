@@ -277,7 +277,7 @@ function CompanionRow({
           ? `Companion extension linked${runner.lastSeenAt ? ` · seen ${timeAgo(runner.lastSeenAt)}` : ''}. Turn on its AI Apply runner and keep Chrome open.`
           : bridgeState.installed
             ? 'Companion is not responding in this Chrome. Reload the extension, then refresh.'
-            : 'Browser applications run in the Linear Job Companion extension.';
+            : 'Browser applications run in the Linear Jobs Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
       <Puzzle

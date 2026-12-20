@@ -274,7 +274,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 			runnerDetail = "Email applications only; no extension needed"
 		} else {
 			runnerDetail = "Not connected; browser applications wait in the queue"
-			warnings = append(warnings, "Connect the Linear Job Companion extension and turn on its AI Apply runner")
+			warnings = append(warnings, "Connect the Linear Jobs Companion extension and turn on its AI Apply runner")
 		}
 	}
 	checks = append(checks, PreflightCheck{

@@ -339,7 +339,7 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 			ApplicationID: appID,
 			Channel:       ch,
 			Direction:     "outbound",
-			Summary:       clampLen(firstNonBlank(body.TouchSummary, body.Notes, "Clipped via Linear Job Companion"), 400),
+			Summary:       clampLen(firstNonBlank(body.TouchSummary, body.Notes, "Clipped via Linear Jobs Companion"), 400),
 			FollowUpAt:    followUpAt,
 		})
 		if err != nil {

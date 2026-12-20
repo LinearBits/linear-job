@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Plus, Search, Star } from 'lucide-react';
+import { ArrowRight, Search, Star } from 'lucide-react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { filterRadarCompanies } from '@jobs/lib/radar/radarIndex';
@@ -47,7 +47,7 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
             name="q"
             type="search"
             autoComplete="off"
-            placeholder="Company name or hiring platform"
+            placeholder="Search employers, e.g. Stripe"
             aria-label="Search employers"
             value={draft}
             className="jobs-hero-search__input"
@@ -78,8 +78,8 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
       ) : null}
       <div className="jobs-hero__quick">
         <Link className="jobs-hero-chip" to={JOBS_PATHS.search}>
-          <Plus className="size-3.5" aria-hidden />
-          Save a role
+          <Search className="size-3.5" aria-hidden />
+          Search job boards
         </Link>
         <Link className="jobs-hero-chip" to={`${JOBS_PATHS.companies}?watchlist=1`}>
           <Star className="size-3.5" aria-hidden />

@@ -96,7 +96,7 @@ describe('CompaniesPage (Zero-Crawl Company Radar)', () => {
     fireEvent.change(search, { target: { value: 'Anthropic' } });
     expect(await screen.findByRole('heading', { name: 'Anthropic' })).toBeTruthy();
 
-    const boardLink = screen.getByRole('link', { name: /Open live board/i });
+    const boardLink = screen.getByRole('link', { name: /Open jobs/i });
     expect(boardLink.getAttribute('href')).toBe('https://job-boards.greenhouse.io/anthropic');
 
     fireEvent.click(screen.getByRole('button', { name: 'Pin Anthropic to watchlist' }));

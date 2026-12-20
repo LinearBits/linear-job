@@ -216,25 +216,23 @@ function EmptyColumn({
   );
 }
 
-/** The three active columns shown on a new board. */
+/** The columns shown on a new board. */
 export function BoardPreview() {
   return (
-    <div aria-hidden className="hidden grid-cols-3 gap-3 md:grid">
-      {PIPELINE_STAGES.filter((stage) => stage.id !== 'saved' && stage.id !== 'closed').map(
-        (stage) => (
-          <div
-            key={stage.id}
-            data-hue={stage.hue}
-            className="jobs-stage-col flex min-h-56 flex-col md:min-h-[max(14rem,calc(100dvh-30rem))]"
-          >
-            <StageHeader stage={stage} />
-            <div className="flex flex-1 flex-col gap-2 p-2">
-              <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel" />
-              <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel opacity-60" />
-            </div>
+    <div aria-hidden className="hidden grid-cols-5 gap-3 md:grid">
+      {PIPELINE_STAGES.filter((stage) => stage.id !== 'closed').map((stage) => (
+        <div
+          key={stage.id}
+          data-hue={stage.hue}
+          className="jobs-stage-col flex min-h-56 flex-col md:min-h-[max(14rem,calc(100dvh-30rem))]"
+        >
+          <StageHeader stage={stage} />
+          <div className="flex flex-1 flex-col gap-2 p-2">
+            <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel" />
+            <div className="h-14 rounded-md border border-[var(--jobs-hairline)] bg-panel opacity-60" />
           </div>
-        ),
-      )}
+        </div>
+      ))}
     </div>
   );
 }
@@ -282,9 +280,7 @@ export function PipelineBoard({
 }) {
   const [localPeripheral, setLocalPeripheral] = useState(showPeripheral);
   const expanded = onTogglePeripheral ? showPeripheral : localPeripheral;
-  const stages = PIPELINE_STAGES.filter(
-    (stage) => expanded || (stage.id !== 'saved' && stage.id !== 'closed'),
-  );
+  const stages = PIPELINE_STAGES.filter((stage) => expanded || stage.id !== 'closed');
   const wide = useMediaQuery('(min-width: 768px)');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropStage, setDropStage] = useState<PipelineStageId | null>(null);
@@ -322,8 +318,7 @@ export function PipelineBoard({
       const index = PIPELINE_STAGES.findIndex((stage) => stage.id === stageOf(app.status).id);
       const next = PIPELINE_STAGES[index + direction];
       if (!next) return;
-      if (!onTogglePeripheral && (next.id === 'saved' || next.id === 'closed'))
-        setLocalPeripheral(true);
+      if (!onTogglePeripheral && next.id === 'closed') setLocalPeripheral(true);
       onMoveToStage(app, next);
       requestAnimationFrame(() => {
         const board = rootRef.current;
@@ -387,7 +382,7 @@ export function PipelineBoard({
   const visibilityControl = (
     <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
       <p className="text-[length:var(--fs-xs)] text-ink3">
-        {expanded ? 'All stages' : 'Applied, Interviewing and Offer'}
+        {expanded ? 'All stages' : 'Saved to Offer'}
       </p>
       <button
         type="button"
@@ -396,8 +391,8 @@ export function PipelineBoard({
         onClick={onTogglePeripheral ?? (() => setLocalPeripheral((value) => !value))}
       >
         <Archive className="h-3.5 w-3.5" aria-hidden />
-        {expanded ? 'Hide Saved & Closed' : 'Show Saved & Closed'}
-        <span className="tabular-nums text-ink3">{totals.saved.total + totals.closed.total}</span>
+        {expanded ? 'Hide Closed' : 'Show Closed'}
+        <span className="tabular-nums text-ink3">{totals.closed.total}</span>
       </button>
     </div>
   );

@@ -395,6 +395,15 @@ type Application struct {
 	AppliedAt           *time.Time      `json:"appliedAt"`
 	CreatedAt           time.Time       `json:"createdAt"`
 	UpdatedAt           time.Time       `json:"updatedAt"`
+
+	// CompanyWebsite, ApplyURL and PostedAt come from the capture, or from the
+	// live job when the capture has none. Fit is nil when there is no résumé or
+	// job description to compare.
+	CompanyWebsite string          `json:"companyWebsite,omitempty"`
+	ApplyURL       string          `json:"applyUrl,omitempty"`
+	PostedAt       *time.Time      `json:"postedAt,omitempty"`
+	Fit            *ApplicationFit `json:"fit,omitempty"`
+	jobDescription string
 }
 
 // ApplicationUpdate is a partial PATCH; Set* flags distinguish "clear to

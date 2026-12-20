@@ -120,6 +120,7 @@ func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request)
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
+	h.attachApplicationFits(ctx, p.ID, appPointers(page.Applications))
 	counts, err := h.repo.ApplicationStats(ctx, p.ID)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
@@ -155,6 +156,7 @@ func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
+	h.attachApplicationFits(r.Context(), profileID, appPointers(apps))
 	for i := range apps {
 		byID[apps[i].ID] = &apps[i]
 	}
@@ -306,6 +308,7 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 			}
 		}
 	}
+	h.attachApplicationFits(r.Context(), p.ID, []*Application{app})
 	httputil.WriteJSON(w, code, map[string]any{"application": app, "created": created})
 }
 
@@ -435,6 +438,7 @@ func (h *Handler) handleUpdateApplication(w http.ResponseWriter, r *http.Request
 		h.recordApplicationStageEvent(ctx, app.ID, p.ID, "stage_change", from, app.Status, movedStageNote(app.Status))
 	}
 	h.publishApplication(p.ID, app, ApplicationChangeSourceWeb)
+	h.attachApplicationFits(r.Context(), p.ID, []*Application{app})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": app})
 }
 
@@ -460,6 +464,7 @@ func (h *Handler) handleGetApplication(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}
+	h.attachApplicationFits(r.Context(), p.ID, []*Application{app})
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"application": app})
 }
 

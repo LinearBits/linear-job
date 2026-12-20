@@ -139,7 +139,7 @@ export function evaluationIsEmpty(match: JobMatch): boolean {
 export function loadErrorMessage(reason: FetchJobReason): string {
   switch (reason) {
     case 'network':
-      return 'Couldn’t reach LinearJob. Check your connection, then try again.';
+      return 'Couldn’t reach Linear Jobs. Check your connection, then try again.';
     case 'not_found':
       return 'This posting is no longer in Jobs.';
     default:

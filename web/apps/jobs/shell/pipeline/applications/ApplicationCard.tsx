@@ -27,9 +27,11 @@ import {
   seniorityLabel,
 } from '@jobs/shell/jobs/data/jobLabels';
 import { ApplicationActionsMenu } from './ApplicationActionsMenu';
+import { FitBadge } from './ApplicationFit';
 import { ApplicationMailBadge, mailBadgeKind } from './ApplicationMailBadge';
 import {
   applicationCompany,
+  applicationPay,
   applicationPlace,
   applicationTitle,
   postingNotice,
@@ -37,6 +39,7 @@ import {
 } from './applicationText';
 import { interviewWhen, needsFollowUp } from './trackerSignals';
 import '../playCards.css';
+import './applicationFit.css';
 
 export const MOVE_HINT_ID = 'pipeline-move-hint';
 
@@ -237,14 +240,7 @@ export const ApplicationCard = memo(function ApplicationCard({
               ? employmentTypeLabel(app.employmentType || app.job?.employmentType || '')
               : '';
           const effSeniority = app.job?.seniority ? seniorityLabel(app.job.seniority) : '';
-          const effRate =
-            app.compMin != null || app.compMax != null
-              ? `${app.compCurrency === 'EUR' ? '€' : app.compCurrency === 'GBP' ? '£' : '$'}${
-                  app.compMin != null && app.compMax != null
-                    ? `${app.compMin.toLocaleString()}–${app.compMax.toLocaleString()}`
-                    : (app.compMin ?? app.compMax)?.toLocaleString()
-                }${app.compUnit ? `/${app.compUnit === 'hour' ? 'hr' : app.compUnit === 'year' ? 'yr' : app.compUnit}` : ''}`
-              : '';
+          const effRate = applicationPay(app);
           const line = [effType, effRate, effSeniority].filter(Boolean).join(' · ');
           if (!line) return null;
           return (
@@ -254,8 +250,13 @@ export const ApplicationCard = memo(function ApplicationCard({
             </span>
           );
         })()}
-        {app.priority === 'high' || app.leadSource || app.resumeVariantId || postingClosed ? (
+        {app.fit ||
+        app.priority === 'high' ||
+        app.leadSource ||
+        app.resumeVariantId ||
+        postingClosed ? (
           <span className="flex flex-wrap items-center gap-1 pt-0.5">
+            <FitBadge fit={app.fit} />
             {app.priority === 'high' ? (
               <span className="jobs-tag" title="High priority lead (P1)">
                 <span aria-hidden className="jobs-dot jobs-dot--warn" />

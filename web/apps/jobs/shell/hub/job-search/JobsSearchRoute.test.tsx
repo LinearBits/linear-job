@@ -35,14 +35,62 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+vi.mock('./LinkedJobDrawer', () => ({
+  LinkedJobDrawer: ({ jobId, onClose }: { jobId: string; onClose: () => void }) => (
+    <div role="dialog" aria-label={`Posting ${jobId}`}>
+      <button type="button" onClick={onClose}>
+        Close posting
+      </button>
+    </div>
+  ),
+}));
+
 describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
+  it('opens the posting a link names and returns to the page when it closes', async () => {
+    render(
+      <MemoryRouter initialEntries={['/jobs/search?job=job-9']}>
+        <JobsSearchRoute />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('dialog', { name: 'Posting job-9' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close posting' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByRole('heading', { name: 'Find jobs' })).toBeTruthy();
+  });
+
+  it('opens one search on every job board', () => {
+    render(
+      <MemoryRouter initialEntries={['/jobs/search']}>
+        <JobsSearchRoute />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByLabelText('Role or skill'), { target: { value: 'C++ & Go' } });
+    fireEvent.change(screen.getByLabelText('City or remote'), { target: { value: 'Austin, TX' } });
+    const href = (name: string) =>
+      new URL(screen.getByRole('link', { name }).getAttribute('href') ?? '');
+    expect(href('LinkedIn').searchParams.get('keywords')).toBe('C++ & Go');
+    expect(href('LinkedIn').searchParams.get('location')).toBe('Austin, TX');
+    expect(href('Indeed').searchParams.get('q')).toBe('C++ & Go');
+    expect(href('Indeed').searchParams.get('l')).toBe('Austin, TX');
+  });
+
+  it('sends a pasted description as the posting text, so the role gets a match', async () => {
+    fireEvent.click(openCapture());
+    await waitFor(() =>
+      expect(api.createManualApplication).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Remote with benefits' }),
+      ),
+    );
+    expect(api.createManualApplication.mock.calls[0]?.[0]).not.toHaveProperty('notes');
+  });
+
   function openCapture() {
     render(
       <MemoryRouter initialEntries={['/jobs/search?company=Solaris&q=Engineer']}>
         <JobsSearchRoute />
       </MemoryRouter>,
     );
-    fireEvent.change(screen.getByLabelText(/description or notes/i), {
+    fireEvent.change(screen.getByLabelText(/Job description/i), {
       target: { value: 'Remote with benefits' },
     });
     return screen.getByRole('button', { name: 'Save to Pipeline' });
@@ -81,7 +129,7 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/already in Pipeline/);
     fireEvent.click(submit);
     expect(await screen.findByText(/Couldn’t confirm/)).toBeTruthy();
-    expect((screen.getByLabelText(/description or notes/i) as HTMLTextAreaElement).value).toBe(
+    expect((screen.getByLabelText(/Job description/i) as HTMLTextAreaElement).value).toBe(
       'Remote with benefits',
     );
     fireEvent.click(submit);
@@ -90,7 +138,7 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
 
   it('rejects non-web links before a write', () => {
     const submit = openCapture();
-    fireEvent.change(screen.getByLabelText(/Live ATS/), {
+    fireEvent.change(screen.getByLabelText(/Job link/), {
       target: { value: 'ftp://files.example.org/jobs' },
     });
     fireEvent.click(submit);
@@ -109,7 +157,7 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
     fireEvent.change(screen.getByLabelText(/Role title/i), {
       target: { value: 'Staff Go Engineer' },
     });
-    fireEvent.change(screen.getByLabelText(/Live ATS \/ Job URL/i), {
+    fireEvent.change(screen.getByLabelText(/Job link/i), {
       target: { value: 'https://stripe.com/jobs/listing/staff-go' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save to Pipeline' }));

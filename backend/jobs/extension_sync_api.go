@@ -26,6 +26,7 @@ type extensionUpsertRequest struct {
 	ExternalJobID string          `json:"externalJobId"`
 	Title         string          `json:"title"`
 	Company       string          `json:"company"`
+	CompanyURL    string          `json:"companyUrl"`
 	Location      string          `json:"location"`
 	Description   string          `json:"description"`
 	Snapshot      string          `json:"snapshot"`

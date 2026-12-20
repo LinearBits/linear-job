@@ -8,7 +8,6 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"net/url"
 	"strings"
 	"time"
 )
@@ -318,9 +317,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	}
 	insertCompany := input.Company
 	if insertCompany == "" {
-		if parsed, parseErr := url.Parse(input.CanonicalURL); parseErr == nil {
-			insertCompany = strings.TrimPrefix(parsed.Hostname(), "www.")
-		}
+		insertCompany = captureCompanyFallback(input.CanonicalURL)
 	}
 	err = r.db.Pool().QueryRow(ctx, `
 		insert into linear_job.jobtrace_applications (
@@ -355,7 +352,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 				else jobtrace_applications.in_progress_reminder_count
 			end,
 			job_title = case when jobtrace_applications.job_title in ('','Job application') and $14 <> '' then $14 else jobtrace_applications.job_title end,
-			job_company = case when jobtrace_applications.job_company = '' and $15 <> '' then $15 else jobtrace_applications.job_company end,
+			job_company = case when (jobtrace_applications.job_company = '' or lower(jobtrace_applications.job_company) = regexp_replace(lower(split_part(split_part(excluded.canonical_url, '://', 2), '/', 1)), '^www\.', '')) and $15 <> '' then $15 else jobtrace_applications.job_company end,
 			source_url = coalesce(nullif(excluded.source_url, ''), jobtrace_applications.source_url),
 			ats_provider = case when excluded.ats_provider <> 'generic' and excluded.ats_tenant <> '' and excluded.external_job_id <> '' then excluded.ats_provider else jobtrace_applications.ats_provider end,
 			ats_tenant = case when excluded.ats_provider <> 'generic' and excluded.ats_tenant <> '' and excluded.external_job_id <> '' then excluded.ats_tenant else jobtrace_applications.ats_tenant end,
@@ -442,7 +439,7 @@ func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQu
 			external_job_id = case when held.taken then external_job_id else $7 end,
 			last_client_event_id = case when $8 <> '' then $8 else last_client_event_id end,
 			job_title = case when job_title in ('', 'Job application') and $9 <> '' then $9 else job_title end,
-			job_company = case when job_company = '' and $10 <> '' then $10 else job_company end,
+			job_company = case when (job_company = '' or lower(job_company) = regexp_replace(lower(split_part(split_part($4, '://', 2), '/', 1)), '^www\.', '')) and $10 <> '' then $10 else job_company end,
 			status = case
 				when not $15 and status = 'saved' and $11 in ('in_progress', 'applied') then $11
 				when not $15 and status = 'in_progress' and $11 = 'applied' then $11

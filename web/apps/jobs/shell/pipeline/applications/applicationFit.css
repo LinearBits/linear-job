@@ -1,0 +1,167 @@
+.jobs-app .ad-fit-badge {
+  --tone: var(--text-2);
+  display: inline-flex;
+  min-width: 2.6rem;
+  justify-content: center;
+  padding: 0.0625rem 0.375rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  color: var(--tone);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+.jobs-app .ad-fit-badge[data-tone='good'],
+.jobs-app .ad-fit__ring[data-tone='good'] {
+  --tone: var(--good);
+}
+.jobs-app .ad-fit-badge[data-tone='ok'],
+.jobs-app .ad-fit__ring[data-tone='ok'] {
+  --tone: var(--accent);
+}
+.jobs-app .ad-fit-badge[data-tone='warn'],
+.jobs-app .ad-fit__ring[data-tone='warn'] {
+  --tone: var(--warn);
+}
+.jobs-app .ad-brief {
+  display: grid;
+  gap: 0.875rem;
+  padding: 0.875rem;
+  border: 1px solid var(--border-default, var(--jobs-hairline));
+  border-radius: var(--jobs-radius-card);
+  background: var(--surface-100, var(--surface));
+}
+.jobs-app .ad-fit,
+.jobs-app .ad-jd {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.jobs-app .ad-fit + .ad-jd {
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--jobs-hairline);
+}
+.jobs-app .ad-fit__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.jobs-app .ad-fit__head strong,
+.jobs-app .ad-fit__head strong + span {
+  display: block;
+}
+.jobs-app .ad-fit__head strong {
+  color: var(--text);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.jobs-app .ad-fit__head strong + span {
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .ad-fit__resume {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .ad-fit__resume:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.jobs-app .ad-fit__ring {
+  --tone: var(--text-3);
+  display: grid;
+  flex-shrink: 0;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(closest-side, var(--surface-100, var(--surface)) 82%, transparent 84%),
+    conic-gradient(var(--tone) var(--fit), color-mix(in srgb, var(--text-3) 24%, transparent) 0);
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.jobs-app .ad-fit__skills,
+.jobs-app .ad-jd {
+  min-width: 0;
+}
+.jobs-app .ad-brief h4 {
+  margin: 0 0 0.375rem;
+  color: var(--text-3);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+}
+.jobs-app .ad-jd h4 {
+  margin: 0;
+}
+.jobs-app .ad-fit__skills ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.jobs-app .ad-fit__skills li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.4375rem;
+  border-radius: 0.375rem;
+  background: color-mix(in srgb, var(--warn) 11%, transparent);
+  color: var(--warn);
+  font-size: var(--fs-2xs, 0.6875rem);
+  font-weight: 500;
+}
+.jobs-app .ad-fit__skills li[data-matched] {
+  background: color-mix(in srgb, var(--good) 11%, transparent);
+  color: var(--good);
+}
+.jobs-app .ad-fit__skills svg {
+  width: 0.6875rem;
+  height: 0.6875rem;
+}
+.jobs-app .ad-jd p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-2);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.jobs-app .ad-jd button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  justify-self: start;
+  color: var(--text-2);
+  font-size: var(--fs-xs, 0.75rem);
+  font-weight: 500;
+}
+.jobs-app .ad-jd button:hover {
+  color: var(--text);
+}
+.jobs-app .ad-jd button svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.jobs-app .ad-applied-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 0.5rem;
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+  font-size: var(--fs-xs, 0.75rem);
+}
+.jobs-app .ad-applied-check > span {
+  margin-right: auto;
+}

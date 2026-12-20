@@ -263,7 +263,7 @@ export function AIApplyControlRail({
                 : readyBridge
                   ? `Chrome v${bridgeState.version ?? '·'}`
                   : runner.connected
-                    ? 'Extension linked'
+                    ? 'Linked in another browser'
                     : 'No extension'}
             </span>
           </span>
@@ -286,7 +286,7 @@ export function AIApplyControlRail({
               to={APPLY_CARDS.extension.to}
               className={cn(APPLY_BTN_SOFT, '!h-6 !px-2 !text-[11px]')}
             >
-              Connect
+              {runner.connected ? 'Set up here' : 'Connect'}
             </Link>
           )}
         </div>

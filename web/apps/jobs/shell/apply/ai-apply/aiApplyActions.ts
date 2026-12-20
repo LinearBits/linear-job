@@ -69,7 +69,7 @@ export function isAIApplyUpgradeError(err: unknown): boolean {
 /**
  * Queues one or more jobs/applications for AI Apply, optionally enabling AI Apply
  * when the candidate explicitly clicks 1-click AI Apply while paused, and
- * immediately wakes up the Linear Job Companion browser runner when available.
+ * immediately wakes up the Linear Jobs Companion browser runner when available.
  */
 export async function dispatchAIApply(input: {
   jobIds?: string[];
@@ -237,7 +237,7 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
     return {
       text:
         result.emailSentCount === 1
-          ? 'Sent application via your Linear Job apply inbox.'
+          ? 'Sent application via your Linear Jobs apply inbox.'
           : `Sent ${result.emailSentCount} applications via email.`,
       tone: 'good',
     };
@@ -265,7 +265,7 @@ export function formatDispatchToast(result: DispatchAIApplyResult): {
       };
     case 'not_installed':
       return {
-        text: `${prefix} (${unit}) — pair Linear Job Companion in Chrome to run automatically.`,
+        text: `${prefix} (${unit}) — pair Linear Jobs Companion in Chrome to run automatically.`,
         tone: 'info',
       };
     case 'wake_failed':

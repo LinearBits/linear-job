@@ -10,7 +10,6 @@ import {
   ExternalLink,
   Plug,
   Plus,
-  Radar,
   Search,
   X,
 } from 'lucide-react';
@@ -104,19 +103,13 @@ function RadarDirectory() {
   const shown = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-xl border border-border-default bg-surface-100 p-4 sm:p-5">
-        <div className="min-w-0 flex-[1_1_24rem] space-y-1.5">
-          <div className="heading-meta inline-flex items-center gap-1.5 rounded-full border border-border-default bg-surface-75 px-2.5 py-0.5 text-foreground-light">
-            <Radar className="size-3.5 text-accent" aria-hidden />
-            Company Radar
-          </div>
-          <h1 className="heading-title text-foreground">
-            {dataset ? `${dataset.count.toLocaleString()} tech employers` : 'Company Radar'}
-          </h1>
-          <p className="max-w-2xl text-sm text-foreground-light">
-            Check openings on each employer’s careers page. Pin up to {RADAR_WATCHLIST_LIMIT}{' '}
-            companies in this browser for quick access.
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-[1_1_24rem]">
+          <h1 className="heading-title text-foreground">Company Radar</h1>
+          <p className="text-sm text-foreground-light">
+            {dataset ? `${dataset.count.toLocaleString()} tech employers. ` : ''}Open a careers page
+            and pin up to {RADAR_WATCHLIST_LIMIT} companies to watch.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -136,7 +129,7 @@ function RadarDirectory() {
 
       <section
         aria-label="Filter companies"
-        className="flex flex-col gap-3 rounded-xl border border-border-default bg-surface-100 p-4"
+        className="flex flex-col gap-2.5 rounded-xl border border-border-default bg-surface-100 p-3"
       >
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-0 flex-[1_1_16rem]">
@@ -333,14 +326,14 @@ function RadarDirectory() {
               </button>
             ) : null}
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,17rem),1fr))] gap-3">
+          <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-2.5">
             {shown.map((company) => {
               const pinned = watchSet.has(company.s);
               const url = radarBoardUrl(company);
               return (
                 <li
                   key={company.s}
-                  className="flex min-w-0 flex-col justify-between gap-3 rounded-lg border border-border-default bg-surface-100 p-4 transition-colors hover:border-border-control-hover"
+                  className="flex min-w-0 flex-col justify-between gap-2 rounded-lg border border-border-default bg-surface-100 p-3 transition-colors hover:border-border-control-hover"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -371,7 +364,7 @@ function RadarDirectory() {
                       {pending === company.s ? 'Saving…' : pinned ? 'Pinned' : 'Watch'}
                     </button>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {url ? (
                       <a
                         href={url}
@@ -379,7 +372,7 @@ function RadarDirectory() {
                         rel="noopener noreferrer"
                         className="jobs-btn-soft inline-flex items-center gap-1 text-xs"
                       >
-                        Open live board
+                        Open jobs
                         <ExternalLink className="size-3" aria-hidden />
                       </a>
                     ) : null}
@@ -388,7 +381,7 @@ function RadarDirectory() {
                       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink2 hover:bg-panel2 hover:text-ink"
                     >
                       <Plus className="size-3" aria-hidden />
-                      Capture role
+                      Save a role
                     </Link>
                   </div>
                 </li>

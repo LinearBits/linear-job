@@ -6,6 +6,7 @@ import {
   Crown,
   Loader2,
   LogIn,
+  RefreshCw,
   Sparkles,
   Terminal,
   UserRound,
@@ -21,7 +22,7 @@ import { useWorkspaceNavigation } from '@/store/workspace';
 import { useOptionalEntitlements } from '@linearbits/shared/billing/EntitlementsProvider';
 import { planPayloadUnread } from '@linearbits/shared/billing/helpers';
 import { cn } from '@/lib/utils/cn';
-import { APPLY_BTN_PRIMARY, APPLY_CHIP } from '../applyUi';
+import { APPLY_BTN_PRIMARY, APPLY_BTN_SOFT, APPLY_CHIP } from '../applyUi';
 
 const FEATURE = 'auto_apply' as const;
 
@@ -159,13 +160,26 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
             className="max-w-prose text-[length:var(--fs-xs)] leading-relaxed text-ink2"
             {...(checking ? { role: 'status' as const } : {})}
           >
-            {checking
-              ? 'Nothing was charged.'
-              : unconfirmed
-                ? 'Nothing was charged. Reload the page to try again.'
-                : lede}
+            {checking ? 'Nothing was charged.' : unconfirmed ? 'Nothing was charged.' : lede}
           </p>
         </div>
+        {unconfirmed && !checking ? (
+          <button
+            type="button"
+            className={APPLY_BTN_SOFT}
+            disabled={entitlements?.loading === true}
+            onClick={() => void entitlements?.refresh()}
+          >
+            <RefreshCw
+              className={cn(
+                'size-3.5',
+                entitlements?.loading === true && 'motion-safe:animate-spin',
+              )}
+              aria-hidden
+            />
+            Try again
+          </button>
+        ) : null}
         {showPlan ? (
           <>
             <ul className="flex flex-col gap-1.5 text-[length:var(--fs-xs)] text-ink2">

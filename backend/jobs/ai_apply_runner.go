@@ -132,10 +132,18 @@ func (h *Handler) handleRunnerStatus(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	entitled := false
-	if p, err := h.profileByID(r.Context(), profileID); err == nil {
-		entitled = h.hasEntitlement(r.Context(), p, jobcontract.FlagAutoApply)
+	p, err := h.profileByID(r.Context(), profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusServiceUnavailable, "could not check your plan; try again shortly")
+		return
 	}
+	// entitled:false turns the runner off, so a failed plan lookup is not one.
+	code, _ := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply)
+	if code != 0 && !planRefusal(code) {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "could not check your plan; try again shortly")
+		return
+	}
+	entitled := code == 0
 	// A runner that died mid-run would otherwise hold its run forever: the
 	// extension only claims when this reports queued work.
 	if err := h.releaseExpiredAIApplyRuns(r.Context(), store, profileID); err != nil {
@@ -210,8 +218,10 @@ type runnerJob struct {
 }
 
 type runnerPacket struct {
-	Job         runnerJob        `json:"job"`
-	Profile     ApplicantProfile `json:"profile"`
+	Job     runnerJob        `json:"job"`
+	Profile ApplicantProfile `json:"profile"`
+	// CoverLetter is empty, with policy.coverLetterHeld set, while a letter AI
+	// wrote waits for the candidate's approval.
 	CoverLetter string           `json:"coverLetter"`
 	Resume      runnerResumeInfo `json:"resume"`
 	Photo       runnerResumeInfo `json:"photo"`
@@ -380,9 +390,14 @@ func (h *Handler) buildRunnerPacket(ctx context.Context, store aiApplyStore, p *
 			packet.Job.Description = clampLen(job.Description, aiApplyDescriptionLimit)
 		}
 	}
-	if app.CoverLetterID != nil && *app.CoverLetterID != "" {
-		if letter, err := h.repo.GetCoverLetter(ctx, *app.CoverLetterID, p.ID); err == nil && letter != nil && !hasUnresolvedTemplateFields(letter.Body) {
-			packet.CoverLetter = letter.Body
+	if letter, err := h.applicationCoverLetter(ctx, p.ID, app); err == nil {
+		text, draft := letterForRun(letter, run)
+		switch {
+		case hasUnresolvedTemplateFields(text):
+		case draft && settings.ReviewBeforeSubmit:
+			packet.Policy["coverLetterHeld"] = true
+		default:
+			packet.CoverLetter = text
 		}
 	}
 	if filename, contentType, ok := h.resolveResumeAttachmentMeta(ctx, p.ID, app); ok {

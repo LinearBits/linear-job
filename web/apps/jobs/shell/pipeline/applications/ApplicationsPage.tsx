@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
@@ -222,9 +223,12 @@ function ApplicationsPageContent() {
     [signal, setStageFilter],
   );
 
-  const canAutoApply = signedIn && can('auto_apply');
+  const aiApplyPlan = useAiApplyPlan(can);
+  const canAutoApply = signedIn && aiApplyPlan === 'granted';
+  const aiApplyLocked = !signedIn || aiApplyPlan === 'locked';
   const { aiQueuedAppIds, aiApplyingAppId, handleQuickAIApplyClick } = useApplicationsAIApply({
     canAutoApply,
+    aiApplyLocked,
     bridge,
   });
 
@@ -342,7 +346,7 @@ function ApplicationsPageContent() {
         filtering={filtering}
         signedIn={signedIn}
         canWrite={canWrite}
-        canAutoApply={canAutoApply}
+        canAutoApply={!aiApplyLocked}
         privateHidden={privateHidden}
         pipelineView={prefs.pipelineView}
         applications={pipeline.applications}
@@ -420,7 +424,7 @@ function ApplicationsPageContent() {
         filtering={filtering}
         canWrite={canWrite}
         signedIn={signedIn}
-        canAutoApply={canAutoApply}
+        canAutoApply={!aiApplyLocked}
         pipelineView={prefs.pipelineView}
         query={query}
         signal={signal}

@@ -2,17 +2,27 @@ import { useId, useState } from 'react';
 import { Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_PRIMARY, APPLY_EYEBROW, APPLY_LABEL, APPLY_TEXTAREA } from '../applyUi';
-import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
+import {
+  ANSWER_MAX_CHARS,
+  LETTER_MAX_CHARS,
+  overLimitMessage,
+  unfinishedTemplateMessage,
+} from '../applyLimits';
 import type { AIApplyRun, ReviewedAnswer } from './aiApplyApi';
 import { approveAIApplyRun, awaitingAnswerApproval } from './aiApplyReviewApi';
 
 const normalize = (question: string) => question.trim().toLowerCase().replace(/\s+/g, ' ');
 
 /** Why one answer cannot be approved as typed, or null. */
-function answerProblem(answer: string): string | null {
-  if (!answer.trim()) return 'Write an answer before approving.';
+function answerProblem(question: string, answer: string): string | null {
+  const letter = /\bcover[\s_-]*letter/i.test(question);
+  if (!answer.trim()) return `Write ${letter ? 'a letter' : 'an answer'} before approving.`;
   return (
-    overLimitMessage(answer, ANSWER_MAX_CHARS, 'answer') ?? unfinishedTemplateMessage(answer.trim())
+    overLimitMessage(
+      answer,
+      letter ? LETTER_MAX_CHARS : ANSWER_MAX_CHARS,
+      letter ? 'letter' : 'answer',
+    ) ?? unfinishedTemplateMessage(answer.trim())
   );
 }
 
@@ -60,7 +70,7 @@ export function AIApplyAnswerApproval({
     );
   }
 
-  const problems = drafts.map(answerProblem);
+  const problems = waiting.map((item, index) => answerProblem(item.question, drafts[index] ?? ''));
   const edited = drafts.filter((draft, index) => draft.trim() !== waiting[index]?.answer.trim());
 
   const approve = async () => {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -60,8 +59,10 @@ func answersAwaitingReview(answers []RunAnswer) []ReviewedAnswer {
 // awaiting review that the candidate has not approved stops as needs_user,
 // those answers on its record, and the runner gets 409 review_required. An
 // approval covers the questions it answered, not new ones a later page asks.
+// The claim withheld a cover letter AI wrote, so includeLetter (false only
+// when the runner saw no field for one) puts it up for approval too.
 // It reports whether it wrote the response.
-func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string, run *AIApplyRun, runnerID string) bool {
+func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store aiApplyStore, profileID string, run *AIApplyRun, runnerID string, includeLetter bool) bool {
 	ctx := r.Context()
 	settings, err := store.GetAIApplySettings(ctx, profileID)
 	if err != nil {
@@ -69,32 +70,19 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 		return true
 	}
 	learning, hasLearning := h.learningStore()
-	reviews, hasReviews := h.repo.(aiApplyReviewStore)
+	_, hasReviews := h.repo.(aiApplyReviewStore)
 	if !settings.ReviewBeforeSubmit || !hasLearning || !hasReviews {
 		return false
 	}
-	answers, err := learning.ListRunAnswers(ctx, profileID, run.ID)
+	pending, err := h.answersForReview(ctx, learning, profileID, run, includeLetter)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "answers query failed")
 		return true
 	}
-	approved := approvedAnswerIndex(run)
-	pending := slices.DeleteFunc(answersAwaitingReview(answers), func(a ReviewedAnswer) bool {
-		_, ok := approved[normalizeQuestion(a.Question)]
-		return ok
-	})
 	if len(pending) == 0 {
 		return false
 	}
-	if stored, err := reviews.SetAIApplyReviewAnswers(ctx, profileID, run.ID, runnerID, pending); err != nil || !stored {
-		if err != nil {
-			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "review hold failed")
-		} else {
-			httputil.WriteErr(w, http.StatusConflict, "this run is no longer running")
-		}
-		return true
-	}
-	held, err := store.FinishAIApplyRun(ctx, profileID, run.ID, aiRunNeedsUser, aiApplyReviewReason, "", false, []string{aiRunRunning}, runnerID)
+	held, err := h.stopRunForReview(ctx, store, profileID, run, runnerID, pending)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "review hold failed")
 		return true
@@ -103,9 +91,6 @@ func (h *Handler) holdRunForReview(w http.ResponseWriter, r *http.Request, store
 		httputil.WriteErr(w, http.StatusConflict, "this run is no longer running")
 		return true
 	}
-	h.notifyRun(ctx, profileID, run, "AI Apply needs you: "+run.JobTitle,
-		"Check the answers AI Apply wrote for "+firstNonBlank(run.JobCompany, "the employer")+" and approve them to submit ("+needsUserCopy(aiApplyReviewReason)+").")
-	h.PublishApplicationChange(ctx, profileID, run.ApplicationID, ApplicationChangeSourceAIApply)
 	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
 		"code":  "review_required",
 		"error": "Approve the answers AI Apply wrote before it submits.",
@@ -158,7 +143,7 @@ func approvedAnswers(in, waiting []ReviewedAnswer) ([]ReviewedAnswer, []string, 
 		if key == "" || answer == "" {
 			return nil, nil, "every answer needs a question and an answer"
 		}
-		if len(question) > maxLongFieldLen || len(answer) > maxLongFieldLen {
+		if tooLong(question, maxLongFieldLen) || tooLong(answer, answerLimit(question)) {
 			return nil, nil, "answers are too long"
 		}
 		if hasUnresolvedTemplateFields(answer) {

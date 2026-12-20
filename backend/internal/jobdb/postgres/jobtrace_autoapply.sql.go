@@ -1344,6 +1344,7 @@ update linear_job.jobtrace_cover_letters
 set title      = coalesce($1, title),
     body       = coalesce($2, body),
     tone       = coalesce($3, tone),
+    source     = case when $2 <> body then 'manual' else source end,
     updated_at = now()
 where id = $4::uuid and profile_id = $5::uuid
 returning id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at

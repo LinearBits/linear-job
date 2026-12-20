@@ -342,7 +342,7 @@ func (h *Handler) recordRunnerAnswers(ctx context.Context, profileID string, run
 		}
 		rows = append(rows, RunAnswer{
 			Key: key, Label: q.Label, FieldType: clampLen(q.Type, 40), Options: q.Options,
-			Required: q.Required, Answer: clampLen(a.Answer, maxLongFieldLen), Source: source,
+			Required: q.Required, Answer: clampLen(a.Answer, answerLimit(q.Label)), Source: source,
 		})
 		if source == "none" && !jobSpecificQuestion(q.Label) && !signatureRe.MatchString(q.Label) && !certificationRe.MatchString(q.Label) {
 			unanswered = append(unanswered, q)

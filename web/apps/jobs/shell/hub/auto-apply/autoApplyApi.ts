@@ -1015,11 +1015,21 @@ export async function markAllInboxRead(): Promise<void> {
   await request('/api/jobs/inbox/read-all', { method: 'POST' });
 }
 
-export async function getCandidateInboxUnread(): Promise<number> {
-  const [updates, mail, firstParty] = await Promise.all([
-    request<{ notifications: JobsNotification[]; unread: number; unreadUpdates?: number }>(
-      '/api/jobs/inbox?limit=1',
-    ),
+export interface CandidateInboxActivity {
+  unread: number;
+  /** Every notification up to this ID is in `unread`; 0 when there are none. */
+  newestNotificationId: number;
+}
+
+export async function getCandidateInboxActivity(): Promise<CandidateInboxActivity> {
+  // Read before the threads: a message is stored no later than its
+  // notification, so the counts below cover every ID this read returned.
+  const updates = await request<{
+    notifications: JobsNotification[];
+    unread: number;
+    unreadUpdates?: number;
+  }>('/api/jobs/inbox?limit=1');
+  const [mail, firstParty] = await Promise.all([
     request<{ threads: EmailThread[]; total: number; unread: number }>(
       '/api/jobs/mail/threads?limit=1',
     ),
@@ -1041,5 +1051,12 @@ export async function getCandidateInboxUnread(): Promise<number> {
           notification.body.split('\n').some((line) => line.trim().startsWith('mail-thread:'))
         ) && !notification.readAt,
     ).length;
-  return updateUnread + mail.unread + firstParty.unread;
+  return {
+    unread: updateUnread + mail.unread + firstParty.unread,
+    newestNotificationId: updates.notifications[0]?.id ?? 0,
+  };
+}
+
+export async function getCandidateInboxUnread(): Promise<number> {
+  return (await getCandidateInboxActivity()).unread;
 }

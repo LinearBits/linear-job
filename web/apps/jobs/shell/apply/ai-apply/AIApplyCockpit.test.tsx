@@ -198,8 +198,10 @@ describe('AIApplyControlRail', () => {
     // Live bridge state upgrades server-reported companion blocker to ok.
     expect(screen.getByText('Connected & runner on')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
-    expect(onSettings).toHaveBeenCalledWith({ mode: 'auto' });
+    // Jobs are always picked by the member: no mode, threshold or review cap to set.
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /threshold|queue cap/i })).toBeNull();
+    expect(screen.getByText(/^You pick the jobs\./)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('switch', { name: /Review answers before Submit/i }));
     expect(onSettings).toHaveBeenCalledWith({ reviewBeforeSubmit: false });

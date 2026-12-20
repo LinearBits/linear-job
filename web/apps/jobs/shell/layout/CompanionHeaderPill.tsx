@@ -13,6 +13,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
@@ -187,16 +188,19 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
   // Pairing mints the member's extension key into this Chrome, and the runner
   // signs in with it (site passwords included): never from an impersonated session.
   const impersonating = Boolean(auth?.impersonating);
-  const proLocked =
-    bridge.state.aiApplyEntitled === false ||
-    (Boolean(auth?.profile) && !auth?.isAnonymous && !can('auto_apply'));
+  const plan = useAiApplyPlan(can);
+  // The account's own plan decides once known: the extension's last answer can
+  // predate an upgrade.
+  const planKnown =
+    Boolean(auth?.profile) && !auth?.isAnonymous && (plan === 'granted' || plan === 'locked');
+  const proLocked = planKnown ? plan === 'locked' : bridge.state.aiApplyEntitled === false;
   const storeLink = storeLinkForThisBrowser(useExtensionStoreLinks());
   const browser = useCompanionBrowser();
   const [busy, setBusy] = useState<'pair' | 'toggle' | 'run' | 'panel' | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const status = companionStatus(
-    proLocked ? { ...bridge.state, aiApplyEntitled: false } : bridge.state,
+    planKnown ? { ...bridge.state, aiApplyEntitled: !proLocked } : bridge.state,
     browser,
   );
   const dotClass = companionDotClass(status.tone);

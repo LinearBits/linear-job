@@ -158,8 +158,11 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		retryLater("profile", err)
 		return
 	}
-	if !h.hasEntitlement(ctx, p, entitlement.FlagAutoApply) {
+	if code, msg := h.requireEntitlement(ctx, p, entitlement.FlagAutoApply); planRefusal(code) {
 		finish(aiRunCanceled, "AI Apply is not included in your plan", "", false)
+		return
+	} else if code != 0 {
+		retryLater("plan", errors.New(msg))
 		return
 	}
 	// An application sent or tracked some other way since it was queued must
@@ -174,6 +177,11 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		finish(aiRunCanceled, "already applied", "", false)
 		return
 	}
+	run, err := store.GetAIApplyRun(ctx, d.ProfileID, d.ID)
+	if err != nil {
+		retryLater("run", err)
+		return
+	}
 	hold, release, err := h.takeEmailSlot(ctx, d.ProfileID, d.Origin, d.SiteKey)
 	if err != nil {
 		retryLater("pacing", err)
@@ -184,11 +192,17 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 		return
 	}
 	employer := strings.TrimPrefix(d.ApplyURL, "mailto:")
-	sent, _, sendErr := h.applyApplicationByEmail(ctx, p, d.ApplicationID)
+	sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, d.ApplicationID, emailApplyOptions{
+		Run: run, HoldDraftLetter: settings.ReviewBeforeSubmit,
+	})
 	if !emailSendMayHaveLeft(sendErr) {
 		release()
 	}
 	switch {
+	case errors.Is(sendErr, errCoverLetterNeedsReview):
+		if err := h.holdEmailRunForReview(ctx, store, d, run); err != nil {
+			retryLater("review", err)
+		}
 	case sendErr == nil && sent != nil && sent.ApplyMethod != "email":
 		finish(aiRunCanceled, "already applied", "", false)
 	case sendErr == nil && sent != nil:
@@ -230,6 +244,24 @@ func (h *Handler) sendDeferredEmailRun(ctx context.Context, pacer aiApplyEmailPa
 				"Retry it from AI Apply or apply yourself ("+reason+").")
 		}
 	}
+}
+
+// holdEmailRunForReview parks an email run until the candidate approves the
+// cover letter AI wrote; the approval queues it again with that letter.
+func (h *Handler) holdEmailRunForReview(ctx context.Context, store aiApplyStore, d dueEmailRun, run *AIApplyRun) error {
+	learning, ok := h.learningStore()
+	if !ok || run == nil {
+		return errors.New("email review unavailable")
+	}
+	pending, err := h.answersForReview(ctx, learning, d.ProfileID, run, true)
+	if err != nil {
+		return err
+	}
+	if len(pending) == 0 {
+		return errors.New("the cover letter changed while it was being checked")
+	}
+	_, err = h.stopRunForReview(ctx, store, d.ProfileID, run, aiApplyEmailPacer, pending)
+	return err
 }
 
 func (h *Handler) holdEmailRun(ctx context.Context, pacer aiApplyEmailPacingStore, d dueEmailRun, hold AIApplyHold) {

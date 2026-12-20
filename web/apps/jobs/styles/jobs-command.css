@@ -9,7 +9,7 @@
 /* ── Command row ───────────────────────────────────────────────────────── */
 
 /*
- * The page's opening row: flat, one line where it fits, a hairline under it.
+ * The row inside the shared page header: one line where it fits.
  * `z-index` lifts its own popovers above the page below.
  */
 .jobs-app .jobs-cmd {
@@ -20,8 +20,6 @@
   align-items: center;
   gap: 0.5rem 0.625rem;
   min-height: 2.25rem;
-  padding: 0 0 1rem;
-  border-bottom: 1px solid var(--jobs-hairline);
 }
 
 /* Give market filters a stable second line when salary evidence is present. */
@@ -39,57 +37,6 @@
   min-width: 0;
   align-items: center;
   gap: 0.625rem;
-}
-
-.jobs-app .jobs-cmd__tile {
-  display: inline-grid;
-  flex-shrink: 0;
-  width: 1.75rem;
-  height: 1.75rem;
-  place-items: center;
-  border: 1px solid var(--jobs-hairline);
-  border-radius: 0.5rem;
-  background: var(--surface-100, var(--surface));
-  color: var(--foreground-light, var(--text-2));
-}
-.jobs-app .jobs-cmd__tile svg {
-  width: 0.9375rem;
-  height: 0.9375rem;
-}
-
-.jobs-app .jobs-cmd__title {
-  overflow: hidden;
-  font-size: clamp(1.25rem, 1.6vw, 1.5rem);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-  color: var(--text);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/*
- * The page's one-line purpose. Phones keep it too (it carries status such as
- * "2 of 4 done"), wrapping to at most two lines instead of vanishing.
- */
-.jobs-app .jobs-cmd__subtitle {
-  display: -webkit-box;
-  overflow: hidden;
-  max-width: 34rem;
-  margin-top: 0.25rem;
-  font-size: 0.8125rem;
-  line-height: 1.4;
-  color: var(--text-2);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-@media (min-width: 768px) {
-  .jobs-app .jobs-cmd__subtitle {
-    display: block;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 }
 
 .jobs-app .jobs-cmd__actions {
@@ -758,6 +705,10 @@
     /* A grid or flex item: its wrapped rows never push it past a 375px screen. */
     min-width: 0;
     gap: 0.5rem;
+  }
+  /* A long purpose line wraps before it pushes the page's buttons to a second row. */
+  .jobs-app .jobs-cmd:not(:has(> .jobs-stats)) > .jobs-cmd__lead {
+    flex: 1 1 10.5rem;
   }
   .jobs-app .jobs-cmd > .jobs-stats,
   .jobs-app .jobs-cmd > .jobs-seg {

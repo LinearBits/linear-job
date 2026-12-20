@@ -86,4 +86,47 @@ describe('useAiResumeAccess', () => {
     await waitFor(() => expect(result.current.state).toBe('granted'));
     expect(result.current.allowed).toBe(true);
   });
+
+  it('calls a failed check unknown, does not keep it, and recovers on retry', async () => {
+    fetchAccess.mockResolvedValueOnce({
+      features: { ai_resume: { allowed: false, state: 'unknown' } },
+    });
+    const { result, unmount } = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(result.current.state).toBe('unknown'));
+    expect(result.current.message).not.toMatch(/plan/);
+
+    const granted = { features: { ai_resume: { allowed: true, state: 'granted' } } };
+    fetchAccess.mockResolvedValueOnce(granted);
+    act(() => result.current.retry());
+    await waitFor(() => expect(result.current.state).toBe('granted'));
+    unmount();
+
+    resetAiResumeAccessCache();
+    fetchAccess.mockRejectedValueOnce(new Error('503'));
+    const failed = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(failed.result.current.state).toBe('unknown'));
+    failed.unmount();
+    fetchAccess.mockResolvedValueOnce(granted);
+    const reopened = renderHook(() => useAiResumeAccess('test'));
+    await waitFor(() => expect(reopened.result.current.state).toBe('granted'));
+  });
+
+  it('asks again on its own after a failed check', async () => {
+    vi.useFakeTimers();
+    try {
+      fetchAccess.mockRejectedValueOnce(new Error('503')).mockRejectedValueOnce(new Error('503'));
+      fetchAccess.mockResolvedValueOnce({
+        features: { ai_resume: { allowed: true, state: 'granted' } },
+      });
+      const { result } = renderHook(() => useAiResumeAccess('test'));
+      await act(async () => vi.advanceTimersByTimeAsync(0));
+      expect(result.current.state).toBe('unknown');
+      await act(async () => vi.advanceTimersByTimeAsync(5_000));
+      expect(result.current.state).toBe('unknown');
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(result.current.state).toBe('granted');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

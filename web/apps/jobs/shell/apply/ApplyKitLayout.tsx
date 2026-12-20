@@ -86,7 +86,7 @@ function guestGateCopy(pathname: string) {
 }
 
 /**
- * Apply Kit: AI Apply (match deck, queue, activity, setup) and the Writing Kit
+ * Apply Kit: AI Apply (queue, activity, setup) and the Writing Kit
  * (profile & answers, cover letters, templates, kits) — everything that goes
  * into an application and the agent that submits the jobs the candidate approves.
  */

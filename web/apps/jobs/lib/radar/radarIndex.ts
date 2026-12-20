@@ -135,7 +135,8 @@ export function radarBoardUrl(company: RadarCompany): string {
 
 export interface RadarFilter {
   query?: string;
-  provider?: string;
+  /** Hiring platform ids; empty means every platform. */
+  providers?: readonly string[];
   watchlistOnly?: boolean;
   watchlist?: ReadonlySet<string>;
 }
@@ -146,13 +147,13 @@ export function filterRadarCompanies(
   filter: RadarFilter,
 ): RadarCompany[] {
   const q = (filter.query ?? '').trim().toLowerCase();
-  const provider = (filter.provider ?? '').trim().toLowerCase();
+  const providers = new Set(filter.providers?.map((id) => id.trim().toLowerCase()).filter(Boolean));
   const watchlistOnly = Boolean(filter.watchlistOnly);
   const watchlist = filter.watchlist;
 
   return companies.filter((c) => {
     if (watchlistOnly && (!watchlist || !watchlist.has(c.s))) return false;
-    if (provider && c.p.toLowerCase() !== provider) return false;
+    if (providers.size > 0 && !providers.has(c.p.toLowerCase())) return false;
     if (!q) return true;
     return (
       c.n.toLowerCase().includes(q) ||

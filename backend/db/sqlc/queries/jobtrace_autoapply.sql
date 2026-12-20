@@ -145,6 +145,7 @@ update linear_job.jobtrace_cover_letters
 set title      = coalesce(sqlc.narg(title), title),
     body       = coalesce(sqlc.narg(body), body),
     tone       = coalesce(sqlc.narg(tone), tone),
+    source     = case when sqlc.narg(body) <> body then 'manual' else source end,
     updated_at = now()
 where id = sqlc.arg(id)::uuid and profile_id = sqlc.arg(profile_id)::uuid
 returning id::text, profile_id, coalesce(job_id::text, '')::text as job_id, title, job_title, job_company, body, tone, source, model, created_at, updated_at;

@@ -6,9 +6,11 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 
 const state = vi.hoisted(() => ({ signedIn: true, hidden: false, userId: 'account-a' }));
 const api = vi.hoisted(() => ({
-  getCandidateInboxUnread: vi.fn(),
+  getCandidateInboxActivity: vi.fn(),
   fetchApplicationsPage: vi.fn(),
-  subscribe: vi.fn((_options: { onEvent: () => void }) => () => {}),
+  subscribe: vi.fn(
+    (_options: { onEvent: (event: { id?: number; scope?: string }) => void }) => () => {},
+  ),
 }));
 
 vi.mock('@/platform/session/authContext', () => ({
@@ -19,7 +21,7 @@ vi.mock('@jobs/hooks/useJobsPrivateSurface', () => ({
   useJobsPrivateSurface: () => ({ hidden: state.hidden }),
 }));
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
-  getCandidateInboxUnread: api.getCandidateInboxUnread,
+  getCandidateInboxActivity: api.getCandidateInboxActivity,
 }));
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   fetchApplicationsPage: api.fetchApplicationsPage,
@@ -38,6 +40,10 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+function inbox(unread: number, newestNotificationId = 0) {
+  return { unread, newestNotificationId };
+}
+
 function Badges() {
   const active = useActiveApplicationsCount();
   const unread = useInboxUnread();
@@ -54,7 +60,7 @@ describe('pipeline badges', () => {
     state.signedIn = true;
     state.hidden = false;
     state.userId = 'account-a';
-    api.getCandidateInboxUnread.mockResolvedValue(3);
+    api.getCandidateInboxActivity.mockResolvedValue(inbox(3));
     api.fetchApplicationsPage.mockResolvedValue({
       applications: [],
       total: 9,
@@ -85,37 +91,56 @@ describe('pipeline badges', () => {
     state.hidden = true;
     render(<Badges />);
     await waitFor(() => expect(screen.getByText('active:7 unread:0')).toBeTruthy());
-    expect(api.getCandidateInboxUnread).not.toHaveBeenCalled();
+    expect(api.getCandidateInboxActivity).not.toHaveBeenCalled();
     expect(api.subscribe).not.toHaveBeenCalled();
   });
 
   it('ignores an older unread refresh after a newer event response', async () => {
-    const old = deferred<number>();
-    api.getCandidateInboxUnread.mockImplementationOnce(() => old.promise).mockResolvedValueOnce(5);
+    const old = deferred<ReturnType<typeof inbox>>();
+    api.getCandidateInboxActivity
+      .mockImplementationOnce(() => old.promise)
+      .mockResolvedValueOnce(inbox(5));
     render(<Badges />);
-    await waitFor(() => expect(api.getCandidateInboxUnread).toHaveBeenCalledTimes(1));
-    api.subscribe.mock.calls[0]?.[0].onEvent();
+    await waitFor(() => expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(1));
+    api.subscribe.mock.calls[0]?.[0].onEvent({});
     await waitFor(() => expect(screen.getByText('active:7 unread:5')).toBeTruthy());
-    await act(async () => old.resolve(1));
+    await act(async () => old.resolve(inbox(1)));
     expect(screen.getByText('active:7 unread:5')).toBeTruthy();
   });
 
+  it('re-reads the count for a new notification, not for the replayed backlog', async () => {
+    api.getCandidateInboxActivity
+      .mockResolvedValueOnce(inbox(3, 200))
+      .mockResolvedValueOnce(inbox(4, 201));
+    render(<Badges />);
+    await waitFor(() => expect(screen.getByText('active:7 unread:3')).toBeTruthy());
+    const onEvent = api.subscribe.mock.calls[0]![0].onEvent;
+
+    for (let id = 101; id <= 200; id += 1) onEvent({ scope: 'candidate', id });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(1);
+
+    onEvent({ scope: 'candidate', id: 201 });
+    await waitFor(() => expect(screen.getByText('active:7 unread:4')).toBeTruthy());
+    expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(2);
+  });
+
   it('discards old-account badge responses when the signed-in account changes', async () => {
-    const oldInbox = deferred<number>();
+    const oldInbox = deferred<ReturnType<typeof inbox>>();
     const oldApplications = deferred<unknown>();
-    api.getCandidateInboxUnread
+    api.getCandidateInboxActivity
       .mockImplementationOnce(() => oldInbox.promise)
-      .mockResolvedValueOnce(8);
+      .mockResolvedValueOnce(inbox(8));
     api.fetchApplicationsPage
       .mockImplementationOnce(() => oldApplications.promise)
       .mockResolvedValueOnce({ counts: { saved: 4, applied: 0, interviewing: 0, offer: 0 } });
     const { rerender } = render(<Badges />);
-    await waitFor(() => expect(api.getCandidateInboxUnread).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(1));
     state.userId = 'account-b';
     rerender(<Badges />);
     await waitFor(() => expect(screen.getByText('active:4 unread:8')).toBeTruthy());
     await act(async () => {
-      oldInbox.resolve(1);
+      oldInbox.resolve(inbox(1));
       oldApplications.resolve({ counts: { saved: 7, applied: 0, interviewing: 0, offer: 0 } });
     });
     expect(screen.getByText('active:4 unread:8')).toBeTruthy();

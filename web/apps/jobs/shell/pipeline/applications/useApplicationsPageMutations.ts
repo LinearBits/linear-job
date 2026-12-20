@@ -22,9 +22,11 @@ import type { PipelineApplications } from './pipelineTypes';
 
 export function useApplicationsAIApply({
   canAutoApply,
+  aiApplyLocked,
   bridge,
 }: {
   canAutoApply: boolean;
+  aiApplyLocked: boolean;
   bridge: ReturnType<typeof useCompanionBridge>;
 }) {
   const { push } = useToast();
@@ -57,7 +59,7 @@ export function useApplicationsAIApply({
 
   const handleQuickAIApply = useCallback(
     async (app: Application) => {
-      if (!canAutoApply) {
+      if (aiApplyLocked) {
         if (aiApplyUpgradeAvailable) startAIApplyUpgrade();
         else push('AI Apply is a Pro feature. Upgrade to Pro to automate applications.', 'info');
         return;
@@ -84,7 +86,7 @@ export function useApplicationsAIApply({
         setAiApplyingAppId((prev) => (prev === app.id ? null : prev));
       }
     },
-    [aiApplyUpgradeAvailable, bridge, canAutoApply, push, startAIApplyUpgrade],
+    [aiApplyLocked, aiApplyUpgradeAvailable, bridge, push, startAIApplyUpgrade],
   );
 
   const handleQuickAIApplyClick = useCallback(

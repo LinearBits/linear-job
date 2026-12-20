@@ -10,7 +10,6 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // FollowUpQueueItem is an actionable follow-up suggestion (for an application
@@ -93,114 +92,6 @@ type followUpQueueStore interface {
 
 type followUpContactStore interface {
 	ListDueFollowUpContactRows(ctx context.Context, profileID string, horizon time.Time) ([]followUpContactRow, error)
-}
-
-func (r *Repository) ListFollowUpCandidates(ctx context.Context, profileID string) ([]followUpCandidateRow, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := r.db.Pool().Query(ctx, `
-select
-  a.id::text,
-  coalesce(nullif(trim(a.job_title), ''), nullif(trim(j.title), ''), 'Role'),
-  coalesce(nullif(trim(a.job_company), ''), nullif(trim(c.name), ''), 'Company'),
-  a.status,
-  a.applied_at,
-  coalesce(a.pipeline_activity_at, a.applied_at, a.updated_at, a.created_at),
-  coalesce(lt.id::text, ''),
-  coalesce(lt.counterpart, ''),
-  coalesce(pc.id::text, ''),
-  coalesce(pc.email, ''),
-  coalesce(pc.full_name, ''),
-  coalesce(pc.linkedin_url, ''),
-  coalesce(lp.id::text, ''),
-  coalesce(lp.round_name, ''),
-  lp.past_round_at,
-  le.last_outreach_at, le.last_completed_at,
-  coalesce(nullif(a.employment_type, ''), coalesce(j.employment_type, '')),
-  coalesce(nullif(a.contract_type, ''), coalesce(j.contract_type, '')),
-  coalesce(a.priority, 'medium'),
-  coalesce(a.lead_source, ''),
-  least(a.next_follow_up_at, le.next_reminder_due_at),
-  coalesce(nullif(a.next_action, ''), coalesce(le.next_reminder_note, '')),
-  a.snoozed_until,
-  coalesce(nullif(j.apply_url, ''), nullif(a.capture_payload->>'applyUrl', ''), nullif(a.canonical_url, ''), a.source_url, '')
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
-left join lateral (
-  select t.id, t.counterpart
-  from linear_job.jobtrace_email_threads t
-  where t.application_id = a.id and t.profile_id = a.profile_id and t.deleted_at is null
-  order by t.last_message_at desc
-  limit 1
-) lt on true
-left join lateral (
-  select ct.id, ct.email, ct.full_name, ct.linkedin_url from linear_job.jobtrace_application_contacts ac
-  join linear_job.jobtrace_contacts ct on ct.id = ac.contact_id
-  where ac.application_id = a.id and ct.profile_id = a.profile_id
-  order by (ct.email <> '') desc, ct.updated_at desc, ct.id
-  limit 1
-) pc on true
-left join lateral (
-  select p.id, p.round_name, coalesce(p.scheduled_at, p.updated_at) as past_round_at
-  from linear_job.jobtrace_interview_prep_notes p
-  where p.application_id = a.id and p.profile_id = a.profile_id
-    and p.thank_you_sent_at is null
-    and (p.outcome in ('passed', 'mixed') or (p.scheduled_at is not null and p.scheduled_at < now()))
-  order by coalesce(p.scheduled_at, p.updated_at) desc
-  limit 1
-) lp on true
-left join lateral (
-  select
-    max(e.completed_at) filter (where e.kind in ('note','reminder')) as last_completed_at,
-    max(e.created_at) filter (where e.kind = 'outreach') as last_outreach_at,
-    min(e.due_at) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null) as next_reminder_due_at,
-    (array_agg(e.note order by e.due_at asc) filter (where e.kind = 'reminder' and e.completed_at is null and e.due_at is not null))[1] as next_reminder_note
-  from linear_job.jobtrace_application_events e
-  where e.application_id = a.id and e.profile_id = a.profile_id
-    and (e.kind in ('outreach', 'reminder') or (e.kind = 'note' and e.completed_at is not null))
-) le on true
-where a.profile_id = $1
-  and a.status in ('saved', 'in_progress', 'applied', 'interviewing', 'offer')
-  and (a.snoozed_until is null or a.snoozed_until <= now())
-order by
-  (least(a.next_follow_up_at, le.next_reminder_due_at) <= now() + interval '24 hours') desc nulls last,
-  (a.status in ('offer', 'interviewing', 'in_progress')) desc,
-  (a.priority = 'high') desc,
-  coalesce(a.pipeline_activity_at, a.applied_at, a.updated_at) asc
-limit 200`, pid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := make([]followUpCandidateRow, 0, 32)
-	for rows.Next() {
-		var row followUpCandidateRow
-		var appliedAt, pastRoundAt, lastOutreachAt, lastCompletedAt, nextFollowUpAt, snoozedUntil pgtype.Timestamptz
-		if err := rows.Scan(
-			&row.AppID, &row.Title, &row.Company, &row.Status,
-			&appliedAt, &row.ActivityAt,
-			&row.ThreadID, &row.CounterpartMail,
-			&row.ContactID, &row.ContactEmail, &row.ContactName, &row.ContactLinkedIn,
-			&row.PastRoundID, &row.PastRoundName, &pastRoundAt,
-			&lastOutreachAt, &lastCompletedAt,
-			&row.EmploymentType, &row.ContractType, &row.LeadPriority, &row.LeadSource,
-			&nextFollowUpAt, &row.NextAction, &snoozedUntil, &row.ApplyURL,
-		); err != nil {
-			return nil, err
-		}
-		row.AppliedAt = pgTimestamptzPtr(appliedAt)
-		row.PastRoundAt = pgTimestamptzPtr(pastRoundAt)
-		row.LastOutreachAt = pgTimestamptzPtr(lastOutreachAt)
-		row.LastCompletedAt = pgTimestamptzPtr(lastCompletedAt)
-		row.NextFollowUpAt = pgTimestamptzPtr(nextFollowUpAt)
-		row.SnoozedUntil = pgTimestamptzPtr(snoozedUntil)
-		out = append(out, row)
-	}
-	return out, rows.Err()
 }
 
 func (r *Repository) ListDueFollowUpContactRows(ctx context.Context, profileID string, horizon time.Time) ([]followUpContactRow, error) {

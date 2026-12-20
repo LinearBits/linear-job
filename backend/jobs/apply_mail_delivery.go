@@ -127,9 +127,9 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// applyApplicationByEmail sends the application kit from the user's apply
-// inbox address to the job's employer email after an explicit user action.
-func (h *Handler) applyApplicationByEmail(ctx context.Context, p *profile.Profile, applicationID string) (*Application, int, error) {
+// applyApplicationByEmailWithOptions sends the application kit from the user's
+// apply inbox address to the job's employer email after an explicit user action.
+func (h *Handler) applyApplicationByEmailWithOptions(ctx context.Context, p *profile.Profile, applicationID string, opts emailApplyOptions) (*Application, int, error) {
 	if p == nil || p.ID == "" {
 		return nil, 0, fmt.Errorf("profile required")
 	}
@@ -225,7 +225,11 @@ func (h *Handler) applyApplicationByEmail(ctx context.Context, p *profile.Profil
 		if letter == nil || strings.TrimSpace(letter.Body) == "" {
 			return nil, 0, fmt.Errorf("linked cover letter is missing or empty; update the application kit")
 		}
-		coverLetter = letter.Body
+		text, draft := letterForRun(letter, opts.Run)
+		if draft && opts.HoldDraftLetter && !hasUnresolvedTemplateFields(text) {
+			return nil, 0, errCoverLetterNeedsReview
+		}
+		coverLetter = text
 	}
 	subject, bodyText, bodyHTML, err := buildApplyEmailContent(vault, app, coverLetter)
 	if err != nil {

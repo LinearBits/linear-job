@@ -229,7 +229,7 @@ func TestAIApplyRequiresProEvenWithBYOKeyAndPreservesSafetyActions(t *testing.T)
 		{"POST", "/api/jobs/ai-apply/runs/" + runUUID + "/complete", `{}`},
 		{"POST", "/api/jobs/ai-apply/runs/" + runUUID + "/answers/review", `{}`},
 		{"POST", "/api/extension/v1/ai-apply/claim", `{"runnerId":"r1"}`},
-		{"POST", "/api/extension/v1/ai-apply/runs/" + runUUID + "/finish", `{"runnerId":"r1","outcome":"submitted"}`},
+		{"POST", "/api/extension/v1/ai-apply/runs/" + runUUID + "/events", `{"runnerId":"r1","step":"fill"}`},
 	}
 	for _, tc := range gatedCases {
 		req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))

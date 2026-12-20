@@ -13,6 +13,12 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import {
+  ButtonGroup,
+  FilterPopover,
+  LoadMoreSentinel,
+  WorkspacePageHeader,
+} from '@linearbits/sdk/ui';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   filterRadarCompanies,
@@ -22,15 +28,6 @@ import {
 } from '@jobs/lib/radar/radarIndex';
 
 const PAGE_SIZE = 48;
-const TOP_PROVIDERS = [
-  'ashby',
-  'greenhouse',
-  'workday',
-  'lever',
-  'rippling',
-  'workable',
-  'smartrecruiters',
-];
 
 /**
  * Company Radar (`/jobs/companies`):
@@ -47,6 +44,7 @@ function RadarDirectory() {
   const [params, setParams] = useSearchParams();
   const urlQuery = params.get('q') ?? '';
   const provider = params.get('provider') ?? '';
+  const providers = useMemo(() => provider.split(',').filter(Boolean), [provider]);
   const watchlistOnly = params.get('watchlist') === '1';
   const [queryInput, setQueryInput] = useState(urlQuery);
   const lastWrittenQueryRef = useRef<string | null>(null);
@@ -75,7 +73,6 @@ function RadarDirectory() {
     setVisibleCount(PAGE_SIZE);
   };
   const setQuery = (v: string) => changeFilter('q', v);
-  const setProvider = (v: string) => changeFilter('provider', v);
   const setWatchlistOnly = (v: boolean) => changeFilter('watchlist', v ? '1' : '');
   const {
     pins: watchlist,
@@ -89,43 +86,48 @@ function RadarDirectory() {
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const watchSet = useMemo(() => new Set(watchlist), [watchlist]);
+  const platformOptions = useMemo(
+    () =>
+      Object.entries(dataset?.providers ?? {})
+        .map(([id, count]) => ({ id, label: radarProviderLabel(id), count }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [dataset],
+  );
 
   const filtered = useMemo(() => {
     if (!dataset) return [];
     return filterRadarCompanies(dataset.companies, {
       query,
-      provider,
+      providers,
       watchlistOnly,
       watchlist: watchSet,
     });
-  }, [dataset, query, provider, watchlistOnly, watchSet]);
+  }, [dataset, query, providers, watchlistOnly, watchSet]);
 
   const shown = useMemo(() => filtered.slice(0, visibleCount), [filtered, visibleCount]);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0 flex-[1_1_24rem]">
-          <h1 className="heading-title text-foreground">Company Radar</h1>
-          <p className="text-sm text-foreground-light">
-            {dataset ? `${dataset.count.toLocaleString()} tech employers. ` : ''}Open a careers page
-            and pin up to {RADAR_WATCHLIST_LIMIT} companies to watch.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link to={JOBS_PATHS.search} className="jobs-btn-hue inline-flex items-center gap-1.5">
-            <Plus className="size-4" aria-hidden />
-            Save a role
-          </Link>
-          <Link
-            to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
-            className="jobs-btn-soft inline-flex items-center gap-1.5"
-          >
-            <Plug className="size-4" aria-hidden />
-            Job Companion
-          </Link>
-        </div>
-      </header>
+      <WorkspacePageHeader
+        variant="inline"
+        title="Company Radar"
+        subtitle={`${dataset ? `${dataset.count.toLocaleString()} tech employers. ` : ''}Open a careers page and pin up to ${RADAR_WATCHLIST_LIMIT} companies to watch.`}
+        actions={
+          <>
+            <Link to={JOBS_PATHS.search} className="jobs-btn-hue inline-flex items-center gap-1.5">
+              <Plus className="size-4" aria-hidden />
+              Save a role
+            </Link>
+            <Link
+              to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
+              className="jobs-btn-soft inline-flex items-center gap-1.5"
+            >
+              <Plug className="size-4" aria-hidden />
+              Job Companion
+            </Link>
+          </>
+        }
+      />
 
       <section
         aria-label="Filter companies"
@@ -161,7 +163,7 @@ function RadarDirectory() {
             ) : null}
           </label>
 
-          <div role="group" aria-label="Scope" className="flex items-center gap-1.5">
+          <ButtonGroup aria-label="Scope">
             <button
               type="button"
               onClick={() => {
@@ -182,65 +184,28 @@ function RadarDirectory() {
             >
               My Watchlist ({watchlist.length}/{RADAR_WATCHLIST_LIMIT})
             </button>
-          </div>
+          </ButtonGroup>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            aria-pressed={!provider}
-            onClick={() => {
-              setProvider('');
-            }}
-            className={
-              provider === ''
-                ? 'rounded-full border border-accent bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent'
-                : 'rounded-full border border-border-control bg-control px-2.5 py-1 text-xs text-foreground-light hover:border-border-control-hover hover:text-foreground'
-            }
-          >
-            All platforms
-          </button>
-          {TOP_PROVIDERS.map((p) => {
-            const count = dataset?.providers[p] ?? 0;
-            const active = provider === p;
-            return (
-              <button
-                key={p}
-                aria-pressed={active}
-                type="button"
-                onClick={() => {
-                  setProvider(active ? '' : p);
-                }}
-                className={
-                  active
-                    ? 'rounded-full border border-accent bg-accent/10 px-2.5 py-1 text-xs font-medium text-accent'
-                    : 'rounded-full border border-border-control bg-control px-2.5 py-1 text-xs text-foreground-light hover:border-border-control-hover hover:text-foreground'
-                }
-              >
-                {radarProviderLabel(p)} {count ? `(${count})` : ''}
-              </button>
-            );
-          })}
-          {dataset ? (
-            <select
-              id="companies-radar-provider"
-              name="provider"
-              aria-label="Filter by hiring platform"
-              value={provider}
-              onChange={(e) => setProvider(e.target.value)}
-              className="min-w-0 max-w-full rounded-lg border border-border-control bg-field px-2 py-1 text-xs text-foreground-light"
-            >
-              <option value="">All {Object.keys(dataset.providers).length} platforms</option>
-              {Object.entries(dataset.providers)
-                .sort(([a], [b]) => radarProviderLabel(a).localeCompare(radarProviderLabel(b)))
-                .map(([id, count]) => (
-                  <option key={id} value={id}>
-                    {radarProviderLabel(id)} ({count})
-                  </option>
-                ))}
-            </select>
-          ) : null}
-        </div>
+        {dataset ? (
+          <FilterPopover
+            name="Platform"
+            title="Filter by hiring platform"
+            options={platformOptions}
+            activeOptions={providers}
+            valueKey="id"
+            labelKey="label"
+            searchable
+            searchPlaceholder="Search platforms…"
+            renderLabel={(option) => (
+              <>
+                {option.label} <span className="tabular-nums text-ink3">{option.count}</span>
+              </>
+            )}
+            onSaveFilters={(next) => changeFilter('provider', next.join(','))}
+            className="self-start"
+          />
+        ) : null}
 
         {issue === 'full' ? (
           <p role="status" className="text-xs text-warn">
@@ -389,15 +354,11 @@ function RadarDirectory() {
             })}
           </ul>
           {filtered.length > shown.length ? (
-            <div className="flex justify-center pt-2">
-              <button
-                type="button"
-                className="jobs-btn-soft"
-                onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-              >
-                Load more ({(filtered.length - shown.length).toLocaleString()} remaining)
-              </button>
-            </div>
+            <LoadMoreSentinel
+              loadedCount={shown.length}
+              remaining={filtered.length - shown.length}
+              onLoadMore={() => setVisibleCount((n) => n + PAGE_SIZE)}
+            />
           ) : null}
         </>
       )}

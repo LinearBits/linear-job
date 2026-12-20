@@ -3,12 +3,13 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 )
 
-// Preflight reads up to maxPreflightInspected applications and as many jobs
-// one by one for the breakdown; past that it only counts distinct ids, up to
+// Preflight reads up to maxPreflightInspected applications and as many jobs for
+// the breakdown; past that it only counts distinct ids, up to
 // maxPreflightCounted, so a long queue costs no more reads.
 const (
 	maxPreflightInspected = 25
@@ -22,7 +23,6 @@ func (h *Handler) inspectPreflightTargets(ctx context.Context, profileID string,
 
 func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID string, jobIDs, appIDs []string) (PreflightTargetSummary, map[string]*Application) {
 	summary := PreflightTargetSummary{Providers: []string{}}
-	loadedApps := make(map[string]*Application, min(len(appIDs), maxPreflightInspected))
 	seenProvider := map[string]bool{}
 	addTarget := func(channel, provider string, hasTarget bool) {
 		summary.Total++
@@ -42,12 +42,31 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 		}
 	}
 
+	// A failed lookup leaves its ids absent, which counts them as unavailable.
+	loadedApps, err := h.applicationsByID(ctx, profileID, firstDistinctIDs(appIDs, maxPreflightInspected, nil))
+	if err != nil {
+		slog.Warn("jobs: preflight application lookup failed", "profile", profileID, "error", err)
+	}
+	coveredJob := map[string]bool{}
+	for _, app := range loadedApps {
+		if app.JobID != "" {
+			coveredJob[app.JobID] = true
+		}
+	}
+	targetIDs := firstDistinctIDs(jobIDs, maxPreflightInspected, coveredJob)
+	for id := range coveredJob {
+		targetIDs = append(targetIDs, id)
+	}
+	targets, err := h.loadJobTargets(ctx, targetIDs, profileID)
+	if err != nil {
+		slog.Warn("jobs: preflight job lookup failed", "profile", profileID, "error", err)
+	}
+
 	// Applications first: a job named both directly and through its
 	// application (the queue sends both) is one target, not two.
 	// Ids past the inspected ones are counted unread: an application's job is
 	// then unknown, so a client naming both for a long queue counts both.
 	seenApp := map[string]bool{}
-	coveredJob := map[string]bool{}
 	for _, aid := range appIDs {
 		aid = strings.TrimSpace(aid)
 		if aid == "" || seenApp[aid] {
@@ -61,18 +80,15 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 			summary.Total++
 			continue
 		}
-		app, err := h.repo.GetApplication(ctx, aid, profileID)
-		if err != nil || app == nil {
+		app := loadedApps[aid]
+		if app == nil {
 			summary.Total++
 			summary.Inspected++
 			summary.UnavailableCount++
 			continue
 		}
-		loadedApps[aid] = app
-		if app.JobID != "" {
-			coveredJob[app.JobID] = true
-		}
-		if reason, err := h.applicationEligibilityReason(ctx, app.JobID, profileID); err != nil || reason != "" {
+		target, found := targets[app.JobID]
+		if app.JobID != "" && (!found || !target.Job.applicationEligibility().CanApply) {
 			summary.Total++
 			summary.Inspected++
 			summary.UnavailableCount++
@@ -82,7 +98,7 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 		if app.Job != nil && app.Job.ApplyURL != "" {
 			applyURL = app.Job.ApplyURL
 		}
-		if h.employerApplyEmail(ctx, app, applyURL) != "" {
+		if firstNonBlank(ResolveApplyEmail(target.StoredApplyEmail, target.StoredApplyURL), ExtractMailto(applyURL)) != "" {
 			addTarget("email", "email", true)
 			continue
 		}
@@ -110,8 +126,9 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 			summary.Total++
 			continue
 		}
-		job, err := h.repo.GetJob(ctx, jid)
-		if err != nil || job == nil || (job.OwnerProfileID != "" && job.OwnerProfileID != profileID) || !job.applicationEligibility().CanApply {
+		target, found := targets[jid]
+		job := target.Job
+		if !found || !job.applicationEligibility().CanApply {
 			summary.Total++
 			summary.Inspected++
 			summary.UnavailableCount++
@@ -127,6 +144,24 @@ func (h *Handler) inspectPreflightTargetsWithApps(ctx context.Context, profileID
 	}
 
 	return summary, loadedApps
+}
+
+// firstDistinctIDs returns the first limit distinct, trimmed ids not in skip.
+func firstDistinctIDs(ids []string, limit int, skip map[string]bool) []string {
+	seen := make(map[string]bool, min(len(ids), limit))
+	out := make([]string, 0, min(len(ids), limit))
+	for _, id := range ids {
+		id = strings.TrimSpace(id)
+		if id == "" || seen[id] || skip[id] {
+			continue
+		}
+		if len(out) >= limit {
+			break
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return out
 }
 
 func (h *Handler) checkPreflightResume(ctx context.Context, profileID string, vault *ApplicantProfile, appIDs []string) (bool, string) {

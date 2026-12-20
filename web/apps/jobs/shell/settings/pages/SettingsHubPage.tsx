@@ -249,7 +249,7 @@ export function SettingsHubPage() {
         title: 'Match preferences',
         description:
           'Target titles, places, salary floor, experience levels, daily cap, and trusted sources.',
-        keywords: 'roles titles locations salary hourly match floor daily cap autopilot sources',
+        keywords: 'roles titles locations salary hourly match floor daily cap sources',
         summary: <MatchingCardSummary snapshot={snapshot} />,
         ...(signedIn ? {} : { badge: 'Account' }),
       },

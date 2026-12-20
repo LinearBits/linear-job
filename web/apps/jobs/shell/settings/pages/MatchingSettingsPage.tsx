@@ -41,7 +41,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
 ];
 
 /**
- * `/jobs/settings/matching`: role-scoped targeting for the match deck and AI Apply
+ * `/jobs/settings/matching`: role-scoped targeting for AI Apply
  * (titles, excluded companies, experience, places, pay floor, match floor, sources).
  */
 export function MatchingSettingsPage() {
@@ -88,7 +88,7 @@ export function MatchingSettingsPage() {
         <GuestAccountNotice
           icon={<Target className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to save match preferences"
-          lede="Target roles, locations, pay floors, and daily match deck rules are saved to your account."
+          lede="Target roles, locations, and pay floors are saved to your account."
         />
       )}
       {prompt}

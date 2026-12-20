@@ -98,6 +98,24 @@ type reapplyHistory struct {
 	priors []priorSubmittedRow
 	days   int
 	now    time.Time
+	// keys holds each prior's normalized form when many targets share one
+	// history; without it match normalizes every prior for every target.
+	keys []reapplyPriorKeys
+}
+
+type reapplyPriorKeys struct{ url, employer string }
+
+func (prior priorSubmittedRow) reapplyKeys() reapplyPriorKeys {
+	return reapplyPriorKeys{url: reapplyURLKey(prior.CanonicalURL), employer: normalizeEmployerKey(prior.Company)}
+}
+
+// indexed normalizes the priors once, for matching against several targets.
+func (history reapplyHistory) indexed() reapplyHistory {
+	history.keys = make([]reapplyPriorKeys, len(history.priors))
+	for i, prior := range history.priors {
+		history.keys[i] = prior.reapplyKeys()
+	}
+	return history
 }
 
 func (history reapplyHistory) cutoff() time.Time {
@@ -152,20 +170,26 @@ func (history reapplyHistory) match(target reapplyTarget) *ReapplyConflict {
 	tURL := reapplyURLKey(target.CanonicalURL)
 	cutoff := history.cutoff()
 
-	for _, prior := range history.priors {
+	for i, prior := range history.priors {
 		if target.ExcludeAppID != "" && strings.EqualFold(prior.ID, target.ExcludeAppID) {
 			continue
 		}
 		if !prior.AppliedAt.After(cutoff) {
 			continue
 		}
+		var keys reapplyPriorKeys
+		if i < len(history.keys) {
+			keys = history.keys[i]
+		} else {
+			keys = prior.reapplyKeys()
+		}
 		matchKind := ""
 		switch {
 		case target.JobID != "" && prior.JobID != "" && strings.EqualFold(target.JobID, prior.JobID):
 			matchKind = "exact_job"
-		case tURL != "" && tURL == reapplyURLKey(prior.CanonicalURL):
+		case tURL != "" && tURL == keys.url:
 			matchKind = "canonical_url"
-		case tEmp != "" && tEmp == normalizeEmployerKey(prior.Company) && roleTitlesOverlap(target.Title, prior.Title):
+		case tEmp != "" && tEmp == keys.employer && roleTitlesOverlap(target.Title, prior.Title):
 			matchKind = "company_role"
 		}
 		if matchKind == "" {
@@ -296,17 +320,18 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"cooldownDays": cooldownDays, "conflicts": conflicts})
 		return
 	}
+	history = history.indexed()
+	targets, err := h.loadJobTargets(ctx, body.JobIDs, p.ID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
+		return
+	}
 	for _, jobID := range body.JobIDs {
-		if _, err := database.ParseUUID(jobID); err != nil {
+		target, ok := targets[jobID]
+		if !ok || !target.VisibleToViewer {
 			continue
 		}
-		job, err := h.repo.GetJob(ctx, jobID)
-		if err != nil || job == nil || (job.OwnerProfileID != "" && job.OwnerProfileID != p.ID) {
-			continue
-		}
-		if visible, verr := h.jobVisibleTo(ctx, jobID, p.ID); verr != nil || !visible {
-			continue
-		}
+		job := target.Job
 		if c := history.match(reapplyTarget{
 			TargetID:     job.ID,
 			JobID:        job.ID,
@@ -317,12 +342,14 @@ func (h *Handler) handleCheckReapplyConflicts(w http.ResponseWriter, r *http.Req
 			conflicts = append(conflicts, *c)
 		}
 	}
+	apps, err := h.applicationsByID(ctx, p.ID, body.ApplicationIDs)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "cooldown check failed")
+		return
+	}
 	for _, appID := range body.ApplicationIDs {
-		if _, err := database.ParseUUID(appID); err != nil {
-			continue
-		}
-		app, err := h.repo.GetApplication(ctx, appID, p.ID)
-		if err != nil || app == nil {
+		app := apps[appID]
+		if app == nil {
 			continue
 		}
 		if c := history.match(applicationReapplyTarget(app)); c != nil {

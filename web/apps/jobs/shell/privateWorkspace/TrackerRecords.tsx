@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
@@ -285,15 +285,7 @@ function Edit({
   useProtectTrackerChanges(dirty);
   async function dismiss() {
     if (busy) return;
-    if (
-      dirty &&
-      !(await requestConfirm({
-        title: 'Discard changes?',
-        body: 'Discard these unsaved changes?',
-        confirmLabel: 'Discard changes',
-        cancelLabel: 'Keep editing',
-      }))
-    ) {
+    if (dirty && !(await confirmDiscard('Discard these unsaved changes?'))) {
       return;
     }
     close();

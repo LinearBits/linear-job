@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import {
   EmployerApiError,
@@ -260,12 +261,7 @@ export function EmployerJobs({
       }
     } else if (dirty && problem) {
       if (
-        !(await requestConfirm({
-          title: 'Discard changes?',
-          body: `${problem}\n\nLeave and lose the changes that have not saved?`,
-          confirmLabel: 'Discard changes',
-          cancelLabel: 'Keep editing',
-        }))
+        !(await confirmDiscard(`${problem}\n\nLeave and lose the changes that have not saved?`))
       ) {
         return;
       }

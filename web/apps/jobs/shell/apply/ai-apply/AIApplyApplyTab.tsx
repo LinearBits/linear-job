@@ -519,7 +519,6 @@ export function AIApplyApplyTab({
               activeRun={cockpitRun}
               queuedCount={queuedCount}
               isEngineActive={overview.settings.enabled}
-              mode={overview.settings.mode}
               onToggleEngine={(enabled) => onUpdateSettings({ enabled })}
               onEnableRunner={() => onToggleBrowserRunner(true)}
               onRunNow={onRunNow}
@@ -535,7 +534,7 @@ export function AIApplyApplyTab({
       {showDrawerControls ? (
         <SideSheet
           title="AI Apply controls"
-          subtitle="Mode, guardrails, pacing and readiness"
+          subtitle="Guardrails, pacing and readiness"
           onClose={onCloseControlsDrawer}
         >
           {controlsNode}

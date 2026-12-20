@@ -1,7 +1,15 @@
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
-import { Admonition, chromeText, cn, focusRing } from '@linearbits/sdk/ui';
+import { type LucideIcon } from 'lucide-react';
+import {
+  Admonition,
+  chromeText,
+  cn,
+  focusRing,
+  ResourceItem,
+  ResourceList,
+  WorkspacePageHeader,
+} from '@linearbits/sdk/ui';
 import { useScrollToHashCard } from '@jobs/shell/apply/ApplyCard';
 import { useJobsSettingsEnvironment } from './settingsContext';
 import { useSettingFocus } from './useSettingFocus';
@@ -36,7 +44,7 @@ export function SettingsHueIcon({
   className,
 }: {
   readonly icon: LucideIcon;
-  readonly size?: 'sm' | 'md' | 'lg';
+  readonly size?: 'sm' | 'md';
   readonly className?: string;
 }) {
   return (
@@ -44,7 +52,7 @@ export function SettingsHueIcon({
       aria-hidden="true"
       className={cn(
         'grid shrink-0 place-items-center rounded-[var(--radius)] bg-[var(--jh-soft)] text-[var(--jh-ink)] ring-1 ring-inset ring-[var(--jh-line)]/40',
-        size === 'sm' ? 'size-7' : size === 'lg' ? 'size-9' : 'size-8',
+        size === 'sm' ? 'size-7' : 'size-8',
         className,
       )}
     >
@@ -58,7 +66,7 @@ export function SettingsHueIcon({
  * Handles `?find=` focus, `#hash` scrolling, and read-only impersonation notice.
  */
 export function JobsSettingsPageShell({
-  icon,
+  icon: Icon,
   eyebrow = 'Settings',
   title,
   description,
@@ -94,21 +102,15 @@ export function JobsSettingsPageShell({
   return (
     <div className="jobs-settings-body min-h-0 flex-1 overflow-y-auto bg-studio px-4 py-4 sm:px-6 sm:py-5">
       <div className={cn('mx-auto flex w-full flex-col gap-4', wide ? 'max-w-6xl' : 'max-w-5xl')}>
-        <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border-default pb-3.5">
-          <div className="flex min-w-0 flex-1 items-start gap-3">
-            <SettingsHueIcon icon={icon} size="lg" />
-            <div className="min-w-0 flex-1">
-              <p className="heading-meta text-[var(--jh-ink)]">{eyebrow}</p>
-              <h1 className="heading-title m-0 text-foreground">{title}</h1>
-              {description ? (
-                <p className={cn(chromeText.xs, 'mt-1 max-w-2xl text-foreground-lighter')}>
-                  {description}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          {actions ? <div className="flex flex-wrap items-center gap-1.5">{actions}</div> : null}
-        </header>
+        <WorkspacePageHeader
+          variant="inline"
+          icon={<Icon />}
+          accent="var(--jh, var(--accent))"
+          eyebrow={eyebrow}
+          title={title}
+          subtitle={description}
+          actions={actions}
+        />
 
         {readOnly ? (
           <Admonition
@@ -373,32 +375,17 @@ export function SettingsLinkList({
 }) {
   if (links.length === 0) return null;
   return (
-    <ul aria-label={label} className="m-0 flex list-none flex-col divide-y divide-edge p-0">
+    <ResourceList aria-label={label} className="rounded-none border-0 bg-transparent">
       {links.map((link) => (
-        <li key={link.to}>
-          <Link
-            to={link.to}
-            className={cn(
-              focusRing,
-              'group flex min-w-0 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-[var(--jh-soft)] motion-reduce:transition-none',
-            )}
-          >
-            <SettingsHueIcon icon={link.icon} size="sm" />
-            <span className="min-w-0 flex-1">
-              <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
-                {link.label}
-              </span>
-              <span className={cn(chromeText.xs, 'block truncate text-ink3')}>
-                {link.description}
-              </span>
-            </span>
-            <ChevronRight
-              aria-hidden="true"
-              className="size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none rtl:-scale-x-100"
-            />
-          </Link>
-        </li>
+        <ResourceItem
+          key={link.to}
+          media={<SettingsHueIcon icon={link.icon} size="sm" />}
+          description={link.description}
+          renderLink={(props) => <Link to={link.to} {...props} />}
+        >
+          {link.label}
+        </ResourceItem>
       ))}
-    </ul>
+    </ResourceList>
   );
 }

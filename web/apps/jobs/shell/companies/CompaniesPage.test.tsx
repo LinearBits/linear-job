@@ -79,13 +79,20 @@ describe('CompaniesPage (Zero-Crawl Company Radar)', () => {
     expect(readWatchlist()).toEqual(['guest']);
   });
 
-  it('supports smaller hiring platforms and clears the active filters', async () => {
+  it('combines hiring platforms and clears the active filters', async () => {
     renderRadar();
-    const select = await screen.findByRole('combobox', { name: 'Filter by hiring platform' });
-    fireEvent.change(select, { target: { value: 'oraclehcm' } });
+    const pick = (...names: RegExp[]) => {
+      fireEvent.click(screen.getByRole('button', { name: /^Platform/ }));
+      for (const name of names) fireEvent.click(screen.getByRole('checkbox', { name }));
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    await screen.findByRole('button', { name: 'Platform' });
+    pick(/oracle/i);
     expect(await screen.findByText(/Showing 12 of 12 employers/)).toBeTruthy();
+    pick(/greenhouse/i);
+    expect(screen.queryByText(/of 12 employers/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect((select as HTMLSelectElement).value).toBe('');
+    expect(screen.getByRole('button', { name: 'Platform' })).toBeTruthy();
   });
 
   it('loads all 2,325 employers client-side, filters live, and pins to the local watchlist', async () => {

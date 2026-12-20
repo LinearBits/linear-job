@@ -11,6 +11,7 @@ import {
   Radar,
   Search,
 } from 'lucide-react';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
@@ -138,30 +139,29 @@ export function JobsSearchRoute() {
   return (
     <JobsScrollFrame width="wide">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="heading-title text-ink">Find jobs</h1>
-            <p className="text-sm text-ink2">
-              Search any board, see how each posting matches your résumé, and save the good ones.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Link
-              to={JOBS_PATHS.pipeline}
-              className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
-            >
-              <Kanban className="size-3.5" aria-hidden />
-              Pipeline
-            </Link>
-            <Link
-              to={JOBS_PATHS.applyAI}
-              className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
-            >
-              <Bot className="size-3.5" aria-hidden />
-              AI Apply
-            </Link>
-          </div>
-        </header>
+        <WorkspacePageHeader
+          variant="inline"
+          title="Find jobs"
+          subtitle="Search any board, see how each posting matches your résumé, and save the good ones."
+          actions={
+            <>
+              <Link
+                to={JOBS_PATHS.pipeline}
+                className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+              >
+                <Kanban className="size-3.5" aria-hidden />
+                Pipeline
+              </Link>
+              <Link
+                to={JOBS_PATHS.applyAI}
+                className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
+              >
+                <Bot className="size-3.5" aria-hidden />
+                AI Apply
+              </Link>
+            </>
+          }
+        />
 
         <JobBoardLauncher initialRole={searchParams.get('q') ?? ''} />
 

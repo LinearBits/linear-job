@@ -128,7 +128,13 @@ export function KitDocuments({
           <DocumentCard
             icon={Mail}
             title="Cover letter"
-            meta={letter.source === 'ai' ? 'Written for this job' : 'Template, edit before sending'}
+            meta={
+              letter.source === 'ai'
+                ? 'Written for this job'
+                : letter.model
+                  ? 'Edited by you'
+                  : 'Template, edit before sending'
+            }
             copy={letter.body}
             copyLabel="Copy the cover letter"
           >

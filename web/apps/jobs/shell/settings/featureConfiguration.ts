@@ -216,7 +216,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
       {
         href: JOBS_PATHS.applyAI,
         title: 'AI Apply cockpit',
-        description: 'Active queue, match deck, and live run inspector.',
+        description: 'Active queue, saved jobs, and live run inspector.',
       },
       {
         href: `${S(P.pipeline)}#site-accounts`,

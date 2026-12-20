@@ -348,9 +348,12 @@ func (h *Handler) queueAIApplyForApplicationWithOptions(ctx context.Context, sto
 		if hold != nil {
 			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, *hold, initialGrant, queueMax, opts.ConfirmNotSubmitted)
 		}
-		sent, _, sendErr := h.applyApplicationByEmail(ctx, p, appID)
+		sent, _, sendErr := h.applyApplicationByEmailWithOptions(ctx, p, appID, emailApplyOptions{HoldDraftLetter: settings.ReviewBeforeSubmit})
 		if !emailSendMayHaveLeft(sendErr) {
 			release()
+		}
+		if errors.Is(sendErr, errCoverLetterNeedsReview) {
+			return h.deferEmailRun(ctx, store, p.ID, appID, app.JobID, origin, employer, siteKey, draftLetterHold(), initialGrant, queueMax, opts.ConfirmNotSubmitted)
 		}
 		if sendErr == nil && sent != nil {
 			if sent.ApplyMethod != "email" {
@@ -561,15 +564,19 @@ func (h *Handler) handleRetryAIApplyRun(w http.ResponseWriter, r *http.Request) 
 
 // handleCompleteAIApplyRun records that the candidate confirmed submission
 // after a handoff or a lost post-submit result. A run that reached Submit
-// spends its credit (CompleteAIApplyRun); a pure handoff spends none.
+// spends its credit (CompleteAIApplyRun); a pure handoff spends none. A run
+// whose submit is uncertain can be settled without Pro: it was sent, or not,
+// while the plan still held AI Apply.
 func (h *Handler) handleCompleteAIApplyRun(w http.ResponseWriter, r *http.Request) {
 	p, store, run, ok := h.aiApplyRunFromPath(w, r)
 	if !ok {
 		return
 	}
-	if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
-		httputil.WriteErr(w, code, msg)
-		return
+	if run.Status != aiRunNeedsUser || run.Reason != "uncertain-submit" {
+		if code, msg := h.requireEntitlement(r.Context(), p, jobcontract.FlagAutoApply); code != 0 {
+			httputil.WriteErr(w, code, msg)
+			return
+		}
 	}
 	if aiApplyStepsHavePossibleSubmit(run.Steps) {
 		if err := h.ensureMonthlyCredits(r.Context(), p, h.monthlyApplyCredits(r.Context(), p)); err != nil {

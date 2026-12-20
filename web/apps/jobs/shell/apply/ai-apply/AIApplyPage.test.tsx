@@ -237,7 +237,7 @@ function overview(over: Partial<AIApplyOverview> = {}): AIApplyOverview {
   };
 }
 
-/** The engine pill's popover holds the mode, companion, apply email, capacity and refresh. */
+/** The engine pill's popover holds the companion, apply email, capacity and refresh. */
 async function openEngineMenu() {
   fireEvent.click(await screen.findByRole('button', { name: /^AI Apply engine:/ }));
 }
@@ -364,6 +364,33 @@ describe('AIApplyPage', () => {
     expect(await within(row).findByText('Canceled')).toBeTruthy();
     expect(api.cancelAIApplyRun).toHaveBeenCalledWith('saved-15');
     expect(within(row).queryByRole('button', { name: 'Cancel' })).toBeNull();
+  });
+
+  it('lets a downgraded member mark only an uncertain submit as applied', async () => {
+    can.mockReturnValue(false);
+    const unsure = run({
+      id: 'unsure',
+      status: 'needs_user',
+      reason: 'uncertain-submit',
+      jobTitle: 'Maybe sent',
+    });
+    const blocked = run({
+      id: 'blocked',
+      status: 'needs_user',
+      reason: 'captcha',
+      jobTitle: 'Blocked role',
+    });
+    api.getAIApplyOverview.mockResolvedValueOnce(
+      overview({ runs: [unsure, blocked], counts: { needs_user: 2 }, accounts: [] }),
+    );
+    api.completeAIApplyRun.mockResolvedValue({ ...unsure, status: 'submitted', reason: '' });
+    renderPage();
+    const row = (await screen.findByText('Maybe sent · Acme')).closest('li')!;
+    const other = screen.getByText('Blocked role · Acme').closest('li')!;
+    expect(within(other).queryByRole('button', { name: 'Mark as applied' })).toBeNull();
+    fireEvent.click(within(row).getByRole('button', { name: 'Mark as applied' }));
+    expect(await within(row).findByRole('button', { name: 'View proof' })).toBeTruthy();
+    expect(api.completeAIApplyRun).toHaveBeenCalledWith('unsure');
   });
 
   it('explains degraded mail delivery and disables copying the apply address', async () => {
@@ -1265,7 +1292,7 @@ describe('AIApplyPage', () => {
     );
     renderPage();
     await openEngineMenu();
-    fireEvent.click(await screen.findByRole('radio', { name: /Pick for me/ }));
+    fireEvent.click(screen.getByTitle(/^Pause AI Apply/));
     const queue = screen.getByRole('button', { name: /Choose saved roles/ });
     const pauseChrome = screen.getByRole('button', { name: 'Pause Chrome' });
     const runNow = within(screen.getByRole('region', { name: 'Live runner' })).getByRole('button', {
@@ -1274,32 +1301,29 @@ describe('AIApplyPage', () => {
     expect(queue.hasAttribute('disabled')).toBe(true);
     expect(pauseChrome.hasAttribute('disabled')).toBe(true);
     expect(runNow.hasAttribute('disabled')).toBe(true);
-    // A save in flight holds the mode radios without taking focus off them.
-    expect(
-      screen.getByRole('radio', { name: /I pick the jobs/ }).getAttribute('aria-disabled'),
-    ).toBe('true');
     fireEvent.click(pauseChrome);
     fireEvent.click(runNow);
     expect(bridge.setAiApplyRunner).not.toHaveBeenCalled();
     expect(bridge.runAiApplyNow).not.toHaveBeenCalled();
-    finishSave({ enabled: true, mode: 'auto', acceptRequiredConsents: false });
+    finishSave({ enabled: true, mode: 'manual', acceptRequiredConsents: false });
     await waitFor(() => expect(queue.hasAttribute('disabled')).toBe(false));
     expect(pauseChrome.hasAttribute('disabled')).toBe(false);
     expect(runNow.hasAttribute('disabled')).toBe(false);
   });
 
-  it('switches to hybrid mode and saves settings', async () => {
-    api.saveAIApplySettings.mockResolvedValue({
-      enabled: true,
-      mode: 'hybrid',
-      acceptRequiredConsents: false,
+  it('says the member picks the jobs, whatever mode an account has stored', async () => {
+    const data = overview();
+    api.getAIApplyOverview.mockResolvedValue({
+      ...data,
+      settings: { ...data.settings, mode: 'auto' },
     });
     renderPage();
-    await openEngineMenu();
-    const hybridRadio = await screen.findByRole('radio', { name: /review the rest/ });
-    expect(hybridRadio).toBeTruthy();
-    fireEvent.click(hybridRadio);
-    await waitFor(() => expect(api.saveAIApplySettings).toHaveBeenCalledWith({ mode: 'hybrid' }));
+    const pill = await screen.findByRole('button', { name: /^AI Apply engine:/ });
+    expect(pill.getAttribute('aria-label')).toBe('AI Apply engine: Engine on');
+    fireEvent.click(pill);
+    expect(screen.getAllByText(/^You pick the jobs\./).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('radiogroup', { name: /mode|How jobs are picked/i })).toBeNull();
+    expect(screen.queryByText(/hands-off|Hybrid|Pick for me|Sends matches/i)).toBeNull();
   });
 
   it('filters recent activity and refreshes it without repeating the full setup read', async () => {

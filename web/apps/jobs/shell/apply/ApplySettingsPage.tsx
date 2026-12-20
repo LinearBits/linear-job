@@ -17,7 +17,7 @@ export function ApplySettingsPage({ section }: { section?: 'preferences' | 'exte
         <SettingsSection
           id={APPLY_CARDS.preferences.id}
           title="Match preferences"
-          help="Roles, places, match floor and daily cap for your match deck."
+          help="The roles, places, pay and fit score you are looking for."
         >
           <SettingsBlock className="py-3.5">
             <ApplyPreferencesPanel />

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { isGuestResumeId } from '@jobs/store/guestPersistence';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import type { Resume, ResumeMapping } from './data/resumesApi';
@@ -8,7 +9,7 @@ import { bulletQuantification } from './resumeScore';
 import { stableMappingJson } from './history/resumeHistory';
 import { useAiResumeAccess } from './useAiResumeAccess';
 import {
-  isPresentationOnlyChange,
+  focusResumeField,
   mappingForSave,
   RESUME_PROCESS_POLL_MS,
   saveResumeOrPresentation,
@@ -371,17 +372,13 @@ export function useResumeEditorState({
       try {
         const patch = { title, mapping: cleanedMapping, isPublic };
         const version = overwrite ? undefined : serverVersionRef.current;
-        const presOnly = Boolean(
-          !persistResume &&
-          !overwrite &&
-          accepted &&
-          title === accepted.serverTitle &&
-          isPublic === resume.isPublic &&
-          isPresentationOnlyChange(accepted.sent, cleanedMapping),
-        );
+        const stored =
+          accepted && !overwrite
+            ? { title: accepted.serverTitle, isPublic: resume.isPublic, mapping: accepted.sent }
+            : null;
         const result = persistResume
           ? { ok: true as const, resume: await persistResume(patch) }
-          : await saveResumeOrPresentation(resume.id, patch, version, presOnly);
+          : await saveResumeOrPresentation(resume.id, patch, version, stored);
         updated = result.ok ? result.resume : null;
         conflict = !result.ok && result.conflict;
       } catch {
@@ -499,15 +496,7 @@ export function useResumeEditorState({
   ]);
 
   const handleCustomize = useCallback(async () => {
-    if (
-      isDirty &&
-      !(await requestConfirm({
-        title: 'Discard changes?',
-        body: 'Discard unsaved changes and continue?',
-        confirmLabel: 'Discard changes',
-        cancelLabel: 'Keep editing',
-      }))
-    ) {
+    if (isDirty && !(await confirmDiscard('Discard unsaved changes and continue?'))) {
       return;
     }
     onCustomize?.();
@@ -528,20 +517,7 @@ export function useResumeEditorState({
   }, [onSaveAsCopy, copying]);
 
   const focusParseField = useCallback((fieldPath: string) => {
-    const editor = editorFormRef.current;
-    if (!editor) return;
-    const field = editor.querySelector<HTMLElement>(`[data-resume-field="${fieldPath}"]`);
-    const section =
-      field?.closest<HTMLElement>('[data-resume-section]') ??
-      editor.querySelector<HTMLElement>(`[data-resume-section="${fieldPath.split('.', 1)[0]}"]`);
-    (section ?? field)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
-    const focusTarget =
-      field ??
-      section?.querySelector<HTMLElement>(
-        'input:not([disabled]), textarea:not([disabled]), button:not([disabled])',
-      ) ??
-      section;
-    focusTarget?.focus({ preventScroll: true });
+    if (editorFormRef.current) focusResumeField(editorFormRef.current, fieldPath);
   }, []);
 
   const { syncingVault, syncVaultNotice, handleSyncToVault } = useResumeVaultSync(

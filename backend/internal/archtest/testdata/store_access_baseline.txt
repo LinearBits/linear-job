@@ -26,7 +26,7 @@ jobs/extension_sync_api.go	repository-downcast 1
 jobs/fast_track.go	pool-call 1
 jobs/fast_track.go	repository-downcast 1
 jobs/features_pipeline_events.go	pool-call 1
-jobs/follow_up_cadences.go	pool-call 2
+jobs/follow_up_cadences.go	pool-call 1
 jobs/job_visibility.go	pool-call 1
 jobs/mail_application_match.go	pool-call 1
 jobs/mail_export.go	pool-call 2

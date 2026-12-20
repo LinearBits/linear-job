@@ -94,7 +94,7 @@ export function bulletList<T>(raw: T[] | null | undefined): T[] {
  * `prevJson`, so the editor can call the 0-token presentation PATCH endpoint
  * instead of PUTting the entire résumé mapping.
  */
-export function isPresentationOnlyChange(prevJson: string, next: ResumeMapping): boolean {
+function isPresentationOnlyChange(prevJson: string, next: ResumeMapping): boolean {
   try {
     const prev = JSON.parse(prevJson) as Record<string, unknown>;
     const curr = JSON.parse(JSON.stringify(next)) as Record<string, unknown>;
@@ -114,15 +114,21 @@ export function isPresentationOnlyChange(prevJson: string, next: ResumeMapping):
 
 /**
  * Persists via the 0-token presentation PATCH when only templateId/presentation
- * changed, falling back to full PUT when content, title, or visibility changed.
+ * changed since `stored` (what the server last accepted; its mapping is JSON),
+ * falling back to full PUT when content, title, or visibility changed.
  */
 export async function saveResumeOrPresentation(
   resumeId: string,
   patch: { title: string; mapping: ResumeMapping; isPublic: boolean },
   version: number | undefined,
-  presentationOnly: boolean,
+  stored: { title: string; isPublic: boolean; mapping: string } | null,
 ): Promise<{ ok: true; resume: Resume } | { ok: false; conflict: boolean; error?: string }> {
-  if (presentationOnly) {
+  if (
+    stored &&
+    patch.title === stored.title &&
+    patch.isPublic === stored.isPublic &&
+    isPresentationOnlyChange(stored.mapping, patch.mapping)
+  ) {
     const res = await updateResumePresentation(resumeId, {
       ...(patch.mapping.templateId ? { templateId: patch.mapping.templateId } : {}),
       ...(patch.mapping.presentation ? { presentation: patch.mapping.presentation } : {}),
@@ -132,4 +138,20 @@ export async function saveResumeOrPresentation(
       : { ok: false, conflict: false, error: res.error };
   }
   return saveResumeEdits(resumeId, patch, version);
+}
+
+/** Scrolls to a résumé field's section and puts the caret in the field, or in the section without one. */
+export function focusResumeField(editor: HTMLElement, fieldPath: string): void {
+  const field = editor.querySelector<HTMLElement>(`[data-resume-field="${fieldPath}"]`);
+  const section =
+    field?.closest<HTMLElement>('[data-resume-section]') ??
+    editor.querySelector<HTMLElement>(`[data-resume-section="${fieldPath.split('.', 1)[0]}"]`);
+  (section ?? field)?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+  const focusTarget =
+    field ??
+    section?.querySelector<HTMLElement>(
+      'input:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+    ) ??
+    section;
+  focusTarget?.focus({ preventScroll: true });
 }

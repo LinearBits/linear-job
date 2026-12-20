@@ -31,7 +31,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.matching),
     label: 'Match preferences',
-    description: 'Configure target titles, places, pay floor, and match deck rules.',
+    description: 'Configure target titles, places, and pay floor.',
     icon: Target,
   },
   {

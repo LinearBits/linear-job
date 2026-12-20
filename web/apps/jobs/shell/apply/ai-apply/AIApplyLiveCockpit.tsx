@@ -10,7 +10,7 @@ import {
 } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { AllowAiApplyButton, aiApplyNeedsScope } from '@jobs/shell/hub/shared/AllowAiApplyButton';
 import { APPLY_BTN_SOFT } from '../applyUi';
-import type { AIApplyRun, AIApplySettings } from './aiApplyApi';
+import type { AIApplyRun } from './aiApplyApi';
 import { APPLY_STAGES, STEP_COPY, atsProviderLabel, runProgress } from './aiApplyHelpers';
 import { countLabel } from '@/lib/utils/plural';
 
@@ -19,8 +19,6 @@ interface AIApplyLiveCockpitProps {
   activeRun: AIApplyRun | null;
   queuedCount: number;
   isEngineActive: boolean;
-  /** How jobs reach the queue; Review mode sends only what the user approves. */
-  mode?: AIApplySettings['mode'];
   onToggleEngine: (enabled: boolean) => void;
   onRunNow?: () => void | Promise<unknown>;
   /** Turns the browser runner on in this Chrome when it is off. */
@@ -88,7 +86,6 @@ export function AIApplyLiveCockpit({
   activeRun,
   queuedCount,
   isEngineActive,
-  mode = 'hybrid',
   onToggleEngine,
   onRunNow,
   onEnableRunner,
@@ -317,7 +314,7 @@ export function AIApplyLiveCockpit({
               </>
             ) : isEngineActive ? (
               state === 'idle' ? (
-                `${mode === 'manual' ? 'Sends approved roles' : 'Sends matches automatically'} · ${queued.toLowerCase()}`
+                `Sends the jobs you pick · ${queued.toLowerCase()}`
               ) : (
                 `${queued} · applications start once the extension is ready`
               )

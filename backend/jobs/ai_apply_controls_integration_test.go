@@ -79,6 +79,46 @@ func TestAIApplyReviewHoldAndApprovalInSQL(t *testing.T) {
 	}
 }
 
+// An email run goes back to the email worker from an approved review and from
+// nothing else.
+func TestApprovedEmailRunIsRequeuedInSQL(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	f.credits(3)
+	run := f.run(f.application(`{}`), aiRunNeedsUser, "open")
+	letter := []ReviewedAnswer{{Question: aiApplyCoverLetterQuestion, Answer: "Dear team."}}
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set channel = 'email', reason = $2 where id = $1`, run, aiApplyReviewReason)
+	if requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false); err != nil || requeued != nil {
+		t.Fatalf("requeue before approval = %+v %v", requeued, err)
+	}
+	if ok, err := f.repo.ApproveAIApplyRun(f.ctx, f.owner, run, letter); err != nil || !ok {
+		t.Fatalf("approve: %v %v", ok, err)
+	}
+	requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false)
+	if err != nil || requeued == nil || requeued.Status != aiRunQueued || len(requeued.ApprovedAnswers) != 1 || requeued.ApprovedAnswers[0] != letter[0] {
+		t.Fatalf("requeue after approval = %+v %v", requeued, err)
+	}
+	f.exec(`update linear_job.jobtrace_ai_apply_runs set status = $2, reason = 'email-review' where id = $1`, run, aiRunNeedsUser)
+	if requeued, err := f.repo.RequeueAIApplyRun(f.ctx, f.owner, run, false); err != nil || requeued != nil {
+		t.Fatalf("requeued an email that may have been sent: %+v %v", requeued, err)
+	}
+}
+
+func TestEditedCoverLetterBecomesTheMembersInSQL(t *testing.T) {
+	f := newPossibleSubmitFixture(t)
+	var id string
+	if err := f.pool.QueryRow(f.ctx, `insert into linear_job.jobtrace_cover_letters(profile_id,title,body,source)
+values($1,'Letter','Draft.','ai') returning id::text`, f.owner).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	title, same, edited := "Renamed", "Draft.", "My words."
+	if letter, err := f.repo.UpdateCoverLetter(f.ctx, id, f.owner, &title, &same, nil); err != nil || letter == nil || letter.Source != "ai" {
+		t.Fatalf("rename = %+v %v, want still AI", letter, err)
+	}
+	if letter, err := f.repo.UpdateCoverLetter(f.ctx, id, f.owner, nil, &edited, nil); err != nil || letter == nil || letter.Source != "manual" || letter.Body != edited {
+		t.Fatalf("edit = %+v %v, want the member's", letter, err)
+	}
+}
+
 func TestClaimNeedsYouDigestsOncePerWindow(t *testing.T) {
 	f := newPossibleSubmitFixture(t)
 	mine := func(runs []needsYouRun) []needsYouRun {

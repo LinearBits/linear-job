@@ -39,7 +39,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: JOBS_PATHS.applyAI,
     label: 'AI Apply cockpit',
-    description: 'Monitor the live queue, match deck, and application runs.',
+    description: 'Follow your queue, saved jobs, and application runs.',
     icon: Bot,
   },
   {
@@ -108,7 +108,7 @@ export function AIApplySettingsPage() {
     <JobsSettingsPageShell
       icon={Bot}
       title="AI Apply"
-      description="Automation mode, pacing limits, shared employer portal identity, saved site accounts, skip rules, and board reliability."
+      description="Automation, pacing limits, shared employer portal identity, saved site accounts, skip rules, and board reliability."
       sections={signedIn && entitled && !readOnly ? SECTIONS : undefined}
       relatedLinks={RELATED}
       wide

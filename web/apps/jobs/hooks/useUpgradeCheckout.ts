@@ -20,7 +20,7 @@ export function useUpgradeCheckout(feature: FeatureKey, source: string): Upgrade
       ...(isAiApply
         ? {
             title: 'Unlock AI Apply with Pro',
-            lede: 'AI Apply matches roles, fills and submits applications from your apply address, and wakes your Chrome runner automatically.',
+            lede: 'AI Apply fills in and submits the applications you pick, from your own apply address.',
           }
         : {}),
       returnPath: `${window.location.pathname}${window.location.search}`,

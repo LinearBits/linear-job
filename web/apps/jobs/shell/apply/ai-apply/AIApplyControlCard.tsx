@@ -1,19 +1,11 @@
 import { cn } from '@/lib/utils/cn';
 import { APPLY_INPUT } from '../applyUi';
-import {
-  AUTO_THRESHOLD_DEFAULT,
-  REVIEW_QUEUE_CAP_DEFAULT,
-  type AIApplyOverview,
-  type AIApplyPacing,
-  type AIApplySettingsPatch,
-} from './aiApplyApi';
-import { AIApplyModeCards } from './AIApplyEngineBar';
+import type { AIApplyOverview, AIApplyPacing, AIApplySettingsPatch } from './aiApplyApi';
+import { YOU_PICK_THE_JOBS } from './AIApplyEngineBar';
 import { formatHoldTime } from './aiApplyHelpers';
-import { SettingsBlock, SettingsRow, SettingsSection, SettingsSwitch } from './AIApplySettingsUI';
+import { SettingsRow, SettingsSection, SettingsSwitch } from './AIApplySettingsUI';
 import { AIApplyReviewSettings } from './AIApplyReviewSettings';
 
-const AUTO_THRESHOLDS = [45, 55, 65, 75, 85, 95] as const;
-const REVIEW_QUEUE_CAPS = [5, 10, 15, 25, 50, 100] as const;
 const REAPPLY_COOLDOWNS = [0, 30, 60, 90, 180] as const;
 const PERSONAL_DAILY_LIMITS = [5, 10, 15, 20, 25, 35, 50, 75, 100] as const;
 
@@ -108,8 +100,7 @@ export function AIApplyPacingPanel({
 }
 
 /**
- * Setup › Automation: the engine switch, how jobs are picked, pacing, and the
- * two consents. The command row's engine pill and the runner strip hold the
+ * Setup › Automation: the engine switch, review, pacing, and the two consents. The command row's engine pill and the runner strip hold the
  * everyday controls; this is the full set.
  */
 export function AIApplyAutomationSection({
@@ -122,14 +113,13 @@ export function AIApplyAutomationSection({
   onSettings: (patch: AIApplySettingsPatch) => void;
 }) {
   const { settings } = overview;
-  const threshold = settings.autoThreshold ?? AUTO_THRESHOLD_DEFAULT;
-  const queueCap = settings.reviewQueueCap ?? REVIEW_QUEUE_CAP_DEFAULT;
   const disabled = busy !== null;
   return (
     <SettingsSection id="automation" title="Automation" help="Uses your private apply address.">
       <SettingsRow
         label="Let AI Apply submit applications"
         inline
+        help={YOU_PICK_THE_JOBS}
         description={settings.enabled ? 'On' : 'Paused. Nothing in progress is lost.'}
       >
         <SettingsSwitch
@@ -140,47 +130,6 @@ export function AIApplyAutomationSection({
         />
       </SettingsRow>
       <AIApplyReviewSettings settings={settings} disabled={disabled} onSettings={onSettings} />
-      <SettingsBlock>
-        <p className="text-[length:var(--fs-xs)] font-medium text-ink">Application mode</p>
-        <AIApplyModeCards settings={settings} disabled={disabled} onSettings={onSettings} />
-      </SettingsBlock>
-      {settings.mode === 'hybrid' ? (
-        <SettingsRow label="Apply automatically at">
-          <select
-            aria-label="Apply automatically at this fit score"
-            className={SELECT}
-            value={threshold}
-            disabled={disabled}
-            onChange={(e) => onSettings({ autoThreshold: Number(e.target.value) })}
-          >
-            {AUTO_THRESHOLDS.map((value) => (
-              <option key={value} value={value}>
-                {value}% fit and up
-              </option>
-            ))}
-          </select>
-        </SettingsRow>
-      ) : null}
-      {settings.mode !== 'auto' ? (
-        <SettingsRow
-          label="Jobs waiting for your review"
-          help="When this many matches are waiting, AI Apply stops adding more until you approve or decline some. Smaller batches pick up your declines sooner."
-        >
-          <select
-            aria-label="Jobs waiting for your review"
-            className={SELECT}
-            value={queueCap}
-            disabled={disabled}
-            onChange={(e) => onSettings({ reviewQueueCap: Number(e.target.value) })}
-          >
-            {REVIEW_QUEUE_CAPS.map((value) => (
-              <option key={value} value={value}>
-                At most {value}
-              </option>
-            ))}
-          </select>
-        </SettingsRow>
-      ) : null}
       <SettingsRow
         label="Re-apply cooldown"
         help="How long before AI Apply applies to the same role again."

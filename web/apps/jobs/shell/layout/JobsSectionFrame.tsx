@@ -1,6 +1,7 @@
 import { type ReactNode, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
+import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
@@ -44,35 +45,31 @@ export function JobsSectionBar({
   // own command row instead (JobsCommandRow carries the same anchor).
   const folds = inStudio && !meta && !actions;
   return (
-    <div
-      className={cn(
-        'jobs-section-bar flex shrink-0 items-center gap-2 border-b border-border-default px-3',
-        className,
-      )}
+    <WorkspacePageHeader
+      className={cn('jobs-section-bar', className)}
       data-studio={inStudio ? 'true' : undefined}
       {...(folds ? {} : tourAnchor(TOUR_ANCHORS.jobsSection))}
-    >
-      <Icon
-        className="size-[var(--studio-nav-icon,1rem)] shrink-0 text-[var(--jh,var(--accent))]"
-        aria-hidden
-      />
-      <h1 className="min-w-0 flex-1 truncate text-[length:var(--studio-nav-font,0.8125rem)] font-semibold tracking-tight text-ink">
-        {title}
-      </h1>
-      {meta ? (
-        <div
-          data-section-meta
-          className="hidden shrink-0 items-center text-[length:var(--fs-2xs)] text-ink3 sm:flex"
-        >
-          {meta}
-        </div>
-      ) : null}
-      {actions ? (
-        <div data-section-actions className="flex shrink-0 items-center gap-1.5">
-          {actions}
-        </div>
-      ) : null}
-    </div>
+      icon={<Icon />}
+      accent="var(--jh, var(--accent))"
+      title={title}
+      meta={
+        meta ? (
+          <div
+            data-section-meta
+            className="hidden items-center text-[length:var(--fs-2xs)] text-ink3 sm:flex"
+          >
+            {meta}
+          </div>
+        ) : null
+      }
+      actions={
+        actions ? (
+          <div data-section-actions className="contents">
+            {actions}
+          </div>
+        ) : null
+      }
+    />
   );
 }
 

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheck, History, KeyRound, Link2, Users } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
+import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
@@ -91,13 +92,12 @@ export function ApplicationDetail({
   /** `base`: the row the edit started from, so a save notices changes made elsewhere meanwhile. */
   onSaveNotes: (notes: string, base?: Application) => Promise<PipelineMutationResult>;
   onPatch?:
-    | ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>)
-    | undefined;
+    ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
   const { push } = useToast();
   const { can } = useEntitlements();
-  const hasAutoApply = can('auto_apply');
+  const hasAutoApply = useAiApplyPlan(can) !== 'locked';
   const companion = useCompanionBridge();
   const contentRef = useRef<HTMLDivElement>(null);
   const tabsRef = useRef<HTMLDivElement>(null);
@@ -151,13 +151,7 @@ export function ApplicationDetail({
   );
 
   const keepDraft = async () =>
-    notesState.unsavedNotes &&
-    !(await requestConfirm({
-      title: 'Discard changes?',
-      body: 'Discard your unsaved changes?',
-      confirmLabel: 'Discard changes',
-      cancelLabel: 'Keep editing',
-    }));
+    notesState.unsavedNotes && !(await confirmDiscard('Discard your unsaved changes?'));
 
   const requestClose = async () => {
     if (notesState.savingNotes || removing || (await keepDraft())) return;

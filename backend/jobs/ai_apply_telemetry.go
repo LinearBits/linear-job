@@ -309,12 +309,13 @@ func (h *Handler) handleAIApplyPreflightAutofix(w http.ResponseWriter, r *http.R
 		resumeSnap = h.loadResumeRecommendSnapshot(ctx, p.ID)
 	}
 
+	history := reapplyHistory{priors: priors, days: cooldownDays, now: now}.indexed()
 	for _, appID := range validAppIDs {
 		app := appByID[appID]
 		if app == nil {
 			continue
 		}
-		if c := detectReapplyConflict(applicationReapplyTarget(app), priors, cooldownDays, now); c != nil {
+		if c := history.match(applicationReapplyTarget(app)); c != nil {
 			cooldownBlocked = append(cooldownBlocked, *c)
 		}
 		if app.ResumeID != nil && strings.TrimSpace(*app.ResumeID) != "" {

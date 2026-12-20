@@ -27,6 +27,10 @@ func (s *deferredEmailRunStore) GetApplication(_ context.Context, id, _ string) 
 	return &Application{ID: id, Status: "saved"}, nil
 }
 
+func (s *deferredEmailRunStore) GetAIApplyRun(context.Context, string, string) (*AIApplyRun, error) {
+	return nil, nil
+}
+
 func (s *deferredEmailRunStore) GetApplicantProfile(context.Context, string) (*ApplicantProfile, error) {
 	return nil, errors.New(`ERROR: relation "linear_job.jobtrace_applicant_profile" does not exist (SQLSTATE 42P01)`)
 }

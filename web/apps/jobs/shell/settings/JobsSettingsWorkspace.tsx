@@ -1,18 +1,18 @@
 import { useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  BellRing,
-  Bot,
-  Compass,
-  Database,
-  ListTree,
-  Plug,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Sparkles,
-  Target,
-  Workflow,
+  BellRingIcon,
+  BotIcon,
+  CompassIcon,
+  DatabaseIcon,
+  ListTreeIcon,
+  PlugIcon,
+  SearchIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  TargetIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, InnerSideBarTitle, INPUT_CLS } from '@linearbits/sdk/ui';
@@ -83,7 +83,7 @@ function SidebarSettingsSearch({ onSearch }: { readonly onSearch: (query: string
           'absolute inset-y-0 end-0 grid w-8 place-items-center text-ink3 hover:text-ink',
         )}
       >
-        <Search aria-hidden="true" className="size-3.5" />
+        <SearchIcon aria-hidden="true" className="size-3.5" />
       </button>
     </form>
   );
@@ -185,27 +185,27 @@ export function JobsSettingsWorkspace() {
     {
       title: 'Workspace',
       destinations: [
-        { href: ROOT, title: 'General settings', icon: Settings },
-        { href: ALL, title: 'All settings', icon: ListTree },
-        { href: jobsSettingsPath(P.gettingStarted), title: 'Getting started', icon: Compass },
+        { href: ROOT, title: 'General settings', icon: SettingsIcon },
+        { href: ALL, title: 'All settings', icon: ListTreeIcon },
+        { href: jobsSettingsPath(P.gettingStarted), title: 'Getting started', icon: CompassIcon },
         {
           href: jobsSettingsPath(P.features),
           title: 'Feature configuration',
-          icon: SlidersHorizontal,
+          icon: SlidersHorizontalIcon,
         },
       ],
     },
     {
       title: 'Settings',
       destinations: [
-        { href: jobsSettingsPath(P.search), title: 'Search & board', icon: Search },
-        { href: jobsSettingsPath(P.matching), title: 'Match preferences', icon: Target },
-        { href: jobsSettingsPath(P.pipeline), title: 'Pipeline & inbox', icon: Workflow },
+        { href: jobsSettingsPath(P.search), title: 'Search & board', icon: SearchIcon },
+        { href: jobsSettingsPath(P.matching), title: 'Match preferences', icon: TargetIcon },
+        { href: jobsSettingsPath(P.pipeline), title: 'Pipeline & inbox', icon: WorkflowIcon },
         ...(flags.aiApply
-          ? [{ href: jobsSettingsPath(P.aiApply), title: 'AI Apply', icon: Bot }]
+          ? [{ href: jobsSettingsPath(P.aiApply), title: 'AI Apply', icon: BotIcon }]
           : []),
-        { href: jobsSettingsPath(P.notifications), title: 'Notifications', icon: BellRing },
-        { href: jobsSettingsPath(P.connections), title: 'AI & connections', icon: Plug },
+        { href: jobsSettingsPath(P.notifications), title: 'Notifications', icon: BellRingIcon },
+        { href: jobsSettingsPath(P.connections), title: 'AI & connections', icon: PlugIcon },
       ],
     },
     {
@@ -220,8 +220,8 @@ export function JobsSettingsWorkspace() {
     {
       title: 'Personal & data',
       destinations: [
-        { href: jobsSettingsPath(P.preferences), title: 'Display preferences', icon: Sparkles },
-        { href: jobsSettingsPath(P.data), title: 'Privacy & data', icon: Database },
+        { href: jobsSettingsPath(P.preferences), title: 'Display preferences', icon: SparklesIcon },
+        { href: jobsSettingsPath(P.data), title: 'Privacy & data', icon: DatabaseIcon },
       ],
     },
   ];
@@ -292,7 +292,7 @@ export function JobsSettingsWorkspace() {
                     'flex w-full min-w-0 items-center gap-1.5 font-medium text-ink2',
                   )}
                 >
-                  <Settings aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                  <SettingsIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                   <span className="truncate">Linear Jobs settings</span>
                   {!signedIn ? (
                     <span className="ms-auto rounded-full bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink3">

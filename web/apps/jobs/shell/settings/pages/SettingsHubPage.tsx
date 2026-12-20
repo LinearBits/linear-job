@@ -1,23 +1,23 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  BellRing,
-  Bot,
-  Briefcase,
-  Compass,
-  Database,
-  HelpCircle,
-  Layers,
-  LayoutGrid,
-  List,
-  ListTree,
-  Plug,
-  Search,
-  Settings,
-  SlidersHorizontal,
-  Sparkles,
-  Target,
-  Workflow,
+  BellRingIcon,
+  BotIcon,
+  BriefcaseIcon,
+  CompassIcon,
+  DatabaseIcon,
+  HelpCircleIcon,
+  LayersIcon,
+  LayoutGridIcon,
+  ListIcon,
+  ListTreeIcon,
+  PlugIcon,
+  SearchIcon,
+  SettingsIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  TargetIcon,
+  WorkflowIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
@@ -63,8 +63,8 @@ const LAYOUT_KEY = 'linearbits:jobs:settings:hub-layout';
 const VALUES_KEY = 'linearbits:jobs:settings:hub-values';
 
 const LAYOUT_OPTIONS = [
-  { value: 'cards', label: 'Cards', icon: LayoutGrid },
-  { value: 'list', label: 'List', icon: List },
+  { value: 'cards', label: 'Cards', icon: LayoutGridIcon },
+  { value: 'list', label: 'List', icon: ListIcon },
 ] as const;
 
 type HubGroupId = 'start' | 'search' | 'pipeline' | 'connections' | 'workspace';
@@ -152,7 +152,7 @@ function HubQuestions({ telegram }: { readonly telegram: boolean }) {
     <FilterDropdown
       label="Questions"
       ariaLabel="Questions about assistant access and credits"
-      icon={HelpCircle}
+      icon={HelpCircleIcon}
       variant="quiet"
       align="end"
       width={360}
@@ -213,7 +213,7 @@ export function SettingsHubPage() {
         id: 'setup',
         group: 'start',
         to: S(P.gettingStarted),
-        icon: Compass,
+        icon: CompassIcon,
         title: 'Getting started',
         description: 'Résumé, targets, form basics, AI Apply, Job Companion and your first kit.',
         keywords: 'setup onboarding checklist first steps guide',
@@ -223,7 +223,7 @@ export function SettingsHubPage() {
         id: 'features',
         group: 'start',
         to: featuresPath,
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         title: 'Feature configuration',
         description: 'Open settings and setup records grouped by each Jobs workspace.',
         keywords: 'apps features modules workspace configuration',
@@ -233,7 +233,7 @@ export function SettingsHubPage() {
         id: 'search',
         group: 'search',
         to: S(P.search),
-        icon: Search,
+        icon: SearchIcon,
         title: 'Search & board',
         description:
           'Default board view, sort, work mode, posting signals, weekly target, and saved lists.',
@@ -245,7 +245,7 @@ export function SettingsHubPage() {
         id: 'matching',
         group: 'search',
         to: S(P.matching),
-        icon: Target,
+        icon: TargetIcon,
         title: 'Match preferences',
         description:
           'Target titles, places, salary floor, experience levels, daily cap, and trusted sources.',
@@ -257,7 +257,7 @@ export function SettingsHubPage() {
         id: 'pipeline',
         group: 'pipeline',
         to: S(P.pipeline),
-        icon: Workflow,
+        icon: WorkflowIcon,
         title: 'Pipeline & inbox',
         description: flags.inbox
           ? 'Auto-close lifecycle rules, apply email address, signature, undo send, and forwarding.'
@@ -274,7 +274,7 @@ export function SettingsHubPage() {
         id: 'ai-apply',
         group: 'pipeline',
         to: S(P.aiApply),
-        icon: Bot,
+        icon: BotIcon,
         title: 'AI Apply',
         description:
           'Automation switch, submission mode, daily pacing, portal identity, site accounts, and skip rules.',
@@ -290,7 +290,7 @@ export function SettingsHubPage() {
         id: 'notifications',
         group: 'connections',
         to: S(P.notifications),
-        icon: BellRing,
+        icon: BellRingIcon,
         title: 'Notifications',
         description: flags.connectors
           ? 'Employer replies, interview invites, quiet hours, timezone, and Telegram summaries.'
@@ -303,7 +303,7 @@ export function SettingsHubPage() {
         id: 'connections',
         group: 'connections',
         to: S(P.connections),
-        icon: Plug,
+        icon: PlugIcon,
         title: 'AI & connections',
         description:
           'Bring-your-own AI provider keys, per-feature routing, Job Companion extension, and MCP assistants.',
@@ -316,7 +316,7 @@ export function SettingsHubPage() {
         id: 'preferences',
         group: 'workspace',
         to: S(P.preferences),
-        icon: Sparkles,
+        icon: SparklesIcon,
         title: 'Display preferences',
         description: 'Workspace density, default pipeline view, Jobs Home cards, and studio dock.',
         keywords: 'density compact comfortable table board home cards dock pins studio',
@@ -326,7 +326,7 @@ export function SettingsHubPage() {
         id: 'data',
         group: 'workspace',
         to: S(P.data),
-        icon: Database,
+        icon: DatabaseIcon,
         title: 'Privacy & data',
         description: flags.billing
           ? 'Clear this device, export applications or inbox mail, private workspace, and billing.'
@@ -342,7 +342,7 @@ export function SettingsHubPage() {
         id: 'hiring',
         group: 'workspace',
         to: `${JOBS_PATHS.employer}/settings`,
-        icon: Briefcase,
+        icon: BriefcaseIcon,
         title: 'Employer Hiring settings',
         description:
           'Organization profile, DNS domain verification, hiring team roles, ERP link, and employer alerts.',
@@ -367,23 +367,23 @@ export function SettingsHubPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Settings}
+      icon={SettingsIcon}
       title="General settings"
       description="Manage your job search defaults, matching rules, inbox, AI providers, connections, and display preferences."
       wide
       actions={
         <>
           <Link to={featuresPath} className="jobs-btn-soft">
-            <SlidersHorizontal className="size-3.5" aria-hidden />
+            <SlidersHorizontalIcon className="size-3.5" aria-hidden />
             <span>Feature configuration</span>
           </Link>
           <Link to={allPath} className="jobs-btn-soft">
-            <ListTree className="size-3.5" aria-hidden />
+            <ListTreeIcon className="size-3.5" aria-hidden />
             <span>All settings</span>
           </Link>
           {signedIn ? (
             <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
-              <Layers className="size-3.5" aria-hidden />
+              <LayersIcon className="size-3.5" aria-hidden />
               <span className="max-sm:sr-only">Role searches</span>
             </button>
           ) : null}

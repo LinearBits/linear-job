@@ -4,14 +4,14 @@ import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Bookmark,
-  BookmarkCheck,
-  Building2,
-  ExternalLink,
-  Plug,
-  Plus,
-  Search,
-  X,
+  BookmarkIcon,
+  BookmarkCheckIcon,
+  Building2Icon,
+  ExternalLinkIcon,
+  PlugIcon,
+  PlusIcon,
+  SearchIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   ButtonGroup,
@@ -115,14 +115,14 @@ function RadarDirectory() {
         actions={
           <>
             <Link to={JOBS_PATHS.search} className="jobs-btn-hue inline-flex items-center gap-1.5">
-              <Plus className="size-4" aria-hidden />
+              <PlusIcon className="size-4" aria-hidden />
               Save a role
             </Link>
             <Link
               to={`${JOBS_PATHS.settings}/connections#${APPLY_CARDS.extension.id}`}
               className="jobs-btn-soft inline-flex items-center gap-1.5"
             >
-              <Plug className="size-4" aria-hidden />
+              <PlugIcon className="size-4" aria-hidden />
               Job Companion
             </Link>
           </>
@@ -136,7 +136,7 @@ function RadarDirectory() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="relative min-w-0 flex-[1_1_16rem]">
             <span className="sr-only">Search companies by name or ATS</span>
-            <Search
+            <SearchIcon
               className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink3"
               aria-hidden
             />
@@ -153,18 +153,20 @@ function RadarDirectory() {
             />
             {query ? (
               <button
+                tabIndex={0}
                 type="button"
                 aria-label="Clear search"
                 onClick={() => setQuery('')}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink3 hover:text-ink"
               >
-                <X className="size-4" />
+                <XIcon className="size-4" />
               </button>
             ) : null}
           </label>
 
           <ButtonGroup aria-label="Scope">
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 setWatchlistOnly(false);
@@ -175,6 +177,7 @@ function RadarDirectory() {
               All ({dataset ? dataset.count.toLocaleString() : '…'})
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 setWatchlistOnly(true);
@@ -222,7 +225,12 @@ function RadarDirectory() {
       ) : unavailable ? (
         <p role="status" className="text-sm text-ink2">
           Can’t refresh your watchlist. Showing pins from this device.{' '}
-          <button type="button" className="underline" onClick={() => void retryWatchlist()}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="underline"
+            onClick={() => void retryWatchlist()}
+          >
             Retry
           </button>
         </p>
@@ -235,7 +243,7 @@ function RadarDirectory() {
       {error ? (
         <p role="alert" className="rounded-xl border border-bad/40 bg-bad/10 p-4 text-sm text-bad">
           {error}{' '}
-          <button type="button" className="underline" onClick={retry}>
+          <button tabIndex={0} type="button" className="underline" onClick={retry}>
             Try again
           </button>
         </p>
@@ -243,7 +251,7 @@ function RadarDirectory() {
         <p className="py-8 text-center text-sm text-ink3">Loading Company Radar…</p>
       ) : shown.length === 0 ? (
         <div className="rounded-xl border border-border-default bg-surface-100 p-8 text-center">
-          <Building2 className="mx-auto mb-2 size-7 text-ink3" aria-hidden />
+          <Building2Icon className="mx-auto mb-2 size-7 text-ink3" aria-hidden />
           <p className="text-sm font-medium text-ink">
             {watchlistOnly && !watchlist.length
               ? 'No companies pinned to your Radar Watchlist yet.'
@@ -255,6 +263,7 @@ function RadarDirectory() {
               : 'Try a different name or clear the filters.'}
           </p>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               lastWrittenQueryRef.current = '';
@@ -276,6 +285,7 @@ function RadarDirectory() {
             </span>
             {query || provider ? (
               <button
+                tabIndex={0}
                 className="jobs-card__link"
                 type="button"
                 onClick={() => {
@@ -309,6 +319,7 @@ function RadarDirectory() {
                       </p>
                     </div>
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => void toggle(company.s)}
                       aria-busy={pending === company.s}
@@ -322,9 +333,9 @@ function RadarDirectory() {
                       }
                     >
                       {pinned ? (
-                        <BookmarkCheck className="size-3.5" aria-hidden />
+                        <BookmarkCheckIcon className="size-3.5" aria-hidden />
                       ) : (
-                        <Bookmark className="size-3.5" aria-hidden />
+                        <BookmarkIcon className="size-3.5" aria-hidden />
                       )}
                       {pending === company.s ? 'Saving…' : pinned ? 'Pinned' : 'Watch'}
                     </button>
@@ -338,14 +349,14 @@ function RadarDirectory() {
                         className="jobs-btn-soft inline-flex items-center gap-1 text-xs"
                       >
                         Open jobs
-                        <ExternalLink className="size-3" aria-hidden />
+                        <ExternalLinkIcon className="size-3" aria-hidden />
                       </a>
                     ) : null}
                     <Link
                       to={`${JOBS_PATHS.search}?company=${encodeURIComponent(company.n)}`}
                       className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-ink2 hover:bg-panel2 hover:text-ink"
                     >
-                      <Plus className="size-3" aria-hidden />
+                      <PlusIcon className="size-3" aria-hidden />
                       Save a role
                     </Link>
                   </div>

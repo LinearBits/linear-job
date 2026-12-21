@@ -10,6 +10,7 @@ import type {
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { PipelineStage, PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta';
+import { preloadApplicationDetail } from './ApplicationDetailPanel';
 import { PipelinePagination } from './PipelineViewControls';
 import { FirstRunPanel } from './FirstRunPanel';
 import { PipelineBoard } from './PipelineBoard';
@@ -165,7 +166,12 @@ export function ApplicationsContentView({
           className="jobs-card py-6"
         />
       ) : !empty ? (
-        <div ref={listRef} className="min-w-0 scroll-mt-20">
+        <div
+          ref={listRef}
+          className="min-w-0 scroll-mt-20"
+          onPointerOver={preloadApplicationDetail}
+          onFocus={preloadApplicationDetail}
+        >
           {pipelineView === 'table' ? (
             <PipelineTable
               applications={pageRows}

@@ -405,34 +405,42 @@ func planTimezone(r *http.Request) string {
 	return tz
 }
 
-func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, displayName, tz string) (DailyBattlePlan, error) {
+func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, tz string) (DailyBattlePlan, error) {
 	now := time.Now().UTC()
-	prefs, err := h.repo.GetApplyPreferences(ctx, profileID)
-	if err != nil {
-		prefs = defaultApplyPreferences()
-	}
-	var stats dailyPlanStats
-	if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
-		if loaded, serr := repo.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
-			stats = loaded
-		}
-	}
 	loc, lerr := time.LoadLocation(tz)
 	if lerr != nil {
 		loc, tz = time.UTC, "UTC"
 	}
-	stats.Streak = applyStreak(stats.AppliedDays, now, loc)
-	followUpsCount := 0
-	if items, ferr := h.buildFollowUpQueueForProfile(ctx, profileID, displayName); ferr == nil {
-		followUpsCount = len(items)
-	}
-	var topSkills []string
-	if vault, verr := h.repo.GetApplicantProfile(ctx, profileID); verr == nil && vault != nil {
-		if parsed, ok := readResumeEnrichmentMetadata(vault.Extra); ok && len(parsed.TopSkills) > 0 {
-			limit := min(5, len(parsed.TopSkills))
-			topSkills = parsed.TopSkills[:limit]
+	var (
+		prefs          ApplyPreferences
+		stats          dailyPlanStats
+		followUpsCount int
+		topSkills      []string
+	)
+	inParallel(func() {
+		loaded, err := h.repo.GetApplyPreferences(ctx, profileID)
+		if err != nil {
+			loaded = defaultApplyPreferences()
 		}
-	}
+		prefs = loaded
+		if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
+			if loaded, serr := repo.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
+				stats = loaded
+			}
+		}
+	}, func() {
+		if store, ok := h.repo.(followUpCountStore); ok {
+			if count, cerr := store.CountDueFollowUps(ctx, profileID, now); cerr == nil {
+				followUpsCount = count
+			}
+		}
+		if vault, verr := h.repo.GetApplicantProfile(ctx, profileID); verr == nil && vault != nil {
+			if parsed, ok := readResumeEnrichmentMetadata(vault.Extra); ok && len(parsed.TopSkills) > 0 {
+				topSkills = parsed.TopSkills[:min(5, len(parsed.TopSkills))]
+			}
+		}
+	})
+	stats.Streak = applyStreak(stats.AppliedDays, now, loc)
 	plan := buildDailyBattlePlan(stats, followUpsCount, prefs, topSkills, now)
 	plan.Timezone = tz
 	return plan, nil
@@ -443,7 +451,7 @@ func (h *Handler) handleDailyBattlePlan(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	plan, err := h.buildDailyPlanForProfile(r.Context(), p.ID, p.DisplayName, planTimezone(r))
+	plan, err := h.buildDailyPlanForProfile(r.Context(), p.ID, planTimezone(r))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "daily plan failed")
 		return
@@ -456,7 +464,7 @@ func (h *Handler) handleExtensionDailyBattlePlan(w http.ResponseWriter, r *http.
 	if !ok {
 		return
 	}
-	plan, err := h.buildDailyPlanForProfile(r.Context(), profileID, "", planTimezone(r))
+	plan, err := h.buildDailyPlanForProfile(r.Context(), profileID, planTimezone(r))
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "daily plan failed")
 		return

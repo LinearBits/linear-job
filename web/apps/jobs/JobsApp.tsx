@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { registerJobsGuestMigrator } from '@jobs/shell/guestPersistence/jobsGuestMigrator';
@@ -21,54 +21,30 @@ import {
   PipelineLayout,
 } from '@jobs/shell/pipeline';
 import { AIApplyPage, ApplyKitLayout, WritingKitHubPage } from '@jobs/shell/apply';
+import {
+  CompaniesPage,
+  ConnectAppPage,
+  EmployerRoute,
+  GetStartedPage,
+  JobsHome,
+  JobsOverviewPage,
+  JobsSearchRoute,
+  JobsSettingsPage,
+  MarketHubPage,
+  MarketLayout,
+  PrivateWorkspace,
+  ResumesPage,
+  WorkSearchPage,
+} from '@jobs/shell/jobsPages';
 import './styles/jobs.css';
 import './styles/jobs-design.css';
 import './styles/jobs-command.css';
 
+export { preloadJobsRoute } from '@jobs/shell/jobsPages';
+
 // Guest pipeline, résumés, letters, and answers move to the account through
 // Learn's app-wide sign-in migration once this module has loaded.
 registerJobsGuestMigrator();
-
-const JobsSearchRoute = lazy(() =>
-  import('@jobs/shell/hub/job-search/JobsSearchRoute').then((m) => ({
-    default: m.JobsSearchRoute,
-  })),
-);
-const EmployerRoute = lazy(() =>
-  import('@jobs/shell/employer/EmployerRoute').then((m) => ({ default: m.EmployerRoute })),
-);
-
-const JobsHome = lazy(() =>
-  import('@jobs/shell/dashboard/JobsHome').then((m) => ({ default: m.JobsHome })),
-);
-const WorkSearchPage = lazy(() =>
-  import('@jobs/shell/hub/workSearch/WorkSearchPage').then((m) => ({ default: m.WorkSearchPage })),
-);
-const JobsSettingsPage = lazy(() =>
-  import('@jobs/shell/settings/JobsSettingsPage').then((m) => ({ default: m.JobsSettingsPage })),
-);
-const PrivateWorkspace = lazy(() => import('@jobs/shell/privateWorkspace/PrivateWorkspace'));
-const ConnectAppPage = lazy(() =>
-  import('@jobs/shell/settings/ConnectAppPage').then((m) => ({ default: m.ConnectAppPage })),
-);
-const GetStartedPage = lazy(() =>
-  import('@jobs/shell/onboarding/GetStartedPage').then((m) => ({ default: m.GetStartedPage })),
-);
-const JobsOverviewPage = lazy(() =>
-  import('@jobs/shell/onboarding/JobsOverviewPage').then((m) => ({ default: m.JobsOverviewPage })),
-);
-const ResumesPage = lazy(() =>
-  import('@jobs/shell/resumes/ResumesPage').then((m) => ({ default: m.ResumesPage })),
-);
-const MarketLayout = lazy(() =>
-  import('@jobs/shell/market').then((m) => ({ default: m.MarketLayout })),
-);
-const MarketHubPage = lazy(() =>
-  import('@jobs/shell/market').then((m) => ({ default: m.MarketHubPage })),
-);
-const CompaniesPage = lazy(() =>
-  import('@jobs/shell/market').then((m) => ({ default: m.CompaniesPage })),
-);
 
 /** A Jobs address with no page: say so, with the way back. */
 function JobsNotFound() {

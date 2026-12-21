@@ -1,4 +1,5 @@
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
+import { APPLICATION_ROWS } from '@jobs/shell/jobs/data/applicationReads';
 import {
   listApplicationsForJobs,
   type Application,
@@ -13,7 +14,11 @@ export async function readPage(
   offset: number,
   limit = PAGE_SIZE,
 ): Promise<{ ok: true; page: ApplicationsPage } | { ok: false; error: string }> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const qs = new URLSearchParams({
+    ...APPLICATION_ROWS,
+    limit: String(limit),
+    offset: String(offset),
+  });
   const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
   if (!result.ok) return { ok: false, error: result.error };
   return {
@@ -26,6 +31,52 @@ export async function readPage(
       counts: result.data?.counts,
     },
   };
+}
+
+export type BoardRead =
+  | {
+      ok: true;
+      rows: Application[];
+      total: number;
+      counts: ApplicationCounts | undefined;
+      /** Where the next page starts. */
+      next: number;
+      done: boolean;
+    }
+  | { ok: false; error: string; next: number };
+
+/**
+ * Reads the board from its first page until as many rows as `shown` are read
+ * again. Shown rows not reached yet stay in `rows`, so a refresh never empties
+ * the board and fills it again. Stops once `onRead` returns false.
+ */
+export async function readBoard(
+  shown: readonly Application[],
+  onRead: (read: BoardRead) => boolean,
+): Promise<void> {
+  const fresh = new Map<string, Application>();
+  let offset = 0;
+  for (;;) {
+    const result = await readPage(offset).catch(() => ({
+      ok: false as const,
+      error: 'Could not load applications. Try again.',
+    }));
+    if (!result.ok) {
+      onRead({ ok: false, error: result.error, next: offset });
+      return;
+    }
+    const { applications, total, counts } = result.page;
+    for (const row of applications) if (!fresh.has(row.id)) fresh.set(row.id, row);
+    const next = applications.length
+      ? result.page.offset + applications.length
+      : Math.max(total, offset);
+    const done = next <= offset || next >= total || next >= shown.length;
+    const waiting = done ? [] : shown.filter((row) => !fresh.has(row.id));
+    if (!onRead({ ok: true, rows: [...fresh.values(), ...waiting], total, counts, next, done }))
+      return;
+    if (done) return;
+    offset = next;
+  }
 }
 
 /** Shift the server aggregate when one row changes status, so tiles stay honest. */

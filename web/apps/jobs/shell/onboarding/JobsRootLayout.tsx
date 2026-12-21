@@ -1,14 +1,11 @@
-import { Suspense, lazy } from 'react';
+import { Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
+import { JobsOverviewPage } from '@jobs/shell/jobsPages';
 import { JobsLayout, JobsPageFallback } from '@jobs/shell/layout/JobsLayout';
-
-const JobsOverviewPage = lazy(() =>
-  import('./JobsOverviewPage').then((m) => ({ default: m.JobsOverviewPage })),
-);
 
 /**
  * Session-aware `/jobs` entry layout:

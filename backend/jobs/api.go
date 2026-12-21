@@ -296,6 +296,7 @@ func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("POST /api/jobs/applications/{id}/review", h.handleReviewTentative)
 	mux.HandleFunc("GET /api/jobs/applications", h.handleListApplications)
 	mux.HandleFunc("GET /api/jobs/applications/resume-stats", h.handleResumeApplicationStats)
+	mux.HandleFunc("GET /api/jobs/applications/sent-dates", h.handleListSentDates)
 	mux.HandleFunc("GET /api/jobs/applications/{id}", h.handleGetApplication)
 	mux.HandleFunc("GET /api/jobs/applications/{id}/portal", h.handleApplicationPortal)
 	mux.HandleFunc("POST /api/jobs/applications/{id}/accept-offer", h.handleAcceptOffer)

@@ -10,7 +10,7 @@ jobs/ai_apply_credentials.go	pool-call 3
 jobs/ai_apply_features.go	repository-downcast 1
 jobs/ai_apply_pacing_admin.go	repository-downcast 1
 jobs/ai_apply_telemetry.go	pool-call 3
-jobs/application_lead_fields.go	pool-call 2
+jobs/application_lead_fields.go	pool-call 1
 jobs/application_resume_selection.go	pool-call 2
 jobs/apply_identity_worker.go	pool-call 1
 jobs/apply_mail_thread.go	pool-call 1

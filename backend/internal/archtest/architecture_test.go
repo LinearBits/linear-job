@@ -30,7 +30,7 @@ var oversizeFileRatchet = map[string]int{
 	"jobs/email_apply_delivery_repository.go": 684,
 	"jobs/extension_api.go":                   676,
 	"jobs/mail_actions.go":                    701,
-	"jobs/models.go":                          723,
+	"jobs/models.go":                          697,
 }
 
 func backendRoot(t *testing.T) string {

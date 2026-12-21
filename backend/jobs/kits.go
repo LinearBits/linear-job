@@ -27,6 +27,11 @@ const (
 	maxKitInstructions = 2000
 	maxKitsPerDay      = 30
 	maxFollowUpNotes   = 1000
+
+	// kitSaveReserve is the end of the request's budget the model calls leave
+	// for saving the kit and answering.
+	kitSaveReserve = 4 * time.Second
+	kitSaveTimeout = 10 * time.Second
 )
 
 // FollowUpDraft is the latest follow-up email drafted for an application.
@@ -362,32 +367,49 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 		warnings = append(warnings, "The tailored résumé could not be made; the kit uses your résumé as it is.")
 	}
 
+	// The two drafts do not read each other, so the kit waits for the slower
+	// one, not for both.
 	tone := normalizeTone(body.Tone)
 	letterBody, letterSource, letterModel := "", "manual", ""
-	if ai != nil {
+	var followUp FollowUpDraft
+	draftCtx, stopDrafting := withDeadlineReserve(ctx, kitSaveReserve)
+	inParallel(func() {
+		if ai == nil {
+			return
+		}
 		start := time.Now()
-		text, lerr := jobai.GenerateCoverLetterWithNotes(ctx, ai, mapping, header.Title, header.Company, description, tone, instructions)
+		text, lerr := jobai.GenerateCoverLetterWithNotes(draftCtx, ai, mapping, header.Title, header.Company, description, tone, instructions)
 		h.noteAIUsage(ctx, p.ID, ai, start, lerr)
 		if lerr == nil && strings.TrimSpace(text) != "" && !hasUnresolvedTemplateFields(text) {
 			letterBody, letterSource, letterModel = strings.TrimSpace(text), "ai", ai.Provider()+"/"+ai.Model()
 		} else if lerr != nil {
 			slog.Warn("jobs: kit cover letter failed; using the template", "profile", p.ID, "error", lerr)
 		}
-	}
+	}, func() {
+		followUp = h.draftFollowUp(draftCtx, p, ai, header.Title, header.Company,
+			"The candidate is applying now and has not heard back. The email is for about a week after applying.", instructions,
+			contactFromResumeMapping(mapping).name, nil)
+	})
+	stopDrafting()
+
+	// The application is already saved. Finish it even when the request has
+	// ended, so a closed tab or a slow model never leaves half a kit.
+	saveCtx, stopSaving := context.WithTimeout(context.WithoutCancel(ctx), kitSaveTimeout)
+	defer stopSaving()
 	if letterBody == "" {
 		// Sign it as the follow-up is signed: vault, résumé, then account name.
 		signer := ApplicantProfile{}
-		if vault, _ := h.repo.GetApplicantProfile(ctx, p.ID); vault != nil {
+		if vault, _ := h.repo.GetApplicantProfile(saveCtx, p.ID); vault != nil {
 			signer = *vault
 		}
-		signer.FullName = h.candidateName(ctx, p, contactFromResumeMapping(mapping).name)
+		signer.FullName = h.candidateName(saveCtx, p, contactFromResumeMapping(mapping).name)
 		letterBody = fallbackExtensionCoverLetter(&signer, mapping, header.Title, header.Company, description, tone)
 		if ai == nil {
 			warnings = append(warnings, "Without an AI connection the cover letter and follow-up are templates; edit them before sending.")
 		}
 	}
 	coverID := ""
-	if letter, cerr := h.repo.CreateCoverLetter(ctx, p.ID, nil, header.Company+" — "+header.Title, header.Title, header.Company,
+	if letter, cerr := h.repo.CreateCoverLetter(saveCtx, p.ID, nil, header.Company+" — "+header.Title, header.Title, header.Company,
 		letterBody, tone, letterSource, letterModel); cerr != nil {
 		slog.Warn("jobs: kit cover letter save failed", "profile", p.ID, "error", cerr)
 		warnings = append(warnings, "The cover letter could not be saved.")
@@ -395,19 +417,16 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 		coverID = letter.ID
 	}
 
-	followUp := h.draftFollowUp(ctx, p, ai, header.Title, header.Company,
-		"The candidate is applying now and has not heard back. The email is for about a week after applying.", instructions,
-		contactFromResumeMapping(mapping).name, nil)
-	if err := store.SetKitParts(ctx, p.ID, appID, variantID, coverID, &followUp); err != nil {
+	if err := store.SetKitParts(saveCtx, p.ID, appID, variantID, coverID, &followUp); err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not finish the kit")
 		return
 	}
-	kit, err := store.GetKit(ctx, p.ID, appID)
+	kit, err := store.GetKit(saveCtx, p.ID, appID)
 	if err != nil || kit == nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
-	h.attachKitLetter(ctx, p.ID, kit)
+	h.attachKitLetter(saveCtx, p.ID, kit)
 	delivered = true
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"kit": kit, "warnings": nonNilSlice(warnings), "usedAi": ai != nil})
 }

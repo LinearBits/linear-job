@@ -1,13 +1,11 @@
 import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Settings2 } from 'lucide-react';
 import { Button, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { SettingsSaveBar } from '@jobs/shell/settings/SettingsPrimitives';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 
@@ -197,12 +195,5 @@ export function PipelineLifecycleForm({
         </div>
       )}
     </form>
-  );
-}
-export function PipelineLifecycleSettings() {
-  return (
-    <FilterDropdown label="Rules" icon={Settings2} value={null} active={false} width={340}>
-      {() => <PipelineLifecycleForm popover />}
-    </FilterDropdown>
   );
 }

@@ -20,7 +20,7 @@ import {
   type PipelineStageId,
 } from '@jobs/shell/hub/applications/pipelineMeta';
 import { PIPELINE_FILTER_PARAMS } from './pipelineView';
-import { ApplicationDetail } from './ApplicationDetail';
+import { ApplicationDetailPanel, useApplicationDetailPreload } from './ApplicationDetailPanel';
 import { parseTableSort, tableSortParam, type TableSort } from './PipelineTable';
 import { applicationCompany, applicationTitle } from './applicationText';
 import { useApplicationSnooze } from './trackerSnooze';
@@ -44,6 +44,7 @@ import {
 } from './useApplicationsPageNavigation';
 import { ApplicationsCommandBar } from './ApplicationsCommandBar';
 import { ApplicationsToolbarAndBanners, BoardSkeleton } from './ApplicationsToolbarAndBanners';
+import { usePipelineSearch } from './PipelineSearch';
 import { ApplicationsContentView } from './ApplicationsContentView';
 import { ApplicationsDialogs } from './ApplicationsDialogs';
 
@@ -83,7 +84,6 @@ function ApplicationsPageContent() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const query = searchParams.get('q') ?? '';
   const [showPeripheral, setShowPeripheral] = useState(false);
   const [adding, setAdding] = useState(() => searchParams.get('add') === '1');
   const [buildingKit, setBuildingKit] = useState(false);
@@ -131,12 +131,12 @@ function ApplicationsPageContent() {
     (next: PipelineStageId | 'all') => replaceParam('stage', next === 'all' ? null : next),
     [replaceParam],
   );
-  const setQuery = useCallback(
-    (next: string) => {
-      replaceParam('q', next.trim() ? next : null);
-    },
-    [replaceParam],
-  );
+  const { search, type, flush, reset } = usePipelineSearch({
+    urlQuery: searchParams.get('q') ?? '',
+    paged: searchParams.has('page'),
+    onWrite: (next) => replaceParam('q', next || null),
+  });
+  const { query } = search;
   const rawSortParam = searchParams.get('sort');
   const tableSort = useMemo(() => parseTableSort(rawSortParam), [rawSortParam]);
   const setTableSort = useCallback(
@@ -145,6 +145,7 @@ function ApplicationsPageContent() {
   );
 
   const selectedId = searchParams.get('app');
+  useApplicationDetailPreload(selectedId !== null);
   const listed = pipeline.applications.find((row) => row.id === selectedId) ?? null;
   useLinkedApplicationEffect({
     selectedId,
@@ -187,6 +188,7 @@ function ApplicationsPageContent() {
 
   const clearFilters = () => {
     setSignal(null);
+    reset('');
     setSearchParams(
       (previous) => {
         const next = new URLSearchParams(previous);
@@ -303,7 +305,7 @@ function ApplicationsPageContent() {
           revision: `${selected.id}:${selected.status}:${selected.updatedAt}:${selected.notes}:${selectedIndex}`,
           onClear: () => openApplication(null),
           render: () => (
-            <ApplicationDetail
+            <ApplicationDetailPanel
               embedded
               app={selected}
               interview={view.nextInterviews.get(selected.id)}
@@ -381,7 +383,7 @@ function ApplicationsPageContent() {
         canWrite={canWrite}
         privateHidden={privateHidden}
         refreshing={refreshing}
-        query={query}
+        search={search}
         searchParams={searchParams}
         filterRef={filterRef}
         applications={pipeline.applications}
@@ -400,7 +402,8 @@ function ApplicationsPageContent() {
         snoozedEntries={view.snoozedEntries}
         visible={view.visible}
         selectedVisible={view.selectedVisible}
-        onQueryChange={setQuery}
+        onTypeSearch={type}
+        onLeaveSearch={flush}
         onReplaceParam={replaceParam}
         onClearFilters={clearFilters}
         onToggleSignal={toggleSignal}

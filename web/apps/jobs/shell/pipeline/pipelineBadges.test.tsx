@@ -7,7 +7,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 const state = vi.hoisted(() => ({ signedIn: true, hidden: false, userId: 'account-a' }));
 const api = vi.hoisted(() => ({
   getCandidateInboxActivity: vi.fn(),
-  fetchApplicationsPage: vi.fn(),
+  fetchApplicationCounts: vi.fn(),
   subscribe: vi.fn(
     (_options: { onEvent: (event: { id?: number; scope?: string }) => void }) => () => {},
   ),
@@ -23,14 +23,19 @@ vi.mock('@jobs/hooks/useJobsPrivateSurface', () => ({
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({
   getCandidateInboxActivity: api.getCandidateInboxActivity,
 }));
-vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
-  fetchApplicationsPage: api.fetchApplicationsPage,
+vi.mock('@jobs/shell/jobs/data/applicationReads', () => ({
+  fetchApplicationCounts: api.fetchApplicationCounts,
 }));
 vi.mock('@jobs/platform/api/notificationApi', () => ({
   subscribeNotificationEvents: api.subscribe,
 }));
 
-import { useActiveApplicationsCount, useInboxUnread } from './pipelineBadges';
+import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
+import {
+  publishActiveApplications,
+  useActiveApplicationsCount,
+  useInboxUnread,
+} from './pipelineBadges';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -61,22 +66,16 @@ describe('pipeline badges', () => {
     state.hidden = false;
     state.userId = 'account-a';
     api.getCandidateInboxActivity.mockResolvedValue(inbox(3));
-    api.fetchApplicationsPage.mockResolvedValue({
-      applications: [],
+    api.fetchApplicationCounts.mockResolvedValue({
       total: 9,
-      limit: 1,
-      offset: 0,
-      counts: {
-        total: 9,
-        saved: 2,
-        applied: 3,
-        interviewing: 1,
-        offer: 1,
-        rejected: 1,
-        withdrawn: 1,
-        appliedLast7: 0,
-        appliedLast30: 0,
-      },
+      saved: 2,
+      applied: 3,
+      interviewing: 1,
+      offer: 1,
+      rejected: 1,
+      withdrawn: 1,
+      appliedLast7: 0,
+      appliedLast30: 0,
     });
   });
   afterEach(() => cleanup());
@@ -85,6 +84,43 @@ describe('pipeline badges', () => {
     render(<Badges />);
     await waitFor(() => expect(screen.getByText('active:7 unread:3')).toBeTruthy());
     expect(api.subscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the active count once however many badges show it', async () => {
+    const { rerender } = render(
+      <>
+        <Badges />
+        <Badges />
+        <Badges />
+      </>,
+    );
+    await waitFor(() => expect(screen.getAllByText('active:7 unread:3')).toHaveLength(3));
+    expect(api.fetchApplicationCounts).toHaveBeenCalledTimes(1);
+
+    notifyApplicationsChanged();
+    notifyApplicationsChanged();
+    await waitFor(() => expect(api.fetchApplicationCounts).toHaveBeenCalledTimes(2));
+
+    // One badge leaving does not stop the others.
+    rerender(<Badges />);
+    api.fetchApplicationCounts.mockResolvedValueOnce({
+      saved: 9,
+      applied: 0,
+      interviewing: 0,
+      offer: 0,
+    });
+    notifyApplicationsChanged();
+    await waitFor(() => expect(screen.getByText('active:9 unread:3')).toBeTruthy());
+    expect(api.fetchApplicationCounts).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps the count a page published over an older read', async () => {
+    const slow = deferred<unknown>();
+    api.fetchApplicationCounts.mockImplementationOnce(() => slow.promise);
+    render(<Badges />);
+    act(() => publishActiveApplications(5));
+    await act(async () => slow.resolve({ saved: 1, applied: 0, interviewing: 0, offer: 0 }));
+    expect(screen.getByText(/active:5/)).toBeTruthy();
   });
 
   it('never reads or shows the inbox count while an admin impersonates', async () => {
@@ -131,9 +167,9 @@ describe('pipeline badges', () => {
     api.getCandidateInboxActivity
       .mockImplementationOnce(() => oldInbox.promise)
       .mockResolvedValueOnce(inbox(8));
-    api.fetchApplicationsPage
+    api.fetchApplicationCounts
       .mockImplementationOnce(() => oldApplications.promise)
-      .mockResolvedValueOnce({ counts: { saved: 4, applied: 0, interviewing: 0, offer: 0 } });
+      .mockResolvedValueOnce({ saved: 4, applied: 0, interviewing: 0, offer: 0 });
     const { rerender } = render(<Badges />);
     await waitFor(() => expect(api.getCandidateInboxActivity).toHaveBeenCalledTimes(1));
     state.userId = 'account-b';
@@ -141,7 +177,7 @@ describe('pipeline badges', () => {
     await waitFor(() => expect(screen.getByText('active:4 unread:8')).toBeTruthy());
     await act(async () => {
       oldInbox.resolve(inbox(1));
-      oldApplications.resolve({ counts: { saved: 7, applied: 0, interviewing: 0, offer: 0 } });
+      oldApplications.resolve({ saved: 7, applied: 0, interviewing: 0, offer: 0 });
     });
     expect(screen.getByText('active:4 unread:8')).toBeTruthy();
     expect(api.subscribe).toHaveBeenCalledTimes(2);

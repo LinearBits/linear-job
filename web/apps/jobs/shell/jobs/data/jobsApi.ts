@@ -1,5 +1,8 @@
-import { platformFetch } from '@jobs/platform/api/platformClient';
-import { ApiRequestError, platformFetchResult } from '@jobs/platform/api/platformClient';
+import {
+  ApiRequestError,
+  platformFetch,
+  platformFetchResult,
+} from '@jobs/platform/api/platformClient';
 import { NETWORK_ERROR_MESSAGE } from '@linearbits/shared/api/request';
 import type {
   Application,
@@ -26,12 +29,19 @@ import type {
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { localJobDetail, localJobsPage, LOCAL_JOB_STATS } from './jobsLocal';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
+import {
+  APPLICATION_ROWS,
+  type ApplicationCounts,
+  type ApplicationsPage,
+} from './applicationReads';
 import { buildJobSearchQuery } from './jobSearchQuery';
 
 export * from './jobSearchQuery';
 
 export type {
   Application,
+  ApplicationCounts,
+  ApplicationsPage,
   ApplicationPatch,
   ApplicationPriority,
   ApplicationStatus,
@@ -233,34 +243,6 @@ async function jobsRequest<T>(
   }
 }
 
-/**
- * Pipeline-wide status breakdown, independent of the requested page. Absent for
- * guests, whose applications only ever exist client-side.
- */
-export interface ApplicationCounts {
-  tentative?: number;
-  no_response?: number;
-  total: number;
-  saved: number;
-  in_progress?: number;
-  applied: number;
-  interviewing: number;
-  offer: number;
-  accepted?: number;
-  rejected: number;
-  withdrawn: number;
-  appliedLast7: number;
-  appliedLast30: number;
-}
-
-export interface ApplicationsPage {
-  applications: Application[];
-  total: number;
-  limit: number;
-  offset: number;
-  counts?: ApplicationCounts | undefined;
-}
-
 export async function listApplications(opts?: {
   limit?: number;
   offset?: number;
@@ -281,6 +263,7 @@ function applicationsQuery(opts?: {
   const limit = opts?.limit ?? 100;
   const offset = opts?.offset ?? 0;
   const qs = new URLSearchParams({
+    ...APPLICATION_ROWS,
     limit: String(limit),
     offset: String(offset),
   });
@@ -318,8 +301,7 @@ export async function fetchApplicationsPage(
   status?: ApplicationStatus,
   offset = 0,
 ): Promise<ApplicationsPage | null> {
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
-  if (status) qs.set('status', status);
+  const { qs } = applicationsQuery({ limit, offset, ...(status ? { status } : {}) });
   const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
   return result.ok ? result.data : null;
 }
@@ -338,7 +320,7 @@ export async function listApplicationsForJobs(jobIds: string[]): Promise<Applica
     APPLICATIONS_BY_JOB_LIMIT,
   );
   if (ids.length === 0) return [];
-  const qs = new URLSearchParams({ jobIds: ids.join(',') });
+  const qs = new URLSearchParams({ ...APPLICATION_ROWS, jobIds: ids.join(',') });
   const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
   return result.ok ? (result.data?.applications ?? []) : null;
 }
@@ -364,10 +346,7 @@ export async function listAllApplicationsStrict(
     const applications: Application[] = [];
     let total: number;
     for (let pageIndex = 0; pageIndex < STRICT_MAX_PAGES; pageIndex++) {
-      const qs = new URLSearchParams({
-        limit: String(STRICT_PAGE_SIZE),
-        offset: String(applications.length),
-      });
+      const { qs } = applicationsQuery({ limit: STRICT_PAGE_SIZE, offset: applications.length });
       const res = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
       if (!res.ok) return { ok: false, error: res.error };
       const page = res.data;

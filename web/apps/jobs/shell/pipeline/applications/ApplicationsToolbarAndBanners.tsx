@@ -1,4 +1,4 @@
-import { Download, RefreshCw, Search } from 'lucide-react';
+import { Download, RefreshCw } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { AuthButton } from '@/shell/auth/AuthButton';
@@ -10,7 +10,8 @@ import type {
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PipelineFilters, PipelineFilterSummary } from './PipelineViewControls';
-import { PipelineLifecycleSettings } from './PipelineLifecycleSettings';
+import { PipelineRulesMenu } from './PipelineRulesMenu';
+import { PipelineSearchBox, type PipelineSearchState } from './PipelineSearch';
 import { TrackerInsights } from './TrackerStatsStrip';
 import { applicationCompany, applicationTitle } from './applicationText';
 import { downloadTrackerCsv } from './trackerCsv';
@@ -41,7 +42,7 @@ export function ApplicationsToolbarAndBanners({
   canWrite,
   privateHidden,
   refreshing,
-  query,
+  search,
   searchParams,
   filterRef,
   applications,
@@ -60,7 +61,8 @@ export function ApplicationsToolbarAndBanners({
   snoozedEntries,
   visible,
   selectedVisible,
-  onQueryChange,
+  onTypeSearch,
+  onLeaveSearch,
   onReplaceParam,
   onClearFilters,
   onToggleSignal,
@@ -80,7 +82,7 @@ export function ApplicationsToolbarAndBanners({
   canWrite: boolean;
   privateHidden: boolean;
   refreshing: boolean;
-  query: string;
+  search: PipelineSearchState;
   searchParams: URLSearchParams;
   filterRef: React.RefObject<HTMLInputElement | null>;
   applications: readonly Application[];
@@ -99,7 +101,8 @@ export function ApplicationsToolbarAndBanners({
   snoozedEntries: SnoozedEntry[];
   visible: readonly Application[];
   selectedVisible: readonly Application[];
-  onQueryChange: (next: string) => void;
+  onTypeSearch: (text: string) => void;
+  onLeaveSearch: () => void;
   onReplaceParam: (name: string, value: string | null) => void;
   onClearFilters: () => void;
   onToggleSignal: (next: TrackerSignal) => void;
@@ -136,30 +139,12 @@ export function ApplicationsToolbarAndBanners({
         // One toolbar under the command row: find and narrow on the left, upkeep on the right.
         <div className="flex flex-wrap items-center gap-2">
           {!empty ? (
-            <label className="relative block min-w-0 max-sm:basis-full sm:w-56">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
-                aria-hidden
-              />
-              <input
-                ref={filterRef}
-                type="search"
-                aria-keyshortcuts="/"
-                value={query}
-                onChange={(event) => onQueryChange(event.target.value)}
-                placeholder="Filter roles, companies…"
-                aria-label="Filter applications"
-                className="h-8 w-full rounded-[0.625rem] border border-edge bg-panel pl-8 pr-7 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
-              />
-              {query ? null : (
-                <kbd
-                  aria-hidden
-                  className="jobs-kbd pointer-events-none absolute right-2 top-1/2 -translate-y-1/2"
-                >
-                  /
-                </kbd>
-              )}
-            </label>
+            <PipelineSearchBox
+              search={search}
+              inputRef={filterRef}
+              onType={onTypeSearch}
+              onLeave={onLeaveSearch}
+            />
           ) : null}
           {!empty ? (
             <PipelineFilters
@@ -175,7 +160,7 @@ export function ApplicationsToolbarAndBanners({
               followUpCount={followUpCount}
               staleCount={staleCount}
               onToggleSignal={onToggleSignal}
-              contactFollowUps={query ? [] : followUps}
+              contactFollowUps={search.query ? [] : followUps}
               loadedIds={loadedIds}
               onOpenApplication={onOpenApplication}
               snoozed={snoozedEntries}
@@ -218,7 +203,7 @@ export function ApplicationsToolbarAndBanners({
                 {refreshing ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
               </Button>
             ) : null}
-            {signedIn && canWrite && !privateHidden ? <PipelineLifecycleSettings /> : null}
+            {signedIn && canWrite && !privateHidden ? <PipelineRulesMenu /> : null}
           </div>
         </div>
       ) : null}

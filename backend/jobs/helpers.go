@@ -115,6 +115,44 @@ func (h *Handler) spawnBackgroundTask(
 	return true
 }
 
+// inParallel runs the functions at once and returns when all have finished. A
+// panic in one is raised again on the caller's goroutine, where the server
+// recovers it, instead of ending the process.
+func inParallel(fns ...func()) {
+	var (
+		wg       sync.WaitGroup
+		mu       sync.Mutex
+		panicked any
+	)
+	for _, fn := range fns {
+		wg.Go(func() {
+			defer func() {
+				if rec := recover(); rec != nil {
+					mu.Lock()
+					panicked = rec
+					mu.Unlock()
+				}
+			}()
+			fn()
+		})
+	}
+	wg.Wait()
+	if panicked != nil {
+		panic(panicked)
+	}
+}
+
+// withDeadlineReserve ends the returned context the given time before ctx's own
+// deadline, so slow work leaves room to answer. A context with no deadline, or
+// less than twice the reserve left, keeps its own.
+func withDeadlineReserve(ctx context.Context, reserve time.Duration) (context.Context, context.CancelFunc) {
+	deadline, ok := ctx.Deadline()
+	if !ok || time.Until(deadline) < 2*reserve {
+		return context.WithCancel(ctx)
+	}
+	return context.WithDeadline(ctx, deadline.Add(-reserve))
+}
+
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {

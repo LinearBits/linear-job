@@ -1,8 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
+import { APPLICATION_ROWS } from '@jobs/shell/jobs/data/applicationReads';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
 import {
+  applicationEventsSupported,
   subscribeApplicationEvents,
   wasApplicationDeletedLocally,
   type ApplicationChange,
@@ -11,6 +13,10 @@ import {
 /** Changes arriving together (the stream and the Companion report the same sync) are read once. */
 export const LIVE_SYNC_BATCH_MS = 250;
 const MAX_IDS_PER_READ = 100;
+/** The stream reports changes itself, and says when it may have missed some. */
+const RESUME_STALE_MS = 5 * 60_000;
+/** After a failed read, or with no stream, the return to the tab is all there is to go by. */
+const RESUME_RETRY_MS = 15_000;
 
 /**
  * The applications as the server has them now: a row, or null when it is gone
@@ -32,7 +38,7 @@ export async function readChangedApplications(
       continue;
     }
     const result = await platformFetchResult<{ byId: Record<string, Application | null> }>(
-      `/api/jobs/applications?applicationIds=${batch.map(encodeURIComponent).join(',')}`,
+      `/api/jobs/applications?view=${APPLICATION_ROWS.view}&applicationIds=${batch.map(encodeURIComponent).join(',')}`,
     ).catch(() => null);
     // Only explicit nulls represent deletions. Never remove a row for a
     // failed request or a response from an older server without byId.
@@ -69,6 +75,17 @@ export function isNewerRow(row: Application, current: Application): boolean {
   const cmp = compareIsoInstant(row.updatedAt, current.updatedAt);
   if (Number.isNaN(cmp)) return row.updatedAt !== current.updatedAt;
   return cmp > 0;
+}
+
+/** The next page's rows after the ones shown; a row read twice keeps its newest save. */
+export function appendRows(rows: readonly Application[], page: readonly Application[]) {
+  const read = new Map(page.map((row) => [row.id, row]));
+  const known = rows.map((row) => {
+    const again = read.get(row.id);
+    read.delete(row.id);
+    return again && isNewerRow(again, row) ? again : row;
+  });
+  return [...known, ...read.values()];
 }
 
 /** Merge a burst in one pass over the board, preserving existing row order. */
@@ -114,12 +131,14 @@ export function alreadyShown(change: ApplicationChange, current: Application | u
 /**
  * Keeps a signed-in board live: application ids changed by the Companion, AI
  * Apply or another tab (the server's event stream, and the Companion's own
- * `applicationsChanged`) are read again and merged in; a stream that may have
- * missed changes reloads the board.
+ * `applicationsChanged`) are read again and merged in. The board is read whole
+ * again only when the stream may have missed changes, or on coming back to a tab
+ * that last read it minutes ago.
  */
 export function usePipelineLiveSync({
   signedIn,
   loading,
+  failed,
   rows,
   refreshRows,
   reload,
@@ -127,14 +146,17 @@ export function usePipelineLiveSync({
   signedIn: boolean;
   /** The board is reading its list again; changes that arrive meanwhile wait for it. */
   loading: boolean;
+  /** The last read of the board did not finish. */
+  failed: boolean;
   rows: { readonly current: readonly Application[] };
   /** False when a reload's read overtook it: the ids are read again once that settles. */
   refreshRows: (ids: readonly string[]) => Promise<boolean>;
   reload: () => void;
 }): void {
-  const latest = useRef({ rows, refreshRows, reload, loading });
-  latest.current = { rows, refreshRows, reload, loading };
+  const latest = useRef({ rows, refreshRows, reload, loading, failed });
+  latest.current = { rows, refreshRows, reload, loading, failed };
   const deferred = useRef(new Set<string>());
+  const lastReadAt = useRef(Date.now());
   const queueRef = useRef<((ids: readonly string[]) => void) | null>(null);
 
   useEffect(() => {
@@ -170,9 +192,13 @@ export function usePipelineLiveSync({
       queue(ids);
     };
     queueRef.current = queue;
+    const reloadBoard = () => {
+      lastReadAt.current = Date.now();
+      latest.current.reload();
+    };
     const stopEvents = subscribeApplicationEvents((message) => {
       if (message.kind === 'resync') {
-        latest.current.reload();
+        reloadBoard();
         return;
       }
       const { change } = message;
@@ -183,14 +209,13 @@ export function usePipelineLiveSync({
       }
     });
     const stopCompanion = onCompanionApplicationsChanged(queue);
-    let lastVisibleRefresh = Date.now();
-    const REFRESH_STALE_MS = 15_000;
+    const streamed = applicationEventsSupported();
     const onResume = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const now = Date.now();
-      if (now - lastVisibleRefresh < REFRESH_STALE_MS || latest.current.loading) return;
-      lastVisibleRefresh = now;
-      latest.current.reload();
+      const board = latest.current;
+      const staleMs = streamed && !board.failed ? RESUME_STALE_MS : RESUME_RETRY_MS;
+      if (board.loading || Date.now() - lastReadAt.current < staleMs) return;
+      reloadBoard();
     };
     document?.addEventListener?.('visibilitychange', onResume);
     window?.addEventListener?.('focus', onResume);
@@ -208,6 +233,7 @@ export function usePipelineLiveSync({
 
   // Changes a reload overtook are read again once that reload has settled.
   useEffect(() => {
+    if (!loading) lastReadAt.current = Date.now();
     if (loading || deferred.current.size === 0) return;
     const ids = [...deferred.current];
     deferred.current.clear();

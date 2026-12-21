@@ -8,6 +8,7 @@ const hoisted = vi.hoisted(() => ({
   fetchResult: vi.fn(),
   updateApplication: vi.fn(),
   events: null as null | ((message: ApplicationEventsMessage) => void),
+  stream: true,
   companion: null as null | ((ids: readonly string[]) => void),
 }));
 
@@ -22,6 +23,7 @@ vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({
 }));
 vi.mock('./applicationEvents', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./applicationEvents')>()),
+  applicationEventsSupported: () => hoisted.stream,
   subscribeApplicationEvents: (listener: (message: ApplicationEventsMessage) => void) => {
     hoisted.events = listener;
     return () => {
@@ -48,7 +50,7 @@ function row(id: string, status: Application['status'], updatedAt = EARLY): Appl
   return { id, jobId: `job-${id}`, status, notes: '', updatedAt, createdAt: EARLY } as Application;
 }
 
-const COUNTS = { tentative: 0, saved: 2, applied: 0, interviewing: 0, offer: 0 };
+const COUNTS = { total: 2, tentative: 0, saved: 2, applied: 0, interviewing: 0, offer: 0 };
 
 /** The board lists `rows`; single reads answer from `server` (missing ids are 404). */
 function serve(rows: Application[], server: Record<string, Application>) {
@@ -101,6 +103,7 @@ describe('usePipelineApplications live sync', () => {
   beforeEach(() => {
     hoisted.fetchResult.mockReset();
     hoisted.updateApplication.mockReset();
+    hoisted.stream = true;
   });
 
   it('reads a row another surface changed and moves it on the board', async () => {
@@ -132,7 +135,7 @@ describe('usePipelineApplications live sync', () => {
     );
     expect(singleReads()).toHaveLength(0);
     expect(hoisted.fetchResult).toHaveBeenLastCalledWith(
-      '/api/jobs/applications?applicationIds=a,b',
+      '/api/jobs/applications?view=summary&applicationIds=a,b',
     );
   });
 
@@ -274,31 +277,64 @@ describe('usePipelineApplications live sync', () => {
     expect(hoisted.companion).toBeNull();
   });
 
-  it('reloads stale boards when the tab regains focus after 15 seconds', async () => {
-    let now = 1_765_000_000_000;
-    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+  it.each([
+    ['with the live stream', true, 5 * 60_000],
+    ['without one', false, 15_000],
+  ])('reloads on tab return only once the board has aged, %s', async (_name, stream, staleMs) => {
+    hoisted.stream = stream;
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     try {
       await board([row('a', 'saved')], {});
-      expect(listReads()).toHaveLength(1);
-      now += 5_000;
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      expect(listReads()).toHaveLength(1);
-
-      now += 20_000;
-      act(() => {
-        window.dispatchEvent(new Event('focus'));
-      });
-      await waitFor(() => expect(listReads()).toHaveLength(2));
+      const comeBack = async () =>
+        act(async () => {
+          document.dispatchEvent(new Event('visibilitychange'));
+          window.dispatchEvent(new Event('focus'));
+        });
+      const before = listReads().length;
+      now.mockReturnValue(1_000_000 + staleMs - 1);
+      await comeBack();
+      expect(listReads()).toHaveLength(before);
+      now.mockReturnValue(1_000_000 + staleMs);
+      await comeBack();
+      await waitFor(() => expect(listReads()).toHaveLength(before + 1));
+      await comeBack();
+      expect(listReads()).toHaveLength(before + 1);
     } finally {
-      nowSpy.mockRestore();
+      now.mockRestore();
     }
   });
-});
 
-describe('live sync helpers', () => {
+  it('tries a failed read again on the next return, with the stream connected', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      const { result } = await board([row('a', 'saved')], {});
+      hoisted.fetchResult.mockResolvedValue({ ok: false, status: 0, error: 'offline' });
+      act(() => result.current.reload());
+      await waitFor(() => expect(result.current.error).toBe('offline'));
+      serve([row('a', 'applied', LATER)], {});
+      now.mockReturnValue(1_000_000 + 15_000);
+      await act(async () => void window.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(result.current.applications[0]?.status).toBe('applied'));
+      expect(result.current.error).toBeNull();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('reads the board once when a dropped stream and the tab return ask together', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
+    try {
+      await board([row('a', 'saved')], {});
+      const before = listReads().length;
+      now.mockReturnValue(2_000_000);
+      await act(async () => hoisted.events?.({ kind: 'resync' }));
+      await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+      await waitFor(() => expect(listReads()).toHaveLength(before + 1));
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('compares saves by the server’s updatedAt including sub-millisecond precision', () => {
     expect(isNewerRow(row('a', 'applied', LATER), row('a', 'saved', EARLY))).toBe(true);
     expect(isNewerRow(row('a', 'applied', EARLY), row('a', 'saved', LATER))).toBe(false);

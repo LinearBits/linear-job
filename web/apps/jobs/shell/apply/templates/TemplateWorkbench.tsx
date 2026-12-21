@@ -60,13 +60,13 @@ import {
   TEMPLATE_KIND_LABELS,
   allJobTemplates,
   fillTemplateText,
-  mailtoLink,
   searchJobTemplates,
   wordCount,
   type JobTemplate,
   type TemplateContext,
   type TemplateFamily,
 } from './jobTemplates';
+import { mailtoLink } from './mailtoLink';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
 
 export type FamilyIcon = (props: { className?: string }) => ReactNode;

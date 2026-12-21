@@ -15,7 +15,8 @@ const auth = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => auth.signedIn }));
 
 import { resetJobsAccountScopeForTests, setJobsAccountScope } from '@jobs/store/jobsAccountScope';
-import { mergeServerOffers, OfferComparison, offerTotals } from './OfferComparison';
+import { OfferComparison } from './OfferComparison';
+import { mergeServerOffers, offerTotals } from './offerDraft';
 import { parseAmount } from './offerAmount';
 
 const STORAGE_KEY = 'linearbits:jobs:offer-compare:v1';

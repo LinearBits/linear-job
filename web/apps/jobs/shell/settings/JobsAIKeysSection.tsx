@@ -1,7 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowUpRight,
-  Check,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -13,7 +12,6 @@ import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
-import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
 import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
@@ -44,6 +42,7 @@ import {
   AISavedProviderBanner,
   isLoopbackEndpoint,
 } from './AIModelOverrideRow';
+import { AIProviderPicker } from './AIProviderPicker';
 import { preferredAIProvider, useAIProviderStatus } from './useAIProviderStatus';
 
 const FEATURE_ROUTES = [
@@ -357,59 +356,15 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
         </div>
       ) : (
         <>
-          {/* One line per provider; the state reads from its icon and, for the active key, a word. */}
-          <div
-            role="group"
-            aria-label="AI providers"
-            className="grid grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-1.5"
-          >
-            {providers.map((entry) => {
-              const saved = savedFor(entry.id);
-              const off = disabledSet.has(entry.id);
-              const current = entry.id === selected.id && (picked || Boolean(selectedSaved));
-              const state = off
-                ? 'disabled'
-                : saved?.active
-                  ? 'active'
-                  : saved
-                    ? `connected${saved.hint ? ` · ${saved.hint}` : ''}`
-                    : '';
-              return (
-                <button
-                  key={entry.id}
-                  type="button"
-                  disabled={off || saving || (readOnly && !saved)}
-                  aria-pressed={current}
-                  onClick={() => selectProvider(entry.id, false)}
-                  title={saved ? `${entry.label} is ${state}` : entry.description}
-                  className={cn(
-                    'flex h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2 text-left text-[length:var(--fs-xs)] transition',
-                    current
-                      ? 'border-accent bg-[var(--jobs-muted-fill)]'
-                      : 'border-edge bg-panel hover:border-edge2',
-                    off && 'opacity-50',
-                  )}
-                >
-                  <span className="min-w-0 flex-1 truncate font-semibold text-ink">
-                    {entry.label}
-                    {state ? <span className="sr-only"> ({state})</span> : null}
-                  </span>
-                  {saved?.active ? (
-                    <span
-                      aria-hidden
-                      className="shrink-0 text-[length:var(--fs-2xs)] font-semibold text-good"
-                    >
-                      Active
-                    </span>
-                  ) : saved ? (
-                    <Check className="size-3.5 shrink-0 text-good" aria-hidden />
-                  ) : off ? null : (
-                    <ArrowUpRight className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <AIProviderPicker
+            providers={providers}
+            savedFor={savedFor}
+            disabledSet={disabledSet}
+            currentId={picked || selectedSaved ? selected.id : null}
+            readOnly={readOnly}
+            saving={saving}
+            onSelect={selectProvider}
+          />
 
           {!picked && !selectedSaved ? (
             <p className="text-[length:var(--fs-2xs)] text-ink3">

@@ -48,7 +48,7 @@ import {
   screeningQuestionText,
   type ScreeningAnswerValue,
 } from '../jobApplyScreening';
-import type { JobDrawerNotice } from './jobDetailHelpers';
+import { kitBuildNotice, type JobDrawerNotice } from './jobDetailHelpers';
 import { useEmailApply } from './useEmailApply';
 
 export interface UseJobApplicationActionsParams {
@@ -283,16 +283,7 @@ export function useJobApplicationActions({
       setNotice({ kind: 'err', text: linked });
       return;
     }
-    if (job && activeResumeId) {
-      writeTargetJob(activeResumeId, {
-        role: job.title,
-        company: job.companyName,
-        description: job.description ?? '',
-        focus: '',
-        jobId: job.id,
-        updatedAt: new Date().toISOString(),
-      });
-    }
+    seedTargetJobInStudio();
     setNotice({
       kind: 'ok',
       text:
@@ -327,19 +318,7 @@ export function useJobApplicationActions({
       onApplicationUpdated?.(result.application);
       if (leftRole(forJob)) return;
       setKitReadiness(result.readiness);
-      const missing = result.readiness.items
-        .filter((item) => item.status !== 'ready')
-        .map((item) => item.label);
-      setNotice(
-        missing.length === 0
-          ? { kind: 'ok', text: 'Application kit is complete and ready for your review.' }
-          : {
-              kind: 'todo',
-              text: `Still missing: ${missing.join(', ')}. Add them in your Writing Kit, then rebuild the kit.`,
-              actionLabel: 'Open Writing Kit',
-              actionTo: JOBS_PATHS.applyProfile,
-            },
-      );
+      setNotice(kitBuildNotice(result.readiness));
     } catch (err) {
       if (leftRole(forJob)) return;
       setNotice({ kind: 'err', text: err instanceof Error ? err.message : 'Kit build failed' });

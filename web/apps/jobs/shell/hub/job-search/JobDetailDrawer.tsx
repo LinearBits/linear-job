@@ -4,13 +4,7 @@ import { cn } from '@/lib/utils/cn';
 import { resolveSalary, salaryLabel } from '@jobs/lib/format';
 import { Notice } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { departmentLabel } from '@jobs/shell/jobs/data/jobLabels';
-import {
-  formatJobLocation,
-  primaryCountry,
-  jobWorkMode,
-  WORK_MODE_LABELS,
-} from '@jobs/shell/jobs/data/jobLocation';
+import { formatJobLocation, primaryCountry, jobWorkMode } from '@jobs/shell/jobs/data/jobLocation';
 import {
   type Application,
   type ApplicationStatus,
@@ -48,6 +42,7 @@ import { listFocusables } from '@linearbits/shared/ui/focusable';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
 import { jobAccent } from './JobRoleArt';
+import { jobBriefText } from './detail/jobBrief';
 import { JobApplicationKitPanel } from './detail/JobApplicationKitPanel';
 import { JobDetailHeader } from './detail/JobDetailHeader';
 import { JobDetailNotice } from './detail/JobDetailNotice';
@@ -228,22 +223,8 @@ export function JobDetailDrawer({
 
   const handleCopyBrief = async () => {
     if (!job) return;
-    const lines = [
-      `${job.title} at ${job.companyName}`,
-      [
-        job.department ? departmentLabel(job.department) : '',
-        location.places.join('; ') || job.location,
-        workMode ? WORK_MODE_LABELS[workMode] : '',
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      match
-        ? `${match.score}% resume match · ${match.matchedSkills.length} strengths · ${match.missingSkills.length} gaps`
-        : '',
-      job.applyUrl,
-    ].filter(Boolean);
     try {
-      await navigator.clipboard.writeText(lines.join('\n'));
+      await navigator.clipboard.writeText(jobBriefText(job, match));
       flashCopyBrief('ok');
     } catch {
       flashCopyBrief('err');

@@ -33,6 +33,7 @@ import { AIApplyRunInspector } from './AIApplyRunInspector';
 import { AIApplySetupPanel } from './AIApplySetupPanel';
 import { ATSHealthStrip } from './ATSHealthStrip';
 import { AIApplyGatedWorkspace, useEmailApplyReviews } from './AIApplySubpanels';
+import { simulatorCandidatesFrom } from './simulatorCandidates';
 import { tabFromUrl, useAIApplyData, type AIApplyTab } from './useAIApplyData';
 import { useAIApplyActions } from './useAIApplyActions';
 
@@ -260,27 +261,7 @@ function AIApplyWorkspace() {
     [activityRuns, selectedRunId],
   );
 
-  const simulatorCandidates = useMemo(() => {
-    const out: Array<{
-      jobId?: string | undefined;
-      applicationId?: string | undefined;
-      title: string;
-      company: string;
-    }> = [];
-    const seen = new Set<string>();
-    for (const run of activityRuns) {
-      const key = `${run.jobId || ''}:${run.applicationId}`;
-      if ((!run.jobId && !run.applicationId) || seen.has(key)) continue;
-      seen.add(key);
-      out.push({
-        jobId: run.jobId || undefined,
-        applicationId: run.applicationId,
-        title: run.jobTitle || 'Role Application',
-        company: run.jobCompany || 'Employer',
-      });
-    }
-    return out;
-  }, [activityRuns]);
+  const simulatorCandidates = useMemo(() => simulatorCandidatesFrom(activityRuns), [activityRuns]);
 
   const handleSelectRun = useCallback(
     (run: AIApplyRun) => {

@@ -1,4 +1,6 @@
 import { cn } from '@/lib/utils/cn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import type { KitReadiness } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { FetchJobReason, JobMatch } from '@jobs/shell/jobs/data/jobsApi';
 
 /** A neutral header chip: the shared tag, one step larger. */
@@ -27,6 +29,21 @@ export type JobDrawerNotice = {
   actionButtonLabel?: string;
   onAction?: () => void;
 };
+
+/** What a finished kit build tells the member: ready, or what is still missing. */
+export function kitBuildNotice(readiness: KitReadiness): JobDrawerNotice {
+  const missing = readiness.items
+    .filter((item) => item.status !== 'ready')
+    .map((item) => item.label);
+  return missing.length === 0
+    ? { kind: 'ok', text: 'Application kit is complete and ready for your review.' }
+    : {
+        kind: 'todo',
+        text: `Still missing: ${missing.join(', ')}. Add them in your Writing Kit, then rebuild the kit.`,
+        actionLabel: 'Open Writing Kit',
+        actionTo: JOBS_PATHS.applyProfile,
+      };
+}
 
 export interface PostingFrictionSignal {
   id: string;

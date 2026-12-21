@@ -72,6 +72,26 @@ describe('CreditsWidget', () => {
     expect(screen.getByText('−1')).toBeTruthy();
   });
 
+  it('formats large balances and gives ledger amounts room to render', async () => {
+    mockGetCredits.mockResolvedValue(
+      credits({
+        balance: 2_000_003,
+        ledger: [
+          { id: 1, delta: 999_999, reason: 'monthly_grant', createdAt: new Date().toISOString() },
+        ],
+      }),
+    );
+    render(<CreditsWidget />);
+    const balance = (2_000_003).toLocaleString();
+    fireEvent.click(
+      await screen.findByRole('button', { name: `Application credits: ${balance} left` }),
+    );
+    expect(screen.getByText(`${balance} application credits left`)).toBeTruthy();
+    const amount = screen.getByText(`+${(999_999).toLocaleString()}`);
+    expect(amount.classList.contains('shrink-0')).toBe(true);
+    expect(amount.classList.contains('w-8')).toBe(false);
+  });
+
   it('shows a dash and a retry when the balance cannot be read', async () => {
     mockGetCredits.mockRejectedValueOnce(new Error('down'));
     render(<CreditsWidget />);

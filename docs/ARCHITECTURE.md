@@ -238,7 +238,9 @@ summaries count distinct consecutive activity dates, not consecutive correct ans
 
 Apply credits refill on the 1st of each UTC month (`monthlyCreditPeriodRef`) for plans with a
 monthly allowance; staff see their real monthly allowance (200), and only a plan with no
-`job_applies` cap reads "Unlimited". The first balance is on the ledger as `initial_grant`, so the
+`job_applies` cap reads "Unlimited". Legacy staff monthly grants of the unlimited sentinel
+are corrected to a total of 200 for each affected calendar month, preserving other ledger entries
+and keeping balances nonnegative. The first balance is on the ledger as `initial_grant`, so the
 ledger adds up to the balance. The badge shows spendable credits and the credits open AI Apply runs
 hold. A job's drawer excludes its own run from that reservation check. The credits endpoint reads
 the balance, reservations, and recent ledger from one snapshot and keeps the balance visible if the

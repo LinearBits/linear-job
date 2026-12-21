@@ -66,7 +66,12 @@ func (r *Repository) attachExtensionCapture(ctx context.Context, pid pgtype.UUID
 	if err != nil {
 		return ExtensionCaptureRecord{}, false, err
 	}
-	updated, err := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, &existing, input)
+	var updated ExtensionCaptureRecord
+	if existing.CanonicalURL != "" && existing.CanonicalURL != input.CanonicalURL {
+		updated, err = r.attachSameJobCapture(ctx, pid, &existing, input)
+	} else {
+		updated, err = resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, &existing, input)
+	}
 	if database.IsUniqueViolation(err) {
 		return ExtensionCaptureRecord{}, false, nil
 	}

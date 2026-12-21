@@ -58,6 +58,8 @@ type extensionPatchApplicationBody struct {
 	ResumeID          json.RawMessage    `json:"resumeId"`
 	ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
 	ExpectedUpdatedAt applicationVersion `json:"expectedUpdatedAt"`
+	// UndoCapture removes a job this capture just added, and nothing else.
+	UndoCapture bool `json:"undoCapture"`
 	applicationLeadPatchPayload
 }
 

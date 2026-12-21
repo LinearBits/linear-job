@@ -1203,6 +1203,9 @@ spellings, places and requisition numbers) plus `jobparse.CompareJobPlaces`
   the same website, or another requisition id), `unclear_place` (remote against a city, or several
   saved places), or `older` (last touched over 180 days ago). Nothing is merged; the person decides.
 - `separate: true` on a by-URL save keeps the page as its own application.
+- A capture with `applicationId` joins the page to that application ("same job"), and
+  `PATCH /api/extension/v1/applications/{id}` with `undoCapture: true` takes back a job automatic mode
+  just added: only while it is saved, without notes and under 30 minutes old.
 - Tracking a catalog job (`POST /api/jobs/applications`) returns the application already saved for it
   from another website (`FindSavedSameJob`).
 

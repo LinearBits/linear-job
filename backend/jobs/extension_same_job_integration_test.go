@@ -184,3 +184,44 @@ func TestFindSavedSameJobForCatalogJobPostgres(t *testing.T) {
 		t.Fatalf("seenOn = %+v", app.SeenOn)
 	}
 }
+
+func TestAttachAndUndoCapturePostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Umbrella " + uuid.NewString()[:8]
+	code, first := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://jobs.umbrella.example/1", "title": "Chemist", "company": employer, "location": "Remote",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("save: %d %v", code, first)
+	}
+	id := applicationIDOf(first)
+
+	// "Same job": the person joins an unsure match to the saved application.
+	code, joined := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://jobs.umbrella.example/2", "title": "Chemist II", "company": employer, "applicationId": id,
+	})
+	if code != http.StatusOK || applicationIDOf(joined) != id || countApplications(t, repo, profileID) != 1 {
+		t.Fatalf("join: %d %v", code, joined)
+	}
+	app, _ := repo.GetApplication(context.Background(), id, profileID)
+	if app.SourceURL != "https://jobs.umbrella.example/1" || len(app.SeenOn) != 1 || app.SeenOn[0].URL != "https://jobs.umbrella.example/2" {
+		t.Fatalf("joined application = %+v", app)
+	}
+
+	path := "/api/extension/v1/applications/" + id
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"notes": "Keep"}); code != http.StatusOK {
+		t.Fatalf("notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"undoCapture": true}); code != http.StatusConflict {
+		t.Fatalf("undo must keep a job with notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"notes": ""}); code != http.StatusOK {
+		t.Fatalf("clear notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"undoCapture": true}); code != http.StatusOK || body["removed"] != true {
+		t.Fatalf("undo: %d %v", code, body)
+	}
+	if countApplications(t, repo, profileID) != 0 {
+		t.Fatal("undo left the application")
+	}
+}

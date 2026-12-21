@@ -197,6 +197,10 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 	if !decodeJSONBody(w, r, &body) {
 		return
 	}
+	if body.UndoCapture {
+		h.undoExtensionCapture(w, r, id, profileID)
+		return
+	}
 	upd := ApplicationUpdate{ExpectedUpdatedAt: body.ExpectedUpdatedAt.at}
 	if msg := applyLeadPatchPayload(&upd, body.applicationLeadPatchPayload); msg != "" {
 		httputil.WriteErr(w, http.StatusBadRequest, msg)

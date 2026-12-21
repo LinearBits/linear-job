@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -12,6 +13,14 @@ import (
 const (
 	maxResumeChunkRunes = 1600
 	maxResumeChunks     = 48
+)
+
+var (
+	emailRe = regexp.MustCompile(`(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b`)
+	// Candidate phones: require separators, parens, or a leading +, so bare years
+	// like 2015-2019 and metrics like 1000000 are not treated as phone numbers.
+	phoneRe = regexp.MustCompile(`(?:\+\d{1,3}[\s\-.]*)?(?:\(?\d{2,4}\)?[\s\-.]+\d{3}[\s\-.]+\d{4}|\(?\d{3}\)?[\s\-.]+\d{3}[\s\-.]+\d{4})`)
+	urlRe   = regexp.MustCompile(`(?i)\b(?:https?://|www\.)[^\s<>"']+|(?:linkedin|github)\.com/[^\s<>"']+`)
 )
 
 // ResumeChunk is derived search context. Mapping remains the editable source of

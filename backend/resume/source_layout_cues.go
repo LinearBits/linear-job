@@ -88,7 +88,7 @@ func fontFamilyClass(name string, serifFlag, monoFlag bool) string {
 
 var (
 	layoutDateRangeRe  = resumedates.NewDateRanges()
-	layoutSingleDateRe = regexp.MustCompile(`(?i)^(?:` + monthPattern + `,?\s+(?:(?:de|del|di)\s+)?|\d{1,2}[./])?\d{4}$`)
+	layoutSingleDateRe = regexp.MustCompile(`(?i)^(?:` + resumedates.MonthPattern + `,?\s+(?:(?:de|del|di)\s+)?|\d{1,2}[./])?\d{4}$`)
 	layoutEmailRe      = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	layoutPhoneRe      = regexp.MustCompile(`\+?\(?\d[\d\s().\-]{6,}\d`)
 	layoutURLRe        = regexp.MustCompile(`(?i)(https?://|www\.|linkedin\.com|github\.com|gitlab\.com|behance\.net|dribbble\.com|[a-z0-9\-]+\.(?:com|io|dev|me|net|org|app|co)\b)`)
@@ -176,7 +176,7 @@ var continuedHeadingRe = regexp.MustCompile(`(?i)[\s(\-–—,]*(?:cont(?:inued|
 func matchSectionTitle(title string) string {
 	t := strings.ToLower(strings.TrimSpace(strings.TrimRight(title, ": ")))
 	t = strings.TrimSpace(continuedHeadingRe.ReplaceAllString(t, ""))
-	if kind, ok := classifySectionHeader(t); ok && kind != sectionOther {
+	if kind, ok := classifySectionHeader(t); ok {
 		return string(kind)
 	}
 	t = strings.Join(strings.Fields(t), " ")

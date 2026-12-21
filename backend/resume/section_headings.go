@@ -1,8 +1,49 @@
 package resume
 
-import "github.com/LinearBits/linear-job/internal/resumedates"
+import "strings"
 
-var monthPattern = resumedates.MonthPattern
+type sectionKind string
+
+const (
+	sectionSummary  sectionKind = "summary"
+	sectionSkills   sectionKind = "skills"
+	sectionExp      sectionKind = "experience"
+	sectionProjects sectionKind = "projects"
+	sectionEdu      sectionKind = "education"
+	sectionCerts    sectionKind = "certifications"
+)
+
+func looksLikeSectionHeader(line string) bool {
+	_, ok := classifySectionHeader(line)
+	return ok
+}
+
+func classifySectionHeader(line string) (sectionKind, bool) {
+	s := strings.TrimSpace(line)
+	if s == "" || len(s) > 48 {
+		return "", false
+	}
+	// Headers are usually short title-case / ALL CAPS lines, sometimes with trailing colon.
+	s = strings.TrimRight(s, ":")
+	compact := strings.ToLower(strings.Join(strings.Fields(s), " "))
+	switch compact {
+	case "summary", "professional summary", "profile", "about", "about me", "objective", "career objective":
+		return sectionSummary, true
+	case "skills", "technical skills", "core skills", "key skills", "technologies", "tech stack", "expertise":
+		return sectionSkills, true
+	case "experience", "work experience", "professional experience", "employment", "work history", "employment history":
+		return sectionExp, true
+	case "projects", "personal projects", "selected projects", "key projects":
+		return sectionProjects, true
+	case "education", "academic background", "academics":
+		return sectionEdu, true
+	case "certifications", "certificates", "licenses", "licenses & certifications", "licenses and certifications":
+		return sectionCerts, true
+	default:
+		kind, ok := localizedSectionHeaders[compact]
+		return kind, ok
+	}
+}
 
 // localizedSectionHeaders are section headings in Spanish, French, German,
 // Portuguese, Italian, Dutch and Arabic, lowercased.

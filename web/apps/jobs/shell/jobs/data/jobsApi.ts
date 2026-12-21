@@ -4,7 +4,6 @@ import { NETWORK_ERROR_MESSAGE } from '@linearbits/shared/api/request';
 import type {
   Application,
   ApplicationPatch,
-  ApplicationLeadFields,
   ApplicationPriority,
   ApplicationStatus,
   FetchJobReason,
@@ -241,7 +240,10 @@ async function jobsRequest<T>(
 export interface ApplicationCounts {
   tentative?: number;
   no_response?: number;
-  total: number; saved: number; in_progress?: number; applied: number;
+  total: number;
+  saved: number;
+  in_progress?: number;
+  applied: number;
   interviewing: number;
   offer: number;
   accepted?: number;
@@ -474,29 +476,6 @@ export async function applyToPlatformJob(
   );
   if (res.ok) notifyApplicationsChanged();
   return res;
-}
-
-export interface ManualApplicationInput extends Omit<ApplicationLeadFields, 'snoozedUntil'> {
-  title: string;
-  company: string;
-  location?: string;
-  url?: string;
-  status?: ApplicationStatus;
-  notes?: string;
-  /** The posting's text, kept with the role and scored against the main résumé. */
-  description?: string;
-}
-
-export async function createManualApplication(
-  input: ManualApplicationInput,
-): Promise<JobsResult<Application>> {
-  const res = await jobsRequest<{ application: Application }>('/api/jobs/applications/manual', {
-    method: 'POST',
-    body: JSON.stringify(input),
-  });
-  if (!res.ok) return res;
-  notifyApplicationsChanged([res.data.application.id]);
-  return { ok: true, data: res.data.application };
 }
 
 export async function updateWeeklyGoal(

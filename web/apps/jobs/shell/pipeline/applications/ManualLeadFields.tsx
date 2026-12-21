@@ -4,7 +4,8 @@ import {
   LEAD_SOURCE_LABELS,
   PRIORITY_LABELS,
 } from '@jobs/shell/jobs/data/jobLabels';
-import type { ApplicationPriority, ManualApplicationInput } from '@jobs/shell/jobs/data/jobsApi';
+import type { ApplicationPriority } from '@jobs/shell/jobs/data/jobsApi';
+import type { ManualApplicationInput } from './manualApplicationsApi';
 import { followUpInstant } from '../followUpDay';
 
 export const FIELD =

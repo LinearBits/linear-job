@@ -15,7 +15,11 @@ import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
+import { AlreadyTracked } from '@jobs/shell/pipeline/applications/AlreadyTracked';
+import {
+  createManualApplication,
+  type TrackedJob,
+} from '@jobs/shell/pipeline/applications/manualApplicationsApi';
 import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
 import {
   createGuestApplicationFromUrl,
@@ -55,6 +59,7 @@ export function JobsSearchRoute() {
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [tracked, setTracked] = useState<TrackedJob | null>(null);
   const [savedApp, setSavedApp] = useState<{ id: string; title: string; company: string } | null>(
     null,
   );
@@ -66,10 +71,10 @@ export function JobsSearchRoute() {
     return filterRadarCompanies(radar.companies, { query: radarQuery }).slice(0, 6);
   }, [radar, radarQuery]);
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const save = async (separate = false) => {
     if (saving) return;
     setSavedApp(null);
+    setTracked(null);
     const cleanTitle = title.trim();
     const cleanCompany = company.trim();
     const cleanUrl = url.trim();
@@ -104,7 +109,12 @@ export function JobsSearchRoute() {
         const res = await createManualApplication({
           ...input,
           ...(description.trim() ? { description: description.trim() } : {}),
+          ...(separate ? { separate } : {}),
         });
+        if (!res.ok && res.tracked) {
+          setTracked(res.tracked);
+          return;
+        }
         if (!res.ok) {
           setError(
             res.status === 409
@@ -183,9 +193,13 @@ export function JobsSearchRoute() {
             <form
               onChange={() => {
                 setSavedApp(null);
+                setTracked(null);
                 setError('');
               }}
-              onSubmit={(e) => void handleSubmit(e)}
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                void save();
+              }}
               className="mt-4"
             >
               <fieldset disabled={saving} className="grid min-w-0 gap-3">
@@ -288,6 +302,14 @@ export function JobsSearchRoute() {
                   <p role="alert" className="text-xs text-bad">
                     {error}
                   </p>
+                ) : null}
+
+                {tracked ? (
+                  <AlreadyTracked
+                    tracked={tracked}
+                    busy={saving}
+                    onAddSeparately={() => void save(true)}
+                  />
                 ) : null}
 
                 {savedApp ? (

@@ -54,19 +54,28 @@ func (r *Repository) attachExtensionCapture(ctx context.Context, pid pgtype.UUID
 		}
 	}
 	existing := ExtensionCaptureRecord{MatchedBy: "applicationId"}
+	var applyURL string
 	err := r.db.Pool().QueryRow(ctx, `
-		select id::text, source_url, canonical_url, ats_provider, ats_tenant, external_job_id, detection_payload
-		from linear_job.jobtrace_applications
-		where id = $1::uuid and profile_id = $2
+		select a.id::text, a.source_url, a.canonical_url, a.ats_provider, a.ats_tenant, a.external_job_id,
+			a.detection_payload, coalesce(j.apply_url, '')
+		from linear_job.jobtrace_applications a
+		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		where a.id = $1::uuid and a.profile_id = $2
 	`, input.ApplicationID, pid).Scan(&existing.ApplicationID, &existing.SourceURL, &existing.CanonicalURL,
-		&existing.ATSProvider, &existing.ATSTenant, &existing.ExternalJobID, &existing.Detection)
+		&existing.ATSProvider, &existing.ATSTenant, &existing.ExternalJobID, &existing.Detection, &applyURL)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ExtensionCaptureRecord{}, false, nil
 	}
 	if err != nil {
 		return ExtensionCaptureRecord{}, false, err
 	}
-	updated, err := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, &existing, input)
+	existing.SourceURL = firstNonBlank(existing.SourceURL, applyURL)
+	var updated ExtensionCaptureRecord
+	if firstNonBlank(existing.CanonicalURL, extensionApplyURL(existing.SourceURL)) == input.CanonicalURL {
+		updated, err = resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, &existing, input)
+	} else {
+		updated, err = r.attachSameJobCapture(ctx, pid, &existing, input)
+	}
 	if database.IsUniqueViolation(err) {
 		return ExtensionCaptureRecord{}, false, nil
 	}

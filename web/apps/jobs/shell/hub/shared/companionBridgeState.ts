@@ -1,4 +1,4 @@
-import type { CompanionWeekStats } from './companionCapabilities';
+import type { CompanionCaptureMode, CompanionWeekStats } from './companionCapabilities';
 import { belongsToWorkspace } from './companionEndpoints';
 
 const COMPANION_STAT_KEYS = [
@@ -84,6 +84,8 @@ export interface CompanionBridgeState {
   applyInboxAddress: string | null;
   capabilities: string[];
   companion: CompanionWeekStats | null;
+  /** How Companion handles a job the member opens; null until a build that has the choice says. */
+  captureMode: CompanionCaptureMode | null;
   /** This Chrome's connection (extension token) id, to mark it in the device list. */
   connectionId: string | null;
   /** The Companion's key stopped working (revoked or expired): pair this Chrome again. */
@@ -115,6 +117,7 @@ export const INITIAL_STATE: CompanionBridgeState = {
   applyInboxAddress: null,
   capabilities: [],
   companion: null,
+  captureMode: null,
   connectionId: null,
   needsReconnect: false,
   accountFingerprint: null,
@@ -144,6 +147,13 @@ function parseCapabilities(raw: unknown, prev: string[]): string[] {
     ),
   ].slice(0, MAX_CAPABILITIES);
   return next.length === prev.length && next.every((cap, i) => cap === prev[i]) ? prev : next;
+}
+
+function parseCaptureMode(
+  raw: unknown,
+  prev: CompanionCaptureMode | null,
+): CompanionCaptureMode | null {
+  return raw === 'manual' || raw === 'ask' || raw === 'automatic' ? raw : prev;
 }
 
 function toCount(value: unknown, fallback: number): number {
@@ -287,6 +297,7 @@ export function parseStatePatch(
       typeof data.applyInboxAddress === 'string' ? data.applyInboxAddress : prev.applyInboxAddress,
     capabilities: parseCapabilities(data.capabilities, prev.capabilities ?? []),
     companion: parseCompanionStats(data.companion, prev.companion ?? null),
+    captureMode: parseCaptureMode(data.captureMode, prev.captureMode ?? null),
     connectionId: parseConnectionId(data.connectionId, prev.connectionId ?? null),
     needsReconnect:
       typeof data.needsReconnect === 'boolean'
@@ -321,4 +332,26 @@ export function withAccountCheck(
   );
   if (accountMismatch === state.accountMismatch && !confirmed) return state;
   return { ...state, accountMismatch, ...(confirmed ? { pairingPending: false } : {}) };
+}
+
+/** Dotted versions, number by number: 0.10.0 is newer than 0.9.0. */
+export function versionAtLeast(version: string, minimum: string): boolean {
+  const parts = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10) || 0);
+  const have = parts(version);
+  const want = parts(minimum);
+  for (let i = 0; i < want.length; i += 1) {
+    if ((have[i] ?? 0) !== want[i]) return (have[i] ?? 0) > (want[i] ?? 0);
+  }
+  return true;
+}
+
+export const MAX_EVENT_IDS = 100;
+
+/** The application ids an extension event names, checked and without repeats. */
+export function eventIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids = raw.filter(
+    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 80,
+  );
+  return [...new Set(ids)].slice(0, MAX_EVENT_IDS);
 }

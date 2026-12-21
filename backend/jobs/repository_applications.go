@@ -3,7 +3,6 @@ package jobs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"time"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -508,63 +506,6 @@ where application_id=$1::uuid and profile_id=$2::uuid
 		return nil, err
 	}
 	return r.GetApplication(ctx, id, profileID)
-}
-
-func (r *Repository) DeleteApplication(ctx context.Context, id, profileID string) (bool, error) {
-	uid, ok := database.ResourceUUID(id)
-	if !ok {
-		return false, nil
-	}
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return false, err
-	}
-	tx, err := r.db.Pool().Begin(ctx)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	// Avoid waiting on delivery locks while holding another delivery row.
-	for _, query := range []string{
-		`select id from linear_job.jobtrace_ai_apply_runs where application_id=$1 and profile_id=$2 for update nowait`,
-		`select id from linear_job.jobtrace_email_apply_operations where application_id=$1 and profile_id=$2 for update nowait`,
-	} {
-		if _, err := tx.Exec(ctx, query, uid, pid); err != nil {
-			return false, applicationDeleteError(err)
-		}
-	}
-	var found string
-	if err := tx.QueryRow(ctx, `select id::text from linear_job.jobtrace_applications where id=$1 and profile_id=$2 for update nowait`, uid, pid).Scan(&found); err != nil {
-		if database.IsNoRows(err) {
-			return false, nil
-		}
-		return false, applicationDeleteError(err)
-	}
-	var active bool
-	if err := tx.QueryRow(ctx, `select
-		exists(select 1 from linear_job.jobtrace_ai_apply_runs where application_id=$1 and status in ('queued','running','needs_user'))
-		or exists(select 1 from linear_job.jobtrace_email_apply_operations where application_id=$1 and completed_at is null)`, uid).Scan(&active); err != nil {
-		return false, err
-	}
-	if active {
-		return false, errApplicationDeliveryActive
-	}
-	n, err := postgres.New(tx).DeleteJobtraceApplication(ctx, postgres.DeleteJobtraceApplicationParams{ID: uid, ProfileID: pid})
-	if err != nil {
-		return false, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return false, err
-	}
-	return n > 0, nil
-}
-
-func applicationDeleteError(err error) error {
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && pgErr.Code == "55P03" {
-		return errApplicationDeliveryActive
-	}
-	return err
 }
 
 func applicationFromRow(row postgres.GetJobtraceApplicationRow) Application {

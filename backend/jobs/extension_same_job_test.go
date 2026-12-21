@@ -10,7 +10,7 @@ func sameJobCandidateFor(id, url, title, company, location, status string) sameJ
 	return sameJobCandidate{
 		record: ExtensionCaptureRecord{ApplicationID: id, SourceURL: url, CanonicalURL: url},
 		status: status, title: title, company: company, location: location,
-		keys: [2]string{key, key}, sites: []string{jobSite(url)}, sightedURL: []string{url},
+		keys: [2]string{key, key}, sightedURL: []string{url},
 		createdAt: time.Now(), updatedAt: time.Now(),
 	}
 }
@@ -89,6 +89,32 @@ func TestAnotherPostingComparesRequisitions(t *testing.T) {
 	}
 	if oneJobPath("https://acme.com/careers/42", "https://acme.com/careers/43") {
 		t.Error("two postings on one site")
+	}
+	if oneJobPath("https://acme.com/careers/jobs", "https://acme.com/careers/jobs/222") {
+		t.Error("a list of jobs is not the posting under it")
+	}
+}
+
+// One board or applicant system under several hosts still tells its ads apart.
+func TestAnotherPostingAcrossHosts(t *testing.T) {
+	for _, test := range []struct {
+		name, saved, seen, page string
+		another                 bool
+	}{
+		{"LinkedIn in two countries", "https://indeed.com/viewjob?jk=1", "https://linkedin.com/jobs/view/111", "https://uk.linkedin.com/jobs/view/engineer-222", true},
+		{"the same LinkedIn ad", "https://indeed.com/viewjob?jk=1", "https://linkedin.com/jobs/view/111", "https://uk.linkedin.com/jobs/view/engineer-111", false},
+		{"Indeed in two countries", "https://uk.indeed.com/viewjob?jk=aaa", "", "https://indeed.com/viewjob?jk=bbb", true},
+		{"Greenhouse on two hosts", "https://job-boards.greenhouse.io/acme/jobs/111", "", "https://boards.greenhouse.io/acme/jobs/222", true},
+		{"one Greenhouse posting on two hosts", "https://job-boards.greenhouse.io/acme/jobs/111", "", "https://boards.greenhouse.io/acme/jobs/111", false},
+		{"another website", "https://indeed.com/viewjob?jk=1", "", "https://careers.acme.com/jobs/42", false},
+	} {
+		c := sameJobCandidateFor("a", test.saved, "Engineer", "Acme", "Austin, TX", "saved")
+		if test.seen != "" {
+			c.sightedURL = append(c.sightedURL, test.seen)
+		}
+		if got := c.anotherPosting(ExtensionCaptureLookup{CanonicalURL: test.page}); got != test.another {
+			t.Errorf("%s: anotherPosting = %v, want %v", test.name, got, test.another)
+		}
 	}
 }
 

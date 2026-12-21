@@ -126,7 +126,8 @@ export function JobsSegmented<T extends string>({
   className,
 }: {
   label: string;
-  value: T;
+  /** null while nothing is chosen yet. */
+  value: T | null;
   options: readonly JobsSegment<T>[];
   onChange: (id: T) => void;
   idPrefix?: string;
@@ -149,7 +150,7 @@ export function JobsSegmented<T extends string>({
         rovingKeyDown(event, `[role="${itemRole}"]`, { orientation: 'horizontal' })
       }
     >
-      {options.map((option) => {
+      {options.map((option, index) => {
         const Icon = option.icon;
         const selected = option.id === value;
         return (
@@ -160,7 +161,7 @@ export function JobsSegmented<T extends string>({
             id={idPrefix ? `${idPrefix}-tab-${option.id}` : undefined}
             aria-controls={idPrefix ? `${idPrefix}-panel-${option.id}` : undefined}
             {...(tabs ? { 'aria-selected': selected } : { 'aria-checked': selected })}
-            tabIndex={selected ? 0 : -1}
+            tabIndex={selected || (value === null && index === 0) ? 0 : -1}
             data-hue={option.hue}
             className="jobs-seg__btn"
             onClick={() => onChange(option.id)}

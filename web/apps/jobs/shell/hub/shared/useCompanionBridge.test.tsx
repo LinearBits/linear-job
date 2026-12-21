@@ -128,6 +128,32 @@ describe('useCompanionBridge', () => {
     await expect(opening).resolves.toBe(true);
   });
 
+  it('reads the capture mode and hands a change to the Companion', async () => {
+    const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
+    const { result, unmount } = renderHook(() => useCompanionBridge());
+    const base = { connected: true, appBase: window.location.origin };
+    fromExtension({ data: { ...base, capabilities: ['captureMode'], captureMode: 'manual' } });
+    expect(result.current.state.captureMode).toBe('manual');
+    expect(companionCan(result.current.state, 'captureMode')).toBe(true);
+
+    const change = result.current.setCaptureMode('automatic');
+    const { requestId, payload } = lastCommand(post, 'setCaptureMode');
+    expect(payload).toMatchObject({ mode: 'automatic' });
+    fromExtension({
+      requestId,
+      ok: true,
+      data: { ...base, captureMode: 'manual', opened: true },
+    });
+    await expect(change).resolves.toEqual({ finishInChrome: true });
+    expect(result.current.state.captureMode).toBe('manual');
+
+    fromExtension({ data: { ...base, captureMode: 'automatic' } });
+    expect(result.current.state.captureMode).toBe('automatic');
+    fromExtension({ data: { ...base, captureMode: 'sometimes' } });
+    expect(result.current.state.captureMode).not.toBe('sometimes');
+    unmount();
+  });
+
   it('settles a waiting command when the last consumer unmounts', async () => {
     vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const { result, unmount } = renderHook(() => useCompanionBridge());

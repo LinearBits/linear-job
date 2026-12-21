@@ -403,6 +403,8 @@ type Application struct {
 	ApplyURL       string          `json:"applyUrl,omitempty"`
 	PostedAt       *time.Time      `json:"postedAt,omitempty"`
 	Fit            *ApplicationFit `json:"fit,omitempty"`
+	// SeenOn lists the other websites this job was found on; SourceURL is the first.
+	SeenOn         []JobSighting `json:"seenOn,omitempty"`
 	jobDescription string
 }
 

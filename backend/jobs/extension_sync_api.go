@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	"github.com/LinearBits/linear-bits/shared/pgtext"
 )
 
 // maxExtensionUpsertBytes bounds a capture: a long CJK description and its
@@ -18,7 +19,10 @@ import (
 const maxExtensionUpsertBytes = 256 << 10
 
 type extensionUpsertRequest struct {
-	RefreshOnly   bool            `json:"refreshOnly"`
+	RefreshOnly bool `json:"refreshOnly"`
+	// Separate saves the page on its own even when the same role is already
+	// saved from another website.
+	Separate      bool            `json:"separate"`
 	ClientEventID string          `json:"clientEventId"`
 	URL           string          `json:"url"`
 	CanonicalURL  string          `json:"canonicalUrl"`
@@ -121,14 +125,39 @@ func (h *Handler) addExtensionBootstrapVault(w http.ResponseWriter, ctx context.
 func extensionStatusResponse(app *Application, capture *ExtensionCaptureRecord) map[string]any {
 	return map[string]any{
 		"tracked": true, "status": app.Status, "application": app, "capture": capture,
-		"notes": app.Notes, "tags": nonNilSlice(app.Tags), "updatedAt": app.UpdatedAt,
+		"notes": app.Notes, "tags": nonNilSlice(app.Tags), "updatedAt": app.UpdatedAt, "matchedBy": capture.MatchedBy,
 	}
+}
+
+func (lookup *ExtensionCaptureLookup) describe(title, company, location string) {
+	lookup.Title = clampLen(strings.TrimSpace(pgtext.Text(title)), maxTitleLen)
+	lookup.Company = clampLen(strings.TrimSpace(pgtext.Text(company)), maxTitleLen)
+	lookup.Location = clampLen(strings.TrimSpace(pgtext.Text(location)), maxShortFieldLen)
+}
+
+// possibleDuplicateStore names a saved job that may be the one on the page.
+// Handler fakes may leave it out.
+type possibleDuplicateStore interface {
+	FindPossibleDuplicate(ctx context.Context, profileID string, lookup ExtensionCaptureLookup) (*PossibleDuplicate, error)
+}
+
+func possibleDuplicate(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup) *PossibleDuplicate {
+	finder, ok := store.(possibleDuplicateStore)
+	if !ok {
+		return nil
+	}
+	possible, err := finder.FindPossibleDuplicate(ctx, profileID, lookup)
+	if err != nil {
+		slog.Warn("jobs: possible duplicate lookup failed", "error", err)
+		return nil
+	}
+	return possible
 }
 
 func (m extensionBatchStatusMatch) payload() map[string]any {
 	return map[string]any{
 		"tracked": true, "status": m.Status, "applicationId": m.ApplicationID,
-		"updatedAt": m.UpdatedAt, "notes": m.Notes, "tags": nonNilSlice(m.Tags),
+		"updatedAt": m.UpdatedAt, "notes": m.Notes, "tags": nonNilSlice(m.Tags), "sameJob": m.SameJob,
 	}
 }
 
@@ -176,6 +205,32 @@ func newExtensionCaptureEdits(body extensionUpsertRequest) extensionCaptureEdits
 	return extensionCaptureEdits{update: upd, pending: upd.Notes != nil || upd.hasLeadFieldUpdates()}
 }
 
+// keepSaved drops edits to fields the saved application already has: a page on
+// another website was filled in without seeing them.
+func (e *extensionCaptureEdits) keepSaved(app *Application) {
+	upd := &e.update
+	drop := func(field **string, saved string) {
+		if *field != nil && (strings.TrimSpace(**field) == "" || strings.TrimSpace(saved) != "") {
+			*field = nil
+		}
+	}
+	drop(&upd.Notes, app.Notes)
+	drop(&upd.EmploymentType, app.EmploymentType)
+	drop(&upd.ContractType, app.ContractType)
+	drop(&upd.WorkMode, app.WorkMode)
+	drop(&upd.CompCurrency, app.CompCurrency)
+	drop(&upd.CompUnit, app.CompUnit)
+	drop(&upd.LeadSource, app.LeadSource)
+	drop(&upd.NextAction, app.NextAction)
+	drop(&upd.Priority, app.Priority)
+	upd.SetCompMin = upd.SetCompMin && upd.CompMin != nil && app.CompMin == nil
+	upd.SetCompMax = upd.SetCompMax && upd.CompMax != nil && app.CompMax == nil
+	upd.SetTags = upd.SetTags && len(upd.Tags) > 0 && len(app.Tags) == 0
+	upd.SetNextFollowUpAt = upd.SetNextFollowUpAt && upd.NextFollowUpAt != nil && app.NextFollowUpAt == nil
+	upd.SetSnoozedUntil = upd.SetSnoozedUntil && upd.SnoozedUntil != nil && app.SnoozedUntil == nil
+	e.pending = upd.Notes != nil || upd.hasLeadFieldUpdates()
+}
+
 // conflicts names the sent fields the server kept, or nil.
 func (e extensionCaptureEdits) conflicts(app *Application) []string {
 	if !e.kept {
@@ -200,6 +255,9 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	prevStatus := ""
 	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
 		prevStatus = prior.Status
+		if existing.MatchedBy == matchedBySameJob && body.ObservedUpdatedAt.at == nil {
+			edits.keepSaved(prior)
+		}
 	}
 	guarded, ok := store.(extensionCaptureEditStore)
 	if !edits.pending || !ok {

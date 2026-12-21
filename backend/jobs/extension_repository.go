@@ -55,8 +55,13 @@ type ExtensionCaptureInput struct {
 	// ApplicationID, when set, is the profile's application the capture
 	// attaches to instead of matching by URL or job identity.
 	ApplicationID string
+	// Separate saves the page as its own application even when the same role
+	// is already saved from another website.
+	Separate bool
 }
 
+// ExtensionCaptureLookup identifies a job page. Title, Company and Location,
+// when given, also match the same job saved from another website.
 type ExtensionCaptureLookup struct {
 	SourceURL     string
 	CanonicalURL  string
@@ -64,6 +69,24 @@ type ExtensionCaptureLookup struct {
 	ATSTenant     string
 	ExternalJobID string
 	ClientEventID string
+	Title         string
+	Company       string
+	Location      string
+}
+
+func (input ExtensionCaptureInput) lookup() ExtensionCaptureLookup {
+	lookup := ExtensionCaptureLookup{
+		SourceURL:     input.SourceURL,
+		CanonicalURL:  input.CanonicalURL,
+		ATSProvider:   input.ATSProvider,
+		ATSTenant:     input.ATSTenant,
+		ExternalJobID: input.ExternalJobID,
+		ClientEventID: input.ClientEventID,
+	}
+	if !input.Separate && !input.RefreshOnly {
+		lookup.Title, lookup.Company, lookup.Location = input.Title, input.Company, input.Location
+	}
+	return lookup
 }
 
 type ExtensionCaptureRecord struct {
@@ -207,6 +230,7 @@ func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string,
 				when $7 <> '' and a.last_client_event_id = $7 then 'clientEventId'
 				when $2 <> '' and a.canonical_url = $2 then 'canonicalUrl'
 				when $4 <> '' and $5 <> '' and $6 <> '' and a.ats_provider = $4 and a.ats_tenant = $5 and a.external_job_id = $6 then 'externalJobId'
+				when $2 <> '' and a.capture_payload->'seenOn' @> jsonb_build_array(jsonb_build_object('url', $2::text)) then 'seenOn'
 				else 'applyUrl'
 			end as matched_by
 		from linear_job.jobtrace_applications a
@@ -217,6 +241,7 @@ func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string,
 			or
 			($2 <> '' and a.canonical_url = $2)
 			or ($4 <> '' and $5 <> '' and $6 <> '' and a.ats_provider = $4 and a.ats_tenant = $5 and a.external_job_id = $6)
+			or ($2 <> '' and a.capture_payload->'seenOn' @> jsonb_build_array(jsonb_build_object('url', $2::text)))
 			or ($2 <> '' and a.capture_payload->>'applyUrl' = $2
                 and (select count(*) from linear_job.jobtrace_applications alias where alias.profile_id=$1 and alias.capture_payload->>'applyUrl'=$2)=1)
 			or ($3 <> '' and lower(trim(j.apply_url)) = lower(trim($3)))
@@ -235,7 +260,11 @@ func (r *Repository) FindExtensionCapture(ctx context.Context, profileID string,
 		&record.MatchedBy,
 	)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return r.findExtensionCaptureByApplyURL(ctx, pid, lookup.CanonicalURL)
+		if matched, applyErr := r.findExtensionCaptureByApplyURL(ctx, pid, lookup.CanonicalURL); matched != nil || applyErr != nil {
+			return matched, applyErr
+		}
+		same, _, sameErr := r.findSameJobCapture(ctx, pid, lookup)
+		return same, sameErr
 	}
 	return &record, err
 }
@@ -283,14 +312,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	if record, attached, attachErr := r.attachExtensionCapture(ctx, pid, input); attached || attachErr != nil {
 		return record, false, attachErr
 	}
-	existing, err := r.FindExtensionCapture(ctx, profileID, ExtensionCaptureLookup{
-		SourceURL:     input.SourceURL,
-		CanonicalURL:  input.CanonicalURL,
-		ATSProvider:   input.ATSProvider,
-		ATSTenant:     input.ATSTenant,
-		ExternalJobID: input.ExternalJobID,
-		ClientEventID: input.ClientEventID,
-	})
+	existing, err := r.FindExtensionCapture(ctx, profileID, input.lookup())
 	if err != nil {
 		return ExtensionCaptureRecord{}, false, err
 	}
@@ -298,10 +320,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 		if existing.MatchedBy == "clientEventId" {
 			return *existing, false, nil
 		}
-		updated, updateErr := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, existing, input)
-		if updateErr == nil {
-			r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
-		}
+		updated, updateErr := r.updateMatchedCapture(ctx, pid, existing, input)
 		return updated, false, updateErr
 	}
 
@@ -380,22 +399,12 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 		&created,
 	)
 	if database.IsUniqueViolation(err) {
-		existing, lookupErr := r.FindExtensionCapture(ctx, profileID, ExtensionCaptureLookup{
-			SourceURL:     input.SourceURL,
-			CanonicalURL:  input.CanonicalURL,
-			ATSProvider:   input.ATSProvider,
-			ATSTenant:     input.ATSTenant,
-			ExternalJobID: input.ExternalJobID,
-			ClientEventID: input.ClientEventID,
-		})
+		existing, lookupErr := r.FindExtensionCapture(ctx, profileID, input.lookup())
 		if lookupErr != nil {
 			return ExtensionCaptureRecord{}, false, lookupErr
 		}
 		if existing != nil {
-			updated, updateErr := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, existing, input)
-			if updateErr == nil {
-				r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
-			}
+			updated, updateErr := r.updateMatchedCapture(ctx, pid, existing, input)
 			return updated, false, updateErr
 		}
 	}
@@ -408,6 +417,17 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	}
 	r.promoteOrLinkExtensionJob(ctx, pid, record.ApplicationID, input)
 	return record, created, nil
+}
+
+func (r *Repository) updateMatchedCapture(ctx context.Context, pid pgtype.UUID, existing *ExtensionCaptureRecord, input ExtensionCaptureInput) (ExtensionCaptureRecord, error) {
+	if existing.MatchedBy == matchedBySameJob || existing.MatchedBy == matchedBySeenOn {
+		return r.attachSameJobCapture(ctx, pid, existing, input)
+	}
+	updated, err := resolveExistingExtensionCapture(ctx, r.db.Pool(), pid, existing, input)
+	if err == nil {
+		r.promoteOrLinkExtensionJob(ctx, pid, updated.ApplicationID, input)
+	}
+	return updated, err
 }
 
 func resolveExistingExtensionCapture(ctx context.Context, queryer extensionRowQueryer, pid pgtype.UUID, existing *ExtensionCaptureRecord, input ExtensionCaptureInput) (ExtensionCaptureRecord, error) {

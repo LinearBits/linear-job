@@ -1,0 +1,173 @@
+//go:build integration
+
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/LinearBits/linear-job/internal/careersite"
+)
+
+func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	repo := NewRepository(db)
+	const board, shared = "itest-board-co", "itest-shared-co"
+	slugs := []string{board, shared}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := db.Pool().Exec(context.Background(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cleanup := func() { exec(`delete from linear_job.company_opening_stats where company_slug = any($1)`, slugs) }
+	cleanup()
+	t.Cleanup(cleanup)
+	claim := func(maxAge time.Duration) []string {
+		t.Helper()
+		got, err := repo.ClaimCompanyBoards(ctx, []string{board}, maxAge)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	if got := claim(time.Hour); !reflect.DeepEqual(got, []string{board}) {
+		t.Fatalf("first claim = %v", got)
+	}
+	if got := claim(time.Hour); len(got) != 0 {
+		t.Fatalf("a board being read was claimed again: %v", got)
+	}
+	if err := repo.ReleaseCompanyBoard(ctx, board); err != nil {
+		t.Fatal(err)
+	}
+	if got := claim(time.Hour); len(got) != 1 {
+		t.Fatalf("a released board was not claimed: %v", got)
+	}
+	posted := time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)
+	first := careersite.Board{Total: 900, New: new(4), Mix: []careersite.Count{{Label: "Backend", Count: 1}}, Openings: []careersite.Opening{
+		{Title: "Java 100% Engineer", URL: "https://a.test/1", Location: "Austin", PostedAt: posted},
+		{Title: "Office Manager", URL: "https://a.test/2", Remote: true},
+	}}
+	if err := repo.SaveCompanyBoard(ctx, board, first); err != nil {
+		t.Fatal(err)
+	}
+	if got := claim(time.Hour); len(got) != 0 {
+		t.Fatalf("a fresh board was claimed: %v", got)
+	}
+	stats, err := repo.ListCompanyOpeningStats(ctx, []string{board})
+	if err != nil || len(stats) != 1 {
+		t.Fatalf("stats = %+v, %v", stats, err)
+	}
+	if s := stats[0]; s.Source != "board" || *s.OpenRoles != 900 || *s.NewRoles != 4 || s.RemoteRoles != nil || s.CheckedAt == nil || s.Failed || !reflect.DeepEqual(s.RoleMix, first.Mix) {
+		t.Fatalf("stats = %+v", s)
+	}
+	all, err := repo.ListCompanyOpeningStats(ctx, nil)
+	if err != nil || !slices.ContainsFunc(all, func(s CompanyOpeningStats) bool { return s.Slug == board && len(s.RoleMix) == 0 }) {
+		t.Fatalf("all stats miss the board: %v", err)
+	}
+
+	// The next read drops the role that closed and keeps the one still open.
+	second := first
+	second.Openings = append(slices.Clone(first.Openings[:1]), careersite.Opening{Title: "Data Engineer", URL: "https://a.test/3"})
+	if err := repo.SaveCompanyBoard(ctx, board, second); err != nil {
+		t.Fatal(err)
+	}
+	openings, err := repo.ListCompanyOpenings(ctx, board)
+	if err != nil || len(openings) != 2 || openings[0].URL != "https://a.test/1" || !openings[0].PostedAt.Equal(posted) || openings[1].URL != "https://a.test/3" {
+		t.Fatalf("openings = %+v, %v", openings, err)
+	}
+
+	search := func(q openingsQuery) []string {
+		t.Helper()
+		q.Limit = 10
+		found, err := repo.SearchCompanyOpenings(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var urls []string
+		for _, o := range found {
+			if slices.Contains(slugs, o.CompanySlug) {
+				urls = append(urls, o.URL)
+			}
+		}
+		return urls
+	}
+	for _, tc := range []struct {
+		name  string
+		query openingsQuery
+		want  []string
+	}{
+		{"two words", openingsQuery{Words: []openingWord{{Text: "engineer"}, {Text: "java"}}}, []string{"https://a.test/1"}},
+		{"a literal percent", openingsQuery{Words: []openingWord{{Text: "100%"}}}, []string{"https://a.test/1"}},
+		{"a wildcard is not one", openingsQuery{Words: []openingWord{{Text: "j_va"}}}, nil},
+		{"the company by name", openingsQuery{Words: []openingWord{{Text: "itest", Companies: []string{board}}, {Text: "data"}}}, []string{"https://a.test/3"}},
+		{"chosen companies", openingsQuery{Companies: []string{board}}, []string{"https://a.test/1", "https://a.test/3"}},
+		{"remote only", openingsQuery{Companies: []string{board}, Remote: true}, nil},
+	} {
+		if got := search(tc.query); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+
+	// A day later the board is due again; a failure keeps the old numbers.
+	exec(`update linear_job.company_opening_stats set checked_at = now() - interval '2 days', attempted_at = now() - interval '2 days' where company_slug = $1`, board)
+	if got := claim(24 * time.Hour); !reflect.DeepEqual(got, []string{board}) {
+		t.Fatalf("due claim = %v", got)
+	}
+	if err := repo.FailCompanyBoard(ctx, board); err != nil {
+		t.Fatal(err)
+	}
+	exec(`update linear_job.company_opening_stats set attempted_at = now() - interval '15 minutes' where company_slug = $1`, board)
+	if got := claim(24 * time.Hour); len(got) != 0 {
+		t.Fatalf("claimed 15 minutes after a failure: %v", got)
+	}
+	exec(`update linear_job.company_opening_stats set attempted_at = now() - interval '25 minutes' where company_slug = $1`, board)
+	if got := claim(24 * time.Hour); len(got) != 1 {
+		t.Fatalf("not claimed 25 minutes after a failure: %v", got)
+	}
+	if stats, _ = repo.ListCompanyOpeningStats(ctx, []string{board}); !stats[0].Failed || *stats[0].OpenRoles != 900 {
+		t.Fatalf("after a failure = %+v", stats[0])
+	}
+	exec(`update linear_job.company_opening_stats set checked_at = now() - interval '15 days' where company_slug = $1`, board)
+	if got := search(openingsQuery{Companies: []string{board}}); got != nil {
+		t.Fatalf("two-week-old titles still found: %v", got)
+	}
+
+	// Members' pages add up, keep a known place, and fade after a month.
+	share := func(openings ...careersite.Opening) CompanyOpeningStats {
+		t.Helper()
+		if err := repo.ShareCompanyOpenings(ctx, shared, openings); err != nil {
+			t.Fatal(err)
+		}
+		stats, err := repo.ListCompanyOpeningStats(ctx, []string{shared})
+		if err != nil || len(stats) != 1 {
+			t.Fatalf("shared stats = %+v, %v", stats, err)
+		}
+		return stats[0]
+	}
+	share(careersite.Opening{Title: "Cloud Architect", URL: "https://b.test/1", Location: "Paris"},
+		careersite.Opening{Title: "Cloud Architect", URL: "https://b.test/1", Location: "Paris"})
+	s := share(careersite.Opening{Title: "Cloud Architect II", URL: "https://b.test/1"}, careersite.Opening{Title: "Tax Analyst", URL: "https://b.test/2", Remote: true})
+	if s.Source != "companion" || *s.OpenRoles != 2 || *s.RemoteRoles != 1 || s.NewRoles != nil || !reflect.DeepEqual(s.RoleMix, []careersite.Count{{Label: "Architecture", Count: 1}}) {
+		t.Fatalf("shared = %+v", s)
+	}
+	openings, err = repo.ListCompanyOpenings(ctx, shared)
+	if err != nil || !slices.ContainsFunc(openings, func(o CompanyOpening) bool { return o.Title == "Cloud Architect II" && o.Location == "Paris" }) {
+		t.Fatalf("shared openings = %+v, %v", openings, err)
+	}
+	exec(`update linear_job.company_openings set last_seen_at = now() - interval '31 days' where company_slug = $1`, shared)
+	many := make([]careersite.Opening, careersite.MaxOpenings+5)
+	for i := range many {
+		many[i] = careersite.Opening{Title: "Consultant", URL: fmt.Sprintf("https://b.test/many/%d", i)}
+	}
+	if s := share(many...); *s.OpenRoles != careersite.MaxOpenings {
+		t.Fatalf("kept %d shared titles", *s.OpenRoles)
+	}
+}

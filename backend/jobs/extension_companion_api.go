@@ -331,7 +331,9 @@ func (h *Handler) handleExtensionPatchApplication(w http.ResponseWriter, r *http
 }
 
 // handleExtensionBatchStatus resolves tracked pipeline status for up to 80 job
-// cards in a single request to power feed badges on job boards.
+// cards in a single request to power feed badges on job boards. With share set,
+// the cards also count toward the open roles of the employer whose careers page
+// they are on.
 func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Request) {
 	profileID, ok := h.requireExtensionProfile(w, r)
 	if !ok {
@@ -353,6 +355,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 	var body struct {
 		Items []batchItemInput `json:"items"`
 		URLs  []string         `json:"urls"`
+		Share bool             `json:"share"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 128<<10)).Decode(&body); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
@@ -373,6 +376,13 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 	}
 	if len(body.Items) > maxBatchStatusItems {
 		body.Items = body.Items[:maxBatchStatusItems]
+	}
+	if body.Share {
+		listings := make([]sharedListing, len(body.Items))
+		for i, item := range body.Items {
+			listings[i] = sharedListing{URL: item.URL, Title: item.Title, Location: item.Location}
+		}
+		h.shareListings(listings)
 	}
 	matches := make(map[string]any, len(body.Items))
 	type batchEntry struct {

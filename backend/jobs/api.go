@@ -14,6 +14,7 @@ import (
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-job/access"
+	"github.com/LinearBits/linear-job/internal/careersite"
 )
 
 const defaultLimit = 30
@@ -169,6 +170,7 @@ type Handler struct {
 	skillPrep           SkillPrepLookup
 	files               jobcontract.FileStore
 	hostManagedMCP      bool
+	boards              companyBoardReader
 
 	bgMu sync.Mutex
 	bg   *handlerBackgroundTasks
@@ -217,6 +219,7 @@ func NewHandler(repo Store, auth jobcontract.Authenticator, resumes ResumeSource
 		applyInboxMXHealthy: mxCache.check,
 		atsHealthCache:      newTTLCache[[]ATSProviderHealth](atsHealthTTL, 1),
 		bg:                  newHandlerBackgroundTasks(),
+		boards:              careersite.NewReader(nil),
 	}
 	return h
 }
@@ -448,5 +451,6 @@ func (h *Handler) Register(mux access.Router) {
 	h.registerAdminOps(mux)
 	h.registerWorkSearchRoutes(mux)
 	h.registerDeviceNoteRoutes(mux)
+	h.registerCompanyOpeningRoutes(mux)
 	h.registerAIApplyControlRoutes(mux)
 }

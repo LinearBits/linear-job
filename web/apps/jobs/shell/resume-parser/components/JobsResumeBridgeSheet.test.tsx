@@ -2,8 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatDate } from '@linearbits/sdk/ui';
-import { parseResume } from '../engine';
-import { SAMPLE_RESUME } from '../lib/resumeUtils';
+import { SAMPLE_READING } from '../lib/sampleResume';
 import { JobsResumeBridgeSheet } from './JobsResumeBridgeSheet';
 
 const list = vi.fn();
@@ -16,14 +15,15 @@ vi.mock('@linearbits/sdk/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@linearbits/sdk/ui')>()),
   announce,
 }));
-vi.mock('../lib/jobsResumeBridge', () => ({
+vi.mock('../lib/jobsResumeBridge', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/jobsResumeBridge')>()),
   listJobsResumeLibrary: () => list() as Promise<unknown>,
   loadJobsResumeIntoParser: (id: string) => load(id) as Promise<unknown>,
   saveParsedResumeToJobsLibrary: (input: unknown) => save(input) as Promise<unknown>,
 }));
 
 const FAILURE = 'Could not load your Linear Jobs résumés. Sign in to Linear Jobs first.';
-const resume = parseResume(SAMPLE_RESUME, 'unified-v1').resume;
+const resume = SAMPLE_READING.resume;
 const saved = {
   id: 'cv-1',
   title: 'Staff engineer CV',
@@ -36,7 +36,6 @@ function sheet(open: boolean, onClose: () => void) {
     <JobsResumeBridgeSheet
       open={open}
       currentResume={resume}
-      currentResumeText={SAMPLE_RESUME}
       currentLabel="Sample résumé"
       onLoadIntoParser={vi.fn()}
       onSaved={onSaved}
@@ -138,7 +137,7 @@ describe('JobsResumeBridgeSheet', () => {
         failReload = reject;
       }),
     );
-    save.mockResolvedValue({ title: 'MAYA CHEN' });
+    save.mockResolvedValue({ title: 'Maya Chen' });
     rerender(sheet(true, onClose));
     fireEvent.change(screen.getByLabelText(/^Destination/), { target: { value: 'cv-1' } });
     failReload(new Error('Sign in to Linear Jobs first.'));

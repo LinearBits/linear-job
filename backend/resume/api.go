@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-bits/shared/resumeread"
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/resumefocus"
@@ -137,6 +138,8 @@ type Handler struct {
 	profiles         ProfileStore
 	auth             jobcontract.Authenticator
 	ai               *resumeopenai.Client
+	reader           resumeread.Reader
+	encyclopediaOpen func(context.Context) bool
 	python           *PythonParserClient
 	processor        *resumeBackgroundProcessor
 	onMapping        MappingChangedFunc
@@ -153,6 +156,10 @@ func NewHandler(repo Store, profiles ProfileStore, auth jobcontract.Authenticato
 		processor: newResumeBackgroundProcessor(),
 	}
 }
+
+// SetEncyclopedia tells the reader when the Tech Encyclopedia is open: while it
+// is, readings leave widely known software to it.
+func (h *Handler) SetEncyclopedia(open func(context.Context) bool) { h.encyclopediaOpen = open }
 
 func (h *Handler) SetPythonParserClient(client *PythonParserClient) {
 	h.python = client
@@ -491,27 +498,6 @@ func (h *Handler) handleDeleteResume(w http.ResponseWriter, r *http.Request) {
 		"ok":              true,
 		"restorableUntil": time.Now().UTC().Add(deletedResumeRetention),
 	})
-}
-
-// storableResumeMapping validates a mapping a client sent to be saved and
-// returns it in a form a jsonb column accepts. Text pasted out of a PDF carries
-// NULs, and JSON.stringify writes those, and half an emoji, as escapes Postgres
-// refuses, so one such character failed every later save of the résumé.
-func storableResumeMapping(mapping json.RawMessage) (json.RawMessage, bool) {
-	if !validResumeMapping(mapping) {
-		return nil, false
-	}
-	safe, err := database.JSONBSafe(mapping)
-	return safe, err == nil
-}
-
-func validResumeMapping(mapping json.RawMessage) bool {
-	trimmed := strings.TrimSpace(string(mapping))
-	if len(trimmed) == 0 || trimmed[0] != '{' {
-		return false
-	}
-	var m Mapping
-	return json.Unmarshal(mapping, &m) == nil && validResumePresentation(m.Presentation)
 }
 
 // clampRunes limits s to at most max runes without splitting a multibyte rune.

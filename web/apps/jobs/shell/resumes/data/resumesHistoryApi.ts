@@ -179,11 +179,14 @@ export interface PreviewResumeFileResponse {
   parseMode: string;
   parseError?: string;
   parseErrorCode?: string;
+  /** Lines of the source the reader could not put in any section. */
+  unplaced?: string[];
 }
 
 export async function previewResumeFile(
   file: File,
   title?: string,
+  signal?: AbortSignal,
 ): Promise<ResumesApiResult<PreviewResumeFileResponse>> {
   const form = new FormData();
   form.append('file', file);
@@ -191,5 +194,6 @@ export async function previewResumeFile(
   return resumesFetch<PreviewResumeFileResponse>('/api/resumes/preview', {
     method: 'POST',
     body: form,
+    ...(signal ? { signal } : {}),
   });
 }

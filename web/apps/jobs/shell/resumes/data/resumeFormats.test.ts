@@ -85,11 +85,11 @@ describe('buildAcceptAttribute', () => {
 
 describe('extension lists', () => {
   it('renders a compact list for supporting text', () => {
-    expect(formatExtensionList(FALLBACK_RESUME_FORMATS)).toBe('PDF, DOCX, TXT');
+    expect(formatExtensionList(FALLBACK_RESUME_FORMATS)).toBe('PDF, DOCX, TXT, Markdown');
   });
 
   it('renders a conjunction list for prose', () => {
-    expect(formatExtensionSentence(FALLBACK_RESUME_FORMATS)).toBe('PDF, DOCX, or TXT');
+    expect(formatExtensionSentence(FALLBACK_RESUME_FORMATS)).toBe('PDF, DOCX, TXT, or Markdown');
     // One name per format: ".md" and ".markdown" both read as Markdown.
     expect(formatExtensionSentence(WIDE_FORMATS)).toBe('PDF, ODT, or Markdown');
     expect(formatExtensionSentence(FALLBACK_RESUME_FORMATS.slice(0, 2))).toBe('PDF or DOCX');

@@ -6,6 +6,7 @@ import (
 	"errors"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -92,39 +93,11 @@ func publicShareMapping(raw []byte) json.RawMessage {
 	if err := json.Unmarshal(raw, &m); err != nil {
 		return json.RawMessage(`{}`)
 	}
-	hidden := func(section string) bool { return resumeSectionHidden(m.Presentation, section) }
-	if hidden("summary") {
-		m.Summary = ""
-	}
-	if hidden("skills") {
-		m.Skills = []Skill{}
-	}
-	if hidden("experience") {
-		m.Experience = []Experience{}
-	}
-	if hidden("projects") {
-		m.Projects = []Project{}
-	}
-	if hidden("education") {
-		m.Education = []Education{}
-	}
-	if hidden("certifications") {
-		m.Certifications = []Certification{}
-	}
-	if hidden("awards") {
-		m.Awards = nil
-	}
-	if hidden("publications") {
-		m.Publications = nil
-	}
-	if hidden("languages") {
-		m.Languages = nil
-	}
 	encoded, err := json.Marshal(m)
 	if err != nil {
 		return json.RawMessage(`{}`)
 	}
-	return encoded
+	return resumefocus.PublicMapping(encoded)
 }
 
 func (r *Repository) CountResumeShareView(ctx context.Context, slug string) error {

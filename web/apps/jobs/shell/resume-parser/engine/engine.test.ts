@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_RESUME } from '../lib/resumeUtils';
 import { normalizeDate } from './dates';
 import { resumeEntities, scanEducationEntities } from './entities';
 import { weightedRatio } from './fuzzy';
@@ -8,6 +7,44 @@ import { reflowLayout } from './layout';
 import { extractPhone } from './phone';
 import { sectionHeading } from './sections';
 import { canonicalSkill, inferSkills } from './skills';
+
+const SAMPLE_RESUME = `MAYA CHEN
+Senior Product Engineer
+Austin, TX · maya.chen@example.com · (512) 555-0148
+https://linkedin.com/in/mayachen · https://mayachen.dev
+
+SUMMARY
+Product-minded engineer with 8 years of experience building accessible, data-intensive web applications. Led platform initiatives that improved release confidence and made complex workflows easier to understand.
+
+SKILLS
+TypeScript, React, Node.js, Go, PostgreSQL, GraphQL, AWS, Docker, Figma, Design Systems, Accessibility, Technical Leadership
+
+EXPERIENCE
+Senior Product Engineer | Northstar Labs | Austin, TX
+March 2021 – Present
+- Led a cross-functional team of 6 to rebuild the analytics workspace in React and TypeScript, cutting task completion time by 34%.
+- Designed a typed component platform adopted by 5 product teams and reduced duplicated UI code by 41%.
+- Introduced contract testing and deployment previews, improving successful weekly releases from 88% to 98%.
+
+Software Engineer | Orbit Commerce | Remote
+June 2017 – February 2021
+- Built Node.js and PostgreSQL services processing 2.4M inventory updates per day.
+- Partnered with design to ship an accessible merchant dashboard used by 12,000 businesses.
+- Mentored 4 engineers and facilitated architecture reviews across the checkout group.
+
+EDUCATION
+University of Texas at Austin
+B.S. in Computer Science, 2017
+
+PROJECTS
+OpenTelemetry Explorer | React, Go, ClickHouse
+Interactive trace explorer for debugging distributed systems. https://github.com/mayachen/otel-explorer
+
+CERTIFICATIONS
+AWS Certified Solutions Architect – Associate
+
+LANGUAGES
+English (Native), Mandarin (Professional)`;
 
 describe('in-browser resume engines', () => {
   it('offers three distinct models with the unified pipeline first', () => {

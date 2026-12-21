@@ -74,63 +74,11 @@ export function toJobsResumeMapping(parsed: ParsedResume): ResumeMapping {
     ...(parsed.languages.length > 0
       ? { languages: parsed.languages.map((l) => l.trim()).filter(Boolean) }
       : {}),
+    ...(parsed.glossary?.length ? { glossary: parsed.glossary } : {}),
   };
 }
 
-export function synthesizedResumeText(parsed: ParsedResume): string {
-  const lines: string[] = [];
-  if (parsed.name) lines.push(parsed.name);
-  if (parsed.headline) lines.push(parsed.headline);
-  const contactLine = [parsed.email, parsed.phone, parsed.location, ...parsed.links]
-    .filter(Boolean)
-    .join(' | ');
-  if (contactLine) lines.push(contactLine);
-  if (parsed.summary) {
-    lines.push('', 'SUMMARY', parsed.summary);
-  }
-  if (parsed.skills.length > 0) {
-    lines.push('', 'SKILLS', parsed.skills.join(', '));
-  }
-  if (parsed.experience.length > 0) {
-    lines.push('', 'EXPERIENCE');
-    for (const exp of parsed.experience) {
-      const dates = [exp.startDate, exp.current ? 'Present' : exp.endDate]
-        .filter(Boolean)
-        .join(' - ');
-      lines.push([exp.role, exp.company, exp.location, dates].filter(Boolean).join(' · '));
-      for (const bullet of exp.highlights) {
-        if (bullet.trim()) lines.push(`- ${bullet.trim()}`);
-      }
-    }
-  }
-  if (parsed.projects.length > 0) {
-    lines.push('', 'PROJECTS');
-    for (const proj of parsed.projects) {
-      lines.push([proj.name, proj.technologies.join(', '), proj.link].filter(Boolean).join(' · '));
-      if (proj.description.trim()) lines.push(`- ${proj.description.trim()}`);
-    }
-  }
-  if (parsed.education.length > 0) {
-    lines.push('', 'EDUCATION');
-    for (const edu of parsed.education) {
-      const deg = [edu.degree, edu.field].filter(Boolean).join(' in ');
-      const dates = [edu.startDate, edu.endDate].filter(Boolean).join(' - ');
-      lines.push([edu.institution, deg, dates].filter(Boolean).join(' · '));
-    }
-  }
-  if (parsed.certifications.length > 0) {
-    lines.push('', 'CERTIFICATIONS', ...parsed.certifications.map((c) => `- ${c}`));
-  }
-  if (parsed.languages.length > 0) {
-    lines.push('', 'LANGUAGES', parsed.languages.join(', '));
-  }
-  return lines.join('\n').trim();
-}
-
-export function fromJobsResumeMapping(mapping: ResumeMapping): {
-  readonly parsed: ParsedResume;
-  readonly plainText: string;
-} {
+export function fromJobsResumeMapping(mapping: ResumeMapping): ParsedResume {
   const contact = mapping.contact ?? {
     name: '',
     email: '',
@@ -138,7 +86,7 @@ export function fromJobsResumeMapping(mapping: ResumeMapping): {
     location: '',
     links: [],
   };
-  const parsed: ParsedResume = {
+  return {
     name: contact.name ?? '',
     headline: contact.headline ?? contact.tagline ?? '',
     email: contact.email ?? '',
@@ -181,10 +129,7 @@ export function fromJobsResumeMapping(mapping: ResumeMapping): {
     ...(Array.isArray(mapping.publications) && mapping.publications.length > 0
       ? { publications: mapping.publications.filter(Boolean) }
       : {}),
-  };
-  return {
-    parsed,
-    plainText: synthesizedResumeText(parsed),
+    ...(mapping.glossary?.length ? { glossary: mapping.glossary } : {}),
   };
 }
 
@@ -202,8 +147,7 @@ export async function loadJobsResumeIntoParser(
 ): Promise<{
   readonly id: string;
   readonly title: string;
-  readonly parsed: ParsedResume;
-  readonly plainText: string;
+  readonly mapping: ResumeMapping;
 }> {
   const res = await getResumeRecord(id, signal);
   if (!res.ok || !res.data) {
@@ -211,19 +155,17 @@ export async function loadJobsResumeIntoParser(
       (!res.ok ? res.error : '') || 'Could not load the selected Linear Jobs résumé.',
     );
   }
-  const { parsed, plainText } = fromJobsResumeMapping(res.data.mapping);
+  const { id: savedId, title, originalFilename, mapping } = res.data;
   return {
-    id: res.data.id,
-    title: res.data.title || res.data.originalFilename || parsed.name || 'Linear Jobs Résumé',
-    parsed,
-    plainText,
+    id: savedId,
+    title: title || originalFilename || mapping.contact?.name || 'Linear Jobs Résumé',
+    mapping,
   };
 }
 
 export async function saveParsedResumeToJobsLibrary(input: {
   readonly title: string;
   readonly parsed: ParsedResume;
-  readonly resumeText?: string;
   readonly existingResumeId?: string;
 }): Promise<Resume> {
   const cleanTitle = (input.title.trim() || input.parsed.name.trim() || 'Parsed Résumé').slice(

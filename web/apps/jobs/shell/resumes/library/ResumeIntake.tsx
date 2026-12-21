@@ -6,7 +6,7 @@ import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import { uploadResume, type Resume } from '../data/resumesApi';
 import { findFileFormat } from '../data/resumeFormats';
 import { extractionErrorCopy, showProviderSettings } from '../data/resumeIntakeErrors';
-import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resumePortableImport';
+import { parseJsonResumeImport } from '../export/resumePortableImport';
 import { formatResumeAiError, isOpenAIKeyError } from '../formatResumeAiError';
 import { ResumeImportGate, useResumeImportGate } from './ResumeImportGate';
 import { createOwnedResume } from './createOwnedResume';
@@ -15,9 +15,8 @@ import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProv
 
 /**
  * The one place a source résumé comes in: drop or choose a file the reader
- * takes (PDF, DOCX, TXT, and more while the full reader is up) or a Markdown
- * or JSON Resume file imported in the browser, with pasted text as the
- * secondary path.
+ * takes (PDF, DOCX, TXT, and more while the full reader is up) or a JSON
+ * Resume file imported in the browser, with pasted text as the secondary path.
  */
 export function ResumeIntake({
   inputRef,
@@ -82,7 +81,7 @@ export function ResumeIntake({
   const handleFile = useCallback(async (file: File) => {
     if (blocked || busyRef.current) return;
     const lowerName = file.name.toLowerCase();
-    // The empty-file and size checks apply to JSON and Markdown imports too.
+    // The empty-file and size checks apply to JSON imports too.
     const validationError = validate(file);
     if (validationError) {
       pendingFileRef.current = null;
@@ -90,9 +89,7 @@ export function ResumeIntake({
       return;
     }
 
-    const isStructured =
-      lowerName.endsWith('.json') || lowerName.endsWith('.md') || lowerName.endsWith('.markdown');
-    if (!isStructured && access.status === 'checking') {
+    if (!lowerName.endsWith('.json') && access.status === 'checking') {
       pendingFileRef.current = file;
       setError('');
       setBusy(true);
@@ -130,28 +127,11 @@ export function ResumeIntake({
         else onUploaded(res.resume);
         return;
       }
-      if (lowerName.endsWith('.md') || lowerName.endsWith('.markdown')) {
-        const text = await file.text();
-        const parsed = parseMarkdownResumeImport(text, file.name.replace(/\.(md|markdown)$/i, ''));
-        const res = await createOwnedResume(
-          {
-            title: parsed.title,
-            originalFilename: file.name,
-            contentType: 'text/markdown',
-            mapping: parsed.mapping,
-          },
-          false,
-          'Could not import this Markdown résumé — please try again.',
-        );
-        if (!res.ok) setError(res.error);
-        else onUploaded(res.resume);
-        return;
-      }
       if (!aiReady) {
         if (access.status === 'missing') {
           openConnect();
         } else {
-          setError('Sign in and connect an LLM provider to parse PDF, Word, or text résumés. JSON and Markdown files import directly.');
+          setError('Sign in and connect an AI provider to read this résumé. JSON Resume files import without one.');
         }
         return;
       }

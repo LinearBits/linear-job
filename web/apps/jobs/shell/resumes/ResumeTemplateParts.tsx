@@ -5,12 +5,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import {
-  canonicalSkill,
-  findEntitySpans,
-  findSkillSpans,
-  type EntityTextSpan,
-} from '@jobs/shell/jobs/data/skillSpans';
+import { InsightText } from '@/shell/resume-insight/InsightText';
+import { findSkillSpans } from '@jobs/shell/jobs/data/skillSpans';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 import type { ResumeMapping, ResumeSectionId } from './data/resumesApi';
 import {
@@ -202,110 +198,6 @@ export function ResumeSections({
   );
 }
 
-/**
- * Inert markup for one detected entity. All interaction is delegated: the
- * wrapper around an interactive template listens on the container and reads
- * data-entity/data-entity-key, so this span carries no handlers of its own.
- */
-export function EntitySpan({
-  kind,
-  entityKey,
-  children,
-}: {
-  kind: 'skill' | 'title';
-  entityKey: string;
-  children: ReactNode;
-}) {
-  return (
-    <span
-      data-entity={kind}
-      data-entity-key={entityKey}
-      tabIndex={0}
-      role="button"
-      aria-haspopup="dialog"
-      aria-expanded={false}
-      className="resume-entity"
-    >
-      {children}
-    </span>
-  );
-}
-
-// List separators between adjacent skill mentions ("Go, Python", "AWS and
-// GCP", "React/Redux") — such runs render inside one .resume-entity-group so
-// they read as a single cluster while each skill stays individually hoverable.
-const GROUP_GAP_RE = /^(?:\s*,\s*|\s+(?:and|&|\+)\s+|\s*\/\s*|\s+)$/i;
-const GROUP_GAP_MAX = 8;
-
-/** Splice EntitySpans over detected skill/title mentions; plain text when not interactive. */
-function renderEntityText(text: string, interactive: boolean): ReactNode {
-  if (!interactive || !text) return text;
-  const spans = findEntitySpans(text);
-  if (spans.length === 0) return text;
-
-  const clusters: EntityTextSpan[][] = [];
-  for (const s of spans) {
-    const last = clusters[clusters.length - 1];
-    const prev = last?.[last.length - 1];
-    if (
-      prev &&
-      last &&
-      s.kind === 'skill' &&
-      prev.kind === 'skill' &&
-      s.start - prev.end <= GROUP_GAP_MAX &&
-      GROUP_GAP_RE.test(text.slice(prev.end, s.start))
-    ) {
-      last.push(s);
-    } else {
-      clusters.push([s]);
-    }
-  }
-
-  const parts: ReactNode[] = [];
-  let cursor = 0;
-  clusters.forEach((cluster) => {
-    const first = cluster[0]!;
-    const lastSpan = cluster[cluster.length - 1]!;
-    if (first.start > cursor) parts.push(text.slice(cursor, first.start));
-    const inner: ReactNode[] = [];
-    let c = first.start;
-    cluster.forEach((s) => {
-      if (s.start > c) inner.push(text.slice(c, s.start));
-      inner.push(
-        <EntitySpan key={s.start} kind={s.kind} entityKey={s.key}>
-          {text.slice(s.start, s.end)}
-        </EntitySpan>,
-      );
-      c = s.end;
-    });
-    if (cluster.length > 1) {
-      parts.push(
-        <span key={`group-${first.start}`} className="resume-entity-group">
-          {inner}
-        </span>,
-      );
-    } else {
-      parts.push(...inner);
-    }
-    cursor = lastSpan.end;
-  });
-  if (cursor < text.length) parts.push(text.slice(cursor));
-  return parts;
-}
-
-/**
- * Skills-section entry name. Names sometimes hold several skills in one entry
- * ("React, Node.js") — decorate each mention; unknown names stay one span.
- */
-export function renderSkillName(name: string): ReactNode {
-  if (findSkillSpans(name).length > 0) return renderEntityText(name, true);
-  return (
-    <EntitySpan kind="skill" entityKey={canonicalSkill(name) ?? name}>
-      {name}
-    </EntitySpan>
-  );
-}
-
 const XRAY_METRIC_RE =
   /(?:\$[\d,.]+(?:\s*(?:k|m|b|bn|million|billion))?|\b\d+(?:\.\d+)?\s*(?:%|x|ms|s|sec|mins?|hrs?|days?|k|m|b|tb|gb|mb|qps|rps|\+)(?=\b|\s|$)|\b\d{2,}(?:,\d{3})+\b)/gi;
 const XRAY_WEAK_RE =
@@ -334,10 +226,9 @@ function analyzeTextXray(text: string): XrayTextDiagnostics {
 }
 
 export function renderRichText(text: string, interactive: boolean, xrayMode: boolean): ReactNode {
-  if (!xrayMode) return renderEntityText(text, interactive);
-  if (!text) return text;
+  const base = interactive && text ? <InsightText text={text} /> : text;
+  if (!xrayMode || !text) return base;
   const diag = analyzeTextXray(text);
-  const base = renderEntityText(text, interactive);
   if (diag.metrics.length === 0 && diag.weakPhrases.length === 0 && diag.buzzwords.length === 0) {
     return base;
   }

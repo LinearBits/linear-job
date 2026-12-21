@@ -359,9 +359,21 @@ studio reads the current limit from `GET /api/resumes/quota`.
 - A 26px bottom bar holds words, pages, density presets (Tight, Std, Airy), Shrink to fit, token
   savings, lenses (page breaks, 6-second scan, ATS text), zoom, save state and settings.
 
-**Tech Encyclopedia.** The studio reads the `@linearbits/encyclopedia` package to explain skills on
-hover (`web/apps/jobs/shell/resumes/intel/textEntityAtPoint.ts`), browse them, flag listed skills no
-bullet supports, normalize aliases, suggest adjacent skills for a target job, and write practice
+**Hover to explain.** Any term on a résumé explains itself: what it is, questions about it, and
+where this résumé uses it. Every surface shares one host slice,
+`../linear-bits/web/src/shell/resume-insight/`: `ResumeInsightLayer` wraps any drawing of a résumé
+and takes an `audience`. A `candidate` (the studio, the parser) sees what to be ready to answer; an
+`interviewer` (the recruiter's candidate drawer, the interview console, a shared résumé) sees what
+to ask, and can add a question to their list where there is one. Hovering makes no AI call: the text
+comes from the Tech Encyclopedia while its `tech` flag is on, and otherwise from the `glossary` the
+upload's one reading left in the mapping. Terms are either marked in the page or, on **Your file**
+and in the editor, read from the word under the pointer; a PDF page carries its own words over the
+picture for this (`web/apps/jobs/shell/resumes/source/PdfTextLayer.tsx`). An ordinary word that is
+also a product ("rest", "monitoring") counts only when it is written as a name. The studio adds job
+market data to the cards (`web/apps/jobs/shell/resumes/intel/SkillIntelCard.tsx`).
+
+**Tech Encyclopedia.** The studio also reads the `@linearbits/encyclopedia` package to let owners
+browse skills, flag listed skills no bullet supports, normalize aliases, suggest adjacent skills for a target job, and write practice
 questions (`web/apps/jobs/shell/resumes/prepare/SkillInterviewPrep.tsx`). These checks run without
 AI.
 
@@ -388,7 +400,7 @@ Matches. Matches no longer ranks openings on the server
 paste a job description, which goes to `POST /api/jobs/ats-score`, or open the posting with Job
 Companion.
 
-Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and
+Uploads are read field by field ([Reading an upload](#reading-an-upload)): contact headline and
 tagline, each role's and school's location, a project's role and link, skills one per item with
 their category, and the headings the résumé itself prints. `adoptParsedSectionTitlesOver` moves
 those headings into `presentation.sectionTitles` and keeps the user's own renames, so templates and
@@ -487,13 +499,32 @@ and update dialog check `GET /api/resumes/ai-route` before accepting input. `POS
 `POST /api/resumes/preview` independently resolve the signed-in owner's personal provider or an
 eligible staff platform provider before reading the multipart body or reserving budget. A missing
 key returns 403 (`resume_ai_key_required`). The document reader extracts text and the selected LLM
-identifies sections. Extraction errors, provider failures and empty readings leave the library
+[reads it once](#reading-an-upload). Extraction errors, provider failures and empty readings leave the library
 unchanged. The reader rejects a date range in place of an employer or job title, including
 year-month ranges such as 2026-06 to Present. A successful import saves the original and the AI
 mapping together. A preview returns the sections for review without saving.
 `POST /api/resumes/drafts` saves structured manual drafts, starters and copies without uploading a
 file or using AI. Guests can edit local drafts. Older guest source files stay on-device until a key
 is available.
+
+### Reading an upload
+
+An LLM is the only thing that turns résumé text into sections, in Jobs and in Learn alike. Both use
+`../linear-bits/backend/shared/resumeread` (here through `readResume` in
+`backend/resume/reading.go`); no rule-based parser stands behind it, so a failed reading is an error
+the person sees, never a guess. One call does everything:
+
+- The file goes in as numbered lines, and the reply points at line numbers instead of repeating the
+  text, so bullets and summaries come back exactly as written and cost almost no output tokens.
+- The instructions come first and never vary, so a provider can cache them.
+- Lines no section claimed are listed for the person (`diagnostics.unplaced`) rather than dropped.
+- The reply also explains the résumé's terms for the hover cards (`glossary`: what a term is and two
+  questions about its use here). While the `tech` flag is on, the encyclopedia covers common tools
+  and the glossary holds up to 10 specialist terms. While it is off, the glossary also covers the
+  languages, frameworks and tools, up to 16 terms, which makes the reply roughly half as long again.
+  Turning the flag on or off affects later readings only.
+- The same file read again with the same model reuses the last reading, so preview then save is one
+  call. An explicit retry always asks again.
 
 ### Reprocessing a saved résumé
 
@@ -515,8 +546,8 @@ when stale or when a different reading is waiting) applies the reviewed mapping 
 current template and look (the reading's section titles only fill unnamed sections), re-runs the
 check, rebuilds the chunks and saves the previous mapping as a history snapshot in the same
 transaction; `…/parse-proposal/dismiss` (`{proposalCreatedAt}`) drops it.
-`POST /api/resumes/{id}/process` runs this background processing. If no reader works, a freshly
-re-extracted basic draft is offered as a `basic` proposal instead. In Résumé Studio
+`POST /api/resumes/{id}/process` runs this background processing. If the reading fails, the saved
+résumé stays as it was and the failure is shown. In Résumé Studio
 (`web/apps/jobs/shell/resumes/source/OriginalFileView.tsx`, `web/apps/jobs/shell/resumes/proposal/`)
 an owner's uploaded résumé opens on **Your file** — the PDF from `/source` drawn page by page with
 pdf.js (`web/apps/jobs/shell/resumes/source/PdfPages.tsx`; `pdfjs-dist` and its worker load on first
@@ -1509,8 +1540,13 @@ A résumé can be shared by link (`backend/resume/share.go`): `GET|PUT /api/resu
 a private link on or off (the first switch-on mints `share_slug`, which then stays, so a sent link
 keeps working; `rotate: true` mints a new one and resets the view count, retiring the old link), and
 `GET /api/public/resumes/{slug}` serves it without sign-in (`noindex`), counting at most one view
-per address per half hour (`?preview=1` is not counted). The read-only page is `/jobs/r/{slug}`,
-outside the Jobs chrome. `POST /api/resumes/{id}/translate` (AI résumé access) saves an AI
+per address per half hour (`?preview=1` is not counted). A résumé is published under a person's
+name: switching a link on without one answers 422 `resume_name_required`, and a new slug is the name
+followed by a random suffix, which is what keeps it private. Hidden sections, and the glossary terms
+only they mention, are left out of what is served. The read-only page is `/jobs/r/{slug}`, outside
+the Jobs chrome (`web/apps/jobs/shell/resumes/share/`): the person first, with Email, Copy link and
+Print or save PDF, then the résumé, whose terms explain themselves. Printing gives the résumé alone
+on white pages. `POST /api/resumes/{id}/translate` (AI résumé access) saves an AI
 translation into one of 14 languages as an `ai` variant; names, employers, dates and links keep
 their spelling.
 

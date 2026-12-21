@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { parseResume } from '../engine';
 import {
   blankEducation,
   blankExperience,
@@ -8,9 +7,9 @@ import {
   createResume,
   isDraftChanged,
 } from './editorDraft';
-import { SAMPLE_RESUME } from './resumeUtils';
+import { SAMPLE_READING } from './sampleResume';
 
-const resume = parseResume(SAMPLE_RESUME, 'unified-v1').resume;
+const resume = SAMPLE_READING.resume;
 
 describe('editor draft entry keys', () => {
   it('gives every entry its own key', () => {
@@ -54,7 +53,7 @@ describe('editor draft changes', () => {
     const draft = createDraft(resume);
     expect(isDraftChanged(draft, resume)).toBe(false);
     expect(isDraftChanged({ ...draft, skills: `${draft.skills}\n\n` }, resume)).toBe(false);
-    expect(isDraftChanged({ ...draft, name: 'Maya Chen' }, resume)).toBe(true);
+    expect(isDraftChanged({ ...draft, name: 'Maya C.' }, resume)).toBe(true);
     expect(
       isDraftChanged({ ...draft, education: [...draft.education, blankEducation()] }, resume),
     ).toBe(true);

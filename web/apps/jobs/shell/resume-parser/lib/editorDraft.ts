@@ -34,7 +34,10 @@ export type EditorDraft = Omit<
   languages: string;
 };
 
-export type DraftTextField = Exclude<keyof EditorDraft, 'experience' | 'education' | 'projects'>;
+export type DraftTextField = Exclude<
+  keyof EditorDraft,
+  'experience' | 'education' | 'projects' | 'glossary'
+>;
 
 let lastUid = 0;
 

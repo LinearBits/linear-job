@@ -1,0 +1,66 @@
+.public-resume .resume-template__contact-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.public-resume .resume-template__contact-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A printed page's margins take a third of a phone's width. The template sets them inline. */
+@media screen and (max-width: 40rem) {
+  .public-resume .resume-template {
+    --rs-margin: 1.25rem !important;
+
+    padding: 1.25rem !important;
+  }
+}
+
+/* Printing (or saving as PDF) gives the résumé alone, on white paper whatever the
+   theme. The app scrolls inside boxes that clip, which would lose the second page. */
+@page public-resume {
+  margin: 14mm 16mm;
+}
+
+@media print {
+  html:has(.public-resume),
+  body:has(.public-resume),
+  body :has(.public-resume) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: #ffffff !important;
+    color-scheme: light !important;
+  }
+
+  body:has(.public-resume) {
+    page: public-resume;
+  }
+
+  body:has(.public-resume) :not(:has(.public-resume), .public-resume, .public-resume *) {
+    display: none !important;
+  }
+
+  .public-resume {
+    max-width: none;
+    padding: 0;
+  }
+
+  .public-resume__page {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .public-resume .resume-template {
+    padding: 0 !important;
+    box-shadow: none;
+  }
+
+  .public-resume .resume-entity {
+    border: 0;
+    background: none;
+  }
+}

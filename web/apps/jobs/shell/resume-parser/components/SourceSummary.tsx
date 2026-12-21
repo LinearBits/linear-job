@@ -1,25 +1,18 @@
 import { FileCheck2 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
-import { formatExtractionMetric, preferredExtractionMetrics } from '../lib/fileIntake';
-import type { ExtractResponse } from '../lib/types';
+import { formatDuration } from '../lib/resumeUtils';
+import type { ParserResult } from '../lib/types';
 
-/** The résumé on screen: its name, the model that read it, and what was extracted. */
+/** The résumé on screen: its name and how it was read. */
 export function SourceSummary({
   fileName,
-  parserName,
-  sourceFile,
+  result,
   edited,
 }: {
   readonly fileName: string;
-  readonly parserName: string;
-  readonly sourceFile: ExtractResponse | null;
+  readonly result: ParserResult;
   readonly edited: boolean;
 }) {
-  const sourceFacts = sourceFile
-    ? preferredExtractionMetrics(sourceFile.metrics)
-        .map(([key, value]) => formatExtractionMetric(key, value))
-        .join(' · ')
-    : '';
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span aria-hidden="true" className="erp-chip size-8">
@@ -28,7 +21,9 @@ export function SourceSummary({
       <span className="flex min-w-0 flex-col leading-tight">
         <strong className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{fileName}</strong>
         <small className={cn(chromeText.xs, 'truncate text-ink3 tabular-nums')}>
-          {[parserName, sourceFacts].filter(Boolean).join(' · ')}
+          {result.durationMs > 0
+            ? `${result.parser.name} · ${formatDuration(result.durationMs)}`
+            : result.parser.name}
         </small>
       </span>
       {edited && (

@@ -19,6 +19,8 @@ type ParseDiagnostics struct {
 	// Ungrounded lists parsed values not found word for word in the uploaded
 	// file (see groundMapping). Empty for hand-edited mappings.
 	Ungrounded []UngroundedLine `json:"ungrounded,omitempty"`
+	// Unplaced lists lines of the uploaded file that no section holds.
+	Unplaced []string `json:"unplaced,omitempty"`
 }
 
 // ExtractionInfo records which extractor turned the uploaded bytes into text.

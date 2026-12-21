@@ -18,7 +18,7 @@ vi.mock('@/store/workspace', () => ({
 }));
 
 import { setLiveTechSkills } from '@/content/techSkillsLive';
-import { resetSkillVocabularyLoad } from '@jobs/shell/jobs/data/skillSpans';
+import { queryClient } from '@/platform/api/query/queryClient';
 import { highlightJobSkills, SkillChipMark, TechSkillHoverBody } from './TechSkillHover';
 
 const JAVA = {
@@ -39,7 +39,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setLiveTechSkills(null);
-  resetSkillVocabularyLoad();
+  queryClient.clear();
   flags.tech = true;
   pull.mockClear();
 });

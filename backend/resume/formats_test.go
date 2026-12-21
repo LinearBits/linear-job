@@ -41,8 +41,8 @@ func TestFormatCatalogFallsBackToTheGoCatalogWhenPythonIsUnreachable(t *testing.
 	if catalog.MaxUploadBytes != maxGoExtractorFileBytes {
 		t.Fatalf("maxUploadBytes = %d, want the 2 MiB Go ceiling", catalog.MaxUploadBytes)
 	}
-	if len(catalog.Formats) != 3 {
-		t.Fatalf("got %d formats, want exactly pdf/docx/txt", len(catalog.Formats))
+	if len(catalog.Formats) != 4 {
+		t.Fatalf("got %d formats, want exactly pdf/docx/txt/markdown", len(catalog.Formats))
 	}
 	for _, format := range catalog.Formats {
 		if format.MaxBytes != maxGoExtractorFileBytes {
@@ -89,7 +89,7 @@ func TestFormatCatalogFallsBackWhenTheServiceErrors(t *testing.T) {
 	})
 
 	catalog := handlerWithPython(t, mux).formatCatalog(context.Background())
-	if catalog.Available || len(catalog.Formats) != 3 {
+	if catalog.Available || len(catalog.Formats) != 4 {
 		t.Fatalf("catalog = %+v, want the Go fallback rather than an empty list", catalog)
 	}
 }

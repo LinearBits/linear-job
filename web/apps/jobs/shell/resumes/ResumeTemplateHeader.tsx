@@ -1,4 +1,5 @@
 import { tidyResumeText } from '@/platform/api/resumesApi';
+import { safeEmailLink, safePhoneLink, safeWebLink } from '../resume-parser/lib/links';
 import type { ResumeMapping, ResumeTextAlignment } from './data/resumesApi';
 import type { ResumeEditTarget, ResumeTemplateEditor } from './customize/editorModel';
 import { InlineResumeText } from './InlineResumeText';
@@ -17,7 +18,28 @@ interface ResumeTemplateHeaderProps {
   serifLayout: boolean;
   headerAlignment?: ResumeTextAlignment | undefined;
   redactContact: boolean;
+  /** Email, phone and web addresses open; only where the page is read, not edited. */
+  linkContact?: boolean;
   editor?: ResumeTemplateEditor | undefined;
+}
+
+const CONTACT_LINK: Partial<Record<string, (value: string) => string | null>> = {
+  email: safeEmailLink,
+  phone: safePhoneLink,
+};
+
+function ContactText({ text, href }: { text: string; href?: string | null | undefined }) {
+  if (!href) return text;
+  const web = href.startsWith('http');
+  return (
+    <a
+      href={href}
+      className="resume-template__contact-link"
+      {...(web ? { target: '_blank', rel: 'noopener noreferrer nofollow' } : {})}
+    >
+      {text}
+    </a>
+  );
 }
 
 export function ResumeTemplateHeader({
@@ -26,6 +48,7 @@ export function ResumeTemplateHeader({
   serifLayout,
   headerAlignment,
   redactContact,
+  linkContact = false,
   editor,
 }: ResumeTemplateHeaderProps) {
   const t = BASE_THEME;
@@ -64,7 +87,10 @@ export function ResumeTemplateHeader({
           placeholder={label}
         />
       ) : (
-        tidyResumeText(value)
+        <ContactText
+          text={tidyResumeText(value)}
+          href={linkContact ? CONTACT_LINK[field]?.(value) : null}
+        />
       ),
     }));
   const linkItems: HeaderItem[] = linkValues.map((link, index) => ({
@@ -79,7 +105,7 @@ export function ResumeTemplateHeader({
         placeholder="Portfolio or profile link"
       />
     ) : (
-      link
+      <ContactText text={link} href={linkContact ? safeWebLink(link) : null} />
     ),
   }));
   // One contact line keeps the links where the file printed them.

@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router-dom';
 
 const api = vi.hoisted(() => ({
   getApplicant: vi.fn(),
+  getResume: vi.fn(),
   listNotes: vi.fn(),
   listInterviews: vi.fn(),
   createInterview: vi.fn(),
@@ -24,6 +25,9 @@ vi.mock('@jobs/platform/api/employerApi', async (importOriginal) => ({
   listEmployerInterviews: api.listInterviews,
   createEmployerInterview: api.createInterview,
   listEmployerMessageThreads: api.listThreads,
+}));
+vi.mock('@jobs/platform/api/applicantResumeApi', () => ({
+  getApplicantResumeSections: api.getResume,
 }));
 vi.mock('@/platform/api/interviewApi', () => ({
   createInterviewSession: api.createInterviewSession,
@@ -50,6 +54,7 @@ vi.mock('@jobs/shell/components/LearnLink', () => ({
 }));
 
 import { EmployerApiError } from '@jobs/platform/api/employerApi';
+import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { CandidateDetailDrawer } from './CandidateDetailDrawer';
 
 const organization = {
@@ -125,6 +130,45 @@ describe('CandidateDetailDrawer', () => {
     );
   });
   afterEach(cleanup);
+
+  it('explains the résumé and takes a question into the team note', async () => {
+    api.getApplicant.mockResolvedValue({
+      ...applicant,
+      submittedResume: { filename: 'ada.pdf', downloadUrl: 'https://example.test/ada' },
+    });
+    api.getResume.mockResolvedValue({
+      contact: { name: 'Ada Lovelace', email: '', phone: '', location: '', links: [] },
+      summary: '',
+      skills: [{ name: 'Kafka', category: 'Data', tags: [], weight: 1 }],
+      experience: [],
+      projects: [],
+      education: [],
+      certifications: [],
+    });
+    renderDrawer();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Kafka' }));
+    const card = within(screen.getByRole('dialog', { name: 'About Kafka' }));
+    fireEvent.click(card.getByRole('button', { name: /^Add question: You list Kafka/ }));
+    expect((screen.getByLabelText('New note') as HTMLTextAreaElement).value).toBe(
+      'Ask: You list Kafka. Where did you last use it, and what for?',
+    );
+  });
+
+  it('still offers the file when the résumé has no readable copy', async () => {
+    api.getApplicant.mockResolvedValue({
+      ...applicant,
+      submittedResume: { filename: 'ada.pdf', downloadUrl: 'https://example.test/ada' },
+    });
+    api.getResume.mockRejectedValue(new ApiRequestError('not found', 404));
+    renderDrawer();
+    expect(await screen.findByText('ada.pdf')).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText('Loading the résumé')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open' }).getAttribute('href')).toBe(
+      'https://example.test/ada',
+    );
+  });
 
   it('schedules in a new Interview Room and sends the candidate its invite link', async () => {
     const props = renderDrawer();

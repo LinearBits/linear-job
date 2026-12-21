@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
-import { Check, CircleAlert, FileText, Loader2, RefreshCw, Upload, X } from 'lucide-react';
+import { CircleAlert, FileText, KeyRound, Loader2, RefreshCw, Upload, X } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -12,43 +12,17 @@ import {
 } from '@linearbits/sdk/ui';
 import { countWords, MAX_INPUT_CHARACTERS } from '../lib/resumeUtils';
 
-export type IntakeStage = 'idle' | 'extracting' | 'analyzing';
-
-function Step({
-  label,
-  state,
-}: {
-  readonly label: string;
-  readonly state: 'done' | 'active' | 'todo';
-}) {
-  return (
-    <span
-      className={cn(
-        chromeText.xs,
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold',
-        state === 'done' && 'bg-goodbg text-good',
-        state === 'active' && 'bg-[var(--eh-soft-2)] text-[var(--eh-ink)]',
-        state === 'todo' && 'bg-panel2 text-ink3',
-      )}
-    >
-      {state === 'done' && <Check aria-hidden="true" className="size-3" />}
-      {label}
-    </span>
-  );
-}
-
 /**
  * The upload-first entry: drop or choose one résumé, paste its text, or try
- * the sample. While a file is read and analyzed it shows the three steps.
+ * the sample.
  * `takeFocus` puts focus on "Choose résumé" when the panel replaces a result
  * the viewer just put away; a failure that took the focused control with it
- * hands focus to Retry analysis (or Choose résumé).
+ * hands focus to Try again (or Choose résumé).
  */
 export function IntakePanel({
   takeFocus = false,
-  stage,
+  busy,
   fileName,
-  modelName,
   accept,
   formatsLine,
   error,
@@ -58,12 +32,12 @@ export function IntakePanel({
   onText,
   onSample,
   onRetry,
+  onConnectAi,
   onDismissError,
 }: {
   readonly takeFocus?: boolean | undefined;
-  readonly stage: IntakeStage;
+  readonly busy: boolean;
   readonly fileName: string;
-  readonly modelName: string;
   readonly accept: string;
   readonly formatsLine: string;
   readonly error: string | null;
@@ -73,6 +47,8 @@ export function IntakePanel({
   readonly onText: (text: string) => void;
   readonly onSample: () => void;
   readonly onRetry: () => void;
+  /** Set when connecting an AI provider is what gets past the error. */
+  readonly onConnectAi?: (() => void) | undefined;
   readonly onDismissError: () => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -85,7 +61,6 @@ export function IntakePanel({
   const chooseRef = useRef<HTMLButtonElement>(null);
   const retryRef = useRef<HTMLButtonElement>(null);
   const pasteRef = useRef<HTMLTextAreaElement>(null);
-  const busy = stage !== 'idle';
 
   useEffect(() => {
     if (takeFocus) chooseRef.current?.focus();
@@ -162,25 +137,10 @@ export function IntakePanel({
           <span aria-hidden="true" className="erp-chip erp-chip--solid size-12">
             <Loader2 className="size-6 animate-spin motion-reduce:animate-none" />
           </span>
-          <span
-            className={cn(
-              chromeText.tight,
-              'font-semibold tracking-wide text-[var(--eh-ink)] uppercase',
-            )}
-          >
-            {stage === 'extracting' ? 'Reading document' : 'Building the profile'}
-          </span>
-          <strong className={cn(chromeText.title, 'text-ink')}>{fileName}</strong>
+          <strong className={cn(chromeText.title, 'text-ink')}>Reading {fileName}</strong>
           <p className={cn(chromeText.sm, 'text-ink2')}>
-            {stage === 'extracting'
-              ? 'Extracting text and preserving the document structure.'
-              : `Analyzing with ${modelName}.`}
+            Your AI provider is sorting it into sections. This usually takes a few seconds.
           </p>
-          <div aria-hidden="true" className="flex items-center gap-1.5">
-            <Step label="Add résumé" state="done" />
-            <Step label="Read" state={stage === 'extracting' ? 'active' : 'done'} />
-            <Step label="Analyze" state={stage === 'analyzing' ? 'active' : 'todo'} />
-          </div>
         </div>
       ) : (
         <>
@@ -192,7 +152,7 @@ export function IntakePanel({
               {dragging ? 'Drop it here' : 'Drop a résumé here'}
             </h2>
             <p className={cn(chromeText.xs, 'mt-0.5 text-ink3')}>
-              {dragging ? 'Release to start analyzing.' : formatsLine}
+              {dragging ? 'Release to start reading.' : formatsLine}
             </p>
           </div>
           <Btn
@@ -254,7 +214,7 @@ export function IntakePanel({
               {countOf(countWords(pasteDraft), 'word')}
             </span>
             <Btn variant="primary" onClick={submitPaste}>
-              Analyze résumé
+              Read résumé
             </Btn>
           </div>
           {pasteError && (
@@ -276,6 +236,11 @@ export function IntakePanel({
         >
           <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span className="flex-1">{error}</span>
+          {onConnectAi && (
+            <Btn size="xs" icon={<KeyRound className="size-3.5" />} onClick={onConnectAi}>
+              Connect AI
+            </Btn>
+          )}
           {canRetry && (
             <Btn
               ref={retryRef}
@@ -283,7 +248,7 @@ export function IntakePanel({
               icon={<RefreshCw className="size-3.5" />}
               onClick={onRetry}
             >
-              Retry analysis
+              Try again
             </Btn>
           )}
           <button

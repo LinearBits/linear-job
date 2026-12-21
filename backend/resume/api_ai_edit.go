@@ -39,6 +39,9 @@ func mergePresentationMetadata(original, updated json.RawMessage) json.RawMessag
 	if upd.Presentation == nil && orig.Presentation != nil {
 		upd.Presentation = orig.Presentation
 	}
+	if upd.Glossary == nil {
+		upd.Glossary = orig.Glossary
+	}
 	if upd.TemplateID == "" && orig.TemplateID != "" {
 		upd.TemplateID = orig.TemplateID
 	}

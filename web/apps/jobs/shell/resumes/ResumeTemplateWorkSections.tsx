@@ -1,3 +1,4 @@
+import { InsightTitle } from '@/shell/resume-insight/InsightText';
 import { joinPresent, tidyResumeText } from '@/platform/api/resumesApi';
 import type { ResumeExperience, ResumeProject } from './data/resumesApi';
 import {
@@ -9,7 +10,6 @@ import { InlineResumeText } from './InlineResumeText';
 import type { TemplatePageLook } from './templates/templateLook';
 import {
   BASE_THEME,
-  EntitySpan,
   editableTargetProps,
   matchesFocus,
   renderEditableXrayBadges,
@@ -128,9 +128,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntitySpan kind="title" entityKey={role}>
-                        {role}
-                      </EntitySpan>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}
@@ -180,9 +178,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntitySpan kind="title" entityKey={role}>
-                        {role}
-                      </EntitySpan>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}
@@ -248,9 +244,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntitySpan kind="title" entityKey={role}>
-                        {role}
-                      </EntitySpan>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}

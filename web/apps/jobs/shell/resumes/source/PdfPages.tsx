@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfJs } from './pdfjsLoader';
+import { PdfTextLayer } from './PdfTextLayer';
 
 /** Widest a page is drawn: a US Letter page at 96 dpi. */
 const PAGE_MAX_CSS_WIDTH = 816;
@@ -95,16 +96,19 @@ function PdfPageCanvas({
 
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        className="rstudio-file__sheet"
-        role="img"
-        aria-label={`Page ${pageNumber} of ${pageCount} of ${filename}`}
-        style={{
-          width: width > 0 ? `${width}px` : '100%',
-          aspectRatio: ratio ? `1 / ${ratio}` : '8.5 / 11',
-        }}
-      />
+      <div className="rstudio-file__paper" style={{ width: width > 0 ? `${width}px` : '100%' }}>
+        <canvas
+          ref={canvasRef}
+          className="rstudio-file__sheet"
+          role="img"
+          aria-label={`Page ${pageNumber} of ${pageCount} of ${filename}`}
+          style={{
+            width: width > 0 ? `${width}px` : '100%',
+            aspectRatio: ratio ? `1 / ${ratio}` : '8.5 / 11',
+          }}
+        />
+        <PdfTextLayer doc={doc} pageNumber={pageNumber} width={width} />
+      </div>
       {text ? (
         <div className="sr-only" data-pdf-page-text={pageNumber}>
           {text}

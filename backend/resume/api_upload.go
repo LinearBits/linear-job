@@ -8,12 +8,12 @@ import (
 	"net/http"
 	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-bits/shared/resumeread"
 
 	learnresume "github.com/LinearBits/linear-bits/shared/resumekit"
 )
@@ -173,29 +173,25 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	parseStart := time.Now()
-	parseRes, err := client.ParseResumeWithUsage(ctx, extracted.Text)
-	h.recordResumeAIUsageTokens(ctx, p.ID, client, parseStart, parseRes.PromptTokens, parseRes.CompletionTokens, err)
+	reading, err := h.readResume(ctx, p.ID, client, extracted.Text, false)
+	if errors.Is(err, resumeread.ErrUnreadable) {
+		writeResumeExtractionErr(w, extractionOutcome{http.StatusUnprocessableEntity, "resume_ai_empty",
+			"AI couldn’t separate the résumé sections reliably. Check the text or try another model."})
+		return
+	}
 	if err != nil {
 		status, message := llm.ErrorResponse(err, "Your AI provider could not parse this résumé. Check the provider and model in Settings → AI, then try again.")
 		writeResumeExtractionErr(w, extractionOutcome{status, "resume_ai_parse_failed", message})
 		return
 	}
-	reading := parseRes.Raw
-	mapping, ok := storableResumeMapping(reading)
-	var sections Mapping
-	if !ok || json.Unmarshal(mapping, &sections) != nil || !usableAISections(sections) {
-		writeResumeExtractionErr(w, extractionOutcome{http.StatusUnprocessableEntity, "resume_ai_empty",
-			"AI couldn’t separate the résumé sections reliably. Check the text or try another model."})
-		return
-	}
 	if preview {
 		// The editor only merges explicitly selected sections, keeping its own design.
+		sections := reading.sections
 		sections.TemplateID = ""
 		sections.Presentation = nil
 		body := map[string]any{
 			"title": upload.title, "originalFilename": upload.filename, "contentType": upload.contentType,
-			"mapping": sections, "parseMode": "ai",
+			"mapping": sections, "parseMode": "ai", "unplaced": reading.source.Unplaced,
 		}
 		if layout, err := AnalyzeSourceLayout(upload.filename, upload.contentType, upload.data); err == nil && layout != nil {
 			body["sourceLayout"] = layout
@@ -203,9 +199,9 @@ func (h *Handler) readResumeUploadForProfile(w http.ResponseWriter, r *http.Requ
 		httputil.WriteJSON(w, http.StatusOK, body)
 		return
 	}
-	mapping = adoptParsedSectionTitlesOver(nil, adoptSuggestedTemplateOver(nil, mapping))
+	mapping := adoptParsedSectionTitlesOver(nil, adoptSuggestedTemplateOver(nil, reading.mapping))
 	mapping = withUploadSourceLayout(upload.filename, upload.contentType, upload.data, mapping)
-	h.saveNewResume(w, r, p.ID, upload, extracted, mapping, "ai")
+	h.saveNewResume(w, r, p.ID, upload, extracted, mapping, reading.diagnostics(mapping, extracted.Text, extracted.Extraction))
 }
 
 // Studio drafts carry an already edited mapping, never an uploaded source.
@@ -235,7 +231,7 @@ func (h *Handler) handleCreateResumeDraft(w http.ResponseWriter, r *http.Request
 	}
 	title := sanitizeResumeTitle(body.Title)
 	draft := &resumeUploadForm{filename: "resume.txt", contentType: "text/plain", title: title, data: []byte(title), isPublic: body.IsPublic}
-	h.saveNewResume(w, r, p.ID, draft, extractedResume{}, sanitizeMappingSourceStyle(mapping), "basic")
+	h.saveNewResume(w, r, p.ID, draft, extractedResume{}, sanitizeMappingSourceStyle(mapping), nil)
 }
 
 func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner string) bool {
@@ -256,16 +252,17 @@ func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner st
 	return true
 }
 
-func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner string, upload *resumeUploadForm, extracted extractedResume, mapping json.RawMessage, mode string) {
+// saveNewResume stores a new résumé. diagnostics describe the AI reading of an
+// uploaded file, and are nil for a draft made in the Studio.
+func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner string, upload *resumeUploadForm, extracted extractedResume, mapping json.RawMessage, diagnostics *ResumeParseDiagnostics) {
 	ctx := r.Context()
+	mode := "basic"
+	if diagnostics != nil {
+		mode = "ai"
+	}
 	var resume *Resume
 	var err error
 	if ingestion, ok := h.repo.(resumeIngestionStore); ok {
-		var diagnostics *ResumeParseDiagnostics
-		if mode == "ai" {
-			diagnostics = laneParseDiagnostics(mode, mapping, extracted.Extraction)
-			diagnostics.Diagnostics.Ungrounded = groundMapping(mapping, extracted.Text)
-		}
 		resume, err = ingestion.CreateResumeUpload(
 			ctx, owner, upload.title, upload.filename, upload.contentType, upload.data, extracted.Text, mapping, upload.isPublic,
 			"ready", mode, "", diagnostics, BuildResumeChunks(mapping, extracted.Text),

@@ -59,6 +59,15 @@ type Mapping struct {
 	Languages    []string            `json:"languages,omitempty"`
 	TemplateID   string              `json:"templateId,omitempty"`
 	Presentation *ResumePresentation `json:"presentation,omitempty"`
+	// Glossary explains the specialist terms on the résumé for its hover cards.
+	Glossary []Term `json:"glossary,omitempty"`
+}
+
+// Term is one explained term: what it is, and what to ask about it.
+type Term struct {
+	Term string   `json:"term"`
+	What string   `json:"what"`
+	Ask  []string `json:"ask,omitempty"`
 }
 
 type ResumePresentation struct {
@@ -228,6 +237,12 @@ func PreservePresentationMetadata(src, out json.RawMessage) json.RawMessage {
 		if !exists || json.Unmarshal(existing, &outputTemplateID) != nil || outputTemplateID == nil ||
 			strings.TrimSpace(*outputTemplateID) == "" {
 			m["templateId"] = value
+			changed = true
+		}
+	}
+	if value, ok := from["glossary"]; ok {
+		if _, exists := m["glossary"]; !exists {
+			m["glossary"] = value
 			changed = true
 		}
 	}

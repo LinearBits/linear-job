@@ -26,10 +26,9 @@ import {
   Plus,
   Sparkles,
 } from 'lucide-react';
-import { useLiveTechSkills } from '@/content/techSkillsLive';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
-import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
+import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
 import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
 import {
   HoverCardPanel,
@@ -38,29 +37,14 @@ import {
 } from '@jobs/components/hover-card';
 import {
   findSkillSpans,
-  loadSkillVocabulary,
   skillEntryFor,
   skillIdFor,
   skillLabel,
-  skillVocabularyVersion,
 } from '@jobs/shell/jobs/data/skillSpans';
 import { TechSkillInterviewPanel, TechSkillSignalsPanel } from './TechSkillHoverPanels';
 import './TechSkillHover.css';
 
-/**
- * Subscribes to the skill vocabulary and, while the encyclopedia is on, loads
- * it once. Returns a version to key memos on (it bumps when the encyclopedia's
- * entries land) and whether the encyclopedia is open.
- */
-export function useSkillVocabulary(): { version: number; encyclopediaOn: boolean } {
-  const encyclopediaOn = useFeatureFlag('tech');
-  useEffect(() => {
-    if (encyclopediaOn) loadSkillVocabulary();
-  }, [encyclopediaOn]);
-  // Re-renders when the encyclopedia's entries land or change.
-  useLiveTechSkills();
-  return { version: skillVocabularyVersion(), encyclopediaOn };
-}
+export { useSkillVocabulary };
 
 type HoverTab = 'overview' | 'signals' | 'interview' | 'cheatsheet';
 
@@ -106,9 +90,9 @@ export function TechSkillHoverBody({
 
   const hasSignalsTab = Boolean(
     signals &&
-      (signals.expertiseLevels.length > 0 ||
-        signals.strongBulletPatterns.length > 0 ||
-        signals.weakBulletFlags.length > 0),
+    (signals.expertiseLevels.length > 0 ||
+      signals.strongBulletPatterns.length > 0 ||
+      signals.weakBulletFlags.length > 0),
   );
   const hasInterviewTab =
     interviewQuestions.length > 0 || interviewAngles.length > 0 || pitfalls.length > 0;

@@ -47,6 +47,12 @@ export interface ParseNotice {
   resolved: boolean;
 }
 
+const MAX_UNPLACED = 8;
+
+function folded(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
 function hasField(mapping: ResumeMapping | undefined, field: string): boolean {
   if (!mapping) return false;
   const hasText = (value: string | undefined) => Boolean(value?.trim());
@@ -132,6 +138,18 @@ export function parseNotices(
       // Warnings describe the parse itself, so they cannot be auto-resolved.
       resolved: false,
     });
+  }
+  const unplaced = (diagnostics.diagnostics.unplaced ?? []).slice(0, MAX_UNPLACED);
+  if (unplaced.length > 0) {
+    const written = folded(JSON.stringify(mapping ?? {}));
+    for (const line of unplaced) {
+      notices.push({
+        id: `unplaced:${line}`,
+        kind: 'warning',
+        text: `Not in any section: “${line}”`,
+        resolved: written.includes(folded(line)),
+      });
+    }
   }
   return notices;
 }

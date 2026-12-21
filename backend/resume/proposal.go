@@ -49,7 +49,7 @@ func decodeParseProposal(raw []byte) *ResumeParseProposal {
 }
 
 // sameResumeContent reports whether two mappings say the same thing on the
-// page. Inferred tags and weights, the template and the look are left out: an
+// page. Inferred tags and weights, the glossary, the template and the look are left out: an
 // AI re-read tags skills a little differently every run, and a reading that
 // changes only those has nothing for the owner to review.
 func sameResumeContent(a, b json.RawMessage) bool {
@@ -65,6 +65,7 @@ func visibleResumeContent(raw json.RawMessage) ([]byte, bool) {
 	}
 	m.TemplateID = ""
 	m.Presentation = nil
+	m.Glossary = nil
 	for i := range m.Skills {
 		m.Skills[i].Tags = nil
 		m.Skills[i].Weight = 0

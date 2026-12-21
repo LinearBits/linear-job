@@ -57,7 +57,7 @@ describe('useResumeFormats catalog refresh', () => {
     await flushCatalog();
 
     expect(result.current.degraded).toBe(true);
-    // Markdown and JSON Resume are imported in the browser, reader or not.
+    // JSON Resume is imported in the browser, reader or not.
     expect(result.current.extensionList).toBe('PDF, DOCX, TXT, Markdown, JSON');
     expect(result.current.extensionSentence).toBe('PDF, DOCX, TXT, Markdown, or JSON');
     expect(result.current.accept.split(',')).toEqual(
@@ -69,7 +69,7 @@ describe('useResumeFormats catalog refresh', () => {
     });
 
     expect(result.current.degraded).toBe(false);
-    expect(result.current.extensionList).toBe('ODT, Markdown, JSON');
+    expect(result.current.extensionList).toBe('ODT, JSON');
     expect(listResumeFormats).toHaveBeenCalledTimes(2);
   });
 

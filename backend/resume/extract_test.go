@@ -3,6 +3,7 @@ package resume
 import (
 	"archive/zip"
 	"bytes"
+	"strings"
 	"testing"
 )
 
@@ -100,5 +101,15 @@ func TestNormalizeResumeUploadTypeValidatesWideSignatures(t *testing.T) {
 	}
 	if _, err := NormalizeResumeUploadType("bad.html", "text/html", []byte{'<', 0, '>'}, true); err == nil {
 		t.Fatal("expected null-byte .html upload to fail")
+	}
+}
+
+func TestExtractResumeText_markdown(t *testing.T) {
+	got, err := ExtractResumeText("resume.md", "text/markdown", []byte("# Jane Doe\n\n- Go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(got, "Jane Doe") {
+		t.Fatalf("got %q", got)
 	}
 }

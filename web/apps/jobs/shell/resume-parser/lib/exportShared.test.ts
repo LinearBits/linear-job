@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { parseResume } from '../engine';
 import { getResumeTemplate } from '../templates/catalog';
 import { resumeTemplateEngine } from '../templates/templateEngine';
 import { parseHex, softTint, stripHash, visibleWidgets, withAlpha } from './exportShared';
-import { SAMPLE_RESUME } from './resumeUtils';
+import { SAMPLE_READING } from './sampleResume';
 
 describe('export colour helpers', () => {
   it('reads short and long hex colours', () => {
@@ -22,7 +21,7 @@ describe('export colour helpers', () => {
 
 describe('visibleWidgets', () => {
   it('keeps only the sections that have content', () => {
-    const { resume } = parseResume(SAMPLE_RESUME, 'unified-v1');
+    const { resume } = SAMPLE_READING;
     const document = resumeTemplateEngine.expand(
       { ...resume, awards: [] },
       getResumeTemplate('editorial'),

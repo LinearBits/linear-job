@@ -4,16 +4,18 @@ Thank you for helping improve `linear-job`.
 
 ## Propose a change
 
-1. Create a topic branch from `main` in your checkout.
-2. Install the required toolchain (Node.js `24.19.0` where applicable) and dependencies.
-3. Make focused, clean edits with tests covering any changed behavior.
-4. Verify everything passes cleanly:
+1. Clone `linear-bits`, `linear-erp` and this repository side by side, and install Node.js `24.19.0` and Go `1.26.11`. The [development guide](docs/DEVELOPMENT.md) has the commands.
+2. Create a topic branch from `main`.
+3. Make a focused change with tests for any behavior you change. Update the matching [document](docs/README.md) too.
+4. Run the checks:
 
 ```bash
-node scripts/check-arch.mjs
-go -C backend vet ./...
-go -C backend test -short ./...
+make check
+npm --prefix ../linear-bits/web run test:jobs -- <file>
+npm --prefix ../linear-bits/web run typecheck
 ```
+
+The last two are for web changes and need `make -C ../linear-bits install` once. If you changed database code, also run the [integration tests](docs/DEVELOPMENT.md#integration-tests).
 
 5. Open a pull request describing what changed, why, and how it was tested.
 

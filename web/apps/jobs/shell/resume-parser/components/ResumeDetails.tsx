@@ -14,6 +14,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, PageGrid, PageStack, RADIUS_CTRL } from '@linearbits/sdk/ui';
+import { InsightText } from '@/shell/resume-insight/InsightText';
 import { formatDateRange } from '../lib/resumeUtils';
 import { safeEmailLink, safePhoneLink, safeWebLink } from '../lib/links';
 import type { ParsedResume } from '../lib/types';
@@ -168,7 +169,7 @@ export function ResumeDetails({
         resume={resume}
       >
         <p className={cn(chromeText.sm, 'max-w-[75ch] leading-relaxed text-ink2')}>
-          {resume.summary}
+          <InsightText text={resume.summary} />
         </p>
       </ProfileSection>
 
@@ -189,7 +190,7 @@ export function ResumeDetails({
                 'rounded-full border border-[var(--eh-line)] bg-[var(--eh-soft)] px-2 py-0.5 text-ink',
               )}
             >
-              {skill}
+              <InsightText text={skill} whole />
             </li>
           ))}
         </ul>
@@ -234,7 +235,9 @@ export function ResumeDetails({
                     )}
                   >
                     {experience.highlights.map((highlight, highlightIndex) => (
-                      <li key={`${highlight}-${highlightIndex}`}>{highlight}</li>
+                      <li key={`${highlight}-${highlightIndex}`}>
+                        <InsightText text={highlight} />
+                      </li>
                     ))}
                   </ul>
                 )}
@@ -299,7 +302,7 @@ export function ResumeDetails({
                   </header>
                   {project.description && (
                     <p className={cn(chromeText.xs, 'mt-1 leading-relaxed text-ink2')}>
-                      {project.description}
+                      <InsightText text={project.description} />
                     </p>
                   )}
                   {project.technologies.length > 0 && (
@@ -312,7 +315,7 @@ export function ResumeDetails({
                             'rounded-full bg-panel2 px-1.5 py-0.5 text-ink2',
                           )}
                         >
-                          {technology}
+                          <InsightText text={technology} whole />
                         </li>
                       ))}
                     </ul>

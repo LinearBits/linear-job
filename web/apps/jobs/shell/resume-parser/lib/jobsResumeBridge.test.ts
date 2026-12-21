@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   fromJobsResumeMapping,
   saveParsedResumeToJobsLibrary,
-  synthesizedResumeText,
   toJobsResumeMapping,
 } from './jobsResumeBridge';
 import type { ParsedResume } from './types';
@@ -50,6 +49,7 @@ const sampleParsed: ParsedResume = {
   ],
   certifications: ['CKA — Cloud Native Computing Foundation'],
   languages: ['English', 'French'],
+  glossary: [{ term: 'WASM', what: 'A portable binary format.', ask: ['Why WASM here?'] }],
 };
 
 describe('jobsResumeBridge', () => {
@@ -83,19 +83,11 @@ describe('jobsResumeBridge', () => {
     );
 
     const roundTrip = fromJobsResumeMapping(mapping);
-    expect(roundTrip.parsed.name).toBe('Ada Lovelace');
-    expect(roundTrip.parsed.email).toBe('ada@linearbits.com');
-    expect(roundTrip.parsed.skills).toEqual(['Go', 'TypeScript', 'PostgreSQL']);
-    expect(roundTrip.parsed.experience[0]?.company).toBe('LinearBits');
-    expect(roundTrip.parsed.education[0]?.institution).toBe('University of London');
-    expect(roundTrip.plainText).toContain('Ada Lovelace');
-    expect(roundTrip.plainText).toContain('EXPERIENCE');
-  });
-
-  it('synthesizes readable plain text from a ParsedResume for parser re-analysis', () => {
-    const text = synthesizedResumeText(sampleParsed);
-    expect(text).toContain('Principal Distributed Systems Engineer');
-    expect(text).toContain('PostgreSQL');
-    expect(text).toContain('University of London');
+    expect(roundTrip.name).toBe('Ada Lovelace');
+    expect(roundTrip.email).toBe('ada@linearbits.com');
+    expect(roundTrip.skills).toEqual(['Go', 'TypeScript', 'PostgreSQL']);
+    expect(roundTrip.experience[0]?.company).toBe('LinearBits');
+    expect(roundTrip.education[0]?.institution).toBe('University of London');
+    expect(roundTrip.glossary).toEqual(sampleParsed.glossary);
   });
 });

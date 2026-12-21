@@ -1,0 +1,23 @@
+/* Printing (or saving as PDF) gives the résumé alone, without the page around it. */
+@media print {
+  body:has(.public-resume) .app-header {
+    display: none;
+  }
+
+  .public-resume {
+    max-width: none;
+    padding: 0;
+  }
+
+  .public-resume__page {
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .public-resume .resume-entity {
+    text-decoration: none;
+    background: none;
+  }
+}

@@ -4,14 +4,8 @@ import { chromeText, cn, PageStack } from '@linearbits/sdk/ui';
 
 const note = cn(chromeText.xs, 'flex items-center justify-center gap-1.5 text-center text-ink3');
 
-/** The first screen: a short promise, the intake (children), the model choice, and privacy notes. */
-export function ParserLanding({
-  modelPicker,
-  children,
-}: {
-  readonly modelPicker: ReactNode;
-  readonly children: ReactNode;
-}) {
+/** The first screen: a short promise, the intake (children), and where the file goes. */
+export function ParserLanding({ children }: { readonly children: ReactNode }) {
   return (
     <PageStack className="mx-auto w-full max-w-3xl">
       <div className="pt-2 text-center">
@@ -22,21 +16,20 @@ export function ParserLanding({
           )}
         >
           <Sparkles aria-hidden="true" className="size-3.5" />
-          In-browser analysis
+          Read by AI
         </span>
         <h2 className="erp-hero__title mt-2 text-[1.5rem] leading-tight font-semibold">
-          See what the parser finds in your résumé
+          Turn a résumé into something you can explore
         </h2>
         <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-          Choose a file or paste your text to review your experience, education, and skills.
+          Choose a file or paste the text, then hover over any skill to see what it is and what you may be asked.
         </p>
       </div>
       {children}
-      <div className="flex justify-center">{modelPicker}</div>
       <PageStack tight>
         <p className={note}>
           <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
-          Your file stays in this browser tab during analysis.
+          Your connected AI provider reads the text once. Nothing is saved until you save it.
         </p>
         <p className={note}>
           <FileText aria-hidden="true" className="size-3.5 shrink-0" />

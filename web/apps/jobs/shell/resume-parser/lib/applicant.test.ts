@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { parseResume } from '../engine';
 import { applicantHandoff, applicantNotes, displayName, resumeLinkOptions } from './applicant';
 import { createDraft, createResume } from './editorDraft';
-import { SAMPLE_RESUME } from './resumeUtils';
+import { SAMPLE_READING } from './sampleResume';
 
-const resume = parseResume(SAMPLE_RESUME, 'unified-v1').resume;
+const resume = SAMPLE_READING.resume;
 
 describe('applicant from a parsed résumé', () => {
   it('hands Recruitment the name, email, notes and links', () => {
@@ -20,9 +19,9 @@ describe('applicant from a parsed résumé', () => {
   it('writes a recruiter digest of the résumé as notes', () => {
     const notes = applicantNotes(resume);
     expect(notes).toContain('Senior Product Engineer');
-    expect(notes).toContain('Phone: +1 512-555-0148 · Location: Austin, TX');
-    expect(notes).toContain('- Senior Product Engineer, Northstar Labs (2021-03 — Present)');
-    expect(notes).toContain('- B.S. Computer Science, University of Texas at Austin (2017)');
+    expect(notes).toContain('Phone: (512) 555-0148 · Location: Austin, TX');
+    expect(notes).toContain('- Senior Product Engineer, Northstar Labs (March 2021 — Present)');
+    expect(notes).toContain('- B.S. in Computer Science, University of Texas at Austin (2017)');
     expect(notes).toMatch(/^Skills: TypeScript, React/m);
   });
 

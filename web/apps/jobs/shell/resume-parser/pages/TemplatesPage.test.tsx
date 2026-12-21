@@ -3,9 +3,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PageKitProvider } from '@linearbits/sdk/ui';
-import { parseResume } from '../engine';
-import { SAMPLE_RESUME } from '../lib/resumeUtils';
-import { applyAnalysis, resetParserSession } from '../lib/session';
+import { SAMPLE_READING } from '../lib/sampleResume';
+import { openReading, resetParserSession } from '../lib/session';
 import { readExportPreferences } from '../templates/preferences';
 import { resumeParserPageKitHost } from '../pageKitHost';
 import TemplatesPage from './TemplatesPage';
@@ -53,13 +52,13 @@ const templateNames = () =>
 
 describe('TemplatesPage', () => {
   it('previews the parsed résumé, filters, and sets the download template', () => {
-    applyAnalysis(parseResume(SAMPLE_RESUME, 'unified-v1'));
+    openReading('Sample résumé', SAMPLE_READING);
     render(
       <MemoryRouter>
         <TemplatesPage />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Previewing MAYA CHEN’s parsed résumé.')).toBeTruthy();
+    expect(screen.getByText('Previewing Maya Chen’s parsed résumé.')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Use Editorial template' }));
     expect(readExportPreferences().templateId).toBe('editorial');
@@ -110,7 +109,7 @@ describe('TemplatesPage', () => {
   });
 
   it('lists templates compactly and can preview the sample instead of the parsed résumé', () => {
-    applyAnalysis(parseResume(SAMPLE_RESUME, 'unified-v1'));
+    openReading('Sample résumé', SAMPLE_READING);
     render(
       <MemoryRouter>
         <TemplatesPage />

@@ -32,6 +32,13 @@ const DEGRADED_CATALOG = {
       maxBytes: 0,
     },
     { id: 'txt', label: 'TXT', extensions: ['.txt'], mimeTypes: ['text/plain'], maxBytes: 0 },
+    {
+      id: 'markdown',
+      label: 'Markdown',
+      extensions: ['.md', '.markdown'],
+      mimeTypes: ['text/markdown'],
+      maxBytes: 0,
+    },
   ],
 };
 
@@ -147,7 +154,7 @@ describe('ResumeIntake', () => {
     expect(props.onUploaded).not.toHaveBeenCalled();
   });
 
-  it('size-checks JSON and Markdown imports too, and says how big the file is', async () => {
+  it('size-checks JSON imports too, and says how big the file is', async () => {
     renderIntake();
     await screen.findByText(
       'PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default · parsed with your AI provider',
@@ -179,6 +186,17 @@ describe('ResumeIntake', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Choose a PDF, DOCX, TXT, Markdown, or JSON résumé.');
     expect(api.uploadResume).not.toHaveBeenCalled();
+  });
+
+  it('sends a Markdown résumé to the reader like any other file', async () => {
+    api.uploadResume.mockResolvedValue({ ok: true, resume: { id: 'r1' } });
+    const props = renderIntake();
+    await screen.findByText(/parsed with your AI provider/);
+    fireEvent.change(screen.getByLabelText('Upload résumé file'), {
+      target: { files: [new File(['# Ada'], 'ada.md', { type: 'text/markdown' })] },
+    });
+    await waitFor(() => expect(props.onUploaded).toHaveBeenCalledWith({ id: 'r1' }));
+    expect(api.uploadResume).toHaveBeenCalledTimes(1);
   });
 
   it('explains the limit instead of offering an upload when four résumés are saved', () => {

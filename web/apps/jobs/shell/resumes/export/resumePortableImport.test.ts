@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseJsonResumeImport,
-  parseMarkdownResumeImport,
   resumeStandaloneHtml,
 } from './resumePortableImport';
 
@@ -36,27 +35,11 @@ describe('resumePortableImport', () => {
     expect(parsed?.mapping.skills?.map((s) => s.name)).toEqual(['Go', 'Rust']);
   });
 
-  it('parses Markdown résumés and exports standalone HTML with optional redaction', () => {
-    const md = `# Ada Lovelace
-Staff Engineer
-ada@example.com
-
-## Summary
-Systems engineer focused on reliability.
-
-## Skills
-Backend: Go, PostgreSQL
-
-## Experience
-### Staff Engineer @ LinearBits
-- Reduced p99 latency by 45% across core APIs.
-`;
-    const imported = parseMarkdownResumeImport(md);
-    expect(imported.mapping.contact?.name).toBe('Ada Lovelace');
-    expect(imported.mapping.skills?.length).toBe(2);
-    expect(imported.mapping.experience?.[0]?.bullets?.[0]?.text).toContain('45%');
-
-    const redacted = resumeStandaloneHtml(imported.mapping, 'Ada CV', { redactContact: true });
+  it('exports standalone HTML with optional redaction', () => {
+    const imported = parseJsonResumeImport(
+      JSON.stringify({ basics: { name: 'Ada Lovelace', email: 'ada@example.com' } }),
+    );
+    const redacted = resumeStandaloneHtml(imported!.mapping, 'Ada CV', { redactContact: true });
     expect(redacted).toContain('Ada Lovelace');
     expect(redacted).not.toContain('ada@example.com');
   });

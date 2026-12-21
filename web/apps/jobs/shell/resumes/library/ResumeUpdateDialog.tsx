@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils/cn';
 import { showProviderSettings } from '../data/resumeIntakeErrors';
 import { isOpenAIKeyError } from '../formatResumeAiError';
 import { previewResumeFile, type ResumeMapping } from '../data/resumesApi';
-import { parseJsonResumeImport, parseMarkdownResumeImport } from '../export/resumePortableImport';
+import { parseJsonResumeImport } from '../export/resumePortableImport';
 import { diffResumes } from '../history/resumeHistory';
 import { useResumeFormats } from '../useResumeFormats';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
@@ -53,7 +53,7 @@ function inFile(mapping: ResumeMapping, id: MergeSection): boolean {
 
 /**
  * Update an existing résumé slot from a newer file of any type the intake
- * takes (the reader's formats, plus Markdown and JSON Resume): previews
+ * takes (the reader's formats, plus JSON Resume): previews
  * section diffs first and lets the user cherry-pick which sections to merge
  * without losing their template or history.
  */
@@ -80,7 +80,7 @@ export function ResumeUpdateDialog({
   const openConnect = useCallback(() => {
     if (connectAi) {
       connectAi.openConnectAi({
-        reason: 'Connect your LLM to parse PDF, Word, or text updates. JSON and Markdown files merge without an LLM.',
+        reason: 'Connect an AI provider to read an updated résumé. JSON Resume files merge without one.',
         onConnected: () => access.refresh(),
       });
       return;
@@ -128,9 +128,7 @@ export function ResumeUpdateDialog({
         return;
       }
       const lower = file.name.toLowerCase();
-      const isStructured =
-        lower.endsWith('.json') || lower.endsWith('.md') || lower.endsWith('.markdown');
-      if (!isStructured && access.status === 'checking') {
+      if (!lower.endsWith('.json') && access.status === 'checking') {
         pendingFileRef.current = file;
         setError('');
         setIncomingName(file.name);
@@ -157,17 +155,10 @@ export function ResumeUpdateDialog({
           setIncomingMapping(parsed.mapping);
           return;
         }
-        if (lower.endsWith('.md') || lower.endsWith('.markdown')) {
-          const text = await file.text();
-          if (!current()) return;
-          const parsed = parseMarkdownResumeImport(text, currentTitle);
-          setIncomingMapping(parsed.mapping);
-          return;
-        }
         if (!aiReady) {
           setError(
-            'Connect your own LLM provider to parse PDF, Word, or text updates. JSON and Markdown files merge without an LLM.',
-            'provider_key_required',
+            'Connect an AI provider to read this file. JSON Resume files merge without one.',
+            'resume_ai_key_required',
           );
           return;
         }

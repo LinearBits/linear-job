@@ -54,6 +54,15 @@ describe('parseNotices', () => {
     expect(parseNotices(undefined, emptyMapping())).toEqual([]);
   });
 
+  it('lists lines the reader could not place, until the résumé holds them', () => {
+    const found = diagnostics({ unplaced: ['Open to relocation', 'Volunteer firefighter'] });
+    const notices = parseNotices(found, { ...emptyMapping(), summary: 'Open to relocation.' });
+    expect(notices.map(({ text, resolved }) => [text, resolved])).toEqual([
+      ['Not in any section: “Open to relocation”', true],
+      ['Not in any section: “Volunteer firefighter”', false],
+    ]);
+  });
+
   it('describes missing fields in human terms and points at the editor field', () => {
     const notices = parseNotices(diagnostics({ missingFields: ['phone'] }), emptyMapping());
 

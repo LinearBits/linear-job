@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { parseResume } from '../engine';
-import { SAMPLE_RESUME } from '../lib/resumeUtils';
+import { SAMPLE_READING } from '../lib/sampleResume';
 import { readExportPreferences, writeExportPreferences } from '../templates/preferences';
 import { RESUME_WIDGET_IDS } from '../templates/types';
 import { DownloadMenu } from './DownloadMenu';
@@ -14,7 +13,7 @@ afterEach(() => {
 
 describe('DownloadMenu', () => {
   it('chooses which sections go into a download', () => {
-    render(<DownloadMenu result={parseResume(SAMPLE_RESUME, 'unified-v1')} />);
+    render(<DownloadMenu result={SAMPLE_READING} />);
     fireEvent.click(screen.getByRole('button', { name: /Download/ }));
 
     fireEvent.click(screen.getByRole('checkbox', { name: /Skills/ }));
@@ -28,7 +27,7 @@ describe('DownloadMenu', () => {
 
   it('blocks downloads until a section is selected, and Reset restores them', () => {
     writeExportPreferences({ ...readExportPreferences(), widgetIds: [] });
-    render(<DownloadMenu result={parseResume(SAMPLE_RESUME, 'unified-v1')} />);
+    render(<DownloadMenu result={SAMPLE_READING} />);
     fireEvent.click(screen.getByRole('button', { name: /Download/ }));
 
     expect(screen.getByText('Select at least one section to export.')).toBeTruthy();
@@ -40,7 +39,7 @@ describe('DownloadMenu', () => {
   });
 
   it('closes after a download and hands focus back to the Download button', async () => {
-    render(<DownloadMenu result={parseResume(SAMPLE_RESUME, 'unified-v1')} />);
+    render(<DownloadMenu result={SAMPLE_READING} />);
     const trigger = screen.getByRole('button', { name: /Download/ });
     fireEvent.click(trigger);
     const json = screen.getByRole('button', { name: /JSON/ });

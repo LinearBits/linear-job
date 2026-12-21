@@ -61,8 +61,8 @@ export interface ResumeFormatsState {
   catalog: ResumeFormatCatalog;
   /**
    * Ready-made `accept` attribute for a file input. This and the lists below
-   * cover what the intake really takes: the server's formats plus Markdown
-   * and JSON Resume, which are imported in the browser.
+   * cover what the intake really takes: the server's formats plus JSON
+   * Resume, which is imported in the browser.
    */
   accept: string;
   /** "PDF, DOCX, TXT, Markdown, JSON" — for the dropzone's supporting line. */

@@ -101,17 +101,18 @@ export function CreditsWidget() {
 
   const credits = state.phase === 'ready' ? state.credits : null;
   const available = credits?.availableBalance ?? credits?.balance ?? 0;
+  const availableLabel = available.toLocaleString();
   const badge = credits
     ? credits.unlimited
       ? '∞'
-      : String(available)
+      : availableLabel
     : state.phase === 'error'
       ? '—'
       : null;
   const label = credits
     ? credits.unlimited
       ? 'Application credits: unlimited'
-      : `Application credits: ${available} left`
+      : `Application credits: ${availableLabel} left`
     : state.phase === 'error'
       ? 'Application credits: could not load'
       : 'Application credits: loading';
@@ -165,7 +166,7 @@ export function CreditsWidget() {
                   {credits?.unlimited
                     ? 'Unlimited application credits'
                     : credits
-                      ? `${available} application credit${available === 1 ? '' : 's'} left`
+                      ? `${availableLabel} application credit${available === 1 ? '' : 's'} left`
                       : 'Application credits'}
                 </p>
                 <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
@@ -174,8 +175,8 @@ export function CreditsWidget() {
                 </p>
                 {credits && !credits.unlimited && credits.reserved > 0 ? (
                   <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
-                    AI Apply runs in progress are holding {credits.reserved} of your{' '}
-                    {credits.balance}.
+                    AI Apply runs in progress are holding {credits.reserved.toLocaleString()} of
+                    your {credits.balance.toLocaleString()}.
                   </p>
                 ) : null}
                 {credits &&
@@ -191,7 +192,7 @@ export function CreditsWidget() {
                 {credits && !credits.unlimited && credits.monthlyAllowance !== null ? (
                   <p className="mt-1 text-[length:var(--fs-xs)] text-ink3">
                     {credits.monthlyAllowance > 0
-                      ? `Your plan adds ${credits.monthlyAllowance} each month, next on ${creditRefillLabel()}.`
+                      ? `Your plan adds ${credits.monthlyAllowance.toLocaleString()} each month, next on ${creditRefillLabel()}.`
                       : 'Your plan has no monthly refill.'}{' '}
                     <a href={CREDIT_PLANS_HREF} className="underline underline-offset-2">
                       Compare plans
@@ -233,17 +234,19 @@ export function CreditsWidget() {
                         <span className="min-w-0 flex-1 truncate text-ink2">
                           {reasonLabel(entry)}
                         </span>
-                        <span className="text-ink3">{relativeTime(entry.createdAt)}</span>
+                        <span className="shrink-0 whitespace-nowrap text-ink3">
+                          {relativeTime(entry.createdAt)}
+                        </span>
                         <span
                           className={cn(
-                            'w-8 text-right font-medium tabular-nums',
+                            'shrink-0 whitespace-nowrap text-right font-medium tabular-nums',
                             entry.delta < 0 ? 'text-ink2' : 'text-good',
                           )}
                         >
                           {entry.delta > 0
-                            ? `+${entry.delta}`
+                            ? `+${entry.delta.toLocaleString()}`
                             : entry.delta < 0
-                              ? `−${Math.abs(entry.delta)}`
+                              ? `−${Math.abs(entry.delta).toLocaleString()}`
                               : '0'}
                         </span>
                       </li>

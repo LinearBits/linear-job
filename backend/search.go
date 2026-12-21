@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
+
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -12,8 +14,13 @@ import (
 
 var careerSearchLikeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
 
+// companyMatchSQL is written on lower(name) and lower(domain), the expressions
+// that hold trigram indexes.
+const companyMatchSQL = `(lower(c.name) LIKE lower(q.pat) ESCAPE '\' OR lower(c.domain) LIKE lower(q.pat) ESCAPE '\')`
+
+// NOT MATERIALIZED lets the planner see the searched text itself.
 const careerSearchSQL = `
-WITH q AS (
+WITH q AS NOT MATERIALIZED (
   SELECT websearch_to_tsquery('english', $2) AS tsq,
          $2::text AS raw,
          $3::text AS pat
@@ -56,10 +63,10 @@ hits AS (
          concat_ws(' · ', NULLIF(c.domain, ''), NULLIF(c.ats_provider, '')),
          GREATEST(
            similarity(c.name, q.raw),
-           CASE WHEN lower(c.name) = lower(q.raw) THEN 0.92 WHEN c.name ILIKE q.pat ESCAPE '\' THEN 0.58 ELSE 0.0 END
+           CASE WHEN lower(c.name) = lower(q.raw) THEN 0.92 WHEN lower(c.name) LIKE lower(q.pat) ESCAPE '\' THEN 0.58 ELSE 0.0 END
          )::float8
     FROM linear_job.jobtrace_companies c, q
-   WHERE (c.name ILIKE q.pat ESCAPE '\' OR c.domain ILIKE q.pat ESCAPE '\')
+   WHERE ` + companyMatchSQL + `
      AND c.ats_provider <> 'extension'
      AND EXISTS (
        SELECT 1
@@ -93,7 +100,9 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 		limit = 12
 	}
 	pat := "%" + careerSearchLikeEscaper.Replace(q) + "%"
-	rows, err := h.db.Pool().Query(ctx, careerSearchSQL, uid, q, pat, limit)
+	// Planned for this text: two letters hold no trigram, and a plan shared by all
+	// searches would walk both indexes for them.
+	rows, err := h.db.Pool().Query(ctx, careerSearchSQL, pgx.QueryExecModeCacheDescribe, uid, q, pat, limit)
 	if err != nil {
 		return nil, err
 	}

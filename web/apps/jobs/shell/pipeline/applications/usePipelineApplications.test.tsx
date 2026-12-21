@@ -344,7 +344,7 @@ describe('usePipelineApplications', () => {
     await act(async () => result.current.addJob('job-older'));
     expect(result.current.applications.map((row) => row.id)).toEqual(['older', 'newest']);
     expect(result.current.total).toBe(101);
-    expect(fetchResult).toHaveBeenLastCalledWith('/api/jobs/applications?limit=1&offset=0');
+    expect(fetchResult).toHaveBeenLastCalledWith('/api/jobs/applications?view=counts');
   });
 
   it('reconciles stage totals when an existing card changes status', async () => {
@@ -539,9 +539,71 @@ describe('usePipelineApplications', () => {
     expect(result.current.hasMore).toBe(true);
     act(() => result.current.loadMore());
     await waitFor(() => expect(result.current.loadingMore).toBe(false));
-    expect(fetchResult).toHaveBeenNthCalledWith(2, '/api/jobs/applications?limit=100&offset=100');
-    expect(fetchResult).toHaveBeenNthCalledWith(3, '/api/jobs/applications?limit=100&offset=200');
+    expect(fetchResult).toHaveBeenNthCalledWith(
+      2,
+      '/api/jobs/applications?view=summary&limit=100&offset=100',
+    );
+    expect(fetchResult).toHaveBeenNthCalledWith(
+      3,
+      '/api/jobs/applications?view=summary&limit=100&offset=200',
+    );
     expect(result.current.hasMore).toBe(false);
+    expect(result.current.needsRefresh).toBe(true);
+  });
+
+  it('keeps every row up while a refresh reads the loaded pages again', async () => {
+    const ids = (from: number, to: number) =>
+      Array.from({ length: to - from }, (_, index) => `job-${from + index}`);
+    const answers: ((value: ReturnType<typeof page>) => void)[] = [];
+    fetchResult
+      .mockResolvedValueOnce(page(ids(0, 100), 250))
+      .mockResolvedValueOnce(page(ids(100, 200), 250, 100))
+      .mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.applications).toHaveLength(200));
+
+    act(() => result.current.reload());
+    expect(result.current.applications).toHaveLength(200);
+    // job-0 was deleted elsewhere and job-new added; job-150 is gone too.
+    await act(async () => answers.shift()!(page(['job-new', ...ids(1, 100)], 249)));
+    expect(result.current.applications).toHaveLength(201);
+    expect(result.current.applications[0]?.id).toBe('job-new');
+    expect(result.current.loading).toBe(true);
+
+    const second = ids(100, 201).filter((id) => id !== 'job-150');
+    await act(async () => answers.shift()!(page(second, 249, 100)));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.applications.map((row) => row.id)).toEqual([
+      'job-new',
+      ...ids(1, 100),
+      ...second,
+    ]);
+    expect(result.current.hasMore).toBe(true);
+    expect(fetchResult).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps the rows and offers a refresh when a later page of a refresh fails', async () => {
+    const ids = Array.from({ length: 200 }, (_, index) => `job-${index}`);
+    fetchResult
+      .mockResolvedValueOnce(page(ids.slice(0, 100), 200))
+      .mockResolvedValueOnce(page(ids.slice(100), 200, 100))
+      .mockResolvedValueOnce(page(ids.slice(0, 100), 200))
+      .mockResolvedValueOnce({ ok: false, error: 'offline' })
+      .mockResolvedValueOnce(page(ids.slice(100), 200, 100));
+    const { result } = renderHook(() => usePipelineApplications(true));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.applications).toHaveLength(200));
+
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.error).toBe('offline'));
+    expect(result.current.loading).toBe(false);
+    expect(result.current.applications).toHaveLength(200);
+    act(() => result.current.loadMore());
+    await waitFor(() => expect(result.current.error).toBeNull());
+    expect(result.current.applications).toHaveLength(200);
     expect(result.current.needsRefresh).toBe(true);
   });
 

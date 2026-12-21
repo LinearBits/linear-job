@@ -2,13 +2,11 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -27,97 +25,64 @@ func (r *Repository) ListApplications(ctx context.Context, profileID string, lim
 	if offset < 0 {
 		offset = 0
 	}
-	statusParam := pgtype.Text{String: status, Valid: status != ""}
-	searchParam := pgtype.Text{String: search, Valid: search != ""}
-	var total int64
-	if search == "" {
-		total, err = r.db.Q.CountJobtraceApplications(ctx, postgres.CountJobtraceApplicationsParams{
-			ProfileID: uid,
-			Status:    statusParam,
-		})
-	} else {
-		total, err = r.db.Q.CountJobtraceApplicationsSearch(ctx, postgres.CountJobtraceApplicationsSearchParams{
-			ProfileID:   uid,
-			Status:      statusParam,
-			SearchQuery: search,
-		})
-	}
+	rows, err := r.db.Pool().Query(ctx, applicationsPageSQL, uid, status, search, limit, offset)
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	rows, err := r.db.Q.ListJobtraceApplications(ctx, postgres.ListJobtraceApplicationsParams{
-		ProfileID:   uid,
-		Status:      statusParam,
-		SearchQuery: searchParam,
-		PageLimit:   int32(limit),
-		PageOffset:  int32(offset),
-	})
+	out, err := scanApplicationRows(rows, limit)
 	if err != nil {
 		return ApplicationsPage{}, err
 	}
-	out := make([]Application, len(rows))
-	for i, row := range rows {
-		out[i] = applicationFromRow(postgres.GetJobtraceApplicationRow(row))
+	total, err := r.countApplications(ctx, uid, status, search, offset, len(out), limit)
+	if err != nil {
+		return ApplicationsPage{}, err
 	}
-	r.attachApplicationsLeadFields(ctx, out)
 	return ApplicationsPage{
 		Applications: out,
-		Total:        int(total),
+		Total:        total,
 		Limit:        limit,
 		Offset:       offset,
 	}, nil
 }
 
-// applicationSelectSQL is GetJobtraceApplication's select list and joins, in
-// the same column order, so each row scans into that row type and maps like a
-// single read.
-const applicationSelectSQL = `
-select
-  a.id::text,
-  coalesce(a.job_id::text, '')::text as job_id,
-  a.status,
-  a.notes,
-  a.resume_id,
-  a.resume_variant_id,
-  a.cover_letter_id,
-  a.kit_ready,
-  a.apply_method,
-  a.answers_snapshot,
-  a.source_url,
-  a.canonical_url,
-  a.ats_provider,
-  a.external_job_id,
-  coalesce(a.capture_payload->>'location', '')::text as captured_location,
-  coalesce(a.capture_payload->>'description', '')::text as captured_description, a.pipeline_activity_at,
- coalesce(a.capture_payload->>'source','')::text as capture_source,
- (a.capture_payload->'forwardedEmail')::jsonb as forwarded_email,
-  a.job_title,
-  a.job_company,
-  a.applied_at,
-  a.created_at,
-  a.updated_at,
-  j.id as live_job_id,
-  j.company_id as live_company_id,
-  c.name as company_name,
-  c.slug as company_slug,
-  c.ats_provider as company_ats_provider,
-  c.logo_url as company_logo_url,
-  j.title as live_title,
-  j.location,
-  j.remote,
-  j.department,
-  j.apply_url,
-  j.apply_email,
-  j.role_category,
-  j.status as job_status,
-  j.ghost_score,
-  j.first_seen_at,
-  j.last_seen_at,
-  j.last_changed_at,
-  j.disappeared_at
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id`
+// countApplications is the size of the whole filtered list. The last page
+// already says it: only a full page, or an empty one past the start, asks.
+func (r *Repository) countApplications(ctx context.Context, profileID pgtype.UUID, status, search string, offset, got, limit int) (int, error) {
+	if got < limit && (got > 0 || offset == 0) {
+		return offset + got, nil
+	}
+	statusParam := pgtype.Text{String: status, Valid: status != ""}
+	if search == "" {
+		total, err := r.db.Q.CountJobtraceApplications(ctx, postgres.CountJobtraceApplicationsParams{
+			ProfileID: profileID,
+			Status:    statusParam,
+		})
+		return int(total), err
+	}
+	total, err := r.db.Q.CountJobtraceApplicationsSearch(ctx, postgres.CountJobtraceApplicationsSearchParams{
+		ProfileID:   profileID,
+		Status:      statusParam,
+		SearchQuery: search,
+	})
+	return int(total), err
+}
+
+// applicationsPageSQL is one page of the caller's applications, newest first,
+// optionally narrowed to a status and a search text.
+const applicationsPageSQL = applicationSelectSQL + `
+where a.profile_id = $1
+  and ($2::text = '' or a.status = $2::text)
+  and ($3::text = ''
+    or strpos(lower(a.job_title), lower($3::text)) > 0
+    or strpos(lower(a.job_company), lower($3::text)) > 0
+    or strpos(lower(a.notes), lower($3::text)) > 0
+    or strpos(lower(a.canonical_url), lower($3::text)) > 0
+    or strpos(lower(a.capture_payload->>'location'), lower($3::text)) > 0
+    or strpos(lower(j.title), lower($3::text)) > 0
+    or strpos(lower(j.location), lower($3::text)) > 0
+    or strpos(lower(c.name), lower($3::text)) > 0)
+order by a.updated_at desc, a.id desc
+limit $4 offset $5`
 
 // applicationsByJobSQL reads the caller's applications for a set of catalog
 // jobs in one query.
@@ -163,8 +128,29 @@ func (r *Repository) ExportApplications(ctx context.Context, profileID, status s
 	if err != nil {
 		return nil, fmt.Errorf("export applications: %w", err)
 	}
-	r.attachApplicationsLeadFields(ctx, out)
 	return out, nil
+}
+
+// sentDatesLimit bounds one answer; nobody sends this many in a year.
+const sentDatesLimit = 5000
+
+// ListSentDates returns when each of the caller's applications was sent, from
+// since on, newest first.
+func (r *Repository) ListSentDates(ctx context.Context, profileID string, since time.Time) ([]time.Time, error) {
+	pid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := r.db.Pool().Query(ctx, `
+select applied_at
+from linear_job.jobtrace_applications
+where profile_id = $1 and applied_at >= $2
+order by applied_at desc
+limit $3`, pid, since, sentDatesLimit)
+	if err != nil {
+		return nil, fmt.Errorf("sent dates: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[time.Time])
 }
 
 // interviewLoopApplicationsSQL reads every application an interview loop can
@@ -196,68 +182,6 @@ func (r *Repository) ListInterviewLoopApplications(ctx context.Context, profileI
 	if err != nil {
 		return nil, fmt.Errorf("interview loop applications: %w", err)
 	}
-	r.attachApplicationsLeadFields(ctx, out)
-	return out, nil
-}
-
-// scanApplicationRows reads applicationSelectSQL rows and closes them.
-func scanApplicationRows(rows pgx.Rows, sizeHint int) ([]Application, error) {
-	defer rows.Close()
-	out := make([]Application, 0, sizeHint)
-	for rows.Next() {
-		var i postgres.GetJobtraceApplicationRow
-		if err := rows.Scan(
-			&i.AID,
-			&i.JobID,
-			&i.Status,
-			&i.Notes,
-			&i.ResumeID,
-			&i.ResumeVariantID,
-			&i.CoverLetterID,
-			&i.KitReady,
-			&i.ApplyMethod,
-			&i.AnswersSnapshot,
-			&i.SourceUrl,
-			&i.CanonicalUrl,
-			&i.AtsProvider,
-			&i.ExternalJobID,
-			&i.CapturedLocation,
-			&i.CapturedDescription,
-			&i.PipelineActivityAt,
-			&i.CaptureSource,
-			&i.ForwardedEmail,
-			&i.JobTitle,
-			&i.JobCompany,
-			&i.AppliedAt,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-			&i.LiveJobID,
-			&i.LiveCompanyID,
-			&i.CompanyName,
-			&i.CompanySlug,
-			&i.CompanyAtsProvider,
-			&i.CompanyLogoUrl,
-			&i.LiveTitle,
-			&i.Location,
-			&i.Remote,
-			&i.Department,
-			&i.ApplyUrl,
-			&i.ApplyEmail,
-			&i.RoleCategory,
-			&i.JobStatus,
-			&i.GhostScore,
-			&i.FirstSeenAt,
-			&i.LastSeenAt,
-			&i.LastChangedAt,
-			&i.DisappearedAt,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, applicationFromRow(i))
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
 	return out, nil
 }
 
@@ -270,16 +194,16 @@ func (r *Repository) GetApplication(ctx context.Context, id, profileID string) (
 	if err != nil {
 		return nil, err
 	}
-	row, err := r.db.Q.GetJobtraceApplication(ctx, postgres.GetJobtraceApplicationParams{ID: uid, ProfileID: pid})
-	if database.IsNoRows(err) {
-		return nil, nil
-	}
+	rows, err := r.db.Pool().Query(ctx, applicationSelectSQL+`
+where a.id = $1 and a.profile_id = $2`, uid, pid)
 	if err != nil {
 		return nil, err
 	}
-	app := applicationFromRow(row)
-	r.attachApplicationLeadFields(ctx, []*Application{&app})
-	return &app, nil
+	apps, err := scanApplicationRows(rows, 1)
+	if err != nil || len(apps) == 0 {
+		return nil, err
+	}
+	return &apps[0], nil
 }
 
 // CreateApplication upserts on (profile, job): the bool result reports
@@ -506,54 +430,4 @@ where application_id=$1::uuid and profile_id=$2::uuid
 		return nil, err
 	}
 	return r.GetApplication(ctx, id, profileID)
-}
-
-func applicationFromRow(row postgres.GetJobtraceApplicationRow) Application {
-	app := Application{
-		ID:                  row.AID,
-		CaptureSource:       row.CaptureSource,
-		ForwardedEmail:      row.ForwardedEmail,
-		JobID:               row.JobID,
-		Status:              row.Status,
-		Notes:               row.Notes,
-		KitReady:            row.KitReady,
-		ApplyMethod:         row.ApplyMethod,
-		SourceURL:           row.SourceUrl,
-		CanonicalURL:        row.CanonicalUrl,
-		ATSProvider:         row.AtsProvider,
-		ExternalJobID:       row.ExternalJobID,
-		CapturedLocation:    row.CapturedLocation,
-		CapturedDescription: jobparse.NormalizeDescription(row.CapturedDescription),
-		JobTitle:            row.JobTitle,
-		JobCompany:          row.JobCompany,
-		CreatedAt:           database.PgTimestamptzTime(row.CreatedAt),
-		UpdatedAt:           database.PgTimestamptzTime(row.UpdatedAt),
-	}
-	if len(row.AnswersSnapshot) > 0 && string(row.AnswersSnapshot) != "{}" {
-		app.AnswersSnapshot = json.RawMessage(row.AnswersSnapshot)
-	}
-	if row.ResumeID.Valid {
-		s := row.ResumeID.String()
-		app.ResumeID = &s
-	}
-	if row.ResumeVariantID.Valid {
-		s := row.ResumeVariantID.String()
-		app.ResumeVariantID = &s
-	}
-	if row.CoverLetterID.Valid {
-		s := row.CoverLetterID.String()
-		app.CoverLetterID = &s
-	}
-	if row.PipelineActivityAt.Valid {
-		t := row.PipelineActivityAt.Time
-		app.PipelineActivityAt = &t
-	}
-	if row.AppliedAt.Valid {
-		t := row.AppliedAt.Time
-		app.AppliedAt = &t
-	}
-	if row.LiveJobID.Valid {
-		app.Job = liveJobFromApplicationRow(row)
-	}
-	return app
 }

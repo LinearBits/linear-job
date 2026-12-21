@@ -37,6 +37,5 @@ func (r *Repository) listApplicationsByIDs(ctx context.Context, query, profileID
 	if err != nil {
 		return nil, fmt.Errorf("application lookup: %w", err)
 	}
-	r.attachApplicationsLeadFields(ctx, out)
 	return out, nil
 }

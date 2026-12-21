@@ -7,7 +7,7 @@ import {
   subscribeNotificationEvents,
   type LiveNotificationEvent,
 } from '@jobs/platform/api/notificationApi';
-import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
+import { fetchApplicationCounts } from '@jobs/shell/jobs/data/applicationReads';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { getCandidateInboxActivity } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { isActiveStatus } from '@jobs/shell/hub/applications/pipelineMeta';
@@ -25,7 +25,7 @@ interface BadgeState {
 
 let state: BadgeState = { active: null, unread: 0 };
 const listeners = new Set<() => void>();
-let activeApplicationsAccountKey: string | null = null;
+let activeRefreshVersion = 0;
 let inboxRefreshVersion = 0;
 
 function publish(next: Partial<BadgeState>): void {
@@ -45,6 +45,7 @@ function subscribe(listener: () => void): () => void {
 const read = (): BadgeState => state;
 
 export function publishActiveApplications(count: number): void {
+  activeRefreshVersion += 1;
   publish({ active: Math.max(0, count) });
 }
 
@@ -54,52 +55,69 @@ export function publishInboxUnread(count: number): void {
 }
 
 const RECOUNT_DELAY_MS = 400;
+/** A guest's pipeline lives on this device, under no account. */
+const GUEST = '';
+let activeWatchers = 0;
+let activeAccountKey: string | null = null;
+let stopActiveWatch: (() => void) | null = null;
+
+function recountActiveApplications(): void {
+  const accountKey = activeAccountKey;
+  if (accountKey === GUEST) {
+    publishActiveApplications(
+      listGuestApplicationsAsApi().filter((app) => isActiveStatus(app.status)).length,
+    );
+    return;
+  }
+  const version = ++activeRefreshVersion;
+  void fetchApplicationCounts().then((counts) => {
+    if (!counts || version !== activeRefreshVersion || accountKey !== activeAccountKey) return;
+    const { tentative = 0, saved, applied, interviewing, offer } = counts;
+    publishActiveApplications(tentative + saved + applied + interviewing + offer);
+  });
+}
+
+/** One count and one listener however many badges are mounted. */
+function watchActiveApplications(accountKey: string): () => void {
+  activeWatchers += 1;
+  if (activeAccountKey !== accountKey) {
+    if (activeAccountKey !== null) publish({ active: null });
+    activeAccountKey = accountKey;
+    stopActiveWatch?.();
+    stopActiveWatch = null;
+  }
+  if (!stopActiveWatch) {
+    recountActiveApplications();
+    // Saves from search, the match deck, or matches land outside Pipeline;
+    // a burst of them (bulk save) costs one re-read.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = onApplicationsChanged(() => {
+      clearTimeout(timer);
+      timer = setTimeout(recountActiveApplications, RECOUNT_DELAY_MS);
+    });
+    stopActiveWatch = () => {
+      clearTimeout(timer);
+      stop();
+    };
+  }
+  return () => {
+    activeWatchers -= 1;
+    if (activeWatchers > 0) return;
+    activeRefreshVersion += 1;
+    stopActiveWatch?.();
+    stopActiveWatch = null;
+  };
+}
 
 /** Active applications (saved through offer); null until known. */
 export function useActiveApplicationsCount(): number | null {
   const signedIn = useSignedIn();
   const { loading, userId } = useAuth();
+  const accountKey = signedIn ? userId : GUEST;
   useEffect(() => {
-    if (loading) return;
-    const accountKey = signedIn ? userId : null;
-    if (activeApplicationsAccountKey !== accountKey) {
-      activeApplicationsAccountKey = accountKey;
-      publish({ active: null });
-    }
-    let alive = true;
-    const recount = () => {
-      if (activeApplicationsAccountKey !== accountKey) return;
-      if (!signedIn) {
-        publishActiveApplications(
-          listGuestApplicationsAsApi().filter((app) => isActiveStatus(app.status)).length,
-        );
-        return;
-      }
-      void fetchApplicationsPage(1).then((page) => {
-        if (!alive || activeApplicationsAccountKey !== accountKey || !page?.counts) return;
-        const { saved, applied, interviewing, offer } = page.counts;
-        publishActiveApplications(
-          (page.counts.tentative ?? 0) + saved + applied + interviewing + offer,
-        );
-      });
-    };
-    recount();
-    // Saves from search, the match deck, or matches land outside Pipeline;
-    // a burst of them (bulk save) costs one re-read.
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const stop = onApplicationsChanged(() => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        recount();
-      }, RECOUNT_DELAY_MS);
-    });
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-      stop();
-    };
-  }, [loading, signedIn, userId]);
+    if (loading || accountKey === null) return;
+    return watchActiveApplications(accountKey);
+  }, [loading, accountKey]);
   const active = useSyncExternalStore(subscribe, read, read).active;
   return loading ? null : active;
 }

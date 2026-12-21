@@ -8,10 +8,8 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
-	"unicode/utf8"
 )
 
 const matchJobIDsCap = 100
@@ -68,138 +66,6 @@ func stageAdvances(current, next string) bool {
 	cur, curOK := applicationStageRank[current]
 	nxt, nxtOK := applicationStageRank[next]
 	return curOK && nxtOK && nxt > cur
-}
-
-// applicationsResponse keeps the existing page fields at the top level and adds
-// the pipeline-wide counts alongside them.
-type applicationsResponse struct {
-	ApplicationsPage
-	Counts ApplicationCounts `json:"counts"`
-}
-
-func (h *Handler) handleListApplications(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	p, ok := h.requireSignedIn(w, r)
-	if !ok {
-		return
-	}
-	if r.URL.Query().Has("applicationIds") {
-		h.listChangedApplications(w, r, p.ID)
-		return
-	}
-	if r.URL.Query().Has("jobIds") {
-		h.listApplicationsByJob(w, r, p.ID)
-		return
-	}
-	limit := defaultLimit
-	if v := r.URL.Query().Get("limit"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n > 0 {
-			limit = min(n, maxLimit)
-		}
-	}
-	offset := 0
-	if v := r.URL.Query().Get("offset"); v != "" {
-		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
-			// Clamp before the int32 conversion: a huge offset wrapped negative
-			// (500 from Postgres) and deep offsets sort the whole catalog.
-			offset = min(n, maxListOffset)
-		}
-	}
-	status := strings.TrimSpace(r.URL.Query().Get("status"))
-	if status != "" && !applicationStatuses[status] {
-		httputil.WriteErr(w, http.StatusBadRequest, "invalid status")
-		return
-	}
-	search := strings.TrimSpace(r.URL.Query().Get("q"))
-	if utf8.RuneCountInString(search) > 120 {
-		httputil.WriteErr(w, http.StatusBadRequest, "search is too long")
-		return
-	}
-	page, err := h.repo.ListApplications(ctx, p.ID, limit, offset, status, search)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	h.attachApplicationFits(ctx, p.ID, appPointers(page.Applications))
-	counts, err := h.repo.ApplicationStats(ctx, p.ID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	httputil.WriteJSON(w, http.StatusOK, applicationsResponse{ApplicationsPage: page, Counts: counts})
-}
-
-// Return explicit nulls for missing rows. A partial or unrelated response
-// must never be mistaken for a deletion by a live tracker.
-func (h *Handler) listChangedApplications(w http.ResponseWriter, r *http.Request, profileID string) {
-	ids := make([]string, 0)
-	byID := make(map[string]*Application)
-	for _, raw := range strings.Split(r.URL.Query().Get("applicationIds"), ",") {
-		uid, ok := database.ResourceUUID(strings.TrimSpace(raw))
-		if !ok {
-			httputil.WriteErr(w, http.StatusBadRequest, "invalid application id")
-			return
-		}
-		id := uid.String()
-		if _, seen := byID[id]; seen {
-			continue
-		}
-		if len(ids) >= maxLimit {
-			httputil.WriteErr(w, http.StatusBadRequest, "too many application ids")
-			return
-		}
-		ids = append(ids, id)
-		byID[id] = nil
-	}
-	apps, err := h.repo.ListApplicationsByIDs(r.Context(), profileID, ids)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	h.attachApplicationFits(r.Context(), profileID, appPointers(apps))
-	for i := range apps {
-		byID[apps[i].ID] = &apps[i]
-	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"byId": byID})
-}
-
-// listApplicationsByJob answers `?jobIds=a,b,…`: the caller's application for
-// each listed catalog job, however old, in the same envelope as the paged list.
-func (h *Handler) listApplicationsByJob(w http.ResponseWriter, r *http.Request, profileID string) {
-	ctx := r.Context()
-	seen := map[string]bool{}
-	var jobIDs []string
-	for _, raw := range strings.Split(r.URL.Query().Get("jobIds"), ",") {
-		id := strings.TrimSpace(raw)
-		if id == "" || seen[id] {
-			continue
-		}
-		seen[id] = true
-		jobIDs = append(jobIDs, id)
-	}
-	if len(jobIDs) > matchJobIDsCap {
-		httputil.WriteErr(w, http.StatusBadRequest, "too many job ids")
-		return
-	}
-	apps, err := h.repo.ListApplicationsByJobIDs(ctx, profileID, jobIDs)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	counts, err := h.repo.ApplicationStats(ctx, profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
-		return
-	}
-	httputil.WriteJSON(w, http.StatusOK, applicationsResponse{
-		ApplicationsPage: ApplicationsPage{
-			Applications: apps,
-			Total:        len(apps),
-			Limit:        len(jobIDs),
-			Offset:       0,
-		},
-		Counts: counts,
-	})
 }
 
 func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request) {

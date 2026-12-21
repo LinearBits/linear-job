@@ -5,6 +5,8 @@ import { cn } from '@/lib/utils/cn';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
+import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
+import type { ApplicationPosting } from './useApplicationPosting';
 
 type Fit = NonNullable<Application['fit']>;
 
@@ -76,11 +78,12 @@ function preview(text: string): string {
 }
 
 /** The résumé match and the saved job description, so the reader can decide how to apply. */
-export function ApplicationJobBrief({ app }: { app: Application }) {
+export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }) {
+  const { app, loading, retry } = posting;
   const [open, setOpen] = useState(false);
   const description = (app.capturedDescription ?? '').replace(/\n\s*\n+/g, '\n').trim();
   const fit = app.fit;
-  if (!fit && !description) return null;
+  if (!fit && !description && !loading && !retry) return null;
   const total = fit ? fit.matchedSkills.length + fit.missingSkills.length : 0;
   const long = description.length > PREVIEW_LENGTH;
   return (
@@ -124,6 +127,12 @@ export function ApplicationJobBrief({ app }: { app: Application }) {
             </button>
           ) : null}
         </div>
+      ) : retry ? (
+        <JobsInlineError message="Could not load the job description." onRetry={retry} />
+      ) : loading ? (
+        <p role="status" className="text-[length:var(--fs-xs)] text-ink3">
+          Loading the job description…
+        </p>
       ) : null}
     </div>
   );

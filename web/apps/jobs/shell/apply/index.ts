@@ -1,12 +1,12 @@
-import { lazy } from 'react';
+import { preloadableLazy } from '@/shell/preloadableLazy';
 
 /** Auto-apply route pages stay in separate lazy chunks. */
-export const ApplyKitLayout = lazy(() =>
-  import('./ApplyKitLayout').then((m) => ({ default: m.ApplyKitLayout })),
+export const ApplyKitLayout = preloadableLazy(() =>
+  import('./ApplyKitLayout').then((m) => m.ApplyKitLayout),
 );
-export const AIApplyPage = lazy(() =>
-  import('./ai-apply/AIApplyPage').then((m) => ({ default: m.AIApplyPage })),
+export const AIApplyPage = preloadableLazy(() =>
+  import('./ai-apply/AIApplyPage').then((m) => m.AIApplyPage),
 );
-export const WritingKitHubPage = lazy(() =>
-  import('./WritingKitHubPage').then((m) => ({ default: m.WritingKitHubPage })),
+export const WritingKitHubPage = preloadableLazy(() =>
+  import('./WritingKitHubPage').then((m) => m.WritingKitHubPage),
 );

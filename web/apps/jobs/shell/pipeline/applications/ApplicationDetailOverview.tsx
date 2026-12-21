@@ -46,6 +46,7 @@ import { APPLY_METHOD_LABEL, exactDate, NOTE_ONLY_FACTS } from './applicationDet
 import { PostingNoticeTag } from './PostingNoticeTag';
 import { ApplicationJobBrief } from './ApplicationFit';
 import { applicationSources } from './applicationSource';
+import type { ApplicationPosting } from './useApplicationPosting';
 import { applicationPay, linkHost, manualApplyUrl } from './applicationText';
 import { interviewWhen } from './trackerSignals';
 
@@ -237,6 +238,7 @@ function buildApplicationGlanceItems({
 
 export function ApplicationDetailOverview({
   app,
+  posting,
   place,
   sourceUrl,
   parsed,
@@ -260,6 +262,7 @@ export function ApplicationDetailOverview({
   onAddToCalendar,
 }: {
   app: Application;
+  posting: ApplicationPosting;
   place: string;
   sourceUrl: string | null;
   parsed: ParsedNotes;
@@ -485,7 +488,7 @@ export function ApplicationDetailOverview({
           </div>
         ) : null}
       </div>
-      <ApplicationJobBrief key={app.id} app={app} />
+      <ApplicationJobBrief key={app.id} posting={posting} />
     </section>
   );
 }

@@ -1,33 +1,27 @@
-import { lazy } from 'react';
+import { preloadableLazy } from '@/shell/preloadableLazy';
 
 /** Pipeline pages stay lazy so badge hooks do not load their page chunks. */
-export const PipelineLayout = lazy(() =>
-  import('./PipelineLayout').then((m) => ({ default: m.PipelineLayout })),
+export const PipelineLayout = preloadableLazy(() =>
+  import('./PipelineLayout').then((m) => m.PipelineLayout),
 );
-export const ApplicationsPage = lazy(() =>
-  import('./applications/ApplicationsPage').then((m) => ({ default: m.ApplicationsPage })),
+export const ApplicationsPage = preloadableLazy(() =>
+  import('./applications/ApplicationsPage').then((m) => m.ApplicationsPage),
 );
-export const FollowUpsPage = lazy(() =>
-  import('./followUps/FollowUpsPage').then((m) => ({ default: m.FollowUpsPage })),
+export const FollowUpsPage = preloadableLazy(() =>
+  import('./followUps/FollowUpsPage').then((m) => m.FollowUpsPage),
 );
-export const InboxPage = lazy(() =>
-  import('./inbox/InboxPage').then((m) => ({ default: m.InboxPage })),
+export const InboxPage = preloadableLazy(() =>
+  import('./inbox/InboxPage').then((m) => m.InboxPage),
 );
-export const InterviewsHubPage = lazy(() =>
-  import('./interviews/InterviewsHubPage').then((m) => ({
-    default: m.InterviewsHubPage,
-  })),
+export const InterviewsHubPage = preloadableLazy(() =>
+  import('./interviews/InterviewsHubPage').then((m) => m.InterviewsHubPage),
 );
-export const NetworkCrmPage = lazy(() =>
-  import('./network/NetworkCrmPage').then((m) => ({
-    default: m.NetworkCrmPage,
-  })),
+export const NetworkCrmPage = preloadableLazy(() =>
+  import('./network/NetworkCrmPage').then((m) => m.NetworkCrmPage),
 );
 /** Job detail's "Interview booking link" sheet: `{ job, application, onClose }`. */
-export const ScheduleInterviewDrawer = lazy(() =>
-  import('./interviews/ScheduleInterviewDrawer').then((m) => ({
-    default: m.ScheduleInterviewDrawer,
-  })),
+export const ScheduleInterviewDrawer = preloadableLazy(() =>
+  import('./interviews/ScheduleInterviewDrawer').then((m) => m.ScheduleInterviewDrawer),
 );
 /** Nav badges: active applications on Pipeline, unread on Inbox (0 while impersonating). */
 export { useActiveApplicationsCount, useInboxUnread } from './pipelineBadges';

@@ -8,9 +8,10 @@ import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import type { Application, InterviewEvent } from '@jobs/lib/types/jobTypes';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
-import { fetchApplicationsPage, listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
+import { listSentDates } from '@jobs/shell/jobs/data/applicationReads';
+import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
-import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
+import { getOpenFollowUps } from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { getMailCounts } from '@jobs/shell/pipeline/inbox/mailActionsApi';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
@@ -71,7 +72,6 @@ export interface JobsHomeData {
 
 const RECENT_APPLICATIONS = 5;
 const UPCOMING_FOLLOW_UPS = 10;
-const ACTIVITY_PAGE = 100;
 /** Jobs added in a burst (an import, several tabs) are read once. */
 const CHANGE_BATCH_MS = 400;
 const DAY_MS = 86_400_000;
@@ -98,33 +98,6 @@ function sentDates(applications: readonly Application[]): string[] {
   return applications.flatMap((application) =>
     application.appliedAt ? [application.appliedAt] : [],
   );
-}
-
-/**
- * Sent dates inside the activity window. Pages arrive newest-updated first and
- * an application is never sent after its last update, so the walk stops at
- * the first page reaching past the window.
- */
-async function loadActivity(now: number, wanted: () => boolean): Promise<string[]> {
-  const since = now - ACTIVITY_WEEKS * 7 * DAY_MS;
-  const dates: string[] = [];
-  for (let offset = 0; wanted(); offset += ACTIVITY_PAGE) {
-    const { applications, total } = await listApplicationsStrict({
-      limit: ACTIVITY_PAGE,
-      offset,
-    });
-    dates.push(...sentDates(applications));
-    const oldest = applications.at(-1);
-    if (
-      offset + applications.length >= total ||
-      applications.length < ACTIVITY_PAGE ||
-      !oldest ||
-      Date.parse(oldest.updatedAt) < since
-    ) {
-      break;
-    }
-  }
-  return dates;
 }
 
 /**
@@ -198,7 +171,7 @@ export function useJobsHomeData(): JobsHomeData {
     }
     let alive = true;
     setFollowUps((current) => (current.status === 'ready' ? current : LOADING));
-    void getFollowUpHistory(UPCOMING_FOLLOW_UPS)
+    void getOpenFollowUps(UPCOMING_FOLLOW_UPS)
       .then(({ due, upcoming }) => {
         if (alive) setFollowUps({ status: 'ready', data: { due, upcoming } });
       })
@@ -284,7 +257,7 @@ export function useJobsHomeData(): JobsHomeData {
           if (alive) setInterviews(refreshFailure);
         });
     }
-    void loadActivity(Date.now(), () => alive)
+    void listSentDates(new Date(Date.now() - ACTIVITY_WEEKS * 7 * DAY_MS))
       .then((dates) => {
         if (alive) setActivity({ status: 'ready', data: dates });
       })

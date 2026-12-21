@@ -99,15 +99,31 @@ describe('useApplicationMail', () => {
     expect(result.current.size).toBe(0);
   });
 
-  it('refreshes badges on window focus and an explicit refresh revision', async () => {
+  it('refreshes badges on an explicit refresh, and on focus once they have aged', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1_000_000);
     const { rerender } = renderHook(({ revision }) => useApplicationMail(['a1'], true, revision), {
       initialProps: { revision: 0 },
     });
     await waitFor(() => expect(api.listApplicationMail).toHaveBeenCalledTimes(1));
+    for (let i = 0; i < 5; i++) fireEvent.focus(window);
+    now.mockReturnValue(1_059_000);
+    fireEvent.focus(window);
+    expect(api.listApplicationMail).toHaveBeenCalledTimes(1);
+    now.mockReturnValue(1_060_000);
     fireEvent.focus(window);
     await waitFor(() => expect(api.listApplicationMail).toHaveBeenCalledTimes(2));
     rerender({ revision: 1 });
     await waitFor(() => expect(api.listApplicationMail).toHaveBeenCalledTimes(3));
+    now.mockRestore();
+  });
+
+  it('retries a failed read on the next focus', async () => {
+    api.listApplicationMail.mockRejectedValueOnce(new Error('offline'));
+    const { result } = renderHook(() => useApplicationMail(['a1'], true));
+    await waitFor(() => expect(api.listApplicationMail).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    fireEvent.focus(window);
+    await waitFor(() => expect(result.current.size).toBe(1));
   });
 
   it('refetches only when the id set changes', async () => {

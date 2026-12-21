@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -95,31 +96,34 @@ func (h *Handler) writeFollowUpHistory(w http.ResponseWriter, r *http.Request, p
 	}
 
 	limit := parseFollowUpHistoryLimit(r, 120)
-	due, err := h.buildFollowUpQueueForProfile(ctx, profileID, displayName)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-up queue query failed")
-		return
-	}
-
 	now := time.Now().UTC()
 	horizon := now.Add(24 * time.Hour)
-	appRows, err := histStore.ListUpcomingFollowUpAppRows(ctx, profileID, now, horizon, limit)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "upcoming follow-ups query failed")
-		return
-	}
-	contactRows, err := histStore.ListUpcomingFollowUpContactRows(ctx, profileID, horizon, limit)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "upcoming contact follow-ups query failed")
-		return
-	}
-	history, err := histStore.ListFollowUpHistoryEvents(ctx, profileID, limit)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-up history query failed")
-		return
-	}
-
 	senderName := h.resolveFollowUpSenderName(ctx, profileID, displayName)
+	var (
+		due         []FollowUpQueueItem
+		history     []FollowUpHistoryItem
+		appRows     []upcomingFollowUpAppRow
+		contactRows []upcomingFollowUpContactRow
+		dueErr, err error
+	)
+	inParallel(func() {
+		due, dueErr = h.buildFollowUpQueueFrom(ctx, profileID, senderName)
+	}, func() {
+		if appRows, err = histStore.ListUpcomingFollowUpAppRows(ctx, profileID, now, horizon, limit); err != nil {
+			return
+		}
+		if contactRows, err = histStore.ListUpcomingFollowUpContactRows(ctx, profileID, horizon, limit); err != nil {
+			return
+		}
+		// Home shows only what is due and coming up, and says so.
+		if r.URL.Query().Get("history") != "0" {
+			history, err = histStore.ListFollowUpHistoryEvents(ctx, profileID, limit)
+		}
+	})
+	if err := errors.Join(dueErr, err); err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "follow-ups query failed")
+		return
+	}
 	upcoming := buildUpcomingFollowUps(appRows, contactRows, senderName, now)
 
 	if due == nil {

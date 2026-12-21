@@ -35,13 +35,18 @@ export interface FollowUpHistoryResponse {
   counts: FollowUpHistoryCounts;
 }
 
-export async function getFollowUpHistory(
-  limit = 120,
-  signal?: AbortSignal,
-): Promise<FollowUpHistoryResponse> {
+export function getFollowUpHistory(limit = 120): Promise<FollowUpHistoryResponse> {
+  return readFollowUps({ limit: String(limit) });
+}
+
+/** What is due and coming up, without the record of past follow-ups. */
+export function getOpenFollowUps(limit: number): Promise<FollowUpHistoryResponse> {
+  return readFollowUps({ limit: String(limit), history: '0' });
+}
+
+async function readFollowUps(query: Record<string, string>): Promise<FollowUpHistoryResponse> {
   const res = await apiRequestOrThrow<FollowUpHistoryResponse>(
-    `/api/jobs/pipeline/follow-ups/history?limit=${encodeURIComponent(String(limit))}`,
-    signal ? { signal } : {},
+    `/api/jobs/pipeline/follow-ups/history?${new URLSearchParams(query)}`,
   );
   if (
     !res ||

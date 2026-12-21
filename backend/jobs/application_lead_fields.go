@@ -5,43 +5,42 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func liveJobFromApplicationRow(row postgres.GetJobtraceApplicationRow) *JobSummary {
-	job := JobSummary{
-		ID:             row.LiveJobID.String(),
-		CompanyID:      database.PgUUIDString(row.LiveCompanyID),
-		CompanyName:    database.PgTextString(row.CompanyName),
-		CompanySlug:    database.PgTextString(row.CompanySlug),
-		CompanyLogoURL: database.PgTextString(row.CompanyLogoUrl),
-		Source:         database.PgTextString(row.CompanyAtsProvider),
-		Title:          database.PgTextString(row.LiveTitle),
-		Location:       database.PgTextString(row.Location),
-		Remote:         row.Remote.Valid && row.Remote.Bool,
-		Department:     database.PgTextString(row.Department),
-		ApplyURL:       database.PgTextString(row.ApplyUrl),
-		ApplyEmail:     firstNonEmpty(database.PgTextString(row.ApplyEmail), ExtractMailto(database.PgTextString(row.ApplyUrl))),
-		Status:         database.PgTextString(row.JobStatus),
-		GhostScore:     database.PgInt4Int(row.GhostScore),
-		RoleCategory: servedRoleCategory(database.PgTextString(row.RoleCategory),
-			database.PgTextString(row.LiveTitle), database.PgTextString(row.Department)),
-		FirstSeenAt:   database.PgTimestamptzTime(row.FirstSeenAt),
-		LastSeenAt:    database.PgTimestamptzTime(row.LastSeenAt),
-		LastChangedAt: database.PgTimestamptzTime(row.LastChangedAt),
-	}
-	if row.DisappearedAt.Valid {
-		t := row.DisappearedAt.Time
-		job.DisappearedAt = &t
-	}
-	return &job
+// ApplicationUpdate is a partial PATCH; Set* flags distinguish "clear to
+// null" from "leave untouched" for the nullable resume links and dates.
+type ApplicationUpdate struct {
+	Status            *string
+	Notes             *string
+	SetResume         bool
+	ResumeID          *string
+	SetResumeVariant  bool
+	ResumeVariantID   *string
+	ExpectedUpdatedAt *time.Time
+	EmploymentType    *string
+	ContractType      *string
+	WorkMode          *string
+	SetCompMin        bool
+	CompMin           *int
+	SetCompMax        bool
+	CompMax           *int
+	CompCurrency      *string
+	CompUnit          *string
+	Priority          *string
+	LeadSource        *string
+	SetTags           bool
+	Tags              []string
+	SetNextFollowUpAt bool
+	NextFollowUpAt    *time.Time
+	NextAction        *string
+	SetSnoozedUntil   bool
+	SnoozedUntil      *time.Time
 }
 
 var (
@@ -281,150 +280,6 @@ func normalizeLeadEnum(v string) string {
 		return "recruiter_inbound"
 	}
 	return v
-}
-
-// attachApplicationLeadFields hydrates lead organization, job-type/rate, and
-// synced follow-up/snooze fields onto a slice of applications in one query.
-func appPointers(apps []Application) []*Application {
-	refs := make([]*Application, len(apps))
-	for i := range apps {
-		refs[i] = &apps[i]
-	}
-	return refs
-}
-
-func (r *Repository) attachApplicationsLeadFields(ctx context.Context, apps []Application) {
-	r.attachApplicationLeadFields(ctx, appPointers(apps))
-}
-
-func (r *Repository) attachApplicationLeadFields(ctx context.Context, apps []*Application) {
-	if r == nil || r.db == nil || len(apps) == 0 {
-		return
-	}
-	ids := make([]string, 0, len(apps))
-	byID := make(map[string]*Application, len(apps))
-	for _, app := range apps {
-		if app == nil || app.ID == "" {
-			continue
-		}
-		ids = append(ids, app.ID)
-		byID[app.ID] = app
-	}
-	if len(ids) == 0 {
-		return
-	}
-	rows, err := r.db.Pool().Query(ctx, `
-select
-  a.id::text,
-  coalesce(nullif(a.employment_type, ''), coalesce(j.employment_type, '')),
-  coalesce(nullif(a.contract_type, ''), coalesce(j.contract_type, '')),
-  coalesce(nullif(a.work_mode, ''), nullif(j.work_mode, ''), case when coalesce(j.remote, false) then 'remote' else '' end),
-  coalesce(a.comp_min, j.comp_min, j.salary_min),
-  coalesce(a.comp_max, j.comp_max, j.salary_max),
-  coalesce(nullif(a.comp_currency, ''), nullif(j.comp_currency, ''), coalesce(j.salary_currency, '')),
-  coalesce(nullif(a.comp_unit, ''), nullif(j.comp_unit, ''), case when j.salary_min is not null or j.salary_max is not null then 'year' else '' end),
-  a.priority,
-  a.lead_source,
-  a.tags,
-  a.next_follow_up_at,
-  a.next_action,
-  a.snoozed_until,
-  coalesce(j.employment_type, ''),
-  coalesce(j.contract_type, ''),
-  coalesce(j.work_mode, ''),
-  coalesce(j.seniority, ''),
-  j.posted_at,
-  coalesce(nullif(a.capture_payload->>'companyWebsite', ''), nullif(c.domain, ''), a.detection_payload->'insights'->>'companyDomain', ''),
-  coalesce(nullif(a.capture_payload->>'applyUrl', ''), j.apply_url, ''),
-  coalesce(a.detection_payload->>'datePosted', ''),
-  case when coalesce(a.capture_payload->>'description', '') = '' then left(coalesce(j.description, ''), 20000) else '' end,
-  coalesce(a.capture_payload->'seenOn', '[]'::jsonb)
-from linear_job.jobtrace_applications a
-left join linear_job.jobtrace_jobs j on j.id = a.job_id
-left join linear_job.jobtrace_companies c on c.id = j.company_id
-where a.id = any($1::uuid[])`, ids)
-	if err != nil {
-		slog.Warn("jobs: application lead fields lookup", "err", err)
-		return
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var (
-			id, empType, contractType, workMode    string
-			compMin, compMax                       *int32
-			compCurrency, compUnit                 string
-			priority, leadSource                   string
-			tags                                   []string
-			nextFollowUpAt, snoozedUntil, postedAt pgtype.Timestamptz
-			nextAction                             string
-			jobEmp, jobContract, jobMode, jobSen   string
-			website, applyURL, datePosted, jobDesc string
-			seenOn                                 json.RawMessage
-		)
-		if err := rows.Scan(
-			&id, &empType, &contractType, &workMode,
-			&compMin, &compMax, &compCurrency, &compUnit,
-			&priority, &leadSource, &tags,
-			&nextFollowUpAt, &nextAction, &snoozedUntil,
-			&jobEmp, &jobContract, &jobMode, &jobSen, &postedAt,
-			&website, &applyURL, &datePosted, &jobDesc, &seenOn,
-		); err != nil {
-			slog.Warn("jobs: application lead fields scan", "err", err)
-			return
-		}
-		app := byID[id]
-		if app == nil {
-			continue
-		}
-		app.EmploymentType = empType
-		app.ContractType = contractType
-		app.WorkMode = workMode
-		if compMin != nil {
-			v := int(*compMin)
-			app.CompMin = &v
-		}
-		if compMax != nil {
-			v := int(*compMax)
-			app.CompMax = &v
-		}
-		app.CompCurrency = compCurrency
-		app.CompUnit = compUnit
-		app.Priority = priority
-		app.LeadSource = leadSource
-		if len(tags) > 0 {
-			app.Tags = tags
-		}
-		app.NextFollowUpAt = pgTimestamptzPtr(nextFollowUpAt)
-		app.NextAction = nextAction
-		app.SnoozedUntil = pgTimestamptzPtr(snoozedUntil)
-		app.CompanyWebsite = employerWebsite(website)
-		app.ApplyURL = applyURL
-		app.jobDescription = jobDesc
-		app.SeenOn = decodeJobSightings(seenOn)
-		if app.PostedAt = pgTimestamptzPtr(postedAt); app.PostedAt == nil {
-			app.PostedAt = capturedPostedAt(datePosted)
-		}
-		if app.Job != nil {
-			app.Job.PostedAt = pgTimestamptzPtr(postedAt)
-			eligibility := app.Job.applicationEligibility()
-			app.Job.ApplicationEligibility = &eligibility
-			if app.Job.EmploymentType == "" && jobEmp != "" {
-				app.Job.EmploymentType = jobEmp
-			}
-			if app.Job.ContractType == "" && jobContract != "" {
-				app.Job.ContractType = jobContract
-			}
-			if app.Job.WorkMode == "" && jobMode != "" {
-				app.Job.WorkMode = jobMode
-			}
-			if app.Job.Seniority == "" && jobSen != "" {
-				app.Job.Seniority = jobSen
-			}
-		}
-	}
-	if err := rows.Err(); err != nil {
-		slog.Warn("jobs: application lead fields rows err", "err", err)
-	}
 }
 
 func applyApplicationLeadUpdate(ctx context.Context, q rowQuerier, uid, pid pgtype.UUID, upd ApplicationUpdate) error {

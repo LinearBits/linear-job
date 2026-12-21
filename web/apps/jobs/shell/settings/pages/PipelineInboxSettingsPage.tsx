@@ -6,7 +6,7 @@ import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useScrollToHashCard } from '@jobs/shell/apply/ApplyCard';
-import { PipelineLifecycleForm } from '@jobs/shell/pipeline/applications/PipelineLifecycleSettings';
+import { PipelineLifecycleForm } from '@jobs/shell/pipeline/applications/PipelineLifecycleForm';
 import { MailForwardingFields } from '@jobs/shell/pipeline/inbox/MailForwardingMenu';
 import {
   MAX_SIGNATURE_LENGTH,

@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -25,41 +26,60 @@ type ApplicationFit struct {
 // the caller's main résumé. A role or résumé with nothing to compare gets no
 // score instead of a zero.
 func (h *Handler) attachApplicationFits(ctx context.Context, profileID string, apps []*Application) {
+	if !slices.ContainsFunc(apps, func(app *Application) bool { return applicationPosting(app) != "" }) {
+		return
+	}
+	scoreApplications(h.applicationFitMatcher(ctx, profileID), apps)
+}
+
+// applicationFitMatcher is the résumé side of every fit in one response, or
+// nil when there is nothing to compare a posting with.
+func (h *Handler) applicationFitMatcher(ctx context.Context, profileID string) *resumeMatcher {
 	if h.resumes == nil {
-		return
+		return nil
 	}
-	var jobs []JobMatchData
-	byID := make(map[string]*Application, len(apps))
-	for _, app := range apps {
-		if app == nil {
-			continue
-		}
-		description := strings.TrimSpace(firstNonBlank(app.CapturedDescription, app.jobDescription))
-		if description == "" {
-			continue
-		}
-		byID[app.ID] = app
-		jobs = append(jobs, JobMatchData{ID: app.ID, Title: app.JobTitle, CompanyName: app.JobCompany, Description: description})
-	}
-	if len(jobs) == 0 {
-		return
-	}
-	resumeID, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
+	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
 	if err != nil {
 		slog.Warn("jobs: application fit résumé lookup", "err", err)
+		return nil
+	}
+	if !found {
+		return nil
+	}
+	if matcher := newResumeMatcher(mapping); matcher.hasEvidence() {
+		return matcher
+	}
+	return nil
+}
+
+func scoreApplications(matcher *resumeMatcher, apps []*Application) {
+	if matcher == nil {
 		return
 	}
-	if !found || !resumeHasEvidence(mapping) {
-		return
-	}
-	for id, match := range h.scoreFits(ctx, resumeID, mapping, jobs) {
-		byID[id].Fit = &ApplicationFit{
+	for _, app := range apps {
+		posting := applicationPosting(app)
+		if posting == "" {
+			continue
+		}
+		match := scoreFit(matcher, JobMatchData{
+			ID: app.ID, Title: app.JobTitle, CompanyName: app.JobCompany, Description: posting,
+		}, 0).Result()
+		app.Fit = &ApplicationFit{
 			Score:         match.Score,
 			Verdict:       match.Verdict,
 			MatchedSkills: cappedSkills(match.MatchedSkills),
 			MissingSkills: cappedSkills(match.MissingSkills),
 		}
 	}
+}
+
+// applicationPosting is the job text a fit reads: what was captured with the
+// application, else the live job's.
+func applicationPosting(app *Application) string {
+	if app == nil {
+		return ""
+	}
+	return strings.TrimSpace(firstNonBlank(app.CapturedDescription, app.jobDescription))
 }
 
 func cappedSkills(skills []string) []string {
@@ -72,8 +92,11 @@ func cappedSkills(skills []string) []string {
 // resumeHasEvidence reports whether a résumé says anything a job can be
 // compared with; an empty draft would score every role 0%.
 func resumeHasEvidence(mapping json.RawMessage) bool {
-	matcher := newResumeMatcher(mapping)
-	return len(matcher.skills) > 0 || len(matcher.roles) > 0 || strings.TrimSpace(matcher.corpus) != ""
+	return newResumeMatcher(mapping).hasEvidence()
+}
+
+func (m *resumeMatcher) hasEvidence() bool {
+	return len(m.skills) > 0 || len(m.roles) > 0 || strings.TrimSpace(m.corpus) != ""
 }
 
 var thirdPartySiteRe = regexp.MustCompile(`(?i)(^|\.)(linkedin|lnkd|indeed|glassdoor|ziprecruiter|monster|careerbuilder|simplyhired|dice|wellfound|angel|joinhandshake|builtin|remoteok|weworkremotely|greenhouse|lever|ashbyhq|myworkdayjobs|myworkdaysite|smartrecruiters|workable|icims|taleo|breezy|bamboohr|rippling|gem|jobvite|applytojob|recruitee|personio|pinpointhq|teamtailor|dover|successfactors|eightfold|oraclecloud|facebook|instagram|twitter|x|youtube|crunchbase|wikipedia)\.[a-z]{2,4}(\.[a-z]{2,3})?$`)

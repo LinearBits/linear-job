@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { ApplicationDetailOverview } from './ApplicationDetailOverview';
+import type { ApplicationPosting } from './useApplicationPosting';
 import {
   applicationCompany,
   applicationPay,
@@ -47,12 +48,17 @@ function makeApp(overrides: Partial<Application> = {}): Application {
   };
 }
 
-function overview(app: Application, handlers: Partial<Record<string, () => void>> = {}) {
+function overview(
+  app: Application,
+  handlers: Partial<Record<string, () => void>> = {},
+  posting: Partial<ApplicationPosting> = {},
+) {
   const noop = vi.fn();
   return (
     <MemoryRouter>
       <ApplicationDetailOverview
         app={app}
+        posting={{ app, loading: false, ...posting }}
         place="Chicago, IL"
         sourceUrl={app.sourceUrl ?? null}
         parsed={{ facts: [] } as never}
@@ -147,5 +153,16 @@ describe('role text', () => {
     expect(applicationPay(makeApp({ compMin: 60, compMax: 75, compUnit: 'hour' }))).toBe(
       '$60–$75/hr',
     );
+  });
+
+  it('says when the job description is still loading, and offers a retry when it failed', () => {
+    const short = makeApp({ capturedDescription: undefined, detailOmitted: true } as never);
+    const { rerender } = render(overview(short, {}, { loading: true }));
+    expect(screen.getByText('Loading the job description…')).toBeTruthy();
+    const retry = vi.fn();
+    rerender(overview(short, {}, { retry }));
+    expect(screen.queryByText('Loading the job description…')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

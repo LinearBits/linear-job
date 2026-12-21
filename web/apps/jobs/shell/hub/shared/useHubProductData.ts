@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
+import { APPLICATION_ROWS } from '@jobs/shell/jobs/data/applicationReads';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import {
   listApplicationsForJobs,
@@ -25,7 +26,11 @@ async function loadApplicationsPage(opts?: {
 }): Promise<{ ok: true; page: ApplicationsPage } | { ok: false; error: string }> {
   const limit = opts?.limit ?? 100;
   const offset = opts?.offset ?? 0;
-  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const qs = new URLSearchParams({
+    ...APPLICATION_ROWS,
+    limit: String(limit),
+    offset: String(offset),
+  });
   const result = await platformFetchResult<ApplicationsPage>(`/api/jobs/applications?${qs}`);
   if (!result.ok) return { ok: false, error: result.error };
   return {

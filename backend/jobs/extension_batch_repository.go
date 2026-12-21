@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
 	"github.com/LinearBits/linear-job/internal/roles"
@@ -23,6 +24,8 @@ type extensionBatchStatusMatch struct {
 	UpdatedAt     time.Time
 	Notes         string
 	Tags          []string
+	// SameJob marks a match by employer, title and place, not by page.
+	SameJob bool
 }
 
 func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID string, lookups []ExtensionCaptureLookup) (map[int]extensionBatchStatusMatch, error) {
@@ -39,7 +42,8 @@ func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID
 			a.ats_provider,
 			a.ats_tenant,
 			a.external_job_id,
-			coalesce(j.apply_url, '') as apply_url
+			coalesce(j.apply_url, '') as apply_url,
+			coalesce(a.capture_payload->'seenOn', '[]'::jsonb)
 		from linear_job.jobtrace_applications a
 		left join linear_job.jobtrace_jobs j on j.id = a.job_id
 		where a.profile_id = $1
@@ -61,15 +65,21 @@ func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID
 	for rows.Next() {
 		var match extensionBatchStatusMatch
 		var canonicalURL, atsProvider, atsTenant, externalJobID, applyURL string
+		var seenOn json.RawMessage
 		if err := rows.Scan(
 			&match.ApplicationID, &match.Status, &match.UpdatedAt,
-			&canonicalURL, &atsProvider, &atsTenant, &externalJobID, &applyURL,
+			&canonicalURL, &atsProvider, &atsTenant, &externalJobID, &applyURL, &seenOn,
 		); err != nil {
 			return nil, err
 		}
 		if canonicalURL != "" {
 			if _, exists := byCanonical[canonicalURL]; !exists {
 				byCanonical[canonicalURL] = match
+			}
+		}
+		for _, sighting := range decodeJobSightings(seenOn) {
+			if _, exists := byCanonical[sighting.URL]; !exists {
+				byCanonical[sighting.URL] = match
 			}
 		}
 		if atsProvider != "" && atsTenant != "" && externalJobID != "" {
@@ -119,7 +129,33 @@ func (r *Repository) LookupExtensionBatchStatuses(ctx context.Context, profileID
 			}
 		}
 	}
+	if err := r.matchSameJobBatch(ctx, pid, lookups, out); err != nil {
+		return nil, err
+	}
 	return out, r.attachExtensionBatchNotes(ctx, pid, out)
+}
+
+// matchSameJobBatch resolves cards no page address matched by the job they
+// describe, so a search page marks jobs saved from another website too.
+func (r *Repository) matchSameJobBatch(ctx context.Context, pid pgtype.UUID, lookups []ExtensionCaptureLookup, out map[int]extensionBatchStatusMatch) error {
+	var candidates []sameJobCandidate
+	now := time.Now()
+	for i, lookup := range lookups {
+		if _, matched := out[i]; matched || lookupSameJobKey(lookup.Company, lookup.Title, lookup.Location, lookup.CanonicalURL) == "" {
+			continue
+		}
+		if candidates == nil {
+			loaded, err := r.sameJobCandidates(ctx, pid)
+			if err != nil || len(loaded) == 0 {
+				return err
+			}
+			candidates = loaded
+		}
+		if same, _ := matchSameJob(candidates, lookup, now); same != nil {
+			out[i] = extensionBatchStatusMatch{ApplicationID: same.record.ApplicationID, Status: same.status, UpdatedAt: same.updatedAt, SameJob: true}
+		}
+	}
+	return nil
 }
 
 // attachExtensionBatchNotes reads notes and tags for the matched rows only,

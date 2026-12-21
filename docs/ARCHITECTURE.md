@@ -1186,6 +1186,26 @@ plus the caller's own clips), résumé upload (`POST /api/extension/v1/resumes`,
 `POST /api/extension/v1/inbox/threads/{id}/read`) so manual Chrome applications and AI Apply share
 one identity, login vault, and inbox. Candidates can update a saved employer-site password after
 changing it on the site; the next runner sign-in and extension fill use the new encrypted value.
+### One application per job
+
+The pipeline is the record of which jobs a person has already saved or applied to, whichever website
+they were found on. `Repository.FindExtensionCapture` answers "is this page already in my pipeline?"
+for the status lookup, the by-URL save and the search-card badges. It matches the page address, the
+applicant-system id, the employer apply link and addresses in `seenOn` first. When none match, it
+matches the job itself: `jobparse.SameJobKey` (employer and title, without legal suffixes, level
+spellings, places and requisition numbers) plus `jobparse.CompareJobPlaces`
+(`backend/jobs/extension_same_job_repository.go`).
+
+- A sure match (`matchedBy: "sameJob"`) never creates a second application. The first website stays
+  the source; the new page fills only blank fields and joins `capture_payload.seenOn` (12 at most),
+  which `Application.seenOn` returns.
+- An unsure match comes back as `possibleDuplicate` with a `reason`: `another_posting` (a second ad on
+  the same website, or another requisition id), `unclear_place` (remote against a city, or several
+  saved places), or `older` (last touched over 180 days ago). Nothing is merged; the person decides.
+- `separate: true` on a by-URL save keeps the page as its own application.
+- Tracking a catalog job (`POST /api/jobs/applications`) returns the application already saved for it
+  from another website (`FindSavedSameJob`).
+
 Apply-inbox MX health is cached per handler for five minutes when healthy and 30 seconds when
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.
 

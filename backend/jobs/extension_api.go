@@ -267,6 +267,9 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 		ApplyURL      string `json:"applyUrl"`
 		ATS           string `json:"ats"`
 		ExternalJobID string `json:"externalJobId"`
+		Title         string `json:"title"`
+		Company       string `json:"company"`
+		Location      string `json:"location"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10)).Decode(&body); err != nil {
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid json")
@@ -287,19 +290,25 @@ func (h *Handler) handleExtensionApplicationStatus(w http.ResponseWriter, r *htt
 	if atsProvider == "generic" {
 		externalJobID = ""
 	}
-	record, err := store.FindExtensionCapture(r.Context(), profileID, ExtensionCaptureLookup{
+	lookup := ExtensionCaptureLookup{
 		SourceURL:     canonicalURL,
 		CanonicalURL:  canonicalURL,
 		ATSProvider:   atsProvider,
 		ATSTenant:     extensionIdentityTenant(canonicalURL, extensionApplyURL(body.ApplyURL), atsProvider),
 		ExternalJobID: externalJobID,
-	})
+	}
+	lookup.describe(body.Title, body.Company, body.Location)
+	record, err := store.FindExtensionCapture(r.Context(), profileID, lookup)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
 	}
 	if record == nil {
-		httputil.WriteJSON(w, http.StatusOK, map[string]any{"tracked": false, "status": "untracked"})
+		resp := map[string]any{"tracked": false, "status": "untracked"}
+		if possible := possibleDuplicate(r.Context(), store, profileID, lookup); possible != nil {
+			resp["possibleDuplicate"] = possible
+		}
+		httputil.WriteJSON(w, http.StatusOK, resp)
 		return
 	}
 	application, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
@@ -434,17 +443,7 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		captureFields["snapshot"] = snap
 	}
 	capturePayload, _ := json.Marshal(captureFields)
-	// The stage before this capture, so a saved→applied change lands on the
-	// application's timeline like every other stage move.
-	prevStatus, edits := h.prepareExtensionCapture(r.Context(), store, profileID, ExtensionCaptureLookup{
-		SourceURL:     body.URL,
-		CanonicalURL:  canonicalURL,
-		ATSProvider:   body.ATS,
-		ATSTenant:     extensionIdentityTenant(canonicalURL, applyURL, body.ATS),
-		ExternalJobID: body.ExternalJobID,
-		ClientEventID: body.ClientEventID,
-	}, attachID, body)
-	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, ExtensionCaptureInput{
+	capture := ExtensionCaptureInput{
 		RefreshOnly:      body.RefreshOnly,
 		SourceURL:        body.URL,
 		CanonicalURL:     canonicalURL,
@@ -462,7 +461,13 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		DetectionPayload: body.Detection,
 		CatalogJobID:     catalogJobID,
 		ApplicationID:    attachID,
-	})
+		Separate:         body.Separate,
+	}
+	// The stage before this capture, so a saved→applied change lands on the
+	// application's timeline like every other stage move.
+	prevStatus, edits := h.prepareExtensionCapture(r.Context(), store, profileID, capture.lookup(), attachID, body)
+	possible := possibleDuplicate(r.Context(), store, profileID, capture.lookup())
+	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, capture)
 	if errors.Is(err, errExtensionRefreshUntracked) {
 		httputil.WriteErr(w, http.StatusNotFound, "save this job before refreshing its details")
 		return
@@ -508,6 +513,9 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		"capture":     record,
 		"created":     created,
 		"matchedBy":   record.MatchedBy,
+	}
+	if created && possible != nil {
+		resp["possibleDuplicate"] = possible
 	}
 	if chosenResumeID != "" {
 		resp["chosenResumeId"] = chosenResumeID

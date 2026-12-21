@@ -337,7 +337,8 @@ select
   coalesce(nullif(a.capture_payload->>'companyWebsite', ''), nullif(c.domain, ''), a.detection_payload->'insights'->>'companyDomain', ''),
   coalesce(nullif(a.capture_payload->>'applyUrl', ''), j.apply_url, ''),
   coalesce(a.detection_payload->>'datePosted', ''),
-  case when coalesce(a.capture_payload->>'description', '') = '' then left(coalesce(j.description, ''), 20000) else '' end
+  case when coalesce(a.capture_payload->>'description', '') = '' then left(coalesce(j.description, ''), 20000) else '' end,
+  coalesce(a.capture_payload->'seenOn', '[]'::jsonb)
 from linear_job.jobtrace_applications a
 left join linear_job.jobtrace_jobs j on j.id = a.job_id
 left join linear_job.jobtrace_companies c on c.id = j.company_id
@@ -358,6 +359,7 @@ where a.id = any($1::uuid[])`, ids)
 			nextAction                             string
 			jobEmp, jobContract, jobMode, jobSen   string
 			website, applyURL, datePosted, jobDesc string
+			seenOn                                 json.RawMessage
 		)
 		if err := rows.Scan(
 			&id, &empType, &contractType, &workMode,
@@ -365,7 +367,7 @@ where a.id = any($1::uuid[])`, ids)
 			&priority, &leadSource, &tags,
 			&nextFollowUpAt, &nextAction, &snoozedUntil,
 			&jobEmp, &jobContract, &jobMode, &jobSen, &postedAt,
-			&website, &applyURL, &datePosted, &jobDesc,
+			&website, &applyURL, &datePosted, &jobDesc, &seenOn,
 		); err != nil {
 			slog.Warn("jobs: application lead fields scan", "err", err)
 			return
@@ -398,6 +400,7 @@ where a.id = any($1::uuid[])`, ids)
 		app.CompanyWebsite = employerWebsite(website)
 		app.ApplyURL = applyURL
 		app.jobDescription = jobDesc
+		app.SeenOn = decodeJobSightings(seenOn)
 		if app.PostedAt = pgTimestamptzPtr(postedAt); app.PostedAt == nil {
 			app.PostedAt = capturedPostedAt(datePosted)
 		}

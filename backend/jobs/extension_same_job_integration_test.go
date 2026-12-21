@@ -1,0 +1,186 @@
+//go:build integration
+
+package jobs
+
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+const (
+	statusPath = "/api/extension/v1/applications/status"
+	byURLPath  = "/api/extension/v1/applications/by-url"
+	batchPath  = "/api/extension/v1/applications/batch-status"
+)
+
+func sameJobTestSession(t *testing.T) (*Repository, *Handler, string, string) {
+	t.Helper()
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	repo := NewRepository(db)
+	profileID := syncTestProfile(t, repo)
+	token := "ljx_same-" + uuid.NewString()
+	if _, err := repo.CreateExtensionDevice(context.Background(), profileID, "Same job", extensionTokenHash(token), token[:12], legacyExtensionScopes, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	return repo, newTestHandler(repo, fakeAuth{p: proProfile()}, nil, nil, nil, nil), profileID, token
+}
+
+func countApplications(t *testing.T, repo *Repository, profileID string) int {
+	t.Helper()
+	var count int
+	if err := repo.db.Pool().QueryRow(context.Background(), `select count(*) from linear_job.jobtrace_applications where profile_id = $1::uuid`, profileID).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func applicationIDOf(body map[string]any) string {
+	application, _ := body["application"].(map[string]any)
+	id, _ := application["id"].(string)
+	return id
+}
+
+// The same job on Indeed, LinkedIn and the employer's site is one application.
+func TestSameJobAcrossWebsitesIsOneApplicationPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Acme " + uuid.NewString()[:8]
+
+	code, saved := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://www.indeed.com/viewjob?jk=abc123", "ats": "indeed", "externalJobId": "abc123",
+		"title": "Senior Software Engineer", "company": employer, "location": "Austin, TX",
+		"notes": "Referred by Sam", "status": "applied",
+	})
+	if code != http.StatusOK || saved["created"] != true {
+		t.Fatalf("first save: %d %v", code, saved)
+	}
+	id := applicationIDOf(saved)
+
+	onSite := map[string]any{
+		"url": "https://careers.acme.example/openings/42", "title": "Sr. Software Engineer - Austin, TX",
+		"company": employer + ", Inc.", "location": "Austin, Texas, United States",
+	}
+	code, status := syncTestCall(t, h, http.MethodPost, statusPath, token, onSite)
+	if code != http.StatusOK || status["tracked"] != true || status["matchedBy"] != matchedBySameJob || status["status"] != "applied" || applicationIDOf(status) != id {
+		t.Fatalf("status on the employer site: %d %v", code, status)
+	}
+
+	onSite["notes"], onSite["status"] = "", "saved"
+	onSite["description"] = "Build the platform."
+	code, again := syncTestCall(t, h, http.MethodPut, byURLPath, token, onSite)
+	if code != http.StatusOK || again["created"] != false || applicationIDOf(again) != id || again["status"] != "applied" {
+		t.Fatalf("save from the employer site: %d %v", code, again)
+	}
+	if count := countApplications(t, repo, profileID); count != 1 {
+		t.Fatalf("applications = %d, want 1", count)
+	}
+	app, err := repo.GetApplication(context.Background(), id, profileID)
+	if err != nil || app == nil {
+		t.Fatal(err)
+	}
+	if app.SourceURL != "https://indeed.com/viewjob?jk=abc123" || app.Notes != "Referred by Sam" || app.JobTitle != "Senior Software Engineer" || app.CapturedDescription != "Build the platform." {
+		t.Fatalf("first website should stay the source: %+v", app)
+	}
+	if len(app.SeenOn) != 1 || app.SeenOn[0].Site != "careers.acme.example" || app.SeenOn[0].FirstSeenAt.IsZero() {
+		t.Fatalf("seenOn = %+v", app.SeenOn)
+	}
+
+	// The second visit matches the page itself, even with nothing read off it.
+	code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, map[string]any{"url": "https://careers.acme.example/openings/42"})
+	if code != http.StatusOK || status["matchedBy"] != matchedBySeenOn || applicationIDOf(status) != id {
+		t.Fatalf("second visit: %d %v", code, status)
+	}
+
+	code, batch := syncTestCall(t, h, http.MethodPost, batchPath, token, map[string]any{"items": []map[string]any{
+		{"key": "card", "url": "https://www.linkedin.com/jobs/view/777", "title": "Senior Software Engineer", "company": employer, "location": "Austin, TX (On-site)"},
+		{"key": "seen", "url": "https://careers.acme.example/openings/42"},
+		{"key": "other", "url": "https://www.linkedin.com/jobs/view/778", "title": "Staff Software Engineer", "company": employer, "location": "Austin, TX"},
+	}})
+	matches, _ := batch["matches"].(map[string]any)
+	card, _ := matches["card"].(map[string]any)
+	if code != http.StatusOK || card["applicationId"] != id || card["sameJob"] != true || matches["seen"] == nil || matches["other"] != nil {
+		t.Fatalf("search cards: %d %v", code, batch)
+	}
+}
+
+func TestPossibleDuplicateAsksPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Globex " + uuid.NewString()[:8]
+	posting := func(url string) map[string]any {
+		return map[string]any{"url": url, "title": "Data Analyst", "company": employer, "location": "Chicago, IL"}
+	}
+	code, first := syncTestCall(t, h, http.MethodPut, byURLPath, token, posting("https://jobs.globex.example/roles/1"))
+	if code != http.StatusOK {
+		t.Fatalf("first save: %d %v", code, first)
+	}
+
+	code, status := syncTestCall(t, h, http.MethodPost, statusPath, token, posting("https://jobs.globex.example/roles/2"))
+	possible, _ := status["possibleDuplicate"].(map[string]any)
+	if code != http.StatusOK || status["tracked"] != false || possible["applicationId"] != applicationIDOf(first) || possible["reason"] != duplicateAnotherPosting {
+		t.Fatalf("second opening: %d %v", code, status)
+	}
+
+	separate := posting("https://www.ziprecruiter.com/jobs/globex-1")
+	separate["separate"] = true
+	code, kept := syncTestCall(t, h, http.MethodPut, byURLPath, token, separate)
+	if code != http.StatusOK || kept["created"] != true || countApplications(t, repo, profileID) != 2 {
+		t.Fatalf("save as a separate job: %d %v", code, kept)
+	}
+	code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, separate)
+	if code != http.StatusOK || applicationIDOf(status) != applicationIDOf(kept) {
+		t.Fatalf("separate job answers its own page: %d %v", code, status)
+	}
+}
+
+// Another member's saved job never answers a lookup.
+func TestSameJobStaysWithinTheProfilePostgres(t *testing.T) {
+	_, h, _, token := sameJobTestSession(t)
+	repo2, _, otherID, otherToken := sameJobTestSession(t)
+	employer := "Initech " + uuid.NewString()[:8]
+	job := map[string]any{"url": "https://jobs.initech.example/1", "title": "Designer", "company": employer, "location": "Remote"}
+	if code, body := syncTestCall(t, h, http.MethodPut, byURLPath, token, job); code != http.StatusOK {
+		t.Fatalf("save: %d %v", code, body)
+	}
+	job["url"] = "https://indeed.com/viewjob?jk=initech"
+	code, status := syncTestCall(t, h, http.MethodPost, statusPath, otherToken, job)
+	if code != http.StatusOK || status["tracked"] != false || status["possibleDuplicate"] != nil {
+		t.Fatalf("other member: %d %v", code, status)
+	}
+	if countApplications(t, repo2, otherID) != 0 {
+		t.Fatal("a lookup must not save")
+	}
+}
+
+func TestFindSavedSameJobForCatalogJobPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	ctx := context.Background()
+	employer := "Hooli " + uuid.NewString()[:8]
+	code, saved := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://www.glassdoor.com/job/hooli-1", "title": "Product Manager", "company": employer, "location": "Seattle, WA",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("save: %d %v", code, saved)
+	}
+	var companyID, jobID string
+	if err := repo.db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_companies (name, slug, ats_provider, board_token) values ($1, $2, 'greenhouse', $2) returning id::text`, employer, "hooli-"+uuid.NewString()[:8]).Scan(&companyID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = repo.db.Pool().Exec(context.Background(), `delete from linear_job.jobtrace_companies where id = $1::uuid`, companyID)
+	})
+	if err := repo.db.Pool().QueryRow(ctx, `insert into linear_job.jobtrace_jobs (company_id, external_id, title, location, apply_url, content_hash) values ($1::uuid, 'pm-1', 'Product Manager', 'Seattle, WA', 'https://boards.greenhouse.io/hooli/jobs/1', 'h') returning id::text`, companyID).Scan(&jobID); err != nil {
+		t.Fatal(err)
+	}
+	found, err := repo.FindSavedSameJob(ctx, profileID, jobID)
+	if err != nil || found != applicationIDOf(saved) {
+		t.Fatalf("FindSavedSameJob = %q, %v; want %q", found, err, applicationIDOf(saved))
+	}
+	app, _ := repo.GetApplication(ctx, found, profileID)
+	if len(app.SeenOn) != 1 || app.SeenOn[0].Site != "boards.greenhouse.io" {
+		t.Fatalf("seenOn = %+v", app.SeenOn)
+	}
+}

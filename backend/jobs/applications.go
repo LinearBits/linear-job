@@ -258,16 +258,22 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var app *Application
+	app, err := h.savedSameJob(ctx, p.ID, body.JobID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return
+	}
 	var created bool
-	if body.AppliedAt != nil && status == "applied" {
+	switch {
+	case app != nil:
+	case body.AppliedAt != nil && status == "applied":
 		creator, ok := h.repo.(applicationDatedCreator)
 		if !ok {
 			httputil.WriteErr(w, http.StatusServiceUnavailable, "dated application creation unavailable")
 			return
 		}
 		app, created, err = creator.CreateApplicationWithAppliedAt(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName, *body.AppliedAt)
-	} else {
+	default:
 		app, created, err = h.repo.CreateApplication(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName)
 	}
 	if err != nil {

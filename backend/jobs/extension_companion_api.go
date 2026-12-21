@@ -342,6 +342,9 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 		URL           string `json:"url"`
 		ATS           string `json:"ats"`
 		ExternalJobID string `json:"externalJobId"`
+		Title         string `json:"title"`
+		Company       string `json:"company"`
+		Location      string `json:"location"`
 	}
 	var body struct {
 		Items []batchItemInput `json:"items"`
@@ -396,6 +399,7 @@ func (h *Handler) handleExtensionBatchStatus(w http.ResponseWriter, r *http.Requ
 			ATSTenant:     extensionATSTenant(canonicalURL, ats),
 			ExternalJobID: extID,
 		}
+		lookup.describe(item.Title, item.Company, item.Location)
 		entries[i] = batchEntry{key: key, lookup: lookup}
 		lookups[i] = lookup
 		validIdx = append(validIdx, i)

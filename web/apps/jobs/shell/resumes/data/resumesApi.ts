@@ -313,7 +313,7 @@ export async function listDeletedResumesResult(): Promise<ResumesApiResult<Delet
 
 /**
  * Brings a deleted résumé back with its history. Fails with code
- * `resume_limit_reached` when four résumés already fill the library, and a 404
+ * `resume_limit_reached` when résumés already fill the owner's library, and a 404
  * once the restore window has closed.
  */
 export async function restoreResume(id: string): Promise<ResumesApiResult<Resume>> {

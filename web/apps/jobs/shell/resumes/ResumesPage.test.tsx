@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { ResumesPage } from './ResumesPage';
+import { platformFetchResult } from '@jobs/platform/api/platformClient';
 
 const mockListResumesResult = vi.hoisted(() => vi.fn());
 const mockDeleteResume = vi.hoisted(() => vi.fn());
@@ -17,7 +18,7 @@ const mockAuthState = vi.hoisted(() => ({
   configured: false,
   loading: false,
   userId: 'owner-1',
-  profile: { id: 'owner-1' },
+  profile: { id: 'owner-1' } as { id: string; admin_role?: string },
   isAnonymous: false,
   ensureSignedIn: async () => 'owner-1',
 }));
@@ -312,6 +313,7 @@ describe('ResumesPage', () => {
     mockAuthState.configured = false;
     mockAuthState.loading = false;
     mockAuthState.profile = { id: 'owner-1' };
+    vi.mocked(platformFetchResult).mockResolvedValue({ ok: true, status: 200, data: {} });
     mockAuthState.isAnonymous = false;
     mockCanFeature.mockReturnValue(true);
     mockListGuestResumeSummaries.mockReturnValue([]);
@@ -448,6 +450,24 @@ describe('ResumesPage', () => {
       expect(button.disabled).toBe(true);
       expect(button.getAttribute('aria-describedby')).toBe(note.id);
     }
+  });
+
+  it('uses the platform owner’s server quota and preserves all four existing résumés', async () => {
+    mockAuthState.profile = { id: 'owner-1', admin_role: 'owner' };
+    vi.mocked(platformFetchResult).mockResolvedValue({
+      ok: true,
+      status: 200,
+      data: { limit: 20 },
+    });
+    mockListResumesResult.mockResolvedValue({ ok: true, data: SUMMARIES(4) });
+    renderResumes('/resumes?view=editor&resume=resume-1');
+    await screen.findByText('Editing Resume 1');
+    const switcher = openSwitcher();
+    await within(switcher).findByText('4 / 20 slots');
+    expect(
+      (within(switcher).getByRole('button', { name: 'Upload' }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+    expect(platformFetchResult).toHaveBeenCalledWith('/api/resumes/quota', expect.anything());
   });
 
   it('opens the intake landing when there is no résumé yet', async () => {

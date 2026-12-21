@@ -9,15 +9,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/LinearBits/linear-job/access"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/aispend"
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
+	"github.com/LinearBits/linear-job/access"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/resumefocus"
 )
 
 const maxResumeTitle = 200
@@ -176,6 +176,7 @@ func (h *Handler) notifyMappingChanged(ctx context.Context, resumeID, profileID 
 
 func (h *Handler) Register(mux access.Router) {
 	mux.HandleFunc("GET /api/resumes", h.handleListResumes)
+	mux.HandleFunc("GET /api/resumes/quota", h.handleResumeQuota)
 	// The upload handlers accept up to maxResumeFileBytes of source file
 	// (migration 120) and cap the multipart body themselves, at the ceiling this
 	// deployment's extractor allows; the cap declared here only has to stay out

@@ -1,6 +1,7 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useId, useRef, useState } from 'react';
 import { FilePlus2, Layers, Loader2 } from 'lucide-react';
+import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import type { Resume } from '../data/resumesApi';
 import { PasteProfileImport } from '../PasteProfileImport';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
@@ -21,6 +22,7 @@ export function ResumeAddDialog({
   creatingBlank = false,
   onOpenSettings,
   atLimit,
+  sourceLimit = MAX_SOURCE_RESUMES,
 }: {
   mode: ResumeAddMode | null;
   onModeChange: (mode: ResumeAddMode) => void;
@@ -30,6 +32,7 @@ export function ResumeAddDialog({
   creatingBlank?: boolean | undefined;
   onOpenSettings: () => void;
   atLimit: boolean;
+  sourceLimit?: number;
 }) {
   const titleId = useId();
   const [uploading, setUploading] = useState(false);
@@ -66,6 +69,7 @@ export function ResumeAddDialog({
               disabled={creatingBlank || uploading}
               onBusyChange={setUploading}
               atLimit={atLimit}
+              sourceLimit={sourceLimit}
             />
             {onStartBlank && !atLimit ? (
               <section

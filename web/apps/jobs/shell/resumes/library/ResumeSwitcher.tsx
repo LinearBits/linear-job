@@ -35,6 +35,7 @@ export interface ResumeSwitcherProps {
   canAutoApply: boolean;
   aiApplyProLocked?: boolean;
   atLimit: boolean;
+  sourceLimit?: number;
   creatingBlank: boolean;
   onOpen: (summary: ResumeSummary, target: ResumeOpenTarget) => void;
   onPractice: (summary: ResumeSummary) => void;
@@ -55,11 +56,12 @@ export interface ResumeSwitcherProps {
  * to add one more at the foot. It replaced the Library tab.
  */
 export function ResumeSwitcher(props: ResumeSwitcherProps) {
+  const sourceLimit = props.sourceLimit ?? MAX_SOURCE_RESUMES;
   const { resumes, currentId, opening, atLimit, canCreate } = props;
   const [compareOpen, setCompareOpen] = useState(false);
   const intakeBlocked = !canCreate || atLimit;
   const limitTitle = atLimit
-    ? `You have ${MAX_SOURCE_RESUMES} résumés — delete one to add another`
+    ? `You have ${sourceLimit} résumés — delete one to add another`
     : undefined;
   const limitNoteId = useId();
 
@@ -100,9 +102,9 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
               <div className="min-w-0 flex-1">
                 <p className="resume-switcher__title">Your résumés</p>
                 <p className="resume-switcher__slots">
-                  {resumes.length > MAX_SOURCE_RESUMES
-                    ? `${resumes.length} stored · limit ${MAX_SOURCE_RESUMES}`
-                    : `${resumes.length} / ${MAX_SOURCE_RESUMES} slots`}
+                  {resumes.length > sourceLimit
+                    ? `${resumes.length} stored · limit ${sourceLimit}`
+                    : `${resumes.length} / ${sourceLimit} slots`}
                 </p>
               </div>
               {props.onLoadResume && resumes.length > 1 ? (
@@ -179,8 +181,8 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                 <p className="resume-switcher__eyebrow">New résumé</p>
                 {atLimit ? (
                   <p id={limitNoteId} className="resume-switcher__limit">
-                    You have {MAX_SOURCE_RESUMES} résumés — delete one to add another. Tailored
-                    versions don’t count toward the limit.
+                    You have {sourceLimit} résumés — delete one to add another. Tailored versions
+                    don’t count toward the limit.
                   </p>
                 ) : null}
                 <div className="resume-switcher__add">

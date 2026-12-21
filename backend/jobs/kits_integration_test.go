@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/google/uuid"
 )
 
@@ -138,4 +141,131 @@ func TestPastedJobKitAndFollowUp(t *testing.T) {
 	if rec = call(http.MethodPost, "/api/jobs/applications/"+uuid.NewString()+"/follow-up-draft", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("other application = %d", rec.Code)
 	}
+}
+
+// kitModel is a fake model that answers each prompt with a finished draft once
+// draft lets it through.
+func kitModel(t *testing.T, draft func(r *http.Request, followUp bool)) {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		followUp := strings.Contains(string(raw), "follow-up email from")
+		draft(r, followUp)
+		content := "Dear Globex team,\n\nI build Go services for payments.\n\nAda King"
+		if followUp {
+			content = `{"subject":"Following up","body":"Hello, is there an update on next steps? Ada King"}`
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"choices": []map[string]any{{"message": map[string]string{"content": content}}},
+		})
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("OPENAI_BASE_URL", server.URL)
+}
+
+// kitMember is a signed-in member with platform AI, one résumé and a mux.
+func kitMember(t *testing.T) (*http.ServeMux, *Repository, string, string) {
+	t.Helper()
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	profileID, resumeID := uuid.NewString(), uuid.NewString()
+	if _, err := db.Pool().Exec(t.Context(), `insert into public.profiles (id, display_name) values ($1::uuid, 'Ada King')`, profileID); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = db.Pool().Exec(context.Background(), `delete from public.profiles where id = $1::uuid`, profileID)
+	})
+	if _, err := db.Pool().Exec(t.Context(), `insert into linear_job.resumes (id, owner_profile_id, title) values ($1::uuid, $2::uuid, 'Kit résumé')`, resumeID, profileID); err != nil {
+		t.Fatal(err)
+	}
+	p := proProfile()
+	p.ID, p.DisplayName, p.IsAdmin = profileID, "Ada King", true
+	repo := NewRepository(db)
+	h := NewHandler(repo, fakeAuth{p: p}, kitResumes{}, aiApplyProfiles{p: p}, resumeopenai.NewClientWithKey("platform-test"), nil)
+	mux := http.NewServeMux()
+	h.Register(mux)
+	return mux, repo, profileID, resumeID
+}
+
+func kitRequestBody(resumeID string) string {
+	payload, _ := json.Marshal(map[string]string{
+		"resumeId": resumeID, "jobTitle": "Backend Engineer", "company": "Globex",
+		"jobDescription": strings.Repeat("Build Go services and Postgres pipelines for payments. ", 4),
+	})
+	return string(payload)
+}
+
+func TestKitDraftsLetterAndFollowUpTogether(t *testing.T) {
+	const modelTime = 400 * time.Millisecond
+	kitModel(t, func(*http.Request, bool) { time.Sleep(modelTime) })
+	mux, _, _, resumeID := kitMember(t)
+	started := time.Now()
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/jobs/kits", strings.NewReader(kitRequestBody(resumeID))))
+	took := time.Since(started)
+	var created struct {
+		Kit Kit `json:"kit"`
+	}
+	if rec.Code != http.StatusCreated || json.Unmarshal(rec.Body.Bytes(), &created) != nil {
+		t.Fatalf("create kit = %d %s", rec.Code, rec.Body)
+	}
+	if created.Kit.CoverLetter == nil || created.Kit.CoverLetter.Source != "ai" || created.Kit.FollowUp == nil || !created.Kit.FollowUp.UsedAI {
+		t.Fatalf("kit drafts = %+v / %+v", created.Kit.CoverLetter, created.Kit.FollowUp)
+	}
+	t.Logf("kit took %s with two %s drafts", took.Round(time.Millisecond), modelTime)
+	if took >= 2*modelTime {
+		t.Fatalf("drafts ran one after another: %s", took)
+	}
+}
+
+func TestCancelledKitRequestStillFinishesTheKit(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	kitModel(t, func(r *http.Request, followUp bool) {
+		if !followUp {
+			cancel()
+		}
+		<-r.Context().Done()
+	})
+	mux, repo, profileID, resumeID := kitMember(t)
+	mux.ServeHTTP(httptest.NewRecorder(),
+		httptest.NewRequest(http.MethodPost, "/api/jobs/kits", strings.NewReader(kitRequestBody(resumeID))).WithContext(ctx))
+
+	kits, err := repo.ListKits(t.Context(), profileID, 10)
+	if err != nil || len(kits) != 1 {
+		t.Fatalf("kits = %+v, %v", kits, err)
+	}
+	if kits[0].CoverLetterID == "" || kits[0].FollowUp == nil || !strings.Contains(kits[0].FollowUp.Body, "Globex") {
+		t.Fatalf("cancelled request left half a kit: %+v", kits[0])
+	}
+}
+
+func TestDeadlineReserveLeavesTimeToAnswer(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	outer, _ := ctx.Deadline()
+	reserved, stop := withDeadlineReserve(ctx, 5*time.Second)
+	defer stop()
+	if got, _ := reserved.Deadline(); !got.Equal(outer.Add(-5 * time.Second)) {
+		t.Fatalf("deadline = %s, want 5s before %s", got, outer)
+	}
+	short, stopShort := withDeadlineReserve(ctx, 40*time.Second)
+	defer stopShort()
+	if got, _ := short.Deadline(); !got.Equal(outer) {
+		t.Fatalf("a budget too short to split moved its deadline to %s", got)
+	}
+	open, stopOpen := withDeadlineReserve(t.Context(), time.Second)
+	defer stopOpen()
+	if _, ok := open.Deadline(); ok {
+		t.Fatal("a context with no deadline gained one")
+	}
+}
+
+func TestInParallelRaisesPanicsOnTheCaller(t *testing.T) {
+	ran := false
+	defer func() {
+		if rec := recover(); rec != "boom" || !ran {
+			t.Fatalf("recovered %v, other work finished = %v", rec, ran)
+		}
+	}()
+	inParallel(func() { panic("boom") }, func() { ran = true })
 }

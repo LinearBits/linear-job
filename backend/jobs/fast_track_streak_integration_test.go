@@ -46,7 +46,7 @@ func TestDailyPlanStreakPostgres(t *testing.T) {
 	insertAppliedApplication(t, repo, activeID, "applied", localNoon(4))
 	insertAppliedApplication(t, repo, activeID, "saved", localNoon(0))
 	h := newTestHandler(repo, fakeAuth{p: proProfile()}, nil, nil, nil, nil)
-	plan, err := h.buildDailyPlanForProfile(ctx, activeID, "", zone)
+	plan, err := h.buildDailyPlanForProfile(ctx, activeID, zone)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestDailyPlanStreakPostgres(t *testing.T) {
 	}
 
 	idleID := syncTestProfile(t, repo)
-	idle, err := h.buildDailyPlanForProfile(ctx, idleID, "", "UTC")
+	idle, err := h.buildDailyPlanForProfile(ctx, idleID, "UTC")
 	if err != nil || idle.Streak != 0 || idle.AppliedToday != 0 || idle.Timezone != "UTC" {
 		t.Fatalf("idle plan = %+v, %v", idle, err)
 	}

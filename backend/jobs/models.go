@@ -406,36 +406,10 @@ type Application struct {
 	// SeenOn lists the other websites this job was found on; SourceURL is the first.
 	SeenOn         []JobSighting `json:"seenOn,omitempty"`
 	jobDescription string
-}
 
-// ApplicationUpdate is a partial PATCH; Set* flags distinguish "clear to
-// null" from "leave untouched" for the nullable resume links and dates.
-type ApplicationUpdate struct {
-	Status            *string
-	Notes             *string
-	SetResume         bool
-	ResumeID          *string
-	SetResumeVariant  bool
-	ResumeVariantID   *string
-	ExpectedUpdatedAt *time.Time
-	EmploymentType    *string
-	ContractType      *string
-	WorkMode          *string
-	SetCompMin        bool
-	CompMin           *int
-	SetCompMax        bool
-	CompMax           *int
-	CompCurrency      *string
-	CompUnit          *string
-	Priority          *string
-	LeadSource        *string
-	SetTags           bool
-	Tags              []string
-	SetNextFollowUpAt bool
-	NextFollowUpAt    *time.Time
-	NextAction        *string
-	SetSnoozedUntil   bool
-	SnoozedUntil      *time.Time
+	// DetailOmitted marks a `view=summary` row whose captured posting or saved
+	// answers were left out; read the single application for them.
+	DetailOmitted bool `json:"detailOmitted,omitempty"`
 }
 
 // JobMatchData is the job text bundle the match scorer consumes.

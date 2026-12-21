@@ -26,7 +26,7 @@ func TestCareerSearchSQLFiltersExtensionAndInvisibleCompanies(t *testing.T) {
 	companyBranch := strings.Join(strings.Fields(careerSearchSQL[idx:]), " ")
 
 	required := []string{
-		`WHERE (c.name ILIKE q.pat ESCAPE '\' OR c.domain ILIKE q.pat ESCAPE '\')`,
+		`WHERE (lower(c.name) LIKE lower(q.pat) ESCAPE '\' OR lower(c.domain) LIKE lower(q.pat) ESCAPE '\')`,
 		`AND c.ats_provider <> 'extension'`,
 		`AND EXISTS ( SELECT 1 FROM linear_job.jobtrace_jobs j WHERE j.company_id = c.id AND NOT j.hidden AND j.status = 'active' AND (j.owner_profile_id IS NULL OR j.owner_profile_id = $1) )`,
 	}

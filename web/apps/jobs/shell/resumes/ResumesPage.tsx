@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
@@ -12,7 +11,8 @@ import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
 import { leaveJustConfirmed } from '@jobs/hooks/useUnsavedEdits';
 import { DirectoryPage } from './DirectoryPage';
-import { ResumeEditor, type ResumeEditorTab, type ResumePanelRequest } from './ResumeEditor';
+import type { ResumeEditorTab, ResumePanelRequest } from './ResumeEditor';
+import { ResumeEditorPanel, ResumeStudioLoader, useResumeEditorPreload } from './ResumeEditorPanel';
 import {
   createResumeSnapshot,
   deleteResume,
@@ -165,6 +165,7 @@ export function ResumesPage() {
   const matchesResumeId = matchesResumeFromSearch(searchParams);
   const hubResumeId = hubResumeFromSearch(searchParams);
   const urlResumeId = resumeIdFromSearch(searchParams);
+  useResumeEditorPreload(Boolean(urlResumeId || hubResumeId || matchesResumeId || opening));
 
   // View changes push history so Back steps through the studio; redirects and
   // in-place refinements (a directory query, the hub opening a résumé) replace.
@@ -971,19 +972,13 @@ export function ResumesPage() {
       >
         {showLanding || isParserView ? null : <h1 className="sr-only">{headerTitle}</h1>}
         {loading || showOpeningLoader ? (
-          <div
-            className="flex flex-1 flex-col items-center justify-center gap-3 text-center"
-            role="status"
-          >
-            <div className="resume-loader">
-              <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
-            </div>
-            <p className="text-sm font-medium text-ink2">
-              {loading || (hubWaiting && !resumes.length)
+          <ResumeStudioLoader
+            label={
+              loading || (hubWaiting && !resumes.length)
                 ? 'Loading Résumé Studio…'
-                : 'Opening résumé…'}
-            </p>
-          </div>
+                : 'Opening résumé…'
+            }
+          />
         ) : view === 'directory' ? (
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <DirectoryPage
@@ -1000,7 +995,7 @@ export function ResumesPage() {
             />
           </div>
         ) : view === 'editor' && showFocused && activeResume ? (
-          <ResumeEditor
+          <ResumeEditorPanel
             key={activeResume.id}
             resume={activeResume}
             readOnly={!canEditResume}

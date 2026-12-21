@@ -42,7 +42,7 @@ let healthy = false;
  * stream itself is read with fetch so it can resume with Last-Event-ID and
  * honour the server's status codes and Retry-After.
  */
-function streamSupported(): boolean {
+export function applicationEventsSupported(): boolean {
   return (
     typeof document !== 'undefined' &&
     typeof EventSource !== 'undefined' &&
@@ -267,7 +267,7 @@ export function forgetApplicationDeletedLocally(id: string): void {
 
 export function subscribeApplicationEvents(listener: Listener): () => void {
   listeners.add(listener);
-  if (!running && streamSupported()) {
+  if (!running && applicationEventsSupported()) {
     running = true;
     healthy = false;
     lostAt = 0;

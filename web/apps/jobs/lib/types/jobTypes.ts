@@ -359,6 +359,8 @@ export interface Application extends ApplicationLeadFields, ApplicationCapture {
   externalJobId?: string;
   capturedLocation?: string;
   capturedDescription?: string;
+  /** A list row without its posting text or saved answers; `getApplication` has them. */
+  detailOmitted?: boolean;
   jobTitle: string;
   jobCompany: string;
   job: JobSummary | null;

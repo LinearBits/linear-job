@@ -17,6 +17,8 @@ const LIVE_RUN_BATCH_MS = 250;
 
 export const ACTIVE_POLL_MS = 8000;
 const EXPANDED_ACTIVE_POLL_MS = 45000;
+/** Coming back to the tab sooner than this only re-reads the runs, not the whole overview. */
+const OVERVIEW_MIN_AGE_MS = 60_000;
 export const ACTIVE_PAGE_SIZE = 50;
 export const MAX_VISIBLE_ACTIVE = 5000;
 /** Staff and unlimited plans report a sentinel balance far above any monthly grant. */
@@ -71,6 +73,7 @@ export function useAIApplyData(tab: AIApplyTab) {
   const historyVersion = useRef(0);
   const previousCompletedTotal = useRef<number | null>(null);
   const requestVersion = useRef(0);
+  const overviewReadAt = useRef(0);
   const overviewRef = useRef<AIApplyOverview | null>(null);
   overviewRef.current = overview;
   // The expanded queue's last server cursor and the window it covers.
@@ -86,6 +89,7 @@ export function useAIApplyData(tab: AIApplyTab) {
       if (signal?.aborted || version !== requestVersion.current) return;
       const previousBalance = overviewRef.current?.credits.balance;
       setOverview(next);
+      overviewReadAt.current = Date.now();
       setError(null);
       setLiveError(false);
       setLastSyncAt(Date.now());
@@ -94,6 +98,7 @@ export function useAIApplyData(tab: AIApplyTab) {
       }
     } catch (err) {
       if (signal?.aborted || version !== requestVersion.current) return;
+      overviewReadAt.current = 0;
       setError(errorText(err, 'Could not load AI Apply'));
       setLiveError(true);
     } finally {
@@ -218,12 +223,13 @@ export function useAIApplyData(tab: AIApplyTab) {
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return;
-      void load();
+      if (Date.now() - overviewReadAt.current < OVERVIEW_MIN_AGE_MS) void loadActivity();
+      else void load();
       if (activeLimit > 100) void refreshExpandedActive(activeLimit, true);
     };
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
-  }, [activeLimit, load, refreshExpandedActive]);
+  }, [activeLimit, load, loadActivity, refreshExpandedActive]);
 
   const hasOverview = overview !== null;
   const active = (overview?.counts.running ?? 0) + (overview?.counts.queued ?? 0) > 0;

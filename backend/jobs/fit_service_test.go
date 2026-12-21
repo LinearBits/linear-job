@@ -39,11 +39,22 @@ func TestScoreFitLexiconOnlyWithoutVector(t *testing.T) {
 	}
 }
 
-func TestScoreFitsUsesDeterministicLexicon(t *testing.T) {
-	h := newTestHandler(nil, nil, nil, nil, nil, nil)
-	got := h.scoreFits(context.Background(), testResumeID, fitTestMapping(t), []JobMatchData{fitTestJob})
-	if got[fitTestJob.ID].ScorerVersion != scorerLexiconV1 || got[fitTestJob.ID].VectorScore != 0 {
-		t.Fatalf("result = %+v", got[fitTestJob.ID])
+func TestApplicationFitsReadOneResumeOnce(t *testing.T) {
+	matcher := newResumeMatcher(fitTestMapping(t))
+	apps := []Application{
+		{ID: "captured", JobTitle: fitTestJob.Title, CapturedDescription: fitTestJob.Description},
+		{ID: "live", JobTitle: fitTestJob.Title, jobDescription: fitTestJob.Description},
+		{ID: "blank", JobTitle: fitTestJob.Title},
+	}
+	scoreApplications(matcher, appPointers(apps))
+	want := scoreFit(matcher, fitTestJob, 0).Result()
+	for _, app := range apps[:2] {
+		if app.Fit == nil || app.Fit.Score != want.Score || app.Fit.Verdict != want.Verdict {
+			t.Fatalf("%s fit = %+v, want %d %q", app.ID, app.Fit, want.Score, want.Verdict)
+		}
+	}
+	if apps[2].Fit != nil {
+		t.Fatalf("a role with no posting was scored: %+v", apps[2].Fit)
 	}
 }
 

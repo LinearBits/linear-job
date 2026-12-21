@@ -2,7 +2,8 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { ApplicationDetail, type ApplicationDetailNav } from './ApplicationDetail';
+import type { ApplicationDetailNav } from './ApplicationDetail';
+import { ApplicationDetailPanel } from './ApplicationDetailPanel';
 import type { PipelineApplications } from './pipelineTypes';
 
 const QuickAddDialog = lazy(() =>
@@ -142,7 +143,7 @@ export function ApplicationsDialogs({
       ) : null}
 
       {selected && !dockInStudio ? (
-        <ApplicationDetail
+        <ApplicationDetailPanel
           app={selected}
           interview={selectedInterview}
           nav={detailNav}

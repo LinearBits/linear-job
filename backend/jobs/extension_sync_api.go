@@ -292,7 +292,7 @@ func (h *Handler) enrichExtensionBootstrap(ctx context.Context, profileID, tz st
 			resp["searchRoles"] = roles
 		}
 	}
-	if plan, perr := h.buildDailyPlanForProfile(ctx, profileID, "", tz); perr == nil {
+	if plan, perr := h.buildDailyPlanForProfile(ctx, profileID, tz); perr == nil {
 		resp["followUpsDueCount"] = plan.FollowUpsDueCount
 		resp["dailyPlanSummary"] = map[string]any{
 			"weeklyGoal":        plan.WeeklyGoal,

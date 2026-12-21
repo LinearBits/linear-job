@@ -55,15 +55,6 @@ func (f FitScore) Result() MatchResult {
 	return m
 }
 
-func (h *Handler) scoreFits(_ context.Context, _ string, mapping json.RawMessage, jobs []JobMatchData) map[string]MatchResult {
-	matcher := newResumeMatcher(mapping)
-	out := make(map[string]MatchResult, len(jobs))
-	for _, job := range jobs {
-		out[job.ID] = scoreFit(matcher, job, 0).Result()
-	}
-	return out
-}
-
 func (h *Handler) scoreFitOne(_ context.Context, _ string, mapping json.RawMessage, job JobMatchData) MatchResult {
 	return scoreFit(newResumeMatcher(mapping), job, 0).Result()
 }

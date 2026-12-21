@@ -75,7 +75,6 @@ type Querier interface {
 	GetContact(ctx context.Context, arg GetContactParams) (GetContactRow, error)
 	GetJobtraceAnswerLibraryStats(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceAnswerLibraryStatsRow, error)
 	GetJobtraceApplicantProfile(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceApplicantProfileRow, error)
-	GetJobtraceApplication(ctx context.Context, arg GetJobtraceApplicationParams) (GetJobtraceApplicationRow, error)
 	GetJobtraceApplicationIDByJob(ctx context.Context, arg GetJobtraceApplicationIDByJobParams) (string, error)
 	GetJobtraceApplyPreferences(ctx context.Context, dollar_1 pgtype.UUID) (GetJobtraceApplyPreferencesRow, error)
 	GetJobtraceCoverLetter(ctx context.Context, arg GetJobtraceCoverLetterParams) (GetJobtraceCoverLetterRow, error)
@@ -137,7 +136,6 @@ type Querier interface {
 	ListInterviewPrepNotes(ctx context.Context, arg ListInterviewPrepNotesParams) ([]ListInterviewPrepNotesRow, error)
 	ListJobOffers(ctx context.Context, profileID pgtype.UUID) ([]ListJobOffersRow, error)
 	ListJobtraceAnswers(ctx context.Context, dollar_1 pgtype.UUID) ([]ListJobtraceAnswersRow, error)
-	ListJobtraceApplications(ctx context.Context, arg ListJobtraceApplicationsParams) ([]ListJobtraceApplicationsRow, error)
 	// Profiles with recommendation-queue refresh enabled. The worker only saves
 	// private review candidates; it never submits or emails applications. Request
 	// handlers remain the source of truth for submission entitlements and credits.

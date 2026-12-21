@@ -64,10 +64,10 @@ vi.mock('@jobs/shell/pipeline', () => ({
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
   fetchApplicationsPage: vi.fn(),
-  listApplicationsStrict: vi.fn(),
   updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true, data: { weeklyGoal: 2 } }),
 }));
-vi.mock('@jobs/shell/jobs/data/followUpsHistoryApi', () => ({ getFollowUpHistory: vi.fn() }));
+vi.mock('@jobs/shell/jobs/data/followUpsHistoryApi', () => ({ getOpenFollowUps: vi.fn() }));
+vi.mock('@jobs/shell/jobs/data/applicationReads', () => ({ listSentDates: vi.fn() }));
 // It talks to the browser extension; HomeCompanion.test.tsx covers it.
 vi.mock('./HomeCompanion', () => ({ HomeCompanion: () => null }));
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({ listInterviewEvents: vi.fn() }));
@@ -95,12 +95,9 @@ vi.mock('@jobs/shell/hub/job-search/nearbyLocation', async (importOriginal) => (
   searchLocations: vi.fn().mockResolvedValue([]),
 }));
 
-import {
-  fetchApplicationsPage,
-  listApplicationsStrict,
-  updateWeeklyGoal,
-} from '@jobs/shell/jobs/data/jobsApi';
-import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
+import { fetchApplicationsPage, updateWeeklyGoal } from '@jobs/shell/jobs/data/jobsApi';
+import { getOpenFollowUps } from '@jobs/shell/jobs/data/followUpsHistoryApi';
+import { listSentDates } from '@jobs/shell/jobs/data/applicationReads';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
@@ -198,13 +195,8 @@ beforeEach(() => {
       appliedLast30: 0,
     },
   });
-  vi.mocked(listApplicationsStrict).mockResolvedValue({
-    applications: [],
-    total: 0,
-    limit: 100,
-    offset: 0,
-  });
-  vi.mocked(getFollowUpHistory).mockResolvedValue(NO_FOLLOW_UPS);
+  vi.mocked(listSentDates).mockResolvedValue([]);
+  vi.mocked(getOpenFollowUps).mockResolvedValue(NO_FOLLOW_UPS);
   vi.mocked(listInterviewEvents).mockResolvedValue([
     {
       id: 'i1',
@@ -569,22 +561,11 @@ describe('JobsHome', () => {
 
   it('charts applications sent per week against the weekly goal', async () => {
     const DAY = 86_400_000;
-    const sent = (daysAgo: number, id: string) =>
-      ({
-        id,
-        status: 'applied',
-        appliedAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
-        updatedAt: new Date(Date.now() - daysAgo * DAY).toISOString(),
-      }) as Application;
-    const fullPage = Array.from({ length: 100 }, (_, index) => sent(1, `a${index}`));
-    vi.mocked(listApplicationsStrict)
-      .mockResolvedValueOnce({ applications: fullPage, total: 103, limit: 100, offset: 0 })
-      .mockResolvedValueOnce({
-        applications: [sent(1, 'b1'), sent(15, 'b2'), { ...sent(120, 'b3'), appliedAt: null }],
-        total: 103,
-        limit: 100,
-        offset: 100,
-      });
+    const sent = (daysAgo: number) => new Date(Date.now() - daysAgo * DAY).toISOString();
+    vi.mocked(listSentDates).mockResolvedValue([
+      ...Array.from({ length: 101 }, () => sent(1)),
+      sent(15),
+    ]);
     localStorage.setItem('linearbits:jobs:ui-prefs:v1', JSON.stringify({ weeklyGoal: 3 }));
     renderHome();
 
@@ -604,15 +585,17 @@ describe('JobsHome', () => {
     });
     expect(within(table).getAllByRole('row')).toHaveLength(13);
     expect(within(table).getByText('Goal met')).toBeTruthy();
-    expect(listApplicationsStrict).toHaveBeenNthCalledWith(2, { limit: 100, offset: 100 });
-    expect(listApplicationsStrict).toHaveBeenCalledTimes(2);
+    // One small read covers the window, however many applications it holds.
+    expect(listSentDates).toHaveBeenCalledTimes(1);
+    const since = vi.mocked(listSentDates).mock.calls[0]![0];
+    expect(Math.round((Date.now() - since.getTime()) / DAY)).toBe(84);
   });
 
   it('leaves the weekly chart out until something has been sent', async () => {
     renderHome();
     const pipeline = screen.getByRole('region', { name: 'Pipeline' });
     expect(await within(pipeline).findByText('Saved')).toBeTruthy();
-    await waitFor(() => expect(listApplicationsStrict).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(listSentDates).toHaveBeenCalledTimes(1));
     expect(within(pipeline).queryByText('Applications sent by week')).toBeNull();
   });
 
@@ -833,6 +816,6 @@ describe('JobsHome', () => {
     act(() => notifyApplicationsChanged(['app-9']));
     act(() => notifyApplicationsChanged(['app-10']));
     await waitFor(() => expect(fetchApplicationsPage).toHaveBeenCalledTimes(2));
-    expect(getFollowUpHistory).toHaveBeenCalledTimes(2);
+    expect(getOpenFollowUps).toHaveBeenCalledTimes(2);
   });
 });

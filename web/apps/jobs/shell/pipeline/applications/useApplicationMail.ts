@@ -7,6 +7,8 @@ import {
 /** Batches of 100 stay below the endpoint cap and keep each URL short. */
 const BATCH = 100;
 const MAX_CONCURRENT_READS = 3;
+/** Coming back to the tab sooner than this keeps the badges it left with. */
+const MIN_AGE_MS = 60_000;
 
 export type ApplicationMailIndex = ReadonlyMap<string, ApplicationMailSummary>;
 
@@ -14,7 +16,8 @@ const NONE: ApplicationMailIndex = new Map();
 
 /**
  * Mail activity per tracked application, for the board and table badges.
- * Load more requests just the newly added IDs; focus and explicit refresh reload all of them.
+ * Load more requests just the newly added IDs; an explicit refresh, or focus once the badges
+ * have aged, reloads all of them.
  * Private: callers pass false signed out or while an admin views the member.
  */
 export function useApplicationMail(
@@ -24,9 +27,12 @@ export function useApplicationMail(
 ): ApplicationMailIndex {
   const key = useMemo(() => [...new Set(applicationIds)].sort().join(','), [applicationIds]);
   const [focusVersion, setFocusVersion] = useState(0);
+  const readAt = useRef(0);
   useEffect(() => {
     if (!enabled) return;
-    const refresh = () => setFocusVersion((value) => value + 1);
+    const refresh = () => {
+      if (Date.now() - readAt.current >= MIN_AGE_MS) setFocusVersion((value) => value + 1);
+    };
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [enabled]);
@@ -41,6 +47,7 @@ export function useApplicationMail(
       setMail(NONE);
       return;
     }
+    readAt.current = Date.now();
     const ctrl = new AbortController();
     const fetched = new Set<string>();
     const pending = new Set<string>();
@@ -69,7 +76,10 @@ export function useApplicationMail(
               return next;
             });
           })
-          .catch(() => {}) // Keep previous badges. Retry on the next refresh.
+          .catch(() => {
+            // Keep previous badges, and let the next focus retry at once.
+            if (!ctrl.signal.aborted) readAt.current = 0;
+          })
           .finally(() => {
             inFlight--;
             for (const id of batch) pending.delete(id);

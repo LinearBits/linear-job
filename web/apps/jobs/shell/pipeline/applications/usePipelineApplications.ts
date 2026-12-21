@@ -22,8 +22,10 @@ import { isActiveStatus, isStagePromotion } from '@jobs/shell/hub/applications/p
 import { publishActiveApplications } from '../pipelineBadges';
 import { upsertApplicationByUrl, type ApplicationUrlInput } from './applicationsByUrlApi';
 import { saveApplicationPatch, type ConflictResolver } from './applicationConflict';
-import { readPage, readTrackedStatuses, shiftCounts } from './pipelinePage';
+import { fetchApplicationCounts } from '@jobs/shell/jobs/data/applicationReads';
+import { readBoard, readPage, readTrackedStatuses, shiftCounts } from './pipelinePage';
 import {
+  appendRows,
   mergeChangedApplications,
   readChangedApplications,
   usePipelineLiveSync,
@@ -70,6 +72,8 @@ export function usePipelineApplications(
   const countReadVersion = useRef(0);
   const offsetShift = useRef(0);
   const rowsRef = useRef<Application[]>([]);
+  /** The rows on screen came from the account, not from this device. */
+  const accountRowsRef = useRef(false);
   const rowMutations = useRef(new Map<string, Promise<PipelineMutationResult>>());
   const updateRows = useCallback((update: (rows: Application[]) => Application[]) => {
     const rows = update(rowsRef.current);
@@ -84,6 +88,7 @@ export function usePipelineApplications(
     if (!signedIn) {
       ++requestRef.current;
       readingRef.current = false;
+      accountRowsRef.current = false;
       morePending.current = false;
       offsetShift.current = 0;
       const rows = listGuestApplicationsAsApi();
@@ -99,7 +104,6 @@ export function usePipelineApplications(
     }
     const id = ++requestRef.current;
     offsetShift.current = 0;
-    const shiftAtStart = offsetShift.current;
     morePending.current = false;
     setLoading(true);
     setLoadingMore(false);
@@ -110,36 +114,34 @@ export function usePipelineApplications(
     // A move still on its way may land after the server answers this read (the
     // write settling first, then the old row arriving): read again once it lands.
     if (pendingWritesRef.current > 0) rereadOwedRef.current = true;
-    void readPage(0).then(
-      (result) => {
-        if (id !== requestRef.current) return;
+    let mounted = true;
+    void readBoard(accountRowsRef.current ? rowsRef.current : [], (read) => {
+      if (!mounted || id !== requestRef.current) return false;
+      if (pendingWritesRef.current > 0) {
+        // The read may predate a write still in flight; read again after it lands.
         readingRef.current = false;
-        if (pendingWritesRef.current > 0) {
-          // The read may predate a write still in flight; read again after it lands.
-          rereadOwedRef.current = true;
-          return;
-        }
-        setLoading(false);
-        if (!result.ok) {
-          setError(result.error);
-          return;
-        }
-        updateRows(() => result.page.applications);
-        setTotal(result.page.total);
-        const advanced =
-          result.page.offset + result.page.applications.length + offsetShift.current - shiftAtStart;
-        setNextOffset(
-          result.page.applications.length === 0 ? Math.max(result.page.total, advanced) : advanced,
-        );
-        setCounts(result.page.counts);
-      },
-      () => {
-        if (id !== requestRef.current) return;
-        readingRef.current = false;
-        setLoading(false);
-        setError('Could not load applications. Try again.');
-      },
-    );
+        rereadOwedRef.current = true;
+        return false;
+      }
+      if (read.ok) {
+        accountRowsRef.current = true;
+        updateRows(() => read.rows);
+        setTotal(read.total);
+        setCounts(read.counts);
+        if (!read.done) return true;
+      } else {
+        // Rows kept from before may be gone by now: offer a full refresh.
+        if (read.next > 0) setCountsStale(true);
+        setError(read.error);
+      }
+      readingRef.current = false;
+      setNextOffset(read.next);
+      setLoading(false);
+      return false;
+    });
+    return () => {
+      mounted = false;
+    };
   }, [signedIn, updateRows, version]);
 
   /**
@@ -211,10 +213,7 @@ export function usePipelineApplications(
         const pageRows = result.page.applications.filter(
           (row) => !removedDuringPage.current.has(row.id),
         );
-        updateRows((previous) => {
-          const seen = new Set(previous.map((row) => row.id));
-          return [...previous, ...pageRows.filter((row) => !seen.has(row.id))];
-        });
+        updateRows((previous) => appendRows(previous, pageRows));
         const countsCurrent = !writingAtStart && writesAtStart === writeVersion.current;
         if (countsCurrent) setTotal(result.page.total);
         const advanced = result.page.offset + pageRows.length + offsetShift.current - shiftAtStart;
@@ -383,21 +382,18 @@ export function usePipelineApplications(
     const writingAtStart = pendingWritesRef.current > 0;
     const isCurrent = () =>
       request === requestRef.current && countRead === countReadVersion.current;
-    void readPage(0, 1).then(
-      (result) => {
+    void fetchApplicationCounts()
+      .catch(() => null)
+      .then((read) => {
         if (!isCurrent()) return;
-        if (!result.ok || writingAtStart || writesAtStart !== writeVersion.current) {
+        if (!read || writingAtStart || writesAtStart !== writeVersion.current) {
           setCountsStale(true);
           return;
         }
-        setTotal(result.page.total);
-        if (result.page.counts) setCounts(result.page.counts);
+        setTotal(read.total);
+        setCounts(read);
         setCountsStale(false);
-      },
-      () => {
-        if (isCurrent()) setCountsStale(true);
-      },
-    );
+      });
   }, []);
 
   const added = useCallback(
@@ -472,7 +468,8 @@ export function usePipelineApplications(
     },
     [reload, rereadCounts, signedIn, updateRows],
   );
-  usePipelineLiveSync({ signedIn, loading, rows: rowsRef, refreshRows, reload });
+  const failed = error !== null;
+  usePipelineLiveSync({ signedIn, loading, failed, rows: rowsRef, refreshRows, reload });
 
   const trackedStatuses = useCallback(
     (jobIds: readonly string[]) => readTrackedStatuses(jobIds, signedIn, rowsRef.current),

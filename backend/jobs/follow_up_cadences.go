@@ -90,6 +90,14 @@ type followUpQueueStore interface {
 	ListFollowUpCandidates(ctx context.Context, profileID string) ([]followUpCandidateRow, error)
 }
 
+// followUpCountStore answers how many follow-ups are due without drafting them.
+type followUpCountStore interface {
+	CountDueFollowUps(ctx context.Context, profileID string, now time.Time) (int, error)
+}
+
+// followUpContactLimit caps how many people one queue lists.
+const followUpContactLimit = 60
+
 type followUpContactStore interface {
 	ListDueFollowUpContactRows(ctx context.Context, profileID string, horizon time.Time) ([]followUpContactRow, error)
 }
@@ -137,7 +145,7 @@ where c.profile_id = $1
   and coalesce(c.next_follow_up_at, lt.follow_up_at) is not null
   and coalesce(c.next_follow_up_at, lt.follow_up_at) <= $2
 order by coalesce(c.next_follow_up_at, lt.follow_up_at) asc
-limit 60`, pid, horizon)
+limit $3`, pid, horizon, followUpContactLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -442,6 +450,11 @@ func buildUnifiedFollowUpQueue(rows []followUpCandidateRow, contactRows []follow
 }
 
 func (h *Handler) buildFollowUpQueueForProfile(ctx context.Context, profileID, displayName string) ([]FollowUpQueueItem, error) {
+	return h.buildFollowUpQueueFrom(ctx, profileID, h.resolveFollowUpSenderName(ctx, profileID, displayName))
+}
+
+// buildFollowUpQueueFrom drafts the queue in senderName's words.
+func (h *Handler) buildFollowUpQueueFrom(ctx context.Context, profileID, senderName string) ([]FollowUpQueueItem, error) {
 	store, ok := h.repo.(followUpQueueStore)
 	if !ok {
 		return nil, fmt.Errorf("database not available")
@@ -457,10 +470,6 @@ func (h *Handler) buildFollowUpQueueForProfile(ctx context.Context, profileID, d
 		if err != nil {
 			return nil, fmt.Errorf("load contact follow-ups: %w", err)
 		}
-	}
-	senderName := strings.TrimSpace(displayName)
-	if prof, err := h.repo.GetApplicantProfile(ctx, profileID); err == nil && prof != nil && strings.TrimSpace(prof.FullName) != "" {
-		senderName = prof.FullName
 	}
 	return buildUnifiedFollowUpQueue(rows, contactRows, senderName, now), nil
 }

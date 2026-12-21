@@ -99,7 +99,7 @@ describe('jobsApi application pages', () => {
   it('requests a status-filtered page for the Interviews card', async () => {
     await expect(fetchApplicationsPage(8, 'interviewing')).resolves.toMatchObject({ total: 2 });
     expect(mockPlatformFetchResult).toHaveBeenCalledWith(
-      '/api/jobs/applications?limit=8&offset=0&status=interviewing',
+      '/api/jobs/applications?view=summary&limit=8&offset=0&status=interviewing',
     );
   });
 
@@ -110,7 +110,7 @@ describe('jobsApi application pages', () => {
       total: 2,
     });
     expect(mockPlatformFetchResult).toHaveBeenCalledWith(
-      '/api/jobs/applications?limit=100&offset=100&status=saved',
+      '/api/jobs/applications?view=summary&limit=100&offset=100&status=saved',
     );
 
     mockPlatformFetchResult.mockResolvedValueOnce({ ok: false, status: 503, error: 'Unavailable' });
@@ -125,7 +125,7 @@ describe('jobsApi application pages', () => {
       search: '  older role  ',
     });
     expect(mockPlatformFetchResult).toHaveBeenCalledWith(
-      '/api/jobs/applications?limit=100&offset=0&status=saved&q=older+role',
+      '/api/jobs/applications?view=summary&limit=100&offset=0&status=saved&q=older+role',
     );
   });
 });

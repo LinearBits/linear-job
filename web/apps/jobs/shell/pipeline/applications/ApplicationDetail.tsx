@@ -31,6 +31,7 @@ import { ApplicationContactsPanel } from './ApplicationContactsPanel';
 import { ApplicationMailPanel } from './ApplicationMailPanel';
 import { ApplicationPortalCard } from './ApplicationPortalCard';
 import { ApplicationLinkList } from './ApplicationNotesView';
+import { useApplicationPosting } from './useApplicationPosting';
 import { useWithdrawByEmail } from './WithdrawByEmail';
 import { ApplicationTimeline } from './ApplicationTimeline';
 import { CredentialPicker } from './CredentialPicker';
@@ -63,7 +64,7 @@ export type { ApplicationDetailNav };
 
 /** Everything about one application: stage, links, notes, messages, timeline, contacts. */
 export function ApplicationDetail({
-  app,
+  app: row,
   interview,
   nav,
   signedIn,
@@ -95,6 +96,8 @@ export function ApplicationDetail({
     ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
+  const posting = useApplicationPosting(row);
+  const { app } = posting;
   const { push } = useToast();
   const { can } = useEntitlements();
   const hasAutoApply = useAiApplyPlan(can) !== 'locked';
@@ -306,6 +309,7 @@ export function ApplicationDetail({
 
       <ApplicationDetailOverview
         app={app}
+        posting={posting}
         place={place}
         sourceUrl={sourceUrl}
         parsed={parsed}

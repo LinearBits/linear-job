@@ -33,6 +33,7 @@ import type { Resume, ResumeSummary } from '../data/resumesApi';
 import type { ResumeOpenTarget } from '../useResumeStudioRouting';
 import { useResumeFormats } from '../useResumeFormats';
 import type { ResumeAddMode, ResumeEditorTab } from '../workspace/resumeWorkspaceTypes';
+import { preloadResumeEditor } from '../ResumeEditorPanel';
 import { ResumeCard } from './ResumeCard';
 import { ResumeCompareDialog } from './ResumeCompareDialog';
 import { ResumeIntake } from './ResumeIntake';
@@ -352,6 +353,8 @@ export function ResumeHub(props: ResumeHubProps) {
               aria-label="Your résumés"
               data-slots={resumes.length + (canStart ? 1 : 0)}
               data-compact={compact || undefined}
+              onPointerOver={preloadResumeEditor}
+              onFocus={preloadResumeEditor}
             >
               {trimmedQuery && orderedResumes.length === 0 ? (
                 <div role="listitem" className="resume-hub__no-results">

@@ -147,7 +147,14 @@ func (h *Handler) handleReviewTentative(w http.ResponseWriter, r *http.Request) 
 	if input.Status == "saved" {
 		input.AppliedAt = nil
 	}
+	undoDailyJob, err := h.takeDailyJob(r.Context(), owner, applicationJobRef(r.PathValue("id")))
+	if writeDailyJobLimit(w, err) {
+		return
+	}
 	app, err := store.ReviewTentativeApplication(r.Context(), owner.ID, r.PathValue("id"), input.Title, input.Company, input.Status, input.AppliedAt)
+	if err != nil || app == nil {
+		undoDailyJob()
+	}
 	if err != nil {
 		httputil.WriteErr(w, 500, "Could not confirm application")
 		return

@@ -96,6 +96,7 @@ func (h *Handler) undoExtensionCapture(w http.ResponseWriter, r *http.Request, i
 	case !deleted:
 		httputil.WriteErr(w, http.StatusNotFound, "application not found")
 	default:
+		h.returnDailyJob(r.Context(), profileID, id)
 		h.applicationDeleted(r.Context(), id, profileID)
 		httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "untracked", "removed": true})
 	}

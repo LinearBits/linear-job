@@ -28,6 +28,8 @@ import { recommendResumes } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { dispatchAIApply, formatDispatchToast } from '@jobs/shell/apply/ai-apply/aiApplyActions';
 import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { useDailyJobsLeft } from '@jobs/hooks/useDailyJobsLeft';
+import { useUnlimitedJobsUpgrade } from '@jobs/hooks/useUpgradeCheckout';
 
 const STAGES = [
   { value: 'saved', label: 'Saved', icon: Bookmark },
@@ -64,6 +66,8 @@ export function QuickAddDialog({
   const id = useId();
   const linkRef = useRef<HTMLInputElement>(null);
   const companion = useCompanionBridge();
+  const jobsLeft = useDailyJobsLeft(signedIn);
+  const upgrade = useUnlimitedJobsUpgrade();
   const [resumes, setResumes] = useState<readonly ResumeSummary[]>(initialResumes ?? []);
   const matchRequest = useRef(0);
   const autoPicked = useRef(false);
@@ -537,6 +541,26 @@ export function QuickAddDialog({
             <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
           ) : null}
         </div>
+        {jobsLeft ? (
+          <p className="px-4 pb-2 text-right text-[length:var(--fs-xs)] text-ink3">
+            {jobsLeft.left} of {jobsLeft.limit} jobs left today.
+            {upgrade ? (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    upgrade();
+                  }}
+                  className="font-medium text-accent hover:underline"
+                >
+                  Go unlimited with Pro
+                </button>
+              </>
+            ) : null}
+          </p>
+        ) : null}
         {missing.length > 0 ? (
           <p
             id={`${id}-missing`}

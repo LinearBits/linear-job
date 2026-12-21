@@ -39,6 +39,7 @@ vi.mock('@jobs/shell/apply/ai-apply/aiApplyApi', async (importOriginal) => {
 });
 
 vi.mock('@jobs/shell/apply/ai-apply/aiApplyActions', () => dispatchMock);
+vi.mock('@jobs/hooks/useDailyJobsLeft', () => ({ useDailyJobsLeft: () => null }));
 
 vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/featuresApi')>()),

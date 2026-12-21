@@ -115,9 +115,9 @@ func (h *Handler) handleQueueAIApply(w http.ResponseWriter, r *http.Request) {
 			skipped = append(skipped, aiApplySkip{ID: jobID, Title: job.Title, Reason: result.Reason})
 			continue
 		}
-		app, _, err := h.repo.CreateApplication(ctx, p.ID, job.ID, "saved", job.Title, job.CompanyName)
+		app, _, err := h.saveCatalogJob(ctx, p, job.ID, job.Title, job.CompanyName)
 		if err != nil || app == nil {
-			skipped = append(skipped, aiApplySkip{ID: jobID, Title: job.Title, Reason: "could not track this job"})
+			skipped = append(skipped, aiApplySkip{ID: jobID, Title: job.Title, Reason: untrackedJobReason(err)})
 			continue
 		}
 		if key := strings.ToLower(app.ID); !seenTargets[key] {

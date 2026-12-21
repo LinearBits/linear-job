@@ -98,6 +98,7 @@ func New(deps Deps, cfg Config) *Hub {
 	employerRepo.SetResumeSource(resumeRepo)
 	employerHandler := employer.NewHandler(employerRepo, deps.Auth, deps.Mail)
 	employerHandler.SetResumeRenderer(resume.BuildResumePDF)
+	employerHandler.SetApplyLimit(jobsHandler.ApplyLimit)
 
 	*hub = Hub{
 		auth:      hubAuth,

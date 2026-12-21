@@ -23,6 +23,7 @@ const auth = vi.hoisted(() => ({
   impersonating: false,
   userId: 'u1',
   identityEpoch: 1,
+  unread: 2,
 }));
 
 vi.mock('@jobs/shell/onboarding/onboardingApi', async (importOriginal) => ({
@@ -58,7 +59,7 @@ vi.mock('@/store/workspace', async (importOriginal) => ({
 }));
 vi.mock('@jobs/hooks/useGuestMigrationRefresh', () => ({ useGuestMigrationRefresh: () => {} }));
 vi.mock('@jobs/shell/pipeline', () => ({
-  useInboxUnread: () => (auth.isAnonymous || auth.impersonating ? 0 : 2),
+  useInboxUnread: () => (auth.isAnonymous || auth.impersonating ? 0 : auth.unread),
 }));
 vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
@@ -232,6 +233,7 @@ beforeEach(() => {
     ],
   });
   vi.mocked(getMailCounts).mockReset().mockResolvedValue(EMPTY_MAIL_COUNTS);
+  auth.unread = 2;
 });
 
 describe('JobsHome', () => {
@@ -345,6 +347,15 @@ describe('JobsHome', () => {
 
     const resume = screen.getByRole('region', { name: 'Résumé readiness' });
     expect(await within(resume).findByText('Backend CV')).toBeTruthy();
+  });
+
+  it('says the inbox could not be read instead of calling it caught up', async () => {
+    auth.unread = 0;
+    vi.mocked(getMailCounts).mockRejectedValue(new Error('down'));
+    renderHome();
+    const inbox = screen.getByRole('region', { name: 'Inbox' });
+    expect(await within(inbox).findByText(/Couldn’t load this right now/)).toBeTruthy();
+    expect(within(inbox).queryByText('All caught up')).toBeNull();
   });
 
   it('removes a past interview and its preparation action when the tab becomes visible', async () => {

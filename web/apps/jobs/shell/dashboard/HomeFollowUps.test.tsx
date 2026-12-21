@@ -81,6 +81,19 @@ describe('HomeFollowUps', () => {
     expect(screen.getByText('Nothing to chase today')).toBeTruthy();
   });
 
+  it('moves on to the next follow-up after one is finished', async () => {
+    renderCard({
+      due: [item(), item({ applicationId: 'app-2', jobTitle: 'SRE' })],
+      upcoming: [],
+    });
+    const done = screen.getByRole('button', { name: 'Mark Go Engineer done' });
+    done.focus();
+    fireEvent.click(done);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mark SRE done' })),
+    );
+  });
+
   it('snoozes for three days', async () => {
     const onChanged = renderCard({ due: [item()], upcoming: [] });
     fireEvent.click(screen.getByRole('button', { name: 'Snooze Go Engineer for 3 days' }));

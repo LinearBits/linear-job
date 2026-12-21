@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Clock3, ExternalLink, Loader2, Send } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -125,7 +125,8 @@ function FollowUpItem({
           <Button
             size="xs"
             variant="quiet"
-            disabled={pending !== null}
+            aria-disabled={pending !== null}
+            className="aria-disabled:opacity-60"
             onClick={() => void act('snooze')}
             aria-label={`Snooze ${title} for ${SNOOZE_DAYS} days`}
           >
@@ -135,7 +136,9 @@ function FollowUpItem({
           <Button
             size="xs"
             variant="quiet"
-            disabled={pending !== null}
+            aria-disabled={pending !== null}
+            className="aria-disabled:opacity-60"
+            data-follow-up-done=""
             onClick={() => void act('done')}
             aria-label={`Mark ${title} done`}
           >
@@ -165,9 +168,19 @@ export function HomeFollowUps({
   onChanged: () => void;
 }) {
   const [settled, setSettled] = useState<ReadonlySet<string>>(new Set());
+  const body = useRef<HTMLDivElement>(null);
+  const settledRow = useRef<number | null>(null);
   const loaded = tile.status === 'ready' ? tile.data : null;
   useEffect(() => setSettled(new Set()), [loaded]);
   const due = loaded?.due.filter((item) => !settled.has(itemKey(item))) ?? [];
+  // The finished row took the focus with it: go on from the one now in its place.
+  useEffect(() => {
+    const row = settledRow.current;
+    settledRow.current = null;
+    if (row === null || document.activeElement !== document.body) return;
+    const rows = body.current?.querySelectorAll<HTMLElement>('[data-follow-up-done]') ?? [];
+    (rows[Math.min(row, rows.length - 1)] ?? body.current)?.focus();
+  }, [settled]);
   return (
     <HomeCard
       id="home-follow-ups"
@@ -179,15 +192,16 @@ export function HomeFollowUps({
         {({ upcoming }) => {
           const next = upcoming.slice(0, Math.max(0, MAX_ROWS - due.length));
           return (
-            <>
+            <div ref={body} tabIndex={-1} className="flex flex-col gap-3 outline-none">
               {due.length > 0 ? (
                 <ul aria-label="Follow-ups due" className="jobs-follow-ups">
-                  {due.slice(0, MAX_ROWS).map((item) => (
+                  {due.slice(0, MAX_ROWS).map((item, index) => (
                     <FollowUpItem
                       key={itemKey(item)}
                       item={item}
                       now={now}
                       onSettled={() => {
+                        settledRow.current = index;
                         setSettled((current) => new Set(current).add(itemKey(item)));
                         onChanged();
                       }}
@@ -215,7 +229,7 @@ export function HomeFollowUps({
                   </ul>
                 </div>
               ) : null}
-            </>
+            </div>
           );
         }}
       </TileBody>

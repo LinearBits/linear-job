@@ -52,6 +52,7 @@ import {
   listGuestAnswers,
 } from '@jobs/store/guestPersistence/answersStore';
 import { isLocalId } from '@/store/guestPersistence/localId';
+import { isAnotherOpening } from './isAnotherOpening';
 import { shouldPreserveServerParsedMapping } from './migrateGuestResumeHelpers';
 import type {
   LocalApplication,
@@ -167,25 +168,31 @@ async function migrateApplications(
 
   let migrated = 0;
   let failed = 0;
+  const joined = new Set<string>();
   for (const app of local) {
     let server = existing.get(app.jobId);
     let created = false;
     // A link captured from another careers site has no catalog job: save it by
     // its URL. Demo fixtures have neither and stay local.
     if (isLocalId(app.jobId) && app.manualEntry && !app.sourceUrl) {
-      const captured = await createManualApplication({
+      const typed = {
         title: app.jobTitle,
         company: app.jobCompany,
         status: app.status,
         notes: app.notes,
         ...(app.capturedLocation ? { location: app.capturedLocation } : {}),
-      });
+      };
+      let captured = await createManualApplication(typed);
+      if (!captured.ok && captured.tracked && isAnotherOpening(app, captured.tracked, joined)) {
+        captured = await createManualApplication({ ...typed, separate: true });
+      }
       // Already saved in the account: the guest copy only moves that one forward.
       server = captured.ok ? captured.data : captured.tracked?.application;
       if (!server) {
         failed++;
         continue;
       }
+      joined.add(server.id);
       created = captured.ok;
     } else if (isLocalId(app.jobId)) {
       if (!app.sourceUrl) continue;

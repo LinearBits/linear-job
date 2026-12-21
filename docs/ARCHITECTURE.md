@@ -1205,13 +1205,17 @@ spellings, places and requisition numbers) plus `jobparse.CompareJobPlaces`
   saved places), or `older` (last touched over 180 days ago). Nothing is merged; the person decides.
 - `separate: true` on a by-URL save keeps the page as its own application.
 - A capture with `applicationId` joins the page to that application ("same job"), and
-  `PATCH /api/extension/v1/applications/{id}` with `undoCapture: true` takes back a job automatic mode
-  just added: only while it is saved, without notes and under 30 minutes old.
+  `PATCH /api/extension/v1/applications/{id}` with `undoCapture: true` takes back a job Job Companion
+  just added: only while it is under 30 minutes old and nothing has been done with it (still saved, no
+  notes, tags, priority or follow-up). The check and the delete share one row lock.
+- LinkedIn and Indeed ads opened beside search results are saved under the ad's own address
+  (`jobparse.BoardAdURL`), and `jobparse.SameJobSite` treats a board's country hosts, or one
+  employer's board on two hosts of an applicant system, as one website.
 - Tracking a catalog job (`POST /api/jobs/applications`) returns the application already saved for it
   from another website (`FindSavedSameJob`).
 - A job typed in by hand (`POST /api/jobs/applications/manual`) that is already saved answers 409
   `already_tracked` with that application, and the form shows it. `separate: true` adds a different
-  opening on purpose; the same link is only ever saved once.
+  opening on purpose; a link that is already saved is still refused.
 
 Apply-inbox MX health is cached per handler for five minutes when healthy and 30 seconds when
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
@@ -12,6 +11,12 @@ import (
 
 // undoCaptureWindow is how long a just-added job can be taken back.
 const undoCaptureWindow = 30 * time.Minute
+
+var errCaptureInUse = errors.New("this job is already part of your pipeline; remove it from Linear Jobs")
+
+type captureUndoStore interface {
+	UndoExtensionCapture(ctx context.Context, id, profileID string, window time.Duration) (bool, error)
+}
 
 // savedSameJobStore finds the application already saved for a catalog job from
 // another website. Handler fakes may leave it out.
@@ -40,8 +45,9 @@ func (h *Handler) savedSameJob(ctx context.Context, profileID, jobID string) (*A
 
 // refuseTrackedJob answers a job typed in by hand that the pipeline already
 // has, and reports whether it did. Nothing is merged: the person keeps what they
-// typed and opens the saved job, or adds a separate opening on purpose.
-func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profileID string, in ManualApplicationInput) bool {
+// typed and opens the saved job, or adds a separate opening on purpose, which one
+// link never is.
+func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profileID string, in ManualApplicationInput, separate bool) bool {
 	finder, ok := h.repo.(trackedJobFinder)
 	if !ok {
 		return false
@@ -53,7 +59,7 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return true
 	}
-	if record == nil {
+	if record == nil || (separate && record.MatchedBy == matchedBySameJob) {
 		return false
 	}
 	app, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
@@ -73,30 +79,24 @@ func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profi
 	return true
 }
 
-// undoExtensionCapture removes a job automatic mode just added. A job with
-// notes, a later stage or some age is the person's own record and stays.
+// undoExtensionCapture removes a job automatic mode just added. A job the person
+// has done anything with, or did not add through Job Companion, stays.
 func (h *Handler) undoExtensionCapture(w http.ResponseWriter, r *http.Request, id, profileID string) {
-	app, err := h.repo.GetApplication(r.Context(), id, profileID)
-	if err != nil {
-		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+	store, ok := h.repo.(captureUndoStore)
+	if !ok {
+		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return
 	}
-	if app == nil {
-		httputil.WriteErr(w, http.StatusNotFound, "application not found")
-		return
-	}
-	if app.Status != "saved" || strings.TrimSpace(app.Notes) != "" || time.Since(app.CreatedAt) > undoCaptureWindow {
-		httputil.WriteErr(w, http.StatusConflict, "this job is already part of your pipeline; remove it from Linear Jobs")
-		return
-	}
-	deleted, err := h.deleteApplication(r.Context(), id, profileID)
-	if errors.Is(err, errApplicationDeliveryActive) {
+	deleted, err := store.UndoExtensionCapture(r.Context(), id, profileID, undoCaptureWindow)
+	switch {
+	case errors.Is(err, errCaptureInUse), errors.Is(err, errApplicationDeliveryActive):
 		httputil.WriteErr(w, http.StatusConflict, err.Error())
-		return
-	}
-	if err != nil {
+	case err != nil:
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "delete failed")
-		return
+	case !deleted:
+		httputil.WriteErr(w, http.StatusNotFound, "application not found")
+	default:
+		h.applicationDeleted(r.Context(), id, profileID)
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "untracked", "removed": true})
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"status": "untracked", "removed": deleted})
 }

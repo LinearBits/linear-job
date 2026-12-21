@@ -604,6 +604,53 @@ describe('migrateGuestData — local job ids', () => {
     );
   });
 
+  it.each([
+    ['closed in the account', 'rejected', 'applied'],
+    ['given up on earlier', 'withdrawn', 'saved'],
+  ] as const)('keeps a typed-in role apart from one %s', async (_, tracked, status) => {
+    mockListGuestApplications.mockReturnValue([
+      guestApp('g1', 'local-job-1', { manualEntry: true, status, notes: '' }),
+    ]);
+    mockListApplications.mockResolvedValue({ applications: [], total: 0, limit: 100, offset: 0 });
+    mockCreateManual
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        error: 'this job is already in your pipeline',
+        tracked: {
+          application: { ...serverApp('old'), status: tracked },
+          canAddSeparately: true,
+        },
+      })
+      .mockResolvedValueOnce({ ok: true, data: { ...serverApp('new'), status } });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
+    expect(mockCreateManual).toHaveBeenLastCalledWith(expect.objectContaining({ separate: true }));
+    expect(mockUpdateApplication).not.toHaveBeenCalled();
+    expect(mockDeleteGuestApplication).toHaveBeenCalledWith('g1');
+    expect(result.applications).toBe(1);
+  });
+
+  it('keeps two openings typed on this device with the same title and company', async () => {
+    mockListGuestApplications.mockReturnValue([
+      guestApp('g1', 'local-job-1', { manualEntry: true, status: 'saved', notes: '' }),
+      guestApp('g2', 'local-job-2', { manualEntry: true, status: 'saved', notes: '' }),
+    ]);
+    mockListApplications.mockResolvedValue({ applications: [], total: 0, limit: 100, offset: 0 });
+    const first = { ...serverApp('first'), status: 'saved' as const };
+    mockCreateManual
+      .mockResolvedValueOnce({ ok: true, data: first })
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        error: 'this job is already in your pipeline',
+        tracked: { application: first, canAddSeparately: true },
+      })
+      .mockResolvedValueOnce({ ok: true, data: { ...serverApp('second'), status: 'saved' } });
+    const result = await migrateGuestData({ canResumes: false, userId: 'profile-a' });
+    expect(mockCreateManual).toHaveBeenCalledTimes(3);
+    expect(result.applications).toBe(2);
+  });
+
   it('saves a link captured from another site by its URL and drops the local copy', async () => {
     mockListGuestApplications.mockReturnValue([
       guestApp('g1', 'local-job-1', {

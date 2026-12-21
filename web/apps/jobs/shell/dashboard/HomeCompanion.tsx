@@ -48,7 +48,7 @@ function Row({ text, note, children }: { text: string; note?: string; children?:
           Jobs you open
         </h2>
         <p className="text-[length:var(--fs-xs)] leading-5 text-ink3">{text}</p>
-        <p role="status" className="text-[length:var(--fs-xs)] leading-5 text-ink2 empty:hidden">
+        <p role="status" className="text-[length:var(--fs-xs)] leading-5 text-ink2">
           {note}
         </p>
       </div>

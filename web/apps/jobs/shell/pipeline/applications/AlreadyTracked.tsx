@@ -16,10 +16,13 @@ export function alreadyTrackedText(application: Application): string {
 export function AlreadyTracked({
   tracked,
   busy = false,
+  onOpen,
   onAddSeparately,
 }: {
   tracked: TrackedJob;
   busy?: boolean;
+  /** Closes a dialog this sits in, so the opened job is not left behind it. */
+  onOpen?: () => void;
   onAddSeparately: () => void;
 }) {
   const { application, canAddSeparately } = tracked;
@@ -31,7 +34,7 @@ export function AlreadyTracked({
     >
       <p className="font-medium">{alreadyTrackedText(application)}</p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <Link to={trackerCardPath(application.id)} className="jobs-card__link">
+        <Link to={trackerCardPath(application.id)} onClick={onOpen} className="jobs-card__link">
           Open it
         </Link>
         {canAddSeparately ? (

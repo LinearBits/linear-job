@@ -563,7 +563,8 @@ func normalizeExtensionATS(value string) string {
 }
 
 func canonicalizeExtensionURL(raw string) (string, error) {
-	return applymail.CanonicalizeExtensionURL(raw)
+	canonical, err := applymail.CanonicalizeExtensionURL(raw)
+	return jobparse.BoardAdURL(canonical), err
 }
 
 func extensionJSONObject(raw json.RawMessage) bool {

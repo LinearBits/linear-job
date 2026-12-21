@@ -43,7 +43,14 @@ function PlanAction({
  * stale saved leads, weekly goal gap) alongside collapsible
  * fast-hire strategy playbooks that launch directly into filtered searches or CRM.
  */
-export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
+export function HomeBattlePlanCard({
+  signedIn,
+  version = 0,
+}: {
+  signedIn: boolean;
+  /** Changes when Home reads its data again. */
+  version?: number;
+}) {
   const gate = useFeatureGate();
   const [plan, setPlan] = useState<DailyBattlePlan | null>(null);
   const ui = useAdoptAccountGoal(plan?.weeklyGoal);
@@ -59,7 +66,7 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
     return () => {
       active = false;
     };
-  }, [signedIn]);
+  }, [signedIn, version]);
 
   if (!signedIn || !plan) return null;
   const available = ({ actionPath }: { actionPath?: string }) => {

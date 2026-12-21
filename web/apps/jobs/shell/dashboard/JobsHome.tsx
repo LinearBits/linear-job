@@ -200,7 +200,8 @@ function JobsHomeContent() {
     interviews,
     resume,
     activity,
-    mailAwaiting,
+    mail,
+    version,
     retry,
     refreshFollowUps,
   } = useJobsHomeData();
@@ -217,7 +218,7 @@ function JobsHomeContent() {
     savedSearches: null,
     interviews: interviews.status === 'ready' ? upcoming : null,
     unread,
-    awaitingReplies: mailAwaiting,
+    awaitingReplies: mail.status === 'ready' ? mail.data : 0,
     now,
   };
   const dismissedSet = useMemo(() => new Set(prefs.dismissedActions), [prefs.dismissedActions]);
@@ -236,7 +237,7 @@ function JobsHomeContent() {
     ),
     resume: <ResumeCard key="resume" tile={resume} readiness={readiness} onRetry={retry} />,
     alerts: <WatchlistCard key="alerts" data={discover} />,
-    outreach: <InboxCard key="outreach" unread={unread} awaitingReplies={mailAwaiting} />,
+    outreach: <InboxCard key="outreach" unread={unread} mail={mail} onRetry={retry} />,
   };
 
   if (authLoading) {
@@ -356,7 +357,7 @@ function JobsHomeContent() {
           </button>
         </p>
       )}
-      <HomeBattlePlanCard signedIn={signedIn} />
+      <HomeBattlePlanCard signedIn={signedIn} version={version} />
 
       {reportOpen ? (
         <Suspense fallback={null}>

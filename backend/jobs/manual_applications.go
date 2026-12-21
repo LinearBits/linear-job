@@ -200,7 +200,7 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 	if in.EmploymentType == "" && in.ContractType != "" {
 		in.EmploymentType = "contract"
 	}
-	if !body.Separate && h.refuseTrackedJob(w, r, p.ID, in) {
+	if h.refuseTrackedJob(w, r, p.ID, in, body.Separate) {
 		return
 	}
 	app, err := store.CreateManualApplication(ctx, p.ID, in)

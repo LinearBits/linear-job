@@ -257,7 +257,7 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	prevStatus := ""
 	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
 		prevStatus = prior.Status
-		if existing.MatchedBy == matchedBySameJob && body.ObservedUpdatedAt.at == nil {
+		if (existing.MatchedBy == matchedBySameJob || attachID != "") && body.ObservedUpdatedAt.at == nil {
 			edits.keepSaved(prior)
 		}
 	}

@@ -526,7 +526,12 @@ export function QuickAddDialog({
             </>
           )}
           {tracked ? (
-            <AlreadyTracked tracked={tracked} busy={busy} onAddSeparately={() => save(true)} />
+            <AlreadyTracked
+              tracked={tracked}
+              busy={busy}
+              onOpen={onClose}
+              onAddSeparately={() => save(true)}
+            />
           ) : null}
           {error ? (
             <Notice compact badge="Needs attention" badgeTone="warning" title={error} />

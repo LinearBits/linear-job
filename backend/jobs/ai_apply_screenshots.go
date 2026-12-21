@@ -263,11 +263,15 @@ func (h *Handler) PurgeAIApplyScreenshots(ctx context.Context, profileID string)
 func (h *Handler) deleteApplication(ctx context.Context, id, profileID string) (bool, error) {
 	deleted, err := h.repo.DeleteApplication(ctx, id, profileID)
 	if err == nil && deleted {
-		// The row is gone. Other tabs verify the deletion through an owner-scoped read.
-		h.publishApplication(profileID, &Application{ID: id, UpdatedAt: time.Now().UTC()}, ApplicationChangeSourceWeb)
-		h.purgeAIApplyScreenshots(context.WithoutCancel(ctx), profileID, true)
+		h.applicationDeleted(ctx, id, profileID)
 	}
 	return deleted, err
+}
+
+func (h *Handler) applicationDeleted(ctx context.Context, id, profileID string) {
+	// The row is gone. Other tabs verify the deletion through an owner-scoped read.
+	h.publishApplication(profileID, &Application{ID: id, UpdatedAt: time.Now().UTC()}, ApplicationChangeSourceWeb)
+	h.purgeAIApplyScreenshots(context.WithoutCancel(ctx), profileID, true)
 }
 
 // purgeAIApplyScreenshots deletes the profile's captures: every one, or only

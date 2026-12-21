@@ -429,42 +429,52 @@ export function ResumeCard({
 /** What waits in the hiring inbox. Follow-ups have their own card. */
 export function InboxCard({
   unread,
-  awaitingReplies,
+  mail,
+  onRetry,
 }: {
   unread: number;
-  awaitingReplies: number;
+  /** Sent threads still waiting on a reply. */
+  mail: Tile<number>;
+  onRetry: () => void;
 }) {
-  const quiet = unread === 0 && awaitingReplies === 0;
-  const pills: JobsStat[] = [
-    {
-      id: 'unread',
-      label: unread === 1 ? 'unread message' : 'unread messages',
-      value: unread,
-      hue: unread > 0 ? 'indigo' : 'teal',
-      to: JOBS_PATHS.inbox,
-    },
-    {
-      id: 'awaiting',
-      label: 'awaiting reply',
-      value: awaitingReplies,
-      hue: awaitingReplies > 0 ? 'amber' : 'teal',
-      to: inboxPath({ folder: 'awaiting' }),
-    },
-  ];
+  // Unread messages arrive on their own feed: show them even when this one fails.
+  const tile: Tile<number> =
+    unread > 0 && mail.status !== 'ready' ? { status: 'ready', data: 0 } : mail;
   return (
     <HomeCard
       id="home-outreach"
       title="Inbox"
       action={{ label: 'Open inbox', to: JOBS_PATHS.inbox }}
     >
-      {quiet ? (
-        <CompactPrompt
-          title="All caught up"
-          hint="Recruiter replies and application updates arrive here."
-        />
-      ) : (
-        <JobsStatPills label="Inbox summary" items={pills} />
-      )}
+      <TileBody tile={tile} signedOut="Sign in to see your inbox." onRetry={onRetry}>
+        {(awaitingReplies) => {
+          if (unread === 0 && awaitingReplies === 0) {
+            return (
+              <CompactPrompt
+                title="All caught up"
+                hint="Recruiter replies and application updates arrive here."
+              />
+            );
+          }
+          const pills: JobsStat[] = [
+            {
+              id: 'unread',
+              label: unread === 1 ? 'unread message' : 'unread messages',
+              value: unread,
+              hue: unread > 0 ? 'indigo' : 'teal',
+              to: JOBS_PATHS.inbox,
+            },
+            {
+              id: 'awaiting',
+              label: 'awaiting reply',
+              value: awaitingReplies,
+              hue: awaitingReplies > 0 ? 'amber' : 'teal',
+              to: inboxPath({ folder: 'awaiting' }),
+            },
+          ];
+          return <JobsStatPills label="Inbox summary" items={pills} />;
+        }}
+      </TileBody>
     </HomeCard>
   );
 }

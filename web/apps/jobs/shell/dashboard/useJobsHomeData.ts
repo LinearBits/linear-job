@@ -60,8 +60,10 @@ export interface JobsHomeData {
   resume: Tile<ResumeTile | null>;
   /** When each recent application was sent, for the weekly activity chart. */
   activity: Tile<readonly string[]>;
-  /** Sent threads still waiting on a reply; 0 signed out, private, or unknown. */
-  mailAwaiting: number;
+  /** Sent threads still waiting on a reply. */
+  mail: Tile<number>;
+  /** Changes whenever Home's data is read again. */
+  version: number;
   retry: () => void;
   /** Reads only the follow-ups again, after one was finished or snoozed here. */
   refreshFollowUps: () => void;
@@ -149,7 +151,7 @@ export function useJobsHomeData(): JobsHomeData {
   const [interviews, setInterviews] = useState<Tile<InterviewEvent[]>>(LOADING);
   const [resume, setResume] = useState<Tile<ResumeTile | null>>(LOADING);
   const [activity, setActivity] = useState<Tile<readonly string[]>>(LOADING);
-  const [mailAwaiting, setMailAwaiting] = useState(0);
+  const [mail, setMail] = useState<Tile<number>>(LOADING);
   const retry = useCallback(() => {
     lastReloadAt.current = Date.now();
     setVersion((value) => value + 1);
@@ -226,7 +228,7 @@ export function useJobsHomeData(): JobsHomeData {
       setActivity({ status: 'ready', data: sentDates(local) });
       setInterviews(SIGNED_OUT);
       setResume(SIGNED_OUT);
-      setMailAwaiting(0);
+      setMail(SIGNED_OUT);
       return;
     }
     let alive = true;
@@ -262,14 +264,16 @@ export function useJobsHomeData(): JobsHomeData {
       .catch(() => {
         if (alive) setPipeline(refreshFailure);
       });
-    // A nudge, not a card: a failed count keeps the last one (or none).
-    if (privateHidden || !hasInbox) setMailAwaiting(0);
+    if (privateHidden || !hasInbox) setMail(PRIVATE);
     else {
+      setMail((current) => (current.status === 'ready' ? current : LOADING));
       void getMailCounts()
         .then((counts) => {
-          if (alive) setMailAwaiting(counts.awaiting);
+          if (alive) setMail({ status: 'ready', data: counts.awaiting });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (alive) setMail(refreshFailure);
+        });
     }
     if (!privateHidden && hasInterviews) {
       void listInterviewEvents()
@@ -315,7 +319,8 @@ export function useJobsHomeData(): JobsHomeData {
     interviews: hasInterviews ? interviews : PRIVATE,
     resume: hasResumes ? resume : PRIVATE,
     activity,
-    mailAwaiting: hasInbox ? mailAwaiting : 0,
+    mail: hasInbox ? mail : PRIVATE,
+    version,
     retry,
     refreshFollowUps,
   };

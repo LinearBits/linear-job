@@ -402,7 +402,8 @@ func TestExtensionCaptureAttachesToTheOpenedApplicationPostgres(t *testing.T) {
 		t.Fatalf("attach: %d %v", code, body)
 	}
 	app, _ := repo.GetApplication(ctx, appID, profileID)
-	if app == nil || app.Status != "applied" || !strings.HasPrefix(app.CanonicalURL, "https://boards.greenhouse.io/acme/jobs/") {
+	if app == nil || app.Status != "applied" || !strings.HasPrefix(app.CanonicalURL, "https://boards.greenhouse.io/acme/jobs/") ||
+		app.SourceURL != "https://linear.example/jobs/1" || len(app.SeenOn) != 1 || app.SeenOn[0].Site != "boards.greenhouse.io" {
 		t.Fatalf("attached application = %+v", app)
 	}
 	var count int

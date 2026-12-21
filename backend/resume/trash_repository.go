@@ -40,6 +40,10 @@ func (r *Repository) RestoreResume(
 	if err != nil {
 		return nil, err
 	}
+	limit, err := resumeSourceLimit(ctx, tx, uid)
+	if err != nil {
+		return nil, err
+	}
 	n, err := qtx.RestoreResume(ctx, postgres.RestoreResumeParams{
 		ID:              resumeID,
 		OwnerProfileID:  uid,
@@ -53,7 +57,7 @@ func (r *Repository) RestoreResume(
 	}
 	// The trigger enforces the same limit; this keeps the answer plain even
 	// where the trigger is not installed.
-	if count >= MaxResumesPerOwner {
+	if int(count) >= limit {
 		return nil, ErrResumeLimitReached
 	}
 	row, err := qtx.GetResumeByIDForOwner(ctx, postgres.GetResumeByIDForOwnerParams{

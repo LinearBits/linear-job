@@ -69,6 +69,7 @@ export interface ResumeHubProps {
   canBrowseDirectory: boolean;
   useLocal: boolean;
   atLimit: boolean;
+  sourceLimit?: number;
   creatingBlank: boolean;
   opening: { id: string; target: ResumeOpenTarget } | null;
   duplicatingId: string | null;
@@ -90,6 +91,7 @@ export interface ResumeHubProps {
 
 /** One library for both on-device and account résumés. */
 export function ResumeHub(props: ResumeHubProps) {
+  const sourceLimit = props.sourceLimit ?? MAX_SOURCE_RESUMES;
   const { resumes, insights, canCreate, useLocal, atLimit, library, fetching, listError } = props;
   const { query, sortBy, layout } = library;
   const [uploading, setUploading] = useState(false);
@@ -152,6 +154,7 @@ export function ResumeHub(props: ResumeHubProps) {
       onPasteText={() => props.onAdd('paste')}
       disabled={adding && !uploading}
       atLimit={atLimit}
+      sourceLimit={sourceLimit}
       onBusyChange={setUploading}
     />
   );
@@ -183,15 +186,15 @@ export function ResumeHub(props: ResumeHubProps) {
             (!fetching && !listError) || hasResumes ? (
               <span
                 className="resume-hub__meter"
-                title={`${resumes.length} of ${MAX_SOURCE_RESUMES} résumé slots used`}
+                title={`${resumes.length} of ${sourceLimit} résumé slots used`}
               >
                 <span aria-hidden className="resume-hub__meter-dots">
-                  {Array.from({ length: MAX_SOURCE_RESUMES }, (_, i) => (
+                  {Array.from({ length: sourceLimit }, (_, i) => (
                     <span key={i} data-filled={i < resumes.length || undefined} />
                   ))}
                 </span>
                 <span>
-                  {resumes.length} of {MAX_SOURCE_RESUMES} used
+                  {resumes.length} of {sourceLimit} used
                 </span>
               </span>
             ) : undefined
@@ -299,7 +302,7 @@ export function ResumeHub(props: ResumeHubProps) {
               <h2>
                 Your résumés{' '}
                 <span className="resume-hub__usage">
-                  {resumes.length} / {MAX_SOURCE_RESUMES}
+                  {resumes.length} / {sourceLimit}
                 </span>
               </h2>
               <div className="resume-hub__controls">
@@ -448,7 +451,7 @@ export function ResumeHub(props: ResumeHubProps) {
             </div>
             {atLimit && canCreate ? (
               <p className="resume-hub__limit">
-                All {MAX_SOURCE_RESUMES} slots are full. You can still tailor a copy for each job.
+                All {sourceLimit} slots are full. You can still tailor a copy for each job.
               </p>
             ) : null}
           </section>

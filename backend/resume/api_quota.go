@@ -1,0 +1,41 @@
+package resume
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/LinearBits/linear-bits/shared/httputil"
+)
+
+type resumeQuotaStore interface {
+	ResumeSourceLimit(context.Context, string) (int, error)
+}
+
+var _ resumeQuotaStore = (*Repository)(nil)
+
+func (h *Handler) sourceLimit(ctx context.Context, ownerID string) (int, error) {
+	if store, ok := h.repo.(resumeQuotaStore); ok {
+		return store.ResumeSourceLimit(ctx, ownerID)
+	}
+	return MaxResumesPerOwner, nil
+}
+
+func (h *Handler) handleResumeQuota(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	p, code, msg := h.auth.ProfileFromRequest(ctx, r)
+	if code != 0 {
+		httputil.WriteErr(w, code, msg)
+		return
+	}
+	if code, msg := h.requireResumesAccess(ctx, p); code != 0 {
+		httputil.WriteErr(w, code, msg)
+		return
+	}
+	limit, err := h.sourceLimit(ctx, p.ID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httputil.WriteJSON(w, http.StatusOK, map[string]int{"limit": limit})
+}

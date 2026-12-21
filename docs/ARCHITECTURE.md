@@ -333,6 +333,10 @@ Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resu
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in
 place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`).
 
+The account library supports four live source résumés per member and twenty for the active
+platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
+studio reads the current limit from `GET /api/resumes/quota`.
+
 **Layout**
 
 - A single 36px command bar sits above the page: back, inline title and résumé switcher, the **Your

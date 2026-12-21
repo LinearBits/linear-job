@@ -3,6 +3,7 @@ package resume
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -243,8 +244,13 @@ func (h *Handler) hasResumeSlot(w http.ResponseWriter, r *http.Request, owner st
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return false
 	}
-	if len(existing) >= MaxResumesPerOwner {
-		writeResumeQuotaError(w, len(existing))
+	limit, err := h.sourceLimit(r.Context(), owner)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return false
+	}
+	if len(existing) >= limit {
+		writeResumeQuotaError(w, limit, len(existing))
 		return false
 	}
 	return true
@@ -269,7 +275,12 @@ func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner st
 	}
 	if err != nil {
 		if errors.Is(err, ErrResumeLimitReached) {
-			writeResumeQuotaError(w, MaxResumesPerOwner)
+			limit, limitErr := h.sourceLimit(ctx, owner)
+			if limitErr != nil {
+				httputil.LogAndWriteErr(w, limitErr, http.StatusInternalServerError, "query failed")
+				return
+			}
+			writeResumeQuotaError(w, limit, limit)
 			return
 		}
 		if errors.Is(err, ErrResumeRetainedLimitReached) {
@@ -290,11 +301,15 @@ func (h *Handler) saveNewResume(w http.ResponseWriter, r *http.Request, owner st
 	httputil.WriteJSON(w, http.StatusCreated, resume)
 }
 
-func writeResumeQuotaError(w http.ResponseWriter, count int) {
+func writeResumeQuotaError(w http.ResponseWriter, limit, count int) {
+	message := fmt.Sprintf("You can store up to %d source resumes. Delete one before uploading another.", limit)
+	if limit == MaxResumesPerOwner {
+		message = "You can store up to four source resumes. Delete one before uploading another."
+	}
 	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-		"error": "You can store up to four source resumes. Delete one before uploading another.",
+		"error": message,
 		"code":  "resume_limit_reached",
-		"limit": MaxResumesPerOwner,
+		"limit": limit,
 		"count": count,
 	})
 }

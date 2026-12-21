@@ -26,6 +26,7 @@ export function ResumeIntake({
   onPasteText,
   disabled,
   atLimit,
+  sourceLimit = MAX_SOURCE_RESUMES,
   compact = false,
   onBusyChange,
 }: {
@@ -35,6 +36,7 @@ export function ResumeIntake({
   onPasteText: () => void;
   disabled: boolean;
   atLimit: boolean;
+  sourceLimit?: number;
   /** Compact add tile alongside existing résumés. */
   compact?: boolean;
   onBusyChange?: (busy: boolean) => void;
@@ -277,7 +279,7 @@ export function ResumeIntake({
       <div className="resume-intake__copy" role={busy ? 'status' : undefined}>
         <h2 id={headingId} className="resume-intake__title">
           {atLimit
-            ? `${MAX_SOURCE_RESUMES} of ${MAX_SOURCE_RESUMES} résumés saved`
+            ? `${sourceLimit} of ${sourceLimit} résumés saved`
             : busy
               ? 'Reading your résumé…'
               : disabled

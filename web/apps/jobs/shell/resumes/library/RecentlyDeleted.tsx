@@ -18,6 +18,7 @@ export function RecentlyDeleted({
   items,
   retentionDays,
   atLimit,
+  sourceLimit = MAX_SOURCE_RESUMES,
   restoringId,
   error,
   onRestore,
@@ -25,6 +26,7 @@ export function RecentlyDeleted({
   items: readonly DeletedResumeSummary[];
   retentionDays: number;
   atLimit: boolean;
+  sourceLimit?: number;
   restoringId: string | null;
   /** Why the last Restore failed, in plain words; empty when it did not. */
   error: string;
@@ -52,7 +54,7 @@ export function RecentlyDeleted({
         <div id={listId} className="resume-hub__trash-body">
           <p className="resume-hub__trash-note">
             {atLimit
-              ? `All ${MAX_SOURCE_RESUMES} slots are in use. Delete a résumé to restore one of these.`
+              ? `All ${sourceLimit} slots are in use. Delete a résumé to restore one of these.`
               : `Kept for ${retentionDays} days with their edits and tailored versions, then removed for good.`}
           </p>
           <ul className="resume-hub__trash-list">

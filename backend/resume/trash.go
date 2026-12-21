@@ -3,6 +3,7 @@ package resume
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"time"
@@ -22,7 +23,7 @@ import (
 // worker then purges the row (chunks, variants, snapshots, AI cache and match
 // scores cascade; links from applications and searches are cleared by their
 // foreign keys) and the original kept in media storage. Only live résumés
-// count toward MaxResumesPerOwner, so restoring into a full library is refused
+// count toward the owner's source quota, so restoring into a full library is refused
 // with ErrResumeLimitReached.
 
 // deletedResumeRetention is how long a deleted résumé stays restorable.
@@ -58,7 +59,7 @@ type DeletedResumeSummary struct {
 type resumeTrashStore interface {
 	ListDeletedResumes(ctx context.Context, ownerID string, restorableAfter time.Time) ([]DeletedResumeSummary, error)
 	// RestoreResume returns nil when there is no restorable résumé, and
-	// ErrResumeLimitReached when four live résumés already fill the library.
+	// ErrResumeLimitReached when live résumés already fill the library.
 	RestoreResume(ctx context.Context, id, ownerID string, restorableAfter time.Time) (*Resume, error)
 }
 
@@ -148,10 +149,19 @@ func (h *Handler) handleRestoreResume(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := store.RestoreResume(ctx, r.PathValue("id"), p.ID, restorableAfter(time.Now()))
 	if errors.Is(err, ErrResumeLimitReached) {
+		limit, limitErr := h.sourceLimit(ctx, p.ID)
+		if limitErr != nil {
+			httputil.LogAndWriteErr(w, limitErr, http.StatusInternalServerError, "query failed")
+			return
+		}
+		message := resumeRestoreLimitMessage
+		if limit != MaxResumesPerOwner {
+			message = fmt.Sprintf("You already have %d résumés. Delete one, then restore this one.", limit)
+		}
 		httputil.WriteJSON(w, http.StatusConflict, map[string]any{
-			"error": resumeRestoreLimitMessage,
+			"error": message,
 			"code":  "resume_limit_reached",
-			"limit": MaxResumesPerOwner,
+			"limit": limit,
 		})
 		return
 	}

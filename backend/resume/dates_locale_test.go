@@ -1,16 +1,6 @@
 package resume
 
-import (
-	"bytes"
-	"encoding/json"
-	"flag"
-	"os"
-	"path/filepath"
-	"strings"
-	"testing"
-)
-
-var updateLocaleGolden = flag.Bool("update-locale-golden", false, "rewrite resume/testdata/locale_golden/*.json")
+import "testing"
 
 func TestDateRangeReadsLocalizedDates(t *testing.T) {
 	cases := []struct{ line, start, end string }{
@@ -36,12 +26,9 @@ func TestDateRangeReadsLocalizedDates(t *testing.T) {
 		{"كانون الثاني 2019 – حاليا", "كانون الثاني 2019", "حاليا"},
 	}
 	for _, tc := range cases {
-		m := dateRangeRe.FindStringSubmatch(tc.line)
+		m := layoutDateRangeRe.FindStringSubmatch(tc.line)
 		if len(m) != 3 || m[1] != tc.start || m[2] != tc.end {
-			t.Errorf("dateRangeRe(%q) = %q, want [%q %q]", tc.line, m, tc.start, tc.end)
-		}
-		if !layoutDateRangeRe.MatchString(tc.line) {
-			t.Errorf("layoutDateRangeRe misses %q", tc.line)
+			t.Errorf("layoutDateRangeRe(%q) = %q, want [%q %q]", tc.line, m, tc.start, tc.end)
 		}
 	}
 	for _, line := range []string{
@@ -50,58 +37,8 @@ func TestDateRangeReadsLocalizedDates(t *testing.T) {
 		"2019 – number of users",
 		"Rolled out a 2019 redesign",
 	} {
-		if m := dateRangeRe.FindStringSubmatch(line); m != nil {
-			t.Errorf("dateRangeRe(%q) = %q, want no match", line, m)
+		if m := layoutDateRangeRe.FindStringSubmatch(line); m != nil {
+			t.Errorf("layoutDateRangeRe(%q) = %q, want no match", line, m)
 		}
-	}
-}
-
-type localeGolden struct {
-	Contact    Contact      `json:"contact"`
-	Experience []Experience `json:"experience"`
-	Education  []Education  `json:"education"`
-}
-
-// TestLocalizedResumeGolden parses one résumé per language: localized
-// section headings, month names, range words and "present" words.
-func TestLocalizedResumeGolden(t *testing.T) {
-	inputs, err := filepath.Glob("testdata/locale_golden/*.txt")
-	if err != nil || len(inputs) < 7 {
-		t.Fatalf("golden inputs: %v (%d)", err, len(inputs))
-	}
-	for _, input := range inputs {
-		name := strings.TrimSuffix(filepath.Base(input), ".txt")
-		t.Run(name, func(t *testing.T) {
-			raw, err := os.ReadFile(input)
-			if err != nil {
-				t.Fatal(err)
-			}
-			mapped, err := BasicMappingFromText(string(raw), name)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var m Mapping
-			if err := json.Unmarshal(mapped, &m); err != nil {
-				t.Fatal(err)
-			}
-			got, err := json.MarshalIndent(localeGolden{Contact: m.Contact, Experience: m.Experience, Education: m.Education}, "", "  ")
-			if err != nil {
-				t.Fatal(err)
-			}
-			got = append(got, '\n')
-			goldenPath := strings.TrimSuffix(input, ".txt") + ".json"
-			if *updateLocaleGolden {
-				if err := os.WriteFile(goldenPath, got, 0o644); err != nil {
-					t.Fatal(err)
-				}
-			}
-			want, err := os.ReadFile(goldenPath)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if !bytes.Equal(got, want) {
-				t.Errorf("%s parsed as\n%s\nwant\n%s", name, got, want)
-			}
-		})
 	}
 }

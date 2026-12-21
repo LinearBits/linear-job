@@ -120,6 +120,9 @@ export function JobsNavDrawer() {
   const { prefs, mobileNavOpen, setMobileNavOpen, requestOpenShortcuts, requestOpenPalette } =
     useJobsStudio();
   const workspaces = useJobsWorkspaces();
+  const inside = current.workspace?.id ?? 'home';
+  // Home has no branch of its own to open: show the pipeline's pages under it.
+  const openBranch = inside === 'home' ? 'pipeline' : inside;
   const badgeFor = useNavBadges();
   const signedIn = useJobsSignedIn();
   const accessDenied = useJobsAccessDenied();
@@ -236,7 +239,7 @@ export function JobsNavDrawer() {
                     label={shortLabel(workspace)}
                     icon={workspace.icon}
                     hue={workspace.hue}
-                    defaultOpen={workspace.id === (current.workspace?.id ?? 'home')}
+                    defaultOpen={workspace.id === openBranch}
                     aside={badge ? <NavCount badge={badge} /> : null}
                   >
                     {workspaceSections(workspace).flatMap((section) =>

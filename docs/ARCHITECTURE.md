@@ -143,8 +143,8 @@ through members by their last attempt so persistent failures cannot hold up newe
 
 | Workspace | Routes | Notes |
 | --- | --- | --- |
-| Home | `/jobs`, `/jobs/search`, `/jobs/companies` (For you · Find jobs · Companies) | For you opens with search, remote filtering, and a Browse menu for quick searches, roles and recent queries. Visitors get shortcuts to the first eight configured roles. Members see linked summary metrics, next actions, a clickable stage funnel, weekly goals, résumé readiness and a Customize menu. New roles and hiring companies load independently. |
-| Discover | `/jobs/market`, `/jobs/market/salaries` (Trends · Salaries; Find jobs and Companies are Home's views) | Unified job search (a split preview beside the list on desktop + detail drawer, `j`/`k`/`s`/`c`/`h` shortcuts, quick presets, dropdown-pill filter bar with the rest under More filters, flat job cards with one primary (Apply) whose secondary actions sit in a ⋯ menu, Not interested in a company with a Hidden companies list, Recently viewed) paired with market pulse trends and the salary benchmarker (one command row with a Trends · Salaries switch, stats folded to "+N", window and secondary actions in dropdowns; a skill watchlist on Trends; "Your pay vs. the market" card with a saved pay target that links to Find jobs by `salaryMin`), and the pinnable company directory as flat cards with compare (up to three side by side) |
+| Home | `/jobs` | What a member sees after signing in: **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
+| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Unified job search (a split preview beside the list on desktop + detail drawer, `j`/`k`/`s`/`c`/`h` shortcuts, quick presets, dropdown-pill filter bar with the rest under More filters, flat job cards with one primary (Apply) whose secondary actions sit in a ⋯ menu, Not interested in a company with a Hidden companies list, Recently viewed) paired with market pulse trends and the salary benchmarker (one command row with a Trends · Salaries switch, stats folded to "+N", window and secondary actions in dropdowns; a skill watchlist on Trends; "Your pay vs. the market" card with a saved pay target that links to Find jobs by `salaryMin`), and the pinnable company directory as flat cards with compare (up to three side by side) |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | One command row (stage pills folded to "+N", one Signals dropdown for follow-ups, stale and snoozed roles, Table ⇄ Board, More popover with CSV/JSON export, CSV import and insights); Board defaults to three wider active stages, with a Saved & Closed toggle (explicit stage filters reveal those columns); cards show company, location, available employment details, stage timing, a next-move strip and a ⋯ menu; snooze a role on this device (3 days / 1 week / 2 weeks); bulk stage transitions, `Unread` inbox filter, interview countdowns & persistent prep checklist, scheduler, and US unemployment work-search records |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates` (`/jobs/apply` → AI Apply; `/jobs/apply/settings[?…][#…]` → `/jobs/apply/ai?view=setup`) | Every page opens with one `JobsCommandRow` (`design/components/JobsCommandRow.tsx` + `styles/jobs-command.css`: a flat compact row with bordered metrics, segmented views, popovers). Résumé Studio is one ultra-compact precision IDE page for editing and tailoring (`shell/resumes/ResumeEditor.tsx` + `studio/studio-compact.css` + `encyclopedia/`): the résumé page fills the edge-to-edge centre and is edited in place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`), with one 36px single-row command bar above it (back, inline title + switcher, **Your file | Editable** switch, status chip, micro strength pill, active target-job pill, variant switcher, Export, ⋯, Save); a slim block-tools bar floats in only while a block is selected and adds a zero-token **Encyclopedia Bullet Booster** (`customize/BulletBoosterStrip.tsx`) plus 1-click AI bullet rewrite; the 36px left outline rail (`[`, hover/pin to 216px) shows completeness, coach notes, unbacked-skill count, proportional per-section page space-budget bars, and move/copy/hide controls; the right edge pairs a drag-resizable inspector (`280–440px`, persisted, `]`) with a 40px icon-only 7-tool strip (**Edit · Improve · Tailor · Prepare · Encyclopedia · Design · History**, `⌥1–7`; Improve holds Insights and Tailor holds Matches as panel views); and a 26px bottom bar holds words, pages, 3-step density presets (`Tight · Std · Airy`), Shrink to fit, live token-savings telemetry, everyday lenses (Page breaks, 6-second scan, ATS text) with **Lenses ▾**, zoom (− % + fit), save state, and settings popover. Switching résumés lives in the name switcher (no tab row). Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and tagline, each role's and school's location, a project's role and link, skills one per item with their category, and the headings the résumé itself prints (moved into `presentation.sectionTitles` by `adoptParsedSectionTitlesOver`, keeping the user's own renames), so templates and exports print the same words; the headline gets its own read-only `contact.headline` vector chunk. Deep Tech Encyclopedia integration (`shell/resumes/encyclopedia/` over the 160-entry `@linearbits/encyclopedia`, comparisons, and reference stacks) powers: hover explain cards (`intel/textEntityAtPoint.ts`), the dedicated **Encyclopedia** panel (searchable 160-skill browser, skill proof-depth audit flagging unbacked listed skills and implicit bullet skills, 1-click alias/category canonicalization, transferable adjacent JD matches with head-to-head comparisons, reference stack alignment, cheat-sheet vocabulary, and production playbooks), the zero-token canvas Bullet Booster, and Prepare's "Questions on your skills" (`prepare/SkillInterviewPrep.tsx`). AI that is not set up opens an in-place connect dialog (`ai/ConnectAIProviderDialog.tsx`). Tailoring never leaves the page and aggressively saves tokens when tailoring the same résumé repeatedly (`backend/resume/jd_distill.go`, `tailor_reuse.go`, `repository_ai_cache.go`, `backend/shared/llm` prompt caching): deterministic JD distillation strips EEO/benefits boilerplate and canonicalizes tech aliases for exact 0-token cache hits across noise; ≥85% similar cached tailorings for the same base résumé revision auto-reuse at 0 tokens (with a **Run fresh AI pass** override on the draft ribbon); fresh LLM calls put static rules + candidate chunks in a resume-first provider-cached prefix (Anthropic `cache_control: ephemeral`, OpenAI `prompt_cache_key`, Gemini implicit prefix) ahead of the distilled JD delta, with **Instant 0-tok · Lean Delta · Full RAG** depth modes, per-bullet inline diff/revert (`studio/DraftDiffPicker.tsx`), and a **Batch tailor queue** (`studio/TailorBatchQueue.tsx`) for multiple pipeline jobs sharing one warm prefix cache. `?panel=tailor` opens Tailor; `?panel=encyclopedia` opens Encyclopedia; `?tab=matches` opens Matches. Also `⌘/` palette, find & replace, snapshots, Markdown / JSON Resume export — `shell/resumes/{studio,encyclopedia,library,matches,workspace,coach,history}`. AI Apply (`auto_apply`, Pro-only) streamlines into three views **Apply · Activity · Setup** (`?view=`; `?view=queue` and `?view=deck` open Apply, with `deck` showing **Company Radar**): **Apply** is a master–detail queue: a one-line live strip (`AIApplyLiveCockpit`: what is applying, step n/5, Show tab, Pause/Resume, the log behind ▾), compact run rows (`AIApplyRunRow`) grouped under Needs you · In progress · Queued with one inline action and a ⋯ menu (Retry, Cancel, View proof, Employer site), the run inspector on the right (the only full stepper; answer & retry, save to Answer Library, I finished it, proof, steps), and one **Add to queue** card switching between saved jobs and **Company Radar**; the engine state, the Chrome companion, the apply email and capacity live in the page row's engine popover (`AIApplyEngineBar`); explicit apply actions (queuing saved jobs, retrying runs) auto-enable AI Apply when paused and auto-wake the connected extension runner, while Free/downgraded users still retain read-only proof inspection, open-run cancellation, email review resolution, and saved site-account management alongside manual Apply Kit tools (`Profile & answers`, `Cover letters`, `Templates`, manual `Kits`, `Search Roles`, manual Jobs Inbox, and Tracker); **Activity** is history: `AIApplyEmailReviews`, search/status/source/sort filters with refresh and CSV exports under ⋯, and one newest-first list of the same rows (finished runs show the tracker outcome); **Setup** is one settings column (`AIApplySettingsUI`): Automation, Extension (`#extension`), Applies as, Site accounts, AI connections, Match preferences (`#apply-preferences`), Skip rules (learned declines + muted roles) and Board reliability. Writing Kit: Profile & answers (favorite answers, one-click copy), Cover letters, Templates |
 | Hiring | `/jobs/employer/*` | Compact Employer workspace: interactive 5-cell hiring KPI strip, clickable stage balance bars, role status pill strip, `j`/`k` + `Enter` candidate keyboard triage, Candidate comparison, Interview Room links, `?applicant=<id>` deep links, and an ERP workspace link in Settings (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)). Adding a teammate, by email or by account, always sends an invitation: the invitee accepts or declines it in Hiring Studio (`GET /api/employer/invitations`, `POST /api/employer/invitations/{id}/accept` or `/decline`, refused while impersonating), and only an address its account has confirmed can answer it. One account creates at most 10 companies; operators are exempt |
@@ -270,17 +270,17 @@ The same convention applies to status colours such as `--bad`, `--bad-contrast`,
 `web/apps/jobs/styles/jobs-design.css` uses one host accent across workspaces. The section
 and portal roots derive quiet fills, lines and ink from `--jh-soft`, `--jh-line` and `--jh-ink`.
 Keep the brand gradient for artwork and AI affordances. Mix colours in `oklab` to avoid hue shifts.
-Home puts role and location search above the job listings. Signed-in visitors also get
-workspace actions for enabled features. On phones, the full filters open in a sheet
-and return focus to the trigger on close. Search list mode uses a shared frame and measured
+Home puts follow-ups first and the pipeline beside them; on phones the pipeline comes second. Both
+always show, so Customize lists only the cards below them. On phones, the full search filters open
+in a sheet and return focus to the trigger on close. Search list mode uses a shared frame and measured
 row dividers, with corner rounding based on logical position even as rows unmount.
 Company initials tiles (`Monogram` in `hubUi.tsx`) take a stable green/aqua/sky tint per name.
 Cards use neutral surfaces and shared hairlines. Primary actions use the theme accent and
-contrast pair. Home shows live tracker counts in linked metric cards. The job list opens a
+contrast pair. The job list opens a
 side-by-side review at desktop width (1280px) and retains the full detail drawer for actions.
 Users can collapse or restore the preview from its control or the P shortcut. Every
 `JobsCommandRow` is a flat, compact row (title, stat pills, view switch, actions, a hairline under
-it) with no illustration; Home's search band is flat too. Empty-state scenes (`JobsIllustration`) are
+it) with no illustration. Empty-state scenes (`JobsIllustration`) are
 small (6.5rem, 4.5rem compact). Status colour (good/warn/bad, stage dots, fit) still means status.
 
 Jobs dialogs share one standard: `JobsDialogHeader` (52px: small icon chip, title, one-line context,
@@ -289,7 +289,7 @@ last), on the neutral `.jobs-dialog-backdrop` scrim (`styles/jobs-design.css`). 
 (`JobDetailDrawer.tsx`) has no footer bar: Save/stage, Tailor, a ⋯ menu and Apply ride in its header.
 
 Navigation has one source: `web/apps/jobs/shell/nav/jobsNav.ts` lists the workspaces (Home,
-Discover, Pipeline, Apply Kit, Hiring), their pages with module flag, sign-in need, badge, children
+Pipeline, Find jobs, Apply Kit, Hiring), their pages with module flag, sign-in need, badge, children
 (the Writing Kit pages) and sub-routes (Scheduler and Mock interviews under Interviews), plus the
 utility pages (Settings, Get started, help). The header (`shell/studio/JobsTopBar.tsx`),
 the side menu (`JobsNavDrawer.tsx`), page titles,
@@ -297,8 +297,8 @@ page hues, pin icons and the Jump palette all derive from it through `resolveJob
 `jobsPageTitle`, `JOBS_DESTINATIONS` and the hooks in `shell/nav/useJobsNav.ts`; header and drawer
 links share `shell/nav/JobsNavLink.tsx`. Add or rename pages in the navigation map.
 
-`shell/studio/JobsWorkspaceNav.tsx` keeps Home, Find jobs, Companies and Hiring as direct links.
-Discover, Pipeline and Apply share a menu component and show the current page when space allows.
+`shell/studio/JobsWorkspaceNav.tsx` keeps Home and Hiring as direct links.
+Pipeline, Find jobs and Apply share a menu component and show the current page when space allows.
 `workspaceSections` orders destinations for both the menus and the drawer, including the interview
 tools under Pipeline and the Writing Kit under Apply. Pipeline shows unread messages and counts
 active applications inside the menu. Apply shows when the connected Job Companion is running or
@@ -405,7 +405,8 @@ shows as untracked.
 Home refreshes its clock every minute while visible and again on tab return, so a passed interview
 and its preparation action leave the current view without requiring a separate data refresh.
 While visible, Home also revalidates its data at most every five minutes and on tab return after
-that interval. Existing cards remain visible during the read; if a refresh fails, Home marks the
+that interval. It reads again within half a second of any application change in Jobs or reported by
+Job Companion, so a job added from another tab shows up at once. Existing cards remain visible during the read; if a refresh fails, Home marks the
 earlier data and offers Retry.
 The tracker advances through the server's raw page offsets even when a changed role appears in two
 pages, and asks for a refresh if the final page leaves a gap. Add-by-job and add-by-URL responses
@@ -1208,6 +1209,9 @@ spellings, places and requisition numbers) plus `jobparse.CompareJobPlaces`
   just added: only while it is saved, without notes and under 30 minutes old.
 - Tracking a catalog job (`POST /api/jobs/applications`) returns the application already saved for it
   from another website (`FindSavedSameJob`).
+- A job typed in by hand (`POST /api/jobs/applications/manual`) that is already saved answers 409
+  `already_tracked` with that application, and the form shows it. `separate: true` adds a different
+  opening on purpose; the same link is only ever saved once.
 
 Apply-inbox MX health is cached per handler for five minutes when healthy and 30 seconds when
 unhealthy, so overview reads do not repeat the same DNS wait for every action or tab focus.
@@ -1229,7 +1233,8 @@ shell clips the route). Pages carry no hero banners; the page `h1` sits in the
 section bar. Job cards are plain list rows or compact cards with the company logo, no artwork.
 
 Home tiles load independently so a slow résumé match does not hold the tracker, saved searches, or
-interviews. The attention row shows time-sensitive work; setup actions live in the cards below it.
+interviews. The Needs attention menu shows time-sensitive work other than follow-ups, which have
+their own card; setup actions live in the cards below.
 Search Insights summarizes the current result page; its catalog total is labeled as a
 global figure. A failed search request keeps the last loaded page
 visible with a retry notice. Market Pulse uses the server's canonical-employer grouping; the client

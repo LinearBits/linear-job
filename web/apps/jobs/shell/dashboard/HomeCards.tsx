@@ -1,5 +1,4 @@
 import type { HomeDiscoverData } from './useHomeDiscover';
-import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -8,216 +7,39 @@ import {
   Hourglass,
   Inbox,
   MessageSquareReply,
-  Plus,
   Send,
-  UserRoundCheck,
   X,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { Skeleton } from '@linearbits/design/components';
-import { JobsStatPills } from '@jobs/design/components/JobsCommandRow';
-import type { JobsHue } from '@jobs/design/jobsHue';
-import { JOBS_PATHS, inboxThreadPath } from '@jobs/jobsPaths';
+import { JobsStatPills, type JobsStat } from '@jobs/design/components/JobsCommandRow';
+import { JOBS_PATHS, inboxPath, inboxThreadPath } from '@jobs/jobsPaths';
 import { formatMediumDateTime } from '@jobs/lib/format/formatDate';
-import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { stageOf, statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
-import {
-  applicationCompany,
-  applicationTitle,
-  stageEvent,
-  trackerCardPath,
-} from '@jobs/shell/pipeline/applications/applicationText';
-import { FitBadge } from '@jobs/shell/pipeline/applications/ApplicationFit';
-import { followUpOverdueDays } from '@jobs/shell/pipeline/applications/trackerSignals';
-import type { InterviewEvent, JobSummary } from '@jobs/lib/types/jobTypes';
-import { CompanyLogo } from '@jobs/shell/market/marketUi';
+import type { InterviewEvent } from '@jobs/lib/types/jobTypes';
 import { displayResumeTitle } from '@jobs/shell/resumes/library/resumeSummary';
-import {
-  PIPELINE_STAGES,
-  weeklyApplied,
-  type HomeAction,
-  type ResumeReadiness,
-} from './jobsHomeModel';
-import type { PipelineTile, ResumeTile, Tile } from './useJobsHomeData';
+import type { HomeAction, ResumeReadiness } from './jobsHomeModel';
+import type { ResumeTile, Tile } from './useJobsHomeData';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
-import { WeeklyActivityChart } from './WeeklyActivityChart';
-import { WeeklyGoal, quietButtonClass } from './WeeklyGoal';
-import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
-import '@jobs/shell/pipeline/playCards.css';
-import '@jobs/shell/pipeline/applications/applicationFit.css';
-
-const cardLinkClass = 'jobs-card__link';
-
-/** A list row: rows sit flush with the card's padding and only tint on hover. */
-const rowLinkClass =
-  'jobs-row -mx-2 flex items-center gap-2.5 rounded-md px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
-
-const metaClass = 'text-[length:var(--fs-xs)] text-ink3';
-
-/**
- * The list rows' leading mark: the employer's logo when the catalog has one
- * (or Learn's bundled mark for the big names), its initials otherwise; the
- * same mark Home's role and company tiles show.
- */
-function RowMark({ name, job }: { name: string; job?: JobSummary | null | undefined }) {
-  return (
-    <span aria-hidden className="shrink-0">
-      <CompanyLogo
-        name={name}
-        slug={job?.companySlug ?? ''}
-        {...(job?.companyLogoUrl ? { logoUrl: job.companyLogoUrl } : {})}
-        size="xs"
-      />
-    </span>
-  );
-}
-
-/** A small sentence-case label over a group of rows inside a card. */
-function RowsLabel({ children }: { children: ReactNode }) {
-  return <h3 className="heading-meta text-foreground-lighter">{children}</h3>;
-}
-
-/** A Home card: a flat hairline panel with a title row (and one link) over its body. */
-function HomeCard({
-  id,
-  title,
-  action,
-  className,
-  children,
-}: {
-  id: string;
-  title: string;
-  action?: { label: string; to: string } | undefined;
-  className?: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-labelledby={id}
-      className={cn(
-        'jobs-card jobs-home-card flex min-w-0 flex-col border-border-default bg-surface-100',
-        className,
-      )}
-    >
-      <header className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-1">
-        <h2
-          id={id}
-          className="heading-default min-w-0 flex-[1_1_8rem] break-words text-foreground"
-        >
-          {title}
-        </h2>
-        {action ? (
-          <Link to={action.to} className="jobs-card__link ms-auto shrink-0">
-            {action.label}
-            <ArrowRight className="h-3 w-3" aria-hidden />
-          </Link>
-        ) : null}
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4 pt-1">{children}</div>
-    </section>
-  );
-}
-
-/** The small sign-in control a signed-out card offers. */
-function SignInButton() {
-  return (
-    <button
-      type="button"
-      onClick={() => openAuthDialog({ source: 'jobs-home-card' })}
-      className={cardLinkClass}
-    >
-      Sign in
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-    </button>
-  );
-}
-
-/** A card with nothing to list: one line of guidance and its next step. */
-function CompactPrompt({
-  title,
-  hint,
-  action,
-}: {
-  title: string;
-  hint?: ReactNode;
-  action?: ReactNode;
-}) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[length:var(--fs-sm)] leading-5">
-      <span className="font-medium text-ink2">{title}</span>
-      {hint ? <span className={metaClass}>{hint}</span> : null}
-      {action ? <span className="text-[length:var(--fs-xs)]">{action}</span> : null}
-    </p>
-  );
-}
-
-function ActionLink({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <Link to={to} className={cardLinkClass}>
-      {children}
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-    </Link>
-  );
-}
-
-function RetryButton({ onRetry }: { onRetry: () => void }) {
-  return (
-    <button type="button" onClick={onRetry} className={cardLinkClass}>
-      Try again
-    </button>
-  );
-}
-
-/** A card body that waits for its tile, and says plainly when it cannot show it. */
-function TileBody<T>({
-  tile,
-  signedOut,
-  onRetry,
-  children,
-}: {
-  tile: Tile<T>;
-  signedOut: string;
-  onRetry: () => void;
-  children: (data: T) => ReactNode;
-}) {
-  switch (tile.status) {
-    case 'loading':
-      return (
-        <div className="grid gap-2" aria-busy="true" aria-label="Loading">
-          <Skeleton className="h-5 w-24" />
-          <Skeleton className="h-3 w-3/4" />
-        </div>
-      );
-    case 'signed-out':
-      return <CompactPrompt title={signedOut} action={<SignInButton />} />;
-    case 'private':
-      return (
-        <CompactPrompt
-          title="Private to the member"
-          hint="Hidden while you view this account as its member."
-        />
-      );
-    case 'error':
-      return (
-        <p className={cn(metaClass, 'leading-5')}>
-          Couldn’t load this right now. <RetryButton onRetry={onRetry} />
-        </p>
-      );
-    default:
-      return <>{children(tile.data)}</>;
-  }
-}
+import {
+  ActionLink,
+  cardLinkClass,
+  CompactPrompt,
+  HomeCard,
+  metaClass,
+  rowLinkClass,
+  RowMark,
+  TileBody,
+} from './HomeCardParts';
+import { quietButtonClass } from './WeeklyGoal';
 
 const ACTION_ICONS: Readonly<Record<string, LucideIcon>> = {
   'interview-soon': CalendarClock,
   'interview-reply': MessageSquareReply,
-  'follow-up': UserRoundCheck,
   unread: Inbox,
   'awaiting-replies': Hourglass,
   'alert-matches': BellRing,
@@ -256,7 +78,7 @@ function NextActions({
         <span className={cn(metaClass, 'min-w-0 px-2 py-1 leading-5')}>
           {dismissedCount > 0
             ? `${dismissedCount} action${dismissedCount === 1 ? '' : 's'} snoozed.`
-            : 'No urgent items. Replies, alerts, follow-ups, and saved roles will appear here.'}
+            : 'No urgent items. Replies, alerts, and saved roles will appear here.'}
         </span>
         {restore}
       </>
@@ -364,256 +186,12 @@ export function NeedsAttentionMenu({
   );
 }
 
-/** The active pipeline as one line of stage counts whose dots carry the stage colour. */
-function StageFunnel({ stages }: { stages: PipelineTile['stages'] }) {
-  const items = PIPELINE_STAGES.filter((stage) => stages.stages[stage] > 0);
-  if (items.length === 0) return null;
-  return (
-    <JobsStatPills
-      label="Tracker stages"
-      items={items.map((stage) => ({
-        id: stage,
-        label: statusLabel(stage),
-        value: stages.stages[stage],
-        hue: stageOf(stage).hue,
-        to: `${JOBS_PATHS.pipeline}?stage=${stage}`,
-      }))}
-    />
-  );
-}
-
-/** "due today", "3d overdue" (calendar days, as the tracker counts), or "due soon". */
-function followUpDue(iso: string, now: number): string {
-  const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return 'due';
-  if (at > now) return 'due soon';
-  const days = followUpOverdueDays(at, now);
-  return days < 1 ? 'due today' : `${days}d overdue`;
-}
-
-/** A status as a coloured dot beside its plain label. */
-function StatusText({ hue, children }: { hue: JobsHue; children: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2">
-      <span data-hue={hue} className="jobs-dot" aria-hidden />
-      {children}
-    </span>
-  );
-}
-
-export function PipelineCard({
-  tile,
-  activity,
-  now,
-  onRetry,
-  className,
-  wide = false,
-}: {
-  tile: Tile<PipelineTile>;
-  /** When recent applications were sent; the weekly chart shows once any fall in range. */
-  activity?: Tile<readonly string[]>;
-  now?: number;
-  onRetry: () => void;
-  className?: string | undefined;
-  /**
-   * Spans most of Home's width: the numbers and chart sit beside the follow-ups
-   * and recent roles (from lg up) instead of stacking into one tall column.
-   */
-  wide?: boolean;
-}) {
-  const [weeklyGoal, setWeeklyGoal] = useWeeklyGoal();
-  const weeks = activity?.status === 'ready' ? weeklyApplied(activity.data, now) : [];
-  const showActivity = weeks.some((week) => week.applied > 0);
-  return (
-    <HomeCard
-      id="home-pipeline"
-      title="Pipeline"
-      action={{ label: 'Open pipeline', to: JOBS_PATHS.pipeline }}
-      className={cn('self-start', className)}
-    >
-      <TileBody tile={tile} signedOut="Sign in to track applications." onRetry={onRetry}>
-        {(data) => {
-          const { stages } = data;
-          const interviewingCount = stages.stages.interviewing ?? 0;
-          const offerCount = stages.stages.offer ?? 0;
-          const appliedCount = stages.stages.applied ?? 0;
-          const totalSubmitted = appliedCount + interviewingCount + offerCount;
-          const conversionPct =
-            totalSubmitted > 0 && interviewingCount + offerCount > 0
-              ? Math.round(((interviewingCount + offerCount) / totalSubmitted) * 100)
-              : null;
-          let activeStreakWeeks = 0;
-          for (let idx = weeks.length - 1; idx >= 0; idx -= 1) {
-            if ((weeks[idx]?.applied ?? 0) > 0) activeStreakWeeks += 1;
-            else break;
-          }
-          const pace = [
-            data.local && stages.appliedLast7 != null
-              ? `${stages.appliedLast7} applied this week`
-              : null,
-            stages.appliedLast30 != null && stages.appliedLast30 !== stages.appliedLast7
-              ? `${stages.appliedLast30} in 30 days`
-              : null,
-            conversionPct != null ? `${conversionPct}% interview rate` : null,
-            activeStreakWeeks >= 2 ? `${activeStreakWeeks}w streak` : null,
-            stages.closed > 0 ? `${stages.closed} closed` : null,
-          ].filter(Boolean);
-          const summary = (
-            <div className="flex min-w-0 flex-col gap-3">
-              <div className="grid gap-3">
-                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span className="text-2xl font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">
-                    {stages.active}
-                  </span>
-                  <span className="text-[length:var(--fs-sm)] text-ink3">
-                    active {stages.active === 1 ? 'application' : 'applications'}
-                  </span>
-                  {data.local ? <span className="jobs-pill">On this device</span> : null}
-                  {pace.length > 0 ? (
-                    <span className={cn(metaClass, 'tabular-nums sm:ml-auto')}>
-                      {pace.join(' · ')}
-                    </span>
-                  ) : null}
-                </div>
-                {!data.local ? (
-                  <WeeklyGoal
-                    applied={stages.appliedLast7 ?? 0}
-                    goal={weeklyGoal}
-                    onChange={setWeeklyGoal}
-                  />
-                ) : null}
-              </div>
-              {showActivity ? <WeeklyActivityChart weeks={weeks} goal={weeklyGoal} /> : null}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[length:var(--fs-xs)]">
-                <StageFunnel stages={stages} />
-                <Link to={`${JOBS_PATHS.pipeline}?add=1`} className={cn(cardLinkClass, 'ml-auto')}>
-                  <Plus className="h-3 w-3" aria-hidden />
-                  Log an application
-                </Link>
-              </div>
-            </div>
-          );
-          const lists = (
-            <div
-              className={cn(
-                'flex min-w-0 flex-col gap-3',
-                wide &&
-                  'lg:border-l lg:border-[var(--jobs-hairline)] lg:pl-5 lg:[&>*:first-child]:border-t-0 lg:[&>*:first-child]:pt-0',
-              )}
-            >
-              {data.followUps.length > 0 ? (
-                <div className="grid gap-1 border-t border-[var(--jobs-hairline)] pt-3">
-                  <RowsLabel>Follow-ups due</RowsLabel>
-                  <ul aria-label="Follow-ups due" className="grid grid-cols-[minmax(0,1fr)]">
-                    {data.followUps.slice(0, 2).map((item) => (
-                      <li key={item.id}>
-                        <Link
-                          to={
-                            item.applicationId
-                              ? trackerCardPath(item.applicationId)
-                              : JOBS_PATHS.pipeline
-                          }
-                          className={rowLinkClass}
-                        >
-                          <span className="jobs-dot jobs-dot--warn" aria-hidden />
-                          <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] text-ink">
-                            Follow up with{' '}
-                            <span className="font-medium">
-                              {item.contactName || item.companyName || 'your contact'}
-                            </span>
-                            {item.contactName && item.companyName ? (
-                              <span className="text-ink3"> · {item.companyName}</span>
-                            ) : null}
-                          </span>
-                          <time
-                            dateTime={item.followUpAt}
-                            className={cn(metaClass, 'shrink-0 tabular-nums')}
-                          >
-                            {followUpDue(item.followUpAt, now ?? Date.now())}
-                          </time>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {data.recent.length > 0 ? (
-                <div className="grid gap-1 border-t border-[var(--jobs-hairline)] pt-3">
-                  <RowsLabel>Recently updated</RowsLabel>
-                  <ul className="grid grid-cols-[minmax(0,1fr)]">
-                    {data.recent.slice(0, 3).map((application) => {
-                      const title = applicationTitle(application);
-                      const company = applicationCompany(application);
-                      const stage = stageOf(application.status);
-                      const event = stageEvent(application);
-                      return (
-                        <li key={application.id}>
-                          <Link to={trackerCardPath(application.id)} className={rowLinkClass}>
-                            <RowMark name={company} job={application.job} />
-                            <span className="min-w-0 flex-1">
-                              <span
-                                className="block truncate text-[length:var(--fs-sm)] font-medium text-ink"
-                                title={title}
-                              >
-                                {title}
-                              </span>
-                              <span className={cn(metaClass, 'block truncate')}>{company}</span>
-                            </span>
-                            <FitBadge fit={application.fit} className="shrink-0" />
-                            <span className="flex shrink-0 flex-col items-end gap-0.5">
-                              <StatusText hue={stage.hue}>
-                                {statusLabel(application.status)}
-                              </StatusText>
-                              <time dateTime={event.at} className={cn(metaClass, 'tabular-nums')}>
-                                {relativeTime(event.at)}
-                              </time>
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ) : (
-                <CompactPrompt
-                  title="Nothing tracked yet"
-                  hint="Add a posting link or enter a role by hand."
-                  action={<ActionLink to={JOBS_PATHS.search}>Save a role</ActionLink>}
-                />
-              )}
-            </div>
-          );
-          return (
-            <div
-              className={cn(
-                'flex flex-1 flex-col gap-3',
-                wide &&
-                  'lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:gap-x-5',
-              )}
-            >
-              {summary}
-              {lists}
-            </div>
-          );
-        }}
-      </TileBody>
-    </HomeCard>
-  );
-}
-
-export function WatchlistCard({
-  data,
-  className,
-}: {
-  data: HomeDiscoverData;
-  className?: string | undefined;
-}) {
+export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
   const { watching, total, error } = data;
   return (
     <HomeCard
       id="home-alerts"
       title="Company watchlist"
-      className={className}
       action={{
         label: 'Manage',
         to: watching.length ? `${JOBS_PATHS.companies}?watchlist=1` : JOBS_PATHS.companies,
@@ -673,12 +251,10 @@ export function InterviewsCard({
   tile,
   upcoming,
   onRetry,
-  className,
 }: {
   tile: Tile<InterviewEvent[]>;
   upcoming: readonly InterviewEvent[];
   onRetry: () => void;
-  className?: string | undefined;
 }) {
   const signedIn = useSignedIn();
   const gate = useFeatureGate();
@@ -686,7 +262,6 @@ export function InterviewsCard({
     <HomeCard
       id="home-interviews"
       title="Upcoming interviews"
-      className={className}
       action={
         tile.status === 'private' || !signedIn
           ? undefined
@@ -776,12 +351,10 @@ export function ResumeCard({
   tile,
   readiness,
   onRetry,
-  className,
 }: {
   tile: Tile<ResumeTile | null>;
   readiness: ResumeReadiness | null;
   onRetry: () => void;
-  className?: string | undefined;
 }) {
   const hasResume = tile.status === 'ready' && tile.data !== null;
   return (
@@ -789,7 +362,6 @@ export function ResumeCard({
       id="home-resume"
       title="Résumé readiness"
       action={hasResume ? { label: 'My résumés', to: JOBS_PATHS.resumes } : undefined}
-      className={className}
     >
       <TileBody tile={tile} signedOut="Sign in to manage your résumés." onRetry={onRetry}>
         {(data) =>
@@ -854,64 +426,45 @@ export function ResumeCard({
   );
 }
 
-export function OutreachCard({
-  pipeline,
+/** What waits in the hiring inbox. Follow-ups have their own card. */
+export function InboxCard({
   unread,
   awaitingReplies,
-  now,
-  onRetry,
-  className,
 }: {
-  pipeline: Tile<PipelineTile>;
   unread: number;
   awaitingReplies: number;
-  now: number;
-  onRetry: () => void;
-  className?: string | undefined;
 }) {
-  const signedIn = useSignedIn();
-  const dueCount =
-    pipeline.status === 'ready'
-      ? pipeline.data.followUps.filter((item) => {
-          const at = Date.parse(item.followUpAt);
-          return !Number.isFinite(at) || at <= now;
-        }).length
-      : 0;
-  const summaryPills = [
-    { id: 'unread', label: unread === 1 ? 'unread message' : 'unread messages', value: unread, hue: (unread > 0 ? 'indigo' : 'sage') as JobsHue, to: JOBS_PATHS.inbox },
-    { id: 'awaiting', label: 'awaiting reply', value: awaitingReplies, hue: (awaitingReplies > 0 ? 'amber' : 'sage') as JobsHue, to: `${JOBS_PATHS.inbox}?status=awaiting_reply` },
-    { id: 'follow-ups', label: dueCount === 1 ? 'follow-up due' : 'follow-ups due', value: dueCount, hue: (dueCount > 0 ? 'amber' : 'sage') as JobsHue, to: JOBS_PATHS.pipeline },
+  const quiet = unread === 0 && awaitingReplies === 0;
+  const pills: JobsStat[] = [
+    {
+      id: 'unread',
+      label: unread === 1 ? 'unread message' : 'unread messages',
+      value: unread,
+      hue: unread > 0 ? 'indigo' : 'teal',
+      to: JOBS_PATHS.inbox,
+    },
+    {
+      id: 'awaiting',
+      label: 'awaiting reply',
+      value: awaitingReplies,
+      hue: awaitingReplies > 0 ? 'amber' : 'teal',
+      to: inboxPath({ folder: 'awaiting' }),
+    },
   ];
   return (
-    <HomeCard id="home-outreach" title="Inbox & Follow-ups" className={className} action={signedIn ? { label: 'Open inbox', to: JOBS_PATHS.inbox } : undefined}>
-      <TileBody tile={pipeline} signedOut="Sign in to track hiring replies and follow-ups." onRetry={onRetry}>
-        {(data) => (
-          <div className="flex flex-col gap-3">
-            <JobsStatPills label="Outreach summary" items={summaryPills} />
-            {data.followUps.length > 0 ? (
-              <ul aria-label="Outreach follow-ups" className="grid grid-cols-[minmax(0,1fr)] divide-y divide-[color:var(--jobs-hairline)]">
-                {data.followUps.slice(0, 3).map((item) => (
-                  <li key={item.id} className="py-1.5 first:pt-0 last:pb-0">
-                    <Link to={item.applicationId ? trackerCardPath(item.applicationId) : JOBS_PATHS.pipeline} className={rowLinkClass}>
-                      <span className="jobs-dot jobs-dot--warn" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-[length:var(--fs-sm)] text-ink">
-                        Follow up with <span className="font-medium">{item.contactName || item.companyName || 'your contact'}</span>
-                      </span>
-                      <span className={cn(metaClass, 'shrink-0 tabular-nums')}>{followUpDue(item.followUpAt, now)}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <CompactPrompt
-                title={unread > 0 || awaitingReplies > 0 ? 'Conversations waiting in inbox' : 'All caught up on outreach'}
-                hint={unread > 0 ? `${unread} unread ${unread === 1 ? 'message' : 'messages'} in your hiring inbox.` : 'No follow-ups due right now.'}
-                action={<ActionLink to={JOBS_PATHS.inbox}>Review inbox</ActionLink>}
-              />
-            )}
-          </div>
-        )}
-      </TileBody>
+    <HomeCard
+      id="home-outreach"
+      title="Inbox"
+      action={{ label: 'Open inbox', to: JOBS_PATHS.inbox }}
+    >
+      {quiet ? (
+        <CompactPrompt
+          title="All caught up"
+          hint="Recruiter replies and application updates arrive here."
+        />
+      ) : (
+        <JobsStatPills label="Inbox summary" items={pills} />
+      )}
     </HomeCard>
   );
 }

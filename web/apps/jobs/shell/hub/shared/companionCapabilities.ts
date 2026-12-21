@@ -12,7 +12,11 @@ export type CompanionCapability =
   | 'themeSync'
   | 'followUpSync'
   | 'fastTrack'
+  | 'captureMode'
   | 'personClipper';
+
+/** Whether Companion adds a job the member opens by itself, or waits to be asked. */
+export type CompanionCaptureMode = 'manual' | 'automatic';
 
 /** Rich job/application handoff sent when launching a role from Linear Jobs into the Side Panel. */
 export interface CompanionJobHandoff {
@@ -116,9 +120,7 @@ export function isPlainPrimaryClick(event: {
   shiftKey: boolean;
   altKey: boolean;
 }): boolean {
-  return (
-    event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-  );
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
 /**
@@ -134,8 +136,7 @@ export function openJobPayload(
   handoff: CompanionJobHandoff | undefined,
   capabilities: readonly string[],
 ): Record<string, unknown> {
-  const supportsHandoff =
-    capabilities.includes('openJob') || capabilities.includes('fastTrack');
+  const supportsHandoff = capabilities.includes('openJob') || capabilities.includes('fastTrack');
   if (!handoff || !supportsHandoff) return { url };
   const text = (value: string | undefined) => value?.trim() || undefined;
   const applicationId = text(handoff.applicationId);

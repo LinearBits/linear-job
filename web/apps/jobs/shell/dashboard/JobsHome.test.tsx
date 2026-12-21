@@ -64,9 +64,11 @@ vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
   fetchApplicationsPage: vi.fn(),
   listApplicationsStrict: vi.fn(),
-  listFollowUps: vi.fn(),
   updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true, data: { weeklyGoal: 2 } }),
 }));
+vi.mock('@jobs/shell/jobs/data/followUpsHistoryApi', () => ({ getFollowUpHistory: vi.fn() }));
+// It talks to the browser extension; HomeCompanion.test.tsx covers it.
+vi.mock('./HomeCompanion', () => ({ HomeCompanion: () => null }));
 vi.mock('@jobs/shell/hub/auto-apply/autoApplyApi', () => ({ listInterviewEvents: vi.fn() }));
 vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({ listResumesResult: vi.fn() }));
 vi.mock('@jobs/shell/pipeline/inbox/mailActionsApi', async (importOriginal) => ({
@@ -95,15 +97,29 @@ vi.mock('@jobs/shell/hub/job-search/nearbyLocation', async (importOriginal) => (
 import {
   fetchApplicationsPage,
   listApplicationsStrict,
-  listFollowUps,
   updateWeeklyGoal,
 } from '@jobs/shell/jobs/data/jobsApi';
+import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
+import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { EMPTY_MAIL_COUNTS, getMailCounts } from '@jobs/shell/pipeline/inbox/mailActionsApi';
 import { clearGuestApplications, createGuestApplication } from '@jobs/store/guestPersistence';
 import { STRONG_FIT_SCORE } from '@jobs/shell/jobs/data/fitThresholds';
 import { JobsHome } from './JobsHome';
+
+const NO_FOLLOW_UPS = {
+  due: [],
+  upcoming: [],
+  history: [],
+  counts: { due: 0, upcoming: 0, history: 0 },
+};
+
+/** The number before "active" in the pipeline card. */
+function activeCount(): string | undefined {
+  const pipeline = screen.getByRole('region', { name: 'Pipeline' });
+  return /(\d+) active/.exec(pipeline.textContent ?? '')?.[1];
+}
 
 function Where() {
   const { pathname, search } = useLocation();
@@ -187,7 +203,7 @@ beforeEach(() => {
     limit: 100,
     offset: 0,
   });
-  vi.mocked(listFollowUps).mockResolvedValue([]);
+  vi.mocked(getFollowUpHistory).mockResolvedValue(NO_FOLLOW_UPS);
   vi.mocked(listInterviewEvents).mockResolvedValue([
     {
       id: 'i1',
@@ -250,9 +266,7 @@ describe('JobsHome', () => {
     auth.userId = 'u2';
     auth.identityEpoch = 2;
     view.rerender(homeTree());
-    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    const activeLabel = await within(pipeline).findByText('active applications');
-    expect(activeLabel.previousElementSibling?.textContent).toBe('0');
+    await waitFor(() => expect(activeCount()).toBe('0'));
     await act(async () => {
       resolveOld({
         applications: [],
@@ -272,7 +286,7 @@ describe('JobsHome', () => {
         },
       });
     });
-    expect(activeLabel.previousElementSibling?.textContent).toBe('0');
+    expect(activeCount()).toBe('0');
   });
 
   it('hides unavailable destinations and skips disabled workspace requests', async () => {
@@ -292,11 +306,11 @@ describe('JobsHome', () => {
     expect(listInterviewEvents).not.toHaveBeenCalled();
     expect(getMailCounts).not.toHaveBeenCalled();
     expect(screen.queryByText('Get interview-ready')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Inbox & Follow-ups' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Inbox' })).toBeNull();
     const menu = openCustomize();
     expect(within(menu).queryByText('Upcoming interviews')).toBeNull();
     expect(within(menu).queryByText('Résumé readiness')).toBeNull();
-    expect(within(menu).queryByText('Inbox & Follow-ups')).toBeNull();
+    expect(within(menu).queryByText('Inbox')).toBeNull();
     expect(screen.queryByRole('link', { name: 'My résumés' })).toBeNull();
     expect(screen.queryByText('Top matches')).toBeNull();
   });
@@ -316,8 +330,7 @@ describe('JobsHome', () => {
     expect(within(next).getAllByRole('link')).toHaveLength(2);
     expect(within(next).getByText('2 unread messages')).toBeTruthy();
 
-    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    expect(await within(pipeline).findByText('5')).toBeTruthy();
+    await waitFor(() => expect(activeCount()).toBe('5'));
 
     const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
     expect(await within(interviews).findByText('Platform onsite')).toBeTruthy();
@@ -327,7 +340,7 @@ describe('JobsHome', () => {
         .getAttribute('href'),
     ).toBe('/jobs/pipeline/interviews/mock');
 
-    const outreach = screen.getByRole('region', { name: 'Inbox & Follow-ups' });
+    const outreach = screen.getByRole('region', { name: 'Inbox' });
     expect(within(outreach).getByText('unread messages')).toBeTruthy();
 
     const resume = screen.getByRole('region', { name: 'Résumé readiness' });
@@ -376,8 +389,6 @@ describe('JobsHome', () => {
     try {
       renderHome();
       const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-      const activeCount = () =>
-        within(pipeline).getByText('active applications').previousElementSibling?.textContent;
       await waitFor(() => expect(activeCount()).toBe('5'));
 
       let finishRefresh!: () => void;
@@ -436,15 +447,13 @@ describe('JobsHome', () => {
     renderHome();
     const interviews = screen.getByRole('region', { name: 'Upcoming interviews' });
     expect(await within(interviews).findByText(/Couldn’t load this right now/)).toBeTruthy();
-    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    expect(await within(pipeline).findByText('5')).toBeTruthy();
+    await waitFor(() => expect(activeCount()).toBe('5'));
   });
 
   it('shows fast cards while résumé loading is still in flight', async () => {
     vi.mocked(listResumesResult).mockReturnValueOnce(new Promise(() => {}));
     renderHome();
-    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    expect(await within(pipeline).findByText('5')).toBeTruthy();
+    await waitFor(() => expect(activeCount()).toBe('5'));
     const resume = screen.getByRole('region', { name: 'Résumé readiness' });
     expect(within(resume).getByLabelText('Loading')).toBeTruthy();
     expect(
@@ -497,7 +506,7 @@ describe('JobsHome', () => {
     }
   });
 
-  it('links a recent tracker row to its card on the board, dated relatively', async () => {
+  it('shows where a recent job came from and why it matches, and links to its card', async () => {
     vi.mocked(fetchApplicationsPage).mockResolvedValue({
       applications: [
         {
@@ -509,6 +518,20 @@ describe('JobsHome', () => {
           resumeVariantId: null,
           jobTitle: 'Platform Engineer',
           jobCompany: 'Acme',
+          sourceUrl: 'https://www.indeed.com/viewjob?jk=1',
+          seenOn: [
+            {
+              url: 'https://www.linkedin.com/jobs/view/2',
+              site: 'linkedin.com',
+              firstSeenAt: '2026-12-01T00:00:00Z',
+            },
+          ],
+          fit: {
+            score: 82,
+            verdict: 'strong',
+            matchedSkills: ['go', 'kubernetes'],
+            missingSkills: [],
+          },
           job: null,
           appliedAt: null,
           createdAt: '',
@@ -521,8 +544,15 @@ describe('JobsHome', () => {
     });
     renderHome();
     const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    const row = await within(pipeline).findByRole('link', { name: /Platform Engineer/ });
+    const row = await within(pipeline).findByRole('link', { name: /^(?!Open).*Platform Engineer/ });
     expect(row.getAttribute('href')).toBe('/jobs/pipeline?app=app-1');
+    expect(within(row).getByText('Acme · from Indeed, also on LinkedIn')).toBeTruthy();
+    expect(row.textContent).toContain('You match Go, Kubernetes');
+    expect(
+      within(pipeline)
+        .getByRole('link', { name: 'Open Platform Engineer on Indeed' })
+        .getAttribute('href'),
+    ).toBe('https://www.indeed.com/viewjob?jk=1');
     expect(within(row).getByText('2h ago')).toBeTruthy();
   });
 
@@ -570,9 +600,9 @@ describe('JobsHome', () => {
   it('leaves the weekly chart out until something has been sent', async () => {
     renderHome();
     const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    expect(await within(pipeline).findByText('active applications')).toBeTruthy();
+    expect(await within(pipeline).findByText('Saved')).toBeTruthy();
     await waitFor(() => expect(listApplicationsStrict).toHaveBeenCalledTimes(1));
-    expect(within(pipeline).queryByText('Applications per week')).toBeNull();
+    expect(within(pipeline).queryByText('Applications sent by week')).toBeNull();
   });
 
   it('pairs a ready résumé with direct capture', async () => {
@@ -584,34 +614,6 @@ describe('JobsHome', () => {
         .getByRole('link', { name: /Save a role/ })
         .getAttribute('href'),
     ).toBe('/jobs/search');
-  });
-
-  it('searches employers and keeps punctuation in the directory URL', () => {
-    renderHome();
-    const box = screen.getByRole('searchbox', { name: 'Search employers' });
-    fireEvent.change(box, { target: { value: 'Acme' } });
-    expect(screen.getByRole('link', { name: 'Acme Robotics' }).getAttribute('href')).toBe(
-      '/jobs/companies?q=Acme+Robotics',
-    );
-    fireEvent.change(box, { target: { value: 'Able & Co' } });
-    expect(screen.getByText('No matching companies')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Search companies' }));
-    expect(screen.getByTestId('where').textContent).toBe('/jobs/companies?q=Able+%26+Co');
-  });
-
-  it('sums up the search in linked pills on the search card', async () => {
-    renderHome();
-    // The pills wait for real numbers: no "— active" placeholder first.
-    const summary = await screen.findByRole('group', { name: 'Job search summary' });
-    expect(within(summary).queryByText('—')).toBeNull();
-    expect(
-      (await within(summary).findByRole('link', { name: /^5\s*Active roles$/ })).getAttribute(
-        'href',
-      ),
-    ).toBe('/jobs/pipeline');
-    expect(
-      (await within(summary).findByRole('link', { name: /^1\s*Interview$/ })).getAttribute('href'),
-    ).toBe('/jobs/pipeline/interviews');
   });
 
   it('dismisses a next step and restores it from the same popover', async () => {
@@ -626,47 +628,23 @@ describe('JobsHome', () => {
     expect(within(next).getAllByRole('link')).toHaveLength(2);
   });
 
-  it('opens capture and the pinned company list directly', () => {
-    renderHome();
-    const hero = screen.getByRole('region', { name: 'Find your next tech role' });
-    expect(within(hero).getByRole('link', { name: 'Search job boards' }).getAttribute('href')).toBe(
-      '/jobs/search',
-    );
-    expect(within(hero).getByRole('link', { name: 'My watchlist' }).getAttribute('href')).toBe(
-      '/jobs/companies?watchlist=1',
-    );
-  });
-
-  it('renders live summary pills for active applications, weekly goal, and interviews', async () => {
-    renderHome();
-    const summary = await screen.findByRole('group', { name: 'Job search summary' });
-    await within(summary).findByRole('link', { name: /^5\s*Active roles$/ });
-    expect(within(summary).getByRole('link', { name: /^0\s*Applied in 7 days$/ })).toBeTruthy();
-    expect(within(summary).getByRole('link', { name: /^1\s*Interview$/ })).toBeTruthy();
-  });
-
   it('hides, reorders, and resets Home cards from Customize, and remembers it', async () => {
     const view = renderHome();
     const cardOrder = () =>
       screen
         .getAllByRole('region')
         .map((region) => region.getAttribute('aria-labelledby'))
-        .filter((id) => id?.startsWith('home-'));
-    expect(cardOrder()).toEqual([
-      'home-pipeline',
-      'home-interviews',
-      'home-resume',
-      'home-alerts',
-      'home-outreach',
-    ]);
+        .filter((id) => id?.startsWith('home-'))
+        // Follow-ups and Pipeline lead and are not customizable.
+        .slice(2);
+    expect(cardOrder()).toEqual(['home-interviews', 'home-resume', 'home-alerts', 'home-outreach']);
 
     let list = openCustomize();
     fireEvent.click(within(list).getByRole('checkbox', { name: /Upcoming interviews/ }));
     expect(screen.queryByRole('region', { name: 'Upcoming interviews' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Customize Home, 1 card hidden' })).toBeTruthy();
-    fireEvent.click(within(list).getByRole('button', { name: 'Move Inbox & Follow-ups up' }));
-    fireEvent.click(within(list).getByRole('button', { name: 'Move Pipeline down' }));
-    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-outreach', 'home-alerts']);
+    fireEvent.click(within(list).getByRole('button', { name: 'Move Inbox up' }));
+    expect(cardOrder()).toEqual(['home-resume', 'home-outreach', 'home-alerts']);
     // The list follows the new order; the first card cannot move up.
     expect(
       within(list)
@@ -676,27 +654,15 @@ describe('JobsHome', () => {
 
     const stored = JSON.parse(localStorage.getItem('linearbits:jobs:ui-prefs:v1') ?? '{}');
     expect(stored.homeHiddenCards).toEqual(['interviews']);
-    expect(stored.homeCardOrder).toEqual([
-      'interviews',
-      'pipeline',
-      'resume',
-      'outreach',
-      'alerts',
-    ]);
+    expect(stored.homeCardOrder).toEqual(['interviews', 'resume', 'outreach', 'alerts']);
 
     view.unmount();
     renderHome();
-    expect(cardOrder()).toEqual(['home-pipeline', 'home-resume', 'home-outreach', 'home-alerts']);
+    expect(cardOrder()).toEqual(['home-resume', 'home-outreach', 'home-alerts']);
 
     list = openCustomize();
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-    expect(cardOrder()).toEqual([
-      'home-pipeline',
-      'home-interviews',
-      'home-resume',
-      'home-alerts',
-      'home-outreach',
-    ]);
+    expect(cardOrder()).toEqual(['home-interviews', 'home-resume', 'home-alerts', 'home-outreach']);
     expect(
       within(list)
         .getAllByRole('checkbox')
@@ -704,7 +670,22 @@ describe('JobsHome', () => {
     ).toBe(true);
   });
 
+  it('searches employers for a visitor and keeps punctuation in the directory URL', () => {
+    auth.isAnonymous = true;
+    renderHome();
+    const box = screen.getByRole('searchbox', { name: 'Search employers' });
+    fireEvent.change(box, { target: { value: 'Acme' } });
+    expect(screen.getByRole('link', { name: 'Acme Robotics' }).getAttribute('href')).toBe(
+      '/jobs/companies?q=Acme+Robotics',
+    );
+    fireEvent.change(box, { target: { value: 'Able & Co' } });
+    expect(screen.getByText('No matching companies')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search companies' }));
+    expect(screen.getByTestId('where').textContent).toBe('/jobs/companies?q=Able+%26+Co');
+  });
+
   it('labels the directory count as employers without advertising job counts or freshness', () => {
+    auth.isAnonymous = true;
     renderHome();
     expect(screen.getByText('Explore 1 employer on Company Radar.')).toBeTruthy();
     expect(screen.queryByText(/open tech role|new today/i)).toBeNull();
@@ -721,38 +702,37 @@ describe('JobsHome', () => {
       error: 'Company Radar couldn’t load.',
       retry,
     };
+    auth.isAnonymous = true;
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('link', { name: 'Search job boards' })).toBeTruthy();
   });
 
-  it('puts a member’s own search first and the sign-in card first for visitors', () => {
+  it('opens on follow-ups and the pipeline for members, and on search for visitors', () => {
     const order = () =>
-      screen
-        .getAllByRole('region')
-        .map((region) => region.getAttribute('aria-labelledby'))
-        .filter((id) => id?.startsWith('jobs-home-') && !id.startsWith('jobs-home-role-'));
+      screen.getAllByRole('region').map((region) => region.getAttribute('aria-labelledby'));
     renderHome();
-    expect(order()).toEqual(['jobs-home-your-search', 'jobs-home-companies']);
+    expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeTruthy();
+    expect(order().slice(0, 2)).toEqual(['home-follow-ups', 'home-pipeline']);
+    expect(screen.queryByRole('searchbox', { name: 'Search employers' })).toBeNull();
     cleanup();
     auth.isAnonymous = true;
     renderHome();
-    expect(order()).toEqual(['jobs-home-visitor', 'jobs-home-companies']);
+    expect(order()).toEqual(expect.arrayContaining(['jobs-home-visitor', 'jobs-home-companies']));
+    expect(screen.queryByRole('region', { name: 'Follow-ups' })).toBeNull();
   });
 
-  it('shows the directory without personal data until the session is known', () => {
+  it('shows neither page until the session is known', () => {
     auth.loading = true;
     renderHome();
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Find your next tech role' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('region', { name: 'Company Radar' })).toBeTruthy();
-    expect(screen.queryByRole('region', { name: 'Make this search yours' })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Your search' })).toBeNull();
+    expect(screen.getByLabelText('Loading')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1 })).toBeNull();
+    expect(screen.queryByRole('region')).toBeNull();
+    expect(fetchApplicationsPage).not.toHaveBeenCalled();
   });
 
-  it('uses the same watchlist in the card and the search panel', () => {
+  it('uses the same watchlist in the member’s card and the visitor’s search panel', () => {
     const company = { n: 'Acme & Co', s: 'acme', p: 'greenhouse', t: 'acme' };
     discover.value = {
       total: 2325,
@@ -767,6 +747,9 @@ describe('JobsHome', () => {
     expect(within(card).getByRole('link', { name: 'Acme & Co' }).getAttribute('href')).toBe(
       '/jobs/companies?q=Acme+%26+Co&watchlist=1',
     );
+    cleanup();
+    auth.isAnonymous = true;
+    renderHome();
     expect(screen.getByRole('link', { name: 'My watchlist (1)' })).toBeTruthy();
     expect(screen.getByText('Explore 2,325 employers on Company Radar.')).toBeTruthy();
   });
@@ -813,48 +796,32 @@ describe('JobsHome', () => {
     expect(within(pipeline).queryByRole('button', { name: 'Increase weekly goal' })).toBeNull();
   });
 
-  it('says a follow-up is overdue instead of "due 2d ago"', async () => {
-    vi.mocked(listFollowUps).mockResolvedValue([
-      {
-        id: 1,
-        contactId: 'c1',
-        applicationId: 'app-1',
-        channel: 'email',
-        summary: '',
-        contactName: 'Dana',
-        companyName: 'Acme',
-        // Noon two calendar days back: "2d overdue" at any hour today.
-        followUpAt: new Date(
-          new Date().getFullYear(),
-          new Date().getMonth(),
-          new Date().getDate() - 2,
-          12,
-        ).toISOString(),
-      },
-    ]);
-    renderHome();
-    const pipeline = screen.getByRole('region', { name: 'Pipeline' });
-    const due = await within(pipeline).findByRole('list', { name: 'Follow-ups due' });
-    expect(within(due).getByText('2d overdue')).toBeTruthy();
-  });
-
   it('announces where Customize moved a card', () => {
     renderHome();
     const list = openCustomize();
-    fireEvent.click(within(list).getByRole('button', { name: 'Move Pipeline down' }));
-    expect(screen.getByText('Pipeline moved to position 2 of 5')).toBeTruthy();
+    fireEvent.click(within(list).getByRole('button', { name: 'Move Upcoming interviews down' }));
+    expect(screen.getByText('Upcoming interviews moved to position 2 of 4')).toBeTruthy();
   });
 
-  it('says how to bring cards back when every Home card is hidden', () => {
+  it('keeps follow-ups and pipeline when every other Home card is hidden', () => {
     localStorage.setItem(
       'linearbits:jobs:ui-prefs:v1',
-      JSON.stringify({
-        homeHiddenCards: ['pipeline', 'interviews', 'resume', 'alerts', 'outreach'],
-      }),
+      JSON.stringify({ homeHiddenCards: ['interviews', 'resume', 'alerts', 'outreach'] }),
     );
     renderHome();
-    expect(screen.queryByRole('region', { name: 'Pipeline' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }));
+    expect(screen.getByRole('region', { name: 'Follow-ups' })).toBeTruthy();
     expect(screen.getByRole('region', { name: 'Pipeline' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Upcoming interviews' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all cards' }));
+    expect(screen.getByRole('region', { name: 'Upcoming interviews' })).toBeTruthy();
+  });
+
+  it('reads the pipeline again when a job is added elsewhere', async () => {
+    renderHome();
+    await waitFor(() => expect(activeCount()).toBe('5'));
+    act(() => notifyApplicationsChanged(['app-9']));
+    act(() => notifyApplicationsChanged(['app-10']));
+    await waitFor(() => expect(fetchApplicationsPage).toHaveBeenCalledTimes(2));
+    expect(getFollowUpHistory).toHaveBeenCalledTimes(2);
   });
 });

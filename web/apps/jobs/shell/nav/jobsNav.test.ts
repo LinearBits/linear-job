@@ -16,8 +16,7 @@ describe('JOBS_WORKSPACES', () => {
     expect(
       JOBS_WORKSPACES.map((workspace) => [workspace.label, workspace.pages.map((page) => page.to)]),
     ).toEqual([
-      ['Home', ['/jobs', '/jobs/search', '/jobs/companies']],
-      ['Comp Lab', ['/jobs/market', '/jobs/market/salaries']],
+      ['Home', ['/jobs']],
       [
         'Pipeline',
         [
@@ -25,10 +24,11 @@ describe('JOBS_WORKSPACES', () => {
           '/jobs/pipeline/follow-ups',
           '/jobs/pipeline/inbox',
           '/jobs/pipeline/interviews',
-          '/jobs/work-search',
           '/jobs/pipeline/network',
+          '/jobs/work-search',
         ],
       ],
+      ['Find jobs', ['/jobs/search', '/jobs/companies', '/jobs/market', '/jobs/market/salaries']],
       ['Apply Kit', ['/jobs/apply/ai', '/jobs/resumes', '/jobs/apply/profile']],
       ['Hiring', ['/jobs/employer']],
     ]);
@@ -67,10 +67,11 @@ describe('JOBS_WORKSPACES', () => {
 
 describe('isNavActive', () => {
   it('matches an index page exactly and the rest by prefix, children and sub-routes included', () => {
-    const [forYou, search] = JOBS_WORKSPACES[0]!.pages;
-    expect(isNavActive(forYou!, '/jobs')).toBe(true);
-    expect(isNavActive(forYou!, '/jobs/search')).toBe(false);
-    expect(isNavActive(search!, '/jobs/search/')).toBe(true);
+    const home = pages.find((page) => page.id === 'home')!;
+    expect(isNavActive(home, '/jobs')).toBe(true);
+    expect(isNavActive(home, '/jobs/search')).toBe(false);
+    const search = pages.find((page) => page.id === 'search')!;
+    expect(isNavActive(search, '/jobs/search/')).toBe(true);
 
     const interviews = pages.find((page) => page.id === 'interviews')!;
     expect(isNavActive(interviews, '/jobs/pipeline/scheduler')).toBe(true);
@@ -108,12 +109,12 @@ describe('resolveJobsRoute', () => {
 describe('jobsPageTitle', () => {
   it.each([
     ['/jobs', 'Jobs'],
-    ['/jobs/search', 'Scout & Intake · Jobs'],
-    ['/jobs/companies', 'Company Radar · Jobs'],
+    ['/jobs/search', 'Scout & Intake · Find jobs · Jobs'],
+    ['/jobs/companies', 'Company Radar · Find jobs · Jobs'],
     ['/jobs/pipeline', 'Applications · Pipeline · Jobs'],
     ['/jobs/pipeline/inbox', 'Inbox · Pipeline · Jobs'],
     ['/jobs/pipeline/scheduler', 'Scheduler · Pipeline · Jobs'],
-    ['/jobs/market/salaries', 'Comp Bands · Comp Lab · Jobs'],
+    ['/jobs/market/salaries', 'Comp Bands · Find jobs · Jobs'],
     ['/jobs/apply/profile', 'Writing Kit · Apply Kit · Jobs'],
     ['/jobs/apply/cover-letters', 'Cover letters · Apply Kit · Jobs'],
     ['/jobs/settings', 'Settings · Jobs'],
@@ -133,7 +134,14 @@ describe('visibleWorkspaces', () => {
   it('drops a switched-off module’s pages and any workspace left empty', () => {
     const off = new Set(['jobs_market', 'jobs_inbox', 'jobs_hiring']);
     const shown = visibleWorkspaces(JOBS_WORKSPACES, (page) => !page.flag || !off.has(page.flag));
-    expect(shown.map((workspace) => workspace.id)).toEqual(['home', 'pipeline', 'apply']);
+    expect(shown.map((workspace) => workspace.id)).toEqual([
+      'home',
+      'pipeline',
+      'discover',
+      'apply',
+    ]);
+    const discover = shown.find((workspace) => workspace.id === 'discover')!;
+    expect(discover.pages.map((page) => page.id)).toEqual(['search', 'companies']);
     const pipeline = shown.find((workspace) => workspace.id === 'pipeline')!;
     expect(pipeline.pages.map((page) => page.id)).not.toContain('inbox');
   });
@@ -143,8 +151,8 @@ describe('JOBS_DESTINATIONS', () => {
   it('names every place the way the header does, children and sub-routes included', () => {
     const labels = Object.fromEntries(JOBS_DESTINATIONS.map((place) => [place.to, place.label]));
     expect(labels).toMatchObject({
-      '/jobs': 'Home · For you',
-      '/jobs/market/salaries': 'Comp Lab · Comp Bands',
+      '/jobs': 'Home',
+      '/jobs/market/salaries': 'Find jobs · Comp Bands',
       '/jobs/pipeline/inbox': 'Pipeline · Inbox',
       '/jobs/pipeline/scheduler': 'Interviews · Scheduler',
       '/jobs/apply/kits': 'Writing Kit · Application kits',

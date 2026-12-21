@@ -4,15 +4,12 @@ import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BarChart3,
-  Star,
-  CalendarCheck2,
-  Kanban,
   KeyRound,
+  Plus,
   RefreshCw,
   Rocket,
   RotateCcw,
   Sparkles,
-  Target,
   X,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
@@ -21,12 +18,11 @@ import { useAuth } from '@/platform/session/authContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
-import type { JobsStat } from '@jobs/design/components/JobsCommandRow';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useInboxUnread } from '@jobs/shell/pipeline';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
+import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import {
   countedSetupSteps,
   getSetupStatus,
@@ -41,13 +37,15 @@ import { HomeBattlePlanCard } from './HomeBattlePlanCard';
 import { HomeSearchPanel } from './HomeSearchPanel';
 import { useHomeDiscover } from './useHomeDiscover';
 import {
+  InboxCard,
   InterviewsCard,
   NeedsAttentionMenu,
-  OutreachCard,
-  PipelineCard,
   ResumeCard,
   WatchlistCard,
 } from './HomeCards';
+import { HomeCompanion } from './HomeCompanion';
+import { HomeFollowUps } from './HomeFollowUps';
+import { HomePipeline } from './HomePipeline';
 import { HomeCustomizeMenu, useHomeLayout, type HomeCardId } from './HomeCustomize';
 import {
   nextActions,
@@ -57,61 +55,14 @@ import {
 } from './jobsHomeModel';
 import { useJobsHomeData } from './useJobsHomeData';
 
-const XL_SPAN = {
-  2: 'xl:col-span-2',
-  3: 'xl:col-span-3',
-  4: 'xl:col-span-4',
-  6: 'xl:col-span-6',
-} as const;
-
-/** Six-track spans that fill whole rows: one card spans all, three take a third, else halves. */
-function rowSpans(ids: readonly HomeCardId[]): string {
-  return XL_SPAN[ids.length === 1 ? 6 : ids.length === 3 ? 2 : 3];
-}
-
-/**
- * Home's card order and grid spans. The tracker is the anchor: it takes four of
- * six tracks over two rows, with the two cards nearest it in the saved order
- * stacked beside it; the cards before and after fill whole rows. Without the
- * tracker the cards simply fill rows. On two-track screens the tracker spans
- * both tracks and an odd card out at the end of a run does too.
- */
-export function homeGridLayout(visible: readonly HomeCardId[]): {
-  order: HomeCardId[];
-  spans: Partial<Record<HomeCardId, string>>;
-} {
-  const spans: Partial<Record<HomeCardId, string>> = {};
-  const runs: HomeCardId[][] = [];
-  const at = visible.indexOf('pipeline');
-  let order: HomeCardId[];
-  if (at < 0) {
-    for (const id of visible) spans[id] = rowSpans(visible);
-    runs.push([...visible]);
-    order = [...visible];
-  } else {
-    const before = visible.slice(0, at);
-    const after = visible.slice(at + 1);
-    const beside: HomeCardId[] = [];
-    while (beside.length < 2 && before.length > 0) beside.unshift(before.pop()!);
-    while (beside.length < 2 && after.length > 0) beside.push(after.shift()!);
-    for (const id of before) spans[id] = rowSpans(before);
-    for (const id of after) spans[id] = rowSpans(after);
-    for (const id of beside) {
-      spans[id] = cn('xl:col-span-2', beside.length === 1 && 'xl:row-span-2');
-    }
-    spans.pipeline = cn(
-      'lg:col-span-2',
-      beside.length === 0 ? 'xl:col-span-6' : 'xl:col-span-4 xl:row-span-2',
-    );
-    runs.push(before, [...beside, ...after]);
-    order = [...before, 'pipeline', ...beside, ...after];
-  }
-  for (const run of runs) {
-    const last = run[run.length - 1];
-    if (last && run.length % 2 === 1) spans[last] = cn(spans[last], 'lg:col-span-2');
-  }
-  return { order, spans };
-}
+/** Whole rows at every width: up to four across, and an odd last card fills a two-column row. */
+const CARD_COLUMNS = [
+  '',
+  '',
+  'lg:grid-cols-2',
+  'lg:grid-cols-2 xl:grid-cols-3 lg:max-xl:[&>*:last-child]:col-span-2',
+  'lg:grid-cols-2 2xl:grid-cols-4',
+] as const;
 
 const WeeklyCareerReportDialog = lazy(() =>
   import('./WeeklyCareerReportDialog').then((m) => ({ default: m.WeeklyCareerReportDialog })),
@@ -243,7 +194,16 @@ function JobsHomeContent() {
   const { prefs, dismissAction, restoreDismissedActions } = useJobsUiPrefs();
   const signedIn = useSignedIn();
   const { loading: authLoading } = useAuth();
-  const { pipeline, interviews, resume, activity, mailAwaiting, retry } = useJobsHomeData();
+  const {
+    followUps,
+    pipeline,
+    interviews,
+    resume,
+    activity,
+    mailAwaiting,
+    retry,
+    refreshFollowUps,
+  } = useJobsHomeData();
   const discover = useHomeDiscover();
   const upcoming = useMemo(
     () => (interviews.status === 'ready' ? upcomingInterviews(interviews.data, now) : []),
@@ -254,7 +214,6 @@ function JobsHomeContent() {
     canPractice: gate(['jobs_interviews']),
     hasInbox: gate(['jobs_inbox']),
     stages: pipeline.status === 'ready' ? pipeline.data.stages : null,
-    followUps: pipeline.status === 'ready' ? pipeline.data.followUps : null,
     savedSearches: null,
     interviews: interviews.status === 'ready' ? upcoming : null,
     unread,
@@ -266,123 +225,55 @@ function JobsHomeContent() {
   const dismissedCount = nextActions(actionInput, Infinity).filter((action) =>
     dismissedSet.has(action.id),
   ).length;
-  // Only numbers that loaded: a pill never reads "— active" or "— strong fits".
-  const statItems = useMemo<JobsStat[]>(() => {
-    const applied7 = pipeline.status === 'ready' ? (pipeline.data.stages.appliedLast7 ?? 0) : null;
-    const items: JobsStat[] = [];
-    if (pipeline.status === 'ready') {
-      items.push({
-        id: 'active',
-        label: 'Active roles',
-        value: pipeline.data.stages.active,
-        title: 'Active roles in your tracker',
-        icon: Kanban,
-        hue: 'amber',
-        to: JOBS_PATHS.pipeline,
-      });
-    }
-    if (applied7 != null) {
-      items.push({
-        id: 'goal',
-        label: 'Applied in 7 days',
-        value: applied7,
-        title: 'Applications sent in the last 7 days, against your weekly goal',
-        icon: Target,
-        hue: applied7 >= prefs.weeklyGoal ? 'emerald' : 'orange',
-        to: JOBS_PATHS.pipeline,
-      });
-    }
-    if (interviews.status === 'ready') {
-      items.push({
-        id: 'interviews',
-        label: upcoming.length === 1 ? 'Interview' : 'Interviews',
-        value: upcoming.length,
-        title: upcoming[0]?.title ?? 'Scheduled interviews',
-        icon: CalendarCheck2,
-        hue: 'violet',
-        to: JOBS_PATHS.interviews,
-      });
-    }
-    if (discover.watching.length) {
-      items.push({
-        id: 'alerts',
-        label: 'pinned',
-        value: discover.watching.length,
-        title: 'Employers on your watchlist',
-        icon: Star,
-        hue: 'sky',
-        to: `${JOBS_PATHS.companies}?watchlist=1`,
-      });
-    }
-    return items;
-  }, [pipeline, prefs.weeklyGoal, interviews.status, upcoming, discover.watching.length]);
   const layout = useHomeLayout();
   const settling = [pipeline, interviews].some((tile) => tile.status === 'loading');
-  const stale = [pipeline, interviews, resume, activity].some(
+  const stale = [followUps, pipeline, interviews, resume, activity].some(
     (tile) => tile.status === 'ready' && tile.stale,
   );
-
-  const grid = homeGridLayout(layout.visible);
   const cards: Record<HomeCardId, ReactNode> = {
-    pipeline: (
-      <PipelineCard
-        key="pipeline"
-        tile={pipeline}
-        activity={activity}
-        now={now}
-        onRetry={retry}
-        wide
-        className={grid.spans.pipeline}
-      />
-    ),
     interviews: (
-      <InterviewsCard
-        key="interviews"
-        tile={interviews}
-        upcoming={upcoming}
-        onRetry={retry}
-        className={grid.spans.interviews}
-      />
+      <InterviewsCard key="interviews" tile={interviews} upcoming={upcoming} onRetry={retry} />
     ),
-    resume: (
-      <ResumeCard
-        key="resume"
-        tile={resume}
-        readiness={readiness}
-        onRetry={retry}
-        className={grid.spans.resume}
-      />
-    ),
-    alerts: <WatchlistCard key="alerts" data={discover} className={grid.spans.alerts} />,
-    outreach: (
-      <OutreachCard
-        key="outreach"
-        pipeline={pipeline}
-        unread={unread}
-        awaitingReplies={mailAwaiting}
-        now={now}
-        onRetry={retry}
-        className={grid.spans.outreach}
-      />
-    ),
+    resume: <ResumeCard key="resume" tile={resume} readiness={readiness} onRetry={retry} />,
+    alerts: <WatchlistCard key="alerts" data={discover} />,
+    outreach: <InboxCard key="outreach" unread={unread} awaitingReplies={mailAwaiting} />,
   };
 
-  const cockpit = (
-    <section aria-labelledby="jobs-home-your-search" className="jobs-home-section">
-      <header className="jobs-home-section__head jobs-home-section__head--bar">
-        <h2 id="jobs-home-your-search" className="jobs-home-section__title heading-section">
-          Your search
-        </h2>
-        <div className="jobs-home-summary">
-          {statItems.length > 0 ? (
-            <FoldedStatPills label="Job search summary" items={statItems} max={3} />
-          ) : settling ? (
-            <div aria-hidden className="flex gap-1.5">
-              <Skeleton className="h-16 flex-1 rounded-lg" />
-              <Skeleton className="h-16 flex-1 rounded-lg" />
-            </div>
-          ) : null}
+  if (authLoading) {
+    // Members and visitors open on different pages: wait instead of showing the wrong one.
+    return (
+      <JobsScrollFrame width="wide" innerClassName="jobs-home">
+        <div aria-busy="true" aria-label="Loading" className="jobs-home-lead">
+          <Skeleton className="h-72 w-full rounded-lg" />
+          <Skeleton className="h-72 w-full rounded-lg" />
         </div>
+      </JobsScrollFrame>
+    );
+  }
+
+  if (!signedIn) {
+    const deviceRoles =
+      pipeline.status === 'ready' &&
+      pipeline.data.local &&
+      pipeline.data.stages.active + pipeline.data.stages.closed > 0;
+    return (
+      <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
+        <div className="jobs-home-columns jobs-home-intro">
+          <HomeSearchPanel data={discover} />
+          <VisitorCard />
+        </div>
+        {deviceRoles ? (
+          <HomePipeline tile={pipeline} activity={activity} now={now} onRetry={retry} />
+        ) : null}
+        <HomeDiscover data={discover} />
+      </JobsScrollFrame>
+    );
+  }
+
+  return (
+    <JobsScrollFrame width="wide" innerClassName="jobs-home">
+      <header className="jobs-home-head">
+        <h1 className="jobs-home-head__title heading-title">Today</h1>
         <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
           <SetupChip />
           <span className="inline-flex shrink-0" {...tourAnchor(TOUR_ANCHORS.jobsNext)}>
@@ -418,6 +309,10 @@ function JobsHomeContent() {
               </>
             )}
           </MoreMenu>
+          <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
+            <Plus className="size-3.5" aria-hidden />
+            Add a job
+          </Link>
         </div>
       </header>
 
@@ -437,64 +332,32 @@ function JobsHomeContent() {
       ) : null}
 
       <PrivateReminderLink />
+      <div className="jobs-home-lead" {...tourAnchor(TOUR_ANCHORS.jobsCards)}>
+        <HomeFollowUps tile={followUps} now={now} onRetry={retry} onChanged={refreshFollowUps} />
+        <HomePipeline tile={pipeline} activity={activity} now={now} onRetry={retry} />
+      </div>
+      <HomeCompanion />
+
+      {layout.visible.length > 0 ? (
+        <div
+          className={cn(
+            'grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3',
+            CARD_COLUMNS[layout.visible.length],
+          )}
+        >
+          {layout.visible.map((id) => cards[id])}
+        </div>
+      ) : (
+        <p className="jobs-home-empty">
+          The other Home cards are hidden.
+          <button type="button" onClick={layout.reset} className="jobs-card__link">
+            <RotateCcw className="size-3" aria-hidden />
+            Show all cards
+          </button>
+        </p>
+      )}
       <HomeBattlePlanCard signedIn={signedIn} />
 
-      {/* Six tracks on wide screens: the wide tracker takes four beside two
-          stacked cards, and every later row splits evenly, so no card leaves a
-          hole under a shorter neighbour. Two columns on tablets, one on phones. */}
-      <div
-        className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 lg:grid-cols-2 xl:grid-cols-6"
-        {...tourAnchor(TOUR_ANCHORS.jobsCards)}
-      >
-        {layout.visible.length > 0 ? (
-          grid.order.map((id) => cards[id])
-        ) : (
-          <p className="col-span-full flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-dashed border-border-default bg-surface-100 px-4 py-3 text-[length:var(--fs-xs)] text-foreground-lighter">
-            Every Home card is hidden. Turn them back on from Customize.
-            <button type="button" onClick={layout.reset} className="jobs-card__link">
-              <RotateCcw className="size-3" aria-hidden />
-              Show all cards
-            </button>
-          </p>
-        )}
-      </div>
-    </section>
-  );
-  if (authLoading) {
-    // Until the session is known, show only what is the same for everyone, so
-    // a member never sees the visitor card (or the reverse) flash and swap.
-    return (
-      <JobsScrollFrame width="wide" innerClassName="jobs-home">
-        <HomeSearchPanel data={discover} />
-        <HomeDiscover data={discover} />
-      </JobsScrollFrame>
-    );
-  }
-
-  if (!signedIn) {
-    const deviceRoles =
-      pipeline.status === 'ready' &&
-      pipeline.data.local &&
-      pipeline.data.stages.active + pipeline.data.stages.closed > 0;
-    return (
-      <JobsScrollFrame innerClassName="jobs-home jobs-home--visitor">
-        <div className="jobs-home-columns jobs-home-intro">
-          <HomeSearchPanel data={discover} />
-          <VisitorCard />
-        </div>
-        {deviceRoles ? (
-          <PipelineCard tile={pipeline} activity={activity} now={now} onRetry={retry} />
-        ) : null}
-        <HomeDiscover data={discover} />
-      </JobsScrollFrame>
-    );
-  }
-
-  return (
-    <JobsScrollFrame width="wide" innerClassName="jobs-home">
-      <HomeSearchPanel data={discover} />
-      {cockpit}
-      <HomeDiscover data={discover} />
       {reportOpen ? (
         <Suspense fallback={null}>
           <WeeklyCareerReportDialog open={reportOpen} onClose={() => setReportOpen(false)} />

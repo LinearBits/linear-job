@@ -101,13 +101,10 @@ export function JobsWorkspaceNav({
         const [first] = pages;
         if (!first) return null;
 
-        // Keep Home and search one click away. A single destination needs no menu.
-        if (
-          id === 'home' ||
-          (pages.length === 1 && !first.children?.length && !first.subroutes?.length)
-        ) {
+        // A single destination needs no menu.
+        if (pages.length === 1 && !first.children?.length && !first.subroutes?.length) {
           return pages.map((page) => {
-            const landing = (id === 'home' || workspace.secondary) && page === first;
+            const landing = id === 'home' || workspace.secondary;
             return (
               <JobsNavLink
                 key={page.id}
@@ -123,7 +120,6 @@ export function JobsWorkspaceNav({
                 className={cn(
                   'jobs-topbar-btn jobs-topbar-link',
                   id === 'home' && 'jobs-topbar-home',
-                  page.id === 'search' && 'jobs-topbar-search',
                   workspace.secondary && 'jobs-topbar-hiring',
                 )}
               />

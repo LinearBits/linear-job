@@ -11,7 +11,6 @@ import {
   House,
   Inbox,
   Kanban,
-  LayoutDashboard,
   LayoutTemplate,
   LifeBuoy,
   Mail,
@@ -101,57 +100,12 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
     pages: [
       {
         id: 'home',
-        label: 'For you',
-        subtitle: 'Your week at a glance',
-        keywords: 'dashboard overview',
+        label: 'Home',
+        subtitle: 'Follow-ups due and your pipeline',
+        keywords: 'dashboard overview today',
         to: JOBS_PATHS.home,
-        icon: LayoutDashboard,
+        icon: House,
         end: true,
-      },
-      {
-        id: 'search',
-        label: 'Scout & Intake',
-        short: 'Scout',
-        subtitle: 'Capture any live job URL or JD into Pipeline & AI Apply',
-        keywords: 'search scout intake url paste capture jobs',
-        to: JOBS_PATHS.search,
-        icon: Search,
-      },
-      {
-        id: 'companies',
-        label: 'Company Radar',
-        short: 'Radar',
-        subtitle: '2,325 tech employers — open live ATS boards',
-        keywords: 'employers directory radar companies watchlist',
-        to: JOBS_PATHS.companies,
-        icon: Building2,
-      },
-    ],
-  },
-  {
-    id: 'discover',
-    label: 'Comp Lab',
-    icon: Compass,
-    hue: 'sky',
-    pages: [
-      {
-        id: 'market',
-        flag: 'jobs_market',
-        label: 'Offer Lab',
-        subtitle: 'Model total comp & compare offers client-side',
-        keywords: 'offer calculator total comp equity market',
-        to: JOBS_PATHS.market,
-        icon: Activity,
-        end: true,
-      },
-      {
-        id: 'salaries',
-        flag: 'jobs_market',
-        label: 'Comp Bands',
-        subtitle: 'Official reference pay bands by role and level',
-        keywords: 'compensation pay ranges salaries benchmarks',
-        to: JOBS_PATHS.salaries,
-        icon: Banknote,
       },
     ],
   },
@@ -164,7 +118,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
       {
         id: 'tracker',
         label: 'Applications',
-        subtitle: 'Track stages and follow-ups',
+        subtitle: 'Every job you saved or applied to',
         keywords: 'board table tracker kanban',
         to: JOBS_PATHS.pipeline,
         icon: Kanban,
@@ -219,6 +173,15 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         ],
       },
       {
+        id: 'network',
+        label: 'Network & Referrals',
+        short: 'Network',
+        subtitle: 'Find contacts for your open roles',
+        keywords: 'contacts recruiters networking follow up',
+        to: JOBS_PATHS.network,
+        icon: Users,
+      },
+      {
         id: 'work-search',
         label: 'Work Search Log',
         short: 'Work Search',
@@ -227,14 +190,50 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         to: JOBS_PATHS.workSearch,
         icon: ScrollText,
       },
+    ],
+  },
+  {
+    id: 'discover',
+    label: 'Find jobs',
+    icon: Compass,
+    hue: 'sky',
+    pages: [
       {
-        id: 'network',
-        label: 'Network & Referrals',
-        short: 'Network',
-        subtitle: 'Find contacts for your open roles',
-        keywords: 'contacts recruiters networking follow up',
-        to: JOBS_PATHS.network,
-        icon: Users,
+        id: 'search',
+        label: 'Scout & Intake',
+        short: 'Scout',
+        subtitle: 'Search job boards, or add a job by its link',
+        keywords: 'search scout intake url paste capture jobs',
+        to: JOBS_PATHS.search,
+        icon: Search,
+      },
+      {
+        id: 'companies',
+        label: 'Company Radar',
+        short: 'Radar',
+        subtitle: '2,325 tech employers — open live ATS boards',
+        keywords: 'employers directory radar companies watchlist',
+        to: JOBS_PATHS.companies,
+        icon: Building2,
+      },
+      {
+        id: 'market',
+        flag: 'jobs_market',
+        label: 'Offer Lab',
+        subtitle: 'Model total comp & compare offers client-side',
+        keywords: 'offer calculator total comp equity market',
+        to: JOBS_PATHS.market,
+        icon: Activity,
+        end: true,
+      },
+      {
+        id: 'salaries',
+        flag: 'jobs_market',
+        label: 'Comp Bands',
+        subtitle: 'Official reference pay bands by role and level',
+        keywords: 'compensation pay ranges salaries benchmarks',
+        to: JOBS_PATHS.salaries,
+        icon: Banknote,
       },
     ],
   },
@@ -479,16 +478,14 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
 
 /**
  * The browser tab's title: the open page (or child), its workspace, then
- * "Jobs" — "Inbox · Pipeline · Jobs". Home's views, single-page workspaces and
- * utility pages skip the middle step; Home's own view and pages outside the
- * nav are just "Jobs".
+ * "Jobs" — "Inbox · Pipeline · Jobs". Single-page workspaces and utility pages
+ * skip the middle step; Home and pages outside the nav are just "Jobs".
  */
 export function jobsPageTitle(pathname: string): string {
   const { workspace, page, leaf } = resolveJobsRoute(pathname);
-  if (!page || (workspace?.id === 'home' && page.end)) return 'Jobs';
+  if (!page || workspace?.id === 'home') return 'Jobs';
   const named = leaf && leaf !== page.children?.[0] ? leaf : page;
-  const group =
-    workspace && workspace.id !== 'home' && workspace.pages.length > 1 ? workspace.label : null;
+  const group = workspace && workspace.pages.length > 1 ? workspace.label : null;
   return [named.label, group, 'Jobs'].filter(Boolean).join(' · ');
 }
 

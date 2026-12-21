@@ -225,3 +225,37 @@ func TestAttachAndUndoCapturePostgres(t *testing.T) {
 		t.Fatal("undo left the application")
 	}
 }
+
+// A job typed in by hand answers with the one already saved; a separate opening
+// is added only when the person says so.
+func TestManualAddOfSavedJobPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Acme " + uuid.NewString()[:8]
+	posting := "https://www.linkedin.com/jobs/view/777"
+	_, saved := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": posting, "ats": "linkedin", "externalJobId": "777",
+		"title": "Data Engineer", "company": employer, "location": "Remote", "status": "applied",
+	})
+	id := applicationIDOf(saved)
+
+	const manualPath = "/api/jobs/applications/manual"
+	member := proProfile()
+	member.ID = profileID
+	web := newTestHandler(repo, fakeAuth{p: member}, nil, nil, nil, nil)
+	typed := map[string]any{"title": "Data Engineer", "company": employer + " LLC", "location": "Remote"}
+	code, refused := syncTestCall(t, web, http.MethodPost, manualPath, "", typed)
+	if code != http.StatusConflict || refused["code"] != "already_tracked" || refused["canAddSeparately"] != true || applicationIDOf(refused) != id {
+		t.Fatalf("typed again: %d %v", code, refused)
+	}
+	code, refused = syncTestCall(t, web, http.MethodPost, manualPath, "", map[string]any{"title": "DE", "company": "Other", "url": posting})
+	if code != http.StatusConflict || refused["canAddSeparately"] != false || applicationIDOf(refused) != id {
+		t.Fatalf("same link: %d %v", code, refused)
+	}
+	if count := countApplications(t, repo, profileID); count != 1 {
+		t.Fatalf("applications = %d, want 1", count)
+	}
+	typed["separate"] = true
+	if code, added := syncTestCall(t, web, http.MethodPost, manualPath, "", typed); code != http.StatusCreated || applicationIDOf(added) == id {
+		t.Fatalf("separate opening: %d %v", code, added)
+	}
+}

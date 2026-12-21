@@ -1,7 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,8 +13,7 @@ const api = vi.hoisted(() => ({
 vi.mock('@jobs/hooks/useSignedIn', () => ({
   useSignedIn: () => api.signedIn,
 }));
-vi.mock('@jobs/shell/jobs/data/jobsApi', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@jobs/shell/jobs/data/jobsApi')>()),
+vi.mock('@jobs/shell/pipeline/applications/manualApplicationsApi', () => ({
   createManualApplication: api.createManualApplication,
 }));
 
@@ -134,6 +133,34 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
     );
     fireEvent.click(submit);
     expect(await screen.findByText(/Saved Engineer at Solaris/)).toBeTruthy();
+  });
+
+  it('shows the saved job instead of adding a second one, unless it is a different opening', async () => {
+    api.createManualApplication.mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: 'this job is already in your pipeline',
+      tracked: {
+        canAddSeparately: true,
+        application: {
+          id: 'app-7',
+          status: 'applied',
+          sourceUrl: 'https://www.linkedin.com/jobs/view/7',
+        },
+      },
+    });
+    fireEvent.click(openCapture());
+    const notice = within(await screen.findByRole('alert'));
+    expect(notice.getByText('Already in your pipeline: Applied, from LinkedIn.')).toBeTruthy();
+    expect(notice.getByRole('link', { name: 'Open it' }).getAttribute('href')).toBe(
+      '/jobs/pipeline?app=app-7',
+    );
+    fireEvent.click(notice.getByRole('button', { name: /different opening/ }));
+    expect(await screen.findByText(/Saved Engineer at Solaris/)).toBeTruthy();
+    expect(api.createManualApplication).toHaveBeenLastCalledWith(
+      expect.objectContaining({ separate: true }),
+    );
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('rejects non-web links before a write', () => {

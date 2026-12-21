@@ -307,7 +307,9 @@ describe('ApplicationsPage', () => {
     const card = await screen.findByRole('button', { name: /^Role a at Acme, Saved/ });
     fireEvent.keyDown(card, { key: 'ArrowRight', shiftKey: true });
 
-    expect(await screen.findByRole('button', { name: /^Role a at Acme, In progress/ })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: /^Role a at Acme, In progress/ }),
+    ).toBeTruthy();
     expect(api.updateApplication).toHaveBeenCalledWith('a', {
       status: 'in_progress',
       expectedUpdatedAt: UPDATED_AT,
@@ -730,7 +732,7 @@ describe('ApplicationsPage', () => {
     fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
     await waitFor(() =>
-      expect(api.push).toHaveBeenCalledWith('Already on your tracker in Applied.', 'info'),
+      expect(api.push).toHaveBeenCalledWith('Already in your pipeline: Applied.', 'info'),
     );
   });
 
@@ -1092,8 +1094,7 @@ describe('ApplicationsPage', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(within(second).queryByRole('link', { name: 'Open AI Apply' })).toBeNull();
     expect(
-      (within(second).getByRole('button', { name: 'AI Apply' }) as HTMLButtonElement)
-        .disabled,
+      (within(second).getByRole('button', { name: 'AI Apply' }) as HTMLButtonElement).disabled,
     ).toBe(false);
   });
 

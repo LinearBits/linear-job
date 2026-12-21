@@ -39,8 +39,8 @@ function PlanAction({
 
 /**
  * Daily Battle Plan & Fast-Hire Strategy Playbooks for signed-in job seekers.
- * Surfaces today's highest-leverage sprint tasks (follow-ups due, applied roles
- * without outreach, stale saved leads, weekly goal gap) alongside collapsible
+ * Surfaces today's highest-leverage sprint tasks (applied roles without outreach,
+ * stale saved leads, weekly goal gap) alongside collapsible
  * fast-hire strategy playbooks that launch directly into filtered searches or CRM.
  */
 export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
@@ -73,15 +73,15 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
       return gate(['jobs_inbox']);
     return true;
   };
-  const tasks = (plan.sprintTasks ?? []).filter(available);
+  // Home lists the follow-ups themselves above this card.
+  const tasks = (plan.sprintTasks ?? []).filter(
+    (task) => task.category !== 'follow_up' && available(task),
+  );
   const playbooks = (plan.playbooks ?? []).filter(available);
   if (!tasks.length && !playbooks.length && !plan.appliedToday) return null;
 
   const goal = ui.effectiveGoal > 0 ? ui.effectiveGoal : plan.weeklyGoal;
-  const pct =
-    goal > 0
-      ? Math.min(100, Math.round((plan.appliedThisWeek / goal) * 100))
-      : 0;
+  const pct = goal > 0 ? Math.min(100, Math.round((plan.appliedThisWeek / goal) * 100)) : 0;
 
   return (
     <section
@@ -92,7 +92,7 @@ export function HomeBattlePlanCard({ signedIn }: { signedIn: boolean }) {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <CalendarCheck2 className="size-4 text-foreground-lighter" aria-hidden />
           <h3 id="jobs-battle-plan-title" className="heading-default text-foreground">
-            Today’s priorities
+            Next steps
           </h3>
           {plan.activeTracks?.length > 0 && (
             <span className="text-ink3">

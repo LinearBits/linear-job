@@ -19,6 +19,11 @@ type savedSameJobStore interface {
 	FindSavedSameJob(ctx context.Context, profileID, jobID string) (applicationID string, err error)
 }
 
+// trackedJobFinder finds the application saved for a page or a described job.
+type trackedJobFinder interface {
+	FindExtensionCapture(ctx context.Context, profileID string, lookup ExtensionCaptureLookup) (*ExtensionCaptureRecord, error)
+}
+
 // savedSameJob keeps one application per job: a job saved from Indeed is not
 // tracked a second time when it is found again in search.
 func (h *Handler) savedSameJob(ctx context.Context, profileID, jobID string) (*Application, error) {
@@ -31,6 +36,41 @@ func (h *Handler) savedSameJob(ctx context.Context, profileID, jobID string) (*A
 		return nil, err
 	}
 	return h.repo.GetApplication(ctx, id, profileID)
+}
+
+// refuseTrackedJob answers a job typed in by hand that the pipeline already
+// has, and reports whether it did. Nothing is merged: the person keeps what they
+// typed and opens the saved job, or adds a separate opening on purpose.
+func (h *Handler) refuseTrackedJob(w http.ResponseWriter, r *http.Request, profileID string, in ManualApplicationInput) bool {
+	finder, ok := h.repo.(trackedJobFinder)
+	if !ok {
+		return false
+	}
+	lookup := ExtensionCaptureLookup{SourceURL: in.URL, CanonicalURL: in.URL}
+	lookup.describe(in.Title, in.Company, in.Location)
+	record, err := finder.FindExtensionCapture(r.Context(), profileID, lookup)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return true
+	}
+	if record == nil {
+		return false
+	}
+	app, err := h.repo.GetApplication(r.Context(), record.ApplicationID, profileID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return true
+	}
+	if app == nil {
+		return false
+	}
+	httputil.WriteJSON(w, http.StatusConflict, map[string]any{
+		"code":             "already_tracked",
+		"error":            "this job is already in your pipeline",
+		"application":      app,
+		"canAddSeparately": record.MatchedBy == matchedBySameJob,
+	})
+	return true
 }
 
 // undoExtensionCapture removes a job automatic mode just added. A job with

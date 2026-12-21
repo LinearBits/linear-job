@@ -24,7 +24,6 @@ const mockDeleteGuestResumeFile = vi.fn();
 
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   listApplications: (...args: unknown[]) => mockListApplications(...args),
-  createManualApplication: (...args: unknown[]) => mockCreateManual(...args),
   createApplication: (...args: unknown[]) => mockCreateApplication(...args),
   updateApplication: (...args: unknown[]) => mockUpdateApplication(...args),
 }));
@@ -35,6 +34,10 @@ vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
   uploadResume: (...args: unknown[]) => mockUploadResume(...args),
   updateResume: (...args: unknown[]) => mockUpdateResume(...args),
   listResumesResult: (...args: unknown[]) => mockListResumesResult(...args),
+}));
+
+vi.mock('@jobs/shell/pipeline/applications/manualApplicationsApi', () => ({
+  createManualApplication: (...args: unknown[]) => mockCreateManual(...args),
 }));
 
 const mockUpsertByUrl = vi.fn();
@@ -576,6 +579,29 @@ describe('migrateGuestData — local job ids', () => {
     expect(mockDeleteGuestApplication).toHaveBeenCalledWith('g1');
     expect(mockDeleteGuestApplication).not.toHaveBeenCalledWith('demo');
     expect(result.applications).toBe(1);
+  });
+
+  it('joins a typed-in guest role to the one already saved in the account', async () => {
+    mockListGuestApplications.mockReturnValue([
+      guestApp('g1', 'local-job-1', { manualEntry: true, status: 'saved', notes: '' }),
+    ]);
+    mockListApplications.mockResolvedValue({ applications: [], total: 0, limit: 100, offset: 0 });
+    mockCreateManual.mockResolvedValue({
+      ok: false,
+      status: 409,
+      error: 'this job is already in your pipeline',
+      tracked: {
+        application: { ...serverApp('saved-1'), status: 'applied' },
+        canAddSeparately: true,
+      },
+    });
+    await migrateGuestData({ canResumes: false, userId: 'profile-a' });
+    expect(mockDeleteGuestApplication).toHaveBeenCalledWith('g1');
+    // The account's stage is further along and stays.
+    expect(mockUpdateApplication).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ status: 'saved' }),
+    );
   });
 
   it('saves a link captured from another site by its URL and drops the local copy', async () => {

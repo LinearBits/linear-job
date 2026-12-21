@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { BadgeCheck, Bookmark, Link2, Plus, Send, Sparkles } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -11,7 +11,8 @@ import {
   type ApplicationUrlInput,
 } from './applicationsByUrlApi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
-import { createManualApplication } from '@jobs/shell/jobs/data/jobsApi';
+import { AlreadyTracked, alreadyTrackedText } from './AlreadyTracked';
+import { createManualApplication, type TrackedJob } from './manualApplicationsApi';
 import {
   EMPTY_MANUAL_LEAD,
   EntryModeToggle,
@@ -79,6 +80,7 @@ export function QuickAddDialog({
   const [mode, setMode] = useState<QuickAddMode>('saved');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tracked, setTracked] = useState<TrackedJob | null>(null);
   const guessRef = useRef('');
 
   useEffect(() => linkRef.current?.focus(), []);
@@ -193,11 +195,11 @@ export function QuickAddDialog({
       ? missing.length === 0
       : Boolean(jobId) || Boolean(external && title.trim() && company.trim());
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
+  const submit = async (separate = false) => {
     if (!ready || busy || recommending) return;
     setBusy(true);
     setError(null);
+    setTracked(null);
     const targetStatus: 'saved' | 'applied' = mode === 'applied' ? 'applied' : 'saved';
 
     if (entryMode === 'manual') {
@@ -209,10 +211,12 @@ export function QuickAddDialog({
         ...(url ? { url } : {}),
         status: targetStatus,
         ...manualLeadPayload(lead),
+        ...(separate ? { separate } : {}),
       });
       setBusy(false);
       if (!res.ok) {
-        setError(res.error);
+        if (res.tracked) setTracked(res.tracked);
+        else setError(res.error);
         return;
       }
       onDone(`Added ${title.trim()} at ${company.trim()} to ${statusLabel(targetStatus)}.`, 'good');
@@ -278,11 +282,22 @@ export function QuickAddDialog({
         onDone(`Moved to ${stage}.`, 'good');
         return;
       }
-      onDone(`Already on your tracker in ${stage}.`, 'info');
+      onDone(
+        result.application
+          ? alreadyTrackedText(result.application)
+          : `Already in your pipeline: ${stage}.`,
+        'info',
+      );
       return;
     }
     onDone(`Added to ${stage}.`, 'good');
   };
+
+  const save = (separate = false) =>
+    void submit(separate).catch(() => {
+      setBusy(false);
+      setError('Could not confirm the save. Check your pipeline before trying again.');
+    });
 
   const stagePicker = (
     <fieldset className="grid gap-1.5">
@@ -366,12 +381,11 @@ export function QuickAddDialog({
       onClose={onClose}
     >
       <form
-        onSubmit={(event) =>
-          void submit(event).catch(() => {
-            setBusy(false);
-            setError('Could not confirm the save. Check the tracker before trying again.');
-          })
-        }
+        onChange={() => setTracked(null)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
         aria-label="Add an application from a link"
       >
         <div className="jobs-dialog__body grid gap-3">
@@ -511,6 +525,9 @@ export function QuickAddDialog({
               ) : null}
             </>
           )}
+          {tracked ? (
+            <AlreadyTracked tracked={tracked} busy={busy} onAddSeparately={() => save(true)} />
+          ) : null}
           {error ? (
             <Notice compact badge="Needs attention" badgeTone="warning" title={error} />
           ) : null}

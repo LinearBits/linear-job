@@ -270,39 +270,6 @@ describe('nextActions', () => {
     expect(stale).toEqual([]);
   });
 
-  it('puts due follow-ups before unread mail, linking to the tracker card', () => {
-    const actions = nextActions({
-      ...BASE,
-      unread: 1,
-      followUps: [
-        {
-          id: 1,
-          contactId: 'c1',
-          applicationId: 'app 1',
-          channel: 'email',
-          summary: '',
-          followUpAt: '2026-11-09T09:00:00Z',
-          contactName: 'Dana',
-          companyName: 'Acme',
-        },
-        {
-          id: 2,
-          contactId: 'c2',
-          channel: 'email',
-          summary: '',
-          followUpAt: '2026-12-09T09:00:00Z',
-          contactName: 'Later',
-          companyName: 'Beta',
-        },
-      ],
-    });
-    expect(actions.map((action) => action.id)).toEqual(['follow-up', 'unread']);
-    expect(actions[0]).toMatchObject({
-      title: 'Follow up with Dana',
-      to: '/jobs/pipeline?app=app%201',
-    });
-  });
-
   it('nudges about sent mail waiting on replies after unread mail, opening the Awaiting folder', () => {
     const actions = nextActions({ ...BASE, unread: 1, awaitingReplies: 2 });
     expect(actions.map((action) => action.id)).toEqual(['unread', 'awaiting-replies']);

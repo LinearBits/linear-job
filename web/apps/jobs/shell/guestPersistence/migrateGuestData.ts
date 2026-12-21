@@ -1,11 +1,11 @@
 import {
   createApplication,
-  createManualApplication,
   listApplications,
   updateApplication,
   type Application,
   type ApplicationPatch,
 } from '@jobs/shell/jobs/data/jobsApi';
+import { createManualApplication } from '@jobs/shell/pipeline/applications/manualApplicationsApi';
 import { isStagePromotion } from '@jobs/lib/types/pipelineStageOrder';
 import {
   createResumeFromMapping,
@@ -180,12 +180,13 @@ async function migrateApplications(
         notes: app.notes,
         ...(app.capturedLocation ? { location: app.capturedLocation } : {}),
       });
-      if (!captured.ok) {
+      // Already saved in the account: the guest copy only moves that one forward.
+      server = captured.ok ? captured.data : captured.tracked?.application;
+      if (!server) {
         failed++;
         continue;
       }
-      server = captured.data;
-      created = true;
+      created = captured.ok;
     } else if (isLocalId(app.jobId)) {
       if (!app.sourceUrl) continue;
       const captured = await upsertApplicationByUrl({

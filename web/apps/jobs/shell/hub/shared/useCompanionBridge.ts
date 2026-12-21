@@ -6,12 +6,16 @@ import { computeAccountFingerprint } from './accountFingerprint';
 import {
   openJobPayload,
   resolvedAppTheme,
+  type CompanionCaptureMode,
   type CompanionJobHandoff,
 } from './companionCapabilities';
 import { belongsToWorkspace, resolveCompanionEndpoints } from './companionEndpoints';
 import {
+  eventIds,
   INITIAL_STATE,
+  MAX_EVENT_IDS,
   parseStatePatch,
+  versionAtLeast,
   withAccountCheck,
   type CompanionBridgeState,
   type CompanionRunSnapshot,
@@ -68,7 +72,6 @@ const ACCOUNT_BOUND_COMMANDS = new Set([
 ]);
 /** How long the Companion keeps a pairing waiting for confirmation in its window. */
 export const PAIRING_CONFIRM_TTL_MS = 2 * 60_000;
-const MAX_EVENT_IDS = 100;
 
 /** The command got no answer, so the extension may still have acted on it. */
 export function isUnanswered(error: unknown): boolean {
@@ -173,16 +176,6 @@ function updateBridgeState(updater: (prev: CompanionBridgeState) => CompanionBri
   }
 }
 
-function versionAtLeast(version: string, minimum: string): boolean {
-  const parts = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10) || 0);
-  const have = parts(version);
-  const want = parts(minimum);
-  for (let i = 0; i < want.length; i += 1) {
-    if ((have[i] ?? 0) !== want[i]) return (have[i] ?? 0) > (want[i] ?? 0);
-  }
-  return true;
-}
-
 /**
  * Whether this Chrome's Companion pairs with a one-time code (and must never be
  * sent a token): it announced `pairing-codes`, or, before its first ping
@@ -211,14 +204,6 @@ export function onCompanionApplicationsChanged(listener: (ids: string[]) => void
     changeListeners.delete(listener);
     release();
   };
-}
-
-function eventIds(raw: unknown): string[] {
-  if (!Array.isArray(raw)) return [];
-  const ids = raw.filter(
-    (id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 80,
-  );
-  return [...new Set(ids)].slice(0, MAX_EVENT_IDS);
 }
 
 function onCompanionEvent(type: unknown, ids: unknown): void {
@@ -497,6 +482,18 @@ export function useCompanionBridge() {
     return data;
   }, []);
 
+  /**
+   * Chooses whether Companion adds the jobs the member opens. Call it from a
+   * click. `finishInChrome` means Companion opened its own page, where the member
+   * lets it read job sites before Automatic starts.
+   */
+  const setCaptureMode = useCallback(async (mode: CompanionCaptureMode) => {
+    const data = await sendBridgeCommand('setCaptureMode', { mode });
+    bridgeSuccessfulCommands += 1;
+    updateBridgeState((prev) => parseStatePatch(prev, data));
+    return { finishInChrome: data.opened === true };
+  }, []);
+
   const runAiApplyNow = useCallback(async () => {
     const data = await sendBridgeCommand('runAiApplyNow');
     bridgeSuccessfulCommands += 1;
@@ -588,6 +585,7 @@ export function useCompanionBridge() {
     pairBrowser,
     openSidePanel,
     setAiApplyRunner,
+    setCaptureMode,
     runAiApplyNow,
     focusRunTab,
     getTelemetry,

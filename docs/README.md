@@ -19,7 +19,7 @@ to it.
 | [Backend](../backend/README.md) | Go packages, how a request is handled, and where to add a route or query |
 | [Web](../web/README.md) | App layers, routes, styles and import rules |
 | [Operator console](../web/jobsPlatform/README.md) | The Jobs tab of the host's admin area |
-| [Scripts](../scripts/README.md) | Architecture checks and the Company Radar export |
+| [Scripts](../scripts/README.md) | Architecture checks and the company directory export |
 
 ## Contributing and policy
 

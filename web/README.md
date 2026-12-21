@@ -47,7 +47,7 @@ Inside `apps/jobs/`, a folder may import only from the ones listed, and code in 
 | --- | --- |
 | `apps/jobs/shell/dashboard/`, `apps/jobs/shell/onboarding/` | Home and guided setup |
 | `apps/jobs/shell/pipeline/`, `apps/jobs/shell/hub/applications/` | Applications, follow-ups, inbox, interviews, scheduler and contacts |
-| `apps/jobs/shell/hub/job-search/`, `apps/jobs/shell/companies/`, `apps/jobs/shell/market/`, `apps/jobs/shell/salaries/` | Find jobs, Company Radar, and the Offer & Comp Lab |
+| `apps/jobs/shell/find-jobs/`, `apps/jobs/shell/market/`, `apps/jobs/shell/salaries/` | Companies & Jobs, and the Offer & Comp Lab |
 | `apps/jobs/shell/resumes/`, `apps/jobs/shell/resume-parser/` | Résumé Studio and the parser page |
 | `apps/jobs/shell/apply/` | AI Apply, profile, letters, templates and kits |
 | `apps/jobs/shell/hub/workSearch/` | Work-search record |

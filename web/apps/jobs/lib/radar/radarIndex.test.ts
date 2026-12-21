@@ -13,7 +13,7 @@ import {
   listStaticCompBands,
 } from './staticCompBenchmarks';
 
-describe('Company Radar static dataset', () => {
+describe('bundled company directory', () => {
   it('loads all 2,414 companies with zero network fetches', async () => {
     const data = await loadCompanyRadar();
     expect(data.version).toBe(1);

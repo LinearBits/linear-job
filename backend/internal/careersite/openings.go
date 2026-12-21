@@ -2,6 +2,7 @@ package careersite
 
 import (
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -196,7 +197,7 @@ func SharedOpening(c Company, title, location, rawURL string) (Opening, bool) {
 		}
 	}
 	link.RawQuery, link.Fragment, link.RawFragment = query.Encode(), "", ""
-	if strings.Trim(link.Path, "/") == "" && link.RawQuery == "" {
+	if !opensPosting(link) {
 		return Opening{}, false
 	}
 	opening, ok := cleanOpening(Opening{
@@ -205,7 +206,23 @@ func SharedOpening(c Company, title, location, rawURL string) (Opening, bool) {
 	return opening, ok && looksLikeTitle(opening.Title)
 }
 
+var (
+	jobWord = regexp.MustCompile(`(?i)job|career|position|opening|role|vacanc|requisition|opportunit|posting`)
+	// pageLink is the wording of a button or menu item that sits beside the roles.
+	pageLink = regexp.MustCompile(`(?i)^(?:(?:learn|read|see|view|show|load) (?:more|all|jobs?|roles?|details|open)|(?:view|see|show|browse|explore|search) (?:our|the|all|jobs?|careers?)|apply(?: now| today| here)?$|save(?: jobs?)?$|share(?: jobs?)?$|(?:job )?details$|back to |sign in|log ?in)`)
+)
+
+// opensPosting tells a job's own page from the rest of a careers site: its
+// address speaks of jobs and carries the posting's number.
+func opensPosting(link *url.URL) bool {
+	return jobWord.MatchString(link.Hostname()+link.Path) &&
+		(link.RawQuery != "" || strings.ContainsAny(link.Path, "0123456789"))
+}
+
 func looksLikeTitle(title string) bool {
+	if pageLink.MatchString(title) {
+		return false
+	}
 	letters := 0
 	for _, r := range title {
 		if unicode.IsLetter(r) {

@@ -260,8 +260,8 @@ func buildDailyBattlePlan(
 		Title:       fmt.Sprintf("Review %d new role%s today", dailyTarget, pluralS(dailyTarget)),
 		Detail:      fmt.Sprintf("%d of %d applications sent this week (%d to go). Check employer sites for openings that fit your goals.", stats.AppliedThisWeek, weeklyGoal, remaining),
 		Count:       max(0, dailyTarget-stats.AppliedToday),
-		ActionLabel: "Open Company Radar",
-		ActionPath:  "/jobs/companies",
+		ActionLabel: "Open Companies & Jobs",
+		ActionPath:  "/jobs/search",
 		Completed:   stats.AppliedToday >= dailyTarget,
 	})
 	if stats.StaleSavedCount > 0 {
@@ -289,12 +289,12 @@ func buildDailyBattlePlan(
 			Title:      "Check new openings at target employers",
 			WhyItWorks: "A short watchlist makes it easier to spot changes on the employer’s own careers page.",
 			Steps: []string{
-				"Open Company Radar and pin the companies you want to follow.",
+				"Open Companies & Jobs and watch the companies you want to follow.",
 				"Check their careers pages and save relevant roles with the posting link.",
 				"Set a 3-day follow-up reminder on every P1 role right as you apply.",
 			},
-			ActionLabel: "Open Company Radar",
-			ActionPath:  "/jobs/companies",
+			ActionLabel: "Open Companies & Jobs",
+			ActionPath:  "/jobs/search",
 			JobTypes:    []string{"full_time", "contract", "part_time"},
 		},
 		{
@@ -322,7 +322,7 @@ func buildDailyBattlePlan(
 				"Propose a 2-week paid trial milestone to remove hiring risk.",
 			},
 			ActionLabel: "Browse companies",
-			ActionPath:  "/jobs/companies",
+			ActionPath:  "/jobs/search",
 			JobTypes:    []string{"part_time", "contract"},
 		},
 		{

@@ -14,7 +14,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-describe('useHomeDiscover (Zero-Crawl Company Radar)', () => {
+describe('useHomeDiscover (bundled company directory)', () => {
   it('loads the static 2,414-employer radar with zero crawled catalog fetches', async () => {
     const { result } = renderHook(() => useHomeDiscover());
     await waitFor(() => expect(result.current.total).toBe(2414));

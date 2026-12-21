@@ -79,10 +79,19 @@ func TestSharedOpeningStaysOnTheEmployersSite(t *testing.T) {
 	if got != want {
 		t.Fatalf("opening = %+v, want %+v", got, want)
 	}
+	for _, title := range []string{"Search Engineer", "Applied Scientist", "Role Architect", "Save Desk Manager"} {
+		if _, ok := SharedOpening(company, title, "", "https://careers.capgemini.com/job/1"); !ok {
+			t.Errorf("%q was refused", title)
+		}
+	}
 	for _, tc := range []struct{ name, title, link string }{
 		{"another site", "Cloud Architect", "https://evil.test/job/1"},
 		{"plain http", "Cloud Architect", "http://careers.capgemini.com/job/1"},
 		{"the home page", "Cloud Architect", "https://careers.capgemini.com/"},
+		{"a page about the site", "Privacy at Capgemini", "https://careers.capgemini.com/global/en/privacy"},
+		{"news on the main site", "Capgemini opens in Lyon", "https://www.capgemini.com/news/2026/lyon"},
+		{"a button", "Learn more", "https://careers.capgemini.com/job/1"},
+		{"a menu item", "View all jobs", "https://careers.capgemini.com/job/1"},
 		{"no title", " ", "https://careers.capgemini.com/job/1"},
 		{"a link as title", "see https://evil.test", "https://careers.capgemini.com/job/1"},
 		{"an address as title", "mail me@evil.test", "https://careers.capgemini.com/job/1"},

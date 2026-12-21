@@ -6,7 +6,7 @@ import { computeAccountFingerprint } from './accountFingerprint';
 import {
   openJobPayload,
   resolvedAppTheme,
-  type CompanionCaptureMode,
+  type CompanionCaptureChoice,
   type CompanionJobHandoff,
 } from './companionCapabilities';
 import { belongsToWorkspace, resolveCompanionEndpoints } from './companionEndpoints';
@@ -483,11 +483,11 @@ export function useCompanionBridge() {
   }, []);
 
   /**
-   * Chooses whether Companion adds the jobs the member opens. Call it from a
+   * Chooses what Companion does with the jobs the member opens. Call it from a
    * click. `finishInChrome` means Companion opened its own page, where the member
-   * lets it read job sites before Automatic starts.
+   * lets it read job sites before the choice starts.
    */
-  const setCaptureMode = useCallback(async (mode: CompanionCaptureMode) => {
+  const setCaptureMode = useCallback(async (mode: CompanionCaptureChoice) => {
     const data = await sendBridgeCommand('setCaptureMode', { mode });
     bridgeSuccessfulCommands += 1;
     updateBridgeState((prev) => parseStatePatch(prev, data));

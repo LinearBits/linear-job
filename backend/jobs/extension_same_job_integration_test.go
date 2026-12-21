@@ -105,6 +105,24 @@ func TestSameJobAcrossWebsitesIsOneApplicationPostgres(t *testing.T) {
 	if code != http.StatusOK || card["applicationId"] != id || card["sameJob"] != true || matches["seen"] == nil || matches["other"] != nil {
 		t.Fatalf("search cards: %d %v", code, batch)
 	}
+
+	// Found on LinkedIn too, then opened again inside LinkedIn's search results.
+	onLinkedIn := map[string]any{
+		"url": "https://www.linkedin.com/jobs/view/777", "ats": "linkedin", "externalJobId": "777",
+		"title": "Senior Software Engineer", "company": employer, "location": "Austin, TX", "status": "saved",
+	}
+	if code, joined := syncTestCall(t, h, http.MethodPut, byURLPath, token, onLinkedIn); code != http.StatusOK || applicationIDOf(joined) != id {
+		t.Fatalf("save from LinkedIn: %d %v", code, joined)
+	}
+	delete(onLinkedIn, "status")
+	onLinkedIn["url"] = "https://www.linkedin.com/jobs/search/?currentJobId=777&keywords=go"
+	if code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, onLinkedIn); code != http.StatusOK || applicationIDOf(status) != id {
+		t.Fatalf("the same ad in search results: %d %v", code, status)
+	}
+	onLinkedIn["url"], onLinkedIn["externalJobId"] = "https://www.linkedin.com/jobs/search/?currentJobId=778", "778"
+	if code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, onLinkedIn); code != http.StatusOK || status["tracked"] != false || status["possibleDuplicate"] == nil {
+		t.Fatalf("another ad on the same site: %d %v", code, status)
+	}
 }
 
 func TestPossibleDuplicateAsksPostgres(t *testing.T) {

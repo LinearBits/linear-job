@@ -153,7 +153,7 @@ function parseCaptureMode(
   raw: unknown,
   prev: CompanionCaptureMode | null,
 ): CompanionCaptureMode | null {
-  return raw === 'manual' || raw === 'automatic' ? raw : prev;
+  return raw === 'manual' || raw === 'ask' || raw === 'automatic' ? raw : prev;
 }
 
 function toCount(value: unknown, fallback: number): number {

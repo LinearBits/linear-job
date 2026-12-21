@@ -9,6 +9,7 @@ const SITE_NAMES: readonly (readonly [RegExp, string])[] = [
   [/(^|\.)indeed\.[a-z.]+$/, 'Indeed'],
   [/(^|\.)glassdoor\.[a-z.]+$/, 'Glassdoor'],
   [/(^|\.)ziprecruiter\.[a-z.]+$/, 'ZipRecruiter'],
+  [/(^|\.)joinhandshake\.com$/, 'Handshake'],
   [/(^|\.)monster\.[a-z.]+$/, 'Monster'],
   [/(^|\.)dice\.com$/, 'Dice'],
   [/(^|\.)builtin[a-z]*\.com$/, 'Built In'],

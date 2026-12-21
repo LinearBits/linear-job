@@ -15,8 +15,10 @@ export type CompanionCapability =
   | 'captureMode'
   | 'personClipper';
 
-/** Whether Companion adds a job the member opens by itself, or waits to be asked. */
-export type CompanionCaptureMode = 'manual' | 'automatic';
+/** What Companion does with a new job the member opens: asks about it, or adds it. */
+export type CompanionCaptureChoice = 'ask' | 'automatic';
+/** 'manual' until the member chooses: Companion then checks a page only when it is opened there. */
+export type CompanionCaptureMode = CompanionCaptureChoice | 'manual';
 
 /** Rich job/application handoff sent when launching a role from Linear Jobs into the Side Panel. */
 export interface CompanionJobHandoff {

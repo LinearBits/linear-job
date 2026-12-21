@@ -144,22 +144,32 @@ func (c *sameJobCandidate) possible(reason string) *PossibleDuplicate {
 }
 
 // anotherPosting reports a different opening under the same title: another
-// requisition on the same applicant system, or another ad on the same site.
+// requisition on the same applicant system, or another ad on the same site. An
+// ad this job was already found on is never one.
 func (c *sameJobCandidate) anotherPosting(lookup ExtensionCaptureLookup) bool {
-	if lookup.ATSProvider != "" && lookup.ATSProvider != "generic" && lookup.ATSProvider == c.record.ATSProvider &&
-		lookup.ExternalJobID != "" && c.record.ExternalJobID != "" {
-		return lookup.ExternalJobID != c.record.ExternalJobID
-	}
-	site := jobSite(lookup.CanonicalURL)
+	site, another := jobSite(lookup.CanonicalURL), false
 	for i, seen := range c.sites {
 		if site == "" || seen != site {
 			continue
 		}
-		if !oneJobPath(lookup.CanonicalURL, c.sightedURL[i]) {
-			return true
+		if sameAd(lookup.CanonicalURL, c.sightedURL[i]) {
+			return false
 		}
+		another = true
 	}
-	return false
+	if lookup.ATSProvider != "" && lookup.ATSProvider != "generic" && lookup.ATSProvider == c.record.ATSProvider &&
+		lookup.ExternalJobID != "" && c.record.ExternalJobID != "" {
+		return lookup.ExternalJobID != c.record.ExternalJobID
+	}
+	return another
+}
+
+// sameAd reports two links on one site that open the same posting.
+func sameAd(a, b string) bool {
+	if id := jobparse.BoardPostingID(a); id != "" {
+		return id == jobparse.BoardPostingID(b)
+	}
+	return oneJobPath(a, b)
 }
 
 // oneJobPath is true for a posting and its own apply page.

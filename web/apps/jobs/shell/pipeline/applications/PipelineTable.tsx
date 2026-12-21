@@ -27,6 +27,7 @@ import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { ApplicationActionsMenu } from './ApplicationActionsMenu';
 import { FitBadge } from './ApplicationFit';
 import { ApplicationMailBadge } from './ApplicationMailBadge';
+import { applicationSources } from './applicationSource';
 import {
   applicationCompany,
   applicationPay,
@@ -305,6 +306,7 @@ export function PipelineTable({
               const company = applicationCompany(app);
               const place = applicationPlace(app);
               const pay = applicationPay(app);
+              const source = applicationSources(app)[0]?.site;
               const posting = postingNotice(app);
               const event = stageEvent(app);
               const stage = stageOf(app.status);
@@ -363,12 +365,12 @@ export function PipelineTable({
                       >
                         {title}
                       </span>
-                      {place || pay ? (
+                      {place || pay || source ? (
                         <span
                           aria-hidden
                           className="hidden max-w-full truncate text-ink3 sm:inline"
                         >
-                          {[place, pay].filter(Boolean).join(' · ')}
+                          {[place, pay, source && `from ${source}`].filter(Boolean).join(' · ')}
                         </span>
                       ) : null}
                       <span aria-hidden className="max-w-full truncate text-ink3 sm:hidden">

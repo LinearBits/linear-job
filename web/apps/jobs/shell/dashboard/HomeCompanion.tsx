@@ -7,6 +7,7 @@ import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCom
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   companionCan,
+  type CompanionCaptureChoice,
   type CompanionCaptureMode,
 } from '@jobs/shell/hub/shared/companionCapabilities';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
@@ -21,13 +22,14 @@ import {
 } from '@jobs/shell/hub/shared/quickPairCompanion';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 
-const MODES: readonly JobsSegment<CompanionCaptureMode>[] = [
-  { id: 'manual', label: 'Ask me' },
+const MODES: readonly JobsSegment<CompanionCaptureChoice>[] = [
+  { id: 'ask', label: 'Ask me' },
   { id: 'automatic', label: 'Automatic' },
 ];
 
 const MODE_TEXT: Readonly<Record<CompanionCaptureMode, string>> = {
-  manual: 'Companion checks each job against your pipeline, and you choose what to add.',
+  manual: 'Choose what Companion does when you open a job on Indeed, LinkedIn or a company site.',
+  ask: 'Companion checks each job you open against your pipeline and asks before adding a new one.',
   automatic:
     'Each job you open is added with its link, website and match. One you already have is never added twice.',
 };
@@ -143,7 +145,7 @@ function CompanionRow() {
     );
   }
 
-  const choose = async (mode: CompanionCaptureMode) => {
+  const choose = async (mode: CompanionCaptureChoice) => {
     if (busy || mode === state.captureMode) return;
     setBusy(true);
     setNote('');
@@ -161,7 +163,7 @@ function CompanionRow() {
       <JobsSegmented
         label="Jobs you open"
         size="sm"
-        value={state.captureMode}
+        value={state.captureMode === 'manual' ? null : state.captureMode}
         options={MODES}
         onChange={(mode) => void choose(mode)}
       />

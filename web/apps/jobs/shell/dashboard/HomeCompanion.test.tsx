@@ -69,7 +69,12 @@ describe('HomeCompanion', () => {
   it('switches how opened jobs are added', async () => {
     env.setCaptureMode.mockResolvedValue({ finishInChrome: true });
     const view = render(tree());
-    expect(screen.getByText(/you choose what to add/)).toBeTruthy();
+    expect(screen.getByText(/Choose what Companion does/)).toBeTruthy();
+    expect(screen.queryByRole('radio', { checked: true })).toBeNull();
+    expect(screen.getByRole('radio', { name: 'Ask me' }).tabIndex).toBe(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Ask me' }));
+    expect(env.setCaptureMode).toHaveBeenCalledWith('ask');
+    await screen.findByText(/Finish in the tab that just opened/);
     fireEvent.click(screen.getByRole('radio', { name: 'Automatic' }));
     expect(env.setCaptureMode).toHaveBeenCalledWith('automatic');
     expect(await screen.findByText(/Finish in the tab that just opened/)).toBeTruthy();

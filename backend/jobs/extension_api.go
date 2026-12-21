@@ -650,11 +650,11 @@ func (h *Handler) captureMatchScore(ctx context.Context, profileID, jobID, title
 	if h.resumes == nil || strings.TrimSpace(description) == "" {
 		return nil, ""
 	}
-	_, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
+	resumeID, mapping, found, err := h.resolveExtensionResumeMapping(ctx, profileID, "", "")
 	if err != nil || !found || !resumeHasEvidence(mapping) {
 		return nil, ""
 	}
-	res := evaluateJobMatch(mapping, JobMatchData{
+	res := h.scoreFitOne(ctx, resumeID, mapping, JobMatchData{
 		ID:          jobID,
 		Title:       title,
 		Description: description,

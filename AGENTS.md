@@ -9,9 +9,11 @@ This repository owns Linear Jobs:
 - `web/jobsPlatform/`: the operator console (`@jobs-platform/*`)
 - `web/modules/career/{career-jobs,resume-parser}/`: career module manifests
 
-Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing Jobs behavior; it is the canonical design reference, and the host keeps only the integration contract.
+Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing Jobs behavior; it is the canonical design reference, and the host keeps only the integration contract. Setup, tests and troubleshooting are in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md), environment variables in [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md), and every other document in [`docs/README.md`](docs/README.md). Update the matching document in the same change.
 
 ## Task → skill routing
+
+Skills are installed locally under `.agents/skills/`, which Git ignores. If a skill is missing, follow this file and the linked documents.
 
 | Task | Load / read first | Focused check |
 | --- | --- | --- |
@@ -23,11 +25,11 @@ Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) before changing Jobs behavio
 ## Cross-repository boundaries
 
 - Keep this checkout beside `../linear-bits`.
-- **Go:** import only `github.com/LinearBits/linear-bits/shared/*`, never the host's `internal/` packages. The host reaches Jobs only through `shared/jobcontract` and `backend/internal/app/subsystem_jobs_embedded.go`.
+- **Go:** import only `github.com/LinearBits/linear-bits/shared/*`, never the host's `internal/` packages. The host reaches Jobs only through `shared/jobcontract` and `../linear-bits/backend/internal/app/subsystem_jobs_embedded.go`.
 - **Schema:** Jobs tables are migrated from `../linear-bits/backend/db/migrations/` (`006_jobs_and_resumes.sql` and later `*_jobs_*` files), and `make sqlc-generate` compiles `backend/db/sqlc/queries/` against them. Add migrations there under the host's Database rules.
 - **Web:** import only the host seams (`@/lib`, `@/platform`, `@/shell/<slice>`) plus `@linearbits/design`, `@linearbits/shared` and `@linearbits/sdk`. Don't add new imports from the host's `@/components`, `@/surfaces`, `@/store` or `@/hooks`; promote what you need into a seam instead.
 - The job-companion extension contract lives in `../linear-browser-extension/extensions/job-companion/API.md`. The self-hosted AI Apply worker lives in `../linear-browser-extension/services/ai-apply-worker/`. Keep both in step with `backend/jobs/`.
-- After committing a change the host consumes, update `../linear-bits/.github/workspace-revisions.json` (`make workspace-sync` in `../linear-bits`).
+- After committing a change the host consumes, update `../linear-bits/.github/workspace-revisions.json` (`make -C ../linear-bits workspace-sync`).
 
 ## Verification
 

@@ -37,6 +37,7 @@ func KeepPublicSections(document map[string]json.RawMessage) {
 		}
 	}
 	blankHiddenSections(document)
+	pruneGlossary(document)
 }
 
 // PublicMapping is KeepPublicSections applied to an encoded mapping. A mapping

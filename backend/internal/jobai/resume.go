@@ -28,7 +28,7 @@ CRITICAL RULES:
 3. Return the polished resume strictly matching the input JSON schema.
 
 %sMapping:
-%s`, focusLine, string(mapping))
+%s`, focusLine, resumeContent(mapping))
 	return completeJSON(ctx, c, prompt, "resume_polish", llm.ResumeMappingSchema())
 }
 
@@ -49,7 +49,7 @@ Candidate Instruction:
 %s
 
 Mapping:
-%s`, strings.TrimSpace(instruction), string(mapping))
+%s`, strings.TrimSpace(instruction), resumeContent(mapping))
 	return completeJSON(ctx, c, prompt, "resume_edit", llm.ResumeMappingSchema())
 }
 

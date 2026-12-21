@@ -24,7 +24,7 @@ Job description:
 %s
 
 Resume mapping:
-%s`, tone, jobTitle, jobCompany, truncate(jobDescription, 8000), string(mapping))
+%s`, tone, jobTitle, jobCompany, truncate(jobDescription, 8000), resumeContent(mapping))
 	return c.Complete(ctx, "You are a career coach who writes concise, factual, compelling cover letters.", prompt)
 }
 
@@ -79,7 +79,7 @@ Job description (may be empty):
 Resume mapping (may be empty):
 %s`,
 		jobTitle, jobCompany, score, strings.Join(matchedSkills, ", "), strings.Join(missingSkills, ", "),
-		truncate(jobDescription, 4000), truncate(string(mapping), 4000))
+		truncate(jobDescription, 4000), truncate(resumeContent(mapping), 4000))
 	return c.Complete(ctx, "You are a candid, encouraging career coach.", prompt)
 }
 
@@ -146,7 +146,7 @@ Job description:
 %s
 
 Resume mapping:
-%s`, tone, jobTitle, jobCompany, truncate(notes, 1500), truncate(jobDescription, 8000), string(mapping))
+%s`, tone, jobTitle, jobCompany, truncate(notes, 1500), truncate(jobDescription, 8000), resumeContent(mapping))
 	return c.Complete(ctx, "You are a career coach who writes concise, factual, compelling cover letters.", prompt)
 }
 

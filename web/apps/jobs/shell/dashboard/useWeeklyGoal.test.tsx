@@ -3,7 +3,9 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
-vi.mock('@jobs/hooks/useJobsPrivateSurface', () => ({ useJobsPrivateSurface: () => ({ hidden: false }) }));
+vi.mock('@jobs/hooks/useJobsPrivateSurface', () => ({
+  useJobsPrivateSurface: () => ({ hidden: false }),
+}));
 vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: vi.fn() }) }));
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   updateWeeklyGoal: vi.fn().mockResolvedValue({ ok: true, data: { weeklyGoal: 11 } }),

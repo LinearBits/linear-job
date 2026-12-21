@@ -122,9 +122,7 @@ describe('ResumeIntake', () => {
     await screen.findByText(
       'PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default · parsed with your AI provider',
     );
-    await waitFor(() =>
-      expect(screen.queryByText('Checking your AI provider…')).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText('Checking your AI provider…')).toBeNull());
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
       target: { files: [new File(['%PDF'], 'cv.pdf', { type: 'application/pdf' })] },
@@ -140,9 +138,7 @@ describe('ResumeIntake', () => {
     await screen.findByText(
       'PDF, DOCX, TXT, Markdown, JSON · up to 2MB · private by default · parsed with your AI provider',
     );
-    await waitFor(() =>
-      expect(screen.queryByText('Checking your AI provider…')).toBeNull(),
-    );
+    await waitFor(() => expect(screen.queryByText('Checking your AI provider…')).toBeNull());
 
     fireEvent.change(screen.getByLabelText('Upload résumé file'), {
       target: { files: [new File(['%PDF'], 'scan.pdf', { type: 'application/pdf' })] },

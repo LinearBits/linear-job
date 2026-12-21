@@ -9,11 +9,7 @@ import type { useStudioTailor } from './useStudioTailor';
  * Saved tailored variants list inside the Tailor dock panel. Shows template
  * inheritance overrides and base-update indicators, with 0-token template reset.
  */
-export function TailorVariantsCard({
-  tailor,
-}: {
-  tailor: ReturnType<typeof useStudioTailor>;
-}) {
+export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useStudioTailor> }) {
   const { push: toast } = useToast();
   if (!tailor.canSaveVariants) return null;
   return (

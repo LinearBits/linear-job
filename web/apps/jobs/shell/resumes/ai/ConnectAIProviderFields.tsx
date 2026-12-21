@@ -371,9 +371,7 @@ export function ConnectAIProviderKeySection({
           autoComplete="off"
           spellCheck={false}
           value={apiKey}
-          placeholder={
-            saved ? 'Paste a new key to replace the saved one' : provider.keyPlaceholder
-          }
+          placeholder={saved ? 'Paste a new key to replace the saved one' : provider.keyPlaceholder}
           onChange={(event) => onKeyChange(event.target.value)}
           onPaste={
             isCustomOrLocal

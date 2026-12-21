@@ -50,7 +50,10 @@ export interface ParseNotice {
 const MAX_UNPLACED = 8;
 
 function folded(value: string): string {
-  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  return value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
 }
 
 function hasField(mapping: ResumeMapping | undefined, field: string): boolean {

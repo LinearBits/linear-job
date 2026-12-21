@@ -37,7 +37,13 @@ import {
 } from '@/components/shared/aiKeyProviders';
 import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
 import { SettingsCard } from './SettingsCard';
-import { AICustomEndpointForm, AIFeatureRoutesCard, AIModelOverrideRow, AISavedProviderBanner, isLoopbackEndpoint } from './AIModelOverrideRow';
+import {
+  AICustomEndpointForm,
+  AIFeatureRoutesCard,
+  AIModelOverrideRow,
+  AISavedProviderBanner,
+  isLoopbackEndpoint,
+} from './AIModelOverrideRow';
 import { preferredAIProvider, useAIProviderStatus } from './useAIProviderStatus';
 
 const FEATURE_ROUTES = [
@@ -90,15 +96,28 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
   const keyRef = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState<string | null>(null);
 
-  const { status, setStatus, providers, customPresets, localEndpointsAllowed, loading, loadFailed, disabled: disabledSet, savedFor, reload: load } =
-    useAIProviderStatus(true, (loaded) => {
-      const preferred = preferredAIProvider(loaded);
-      if (preferred) setSelectedId(preferred);
-    });
+  const {
+    status,
+    setStatus,
+    providers,
+    customPresets,
+    localEndpointsAllowed,
+    loading,
+    loadFailed,
+    disabled: disabledSet,
+    savedFor,
+    reload: load,
+  } = useAIProviderStatus(true, (loaded) => {
+    const preferred = preferredAIProvider(loaded);
+    if (preferred) setSelectedId(preferred);
+  });
   const selected = providers.find((p) => p.id === selectedId) ?? providers[0]!;
   const isCustomOrLocal = isCustomEndpointProvider(selected.id);
   const keyOptional = isKeyOptionalProvider(selected.id);
-  const localBlocked = selected.category === 'local' && !localEndpointsAllowed && isLoopbackEndpoint(baseUrl || selected.defaultBaseUrl || '');
+  const localBlocked =
+    selected.category === 'local' &&
+    !localEndpointsAllowed &&
+    isLoopbackEndpoint(baseUrl || selected.defaultBaseUrl || '');
 
   const selectedSaved = savedFor(selected.id);
   const configuredProviders = useMemo(
@@ -110,7 +129,16 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
     if (!modelEdited) setModel(selectedSaved?.model || selected.defaultModel);
     if (!urlEdited) setBaseUrl(selectedSaved?.baseUrl || selected.defaultBaseUrl || '');
     if (!labelEdited) setLabel(selectedSaved?.label || '');
-  }, [labelEdited, modelEdited, selected.defaultBaseUrl, selected.defaultModel, selectedSaved?.baseUrl, selectedSaved?.label, selectedSaved?.model, urlEdited]);
+  }, [
+    labelEdited,
+    modelEdited,
+    selected.defaultBaseUrl,
+    selected.defaultModel,
+    selectedSaved?.baseUrl,
+    selectedSaved?.label,
+    selectedSaved?.model,
+    urlEdited,
+  ]);
 
   const formatHint = useMemo(
     () => validateKeyFormatHint(selected.id, apiKey),
@@ -439,8 +467,15 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                     setLabel(preset.label);
                     setError(null);
                   }}
-                  onBaseUrlChange={(v) => { setUrlEdited(true); setBaseUrl(v); setError(null); }}
-                  onLabelChange={(v) => { setLabelEdited(true); setLabel(v); }}
+                  onBaseUrlChange={(v) => {
+                    setUrlEdited(true);
+                    setBaseUrl(v);
+                    setError(null);
+                  }}
+                  onLabelChange={(v) => {
+                    setLabelEdited(true);
+                    setLabel(v);
+                  }}
                   onKeyChange={handleKeyInput}
                   onConnect={() => void handleConnect()}
                 />
@@ -545,7 +580,9 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                     const res = await updateAIProviderModel(
                       selected.id,
                       model.trim(),
-                      isCustomOrLocal ? { baseUrl: baseUrl.trim(), label: label.trim() } : undefined,
+                      isCustomOrLocal
+                        ? { baseUrl: baseUrl.trim(), label: label.trim() }
+                        : undefined,
                     );
                     setSaving(false);
                     if (!res.ok) {

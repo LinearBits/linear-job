@@ -339,7 +339,8 @@ export function AnswerComposer({
                         type="button"
                         onClick={() =>
                           connectAi.openConnectAi({
-                            reason: 'Connect your LLM provider to suggest screening answers on your own tokens.',
+                            reason:
+                              'Connect your LLM provider to suggest screening answers on your own tokens.',
                           })
                         }
                         className="text-[length:var(--fs-xs)] font-medium text-accent hover:underline"

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { encodeCompanionResumeId, isPlainPrimaryClick, openJobPayload } from './companionCapabilities';
+import {
+  encodeCompanionResumeId,
+  isPlainPrimaryClick,
+  openJobPayload,
+} from './companionCapabilities';
 
 const URL = 'https://boards.example.com/acme/123';
 
@@ -90,13 +94,31 @@ describe('encodeCompanionResumeId & isPlainPrimaryClick', () => {
     expect(encodeCompanionResumeId('', 'var-1')).toBeUndefined();
 
     expect(
-      isPlainPrimaryClick({ button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }),
+      isPlainPrimaryClick({
+        button: 0,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
     ).toBe(true);
     expect(
-      isPlainPrimaryClick({ button: 0, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false }),
+      isPlainPrimaryClick({
+        button: 0,
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
     ).toBe(false);
     expect(
-      isPlainPrimaryClick({ button: 1, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false }),
+      isPlainPrimaryClick({
+        button: 1,
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
     ).toBe(false);
   });
 });

@@ -1562,8 +1562,11 @@ describe('JobDetailDrawer Open with Companion', () => {
       }),
     );
     expect(
-      (commands.find((command) => command.type === 'openJob')?.payload as { handoff?: Record<string, unknown> })
-        ?.handoff,
+      (
+        commands.find((command) => command.type === 'openJob')?.payload as {
+          handoff?: Record<string, unknown>;
+        }
+      )?.handoff,
     ).not.toHaveProperty('openFastTrack');
     await act(async () => new Promise((resolve) => setTimeout(resolve, 30)));
     expect(open).not.toHaveBeenCalled();

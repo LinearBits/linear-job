@@ -1,4 +1,12 @@
-import { type DragEvent, type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  type DragEvent,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { ClipboardPaste, FileUp, KeyRound, Loader2 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { UploadGlyph } from './UploadGlyph';
@@ -67,7 +75,8 @@ export function ResumeIntake({
   const openConnect = useCallback(() => {
     if (connectAi) {
       connectAi.openConnectAi({
-        reason: 'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse uploaded résumés.',
+        reason:
+          'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse uploaded résumés.',
         onConnected: () => access.refresh(),
       });
       return;
@@ -78,90 +87,105 @@ export function ResumeIntake({
   const aiReady = access.status === 'ready';
   const showConnectBanner = !atLimit && !aiReady;
 
-  const handleFile = useCallback(async (file: File) => {
-    if (blocked || busyRef.current) return;
-    const lowerName = file.name.toLowerCase();
-    // The empty-file and size checks apply to JSON imports too.
-    const validationError = validate(file);
-    if (validationError) {
-      pendingFileRef.current = null;
-      setError(validationError.message);
-      return;
-    }
+  const handleFile = useCallback(
+    async (file: File) => {
+      if (blocked || busyRef.current) return;
+      const lowerName = file.name.toLowerCase();
+      // The empty-file and size checks apply to JSON imports too.
+      const validationError = validate(file);
+      if (validationError) {
+        pendingFileRef.current = null;
+        setError(validationError.message);
+        return;
+      }
 
-    if (!lowerName.endsWith('.json') && access.status === 'checking') {
-      pendingFileRef.current = file;
-      setError('');
+      if (!lowerName.endsWith('.json') && access.status === 'checking') {
+        pendingFileRef.current = file;
+        setError('');
+        setBusy(true);
+        onBusyChange?.(true);
+        return;
+      }
+      pendingFileRef.current = null;
+
+      busyRef.current = true;
       setBusy(true);
       onBusyChange?.(true);
-      return;
-    }
-    pendingFileRef.current = null;
-
-    busyRef.current = true;
-    setBusy(true);
-    onBusyChange?.(true);
-    setError('');
-    try {
-      if (lowerName.endsWith('.json')) {
-        const text = await file.text();
-        const parsed = parseJsonResumeImport(text);
-        if (!parsed) {
-          setError(
-            'Export it again from the tool that made it, or upload the PDF or Word version instead.',
-            'No JSON Resume fields found',
+      setError('');
+      try {
+        if (lowerName.endsWith('.json')) {
+          const text = await file.text();
+          const parsed = parseJsonResumeImport(text);
+          if (!parsed) {
+            setError(
+              'Export it again from the tool that made it, or upload the PDF or Word version instead.',
+              'No JSON Resume fields found',
+            );
+            return;
+          }
+          const res = await createOwnedResume(
+            {
+              title: parsed.title,
+              originalFilename: file.name,
+              contentType: 'application/json',
+              mapping: parsed.mapping,
+            },
+            false,
+            'Could not import this JSON résumé — please try again.',
           );
+          if (!res.ok) setError(res.error);
+          else onUploaded(res.resume);
           return;
         }
-        const res = await createOwnedResume(
-          {
-            title: parsed.title,
-            originalFilename: file.name,
-            contentType: 'application/json',
-            mapping: parsed.mapping,
-          },
-          false,
-          'Could not import this JSON résumé — please try again.',
-        );
-        if (!res.ok) setError(res.error);
-        else onUploaded(res.resume);
-        return;
-      }
-      if (!aiReady) {
-        if (access.status === 'missing') {
-          openConnect();
-        } else {
-          setError('Sign in and connect an AI provider to read this résumé. JSON Resume files import without one.');
+        if (!aiReady) {
+          if (access.status === 'missing') {
+            openConnect();
+          } else {
+            setError(
+              'Sign in and connect an AI provider to read this résumé. JSON Resume files import without one.',
+            );
+          }
+          return;
         }
-        return;
-      }
-      const res = await uploadResume(file);
-      if (!res.ok) {
-        if (showProviderSettings(res.code) || isOpenAIKeyError(res.error)) {
-          openConnect();
+        const res = await uploadResume(file);
+        if (!res.ok) {
+          if (showProviderSettings(res.code) || isOpenAIKeyError(res.error)) {
+            openConnect();
+          }
+          if (res.code) {
+            const copy = extractionErrorCopy(
+              res.code,
+              res.error,
+              findFileFormat(file, catalog.formats)?.id,
+            );
+            setError(copy.message, copy.title, res.code);
+          } else {
+            setError(formatResumeAiError(res.error));
+          }
+          return;
         }
-        if (res.code) {
-          const copy = extractionErrorCopy(
-            res.code,
-            res.error,
-            findFileFormat(file, catalog.formats)?.id,
-          );
-          setError(copy.message, copy.title, res.code);
-        } else {
-          setError(formatResumeAiError(res.error));
-        }
-        return;
+        onUploaded(res.resume);
+        track('jobs_resume_upload', { signed_in: 'yes' });
+      } catch {
+        setError('Could not upload this résumé. Please try again.');
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+        onBusyChange?.(false);
       }
-      onUploaded(res.resume);
-      track('jobs_resume_upload', { signed_in: 'yes' });
-    } catch {
-      setError('Could not upload this résumé. Please try again.');
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-      onBusyChange?.(false);
-    }
-  }, [access, aiReady, blocked, catalog.formats, onBusyChange, onUploaded, openConnect, setError, validate]);
+    },
+    [
+      access,
+      aiReady,
+      blocked,
+      catalog.formats,
+      onBusyChange,
+      onUploaded,
+      openConnect,
+      setError,
+      validate,
+    ],
+  );
 
   useEffect(() => {
     if (access.status === 'checking' || !pendingFileRef.current) return;

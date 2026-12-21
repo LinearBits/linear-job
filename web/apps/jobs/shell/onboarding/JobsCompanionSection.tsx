@@ -320,10 +320,7 @@ export function JobsCompanionSection({
             {EXTENSION_HIGHLIGHTS.map((item) => {
               const Icon = item.icon;
               return (
-                <li
-                  key={item.id}
-                  className="lb-card flex items-start gap-2.5 p-3.5"
-                >
+                <li key={item.id} className="lb-card flex items-start gap-2.5 p-3.5">
                   <span className="lb-tint-icon--sky grid size-8 shrink-0 place-items-center rounded-lg border">
                     <Icon className="size-4" aria-hidden="true" />
                   </span>

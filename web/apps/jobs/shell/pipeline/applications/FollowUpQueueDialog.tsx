@@ -19,7 +19,15 @@ const EmailComposeDialog = lazy(() =>
   import('../inbox/EmailComposeDialog').then((m) => ({ default: m.EmailComposeDialog })),
 );
 
-type QueueFilter = 'all' | 'urgent' | 'in_progress' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
+type QueueFilter =
+  | 'all'
+  | 'urgent'
+  | 'in_progress'
+  | 'interviews'
+  | 'applied'
+  | 'contacts'
+  | 'saved'
+  | 'private';
 
 export function FollowUpQueueDialog({
   open,

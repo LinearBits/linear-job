@@ -100,8 +100,7 @@ beforeEach(async () => {
   api.mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'https://example.test');
     const path = url.pathname.replace('/api/jobs/private-workspace/', '');
-    if (path === 'access')
-      return Response.json({ available: !denied && auth.userId === 'owner' });
+    if (path === 'access') return Response.json({ available: !denied && auth.userId === 'owner' });
     if (denied) return new Response(null, { status: 404 });
     if (path === 'files/' + file.id) return new Response(bytes);
     if (path === 'tracker/' + file.id + '/open')

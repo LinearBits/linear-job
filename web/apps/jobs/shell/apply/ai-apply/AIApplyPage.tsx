@@ -17,7 +17,12 @@ import { ApplySettingsPage } from '../ApplySettingsPage';
 import type { AIApplyRun } from './aiApplyApi';
 import { ActivityWorkbench } from './AIApplyActivity';
 import { AIApplyAnalyticsStrip } from './AIApplyAnalyticsStrip';
-import { ACTIVITY_FILTER_PARAMS, AI_APPLY_OWN_REWRITE, STATUS_COPY, aiApplyCountsKey } from './aiApplyHelpers';
+import {
+  ACTIVITY_FILTER_PARAMS,
+  AI_APPLY_OWN_REWRITE,
+  STATUS_COPY,
+  aiApplyCountsKey,
+} from './aiApplyHelpers';
 import { AIApplyApplyTab, type CockpitStage } from './AIApplyApplyTab';
 import { AIApplyCommandHeader } from './AIApplyCommandHeader';
 import { AIApplyAutomationSection } from './AIApplyControlCard';
@@ -490,7 +495,10 @@ function AIApplyWorkspace() {
           aria-labelledby="ai-apply-tab-activity"
           className="flex min-w-0 flex-col gap-3"
         >
-          <AIApplyAnalyticsStrip hasActivity={activityRuns.length > 0} refreshKey={aiApplyCountsKey(overview.counts)} />
+          <AIApplyAnalyticsStrip
+            hasActivity={activityRuns.length > 0}
+            refreshKey={aiApplyCountsKey(overview.counts)}
+          />
           <AIApplyEmailReviews
             reviews={emailReviews}
             hasMore={emailReviewHasMore}

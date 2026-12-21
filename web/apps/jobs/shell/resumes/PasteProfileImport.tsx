@@ -55,7 +55,8 @@ export function PasteProfileImport({
   const openConnect = () => {
     if (connectAi) {
       connectAi.openConnectAi({
-        reason: 'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse pasted résumé text.',
+        reason:
+          'Connect your LLM (Claude, ChatGPT, Gemini, Ollama, or custom) to parse pasted résumé text.',
         onConnected: () => access.refresh(),
       });
       return;

@@ -80,7 +80,8 @@ export function ResumeUpdateDialog({
   const openConnect = useCallback(() => {
     if (connectAi) {
       connectAi.openConnectAi({
-        reason: 'Connect an AI provider to read an updated résumé. JSON Resume files merge without one.',
+        reason:
+          'Connect an AI provider to read an updated résumé. JSON Resume files merge without one.',
         onConnected: () => access.refresh(),
       });
       return;

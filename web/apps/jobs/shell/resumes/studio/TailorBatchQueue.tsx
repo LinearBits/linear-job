@@ -221,9 +221,7 @@ function TailorBatchQueueBody({
 
   const needle = searchQuery.trim().toLowerCase();
   const visibleApps = needle
-    ? apps.filter((app) =>
-        `${app.jobTitle} ${app.jobCompany}`.toLowerCase().includes(needle),
-      )
+    ? apps.filter((app) => `${app.jobTitle} ${app.jobCompany}`.toLowerCase().includes(needle))
     : apps;
 
   return (
@@ -266,7 +264,9 @@ function TailorBatchQueueBody({
           );
         })}
         {visibleApps.length === 0 ? (
-          <li className="px-2 py-1 text-[11px] text-ink3">No tracked jobs match “{searchQuery}”.</li>
+          <li className="px-2 py-1 text-[11px] text-ink3">
+            No tracked jobs match “{searchQuery}”.
+          </li>
         ) : null}
       </ul>
 

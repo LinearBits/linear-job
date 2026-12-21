@@ -22,7 +22,8 @@ export function ParserLanding({ children }: { readonly children: ReactNode }) {
           Turn a résumé into something you can explore
         </h2>
         <p className={cn(chromeText.sm, 'mt-1 text-ink2')}>
-          Choose a file or paste the text, then hover over any skill to see what it is and what you may be asked.
+          Choose a file or paste the text, then hover over any skill to see what it is and what you
+          may be asked.
         </p>
       </div>
       {children}

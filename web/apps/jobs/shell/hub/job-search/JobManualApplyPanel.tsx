@@ -124,10 +124,7 @@ export function JobManualApplyPanel({
               rel="noopener noreferrer"
               onClick={(event) => {
                 setOpenedExternal(true);
-                if (
-                  companionCanOpenJob(companion.state, safeUrl) &&
-                  isPlainPrimaryClick(event)
-                ) {
+                if (companionCanOpenJob(companion.state, safeUrl) && isPlainPrimaryClick(event)) {
                   event.preventDefault();
                   void openJobWithCompanion(companion.openJob, safeUrl, {
                     jobId,

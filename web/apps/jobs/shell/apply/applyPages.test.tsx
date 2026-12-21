@@ -260,9 +260,7 @@ describe('CoverLettersPanel', () => {
     });
     fireEvent.change(screen.getByRole('combobox', { name: /^Job/ }), { target: { value: 'j1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Generate with AI' }));
-    expect(
-      await screen.findByText(/Connect your LLM provider/),
-    ).toBeTruthy();
+    expect(await screen.findByText(/Connect your LLM provider/)).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open AI keys' }).getAttribute('href')).toBe(
       '/jobs/settings#ai-keys',
     );

@@ -386,13 +386,18 @@ export function SkillInterviewPrep({
               <Sparkles className="h-3 w-3" aria-hidden />
               Sharpen with AI
             </button>
-          ) : !canUseAi && connectAi && plan && items.length > 0 && plan.source !== 'encyclopedia+ai' ? (
+          ) : !canUseAi &&
+            connectAi &&
+            plan &&
+            items.length > 0 &&
+            plan.source !== 'encyclopedia+ai' ? (
             <button
               type="button"
               className="skill-prep__toggle"
               onClick={() =>
                 connectAi.openConnectAi({
-                  reason: 'Connect your LLM provider to sharpen interview questions with your résumé.',
+                  reason:
+                    'Connect your LLM provider to sharpen interview questions with your résumé.',
                   onConnected: () => sharpenWithAi(),
                 })
               }

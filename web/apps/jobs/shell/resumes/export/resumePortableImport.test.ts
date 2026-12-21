@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  parseJsonResumeImport,
-  resumeStandaloneHtml,
-} from './resumePortableImport';
+import { parseJsonResumeImport, resumeStandaloneHtml } from './resumePortableImport';
 
 describe('resumePortableImport', () => {
   it('parses standard JSON Resume schema into canonical ResumeMapping', () => {

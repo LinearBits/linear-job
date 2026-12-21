@@ -32,7 +32,12 @@ import { comparisonModel, type ComparePriority } from './comparisonModel';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import type { Application, JobSummary, MatchMap } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '../applications/pipelineMeta';
-import { companionCanOpenJob, isPlainPrimaryClick, jobCompanionHandoff, openJobWithCompanion } from '../shared/companionCapabilities';
+import {
+  companionCanOpenJob,
+  isPlainPrimaryClick,
+  jobCompanionHandoff,
+  openJobWithCompanion,
+} from '../shared/companionCapabilities';
 import { CompanyAvatar, ghostLabel } from '../shared/hubUi';
 import { useCompanionBridge } from '../shared/useCompanionBridge';
 import { daysSince } from '@jobs/lib/format';
@@ -550,10 +555,21 @@ export function JobCompareDialog({
                       <a
                         href={job.applyUrl}
                         onClick={(event) => {
-                          if (!jobEligibility(job).canApply) { event.preventDefault(); setNow(Date.now()); return; }
-                          if (companionCanOpenJob(companion.state, job.applyUrl) && isPlainPrimaryClick(event)) {
+                          if (!jobEligibility(job).canApply) {
                             event.preventDefault();
-                            void openJobWithCompanion(companion.openJob, job.applyUrl, jobCompanionHandoff(job, app, { tab: 'apply' }));
+                            setNow(Date.now());
+                            return;
+                          }
+                          if (
+                            companionCanOpenJob(companion.state, job.applyUrl) &&
+                            isPlainPrimaryClick(event)
+                          ) {
+                            event.preventDefault();
+                            void openJobWithCompanion(
+                              companion.openJob,
+                              job.applyUrl,
+                              jobCompanionHandoff(job, app, { tab: 'apply' }),
+                            );
                           }
                         }}
                         target="_blank"

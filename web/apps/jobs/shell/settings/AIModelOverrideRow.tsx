@@ -178,7 +178,9 @@ export function AICustomEndpointForm({
           spellCheck={false}
           value={apiKey}
           disabled={readOnly || saving}
-          placeholder={keyOptional ? `${selected.keyPlaceholder} (optional)` : selected.keyPlaceholder}
+          placeholder={
+            keyOptional ? `${selected.keyPlaceholder} (optional)` : selected.keyPlaceholder
+          }
           onChange={(e) => onKeyChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onConnect();
@@ -191,7 +193,11 @@ export function AICustomEndpointForm({
           onClick={() => setShowKey((v) => !v)}
           aria-label={showKey ? 'Hide key' : 'Show key'}
         >
-          {showKey ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
+          {showKey ? (
+            <EyeOff className="size-3.5" aria-hidden />
+          ) : (
+            <Eye className="size-3.5" aria-hidden />
+          )}
         </button>
         <button
           type="button"
@@ -257,7 +263,10 @@ export function AIEndpointFields({
         </div>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
-        <label htmlFor={`${ids}-baseurl`} className="flex flex-col gap-1 text-[length:var(--fs-2xs)] font-medium text-ink2 sm:col-span-2">
+        <label
+          htmlFor={`${ids}-baseurl`}
+          className="flex flex-col gap-1 text-[length:var(--fs-2xs)] font-medium text-ink2 sm:col-span-2"
+        >
           Base URL (OpenAI-compatible)
           <input
             id={`${ids}-baseurl`}
@@ -271,7 +280,10 @@ export function AIEndpointFields({
           />
         </label>
         {selected.id === 'custom' ? (
-          <label htmlFor={`${ids}-label`} className="flex flex-col gap-1 text-[length:var(--fs-2xs)] font-medium text-ink2 sm:col-span-2">
+          <label
+            htmlFor={`${ids}-label`}
+            className="flex flex-col gap-1 text-[length:var(--fs-2xs)] font-medium text-ink2 sm:col-span-2"
+          >
             Display name (optional)
             <input
               id={`${ids}-label`}

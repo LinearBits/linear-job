@@ -176,9 +176,7 @@ export function CoverLetterComposer({
   ) : aiAccess === 'unavailable' ? (
     <>{connectAction} to generate letters, or write one below.</>
   ) : aiAccess === 'upgrade' ? (
-    <>
-      {connectAction} to generate letters on your own tokens, or write one below.
-    </>
+    <>{connectAction} to generate letters on your own tokens, or write one below.</>
   ) : (
     <>{connectAction} to generate letters on your own tokens, or write one below.</>
   );

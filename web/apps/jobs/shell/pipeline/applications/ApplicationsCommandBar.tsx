@@ -36,9 +36,21 @@ import {
 } from '@jobs/shell/hub/shared/JobsCondense';
 import type { stageCounts } from './PipelineBoard';
 import { downloadTrackerCsv } from './trackerCsv';
-import { downloadTrackerXlsx } from './trackerXlsx';
-import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { pipelineSummary } from './useApplicationsPageNavigation';
+
+async function exportWorkbook(applications: readonly Application[]): Promise<void> {
+  const [{ getFollowUpHistory }, { downloadTrackerXlsx }] = await Promise.all([
+    import('@jobs/shell/jobs/data/followUpsHistoryApi'),
+    import('./trackerXlsx'),
+  ]);
+  const hist = await getFollowUpHistory(200).catch(() => null);
+  await downloadTrackerXlsx({
+    applications,
+    due: hist?.due ?? [],
+    upcoming: hist?.upcoming ?? [],
+    history: hist?.history ?? [],
+  });
+}
 
 /** Stage pills shown in the command row; the rest fold into a "+N" popover. */
 const STAGE_PILLS_SHOWN = 3;
@@ -246,18 +258,7 @@ export function ApplicationsCommandBar({
                         label="Excel workbook (.xlsx)"
                         hint="Applications, follow-up queue, and outreach history"
                         close={close}
-                        onClick={() => {
-                          void getFollowUpHistory(200)
-                            .catch(() => null)
-                            .then((hist) =>
-                              downloadTrackerXlsx({
-                                applications: ordered,
-                                due: hist?.due ?? [],
-                                upcoming: hist?.upcoming ?? [],
-                                history: hist?.history ?? [],
-                              }),
-                            );
-                        }}
+                        onClick={() => void exportWorkbook(ordered)}
                       />
                       <MenuItem
                         icon={Download}

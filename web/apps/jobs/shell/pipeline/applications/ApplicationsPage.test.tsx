@@ -696,7 +696,7 @@ describe('ApplicationsPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add application' }));
-    fireEvent.change(screen.getByLabelText('Job link'), {
+    fireEvent.change(await screen.findByLabelText('Job link'), {
       target: { value: `${window.location.origin}/jobs/search?job=${jobId}` },
     });
     fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
@@ -715,7 +715,7 @@ describe('ApplicationsPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add application' }));
-    fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
+    fireEvent.change(await screen.findByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.click(screen.getByRole('radio', { name: 'Applied' }));
     fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
     await waitFor(() =>
@@ -729,7 +729,7 @@ describe('ApplicationsPage', () => {
       data: app('new', 'applied'),
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add application' }));
-    fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
+    fireEvent.change(await screen.findByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
     await waitFor(() =>
       expect(api.push).toHaveBeenCalledWith('Already in your pipeline: Applied.', 'info'),
@@ -746,7 +746,7 @@ describe('ApplicationsPage', () => {
     });
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add application' }));
-    fireEvent.change(screen.getByLabelText('Job link'), { target: { value: jobId } });
+    fireEvent.change(await screen.findByLabelText('Job link'), { target: { value: jobId } });
     fireEvent.click(screen.getByRole('radio', { name: 'Applied' }));
     fireEvent.submit(screen.getByRole('form', { name: 'Add an application from a link' }));
     await waitFor(() => expect(api.push).toHaveBeenCalledWith('Moved to Applied.', 'good'));
@@ -757,7 +757,7 @@ describe('ApplicationsPage', () => {
     renderPage();
 
     fireEvent.click(await screen.findByRole('button', { name: 'Add application' }));
-    fireEvent.change(screen.getByLabelText('Job link'), {
+    fireEvent.change(await screen.findByLabelText('Job link'), {
       target: { value: 'https://boards.greenhouse.io/acme/jobs/1' },
     });
     const add = within(

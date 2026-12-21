@@ -28,8 +28,8 @@ const RELATED: readonly RelatedSettingsLink[] = [
   },
   {
     to: JOBS_PATHS.search,
-    label: 'Scout & Intake',
-    description: 'Capture roles from any careers page into your pipeline.',
+    label: 'Companies & Jobs',
+    description: 'See who is hiring and save roles to your pipeline.',
     icon: Search,
   },
   {

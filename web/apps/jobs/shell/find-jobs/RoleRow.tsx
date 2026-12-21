@@ -1,0 +1,66 @@
+import { BookmarkPlusIcon, ExternalLinkIcon } from 'lucide-react';
+import { relativeTime } from '@jobs/lib/utils/relativeTime';
+import type { Opening } from './openings';
+
+/** One open role: the title opens on the employer's own site. */
+export function RoleRow({
+  role,
+  company,
+  onOpenCompany,
+  onSave,
+}: {
+  role: Opening;
+  /** The employer's name, where the list mixes employers. */
+  company?: string | undefined;
+  onOpenCompany?: (() => void) | undefined;
+  onSave: () => void;
+}) {
+  const posted = relativeTime(role.postedAt);
+  const facts = [
+    role.location,
+    role.remote && !/remote/i.test(role.location) ? 'Remote' : '',
+    posted ? `Posted ${posted}` : '',
+  ].filter(Boolean);
+  return (
+    <li className="flex items-start gap-3 px-3 py-2.5">
+      <div className="min-w-0 flex-1">
+        <a
+          href={role.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="wrap-anywhere text-sm font-medium text-ink hover:text-accent hover:underline"
+        >
+          {role.title}
+          <ExternalLinkIcon className="ml-1 inline size-3 align-baseline text-ink3" aria-hidden />
+          <span className="sr-only"> (opens the employer’s site)</span>
+        </a>
+        <p className="mt-0.5 text-xs text-ink3">
+          {company ? (
+            <>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={onOpenCompany}
+                className="font-medium text-ink2 hover:text-accent hover:underline"
+              >
+                {company}
+              </button>
+              {facts.length ? ' · ' : null}
+            </>
+          ) : null}
+          {facts.join(' · ')}
+        </p>
+      </div>
+      <button
+        tabIndex={0}
+        type="button"
+        onClick={onSave}
+        aria-label={`Save ${role.title} to pipeline`}
+        className="jobs-btn-soft !h-7 shrink-0 text-xs"
+      >
+        <BookmarkPlusIcon className="size-3.5" aria-hidden />
+        Save
+      </button>
+    </li>
+  );
+}

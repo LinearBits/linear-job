@@ -18,7 +18,7 @@ read [Configuration](CONFIGURATION.md).
   - Résumé Studio: [the editor](#résumé-studio), [library and starters](#résumé-library-and-starters), [original files](#original-résumé-files), [upload budgets](#upload-budgets), [deleting and restoring](#deleting-and-restoring-a-résumé), [saving and importing](#saving-and-importing-a-résumé), [reprocessing](#reprocessing-a-saved-résumé), [source layout](#source-layout), [templates](#résumé-templates)
   - Pipeline: [table and board](#pipeline-table-and-board), [live updates](#live-updates), [lifecycle rules](#pipeline-lifecycle-rules), [forwarded recruiter mail](#forwarded-recruiter-mail), [changing and deleting applications](#changing-and-deleting-applications), [work-search record](#work-search-record), [one application per job](#one-application-per-job), [lead details, follow-ups and fast-track](#lead-details-follow-ups-and-fast-track)
   - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
-  - Finding jobs: [Find jobs, Company Radar and the Offer & Comp Lab](#find-jobs-company-radar-and-the-offer--comp-lab), [Job Companion captures](#job-companion-captures)
+  - Finding jobs: [Companies & Jobs and the Offer & Comp Lab](#companies--jobs-and-the-offer--comp-lab), [Job Companion captures](#job-companion-captures)
   - AI Apply: [how it submits](#ai-apply), [pacing](#ai-apply-pacing), [plan and review](#ai-apply-plan-and-review), [learning from the candidate](#ai-apply-learning), [queue and activity](#ai-apply-queue-and-activity), [AI providers](#ai-providers), [answers and runner safety](#answers-and-runner-safety), [apply identity](#apply-identity)
   - Mail, documents and preparation: [mock interviews](#mock-interviews), [apply inbox](#apply-inbox), [apply preferences and applicant profile](#apply-preferences-and-applicant-profile), [application kits](#application-kits), [sharing and translating a résumé](#sharing-and-translating-a-résumé), [role searches](#role-searches), [daily limits](#daily-limits)
   - Connections and settings: [connected assistants](#connected-assistants), [Telegram](#telegram), [settings and guided setup](#settings-and-guided-setup)
@@ -149,7 +149,9 @@ and checkout; its own styles are scoped under `.jobs-app`. The API is `backend/`
 remount on a session or account change so in-memory application, letter, and profile data cannot
 carry into another account; shared provider settings remount on account change as well.
 
-The server does not crawl job boards. Roles enter the pipeline from Job Companion, a pasted link, a
+The server does not crawl job boards. It asks an employer's public board for its list of titles only
+when a member looks at that employer, and never keeps a description (see
+[Companies & Jobs](#companies--jobs-and-the-offer--comp-lab)). Roles enter the pipeline from Job Companion, a pasted link, a
 form filled in by hand, a forwarded recruiter email or an employer posting made in Hiring.
 
 ### Application eligibility
@@ -204,7 +206,7 @@ means the plan could not be read and the client asks again).
 | --- | --- | --- |
 | Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic; neither until the member picks one), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
-| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | A launcher that opens your search on other job sites, a form for adding a job by hand, the Company Radar, and the Offer & Comp Lab |
+| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then the Offer & Comp Lab. `/jobs/companies` redirects to `/jobs/search` |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits` | Résumé Studio, AI Apply and the Writing Kit. `/jobs/apply` opens AI Apply |
 | Hiring | `/jobs/employer/*` | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)) |
 | Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace` | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace |
@@ -238,7 +240,9 @@ summaries count distinct consecutive activity dates, not consecutive correct ans
 
 Apply credits refill on the 1st of each UTC month (`monthlyCreditPeriodRef`) for plans with a
 monthly allowance; staff see their real monthly allowance (200), and only a plan with no
-`job_applies` cap reads "Unlimited". The first balance is on the ledger as `initial_grant`, so the
+`job_applies` cap reads "Unlimited". Legacy staff monthly grants of the unlimited sentinel
+are corrected to a total of 200 for each affected calendar month, preserving other ledger entries
+and keeping balances nonnegative. The first balance is on the ledger as `initial_grant`, so the
 ledger adds up to the balance. The badge shows spendable credits and the credits open AI Apply runs
 hold. A job's drawer excludes its own run from that reservation check. The credits endpoint reads
 the balance, reservations, and recent ledger from one snapshot and keeps the balance visible if the
@@ -333,6 +337,10 @@ Résumé Studio is one page for editing and tailoring (`web/apps/jobs/shell/resu
 `web/apps/jobs/shell/resumes/encyclopedia/`). The résumé page fills the center and is edited in
 place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with CSS `zoom`).
 
+The account library supports four live source résumés per member and twenty for the active
+platform owner. The database enforces this quota for uploads, drafts, and restores; the owner's
+studio reads the current limit from `GET /api/resumes/quota`.
+
 **Layout**
 
 - A single 36px command bar sits above the page: back, inline title and résumé switcher, the **Your
@@ -351,9 +359,21 @@ place (`EditableResumeCanvas` `variant="studio"`, a true 8.5in page fitted with 
 - A 26px bottom bar holds words, pages, density presets (Tight, Std, Airy), Shrink to fit, token
   savings, lenses (page breaks, 6-second scan, ATS text), zoom, save state and settings.
 
-**Tech Encyclopedia.** The studio reads the `@linearbits/encyclopedia` package to explain skills on
-hover (`web/apps/jobs/shell/resumes/intel/textEntityAtPoint.ts`), browse them, flag listed skills no
-bullet supports, normalize aliases, suggest adjacent skills for a target job, and write practice
+**Hover to explain.** Any term on a résumé explains itself: what it is, questions about it, and
+where this résumé uses it. Every surface shares one host slice,
+`../linear-bits/web/src/shell/resume-insight/`: `ResumeInsightLayer` wraps any drawing of a résumé
+and takes an `audience`. A `candidate` (the studio, the parser) sees what to be ready to answer; an
+`interviewer` (the recruiter's candidate drawer, the interview console, a shared résumé) sees what
+to ask, and can add a question to their list where there is one. Hovering makes no AI call: the text
+comes from the Tech Encyclopedia while its `tech` flag is on, and otherwise from the `glossary` the
+upload's one reading left in the mapping. Terms are either marked in the page or, on **Your file**
+and in the editor, read from the word under the pointer; a PDF page carries its own words over the
+picture for this (`web/apps/jobs/shell/resumes/source/PdfTextLayer.tsx`). An ordinary word that is
+also a product ("rest", "monitoring") counts only when it is written as a name. The studio adds job
+market data to the cards (`web/apps/jobs/shell/resumes/intel/SkillIntelCard.tsx`).
+
+**Tech Encyclopedia.** The studio also reads the `@linearbits/encyclopedia` package to let owners
+browse skills, flag listed skills no bullet supports, normalize aliases, suggest adjacent skills for a target job, and write practice
 questions (`web/apps/jobs/shell/resumes/prepare/SkillInterviewPrep.tsx`). These checks run without
 AI.
 
@@ -380,7 +400,7 @@ Matches. Matches no longer ranks openings on the server
 paste a job description, which goes to `POST /api/jobs/ats-score`, or open the posting with Job
 Companion.
 
-Uploads are parsed field by field (`ParseResume` with `resumeParseSchema`): contact headline and
+Uploads are read field by field ([Reading an upload](#reading-an-upload)): contact headline and
 tagline, each role's and school's location, a project's role and link, skills one per item with
 their category, and the headings the résumé itself prints. `adoptParsedSectionTitlesOver` moves
 those headings into `presentation.sectionTitles` and keeps the user's own renames, so templates and
@@ -479,13 +499,32 @@ and update dialog check `GET /api/resumes/ai-route` before accepting input. `POS
 `POST /api/resumes/preview` independently resolve the signed-in owner's personal provider or an
 eligible staff platform provider before reading the multipart body or reserving budget. A missing
 key returns 403 (`resume_ai_key_required`). The document reader extracts text and the selected LLM
-identifies sections. Extraction errors, provider failures and empty readings leave the library
+[reads it once](#reading-an-upload). Extraction errors, provider failures and empty readings leave the library
 unchanged. The reader rejects a date range in place of an employer or job title, including
 year-month ranges such as 2026-06 to Present. A successful import saves the original and the AI
 mapping together. A preview returns the sections for review without saving.
 `POST /api/resumes/drafts` saves structured manual drafts, starters and copies without uploading a
 file or using AI. Guests can edit local drafts. Older guest source files stay on-device until a key
 is available.
+
+### Reading an upload
+
+An LLM is the only thing that turns résumé text into sections, in Jobs and in Learn alike. Both use
+`../linear-bits/backend/shared/resumeread` (here through `readResume` in
+`backend/resume/reading.go`); no rule-based parser stands behind it, so a failed reading is an error
+the person sees, never a guess. One call does everything:
+
+- The file goes in as numbered lines, and the reply points at line numbers instead of repeating the
+  text, so bullets and summaries come back exactly as written and cost almost no output tokens.
+- The instructions come first and never vary, so a provider can cache them.
+- Lines no section claimed are listed for the person (`diagnostics.unplaced`) rather than dropped.
+- The reply also explains the résumé's terms for the hover cards (`glossary`: what a term is and two
+  questions about its use here). While the `tech` flag is on, the encyclopedia covers common tools
+  and the glossary holds up to 10 specialist terms. While it is off, the glossary also covers the
+  languages, frameworks and tools, up to 16 terms, which makes the reply roughly half as long again.
+  Turning the flag on or off affects later readings only.
+- The same file read again with the same model reuses the last reading, so preview then save is one
+  call. An explicit retry always asks again.
 
 ### Reprocessing a saved résumé
 
@@ -507,8 +546,8 @@ when stale or when a different reading is waiting) applies the reviewed mapping 
 current template and look (the reading's section titles only fill unnamed sections), re-runs the
 check, rebuilds the chunks and saves the previous mapping as a history snapshot in the same
 transaction; `…/parse-proposal/dismiss` (`{proposalCreatedAt}`) drops it.
-`POST /api/resumes/{id}/process` runs this background processing. If no reader works, a freshly
-re-extracted basic draft is offered as a `basic` proposal instead. In Résumé Studio
+`POST /api/resumes/{id}/process` runs this background processing. If the reading fails, the saved
+résumé stays as it was and the failure is shown. In Résumé Studio
 (`web/apps/jobs/shell/resumes/source/OriginalFileView.tsx`, `web/apps/jobs/shell/resumes/proposal/`)
 an owner's uploaded résumé opens on **Your file** — the PDF from `/source` drawn page by page with
 pdf.js (`web/apps/jobs/shell/resumes/source/PdfPages.tsx`; `pdfjs-dist` and its worker load on first
@@ -857,23 +896,47 @@ The weekly report counts actual application sends, recorded stage changes, compl
 and dated solves. Automated acknowledgements are excluded from the reply count. Home counts
 tentative applications as active.
 
-### Find jobs, Company Radar and the Offer & Comp Lab
+### Companies & Jobs and the Offer & Comp Lab
 
-**Find jobs** (`/jobs/search`) opens your search in a new tab on LinkedIn, Indeed, Glassdoor,
-ZipRecruiter, Google Jobs, Dice, Built In or Wellfound
-(`web/apps/jobs/shell/hub/job-search/JobBoardLauncher.tsx`). Nothing is fetched from those sites.
-The page also has a form for adding a job by hand, where company and title are required and a pasted
-description is scored against the main résumé. `/jobs/search?job=<id>` opens the
-pipeline record when Job Companion captured that posting. For any other posting it opens a drawer
-that cannot load the details, because the catalog endpoint behind it was
+**Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
+adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. The address holds the whole view
+(`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
+or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
+`?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting
+it opens a drawer that cannot load the details, because the catalog endpoint behind it was
 [removed](#retired-catalog-ingest).
 
-**Company Radar** (`/jobs/companies`) is a static list of employers and their public careers boards,
-bundled with the app as `web/apps/jobs/lib/radar/companies-radar.json`. Searching and filtering
-happen in the browser, and choosing an employer opens its own careers page. A member can pin up to
-30 employers (`RADAR_WATCHLIST_LIMIT` in `web/apps/jobs/lib/radar/radarIndex.ts`). The list is
-generated from `../linear-bits/backend/db/seeds/jobtrace_seed.sql`; see
-[scripts](../scripts/README.md#regenerating-the-company-radar).
+- **The directory** is a static list of employers, bundled with the app as
+  `web/apps/jobs/lib/radar/companies-radar.json` and with the server as
+  `backend/internal/careersite/companies.json`. Each employer can be marked as consulting, government
+  services or staffing; one with no mark is a direct employer. Filtering happens in the browser. A
+  member can watch up to 30 employers (`RADAR_WATCHLIST_LIMIT` in
+  `web/apps/jobs/lib/radar/radarIndex.ts`). Both files are generated; see
+  [scripts](../scripts/README.md#regenerating-the-company-directory).
+- **Open-role counts** come from two places. For an employer whose public job board can be read, the
+  server asks that board for its list when a signed-in member looks at the employer, then shares the
+  answer with everyone for 24 hours, or 1 hour when a member asks for a new count. Nothing runs on a
+  schedule. Requests are spaced for each hiring platform, and a platform that answers 429 or 503 is
+  left alone for 5 to 60 minutes. For any other employer, the count is what members came across with
+  Job Companion, and the page labels it as seen.
+- **What is kept** is each role's title, place, link and posting date, at most 300 for one employer
+  (`MaxOpenings` in `backend/internal/careersite/openings.go`). Descriptions are never requested or
+  stored. Job Companion reads the posting itself when the member opens it.
+- **Other job sites.** The same search opens in a new tab on LinkedIn, Indeed, Glassdoor,
+  ZipRecruiter, Google Jobs, Dice, Built In or Wellfound (`BoardLinks.tsx`). Nothing is fetched from
+  those sites.
+- **Add a job** is a form where company and title are required and a pasted description is scored
+  against the main résumé.
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/jobs/companies/openings` | The counts already known for every employer |
+| `POST /api/jobs/companies/openings/refresh` | New counts for 1 to 12 employers. Signed-in members only |
+| `GET /api/jobs/companies/{slug}/openings` | One employer's counts and titles |
+| `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time |
+
+The handlers are in `backend/jobs/company_openings.go`, and the tables are `linear_job.company_openings`
+and `linear_job.company_opening_stats`.
 
 **Offer & Comp Lab** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
@@ -891,6 +954,15 @@ descriptions stay in bounded private observations. The optional tracked-page ref
 default, resets when the connection changes, and runs only on supported employer ATS pages inspected
 by Companion, at most once per posting per ten minutes in a worker lifetime. It never creates
 applications from browsing. Captures never change shared posting fields.
+
+**Share open roles** is a second optional setting, also off by default and reset with the connection.
+While it is on, the check that marks jobs already in the pipeline (`POST
+/api/extension/v1/applications/batch-status` with `"share": true`) also adds the titles, places and
+links listed on an employer's own careers page to that employer's open roles. `SharedOpening` in
+`backend/internal/careersite/openings.go` keeps an item only when its link opens a posting on that
+employer's own careers address, and strips the link of everything but the posting's number. LinkedIn,
+Indeed and unknown hosts are ignored. No member is stored with a shared title. When the server can
+read the employer's board, sharing only prompts a new count.
 
 Job Companion checks an open posting against the pipeline before offering to add it. In **Ask me**
 mode the member confirms each job. In **Automatic** mode it adds the job and offers Undo. See its
@@ -1077,7 +1149,7 @@ AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the 
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
 and CSV export. **Setup** holds automation, the extension connection, the apply identity, site
 accounts, AI connections, match preferences and skip rules. `?view=queue` opens Apply, and
-`?view=deck` opens Apply on the Company Radar. In Setup, `#apply-preferences` and `#extension` scroll
+`?view=deck` opens Apply on its Companies tab. In Setup, `#apply-preferences` and `#extension` scroll
 to those cards. Members without the plan can still read proof, cancel
 open runs, resolve email reviews and manage saved site accounts.
 
@@ -1468,8 +1540,13 @@ A résumé can be shared by link (`backend/resume/share.go`): `GET|PUT /api/resu
 a private link on or off (the first switch-on mints `share_slug`, which then stays, so a sent link
 keeps working; `rotate: true` mints a new one and resets the view count, retiring the old link), and
 `GET /api/public/resumes/{slug}` serves it without sign-in (`noindex`), counting at most one view
-per address per half hour (`?preview=1` is not counted). The read-only page is `/jobs/r/{slug}`,
-outside the Jobs chrome. `POST /api/resumes/{id}/translate` (AI résumé access) saves an AI
+per address per half hour (`?preview=1` is not counted). A résumé is published under a person's
+name: switching a link on without one answers 422 `resume_name_required`, and a new slug is the name
+followed by a random suffix, which is what keeps it private. Hidden sections, and the glossary terms
+only they mention, are left out of what is served. The read-only page is `/jobs/r/{slug}`, outside
+the Jobs chrome (`web/apps/jobs/shell/resumes/share/`): the person first, with Email, Copy link and
+Print or save PDF, then the résumé, whose terms explain themselves. Printing gives the résumé alone
+on white pages. `POST /api/resumes/{id}/translate` (AI résumé access) saves an AI
 translation into one of 14 languages as an `ai` variant; names, employers, dates and links keep
 their spelling.
 
@@ -1486,6 +1563,27 @@ be filed under a role (`jobtrace_applications.role_id`). The roles dialog has on
 layout, so it opens from the mobile drawer too.
 
 ### Daily limits
+
+A plan caps how many jobs a member adds or applies to in a UTC day: 20 on Free and legacy Starter,
+none on Pro. The cap is the `tracked_jobs` allowance in the host's billing catalog, so operators
+change it in Admin → Usage limits and Pro lifts it with every other Pro feature.
+`backend/jobs/daily_jobs.go` holds the rules, and every path that adds a job or marks one applied
+goes through it:
+
+- Adding a job by hand, from the catalog, from a pasted description, with Job Companion, over MCP or
+  by picking it for AI Apply takes one place, as does confirming a forwarded application. A job
+  already in the pipeline takes none.
+- Applying takes a place unless the job was added the same day. A retry of the same job is free for
+  the rest of the day.
+- Undoing an automatic capture gives the place back. Deleting a job does not.
+- Submissions AI Apply makes spend `job_applies` credits instead, and stages read from an employer's
+  mail are never counted. Jobs already in the pipeline can always be edited and moved past Applied.
+- When the allowance cannot be read, the job is saved.
+
+Past the cap the API answers the shared usage-limit 402 with a sentence for the member.
+`web/apps/jobs/platform/api/dailyJobLimitSignal.ts` picks it out of any response, and the layout
+shows it with an upgrade button. Jobs a guest keeps on the device are not counted until they are
+uploaded after sign-up; what does not fit that day stays on the device for the next one.
 
 Metered actions (`backend/jobs/usage_limits.go`) are counted per profile over the last 24 hours in
 `jobtrace_usage_events`.

@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { canonicalSkill } from '@jobs/shell/jobs/data/skillSpans';
+import { InsightText } from '@/shell/resume-insight/InsightText';
 import { tidyResumeText } from '@/platform/api/resumesApi';
 import {
   certLabel,
@@ -19,7 +20,6 @@ import {
   groupSkillsByCategory,
   isInternalSkillCategory,
   matchesFocus,
-  renderSkillName,
   targetClass,
 } from './ResumeTemplateParts';
 import type { IndexedResumeEntry } from './resumeTemplateUtils';
@@ -106,7 +106,7 @@ export function ResumeTemplateSkillsContent({
                           placeholder="Skill"
                         />
                       ) : entityInteractive ? (
-                        renderSkillName(name)
+                        <InsightText text={name} whole />
                       ) : (
                         name
                       )}
@@ -155,7 +155,7 @@ export function ResumeTemplateSkillsContent({
                   placeholder="Skill"
                 />
               ) : entityInteractive ? (
-                renderSkillName(name)
+                <InsightText text={name} whole />
               ) : (
                 name
               )}

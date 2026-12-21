@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { parseResume } from '../engine';
 import {
   MAX_INPUT_CHARACTERS,
-  SAMPLE_RESUME,
-  confidencePercent,
   countWords,
   formatDateRange,
   formatDuration,
-  formatMetricLabel,
   portableResumeJson,
   reviewNotices,
   validateResumeText,
 } from './resumeUtils';
+import { SAMPLE_READING } from './sampleResume';
 
 describe('resume utilities', () => {
   it('counts words across uneven whitespace', () => {
@@ -29,16 +26,7 @@ describe('resume utilities', () => {
     expect(formatDuration(1250)).toBe('1.25 s');
     expect(formatDuration(12_340)).toBe('12.3 s');
     expect(formatDuration(-1)).toBe('—');
-    expect(formatMetricLabel('bullet_count')).toBe('Bullet count');
-    expect(formatMetricLabel('sectionsFound')).toBe('Sections Found');
     expect(formatDateRange('2021', '', true)).toBe('2021 — Present');
-  });
-
-  it('reads confidence as a clamped whole percentage', () => {
-    expect(confidencePercent(0.876)).toBe(88);
-    expect(confidencePercent(73.4)).toBe(73);
-    expect(confidencePercent(140)).toBe(100);
-    expect(confidencePercent(Number.NaN)).toBe(0);
   });
 
   it('lists review notices once, missing fields first, without blanks', () => {
@@ -50,10 +38,10 @@ describe('resume utilities', () => {
     ).toEqual(['Missing or unclear: email', 'Dates look ambiguous']);
   });
 
-  it('serializes the portable result with the parser, résumé, and diagnostics only', () => {
-    const result = parseResume(SAMPLE_RESUME, 'unified-v1');
-    const portable = JSON.parse(portableResumeJson(result)) as Record<string, unknown>;
-    expect(Object.keys(portable)).toEqual(['parser', 'resume', 'diagnostics']);
-    expect(portable['resume']).toEqual(result.resume);
+  it('copies the résumé and its diagnostics, without the hover notes', () => {
+    const portable = JSON.parse(portableResumeJson(SAMPLE_READING)) as Record<string, unknown>;
+    expect(Object.keys(portable)).toEqual(['resume', 'diagnostics']);
+    expect(portable['resume']).toMatchObject({ name: 'Maya Chen' });
+    expect(portable['resume']).not.toHaveProperty('glossary');
   });
 });

@@ -503,9 +503,9 @@ func (p byokResumeProfiles) ListAIProviderIntegrations(context.Context, string) 
 func TestAuthorizedPlatformKeyCreatesEditableResumeDirectly(t *testing.T) {
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		reply := `{"contact":{"name":"Jane Doe","headline":"Senior Platform Engineer","tagline":"Go | Postgres","email":"jane@example.com","phone":"","location":"Seattle, WA","links":[]},` +
-			`"summary":"Platform engineer","skills":[{"name":"Go","category":"Backend","tags":["go"],"weight":1}],` +
+			`"summary":"Platform engineer","skills":[{"category":"Backend","names":["Go"]}],` +
 			`"experience":[],"projects":[],"education":[],"certifications":[],"awards":[],"publications":[],"languages":[],` +
-			`"sectionTitles":{},"sectionOrder":[],"templateId":"classic"}`
+			`"sections":[],"templateId":"classic","glossary":[]}`
 		content, _ := json.Marshal(reply)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + string(content) + `}}]}`))
@@ -543,7 +543,7 @@ func TestEmptyAIReadingDoesNotAskForAKey(t *testing.T) {
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		reply := `{"contact":{"name":"","headline":"","tagline":"","email":"","phone":"","location":"","links":[]},` +
 			`"summary":"","skills":[],"experience":[],"projects":[],"education":[],"certifications":[],"awards":[],` +
-			`"publications":[],"languages":[],"sectionTitles":{},"sectionOrder":[],"templateId":"classic"}`
+			`"publications":[],"languages":[],"sections":[],"templateId":"classic","glossary":[]}`
 		content, _ := json.Marshal(reply)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + string(content) + `}}]}`))
@@ -556,21 +556,6 @@ func TestEmptyAIReadingDoesNotAskForAKey(t *testing.T) {
 	rec := serve(t, h, multipartResumeRequest(t, "resume.txt", "text/plain", []byte("Jane Doe\nPlatform engineer\nGo")))
 	if rec.Code != 422 || !strings.Contains(rec.Body.String(), "resume_ai_empty") || store.snapshot().createCalls != 0 {
 		t.Fatalf("unexpected response %d: %s", rec.Code, rec.Body.String())
-	}
-}
-
-func TestAIReadingRejectsDatesInPlaceOfAnEmployerOrRole(t *testing.T) {
-	for _, invalid := range []Mapping{
-		{Summary: "Developer", Experience: []Experience{{Role: "Engineer", Company: "2026-06 - Present"}}},
-		{Experience: []Experience{{Role: "Jan 2019 – Apr 2025", Company: "Example"}}},
-		{Skills: []Skill{{}}, Experience: []Experience{{}}, Education: []Education{{}}},
-	} {
-		if usableAISections(invalid) {
-			t.Fatalf("accepted broken reading: %+v", invalid)
-		}
-	}
-	if !usableAISections(Mapping{Experience: []Experience{{Role: "Engineer", Company: "Example", Start: "2026-06", End: "Present"}}}) {
-		t.Fatal("rejected a role with dates in their own fields")
 	}
 }
 
@@ -830,9 +815,8 @@ func TestResumeProcessRetryReextractsStoredSource(t *testing.T) {
 
 	llm := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		reply := `{"contact":{"name":"Jane Doe","headline":"Staff Engineer","tagline":"","email":"jane@example.com","phone":"","location":"Austin, TX","links":[]},` +
-			`"summary":"Platform engineer","skills":[{"name":"Go","category":"","tags":["go"],"weight":1},{"name":"PostgreSQL","category":"","tags":["postgresql"],"weight":1}],` +
-			`"experience":[],"projects":[],"education":[],"certifications":[],"awards":[],"publications":[],"languages":[],` +
-			`"sectionTitles":{},"sectionOrder":[]}`
+			`"summary":"Platform engineer","skills":[{"category":"","names":["Go","PostgreSQL"]}],` +
+			`"experience":[],"projects":[],"education":[],"certifications":[],"awards":[],"publications":[],"languages":[]}`
 		content, _ := json.Marshal(reply)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + string(content) + `}}]}`))

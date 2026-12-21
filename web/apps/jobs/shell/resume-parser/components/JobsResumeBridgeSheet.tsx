@@ -19,7 +19,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { jobsLink } from '@/lib/navigation/jobsRoute';
-import type { ResumeSummary } from '@/platform/api/resumesApi';
+import type { ResumeMapping, ResumeSummary } from '@/platform/api/resumesApi';
 import { FormError, LoadFailedLine } from './FormError';
 import { errorMessage } from '../lib/errorMessage';
 import {
@@ -37,7 +37,6 @@ import type { ParsedResume } from '../lib/types';
 export function JobsResumeBridgeSheet({
   open,
   currentResume,
-  currentResumeText,
   currentLabel,
   onLoadIntoParser,
   onSaved,
@@ -45,11 +44,9 @@ export function JobsResumeBridgeSheet({
 }: {
   readonly open: boolean;
   readonly currentResume: ParsedResume | null;
-  readonly currentResumeText: string;
   readonly currentLabel: string;
   readonly onLoadIntoParser: (input: {
-    readonly parsed: ParsedResume;
-    readonly plainText: string;
+    readonly mapping: ResumeMapping;
     readonly label: string;
   }) => void;
   readonly onSaved: () => void;
@@ -112,8 +109,7 @@ export function JobsResumeBridgeSheet({
     try {
       const loaded = await loadJobsResumeIntoParser(id);
       onLoadIntoParser({
-        parsed: loaded.parsed,
-        plainText: loaded.plainText,
+        mapping: loaded.mapping,
         label: loaded.title,
       });
       toast.push(`Loaded "${loaded.title}" from Linear Jobs`, 'success');
@@ -133,7 +129,6 @@ export function JobsResumeBridgeSheet({
       const saved = await saveParsedResumeToJobsLibrary({
         title,
         parsed: currentResume,
-        resumeText: currentResumeText,
         ...(existingResumeId ? { existingResumeId } : {}),
       });
       onSaved();

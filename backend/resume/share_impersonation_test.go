@@ -2,6 +2,7 @@ package resume
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,11 @@ import (
 type shareOnlyStore struct {
 	Store
 	sets int
+	name string
+}
+
+func (s *shareOnlyStore) GetResumeForOwner(_ context.Context, id, owner string) (*Resume, error) {
+	return &Resume{ID: id, OwnerProfileID: owner, Mapping: json.RawMessage(`{"contact":{"name":"` + s.name + `"}}`)}, nil
 }
 
 func (s *shareOnlyStore) GetResumeShare(context.Context, string, string) (ResumeShare, bool, error) {
@@ -58,8 +64,29 @@ func TestResumeShareLinkNotEnabledWhileImpersonating(t *testing.T) {
 	if code := put(acting, `{"enabled":false}`); code != http.StatusOK {
 		t.Fatalf("disable while impersonating = %d, want 200", code)
 	}
-	own := newTestHandler(&shareOnlyStore{}, nil, fakeAuth{p: paidProfile("p1")}, nil)
+	own := newTestHandler(&shareOnlyStore{name: "Maya Okonkwo"}, nil, fakeAuth{p: paidProfile("p1")}, nil)
 	if code := put(own, `{"enabled":true}`); code != http.StatusOK {
 		t.Fatalf("member enabling their link = %d, want 200", code)
+	}
+}
+
+func TestResumeIsPublishedUnderAName(t *testing.T) {
+	const resumeID = "11111111-1111-4111-8111-111111111111"
+	put := func(store *shareOnlyStore, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPut, "/api/resumes/"+resumeID+"/share", strings.NewReader(body))
+		req.SetPathValue("id", resumeID)
+		res := httptest.NewRecorder()
+		newTestHandler(store, nil, fakeAuth{p: paidProfile("p1")}, nil).handlePutResumeShare(res, req)
+		return res
+	}
+	nameless := &shareOnlyStore{name: "  "}
+	if res := put(nameless, `{"enabled":true}`); res.Code != http.StatusUnprocessableEntity || !strings.Contains(res.Body.String(), "resume_name_required") {
+		t.Fatalf("nameless = %d %s", res.Code, res.Body.String())
+	}
+	if res := put(nameless, `{"enabled":false}`); res.Code != http.StatusOK {
+		t.Fatalf("switching off without a name = %d", res.Code)
+	}
+	if res := put(&shareOnlyStore{name: "Maya Okonkwo"}, `{"enabled":true}`); !strings.Contains(res.Body.String(), `"slug":"maya-okonkwo-`) {
+		t.Fatalf("named link = %s", res.Body.String())
 	}
 }

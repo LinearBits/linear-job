@@ -1,5 +1,7 @@
-import type { Ref } from 'react';
+import { useMemo, type Ref } from 'react';
 import { PageStack, PanelBoundary, SplitView } from '@linearbits/sdk/ui';
+import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
+import { toJobsResumeMapping } from '../lib/jobsResumeBridge';
 import type { ParserResult } from '../lib/types';
 import type { CopyState } from '../lib/useCopyFeedback';
 import type { ProfileDisplay } from '../lib/useProfileDisplay';
@@ -39,9 +41,10 @@ export function ResultWorkspace({
   readonly json: string;
   readonly headingRef: Ref<HTMLHeadingElement>;
 }) {
+  const mapping = useMemo(() => toJobsResumeMapping(result.resume), [result.resume]);
   return (
     <SplitView
-      inspectorTitle="Parse summary"
+      inspectorTitle="Reading summary"
       width="20rem"
       inspector={<ResultInspector result={result} />}
       inspectorResetKeys={[result]}
@@ -62,12 +65,14 @@ export function ResultWorkspace({
 
         {view === 'profile' ? (
           <PanelBoundary what="the résumé profile" resetKeys={[result.resume]}>
-            <ResumeDetails
-              resume={result.resume}
-              showHighlights={display.highlights}
-              showEmptySections={display.emptySections}
-              headingRef={headingRef}
-            />
+            <ResumeInsightLayer resume={mapping} audience="candidate" eager>
+              <ResumeDetails
+                resume={result.resume}
+                showHighlights={display.highlights}
+                showEmptySections={display.emptySections}
+                headingRef={headingRef}
+              />
+            </ResumeInsightLayer>
           </PanelBoundary>
         ) : (
           <StructuredDataPanel json={json} candidate={result.resume.name} />

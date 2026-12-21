@@ -31,6 +31,7 @@ const api = vi.hoisted(() => ({
   listMailThreads: vi.fn(async () => ({ threads: [], total: 0, unread: 0 })),
   listApplicationMail: vi.fn(async () => []),
   triggerDownload: vi.fn(),
+  jobsLeft: vi.fn((): { left: number; limit: number } | null => null),
 }));
 
 vi.mock('@/platform/session/authContext', () => ({
@@ -47,6 +48,7 @@ vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: api.pus
 vi.mock('@/lib/analytics/track', () => ({ track: api.track }));
 vi.mock('@/lib/utils/useMediaQuery', () => ({ useMediaQuery: () => true }));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => true }));
+vi.mock('@jobs/hooks/useDailyJobsLeft', () => ({ useDailyJobsLeft: () => api.jobsLeft() }));
 vi.mock('@jobs/platform/api/platformClient', () => ({
   platformFetchResult: api.platformFetchResult,
   platformFetch: vi.fn().mockResolvedValue(null),
@@ -767,6 +769,16 @@ describe('ApplicationsPage', () => {
     expect(screen.getByText('Add the role to continue.')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Engineer' } });
     expect(screen.queryByText(/to continue\./)).toBeNull();
+  });
+
+  it('says how many jobs a capped plan has left today', async () => {
+    api.jobsLeft.mockReturnValue({ left: 3, limit: 20 });
+    serve([app('a', 'saved')]);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add application' }));
+    expect(await screen.findByText(/3 of 20 jobs left today\./)).toBeTruthy();
+    api.jobsLeft.mockReturnValue(null);
   });
 
   it('is read-only while an admin views the account', async () => {

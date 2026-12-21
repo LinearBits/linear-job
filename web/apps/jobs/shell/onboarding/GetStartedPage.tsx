@@ -575,10 +575,10 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
               className="jobs-card flex flex-wrap items-center gap-2 px-3.5 py-2.5 text-[length:var(--fs-xs)]"
             >
               <span className="min-w-0 flex-1 font-medium text-ink">
-                You're all set. Save your first role from Company Radar.
+                You're all set. Pick a company and save your first role.
               </span>
-              <Link to={JOBS_PATHS.companies} className="jobs-btn-hue">
-                Open Company Radar
+              <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
+                Browse companies
               </Link>
             </div>
           ) : null}

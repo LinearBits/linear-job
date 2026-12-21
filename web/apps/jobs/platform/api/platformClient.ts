@@ -7,6 +7,7 @@ import {
   requestAbortScope,
 } from '@linearbits/shared/api/request';
 import { publishSessionUnauthorized } from '@/lib/session/sessionSignal';
+import { noteDailyJobLimitResponse } from './dailyJobLimitSignal';
 import { noteJobsAccessResponse } from './jobsAccessSignal';
 
 /**
@@ -88,6 +89,7 @@ export async function platformFetchResult<T>(
       const body = await readJsonBody<{ error?: string }>(res);
       if (res.status === 401 && credentials !== 'omit') publishSessionUnauthorized(path);
       noteJobsAccessResponse(res.status, body?.error);
+      noteDailyJobLimitResponse(res.status, body);
       onErrorBody?.(body);
       return {
         ok: false,

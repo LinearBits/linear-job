@@ -75,7 +75,7 @@ func TestShareResumeVerifiedCredentialsOptInAndPublicProjection(t *testing.T) {
 	const resumeID = "11111111-1111-4111-8111-111111111111"
 	const slug = "abcd23456789"
 	store := &sharePortfolioTestStore{
-		shareOnlyStore: &shareOnlyStore{},
+		shareOnlyStore: &shareOnlyStore{name: "Maya Okonkwo"},
 		includeCreds:   false,
 		portfolio: &VerifiedResumePortfolio{
 			SolvedCount:    42,
@@ -158,7 +158,7 @@ func TestShareResumeVerifiedCredentialsOptInAndPublicProjection(t *testing.T) {
 }
 
 func TestShareCredentialsFailedOptOutIsNotAcknowledged(t *testing.T) {
-	store := &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{}, includeCreds: true, saveErr: errors.New("database unavailable")}
+	store := &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{name: "Maya Okonkwo"}, includeCreds: true, saveErr: errors.New("database unavailable")}
 	h := newTestHandler(store, nil, fakeAuth{p: paidProfile("p1")}, nil)
 	req := httptest.NewRequest(http.MethodPut, "/api/resumes/r/share", strings.NewReader(`{"enabled":true,"includeVerifiedCredentials":false}`))
 	req.SetPathValue("id", "11111111-1111-4111-8111-111111111111")
@@ -173,7 +173,7 @@ func TestShareCredentialsFailedOptOutIsNotAcknowledged(t *testing.T) {
 // owner opted into, as if they had none.
 func TestPublicResumeFailsWhenThePortfolioReadFails(t *testing.T) {
 	t.Parallel()
-	store := &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{}, includeCreds: true, portfolioErr: errors.New("database unavailable")}
+	store := &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{name: "Maya Okonkwo"}, includeCreds: true, portfolioErr: errors.New("database unavailable")}
 	h := newTestHandler(store, paidShareOwner(), fakeAuth{p: paidProfile("p1")}, nil)
 	req := httptest.NewRequest(http.MethodGet, "/api/public/resumes/abcd23456789", nil)
 	req.SetPathValue("slug", "abcd23456789")
@@ -196,7 +196,7 @@ func TestPublicResumeChecksTheOwnersEntitlement(t *testing.T) {
 		return rec
 	}
 	store := func() *sharePortfolioTestStore {
-		return &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{}}
+		return &sharePortfolioTestStore{shareOnlyStore: &shareOnlyStore{name: "Maya Okonkwo"}}
 	}
 	suspended := paidProfile("p1")
 	suspended.AccountStatus = "suspended"

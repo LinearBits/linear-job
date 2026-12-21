@@ -28,7 +28,7 @@ describe('JOBS_WORKSPACES', () => {
           '/jobs/work-search',
         ],
       ],
-      ['Find jobs', ['/jobs/search', '/jobs/companies', '/jobs/market', '/jobs/market/salaries']],
+      ['Find jobs', ['/jobs/search', '/jobs/market', '/jobs/market/salaries']],
       ['Apply Kit', ['/jobs/apply/ai', '/jobs/resumes', '/jobs/apply/profile']],
       ['Hiring', ['/jobs/employer']],
     ]);
@@ -48,7 +48,6 @@ describe('JOBS_WORKSPACES', () => {
     expect(Object.fromEntries(pages.map((page) => [page.id, page.flag]))).toEqual({
       home: undefined,
       search: undefined,
-      companies: undefined,
       market: 'jobs_market',
       salaries: 'jobs_market',
       tracker: undefined,
@@ -109,8 +108,7 @@ describe('resolveJobsRoute', () => {
 describe('jobsPageTitle', () => {
   it.each([
     ['/jobs', 'Jobs'],
-    ['/jobs/search', 'Scout & Intake · Find jobs · Jobs'],
-    ['/jobs/companies', 'Company Radar · Find jobs · Jobs'],
+    ['/jobs/search', 'Companies & Jobs · Find jobs · Jobs'],
     ['/jobs/pipeline', 'Applications · Pipeline · Jobs'],
     ['/jobs/pipeline/inbox', 'Inbox · Pipeline · Jobs'],
     ['/jobs/pipeline/scheduler', 'Scheduler · Pipeline · Jobs'],
@@ -141,7 +139,7 @@ describe('visibleWorkspaces', () => {
       'apply',
     ]);
     const discover = shown.find((workspace) => workspace.id === 'discover')!;
-    expect(discover.pages.map((page) => page.id)).toEqual(['search', 'companies']);
+    expect(discover.pages.map((page) => page.id)).toEqual(['search']);
     const pipeline = shown.find((workspace) => workspace.id === 'pipeline')!;
     expect(pipeline.pages.map((page) => page.id)).not.toContain('inbox');
   });

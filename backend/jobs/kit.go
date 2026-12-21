@@ -222,6 +222,9 @@ func (h *Handler) handleSubmitApplication(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	if writeDailyJobLimit(w, h.takeDailyApply(ctx, p, app)) {
+		return
+	}
 	// Only the caller who wins the status change sends an inbox notification.
 	claimed, err := h.repo.SubmitApplication(ctx, id, p.ID, "assisted")
 	if err != nil {

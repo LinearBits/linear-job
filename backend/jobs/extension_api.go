@@ -462,12 +462,19 @@ func (h *Handler) upsertApplicationByURL(w http.ResponseWriter, r *http.Request,
 		CatalogJobID:     catalogJobID,
 		ApplicationID:    attachID,
 		Separate:         body.Separate,
+		Reserve:          h.reserveCapture(profileID),
 	}
 	// The stage before this capture, so a saved→applied change lands on the
 	// application's timeline like every other stage move.
-	prevStatus, edits := h.prepareExtensionCapture(r.Context(), store, profileID, capture.lookup(), attachID, body)
+	prevStatus, edits, err := h.prepareExtensionCapture(r.Context(), store, profileID, capture.lookup(), attachID, body)
+	if writeDailyJobLimit(w, err) {
+		return
+	}
 	possible := possibleDuplicate(r.Context(), store, profileID, capture.lookup())
 	record, created, err := store.UpsertExtensionCapture(r.Context(), profileID, capture)
+	if writeDailyJobLimit(w, err) {
+		return
+	}
 	if errors.Is(err, errExtensionRefreshUntracked) {
 		httputil.WriteErr(w, http.StatusNotFound, "save this job before refreshing its details")
 		return

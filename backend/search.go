@@ -122,8 +122,8 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 
 // careerSearchHitURL is the Jobs address that opens one hit. The router has
 // no per-entity pages: an application opens on the tracker (trackerCardPath),
-// a résumé in the studio (useResumeStudioRouting), and a company as a
-// directory search for its name.
+// a résumé in the studio (useResumeStudioRouting), and a company beside
+// the directory (FindJobsPage).
 func careerSearchHitURL(kind, id, title string) string {
 	switch kind {
 	case "resume":
@@ -131,7 +131,7 @@ func careerSearchHitURL(kind, id, title string) string {
 	case "job_application":
 		return "/jobs/pipeline?" + url.Values{"app": {id}}.Encode()
 	case "company":
-		return "/jobs/companies?" + url.Values{"q": {title}}.Encode()
+		return "/jobs/search?" + url.Values{"company": {title}}.Encode()
 	}
 	return "/jobs"
 }

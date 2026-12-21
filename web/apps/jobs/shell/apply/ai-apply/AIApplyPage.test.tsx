@@ -458,10 +458,10 @@ describe('AIApplyPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Current applications' })).toBeTruthy();
     expect(selected(/Apply/)).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Company Radar' }));
-    expect(screen.getByRole('heading', { name: 'Company Radar' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Companies' }));
+    expect(screen.getByRole('heading', { name: 'Companies' })).toBeTruthy();
     expect(screen.getByRole('link', { name: 'All companies' }).getAttribute('href')).toBe(
-      '/jobs/companies',
+      '/jobs/search',
     );
     await openSavedStage();
     expect(screen.getByRole('heading', { name: 'Add from saved jobs' })).toBeTruthy();
@@ -509,7 +509,7 @@ describe('AIApplyPage', () => {
 
   it('maps older deck bookmarks to employer boards without queuing a job', async () => {
     renderRouted('/jobs/apply/ai?view=deck');
-    expect(await screen.findByRole('heading', { name: 'Company Radar' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Companies' })).toBeTruthy();
     expect(api.autopickAIApply).not.toHaveBeenCalled();
     expect(api.queueAIApply).not.toHaveBeenCalled();
   });

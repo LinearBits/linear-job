@@ -3,7 +3,6 @@ import {
   Banknote,
   Bot,
   Briefcase,
-  Building2,
   CalendarCheck2,
   CalendarClock,
   Compass,
@@ -200,21 +199,12 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
     pages: [
       {
         id: 'search',
-        label: 'Scout & Intake',
-        short: 'Scout',
-        subtitle: 'Search job boards, or add a job by its link',
-        keywords: 'search scout intake url paste capture jobs',
+        label: 'Companies & Jobs',
+        subtitle: 'Who is hiring, what is open, and every job board in one search',
+        keywords:
+          'search scout intake url paste capture jobs employers directory radar companies watchlist consulting staffing government',
         to: JOBS_PATHS.search,
         icon: Search,
-      },
-      {
-        id: 'companies',
-        label: 'Company Radar',
-        short: 'Radar',
-        subtitle: '2,325 tech employers — open live ATS boards',
-        keywords: 'employers directory radar companies watchlist',
-        to: JOBS_PATHS.companies,
-        icon: Building2,
       },
       {
         id: 'market',

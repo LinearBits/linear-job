@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"strings"
 	"time"
+	"github.com/google/uuid"
 )
 
 type extensionRowQueryer interface {
@@ -58,6 +59,10 @@ type ExtensionCaptureInput struct {
 	// Separate saves the page as its own application even when the same role
 	// is already saved from another website.
 	Separate bool
+	// Reserve runs before the capture is saved as a new application under
+	// applicationID, and refuses it by returning an error. undo runs when no
+	// application was created after all.
+	Reserve func(ctx context.Context, applicationID string) (undo func(), err error)
 }
 
 // ExtensionCaptureLookup identifies a job page. Title, Company and Location,
@@ -338,13 +343,25 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 	if insertCompany == "" {
 		insertCompany = captureCompanyFallback(input.CanonicalURL)
 	}
+	applicationID := uuid.NewString()
+	if input.Reserve != nil {
+		undo, reserveErr := input.Reserve(ctx, applicationID)
+		if reserveErr != nil {
+			return ExtensionCaptureRecord{}, false, reserveErr
+		}
+		defer func() {
+			if !created {
+				undo()
+			}
+		}()
+	}
 	err = r.db.Pool().QueryRow(ctx, `
 		insert into linear_job.jobtrace_applications (
-			profile_id, job_id, status, job_title, job_company, applied_at, in_progress_started_at, apply_method,
+			id, profile_id, job_id, status, job_title, job_company, applied_at, in_progress_started_at, apply_method,
 			source_url, canonical_url, ats_provider, ats_tenant, external_job_id, capture_payload,
 			detection_payload, last_client_event_id
 		) values (
-			$1, null, $2, $3, $4,
+			$16, $1, null, $2, $3, $4,
 			case when $2 = 'applied' then coalesce($5, now()) end,
 			case when $2 = 'in_progress' then now() end,
 			'external', $6, $7, $8, $9, $10, $11, $12, $13
@@ -388,7 +405,7 @@ func (r *Repository) UpsertExtensionCapture(ctx context.Context, profileID strin
 			detection_payload, (xmax = 0) as created
 	`, pid, input.Status, insertTitle, insertCompany, input.AppliedAt, input.SourceURL,
 		input.CanonicalURL, input.ATSProvider, input.ATSTenant, input.ExternalJobID, input.CapturePayload,
-		input.DetectionPayload, input.ClientEventID, input.Title, input.Company).Scan(
+		input.DetectionPayload, input.ClientEventID, input.Title, input.Company, applicationID).Scan(
 		&record.ApplicationID,
 		&record.SourceURL,
 		&record.CanonicalURL,

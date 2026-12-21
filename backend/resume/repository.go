@@ -43,6 +43,20 @@ type Repository struct {
 
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
 
+func resumeSourceLimit(ctx context.Context, q postgres.DBTX, ownerID pgtype.UUID) (int, error) {
+	var limit int
+	err := q.QueryRow(ctx, `select linear_job.resume_source_limit($1)`, ownerID).Scan(&limit)
+	return limit, err
+}
+
+func (r *Repository) ResumeSourceLimit(ctx context.Context, ownerID string) (int, error) {
+	uid, err := database.ParseUUID(ownerID)
+	if err != nil {
+		return 0, err
+	}
+	return resumeSourceLimit(ctx, r.db.Pool(), uid)
+}
+
 func (r *Repository) ListResumes(ctx context.Context, ownerID string) ([]ResumeSummary, error) {
 	uid, err := database.ParseUUID(ownerID)
 	if err != nil {
@@ -139,7 +153,7 @@ func (r *Repository) CreateResume(
 }
 
 // CreateResumeUpload atomically stores the immutable source, canonical mapping,
-// and derived chunks while serializing the four-source quota for the owner.
+// and derived chunks while serializing the source quota for the owner.
 func (r *Repository) CreateResumeUpload(
 	ctx context.Context,
 	ownerID, title, filename, contentType string,
@@ -173,7 +187,11 @@ func (r *Repository) CreateResumeUpload(
 	if err != nil {
 		return nil, err
 	}
-	if count >= MaxResumesPerOwner {
+	limit, err := resumeSourceLimit(ctx, tx, uid)
+	if err != nil {
+		return nil, err
+	}
+	if int(count) >= limit {
 		return nil, ErrResumeLimitReached
 	}
 

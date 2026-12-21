@@ -1,3 +1,5 @@
+import type { ResumeTerm } from '@/platform/api/resumesApi';
+
 export interface ParserDescriptor {
   id: string;
   name: string;
@@ -49,10 +51,12 @@ export interface ParsedResume {
   publications?: string[];
   certifications: string[];
   languages: string[];
+  /** The reader's notes on this résumé's own terms, shown on hover. */
+  glossary?: ResumeTerm[];
 }
 
 export interface ParseDiagnostics {
-  confidence: number;
+  confidence?: number;
   recognizedSections: string[];
   missingFields: string[];
   warnings: string[];

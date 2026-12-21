@@ -13,6 +13,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
 	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/google/uuid"
 )
 
 // ManualApplicationInput creates a standalone tracked role or lead (with or
@@ -203,7 +204,14 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 	if h.refuseTrackedJob(w, r, p.ID, in, body.Separate) {
 		return
 	}
+	undoDailyJob, err := h.takeDailyJob(ctx, p, "job-add:"+uuid.NewString())
+	if writeDailyJobLimit(w, err) {
+		return
+	}
 	app, err := store.CreateManualApplication(ctx, p.ID, in)
+	if err != nil || app == nil {
+		undoDailyJob()
+	}
 	if database.IsUniqueViolation(err) {
 		httputil.WriteErr(w, http.StatusConflict, "this posting is already on your tracker")
 		return

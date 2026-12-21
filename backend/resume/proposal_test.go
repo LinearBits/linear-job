@@ -212,9 +212,9 @@ func TestUploadUsesAIReadingAndReprocessingProposesChanges(t *testing.T) {
 			summary = "Principal platform engineer"
 		}
 		reply := `{"contact":{"name":"Jane Doe","headline":"Principal Systems Engineer","tagline":"Go | Kubernetes","email":"jane@example.com","phone":"","location":"Austin, TX","links":[]},` +
-			`"summary":"` + summary + `","skills":[{"name":"Go","category":"","tags":["go"],"weight":1}],` +
+			`"summary":"` + summary + `","skills":[{"category":"","names":["Go"]}],` +
 			`"experience":[],"projects":[],"education":[],"certifications":[],"awards":[],"publications":[],"languages":[],` +
-			`"sectionTitles":{},"sectionOrder":[],"templateId":"modern"}`
+			`"sections":[],"templateId":"modern"}`
 		content, _ := json.Marshal(reply)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":` + string(content) + `}}]}`))

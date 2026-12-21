@@ -385,3 +385,18 @@ func (r *Repository) Analytics(ctx context.Context, organizationID string) (Anal
 	}
 	return out, nil
 }
+
+// ApplicantResumeSections is the submitted résumé's content as it was when the
+// candidate applied. An application erased since then has none.
+func (r *Repository) ApplicantResumeSections(ctx context.Context, organizationID, submissionID string) (json.RawMessage, error) {
+	var sections json.RawMessage
+	err := r.db.Pool().QueryRow(ctx, `
+		select resume_snapshot
+		from linear_job.employer_application_submissions
+		where id=$1::uuid and organization_id=$2::uuid`,
+		submissionID, organizationID).Scan(&sections)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && (len(sections) == 0 || string(sections) == "{}") {
+		return nil, ErrNotFound
+	}
+	return sections, err
+}

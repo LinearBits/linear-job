@@ -182,9 +182,9 @@ export function AIApplyQueueRail({
               type="button"
               onClick={onOpenDiscover}
               className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[11px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
-              title="Open Company Radar (D)"
+              title="Find companies (D)"
             >
-              Radar
+              Browse
             </button>
             <button
               type="button"
@@ -346,7 +346,7 @@ export function AIApplyQueueRail({
               </button>
             ) : (
               <p className="text-[11px] leading-4">
-                Open Company Radar or choose saved roles to get started.
+                Find a company or choose saved roles to get started.
               </p>
             )}
           </div>

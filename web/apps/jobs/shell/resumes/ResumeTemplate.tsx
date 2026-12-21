@@ -100,6 +100,8 @@ interface ResumeTemplateProps {
   templateId?: string | undefined;
   /** Non-owner viewers: hide the owner's contact PII (email/phone/location/links). */
   redactContact?: boolean;
+  /** Email, phone and web addresses open; for a page people read, never the editor. */
+  linkContact?: boolean;
   /**
    * Decorate detected skills/roles with data-entity spans + hover affordance
    * for the interactive preview. NEVER set on an instance whose element is
@@ -124,6 +126,7 @@ export const ResumeTemplate = forwardRef<HTMLDivElement, ResumeTemplateProps>(
       className = '',
       templateId,
       redactContact = false,
+      linkContact = false,
       interactive = false,
       xrayMode = false,
       editor,
@@ -220,6 +223,7 @@ export const ResumeTemplate = forwardRef<HTMLDivElement, ResumeTemplateProps>(
           serifLayout={serifLayout}
           headerAlignment={mapping.presentation?.headerAlignment}
           redactContact={redactContact}
+          linkContact={linkContact}
           editor={editor}
         />
 

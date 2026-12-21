@@ -62,6 +62,11 @@ func goFallbackFormatCatalog() ResumeFormatCatalog {
 				MimeTypes: []string{"text/plain"}, MaxBytes: maxGoExtractorFileBytes,
 				Description: "UTF-8 plain text.",
 			},
+			{
+				ID: "markdown", Label: "Markdown", Extensions: []string{".md", ".markdown"},
+				MimeTypes: []string{"text/markdown"}, MaxBytes: maxGoExtractorFileBytes,
+				Description: "UTF-8 Markdown.",
+			},
 		},
 	}
 }

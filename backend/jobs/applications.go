@@ -138,9 +138,16 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 			httputil.WriteErr(w, http.StatusServiceUnavailable, "dated application creation unavailable")
 			return
 		}
-		app, created, err = creator.CreateApplicationWithAppliedAt(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName, *body.AppliedAt)
+		app, created, err = h.addCatalogJob(ctx, p, body.JobID, func() (*Application, bool, error) {
+			return creator.CreateApplicationWithAppliedAt(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName, *body.AppliedAt)
+		})
 	default:
-		app, created, err = h.repo.CreateApplication(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName)
+		app, created, err = h.addCatalogJob(ctx, p, body.JobID, func() (*Application, bool, error) {
+			return h.repo.CreateApplication(ctx, p.ID, body.JobID, status, jobs[0].Title, jobs[0].CompanyName)
+		})
+	}
+	if writeDailyJobLimit(w, err) {
+		return
 	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "create failed")
@@ -162,6 +169,9 @@ func (h *Handler) handleCreateApplication(w http.ResponseWriter, r *http.Request
 			})
 			if !ok {
 				httputil.WriteErr(w, http.StatusServiceUnavailable, "application tracking unavailable")
+				return
+			}
+			if startsApplying(app.Status, status) && writeDailyJobLimit(w, h.takeDailyApply(ctx, p, app)) {
 				return
 			}
 			var prevStatus string
@@ -392,6 +402,8 @@ type applicationDatedCreator interface {
 	CreateApplicationWithAppliedAt(ctx context.Context, profileID, jobID, status, jobTitle, jobCompany string, at time.Time) (*Application, bool, error)
 }
 
+// validateApplicationStageChange answers the request and returns false when the
+// stage may not change, including when applying would pass the daily limit.
 func (h *Handler) validateApplicationStageChange(w http.ResponseWriter, r *http.Request, id, profileID string, next *string) (string, bool) {
 	if next == nil {
 		return "", true
@@ -411,6 +423,9 @@ func (h *Handler) validateApplicationStageChange(w http.ResponseWriter, r *http.
 	}
 	if prev.Status == "tentative" && *next != "tentative" {
 		httputil.WriteErr(w, http.StatusBadRequest, "Review the forwarded application before changing its stage")
+		return "", false
+	}
+	if startsApplying(prev.Status, *next) && writeDailyJobLimit(w, h.takeDailyApplyFor(r.Context(), profileID, prev)) {
 		return "", false
 	}
 	return prev.Status, true

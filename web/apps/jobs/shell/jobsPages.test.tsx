@@ -16,9 +16,9 @@ import {
 import * as pages from './jobsPages';
 
 const loads = vi.hoisted(() => ({ search: 0 }));
-vi.mock('@jobs/shell/hub/job-search/JobsSearchRoute', () => {
+vi.mock('@jobs/shell/find-jobs/FindJobsPage', () => {
   loads.search += 1;
-  return { JobsSearchRoute: () => <p>Search page</p> };
+  return { FindJobsPage: () => <p>Search page</p> };
 });
 
 const ALL = {
@@ -53,8 +53,8 @@ describe('preloadJobsRoute', () => {
     ['/jobs', ['JobsHome']],
     ['/jobs/', ['JobsHome']],
     ['/jobs/overview', ['JobsOverviewPage']],
-    ['/jobs/search', ['JobsSearchRoute']],
-    ['/jobs/companies', ['CompaniesPage']],
+    ['/jobs/search', ['FindJobsPage']],
+    ['/jobs/companies', ['FindJobsPage']],
     ['/jobs/pipeline', ['ApplicationsPage', 'PipelineLayout']],
     ['/jobs/pipeline/follow-ups', ['FollowUpsPage', 'PipelineLayout']],
     ['/jobs/pipeline/inbox', ['InboxPage', 'PipelineLayout']],
@@ -78,7 +78,7 @@ describe('preloadJobsRoute', () => {
 
   it('shares the request the page makes, which then renders without a fallback', async () => {
     await pages.preloadJobsRoute('/jobs/search');
-    const Search = pages.JobsSearchRoute;
+    const Search = pages.FindJobsPage;
     render(
       <Suspense fallback={<p>Loading</p>}>
         <Search />

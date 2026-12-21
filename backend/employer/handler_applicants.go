@@ -363,12 +363,24 @@ func (h *Handler) handleAddApplicantNote(w http.ResponseWriter, r *http.Request)
 	httputil.WriteJSON(w, http.StatusCreated, map[string]any{"note": note})
 }
 
+// handleApplicantResume serves the résumé a candidate submitted: the file, or
+// with ?view=sections its content for the on-screen reader. One route, so both
+// stay behind the same access and impersonation rules.
 func (h *Handler) handleApplicantResume(w http.ResponseWriter, r *http.Request) {
 	_, _, ok := h.access(w, r, accessApplicants, true)
 	if !ok {
 		return
 	}
 	if !requireUUID(w, r.PathValue("submissionId"), "applicant not found") {
+		return
+	}
+	if r.URL.Query().Get("view") == "sections" {
+		sections, err := h.repo.ApplicantResumeSections(r.Context(), r.PathValue("orgId"), r.PathValue("submissionId"))
+		if err != nil {
+			writeRepositoryError(w, err)
+			return
+		}
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"mapping": sections})
 		return
 	}
 	filename, contentType, data, err := h.repo.ApplicantResume(
@@ -477,6 +489,17 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 			"error": "required answers missing", "missingQuestionIds": missing,
 		})
 		return
+	}
+	if h.applyLimit != nil {
+		refusal, err := h.applyLimit(r.Context(), p, jobID)
+		if err != nil {
+			writeRepositoryError(w, err)
+			return
+		}
+		if refusal != nil {
+			httputil.WriteJSON(w, http.StatusPaymentRequired, refusal)
+			return
+		}
 	}
 	result, err := h.repo.CreateSubmission(r.Context(), p.ID, target, input)
 	if err != nil {

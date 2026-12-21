@@ -24,7 +24,6 @@ import {
   type Resume,
   type ResumeMapping,
   type ResumeSummary,
-  type ResumesApiResult,
 } from './data/resumesApi';
 import {
   deleteGuestResume,
@@ -36,14 +35,8 @@ import {
   updateGuestResume,
 } from '@jobs/store/guestPersistence';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
-import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import { ResumeDeleteDialog } from './ResumeDeleteDialog';
-import {
-  blankSource,
-  copySourceOf,
-  createOwnedResume,
-  LIMIT_REACHED_COPY,
-} from './library/createOwnedResume';
+import { blankSource, copySourceOf, createOwnedResume } from './library/createOwnedResume';
 import { ResumeAddDialog } from './library/ResumeAddDialog';
 import { ResumeHub, type LibraryView } from './library/ResumeHub';
 import {
@@ -57,6 +50,11 @@ import { summaryOf } from './library/resumeSummary';
 import { ResumeSwitcher } from './library/ResumeSwitcher';
 import { ResumeUpdateDialog } from './library/ResumeUpdateDialog';
 import { RecentlyDeleted } from './library/RecentlyDeleted';
+import {
+  restoreErrorCopy,
+  sourceLimitReachedCopy,
+  useResumeSourceLimit,
+} from './library/useResumeSourceLimit';
 import { useDeletedResumes } from './library/useDeletedResumes';
 import { useResumeCardInsights } from './library/useResumeCardInsights';
 import {
@@ -84,15 +82,6 @@ const COPY_FAILED = 'Could not create a copy — please try again.';
 const COPY_SOURCE_MISSING = 'Could not open this résumé to copy it — please try again.';
 
 const NO_SUMMARIES: readonly ResumeSummary[] = [];
-
-/** What to say when a deleted résumé cannot come back. */
-function restoreErrorCopy(res: Extract<ResumesApiResult<unknown>, { ok: false }>, title: string) {
-  if (res.code === 'resume_limit_reached') {
-    return `You already have ${MAX_SOURCE_RESUMES} résumés. Delete one, then restore “${title}”.`;
-  }
-  if (res.status === 404) return `“${title}” can no longer be restored.`;
-  return `Could not restore “${title}” — please try again.`;
-}
 
 /** The library is the default. A deep link can open an editor, a tool or the public directory. */
 export function ResumesPage() {
@@ -276,7 +265,11 @@ export function ResumesPage() {
   const canWrite = can('resumes');
   const useLocalResumes = isAnonymous;
   const canCreate = useLocalResumes || canWrite;
-  const atResumeLimit = resumes.length >= MAX_SOURCE_RESUMES;
+  const sourceLimit = useResumeSourceLimit(
+    !useLocalResumes && profile?.admin_role === 'owner' ? profile.id : null,
+  );
+  const limitReachedCopy = sourceLimitReachedCopy(sourceLimit);
+  const atResumeLimit = resumes.length >= sourceLimit;
   const isViewOnly = !canCreate && !loading;
   const deletedResumes = useDeletedResumes(!loading && !useLocalResumes && canWrite);
 
@@ -459,7 +452,7 @@ export function ResumesPage() {
 
   const branchSnapshotToSlot = async (snapshot: { title: string; mapping: ResumeMapping }) => {
     if (atResumeLimit) {
-      setOpenError(LIMIT_REACHED_COPY);
+      setOpenError(limitReachedCopy);
       return;
     }
     const res = await createOwnedResume(
@@ -644,7 +637,7 @@ export function ResumesPage() {
 
   const saveAsMyCopy = async (): Promise<{ ok: boolean; error?: string }> => {
     if (!activeResume) return { ok: false, error: 'No résumé selected.' };
-    if (atResumeLimit) return { ok: false, error: LIMIT_REACHED_COPY };
+    if (atResumeLimit) return { ok: false, error: limitReachedCopy };
     const res = await createOwnedResume(copySourceOf(activeResume), useLocalResumes, COPY_FAILED);
     if (!res.ok) return res;
     handleUploaded(res.resume);
@@ -680,7 +673,7 @@ export function ResumesPage() {
     if (duplicatingId) return;
     setOpenError('');
     if (atResumeLimit) {
-      setOpenError(LIMIT_REACHED_COPY);
+      setOpenError(limitReachedCopy);
       return;
     }
     setDuplicatingId(summary.id);
@@ -782,8 +775,8 @@ export function ResumesPage() {
       }
       setDeleteUndo(null);
       setDeleteSuccess('');
-      if (fromTrash) setTrashError(restoreErrorCopy(res, target.title));
-      else setOpenError(restoreErrorCopy(res, target.title));
+      if (fromTrash) setTrashError(restoreErrorCopy(res, target.title, sourceLimit));
+      else setOpenError(restoreErrorCopy(res, target.title, sourceLimit));
       if (res.status === 404) void deletedResumes.refresh();
     } finally {
       setRestoringId(null);
@@ -903,6 +896,7 @@ export function ResumesPage() {
       canAutoApply={!useLocalResumes && resumes.length > 0}
       aiApplyProLocked={aiApplyPlan === 'locked'}
       atLimit={atResumeLimit}
+      sourceLimit={sourceLimit}
       creatingBlank={creatingBlank}
       onOpen={(summary, target) => openResume(summary, target)}
       onPractice={(summary) => openResume(summary, 'editor', 'prepare')}
@@ -1040,6 +1034,7 @@ export function ResumesPage() {
                 items={deletedResumes.items}
                 retentionDays={deletedResumes.retentionDays}
                 atLimit={atResumeLimit}
+                sourceLimit={sourceLimit}
                 restoringId={restoringId}
                 error={trashError}
                 onRestore={(item) => void restoreDeleted({ id: item.id, title: item.title }, true)}
@@ -1054,6 +1049,7 @@ export function ResumesPage() {
             canBrowseDirectory={configured && !loading}
             useLocal={useLocalResumes}
             atLimit={atResumeLimit}
+            sourceLimit={sourceLimit}
             creatingBlank={creatingBlank}
             opening={opening}
             duplicatingId={duplicatingId}
@@ -1105,6 +1101,7 @@ export function ResumesPage() {
           creatingBlank={creatingBlank}
           onOpenSettings={() => openSettings()}
           atLimit={atResumeLimit}
+          sourceLimit={sourceLimit}
         />
       ) : null}
       {updateTarget ? (

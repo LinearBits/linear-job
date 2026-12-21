@@ -11,7 +11,21 @@ export interface RadarCompany {
   u?: string;
   /** Optional canonical company domain. */
   d?: string;
+  /** What kind of employer; absent when it hires for itself. */
+  k?: RadarKind[];
 }
+
+export type RadarKind = 'consulting' | 'government' | 'staffing';
+
+/** The company type filter; `direct` is every employer that hires for itself. */
+export type RadarTypeFilter = RadarKind | 'direct';
+
+export const RADAR_TYPES: readonly { id: RadarTypeFilter; label: string }[] = [
+  { id: 'consulting', label: 'Consulting' },
+  { id: 'government', label: 'Government services' },
+  { id: 'staffing', label: 'Staffing' },
+  { id: 'direct', label: 'Direct employers' },
+];
 
 export interface RadarDataset {
   version: number;
@@ -47,7 +61,7 @@ export const RADAR_PROVIDER_LABELS: Readonly<Record<string, string>> = {
 let cachedDataset: RadarDataset | null = null;
 let inFlightLoad: Promise<RadarDataset> | null = null;
 
-/** Lazily loads the static zero-crawl company radar dataset (~37 KiB gzipped). */
+/** Lazily loads the bundled company directory (~42 KiB gzipped). */
 export async function loadCompanyRadar(): Promise<RadarDataset> {
   if (cachedDataset) return cachedDataset;
   if (!inFlightLoad) {
@@ -62,6 +76,37 @@ export async function loadCompanyRadar(): Promise<RadarDataset> {
       });
   }
   return inFlightLoad;
+}
+
+/** Platforms whose public boards the server may read (backend/internal/careersite). */
+const READABLE_PROVIDERS = new Set([
+  'ashby',
+  'greenhouse',
+  'lever',
+  'rippling',
+  'workable',
+  'workday',
+]);
+
+/** Whether the server can count this employer's open roles itself. */
+export function radarReadable(company: RadarCompany): boolean {
+  return READABLE_PROVIDERS.has(company.p);
+}
+
+export function isRadarType(company: RadarCompany, type: RadarTypeFilter): boolean {
+  return type === 'direct' ? !company.k?.length : Boolean(company.k?.includes(type));
+}
+
+/** The employer a link names, by slug or by name. */
+export function findRadarCompany(
+  companies: readonly RadarCompany[],
+  slugOrName: string,
+): RadarCompany | undefined {
+  const wanted = slugOrName.trim().toLowerCase();
+  if (!wanted) return undefined;
+  return (
+    companies.find((c) => c.s === wanted) ?? companies.find((c) => c.n.toLowerCase() === wanted)
+  );
 }
 
 export function radarProviderLabel(provider: string): string {
@@ -135,13 +180,14 @@ export function radarBoardUrl(company: RadarCompany): string {
 
 export interface RadarFilter {
   query?: string;
+  type?: RadarTypeFilter | undefined;
   /** Hiring platform ids; empty means every platform. */
   providers?: readonly string[];
   watchlistOnly?: boolean;
   watchlist?: ReadonlySet<string>;
 }
 
-/** Pure client-side search & filter over the static 2,325-company radar index. */
+/** Pure client-side search and filter over the bundled directory. */
 export function filterRadarCompanies(
   companies: readonly RadarCompany[],
   filter: RadarFilter,
@@ -153,6 +199,7 @@ export function filterRadarCompanies(
 
   return companies.filter((c) => {
     if (watchlistOnly && (!watchlist || !watchlist.has(c.s))) return false;
+    if (filter.type && !isRadarType(c, filter.type)) return false;
     if (providers.size > 0 && !providers.has(c.p.toLowerCase())) return false;
     if (!q) return true;
     return (

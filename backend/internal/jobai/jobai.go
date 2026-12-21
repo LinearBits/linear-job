@@ -32,3 +32,13 @@ func truncate(s string, max int) string {
 func firstNonEmpty(values ...string) string {
 	return textutil.FirstNonEmpty(values...)
 }
+
+// resumeContent is what the page says, without the design and hover data a
+// prompt would only pay for.
+func resumeContent(mapping json.RawMessage) string {
+	content, err := llm.ResumeContent(mapping)
+	if err != nil {
+		return string(mapping)
+	}
+	return string(content)
+}

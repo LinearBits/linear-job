@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Copy,
   ExternalLink,
-  FileText,
   Mail,
   MessageSquare,
   MessageSquarePlus,
@@ -61,6 +60,7 @@ import {
   textareaClass,
 } from './employerUi';
 import { InterviewRoomScheduler } from './InterviewRoomScheduler';
+import { SubmittedResume } from './SubmittedResume';
 import {
   INTERVIEW_ROOM_PREP_PATH,
   isInterviewRoomLink,
@@ -202,6 +202,9 @@ export function CandidateDetailDrawer({
       setBusy('');
     }
   };
+
+  const addQuestionToNote = (question: string) =>
+    setNoteBody((current) => [current.trimEnd(), `Ask: ${question}`].filter(Boolean).join('\n'));
 
   // Every application has a conversation in the Hiring inbox; messaging there
   // keeps the thread shared with the team and notifies the candidate in app.
@@ -395,23 +398,13 @@ export function CandidateDetailDrawer({
                 <div className="order-6 grid min-w-0 gap-4 xl:order-none">
                   {detail.submittedResume ? (
                     <SheetSection title="Submitted résumé">
-                      <div className="flex items-center gap-2.5 rounded-theme border border-[var(--jobs-hairline)] px-3 py-1.5">
-                        <FileText className="size-4 shrink-0 text-ink3" aria-hidden />
-                        <span className="min-w-0 flex-1 truncate text-sm text-ink2">
-                          {detail.submittedResume.filename || 'Résumé snapshot'}
-                        </span>
-                        {detail.submittedResume.downloadUrl ? (
-                          <Button size="xs" asChild>
-                            <a
-                              href={detail.submittedResume.downloadUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              Open
-                            </a>
-                          </Button>
-                        ) : null}
-                      </div>
+                      <SubmittedResume
+                        organizationId={organization.id}
+                        submissionId={applicantKey}
+                        file={detail.submittedResume}
+                        onAddQuestion={addQuestionToNote}
+                        isAdded={(question) => noteBody.includes(question)}
+                      />
                     </SheetSection>
                   ) : null}
 

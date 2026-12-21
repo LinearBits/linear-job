@@ -1,6 +1,5 @@
 import {
   Briefcase,
-  Building,
   ClipboardCheck,
   FileSpreadsheet,
   FileText,
@@ -18,7 +17,7 @@ export default defineModule({
   suite: 'kernel',
   title: 'Linear Jobs',
   description:
-    'Scout & Intake role capture, Company Radar, application pipeline, AI Apply, résumés, writing kit, Offer Lab, and employer hiring.',
+    'Companies and their open roles, application pipeline, AI Apply, résumés, writing kit, Offer Lab, and employer hiring.',
   icon: Briefcase,
   category: 'Career',
   order: 10,
@@ -29,8 +28,7 @@ export default defineModule({
   basePath: '/jobs',
   pages: [
     { path: '', href: '/jobs', title: 'Career OS', icon: Briefcase },
-    { path: 'search', href: '/jobs/search', title: 'Scout & Intake', icon: Search },
-    { path: 'companies', href: '/jobs/companies', title: 'Company Radar', icon: Building },
+    { path: 'search', href: '/jobs/search', title: 'Companies & Jobs', icon: Search },
     { path: 'pipeline', href: '/jobs/pipeline', title: 'Pipeline', icon: Kanban },
     {
       path: 'inbox',

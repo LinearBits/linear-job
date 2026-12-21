@@ -506,9 +506,7 @@ export function FollowUpsPage() {
         <CsvImportDialog
           onAddJob={async (jobId, opts) => {
             const created = await createApplication(jobId, opts?.status, opts?.appliedAt);
-            return created
-              ? { ok: true }
-              : { ok: false, error: 'Could not add application from catalog.' };
+            return created.ok ? { ok: true } : { ok: false, error: created.error };
           }}
           onAddUrl={upsertApplicationByUrl}
           onClose={() => setImporting(false)}

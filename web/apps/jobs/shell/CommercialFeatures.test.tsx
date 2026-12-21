@@ -419,7 +419,7 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
     );
   });
 
-  it('saves only selected targeting fields, preserves the draft on failure and links to Radar', async () => {
+  it('saves only selected targeting fields, preserves the draft on failure and links to the companies', async () => {
     saveTargets
       .mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce({ titles: ['Backend Engineer'] });
@@ -441,8 +441,8 @@ describe('Commercial Features (#1-#20 UI coverage)', () => {
       experienceLevels: ['mid', 'senior'],
       remotePref: 'remote',
     });
-    expect(screen.getByRole('link', { name: 'Open Company Radar' }).getAttribute('href')).toBe(
-      '/jobs/companies',
+    expect(screen.getByRole('link', { name: 'Browse companies' }).getAttribute('href')).toBe(
+      '/jobs/search',
     );
     expect(screen.queryByText(/live matches/)).toBeNull();
   });

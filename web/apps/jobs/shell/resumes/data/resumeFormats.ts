@@ -7,8 +7,8 @@
  * 2MB when it is not. The constants here are only the pre-catalog fallback, so
  * they deliberately describe the narrow case — advertising the wide list before
  * the catalog loads would let someone pick a file the upload then rejects.
- * Markdown and JSON Resume files never reach the reader: the browser imports
- * them, so `withPortableImports` adds them to every list the intake shows.
+ * JSON Resume files never reach the reader: they are data already, so the
+ * browser imports them and `withPortableImports` adds them to every list.
  */
 import { MAX_RESUME_FILE_BYTES } from '@jobs/lib/resumeLimits';
 
@@ -58,23 +58,24 @@ export const FALLBACK_RESUME_FORMATS: ResumeFileFormat[] = [
     maxBytes: MAX_RESUME_FILE_BYTES,
     description: 'UTF-8 plain text.',
   },
+  {
+    id: 'markdown',
+    label: 'Markdown',
+    extensions: ['.md', '.markdown'],
+    mimeTypes: ['text/markdown'],
+    maxBytes: MAX_RESUME_FILE_BYTES,
+    description: 'UTF-8 Markdown.',
+  },
 ];
 
 /**
- * Files the intake reads in the browser, whatever the server's reader can do:
- * a JSON Resume export and a Markdown résumé become a résumé without an upload.
+ * What the intake reads in the browser, whatever the server's reader can do: a
+ * JSON Resume export becomes a résumé without an upload.
  * No MIME types: a file is only treated as one by its extension, which is how
  * the intake decides to import rather than upload it. `maxBytes` 0 defers to
  * the catalog's ceiling.
  */
 const PORTABLE_IMPORT_FORMATS: ResumeFileFormat[] = [
-  {
-    id: 'markdown',
-    label: 'Markdown',
-    extensions: ['.md', '.markdown'],
-    mimeTypes: [],
-    maxBytes: 0,
-  },
   {
     id: 'json-resume',
     label: 'JSON Resume',

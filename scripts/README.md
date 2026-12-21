@@ -8,6 +8,7 @@ in continuous integration and as part of `make arch`.
 | [`check-arch.mjs`](check-arch.mjs) | `make web-arch` | Only with `--prune-frozen-imports` |
 | [`check-sqlc-unused.mjs`](check-sqlc-unused.mjs) | `make sqlc-unused` | No |
 | [`export-companies-radar.mjs`](export-companies-radar.mjs) | `node scripts/export-companies-radar.mjs` | Yes |
+| [`company-kinds.json`](company-kinds.json) | Data for `export-companies-radar.mjs` | |
 | [`fileSizeRatchet.mjs`](fileSizeRatchet.mjs) | Data for `check-arch.mjs` | |
 | [`hostImportBaseline.json`](hostImportBaseline.json) | Data for `check-arch.mjs` | |
 
@@ -39,25 +40,33 @@ When you make an oversized file smaller, lower its number in `fileSizeRatchet.mj
 production Go file calls the generated function. Calls from tests do not count. Delete the query it
 names, then run `make sqlc-generate`.
 
-## Regenerating the Company Radar
+## Regenerating the company directory
 
-The Company Radar is a static list of employers and their careers boards. The app loads it from
-`web/apps/jobs/lib/radar/companies-radar.json` and makes no request to those boards.
+[Companies & Jobs](../docs/ARCHITECTURE.md#companies--jobs-and-the-offer--comp-lab) lists employers and
+their careers boards from two generated copies of one list:
+`web/apps/jobs/lib/radar/companies-radar.json` for the app and
+`backend/internal/careersite/companies.json` for the server.
 
-The source is the host's seed file, `../linear-bits/backend/db/seeds/jobtrace_seed.sql`. After the seed
-changes, run:
+The list has two sources:
+
+- the host's seed file, `../linear-bits/backend/db/seeds/jobtrace_seed.sql`
+- [`company-kinds.json`](company-kinds.json), which marks employers as `consulting`, `government` or
+  `staffing` by slug, and adds employers the seed does not have under `add`
+
+To change an employer's kind or add one, edit `company-kinds.json`. After either source changes, run:
 
 ```bash
 node scripts/export-companies-radar.mjs
 ```
 
-The script overwrites the JSON file and prints the number of employers for each careers system. It
-writes minified JSON, while the committed copy is formatted, so format the file before you commit it:
+The script overwrites both JSON files and prints the number of employers for each careers system. It
+stops when `company-kinds.json` names a slug that is not listed. It writes minified JSON, while the
+committed copies are formatted, so format them before you commit:
 
 ```bash
-../linear-bits/node_modules/.bin/oxfmt -c .oxfmtrc.jsonc web/apps/jobs/lib/radar/companies-radar.json
+../linear-bits/node_modules/.bin/oxfmt -c .oxfmtrc.jsonc web/apps/jobs/lib/radar/companies-radar.json backend/internal/careersite/companies.json
 ```
 
 Do not edit the JSON by hand. The tests in `web/apps/jobs/lib/radar/radarIndex.test.ts` and
-`web/apps/jobs/shell/companies/CompaniesPage.test.tsx` assert the total, so update them, and the number in
-the [README](../README.md#features), when it changes.
+`web/apps/jobs/shell/dashboard/useHomeDiscover.test.tsx` assert the total, so update them, and the
+number in the [README](../README.md#features), when it changes.

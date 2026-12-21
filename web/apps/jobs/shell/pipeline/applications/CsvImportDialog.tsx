@@ -2,6 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'r
 import { CheckCircle2, CircleSlash, FileUp, TriangleAlert, Upload } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
+import { clearDailyJobLimit, dailyJobLimit } from '@jobs/platform/api/dailyJobLimitSignal';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '../PipelineDialog';
 import type { ApplicationUrlInput } from './applicationsByUrlApi';
@@ -162,6 +163,7 @@ export function CsvImportDialog({
   const runImport = async () => {
     if (running || ready.length === 0) return;
     cancelRef.current = false;
+    clearDailyJobLimit();
     setRunning(true);
     setProgress(0);
     const results = new Map<number, Outcome>();
@@ -211,6 +213,8 @@ export function CsvImportDialog({
       );
       setOutcomes(new Map(results));
       setProgress(results.size);
+      // Every later row would be refused too. The rest of the sheet can go in another day.
+      if (dailyJobLimit()) break;
     }
     if (aliveRef.current) setRunning(false);
   };

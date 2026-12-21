@@ -106,7 +106,7 @@ func NormalizeResumeContentType(filename, declared string, data []byte) (string,
 			}
 		}
 		return "", fmt.Errorf("file content does not match DOCX")
-	case ".txt":
+	case ".txt", ".md", ".markdown":
 		if !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 			return "", fmt.Errorf("text resume must be valid UTF-8")
 		}
@@ -121,7 +121,7 @@ func NormalizeResumeContentType(filename, declared string, data []byte) (string,
 			}
 		}
 	}
-	return "", fmt.Errorf("unsupported file type (use PDF, DOCX, or TXT)")
+	return "", fmt.Errorf("unsupported file type (use PDF, DOCX, TXT, or Markdown)")
 }
 
 // ExtractResumeText reads plain text from a PDF or DOCX upload.
@@ -145,7 +145,7 @@ func ExtractResumeText(filename, contentType string, data []byte) (string, error
 	case "text/plain":
 		return string(data), nil
 	default:
-		return "", fmt.Errorf("unsupported file type (use PDF, DOCX, or TXT)")
+		return "", fmt.Errorf("unsupported file type (use PDF, DOCX, TXT, or Markdown)")
 	}
 }
 

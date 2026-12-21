@@ -63,7 +63,7 @@ func (h *Handler) jobsMCPTools(ctx context.Context, p *jobcontract.Profile) []mc
 	ai := jobcontract.FlagJobsAiApply
 	add(mcp.Tool{
 		Name: "search_jobs", Title: "Search jobs (deprecated)",
-		Description: "Deprecated: the central crawled job board has been retired, so this always returns an empty list. Use list_applications to inspect tracked roles or Company Radar / Job Companion.",
+		Description: "Deprecated: the central crawled job board has been retired, so this always returns an empty list. Use list_applications to inspect tracked roles or Companies & Jobs / Job Companion.",
 		InputSchema: mcp.Input(mcp.Fields{
 			"query":            mcp.Text("Match title, company or description.", maxBoardTextRunes),
 			"location":         mcp.Text("Location text.", maxBoardTextRunes),

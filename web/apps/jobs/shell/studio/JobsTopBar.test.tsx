@@ -126,7 +126,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     const salary = screen.getByRole('link', { name: 'Comp Bands' });
     await waitFor(() => expect(document.activeElement).toBe(salary));
     fireEvent.keyDown(salary, { key: 'ArrowDown' });
-    const scout = screen.getByRole('link', { name: 'Scout & Intake' });
+    const scout = screen.getByRole('link', { name: 'Companies & Jobs' });
     expect(document.activeElement).toBe(scout);
     fireEvent.keyDown(scout, { key: 'ArrowRight' });
     const ai = screen.getByRole('link', { name: 'AI Apply' });
@@ -147,12 +147,10 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
   it('hides disabled market, inbox and interview pages and their badges and subroutes', () => {
     env.off = new Set(['jobs_market', 'jobs_inbox', 'jobs_interviews']);
     renderBar('/jobs/pipeline');
-    fireEvent.click(screen.getByRole('button', { name: 'Find jobs' }));
-    const find = within(screen.getByRole('dialog', { name: 'Find jobs' }));
-    expect(find.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
-      'Scout & Intake',
-      'Company Radar',
-    ]);
+    expect(screen.queryByRole('button', { name: 'Find jobs' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Companies & Jobs' }).getAttribute('href')).toBe(
+      '/jobs/search',
+    );
     const pipeline = screen.getByRole('button', { name: 'Pipeline · Applications' });
     fireEvent.click(pipeline);
     const menu = within(screen.getByRole('dialog', { name: 'Pipeline' }));

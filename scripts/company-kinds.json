@@ -1,0 +1,844 @@
+{
+  "about": "What kind of employer a company is, and employers the seed does not list. export-companies-radar.mjs merges this file into the company directory. Anything not named here is a product company.",
+  "consulting": [
+    "66-degrees",
+    "accellor",
+    "accenture",
+    "altaml",
+    "applied-information-sciences",
+    "ascentt",
+    "assyst",
+    "atos",
+    "bellese",
+    "blueprint-technologies",
+    "booz-allen",
+    "bti360",
+    "caci",
+    "capgemini",
+    "cloud-synapps",
+    "concentrix",
+    "concept-plus",
+    "credence",
+    "cwill",
+    "dentsu",
+    "dev-technology-group",
+    "dxc-technology",
+    "endava",
+    "faculty-ai",
+    "focused",
+    "general-dynamics-information-technology",
+    "genpact",
+    "guidepoint-security",
+    "hardin-design",
+    "indra-group-uk-ireland",
+    "kainos",
+    "kyndryl",
+    "leidos",
+    "megazonecloud",
+    "mfinite-consulting",
+    "mistywest",
+    "nec-software-solutions",
+    "ogilvy",
+    "omnicom",
+    "optiv",
+    "planet-technologies",
+    "prudent-consulting",
+    "pwc",
+    "pyramid-consulting",
+    "r-ga",
+    "rackner",
+    "rackspace",
+    "rise8",
+    "shyftlabs",
+    "sparksoft",
+    "szns-solutions",
+    "tevora",
+    "the-redesign-group",
+    "thoughtworks",
+    "trace3",
+    "unisys",
+    "valtech",
+    "wpp"
+  ],
+  "government": [
+    "9th-way-insignia",
+    "a-tek",
+    "aetos-systems",
+    "agile-defense",
+    "analytical-mechanics-associates",
+    "anavation",
+    "applied-information-sciences",
+    "assyst",
+    "bellese",
+    "booz-allen",
+    "bti360",
+    "caci",
+    "captivation",
+    "charles-river-analytics",
+    "clarity-innovations",
+    "concept-plus",
+    "credence",
+    "crg-defense",
+    "dark-wolf-solutions",
+    "data-systems-analysts",
+    "dev-technology-group",
+    "dgr-systems",
+    "evolver",
+    "freedom-technology-solutions-group",
+    "fuse-integration",
+    "general-dynamics-information-technology",
+    "global-engineering-technology-inc-get",
+    "horizon-industries",
+    "i360technologies",
+    "iflip4",
+    "interimage",
+    "intuitive-research-and-technology",
+    "kbr",
+    "leidos",
+    "metron",
+    "morse",
+    "national-software-management",
+    "nextgen-federal-systems",
+    "nightwing-intelligence-solutions",
+    "node-digital",
+    "orbis-operations",
+    "parsons",
+    "pingwind",
+    "planet-technologies",
+    "purvis-systems",
+    "rackner",
+    "radiance-technologies",
+    "redhorse",
+    "research-innovations",
+    "rise8",
+    "scientific-systems",
+    "scitec",
+    "sigma-defense",
+    "sparksoft",
+    "spry-methods",
+    "steerbridge",
+    "synergy-ecp",
+    "technergetics",
+    "tenet3",
+    "torch-technologies",
+    "two-six-technologies",
+    "wyetech"
+  ],
+  "staffing": [
+    "capstone-it",
+    "eliassen-group",
+    "estaff-llc",
+    "mfinite-consulting",
+    "motion-recruitment",
+    "primary-talent-partners",
+    "prudent-consulting",
+    "pyramid-consulting"
+  ],
+  "add": [
+    {
+      "n": "3Cloud",
+      "s": "3cloud",
+      "p": "greenhouse",
+      "t": "3cloud",
+      "d": "3cloudsolutions.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "AKQA",
+      "s": "akqa",
+      "p": "greenhouse",
+      "t": "akqa",
+      "d": "akqa.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "AlixPartners",
+      "s": "alixpartners",
+      "p": "greenhouse",
+      "t": "alixpartners",
+      "d": "alixpartners.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Alvarez & Marsal",
+      "s": "alvarez-marsal",
+      "p": "career_jsonld",
+      "t": "https://www.alvarezandmarsal.com/careers",
+      "d": "alvarezandmarsal.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Apex Systems",
+      "s": "apex-systems",
+      "p": "career_jsonld",
+      "t": "https://www.apexsystems.com/search-results-usa",
+      "d": "apexsystems.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Atomic Object",
+      "s": "atomic-object",
+      "p": "greenhouse",
+      "t": "atomicobject",
+      "d": "atomicobject.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Avanade",
+      "s": "avanade",
+      "p": "career_jsonld",
+      "t": "https://www.avanade.com/en/career/search-jobs",
+      "d": "avanade.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Bain & Company",
+      "s": "bain-company",
+      "p": "career_jsonld",
+      "t": "https://www.bain.com/careers/find-a-role/",
+      "d": "bain.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "BearingPoint Ireland",
+      "s": "bearingpoint-ireland",
+      "p": "greenhouse",
+      "t": "bearingpoint",
+      "d": "bearingpoint.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Boston Consulting Group",
+      "s": "boston-consulting-group",
+      "p": "career_jsonld",
+      "t": "https://careers.bcg.com/global/en/search-results",
+      "d": "bcg.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Bounteous",
+      "s": "bounteous",
+      "p": "career_jsonld",
+      "t": "https://www.bounteous.com/careers/",
+      "d": "bounteous.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Caylent",
+      "s": "caylent",
+      "p": "greenhouse",
+      "t": "caylent",
+      "d": "caylent.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "CGI",
+      "s": "cgi",
+      "p": "career_jsonld",
+      "t": "https://www.cgi.com/en/careers",
+      "d": "cgi.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Charles River Associates",
+      "s": "charles-river-associates",
+      "p": "greenhouse",
+      "t": "charlesriverassociates",
+      "d": "crai.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "CivicActions",
+      "s": "civicactions",
+      "p": "greenhouse",
+      "t": "civicactions",
+      "d": "civicactions.com",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "Code and Theory",
+      "s": "code-and-theory",
+      "p": "greenhouse",
+      "t": "codeandtheory",
+      "d": "codeandtheory.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Cognizant",
+      "s": "cognizant",
+      "p": "career_jsonld",
+      "t": "https://careers.cognizant.com/global-en/jobs/",
+      "d": "cognizant.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Credera",
+      "s": "credera",
+      "p": "career_jsonld",
+      "t": "https://credera.com/en-us/careers",
+      "d": "credera.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Crowe",
+      "s": "crowe",
+      "p": "workday",
+      "t": "crowe.wd12/External_Careers",
+      "d": "crowe.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "CyberCoders",
+      "s": "cybercoders",
+      "p": "career_jsonld",
+      "t": "https://www.cybercoders.com/jobs/",
+      "d": "cybercoders.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Deloitte",
+      "s": "deloitte",
+      "p": "career_jsonld",
+      "t": "https://apply.deloitte.com/en_US/careers/SearchJobs",
+      "d": "deloitte.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Distyl AI",
+      "s": "distyl-ai",
+      "p": "ashby",
+      "t": "distyl",
+      "d": "distyl.ai",
+      "k": ["consulting"]
+    },
+    {
+      "n": "EPAM",
+      "s": "epam",
+      "p": "career_jsonld",
+      "t": "https://www.epam.com/careers",
+      "d": "epam.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Equal Experts",
+      "s": "equal-experts",
+      "p": "greenhouse",
+      "t": "equalexperts",
+      "d": "equalexperts.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "EY",
+      "s": "ey",
+      "p": "career_jsonld",
+      "t": "https://careers.ey.com/ey/search/",
+      "d": "ey.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "GlobalLogic",
+      "s": "globallogic",
+      "p": "career_jsonld",
+      "t": "https://www.globallogic.com/career-search-page/",
+      "d": "globallogic.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Globant",
+      "s": "globant",
+      "p": "career_jsonld",
+      "t": "https://career.globant.com/",
+      "d": "globant.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Grid Dynamics",
+      "s": "grid-dynamics",
+      "p": "career_jsonld",
+      "t": "https://www.griddynamics.com/careers",
+      "d": "griddynamics.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Guidehouse",
+      "s": "guidehouse",
+      "p": "workday",
+      "t": "guidehouse.wd1/External",
+      "d": "guidehouse.com",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "Hays",
+      "s": "hays",
+      "p": "career_jsonld",
+      "t": "https://www.hays.com/en-US/job-search",
+      "d": "hays.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "HCLTech",
+      "s": "hcltech",
+      "p": "career_jsonld",
+      "t": "https://careers.hcltech.com/search/",
+      "d": "hcltech.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Huge",
+      "s": "huge",
+      "p": "greenhouse",
+      "t": "hugeinc",
+      "d": "hugeinc.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Huron",
+      "s": "huron",
+      "p": "workday",
+      "t": "huron.wd1/huroncareers",
+      "d": "huronconsultinggroup.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "IBM",
+      "s": "ibm",
+      "p": "career_jsonld",
+      "t": "https://www.ibm.com/careers/search",
+      "d": "ibm.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "ICF",
+      "s": "icf",
+      "p": "workday",
+      "t": "icf.wd5/ICFExternal_Career_Site",
+      "d": "icf.com",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "IDEO",
+      "s": "ideo",
+      "p": "greenhouse",
+      "t": "ideo",
+      "d": "ideo.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Improving",
+      "s": "improving",
+      "p": "career_jsonld",
+      "t": "https://www.improving.com/careers/",
+      "d": "improving.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Infosys",
+      "s": "infosys",
+      "p": "career_jsonld",
+      "t": "https://career.infosys.com/joblist",
+      "d": "infosys.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Instrument",
+      "s": "instrument",
+      "p": "lever",
+      "t": "instrument",
+      "d": "instrument.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Jobot",
+      "s": "jobot",
+      "p": "career_jsonld",
+      "t": "https://jobot.com/search",
+      "d": "jobot.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Kearney",
+      "s": "kearney",
+      "p": "career_jsonld",
+      "t": "https://www.kearney.com/careers",
+      "d": "kearney.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Kforce",
+      "s": "kforce",
+      "p": "career_jsonld",
+      "t": "https://www.kforce.com/find-work/search-jobs/",
+      "d": "kforce.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Insight Global",
+      "s": "insight-global",
+      "p": "career_jsonld",
+      "t": "https://insightglobal.com/jobs/",
+      "d": "insightglobal.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "KPMG US",
+      "s": "kpmg-us",
+      "p": "career_jsonld",
+      "t": "https://www.kpmguscareers.com/job-search/",
+      "d": "kpmguscareers.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "LTIMindtree",
+      "s": "ltimindtree",
+      "p": "career_jsonld",
+      "t": "https://www.ltm.com/careers",
+      "d": "ltm.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "ManTech",
+      "s": "mantech",
+      "p": "career_jsonld",
+      "t": "https://careers.mantech.com/en_US/careers",
+      "d": "mantech.com",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "McKinsey & Company",
+      "s": "mckinsey-company",
+      "p": "career_jsonld",
+      "t": "https://www.mckinsey.com/careers/search-jobs",
+      "d": "mckinsey.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Metalab",
+      "s": "metalab",
+      "p": "greenhouse",
+      "t": "metalab",
+      "d": "metalab.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "N-iX",
+      "s": "n-ix",
+      "p": "greenhouse",
+      "t": "nix",
+      "d": "n-ix.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Nagarro",
+      "s": "nagarro",
+      "p": "career_jsonld",
+      "t": "https://www.nagarro.com/en/careers",
+      "d": "nagarro.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Nava PBC",
+      "s": "nava-pbc",
+      "p": "greenhouse",
+      "t": "navapbc",
+      "d": "navapbc.com",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "Nearform",
+      "s": "nearform",
+      "p": "greenhouse",
+      "t": "nearform",
+      "d": "nearform.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Netlight",
+      "s": "netlight",
+      "p": "lever",
+      "t": "netlight",
+      "d": "netlight.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "North Highland",
+      "s": "north-highland",
+      "p": "career_jsonld",
+      "t": "https://northhighland.com/careers",
+      "d": "northhighland.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "NTT DATA",
+      "s": "ntt-data",
+      "p": "career_jsonld",
+      "t": "https://careers.nttdata.com/global/en/search-results",
+      "d": "nttdata.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Oddball",
+      "s": "oddball",
+      "p": "greenhouse",
+      "t": "oddball",
+      "d": "oddball.io",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "Peraton",
+      "s": "peraton",
+      "p": "career_jsonld",
+      "t": "https://www.careers.peraton.com/",
+      "d": "peraton.com",
+      "k": ["government"]
+    },
+    {
+      "n": "Perficient",
+      "s": "perficient",
+      "p": "career_jsonld",
+      "t": "https://careers.perficient.com/en/sites/CX_1",
+      "d": "perficient.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Persistent Systems",
+      "s": "persistent-systems",
+      "p": "career_jsonld",
+      "t": "https://careers.persistent.com/",
+      "d": "persistent.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "phData",
+      "s": "phdata",
+      "p": "greenhouse",
+      "t": "phdata",
+      "d": "phdata.io",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Point B",
+      "s": "point-b",
+      "p": "lever",
+      "t": "pointb",
+      "d": "pointb.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Presidio",
+      "s": "presidio",
+      "p": "career_jsonld",
+      "t": "https://www.presidio.com/careers/",
+      "d": "presidio.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Protiviti",
+      "s": "protiviti",
+      "p": "workday",
+      "t": "roberthalf.wd1/ProtivitiNA",
+      "d": "protiviti.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Provectus",
+      "s": "provectus",
+      "p": "lever",
+      "t": "provectus",
+      "d": "provectus.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Publicis Sapient",
+      "s": "publicis-sapient",
+      "p": "career_jsonld",
+      "t": "https://careers.publicissapient.com/job-search",
+      "d": "publicissapient.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Randstad USA",
+      "s": "randstad-usa",
+      "p": "career_jsonld",
+      "t": "https://www.randstadusa.com/jobs/",
+      "d": "randstadusa.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Reaktor",
+      "s": "reaktor",
+      "p": "ashby",
+      "t": "reaktor",
+      "d": "reaktor.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Rearc",
+      "s": "rearc",
+      "p": "ashby",
+      "t": "rearc",
+      "d": "rearc.io",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Robert Half",
+      "s": "robert-half",
+      "p": "career_jsonld",
+      "t": "https://www.roberthalf.com/us/en/jobs",
+      "d": "roberthalf.com",
+      "k": ["staffing"]
+    },
+    {
+      "n": "Roland Berger",
+      "s": "roland-berger",
+      "p": "career_jsonld",
+      "t": "https://www.rolandberger.com/en/join/join-us/overview",
+      "d": "rolandberger.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "RSM US",
+      "s": "rsm-us",
+      "p": "workday",
+      "t": "rsm.wd1/RSMCareers",
+      "d": "rsmus.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "SAIC",
+      "s": "saic",
+      "p": "career_jsonld",
+      "t": "https://jobs.saic.com/jobs",
+      "d": "saic.com",
+      "k": ["government"]
+    },
+    {
+      "n": "Skylight",
+      "s": "skylight",
+      "p": "greenhouse",
+      "t": "skylighthq",
+      "d": "skylight.digital",
+      "k": ["consulting", "government"]
+    },
+    {
+      "n": "Slalom",
+      "s": "slalom",
+      "p": "career_jsonld",
+      "t": "https://jobs.slalom.com/en_US/careersmarketplace",
+      "d": "slalom.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "SoftServe",
+      "s": "softserve",
+      "p": "career_jsonld",
+      "t": "https://career.softserveinc.com/en-us/vacancies",
+      "d": "softserveinc.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Sopra Steria",
+      "s": "sopra-steria",
+      "p": "career_jsonld",
+      "t": "https://careers.soprasteria.com/",
+      "d": "soprasteria.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Tata Consultancy Services",
+      "s": "tata-consultancy-services",
+      "p": "career_jsonld",
+      "t": "https://ibegin.tcsapps.com/candidate/",
+      "d": "tcsapps.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Tech Mahindra",
+      "s": "tech-mahindra",
+      "p": "career_jsonld",
+      "t": "https://careers.techmahindra.com/",
+      "d": "techmahindra.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "TEKsystems",
+      "s": "teksystems",
+      "p": "career_jsonld",
+      "t": "https://careers.teksystems.com/us/en/search-results",
+      "d": "teksystems.com",
+      "k": ["consulting", "staffing"]
+    },
+    {
+      "n": "Test Double",
+      "s": "test-double",
+      "p": "career_jsonld",
+      "t": "https://testdouble.com/culture-careers",
+      "d": "testdouble.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Theodo",
+      "s": "theodo",
+      "p": "lever",
+      "t": "theodo",
+      "d": "theodo.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "thoughtbot",
+      "s": "thoughtbot",
+      "p": "career_jsonld",
+      "t": "https://thoughtbot.com/jobs",
+      "d": "thoughtbot.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Version 1",
+      "s": "version-1",
+      "p": "career_jsonld",
+      "t": "https://www.version1.com/careers/",
+      "d": "version1.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Virtusa",
+      "s": "virtusa",
+      "p": "career_jsonld",
+      "t": "https://www.virtusa.com/careers",
+      "d": "virtusa.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "West Monroe",
+      "s": "west-monroe",
+      "p": "career_jsonld",
+      "t": "https://www.westmonroe.com/careers",
+      "d": "westmonroe.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Wipro",
+      "s": "wipro",
+      "p": "career_jsonld",
+      "t": "https://careers.wipro.com/search/",
+      "d": "wipro.com",
+      "k": ["consulting"]
+    },
+    { "n": "YLD", "s": "yld", "p": "greenhouse", "t": "yld", "d": "yld.io", "k": ["consulting"] },
+    {
+      "n": "ZS",
+      "s": "zs",
+      "p": "career_jsonld",
+      "t": "https://jobs.zs.com/jobs",
+      "d": "zs.com",
+      "k": ["consulting"]
+    },
+    {
+      "n": "Zühlke",
+      "s": "zuhlke",
+      "p": "career_jsonld",
+      "t": "https://www.zuehlke.com/en/careers",
+      "d": "zuehlke.com",
+      "k": ["consulting"]
+    }
+  ]
+}

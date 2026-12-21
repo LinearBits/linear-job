@@ -488,7 +488,7 @@ describe('JobsHome', () => {
     // One sign-in card; no counters, no Customize, no empty cards.
     const card = screen.getByRole('region', { name: 'Track jobs across devices' });
     expect(screen.getByRole('link', { name: 'My watchlist' }).getAttribute('href')).toBe(
-      '/jobs/companies?watchlist=1',
+      '/jobs/search?watchlist=1',
     );
     fireEvent.click(within(card).getByRole('button', { name: /Sign in/ }));
     expect(openAuthDialog).toHaveBeenCalledWith({ source: 'jobs-home-hero' });
@@ -670,18 +670,20 @@ describe('JobsHome', () => {
     const box = screen.getByRole('searchbox', { name: 'Search employers' });
     fireEvent.change(box, { target: { value: 'Acme' } });
     expect(screen.getByRole('link', { name: 'Acme Robotics' }).getAttribute('href')).toBe(
-      '/jobs/companies?q=Acme+Robotics',
+      '/jobs/search?company=acme-robotics',
     );
     fireEvent.change(box, { target: { value: 'Able & Co' } });
     expect(screen.getByText('No matching companies')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Search companies' }));
-    expect(screen.getByTestId('where').textContent).toBe('/jobs/companies?q=Able+%26+Co');
+    expect(screen.getByTestId('where').textContent).toBe(
+      '/jobs/search?view=companies&q=Able+%26+Co',
+    );
   });
 
   it('labels the directory count as employers without advertising job counts or freshness', () => {
     auth.isAnonymous = true;
     renderHome();
-    expect(screen.getByText('Explore 1 employer on Company Radar.')).toBeTruthy();
+    expect(screen.getByText('Explore 1 employer and what they have open.')).toBeTruthy();
     expect(screen.queryByText(/open tech role|new today/i)).toBeNull();
     expect(screen.queryByRole('region', { name: 'New on the board' })).toBeNull();
   });
@@ -693,14 +695,14 @@ describe('JobsHome', () => {
       watching: [],
       featured: [],
       companies: [],
-      error: 'Company Radar couldn’t load.',
+      error: 'The company list couldn’t load.',
       retry,
     };
     auth.isAnonymous = true;
     renderHome();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(retry).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('link', { name: 'Search job boards' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Search open roles' })).toBeTruthy();
   });
 
   it('opens on follow-ups and the pipeline for members, and on search for visitors', () => {
@@ -739,13 +741,13 @@ describe('JobsHome', () => {
     renderHome();
     const card = screen.getByRole('region', { name: 'Company watchlist' });
     expect(within(card).getByRole('link', { name: 'Acme & Co' }).getAttribute('href')).toBe(
-      '/jobs/companies?q=Acme+%26+Co&watchlist=1',
+      '/jobs/search?company=acme',
     );
     cleanup();
     auth.isAnonymous = true;
     renderHome();
     expect(screen.getByRole('link', { name: 'My watchlist (1)' })).toBeTruthy();
-    expect(screen.getByText('Explore 2,325 employers on Company Radar.')).toBeTruthy();
+    expect(screen.getByText('Explore 2,325 employers and what they have open.')).toBeTruthy();
   });
 
   it('stops the weekly goal steppers at their bounds', async () => {

@@ -41,7 +41,7 @@ func jobBrief(j JobSummary) map[string]any {
 func mcpSearchJobs(_ context.Context, _ *Handler, _ *jobcontract.Profile, args map[string]any) (any, error) {
 	offset, limit := argInt(args, "offset", 0, 0, maxListOffset), argInt(args, "limit", 10, 1, 20)
 	out := mcpPage("jobs", []map[string]any{}, 0, offset, limit)
-	out["note"] = "The central crawled job board has been retired. Use Company Radar / Job Companion or list_applications to inspect your tracked roles."
+	out["note"] = "The central crawled job board has been retired. Use Companies & Jobs, Job Companion or list_applications to inspect your tracked roles."
 	return out, nil
 }
 

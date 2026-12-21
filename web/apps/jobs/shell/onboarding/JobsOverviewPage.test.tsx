@@ -114,7 +114,7 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
     fireEvent.click(stage.getByRole('button', { name: /Advance to Interview/i }));
     expect(stage.getByRole('status').textContent).toContain('Interview stage active');
 
-    expect(screen.getByText('Scout & Company Radar')).toBeTruthy();
+    expect(screen.getByText('Companies & Jobs')).toBeTruthy();
     expect(screen.getByText('Résumé Studio & Parser')).toBeTruthy();
     expect(screen.getByText('AI Apply & Browser Companion')).toBeTruthy();
 
@@ -125,7 +125,9 @@ describe('Level 2 JobsOverviewPage (/jobs guest & /jobs/overview)', () => {
 
     // Job Companion Chrome extension band + Chrome Web Store CTA
     const companion = within(screen.getByTestId('jobs-companion-section'));
-    expect(companion.getByRole('heading', { name: /Bring Linear Jobs onto every job board/i })).toBeTruthy();
+    expect(
+      companion.getByRole('heading', { name: /Bring Linear Jobs onto every job board/i }),
+    ).toBeTruthy();
     const installLink = companion.getByRole('link', { name: /Add to Chrome/i });
     expect(installLink.getAttribute('href')).toBe(DEFAULT_CHROME_EXTENSION_STORE_URL);
     expect(installLink.getAttribute('target')).toBe('_blank');

@@ -47,8 +47,8 @@ vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({ CreditsWidget: () => nu
 vi.mock('@jobs/shell/dashboard/JobsHome', async () => ({
   JobsHome: probe('home', (await import('react-router-dom')).useLocation),
 }));
-vi.mock('@jobs/shell/hub/job-search/JobsSearchRoute', async () => ({
-  JobsSearchRoute: probe('search', (await import('react-router-dom')).useLocation),
+vi.mock('@jobs/shell/find-jobs/FindJobsPage', async () => ({
+  FindJobsPage: probe('search', (await import('react-router-dom')).useLocation),
 }));
 vi.mock('@jobs/shell/resumes/ResumesPage', async () => ({
   ResumesPage: probe('resumes', (await import('react-router-dom')).useLocation),
@@ -130,7 +130,6 @@ vi.mock('@jobs/shell/market', async () => {
   return {
     MarketLayout: Outlet,
     MarketHubPage: MockMarketHubPage,
-    CompaniesPage: probe('companies', useLocation),
   };
 });
 
@@ -233,7 +232,8 @@ describe('Jobs routes', () => {
     ['/apply/ai', 'apply-ai /apply/ai'],
     ['/market', 'pulse /market'],
     ['/market/salaries?role=ai', 'salaries /market/salaries?role=ai'],
-    ['/companies', 'companies /companies'],
+    ['/companies', 'search /search?view=companies'],
+    ['/companies?q=acme&watchlist=1', 'search /search?view=companies&q=acme&watchlist=1'],
     ['/work-search', 'work-search /work-search'],
   ])('opens %s', async (path, expected) => {
     expect(await pageAt(path)).toBe(jobsExpected(expected));
@@ -377,13 +377,13 @@ describe('Jobs navigation', () => {
   });
 
   it.each([
-    ['/search?q=go', 'Scout', 'Scout & Intake'],
-    ['/companies', 'Radar', 'Company Radar'],
-  ])('shows %s under Find jobs in the header', async (path, view, page) => {
+    ['/search?q=go', 'Companies & Jobs'],
+    ['/companies', 'Companies & Jobs'],
+  ])('shows %s under Find jobs in the header', async (path, page) => {
     renderAt(path);
     await screen.findByTestId('page');
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    const findJobs = within(nav).getByRole('button', { name: `Find jobs · ${view}` });
+    const findJobs = within(nav).getByRole('button', { name: `Find jobs · ${page}` });
     expect(findJobs.getAttribute('aria-current')).toBe('true');
     expect(nav.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(document.title.startsWith(`${page} · Find jobs · Jobs`)).toBe(true);

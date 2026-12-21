@@ -45,6 +45,12 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     body: 'Update job details preserves your application stage, notes, and résumé. Automatic refresh is off by default and resets on reconnection; if enabled, it refreshes tracked jobs while Companion inspects supported Greenhouse, Lever, Ashby, or SmartRecruiters pages. It does not create jobs from browsing or collect form answers or general browsing history. Up to five recent detail observations, with source and time, stay private with your application. Browser captures are not published to the shared catalog; approved employer sources may be independently refreshed for existing catalog matches. Turn automatic refresh off in Settings.',
   },
   {
+    id: 'share-roles',
+    icon: <Workflow className="h-4 w-4" />,
+    title: 'Sharing open roles (optional)',
+    body: '“Share open roles” is off by default and turns off again when you disconnect, connect another account, or change servers. While it is on, browsing an employer’s own careers page adds the listed jobs’ titles, locations, and links to that company on Companies & Jobs, where every Linear Jobs user can see them. Listings on LinkedIn, Indeed, and other sites that carry many employers are not kept. Job descriptions are never sent, and the shared listings are stored without your name or account. Turn it off in Settings.',
+  },
+  {
     id: 'ai-apply',
     icon: <Bot className="h-4 w-4" />,
     title: 'AI Apply (optional)',

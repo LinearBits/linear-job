@@ -18,7 +18,7 @@ read [Configuration](CONFIGURATION.md).
   - Résumé Studio: [the editor](#résumé-studio), [library and starters](#résumé-library-and-starters), [original files](#original-résumé-files), [upload budgets](#upload-budgets), [deleting and restoring](#deleting-and-restoring-a-résumé), [saving and importing](#saving-and-importing-a-résumé), [reprocessing](#reprocessing-a-saved-résumé), [source layout](#source-layout), [templates](#résumé-templates)
   - Pipeline: [table and board](#pipeline-table-and-board), [live updates](#live-updates), [lifecycle rules](#pipeline-lifecycle-rules), [forwarded recruiter mail](#forwarded-recruiter-mail), [changing and deleting applications](#changing-and-deleting-applications), [work-search record](#work-search-record), [one application per job](#one-application-per-job), [lead details, follow-ups and fast-track](#lead-details-follow-ups-and-fast-track)
   - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
-  - Finding jobs: [Find jobs, Company Radar and the Offer & Comp Lab](#find-jobs-company-radar-and-the-offer--comp-lab), [Job Companion captures](#job-companion-captures)
+  - Finding jobs: [Companies & Jobs and the Offer & Comp Lab](#companies--jobs-and-the-offer--comp-lab), [Job Companion captures](#job-companion-captures)
   - AI Apply: [how it submits](#ai-apply), [pacing](#ai-apply-pacing), [plan and review](#ai-apply-plan-and-review), [learning from the candidate](#ai-apply-learning), [queue and activity](#ai-apply-queue-and-activity), [AI providers](#ai-providers), [answers and runner safety](#answers-and-runner-safety), [apply identity](#apply-identity)
   - Mail, documents and preparation: [mock interviews](#mock-interviews), [apply inbox](#apply-inbox), [apply preferences and applicant profile](#apply-preferences-and-applicant-profile), [application kits](#application-kits), [sharing and translating a résumé](#sharing-and-translating-a-résumé), [role searches](#role-searches), [daily limits](#daily-limits)
   - Connections and settings: [connected assistants](#connected-assistants), [Telegram](#telegram), [settings and guided setup](#settings-and-guided-setup)
@@ -149,7 +149,9 @@ and checkout; its own styles are scoped under `.jobs-app`. The API is `backend/`
 remount on a session or account change so in-memory application, letter, and profile data cannot
 carry into another account; shared provider settings remount on account change as well.
 
-The server does not crawl job boards. Roles enter the pipeline from Job Companion, a pasted link, a
+The server does not crawl job boards. It asks an employer's public board for its list of titles only
+when a member looks at that employer, and never keeps a description (see
+[Companies & Jobs](#companies--jobs-and-the-offer--comp-lab)). Roles enter the pipeline from Job Companion, a pasted link, a
 form filled in by hand, a forwarded recruiter email or an employer posting made in Hiring.
 
 ### Application eligibility
@@ -204,7 +206,7 @@ means the plan could not be read and the client asks again).
 | --- | --- | --- |
 | Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic; neither until the member picks one), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
-| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | A launcher that opens your search on other job sites, a form for adding a job by hand, the Company Radar, and the Offer & Comp Lab |
+| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then the Offer & Comp Lab. `/jobs/companies` redirects to `/jobs/search` |
 | Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits` | Résumé Studio, AI Apply and the Writing Kit. `/jobs/apply` opens AI Apply |
 | Hiring | `/jobs/employer/*` | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)) |
 | Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace` | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace |
@@ -863,23 +865,47 @@ The weekly report counts actual application sends, recorded stage changes, compl
 and dated solves. Automated acknowledgements are excluded from the reply count. Home counts
 tentative applications as active.
 
-### Find jobs, Company Radar and the Offer & Comp Lab
+### Companies & Jobs and the Offer & Comp Lab
 
-**Find jobs** (`/jobs/search`) opens your search in a new tab on LinkedIn, Indeed, Glassdoor,
-ZipRecruiter, Google Jobs, Dice, Built In or Wellfound
-(`web/apps/jobs/shell/hub/job-search/JobBoardLauncher.tsx`). Nothing is fetched from those sites.
-The page also has a form for adding a job by hand, where company and title are required and a pasted
-description is scored against the main résumé. `/jobs/search?job=<id>` opens the
-pipeline record when Job Companion captured that posting. For any other posting it opens a drawer
-that cannot load the details, because the catalog endpoint behind it was
+**Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
+adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. The address holds the whole view
+(`findParams.ts`): the search, the filters, the chosen company, and whether the list shows companies
+or open roles. `/jobs/companies` redirects here with its query. `?company=` takes a slug or a name, and
+`?job=<id>` opens the pipeline record when Job Companion captured that posting. For any other posting
+it opens a drawer that cannot load the details, because the catalog endpoint behind it was
 [removed](#retired-catalog-ingest).
 
-**Company Radar** (`/jobs/companies`) is a static list of employers and their public careers boards,
-bundled with the app as `web/apps/jobs/lib/radar/companies-radar.json`. Searching and filtering
-happen in the browser, and choosing an employer opens its own careers page. A member can pin up to
-30 employers (`RADAR_WATCHLIST_LIMIT` in `web/apps/jobs/lib/radar/radarIndex.ts`). The list is
-generated from `../linear-bits/backend/db/seeds/jobtrace_seed.sql`; see
-[scripts](../scripts/README.md#regenerating-the-company-radar).
+- **The directory** is a static list of employers, bundled with the app as
+  `web/apps/jobs/lib/radar/companies-radar.json` and with the server as
+  `backend/internal/careersite/companies.json`. Each employer can be marked as consulting, government
+  services or staffing; one with no mark is a direct employer. Filtering happens in the browser. A
+  member can watch up to 30 employers (`RADAR_WATCHLIST_LIMIT` in
+  `web/apps/jobs/lib/radar/radarIndex.ts`). Both files are generated; see
+  [scripts](../scripts/README.md#regenerating-the-company-directory).
+- **Open-role counts** come from two places. For an employer whose public job board can be read, the
+  server asks that board for its list when a signed-in member looks at the employer, then shares the
+  answer with everyone for 24 hours, or 1 hour when a member asks for a new count. Nothing runs on a
+  schedule. Requests are spaced for each hiring platform, and a platform that answers 429 or 503 is
+  left alone for 5 to 60 minutes. For any other employer, the count is what members came across with
+  Job Companion, and the page labels it as seen.
+- **What is kept** is each role's title, place, link and posting date, at most 300 for one employer
+  (`MaxOpenings` in `backend/internal/careersite/openings.go`). Descriptions are never requested or
+  stored. Job Companion reads the posting itself when the member opens it.
+- **Other job sites.** The same search opens in a new tab on LinkedIn, Indeed, Glassdoor,
+  ZipRecruiter, Google Jobs, Dice, Built In or Wellfound (`BoardLinks.tsx`). Nothing is fetched from
+  those sites.
+- **Add a job** is a form where company and title are required and a pasted description is scored
+  against the main résumé.
+
+| Request | Answers |
+| --- | --- |
+| `GET /api/jobs/companies/openings` | The counts already known for every employer |
+| `POST /api/jobs/companies/openings/refresh` | New counts for 1 to 12 employers. Signed-in members only |
+| `GET /api/jobs/companies/{slug}/openings` | One employer's counts and titles |
+| `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time |
+
+The handlers are in `backend/jobs/company_openings.go`, and the tables are `linear_job.company_openings`
+and `linear_job.company_opening_stats`.
 
 **Offer & Comp Lab** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
@@ -897,6 +923,15 @@ descriptions stay in bounded private observations. The optional tracked-page ref
 default, resets when the connection changes, and runs only on supported employer ATS pages inspected
 by Companion, at most once per posting per ten minutes in a worker lifetime. It never creates
 applications from browsing. Captures never change shared posting fields.
+
+**Share open roles** is a second optional setting, also off by default and reset with the connection.
+While it is on, the check that marks jobs already in the pipeline (`POST
+/api/extension/v1/applications/batch-status` with `"share": true`) also adds the titles, places and
+links listed on an employer's own careers page to that employer's open roles. `SharedOpening` in
+`backend/internal/careersite/openings.go` keeps an item only when its link opens a posting on that
+employer's own careers address, and strips the link of everything but the posting's number. LinkedIn,
+Indeed and unknown hosts are ignored. No member is stored with a shared title. When the server can
+read the employer's board, sharing only prompts a new count.
 
 Job Companion checks an open posting against the pipeline before offering to add it. In **Ask me**
 mode the member confirms each job. In **Automatic** mode it adds the job and offers Undo. See its
@@ -1083,7 +1118,7 @@ AI Apply has three views (`?view=`): **Apply** holds the live runner strip, the 
 Needs you, In progress and Queued, and the run inspector. **Activity** is the history with filters
 and CSV export. **Setup** holds automation, the extension connection, the apply identity, site
 accounts, AI connections, match preferences and skip rules. `?view=queue` opens Apply, and
-`?view=deck` opens Apply on the Company Radar. In Setup, `#apply-preferences` and `#extension` scroll
+`?view=deck` opens Apply on its Companies tab. In Setup, `#apply-preferences` and `#extension` scroll
 to those cards. Members without the plan can still read proof, cancel
 open runs, resolve email reviews and manage saved site accounts.
 

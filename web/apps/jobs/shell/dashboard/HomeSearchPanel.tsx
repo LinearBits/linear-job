@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Search, Star } from 'lucide-react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { companyPath, JOBS_PATHS } from '@jobs/jobsPaths';
 import { filterRadarCompanies } from '@jobs/lib/radar/radarIndex';
 import type { HomeDiscoverData } from './useHomeDiscover';
 
@@ -14,8 +14,8 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
   const query = draft.trim();
   const matches = query ? filterRadarCompanies(data.companies, { query }) : [];
   const href = query
-    ? `${JOBS_PATHS.companies}?${new URLSearchParams({ q: query })}`
-    : JOBS_PATHS.companies;
+    ? `${JOBS_PATHS.search}?${new URLSearchParams({ view: 'companies', q: query })}`
+    : JOBS_PATHS.search;
   return (
     <section
       aria-labelledby={titleId}
@@ -27,13 +27,13 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
         </h1>
         <p className="jobs-hero__sub">
           {data.total !== undefined
-            ? `Explore ${data.total.toLocaleString('en-US')} ${data.total === 1 ? 'employer' : 'employers'} on Company Radar.`
-            : 'Explore employer careers pages with Company Radar.'}
+            ? `Explore ${data.total.toLocaleString('en-US')} ${data.total === 1 ? 'employer' : 'employers'} and what they have open.`
+            : 'Explore employers and what they have open.'}
         </p>
       </div>
       <form
         role="search"
-        aria-label="Company Radar"
+        aria-label="Companies"
         onSubmit={(e) => {
           e.preventDefault();
           void navigate(href);
@@ -66,22 +66,18 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
               : `${matches.length.toLocaleString()} ${matches.length === 1 ? 'company' : 'companies'}`}
           </span>
           {matches.slice(0, 4).map((c) => (
-            <Link
-              className="jobs-hero-chip"
-              key={c.s}
-              to={`${JOBS_PATHS.companies}?${new URLSearchParams({ q: c.n })}`}
-            >
+            <Link className="jobs-hero-chip" key={c.s} to={companyPath(c.s)}>
               {c.n}
             </Link>
           ))}
         </div>
       ) : null}
       <div className="jobs-hero__quick">
-        <Link className="jobs-hero-chip" to={JOBS_PATHS.search}>
+        <Link className="jobs-hero-chip" to={`${JOBS_PATHS.search}?view=roles`}>
           <Search className="size-3.5" aria-hidden />
-          Search job boards
+          Search open roles
         </Link>
-        <Link className="jobs-hero-chip" to={`${JOBS_PATHS.companies}?watchlist=1`}>
+        <Link className="jobs-hero-chip" to={`${JOBS_PATHS.search}?watchlist=1`}>
           <Star className="size-3.5" aria-hidden />
           My watchlist{data.watching.length > 0 ? ` (${data.watching.length})` : ''}
         </Link>

@@ -60,6 +60,7 @@ var allowedInternalDeps = map[string][]string{
 	"internal/applymail":        {},
 	"internal/jobai":            {},
 	"internal/jobmail":          {},
+	"internal/careersite":       {"internal/jobparse", "internal/roles"},
 	"internal/jobparse":         {"internal/postingtext", "jobs/policyrules"},
 	"internal/roles":            {},
 	"internal/postingtext":      {},
@@ -74,7 +75,7 @@ var allowedInternalDeps = map[string][]string{
 	"employer":                  {"access", "eligibility", "internal/jobdb", "internal/postingtext", "internal/resumefocus", "internal/roles", "notify"},
 	"resume":                    {"access", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/resumedates", "internal/resumefocus"},
 	"mailinbound":               {"access", "internal/applymail", "internal/jobai"},
-	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
+	"jobs":                      {"access", "eligibility", "internal/applymail", "internal/careersite", "internal/jobai", "internal/jobdb", "internal/jobdb/postgres", "internal/jobmail", "internal/jobparse", "internal/resumedates", "internal/resumefocus", "internal/roles", "jobs/policyrules", "notify"},
 }
 
 func TestLayerBoundaries(t *testing.T) {

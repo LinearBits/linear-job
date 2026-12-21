@@ -12,7 +12,7 @@ export function useCompanyRadar() {
         if (active) setDataset(data);
       })
       .catch(() => {
-        if (active) setError('Company Radar couldn’t load.');
+        if (active) setError('The company list couldn’t load.');
       });
     return () => {
       active = false;

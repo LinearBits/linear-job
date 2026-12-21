@@ -1,0 +1,268 @@
+import { useState, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { CheckCircle2Icon, Link2Icon } from 'lucide-react';
+import { useSignedIn } from '@jobs/hooks/useSignedIn';
+import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { AlreadyTracked } from '@jobs/shell/pipeline/applications/AlreadyTracked';
+import { trackerCardPath } from '@jobs/shell/pipeline/applications/applicationText';
+import {
+  createManualApplication,
+  type TrackedJob,
+} from '@jobs/shell/pipeline/applications/manualApplicationsApi';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import {
+  createGuestApplicationFromUrl,
+  listGuestApplications,
+} from '@jobs/store/guestPersistence/applicationsStore';
+
+export interface JobDraft {
+  title?: string | undefined;
+  company?: string | undefined;
+  url?: string | undefined;
+  location?: string | undefined;
+}
+
+const TENANT_FIRST = [
+  'greenhouse.io',
+  'lever.co',
+  'ashbyhq.com',
+  'workable.com',
+  'smartrecruiters.com',
+];
+
+/** The employer a job board link names, for an empty company field. */
+function companyFromLink(link: string): string {
+  const url = URL.canParse(link.trim()) ? new URL(link.trim()) : null;
+  if (!url) return '';
+  const host = url.hostname.toLowerCase();
+  const tenant = TENANT_FIRST.some((board) => host.includes(board))
+    ? url.pathname.split('/').find(Boolean)
+    : host.includes('myworkdayjobs.com')
+      ? host.split('.')[0]
+      : '';
+  return (tenant ?? '').replace(/[-_]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function isWebLink(link: string): boolean {
+  const url = URL.canParse(link) ? new URL(link) : null;
+  return Boolean(
+    url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password,
+  );
+}
+
+const FIELD =
+  'rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink placeholder:text-ink3 focus:border-accent focus:outline-none';
+
+function Labelled({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="grid gap-1 text-xs font-medium text-ink2">
+      {label}
+      {children}
+    </label>
+  );
+}
+
+const DUPLICATE = 'This posting is already in Pipeline. Your saved notes are unchanged.';
+
+/** Saves one posting to the pipeline: a role from the list, or one typed in. */
+export function AddJobDialog({ draft, onClose }: { draft: JobDraft; onClose: () => void }) {
+  const signedIn = useSignedIn();
+  const [title, setTitle] = useState(draft.title ?? '');
+  const [url, setUrl] = useState(draft.url ?? '');
+  const [company, setCompany] = useState(draft.company || companyFromLink(draft.url ?? ''));
+  const [location, setLocation] = useState(draft.location ?? '');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [tracked, setTracked] = useState<TrackedJob | null>(null);
+  const [saved, setSaved] = useState<{ id: string; title: string; company: string } | null>(null);
+
+  const save = async (separate = false) => {
+    if (saving) return;
+    setSaved(null);
+    setTracked(null);
+    const input = {
+      title: title.trim(),
+      company: company.trim(),
+      status: 'saved' as const,
+      ...(url.trim() ? { url: url.trim() } : {}),
+      ...(location.trim() ? { location: location.trim() } : {}),
+    };
+    if (!input.title || !input.company) {
+      setError('Enter a role title and a company name.');
+      return;
+    }
+    if (input.url && !isWebLink(input.url)) {
+      setError('Use an http or https posting link without sign-in details.');
+      return;
+    }
+    const notes = description.trim();
+    setSaving(true);
+    setError('');
+    try {
+      let id: string;
+      if (signedIn) {
+        const res = await createManualApplication({
+          ...input,
+          ...(notes ? { description: notes } : {}),
+          ...(separate ? { separate } : {}),
+        });
+        if (!res.ok && res.tracked) {
+          setTracked(res.tracked);
+          return;
+        }
+        if (!res.ok) {
+          setError(
+            res.status === 409 ? DUPLICATE : res.error || 'Could not save this role. Try again.',
+          );
+          return;
+        }
+        id = res.data.id;
+      } else {
+        if (input.url && listGuestApplications().some((item) => item.sourceUrl === input.url)) {
+          setError(DUPLICATE);
+          return;
+        }
+        id = createGuestApplicationFromUrl({ ...input, ...(notes ? { notes } : {}) }).id;
+      }
+      setSaved({ id, title: input.title, company: input.company });
+      setTitle('');
+      setUrl('');
+      setLocation('');
+      setDescription('');
+    } catch {
+      setError('Couldn’t confirm the save. Check Pipeline before trying again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <PipelineDialog
+      title="Add a job"
+      description={
+        signedIn
+          ? 'Saving is private and sends nothing to the employer.'
+          : 'Guest roles stay in this browser until you sign in.'
+      }
+      icon={Link2Icon}
+      className="max-w-xl"
+      onClose={onClose}
+    >
+      <form
+        onChange={() => {
+          setSaved(null);
+          setTracked(null);
+          setError('');
+        }}
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="contents"
+      >
+        <fieldset disabled={saving} className="jobs-dialog__body grid min-w-0 gap-3">
+          <Labelled label="Job link">
+            <input
+              name="url"
+              type="url"
+              value={url}
+              onChange={(event) => {
+                setUrl(event.target.value);
+                if (!company.trim()) setCompany(companyFromLink(event.target.value));
+              }}
+              placeholder="https://jobs.ashbyhq.com/..."
+              className={FIELD}
+            />
+          </Labelled>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Labelled label="Role title *">
+              <input
+                name="title"
+                type="text"
+                required
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="e.g. Senior Backend Engineer"
+                className={FIELD}
+              />
+            </Labelled>
+            <Labelled label="Company *">
+              <input
+                name="company"
+                type="text"
+                required
+                value={company}
+                onChange={(event) => setCompany(event.target.value)}
+                placeholder="e.g. Accenture"
+                className={FIELD}
+              />
+            </Labelled>
+          </div>
+          <Labelled label="Location / work mode">
+            <input
+              name="location"
+              type="text"
+              value={location}
+              onChange={(event) => setLocation(event.target.value)}
+              placeholder="Remote (US) or Austin, TX"
+              className={FIELD}
+            />
+          </Labelled>
+          <Labelled label="Job description (scores your match)">
+            <textarea
+              name="description"
+              rows={4}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Paste the posting to see matched and missing skills"
+              className={FIELD}
+            />
+          </Labelled>
+
+          {error ? (
+            <p role="alert" className="text-xs text-bad">
+              {error}
+            </p>
+          ) : null}
+          {tracked ? (
+            <AlreadyTracked
+              tracked={tracked}
+              busy={saving}
+              onAddSeparately={() => void save(true)}
+            />
+          ) : null}
+          {saved ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-good/40 bg-good/10 p-3 text-xs text-ink"
+            >
+              <span className="inline-flex items-center gap-1.5 font-medium">
+                <CheckCircle2Icon className="size-4 text-good" aria-hidden />
+                Saved {saved.title} at {saved.company}
+              </span>
+              <span className="flex flex-wrap items-center gap-3">
+                <Link to={trackerCardPath(saved.id)} className="jobs-card__link">
+                  Open Pipeline
+                </Link>
+                {signedIn ? (
+                  <Link to={`${JOBS_PATHS.applyAI}?view=saved`} className="jobs-card__link">
+                    Review in AI Apply
+                  </Link>
+                ) : null}
+              </span>
+            </div>
+          ) : null}
+        </fieldset>
+        <div className="jobs-dialog__foot">
+          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+            {saved ? 'Done' : 'Cancel'}
+          </button>
+          <button tabIndex={0} type="submit" disabled={saving} className="jobs-btn-hue">
+            {saving ? 'Saving…' : 'Save to Pipeline'}
+          </button>
+        </div>
+      </form>
+    </PipelineDialog>
+  );
+}

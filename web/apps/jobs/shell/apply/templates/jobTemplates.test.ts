@@ -5,12 +5,11 @@ import {
   TEMPLATE_FAMILIES,
   allJobTemplates,
   fillTemplateText,
-  MAILTO_MAX_LENGTH,
-  mailtoLink,
   searchJobTemplates,
   templatesForStage,
   wordCount,
 } from './jobTemplates';
+import { MAILTO_MAX_LENGTH, mailtoLink } from './mailtoLink';
 
 const KNOWN_TOKENS = new Set(['role', 'company', 'contact', 'myName']);
 

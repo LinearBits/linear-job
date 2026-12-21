@@ -47,6 +47,7 @@ vi.mock('@/platform/config/useSiteConfigFeatures', () => ({
   useFeatureFlag: (key: string) => (key === 'jobs_extension' ? flagsMock.jobs_extension : true),
   useFeatureFlagReader: () => (key: string) =>
     key === 'jobs_extension' ? flagsMock.jobs_extension : true,
+  useSiteContactEmail: () => 'hello@example.com',
 }));
 
 vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({

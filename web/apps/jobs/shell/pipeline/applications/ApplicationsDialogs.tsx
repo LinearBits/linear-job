@@ -2,12 +2,18 @@ import { lazy, Suspense, type ReactNode } from 'react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { NewKitDialog } from '@jobs/shell/apply/kits/NewKitDialog';
 import { ApplicationDetail, type ApplicationDetailNav } from './ApplicationDetail';
-import { CsvImportDialog } from './CsvImportDialog';
-import { QuickAddDialog } from './QuickAddForm';
 import type { PipelineApplications } from './pipelineTypes';
 
+const QuickAddDialog = lazy(() =>
+  import('./QuickAddForm').then((m) => ({ default: m.QuickAddDialog })),
+);
+const CsvImportDialog = lazy(() =>
+  import('./CsvImportDialog').then((m) => ({ default: m.CsvImportDialog })),
+);
+const NewKitDialog = lazy(() =>
+  import('@jobs/shell/apply/kits/NewKitDialog').then((m) => ({ default: m.NewKitDialog })),
+);
 const WorkSearchExportDialog = lazy(() =>
   import('@jobs/shell/hub/workSearch/WorkSearchExportDialog').then((m) => ({
     default: m.WorkSearchExportDialog,
@@ -93,40 +99,46 @@ export function ApplicationsDialogs({
   return (
     <>
       {adding ? (
-        <QuickAddDialog
-          signedIn={signedIn}
-          canAIApply={signedIn && canWrite && canAutoApply}
-          onAddJob={pipeline.addJob}
-          onAddUrl={pipeline.addUrl}
-          onClose={onCloseAdding}
-          onDone={(message, tone = 'good') => {
-            onCloseAdding();
-            push(message, tone);
-            void pipeline.reload();
-          }}
-        />
+        <Suspense fallback={null}>
+          <QuickAddDialog
+            signedIn={signedIn}
+            canAIApply={signedIn && canWrite && canAutoApply}
+            onAddJob={pipeline.addJob}
+            onAddUrl={pipeline.addUrl}
+            onClose={onCloseAdding}
+            onDone={(message, tone = 'good') => {
+              onCloseAdding();
+              push(message, tone);
+              void pipeline.reload();
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {buildingKit ? (
-        <NewKitDialog onClose={onCloseBuildingKit} onCreated={() => pipeline.reload()} />
+        <Suspense fallback={null}>
+          <NewKitDialog onClose={onCloseBuildingKit} onCreated={() => pipeline.reload()} />
+        </Suspense>
       ) : null}
 
       {tabImportDialog}
 
       {importing ? (
-        <CsvImportDialog
-          onAddJob={pipeline.addJob}
-          onAddUrl={pipeline.addUrl}
-          onLookupTracked={pipeline.trackedStatuses}
-          onClose={onCloseImporting}
-          onDone={({ imported, skipped, failed }) => {
-            onCloseImporting();
-            const parts = [`Imported ${imported} ${imported === 1 ? 'role' : 'roles'}`];
-            if (skipped) parts.push(`skipped ${skipped}`);
-            if (failed) parts.push(`${failed} not added`);
-            push(`${parts.join(', ')}.`, imported > 0 ? 'good' : 'info');
-          }}
-        />
+        <Suspense fallback={null}>
+          <CsvImportDialog
+            onAddJob={pipeline.addJob}
+            onAddUrl={pipeline.addUrl}
+            onLookupTracked={pipeline.trackedStatuses}
+            onClose={onCloseImporting}
+            onDone={({ imported, skipped, failed }) => {
+              onCloseImporting();
+              const parts = [`Imported ${imported} ${imported === 1 ? 'role' : 'roles'}`];
+              if (skipped) parts.push(`skipped ${skipped}`);
+              if (failed) parts.push(`${failed} not added`);
+              push(`${parts.join(', ')}.`, imported > 0 ? 'good' : 'info');
+            }}
+          />
+        </Suspense>
       ) : null}
 
       {selected && !dockInStudio ? (
@@ -143,7 +155,9 @@ export function ApplicationsDialogs({
           onOfferAccepted={pipeline.reload}
           onSaveNotes={(notes, base) => pipeline.patch(selected.id, { notes }, base)}
           onPatch={(patch, base) => pipeline.patch(selected.id, patch, base)}
-          onRemove={() => (onRemoveSelected ? onRemoveSelected(selected.id) : pipeline.remove(selected.id))}
+          onRemove={() =>
+            onRemoveSelected ? onRemoveSelected(selected.id) : pipeline.remove(selected.id)
+          }
         />
       ) : null}
 

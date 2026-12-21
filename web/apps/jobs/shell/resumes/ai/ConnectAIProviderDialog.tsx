@@ -1,11 +1,6 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useEffect, useId, useRef, useState } from 'react';
-import {
-  CircleCheck,
-  KeyRound,
-  LockKeyhole,
-  ShieldCheck,
-} from 'lucide-react';
+import { CircleCheck, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
 import {
@@ -94,11 +89,18 @@ function ConnectDialogBody({
 
   const [providerId, setProviderId] = useState<AIProviderId>('anthropic');
   const picked = useRef(false);
-  const { setStatus, providers, customPresets, localEndpointsAllowed, loading, disabled, savedFor } =
-    useAIProviderStatus(!access.needsSignIn, (loaded) => {
-      const preferred = picked.current ? undefined : preferredAIProvider(loaded);
-      if (preferred) setProviderId(preferred);
-    });
+  const {
+    setStatus,
+    providers,
+    customPresets,
+    localEndpointsAllowed,
+    loading,
+    disabled,
+    savedFor,
+  } = useAIProviderStatus(!access.needsSignIn, (loaded) => {
+    const preferred = picked.current ? undefined : preferredAIProvider(loaded);
+    if (preferred) setProviderId(preferred);
+  });
 
   const [apiKey, setApiKey] = useState('');
   const [showKey, setShowKey] = useState(false);
@@ -135,7 +137,14 @@ function ConnectDialogBody({
     if (!labelEdited.current) {
       setLabel(saved?.label || '');
     }
-  }, [provider.defaultBaseUrl, provider.defaultModel, provider.id, saved?.baseUrl, saved?.label, saved?.model]);
+  }, [
+    provider.defaultBaseUrl,
+    provider.defaultModel,
+    provider.id,
+    saved?.baseUrl,
+    saved?.label,
+    saved?.model,
+  ]);
 
   useEffect(() => {
     if (phase === 'done') doneRef.current?.focus();
@@ -324,7 +333,11 @@ function ConnectDialogBody({
     }
     setStatus(result.data);
     setApiKey('');
-    finish((label.trim() || savedFor(target.id)?.label) && target.id === 'custom' ? label.trim() || savedFor(target.id)?.label || target.label : target.label);
+    finish(
+      (label.trim() || savedFor(target.id)?.label) && target.id === 'custom'
+        ? label.trim() || savedFor(target.id)?.label || target.label
+        : target.label,
+    );
   }
 
   const saveModelChange = async () => {
@@ -369,9 +382,9 @@ function ConnectDialogBody({
   const providerDisabled = disabled.has(provider.id);
   const modelChangedFromSaved = Boolean(
     saved &&
-      (model.trim() !== saved.model ||
-        (isCustomOrLocal &&
-          (baseUrl.trim() !== (saved.baseUrl ?? '') || label.trim() !== (saved.label ?? '')))),
+    (model.trim() !== saved.model ||
+      (isCustomOrLocal &&
+        (baseUrl.trim() !== (saved.baseUrl ?? '') || label.trim() !== (saved.label ?? '')))),
   );
 
   return (

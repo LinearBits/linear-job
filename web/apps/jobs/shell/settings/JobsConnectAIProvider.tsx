@@ -1,4 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useNavigate } from 'react-router-dom';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { ConnectAIProviderDialog } from '@jobs/shell/resumes/ai/ConnectAIProviderDialog';

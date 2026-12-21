@@ -27,7 +27,8 @@ function revertBulletInMapping(
   if (pair.section === 'experience') {
     const baseText = isNewBullet
       ? undefined
-      : (baseMapping.experience?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text ?? pair.before);
+      : (baseMapping.experience?.[pair.itemIndex]?.bullets?.[pair.bulletIndex]?.text ??
+        pair.before);
     const experience = (draftMapping.experience ?? []).map((role, ri) => {
       if (ri !== pair.itemIndex) return role;
       const bullets = role.bullets ?? [];
@@ -39,7 +40,10 @@ function revertBulletInMapping(
         ...role,
         bullets: bullets.map((b, bi) => {
           if ((b.text ?? '').trim() === pair.after) return { ...b, text: nextText };
-          if (bi === pair.bulletIndex && !bullets.some((x) => (x.text ?? '').trim() === pair.after)) {
+          if (
+            bi === pair.bulletIndex &&
+            !bullets.some((x) => (x.text ?? '').trim() === pair.after)
+          ) {
             return { ...b, text: nextText };
           }
           return b;
@@ -265,7 +269,9 @@ export function DraftDiffPicker({
                   {draftSkillNames.slice(0, 12).join(', ')}
                   {draftSkillNames.length > 12 ? ` (+${draftSkillNames.length - 12} more)` : ''}
                   {added.length > 0 ? (
-                    <span className="ml-1.5 text-good">+{added.length} added ({added.slice(0, 4).join(', ')})</span>
+                    <span className="ml-1.5 text-good">
+                      +{added.length} added ({added.slice(0, 4).join(', ')})
+                    </span>
                   ) : null}
                   {removed.length > 0 ? (
                     <span className="ml-1.5 text-ink3">−{removed.length} removed</span>

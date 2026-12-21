@@ -17,12 +17,17 @@ describe('JobsRedirect', () => {
     render(
       <MemoryRouter initialEntries={['/jobs/resume-parser?resume=r-1#details']}>
         <Routes>
-          <Route path="/jobs/resume-parser" element={<JobsRedirect to={JOBS_PATHS.resumeParser} />} />
+          <Route
+            path="/jobs/resume-parser"
+            element={<JobsRedirect to={JOBS_PATHS.resumeParser} />}
+          />
           <Route path="/jobs/resumes" element={<LocationEcho />} />
         </Routes>
       </MemoryRouter>,
     );
-    expect(screen.getByTestId('loc').textContent).toBe('/jobs/resumes?view=parser&resume=r-1#details');
+    expect(screen.getByTestId('loc').textContent).toBe(
+      '/jobs/resumes?view=parser&resume=r-1#details',
+    );
   });
 
   it('redirects resume-parser templates cleanly without crashing React Router', () => {

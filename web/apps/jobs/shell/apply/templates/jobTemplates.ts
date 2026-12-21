@@ -642,7 +642,10 @@ export function fillTemplateText(text: string, context: TemplateContext): string
 }
 
 const STAGE_FAMILY: Readonly<Record<ApplicationStatus, TemplateFamily>> = {
-  tentative: 'networking', no_response: 'follow_up', saved: 'networking', in_progress: 'follow_up',
+  tentative: 'networking',
+  no_response: 'follow_up',
+  saved: 'networking',
+  in_progress: 'follow_up',
   applied: 'follow_up',
   interviewing: 'interview',
   offer: 'offer',

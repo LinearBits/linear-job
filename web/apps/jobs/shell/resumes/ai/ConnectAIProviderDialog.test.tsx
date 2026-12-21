@@ -161,8 +161,12 @@ describe('ConnectAIProviderDialog', () => {
 
   it('selects Custom OpenAI-Compatible without crashing or stealing Base URL focus', async () => {
     const { dialog } = renderDialog();
-    fireEvent.click(await within(dialog).findByRole('button', { name: /^Custom OpenAI-Compatible/ }));
-    const urlInput = within(dialog).getByLabelText('Base URL (OpenAI-compatible)') as HTMLInputElement;
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: /^Custom OpenAI-Compatible/ }),
+    );
+    const urlInput = within(dialog).getByLabelText(
+      'Base URL (OpenAI-compatible)',
+    ) as HTMLInputElement;
     urlInput.focus();
     fireEvent.change(urlInput, { target: { value: 'https://api.together.xyz/v1' } });
     expect(document.activeElement).toBe(urlInput);

@@ -15,7 +15,13 @@ import { cn } from '@/lib/utils/cn';
 import { randomId } from '@linearbits/shared/randomId';
 import { formatMoney } from '@jobs/lib/format';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
-import { createJobOffer, deleteJobOffer, listJobOffers, updateJobOffer, type JobOfferRecord } from '@jobs/shell/jobs/data/featuresApi';
+import {
+  createJobOffer,
+  deleteJobOffer,
+  listJobOffers,
+  updateJobOffer,
+  type JobOfferRecord,
+} from '@jobs/shell/jobs/data/featuresApi';
 import { estimateBandPercentile, listStaticCompBands } from '@jobs/lib/radar/staticCompBenchmarks';
 import { MarketCard } from '@jobs/shell/market/marketUi';
 import { NegotiationPlanContent } from '@jobs/shell/pipeline/applications/ApplicationOfferCard';
@@ -291,7 +297,11 @@ export function OfferComparison({
 }) {
   const [offers, setOffers] = useState<OfferDraft[]>(readOffers);
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
-  const [bench, setBench] = useState<{ offeredPercentile: number; p50: number; currency: string } | null>(null);
+  const [bench, setBench] = useState<{
+    offeredPercentile: number;
+    p50: number;
+    currency: string;
+  } | null>(null);
   const [syncing, setSyncing] = useState(false);
   // What Clear wiped, so one click can bring it back.
   const [cleared, setCleared] = useState<OfferDraft[] | null>(null);
@@ -374,7 +384,11 @@ export function OfferComparison({
       );
       setBench(
         band
-          ? { offeredPercentile: estimateBandPercentile(topAnnual, band), p50: band.p50, currency: band.currency }
+          ? {
+              offeredPercentile: estimateBandPercentile(topAnnual, band),
+              p50: band.p50,
+              currency: band.currency,
+            }
           : null,
       );
     }
@@ -390,7 +404,10 @@ export function OfferComparison({
   };
   const removeOffer = (offer: OfferDraft) => {
     const index = offers.findIndex((item) => item.id === offer.id);
-    setOffers((current) => { const next = current.filter((item) => item.id !== offer.id); return next.length < MIN_OFFERS ? [...next, blankOffer()] : next; });
+    setOffers((current) => {
+      const next = current.filter((item) => item.id !== offer.id);
+      return next.length < MIN_OFFERS ? [...next, blankOffer()] : next;
+    });
     if (!signedIn || !offer.serverId) return;
     void deleteJobOffer(offer.serverId)
       .then((res) => {

@@ -93,7 +93,8 @@ export function ApplicationDetail({
   /** `base`: the row the edit started from, so a save notices changes made elsewhere meanwhile. */
   onSaveNotes: (notes: string, base?: Application) => Promise<PipelineMutationResult>;
   onPatch?:
-    ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>) | undefined;
+    | ((patch: ApplicationPatch, base?: Application) => Promise<PipelineMutationResult>)
+    | undefined;
   onRemove: () => Promise<PipelineMutationResult>;
 }) {
   const posting = useApplicationPosting(row);

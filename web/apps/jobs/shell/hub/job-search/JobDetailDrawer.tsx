@@ -19,7 +19,12 @@ import {
 } from '@jobs/shell/jobs/data/jobsApi';
 import { jobsHref, searchJobPath } from '@jobs/jobsPaths';
 import { recordRecentJob, recordViewedJob } from '@jobs/hooks/useJobsUiPrefs';
-import { companionCanOpenJob, isPlainPrimaryClick, jobCompanionHandoff, openJobWithCompanion } from '@jobs/shell/hub/shared/companionCapabilities';
+import {
+  companionCanOpenJob,
+  isPlainPrimaryClick,
+  jobCompanionHandoff,
+  openJobWithCompanion,
+} from '@jobs/shell/hub/shared/companionCapabilities';
 import { RoleFastTrackPlaybookPanel } from '@jobs/shell/hub/shared/RoleFastTrackPlaybookPanel';
 import { detectAts } from './atsTargeting';
 import { JobIntelligenceSections } from './JobIntelligenceSections';
@@ -189,7 +194,15 @@ export function JobDetailDrawer({
     actions.canOpenPosting && companionCanOpenJob(actions.companion.state, job?.applyUrl);
   const openPostingWithCompanion = (tab: 'apply' | 'job' = 'apply') => {
     if (!job) return;
-    void openJobWithCompanion(actions.companion.openJob, job.applyUrl, jobCompanionHandoff(job, application, { tab, resumeId: actions.chosenResumeId, fallbackResumeId: activeResumeId }));
+    void openJobWithCompanion(
+      actions.companion.openJob,
+      job.applyUrl,
+      jobCompanionHandoff(job, application, {
+        tab,
+        resumeId: actions.chosenResumeId,
+        fallbackResumeId: activeResumeId,
+      }),
+    );
   };
 
   const loadJob = async () => {

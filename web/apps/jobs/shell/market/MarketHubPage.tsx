@@ -123,7 +123,9 @@ export function MarketHubPage() {
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-[1_1_20rem]">
           <h2 className="heading-title text-ink">Salaries &amp; offers</h2>
-          <p className="text-xs text-ink3">{STATIC_COMP_SNAPSHOT_LABEL} · Saved offers sync to your account when signed in</p>
+          <p className="text-xs text-ink3">
+            {STATIC_COMP_SNAPSHOT_LABEL} · Saved offers sync to your account when signed in
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <JobsSegmented
@@ -356,9 +358,7 @@ export function MarketHubPage() {
               <select
                 aria-label="Offer comparison currency"
                 value={offersCurrency}
-                onChange={(e) =>
-                  setOffersCurrency(e.target.value as 'USD' | 'EUR' | 'GBP' | 'CAD')
-                }
+                onChange={(e) => setOffersCurrency(e.target.value as 'USD' | 'EUR' | 'GBP' | 'CAD')}
                 className="rounded-lg border border-edge bg-bg px-2 py-1 text-xs font-medium text-ink"
               >
                 <option value="USD">USD</option>

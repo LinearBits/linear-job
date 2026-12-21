@@ -43,7 +43,8 @@ function MockInterviewAILink() {
         type="button"
         onClick={() =>
           connectAI.openConnectAi({
-            reason: 'Connect your LLM provider for tailored mock interview questions on your own tokens.',
+            reason:
+              'Connect your LLM provider for tailored mock interview questions on your own tokens.',
           })
         }
         className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"

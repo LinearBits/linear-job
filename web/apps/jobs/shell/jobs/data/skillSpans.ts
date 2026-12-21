@@ -7,8 +7,6 @@ export {
   findTitleSpans,
   getLiveTechSkillCategories,
   getLiveTechSkills,
-  loadSkillVocabulary,
-  resetSkillVocabularyLoad,
   SKILL_BASELINE_IDS,
   skillDedupKey,
   skillEntryFor,

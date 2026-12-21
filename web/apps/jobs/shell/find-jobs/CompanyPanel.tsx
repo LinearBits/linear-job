@@ -134,7 +134,7 @@ function CountedLine({
   else if (stats?.source === 'companion')
     text = `Titles members came across with Job Companion, last ${when}. The full list is on their site.`;
   else if (!radarReadable(company))
-    text = `${company.n}’s own site isn’t counted here. Browse it with Job Companion and the roles you see are added for everyone.`;
+    text = `${company.n}’s own site isn’t counted here. Turn on “Share open roles” in Job Companion’s settings, and the roles you browse there are added for everyone.`;
   else if (failed || stats?.failed)
     text = when
       ? `Their board didn’t answer. These numbers are from ${when}.`

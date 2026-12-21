@@ -275,7 +275,7 @@ describe('Companies & Jobs: one company', () => {
 
   it('points to Job Companion for a site it does not read, and never asks for it', async () => {
     open('/jobs/search?company=delta&q=delta&view=companies');
-    expect(await screen.findByText(/Browse it with Job Companion/)).toBeTruthy();
+    expect(await screen.findByText(/Turn on “Share open roles”/)).toBeTruthy();
     await settle();
     expect(counted()).toEqual([]);
   });

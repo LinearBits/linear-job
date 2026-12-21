@@ -11,7 +11,7 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
   return (
     <section
       aria-label="Search job boards"
-      className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs text-ink3"
+      className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 whitespace-nowrap text-xs text-ink3"
     >
       <span>{role ? `Search “${role}” on` : 'Search on'}</span>
       <ul className="contents" aria-label="Job boards">

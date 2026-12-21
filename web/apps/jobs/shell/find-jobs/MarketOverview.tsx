@@ -25,8 +25,8 @@ export function MarketOverview({
     let all = 0;
     let boards = 0;
     for (const company of companies) {
-      const stats = counts.loaded.get(company.s);
-      const board = stats?.source === 'board' ? stats : undefined;
+      const stats = counts.stats.get(company.s);
+      const board = stats?.source === 'board' && stats.checkedAt ? stats : undefined;
       if (board) {
         boards++;
         all += board.openRoles ?? 0;
@@ -41,7 +41,7 @@ export function MarketOverview({
     }
     added.sort((a, b) => b.fresh - a.fresh);
     return { byType: totals, growing: added.slice(0, 6), counted: boards, open: all };
-  }, [companies, counts.loaded]);
+  }, [companies, counts.stats]);
 
   return (
     <div className="flex flex-col gap-4 p-4">

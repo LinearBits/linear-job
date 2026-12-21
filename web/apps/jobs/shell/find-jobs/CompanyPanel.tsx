@@ -58,6 +58,7 @@ function RoleMix({ stats }: { stats: OpeningStats }) {
   const mix = stats.roleMix ?? [];
   if (!mix.length || !stats.openRoles) return null;
   const top = mix[0]?.count ?? 1;
+  const other = stats.openRoles - mix.reduce((sum, item) => sum + item.count, 0);
   return (
     <section aria-label="What they hire for" className="grid gap-1.5">
       <h3 className="text-xs font-medium text-ink2">What they hire for</h3>
@@ -80,6 +81,9 @@ function RoleMix({ stats }: { stats: OpeningStats }) {
           </li>
         ))}
       </ul>
+      {other > 0 ? (
+        <p className="text-xs text-ink3">and {other.toLocaleString()} in other areas</p>
+      ) : null}
     </section>
   );
 }
@@ -125,6 +129,8 @@ function CountedLine({
   const when = relativeTime(stats?.checkedAt);
   let text: string;
   if (busy) text = `Counting ${company.n}’s open roles…`;
+  else if (counts.waiting.has(company.s))
+    text = 'Their hiring platform asked us to slow down. Try again in a few minutes.';
   else if (stats?.source === 'companion')
     text = `Titles members came across with Job Companion, last ${when}. The full list is on their site.`;
   else if (!radarReadable(company))
@@ -208,7 +214,9 @@ export function CompanyPanel({
       <header className="grid gap-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <h2 className="wrap-anywhere text-base font-semibold text-ink">{company.n}</h2>
+            <h2 className="wrap-anywhere text-base font-semibold text-ink max-lg:sr-only">
+              {company.n}
+            </h2>
             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink3">
               <CompanyTypeTags company={company} />
               {company.d ? (

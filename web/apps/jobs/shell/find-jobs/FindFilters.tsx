@@ -91,7 +91,7 @@ function Toggle({
       aria-pressed={on}
       onClick={() => onChange(!on)}
       className={cn(
-        'inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
+        'inline-flex h-8 shrink-0 items-center gap-1 rounded-full border px-3 text-xs font-medium transition-colors',
         on
           ? 'border-accent bg-accent/10 text-accent'
           : 'border-edge text-ink2 hover:border-ink3 hover:text-ink',
@@ -181,7 +181,7 @@ export function FindFilters({
           />
         ) : null}
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
         <div role="group" aria-label="Company type" className="contents">
           {types.map((type) => (
             <Toggle
@@ -234,7 +234,10 @@ export function FindFilters({
           />
         ) : null}
         {!roles && hasCounts ? (
-          <label htmlFor={sortId} className="ml-auto flex items-center gap-1.5 text-xs text-ink3">
+          <label
+            htmlFor={sortId}
+            className="flex shrink-0 items-center gap-1.5 text-xs text-ink3 sm:ml-auto"
+          >
             Sort
             <select
               id={sortId}

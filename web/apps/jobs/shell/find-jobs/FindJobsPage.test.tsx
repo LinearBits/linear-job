@@ -166,11 +166,24 @@ describe('Companies & Jobs: companies', () => {
     const before = names();
     await settle();
     expect(counted()).toEqual([{ companies: ['acme', 'echo'], force: false }]);
-    expect(await screen.findAllByText('900')).toHaveLength(2);
+    const list = within(screen.getByRole('list', { name: 'Companies' }));
+    expect(await list.findAllByText('900')).toHaveLength(2);
     expect(names()).toEqual(before);
     fireEvent.click(screen.getByRole('button', { name: /^Staffing 1/ }));
     await settle();
     expect(counted()).toHaveLength(1);
+  });
+
+  it('adds up only the companies that were counted', async () => {
+    refresh = (slugs) => ({
+      ok: true,
+      data: {
+        companies: slugs.map((slug) => board(slug, 0, { openRoles: null, checkedAt: null })),
+      },
+    });
+    open();
+    await settle();
+    expect(screen.getByText(/^52 open roles at the 2 companies counted so far/)).toBeTruthy();
   });
 
   it('reads nothing for a visitor and still lists every company', async () => {
@@ -227,6 +240,7 @@ describe('Companies & Jobs: one company', () => {
     const panel = within(await screen.findByRole('complementary', { name: 'Beacon Consulting' }));
     expect(await panel.findByText('412')).toBeTruthy();
     expect(panel.getByText('Engineering')).toBeTruthy();
+    expect(panel.getByText('and 403 in other areas')).toBeTruthy();
     expect(panel.getByText('Newest 2 of 412 roles')).toBeTruthy();
     expect(
       panel.getByRole('link', { name: 'See all 412 on their site' }).getAttribute('href'),
@@ -251,6 +265,12 @@ describe('Companies & Jobs: one company', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Count now' }));
     await waitFor(() => expect(screen.getAllByText('77').length).toBeGreaterThan(0));
     expect(counted().at(-1)).toEqual({ companies: ['acme'], force: true });
+  });
+
+  it('explains a platform that is taking no more requests', async () => {
+    open('/jobs/search?company=acme');
+    expect(await screen.findByText(/platform asked us to slow down/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Count now' })).toBeTruthy();
   });
 
   it('points to Job Companion for a site it does not read, and never asks for it', async () => {

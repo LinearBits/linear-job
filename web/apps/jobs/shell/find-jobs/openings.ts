@@ -116,6 +116,7 @@ export function useOpeningCounts() {
   const query = useAccountQuery(canRead ? allStats : null);
   const [counted, setCounted] = useState<ReadonlyMap<string, OpeningStats>>(new Map());
   const [counting, setCounting] = useState<ReadonlySet<string>>(new Set());
+  const [waiting, setWaiting] = useState<ReadonlySet<string>>(new Set());
 
   const data = query.data ?? NO_STATS;
   const loaded = useMemo(() => new Map(data.map((item) => [item.slug, item])), [data]);
@@ -132,8 +133,17 @@ export function useOpeningCounts() {
       },
     );
     if (result.ok) {
-      const found = result.data?.companies ?? [];
-      setCounted((now) => new Map([...now, ...found.map((item) => [item.slug, item] as const)]));
+      const found = new Map((result.data?.companies ?? []).map((item) => [item.slug, item]));
+      setCounted((now) => new Map([...now, ...found]));
+      setWaiting((now) => {
+        const next = new Set(now);
+        for (const slug of slugs) {
+          const item = found.get(slug);
+          if (item?.failed || isCountedToday(item)) next.delete(slug);
+          else next.add(slug);
+        }
+        return next;
+      });
       for (const slug of slugs) void invalidateAccountQueries(['jobs', 'company-openings', slug]);
     }
     setCounting((now) => new Set([...now].filter((slug) => !slugs.includes(slug))));
@@ -149,6 +159,8 @@ export function useOpeningCounts() {
     loaded,
     stats,
     counting,
+    /** Asked for, but their hiring platform is taking no more requests right now. */
+    waiting,
     count,
   };
 }

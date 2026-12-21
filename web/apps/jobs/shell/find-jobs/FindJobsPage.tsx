@@ -427,7 +427,7 @@ function UnlistedCompany({
 }) {
   return (
     <div className="grid gap-3 p-4">
-      <h2 className="wrap-anywhere text-base font-semibold text-ink">{name}</h2>
+      <h2 className="wrap-anywhere text-base font-semibold text-ink max-lg:sr-only">{name}</h2>
       <p className="text-xs text-ink3">
         This company isn’t in the directory yet. Look for its roles on the job boards:
       </p>

@@ -205,7 +205,7 @@ func TestCompanyOpeningsRoute(t *testing.T) {
 
 func TestSearchOpeningsQuery(t *testing.T) {
 	h, store, _ := openingsHandler(allowAuth{id: "p1"})
-	rec := serveOpenings(h, http.MethodGet, "/api/jobs/openings?q=Java+Capgemini&remote=true&offset=60&type=consulting&companies=capgemini,1password", "")
+	rec := serveOpenings(h, http.MethodGet, "/api/jobs/openings?q=Java+Capgemini&place=Remote&offset=60&type=consulting&companies=capgemini,1password", "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("search = %d %s", rec.Code, rec.Body.String())
 	}
@@ -218,7 +218,7 @@ func TestSearchOpeningsQuery(t *testing.T) {
 	}
 
 	store.query, store.found = openingsQuery{}, make([]CompanyOpening, openingsPageSize+1)
-	rec = serveOpenings(h, http.MethodGet, "/api/jobs/openings?q=a+b+c+d+e+f+g+h", "")
+	rec = serveOpenings(h, http.MethodGet, "/api/jobs/openings?q=a+b+c+d+e+f+g+h&place=+Austin", "")
 	var answer struct {
 		Roles []CompanyOpening
 		More  bool
@@ -226,7 +226,7 @@ func TestSearchOpeningsQuery(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &answer); err != nil || len(answer.Roles) != openingsPageSize || !answer.More {
 		t.Errorf("page = %d roles, more %v, %v", len(answer.Roles), answer.More, err)
 	}
-	if len(store.query.Words) != maxOpeningWords || store.query.Companies != nil {
+	if store.query.Place != "austin" || store.query.Remote || len(store.query.Words) != maxOpeningWords || store.query.Companies != nil {
 		t.Errorf("query = %+v", store.query)
 	}
 

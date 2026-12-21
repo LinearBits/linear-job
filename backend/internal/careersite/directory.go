@@ -136,11 +136,11 @@ func Find(slug string) (Company, bool) {
 }
 
 // SlugsOfKind lists the employers of one kind (consulting, government or
-// staffing); "product" is every employer with none of them.
+// staffing); "direct" is every employer that hires for itself.
 func SlugsOfKind(kind string) []string {
 	var slugs []string
 	for slug, c := range loadDirectory().bySlug {
-		if slices.Contains(c.Kinds, kind) || (kind == "product" && len(c.Kinds) == 0) {
+		if slices.Contains(c.Kinds, kind) || (kind == "direct" && len(c.Kinds) == 0) {
 			slugs = append(slugs, slug)
 		}
 	}

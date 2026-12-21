@@ -16,11 +16,8 @@ export const JobsHome = preloadableLazy(() =>
 export const JobsOverviewPage = preloadableLazy(() =>
   import('@jobs/shell/onboarding/JobsOverviewPage').then((m) => m.JobsOverviewPage),
 );
-export const JobsSearchRoute = preloadableLazy(() =>
-  import('@jobs/shell/hub/job-search/JobsSearchRoute').then((m) => m.JobsSearchRoute),
-);
-export const CompaniesPage = preloadableLazy(() =>
-  import('@jobs/shell/market').then((m) => m.CompaniesPage),
+export const FindJobsPage = preloadableLazy(() =>
+  import('@jobs/shell/find-jobs/FindJobsPage').then((m) => m.FindJobsPage),
 );
 export const ResumesPage = preloadableLazy(() =>
   import('@jobs/shell/resumes/ResumesPage').then((m) => m.ResumesPage),
@@ -59,8 +56,8 @@ const AI_APPLY = [ApplyKitLayout, AIApplyPage];
 /** The lazy pages each address opens, a redirect's destination included; first match wins. */
 const PAGES_BY_PATH: readonly (readonly [path: string, pages: readonly Page[]])[] = [
   [JOBS_PATHS.overview, [JobsOverviewPage]],
-  [JOBS_PATHS.search, [JobsSearchRoute]],
-  [JOBS_PATHS.companies, [CompaniesPage]],
+  [JOBS_PATHS.search, [FindJobsPage]],
+  [JOBS_PATHS.companies, [FindJobsPage]],
   [JOBS_PATHS.followUps, [PipelineLayout, FollowUpsPage]],
   [JOBS_PATHS.inbox, [PipelineLayout, InboxPage]],
   [JOBS_PATHS.interviews, INTERVIEWS],

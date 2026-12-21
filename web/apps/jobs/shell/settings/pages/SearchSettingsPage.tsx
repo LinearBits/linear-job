@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Banknote, Building2, Layers, Search, Target, X } from 'lucide-react';
+import { Banknote, Layers, Search, Target, X } from 'lucide-react';
 import { chromeText, cn, FormItemLayout } from '@linearbits/sdk/ui';
 import { JobSearchPreferencesSection } from '@/shell/jobsSettingsSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
@@ -24,8 +24,8 @@ const SECTIONS: readonly SectionJumpLink[] = [
 const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: JOBS_PATHS.search,
-    label: 'Scout & Intake',
-    description: 'Capture roles from any company careers page into your pipeline.',
+    label: 'Companies & Jobs',
+    description: 'See who is hiring, watch companies, and save roles to your pipeline.',
     icon: Search,
   },
   {
@@ -33,12 +33,6 @@ const RELATED: readonly RelatedSettingsLink[] = [
     label: 'Match preferences',
     description: 'Configure target titles, places, and pay floor.',
     icon: Target,
-  },
-  {
-    to: JOBS_PATHS.companies,
-    label: 'Company Radar',
-    description: 'Explore employers and pin or hide companies directly.',
-    icon: Building2,
   },
   {
     to: JOBS_PATHS.salaries,
@@ -80,7 +74,7 @@ export function SearchSettingsPage() {
     <JobsSettingsPageShell
       icon={Search}
       title="Search & board"
-      description="Configure your weekly application target, saved lists, and role capture defaults for Scout & Intake."
+      description="Configure your weekly application target, saved lists, and role capture defaults for Companies & Jobs."
       sections={SECTIONS}
       relatedLinks={RELATED}
       actions={
@@ -96,7 +90,7 @@ export function SearchSettingsPage() {
           </button>
         ) : (
           <Link to={JOBS_PATHS.search} className="jobs-btn-soft">
-            Open Scout &amp; Intake
+            Open Companies &amp; Jobs
           </Link>
         )
       }

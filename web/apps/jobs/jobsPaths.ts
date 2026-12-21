@@ -57,6 +57,15 @@ export function searchJobPath(jobId: string): string {
   return `${JOBS_PATHS.search}?job=${encodeURIComponent(jobId)}`;
 }
 
+/** Find jobs with one employer open, by directory slug or by name; `add` opens the save form. */
+export function companyPath(slugOrName: string, options?: { add?: boolean }): string {
+  const params = new URLSearchParams({
+    company: slugOrName,
+    ...(options?.add ? { add: '1' } : {}),
+  });
+  return `${JOBS_PATHS.search}?${params}`;
+}
+
 /** Job search with a pre-applied query string (already `?`-prefixed or empty). */
 export function searchPath(search = ''): string {
   return `${JOBS_PATHS.search}${search}`;

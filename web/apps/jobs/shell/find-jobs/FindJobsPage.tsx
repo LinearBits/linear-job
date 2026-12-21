@@ -1,0 +1,445 @@
+import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Building2Icon, PlusIcon } from 'lucide-react';
+import { LoadMoreSentinel, WorkspacePageHeader } from '@linearbits/sdk/ui';
+import { useMediaQuery } from '@/lib/utils/useMediaQuery';
+import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
+import {
+  filterRadarCompanies,
+  findRadarCompany,
+  RADAR_WATCHLIST_LIMIT,
+  radarReadable,
+  type RadarCompany,
+} from '@jobs/lib/radar/radarIndex';
+import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
+import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
+import { AddJobDialog, type JobDraft } from './AddJobDialog';
+import { BoardLinks } from './BoardLinks';
+import { CompanyList } from './CompanyList';
+import { CompanyPanel } from './CompanyPanel';
+import { FindFilters } from './FindFilters';
+import { useFindParams, type CompanySort } from './findParams';
+import { MarketOverview } from './MarketOverview';
+import {
+  isCountedToday,
+  useOpeningCounts,
+  type Opening,
+  type OpeningSearch,
+  type OpeningStats,
+} from './openings';
+import { RolesList } from './RolesList';
+
+const LinkedJobDrawer = lazy(() =>
+  import('@jobs/shell/hub/job-search/LinkedJobDrawer').then((m) => ({
+    default: m.LinkedJobDrawer,
+  })),
+);
+
+const PAGE_SIZE = 40;
+/** Companies counted on their own when a list settles, a few to a request. */
+const AUTO_COUNT = 12;
+const COUNT_BATCH = 6;
+const SETTLE_MS = 700;
+
+function sortCompanies(
+  companies: RadarCompany[],
+  sort: CompanySort,
+  stats: ReadonlyMap<string, OpeningStats>,
+): RadarCompany[] {
+  if (sort === 'name') return companies;
+  const field = sort === 'new' ? 'newRoles' : 'openRoles';
+  const value = (company: RadarCompany) => stats.get(company.s)?.[field] ?? -1;
+  return companies.toSorted((a, b) => value(b) - value(a));
+}
+
+/**
+ * Companies & Jobs (`/jobs/search`): the company directory with how many roles each
+ * employer has open, the titles collected so far, and the same search on every
+ * job board. Nothing is crawled: a company is counted when someone looks at it.
+ */
+export function FindJobsPage() {
+  return <FindJobs key={jobsAccountScope()} />;
+}
+
+function FindJobs() {
+  const { dataset, error, retry } = useCompanyRadar();
+  const { state, set, clear } = useFindParams();
+  const counts = useOpeningCounts();
+  const { canCount, count, loaded, ready, stats } = counts;
+  const watchlist = useRadarWatchlist();
+  const pins = useMemo(() => new Set(watchlist.pins), [watchlist.pins]);
+  const wide = useMediaQuery('(min-width: 1024px)');
+  const [draft, setDraft] = useState<JobDraft | null>(null);
+  const query = useDeferredValue(state.q);
+
+  const companies = dataset?.companies;
+  const matching = useMemo(() => {
+    if (!companies || state.view !== 'companies') return [];
+    const found = filterRadarCompanies(companies, {
+      query,
+      type: state.type,
+      providers: state.providers,
+      watchlistOnly: state.watching,
+      watchlist: pins,
+    }).filter((company) => {
+      const known = loaded.get(company.s);
+      return (!state.hiring || known?.newRoles) && (!state.remote || known?.remoteRoles);
+    });
+    return sortCompanies(found, state.sort, loaded);
+  }, [companies, loaded, pins, query, state]);
+
+  const listKey = `${query}|${state.type ?? ''}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
+  const [paging, setPaging] = useState({ key: listKey, size: PAGE_SIZE });
+  const size = paging.key === listKey ? paging.size : PAGE_SIZE;
+  const shown = useMemo(() => matching.slice(0, size), [matching, size]);
+
+  const statsNow = useRef(stats);
+  statsNow.current = stats;
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    if (!canCount || !ready || !shown.length) return;
+    const timer = setTimeout(() => {
+      const due = shown
+        .filter((company) => {
+          const known = statsNow.current.get(company.s);
+          return (
+            radarReadable(company) &&
+            !known?.failed &&
+            !isCountedToday(known) &&
+            !asked.current.has(company.s)
+          );
+        })
+        .slice(0, AUTO_COUNT)
+        .map((company) => company.s);
+      for (const slug of due) asked.current.add(slug);
+      for (let i = 0; i < due.length; i += COUNT_BATCH) void count(due.slice(i, i + COUNT_BATCH));
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [canCount, count, ready, shown]);
+
+  const settledPlace = useSettled(state.place);
+  const settledQuery = useSettled(state.q);
+  const search = useMemo<OpeningSearch>(
+    () => ({
+      q: settledQuery.trim(),
+      place: settledPlace.trim(),
+      type: state.type ?? '',
+      remote: state.remote,
+      companies: state.watching ? watchlist.pins : undefined,
+    }),
+    [settledPlace, settledQuery, state.remote, state.type, state.watching, watchlist.pins],
+  );
+  const searchKey = JSON.stringify(search);
+  const [rolePages, setRolePages] = useState({ key: searchKey, pages: 1 });
+  const pages = rolePages.key === searchKey ? rolePages.pages : 1;
+
+  const selected = useMemo(
+    () => (companies ? findRadarCompany(companies, state.company) : undefined),
+    [companies, state.company],
+  );
+  const unlisted = Boolean(companies && state.company && !selected);
+  const openCompany = (company: RadarCompany) => set({ company: company.s }, { push: true });
+  const saveRole = (role: Opening | undefined, company: string) => {
+    setDraft({ title: role?.title, company, url: role?.url, location: role?.location });
+    set({ add: '1' });
+  };
+  const closeAdd = () => {
+    setDraft(null);
+    set({ add: '' });
+  };
+
+  const panel = selected ? (
+    <CompanyPanel
+      key={selected.s}
+      company={selected}
+      counts={counts}
+      pinned={pins.has(selected.s)}
+      pending={watchlist.pending === selected.s}
+      pinsDisabled={watchlist.disabled}
+      onToggleWatch={() => void watchlist.toggle(selected.s)}
+      onSave={(role) => saveRole(role, selected.n)}
+    />
+  ) : unlisted ? (
+    <UnlistedCompany
+      name={state.company}
+      onAdd={() => saveRole(undefined, state.company)}
+      onClose={() => set({ company: '' })}
+    />
+  ) : null;
+
+  const filtered = Boolean(
+    state.q ||
+    state.place ||
+    state.type ||
+    state.providers.length ||
+    state.watching ||
+    state.hiring ||
+    state.remote,
+  );
+
+  return (
+    <JobsScrollFrame width="wide">
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 py-4">
+        <WorkspacePageHeader
+          variant="inline"
+          title="Companies & Jobs"
+          subtitle={`${dataset ? `${dataset.count.toLocaleString()} companies` : 'Companies'}, what they have open, and every job board in one search.`}
+          actions={
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => saveRole(undefined, selected?.n ?? '')}
+              className="jobs-btn-hue"
+            >
+              <PlusIcon className="size-4" aria-hidden />
+              Add a job
+            </button>
+          }
+        />
+        <FindFilters
+          state={state}
+          set={set}
+          dataset={dataset}
+          watching={watchlist.pins.length}
+          hasCounts={loaded.size > 0}
+        />
+        <BoardLinks role={state.q.trim()} place={state.place.trim()} />
+        <WatchlistNotice watchlist={watchlist} />
+
+        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <section
+            aria-label={state.view === 'roles' ? 'Open roles' : 'Company directory'}
+            className="min-w-0 overflow-hidden rounded-xl border border-edge bg-panel"
+          >
+            {error ? (
+              <p role="alert" className="p-4 text-sm text-bad">
+                The company list couldn’t load.{' '}
+                <button tabIndex={0} type="button" className="underline" onClick={retry}>
+                  Try again
+                </button>
+              </p>
+            ) : !companies ? (
+              <p role="status" className="p-6 text-center text-sm text-ink3">
+                Loading companies…
+              </p>
+            ) : state.view === 'roles' ? (
+              counts.canRead ? (
+                <>
+                  <ListBar filtered={filtered} onClear={clear}>
+                    Titles from companies counted in the last two weeks, newest first
+                  </ListBar>
+                  <RolesList
+                    key={searchKey}
+                    search={search}
+                    pages={pages}
+                    companies={companies}
+                    empty={
+                      filtered
+                        ? 'No collected title matches. Try the job boards above, or open a company to count its roles.'
+                        : 'No titles yet. Open a company to count its roles.'
+                    }
+                    onMore={() => setRolePages({ key: searchKey, pages: pages + 1 })}
+                    onOpenCompany={openCompany}
+                    onSave={saveRole}
+                  />
+                </>
+              ) : (
+                <p className="p-6 text-center text-sm text-ink2">
+                  Sign in to search the titles collected here, or use the job boards above.
+                </p>
+              )
+            ) : !shown.length ? (
+              <div className="p-8 text-center">
+                <Building2Icon className="mx-auto mb-2 size-7 text-ink3" aria-hidden />
+                <p className="text-sm font-medium text-ink">
+                  {state.watching && !pins.size
+                    ? 'You aren’t watching any companies yet.'
+                    : 'No companies match.'}
+                </p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  {state.q && counts.canRead ? (
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      onClick={() => set({ view: 'roles' })}
+                      className="jobs-btn-hue"
+                    >
+                      Search open roles for “{state.q}”
+                    </button>
+                  ) : null}
+                  <button tabIndex={0} type="button" onClick={clear} className="jobs-btn-soft">
+                    Show all companies
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <ListBar filtered={filtered} onClear={clear}>
+                  {matching.length.toLocaleString()}{' '}
+                  {matching.length === 1 ? 'company' : 'companies'}
+                </ListBar>
+                <CompanyList
+                  companies={shown}
+                  selected={selected?.s}
+                  counts={counts}
+                  pins={pins}
+                  pending={watchlist.pending}
+                  pinsDisabled={watchlist.disabled}
+                  onOpen={openCompany}
+                  onToggleWatch={(company) => void watchlist.toggle(company.s)}
+                />
+                {matching.length > shown.length ? (
+                  <LoadMoreSentinel
+                    loadedCount={shown.length}
+                    remaining={matching.length - shown.length}
+                    onLoadMore={() => setPaging({ key: listKey, size: size + PAGE_SIZE })}
+                  />
+                ) : null}
+              </>
+            )}
+          </section>
+
+          {wide ? (
+            <aside
+              aria-label={selected ? selected.n : 'Overview'}
+              className="sticky top-3 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto rounded-xl border border-edge bg-panel"
+            >
+              {panel ??
+                (companies ? (
+                  <MarketOverview
+                    companies={companies}
+                    counts={counts}
+                    onPickType={(type) => set({ view: 'companies', type })}
+                    onOpen={openCompany}
+                  />
+                ) : null)}
+            </aside>
+          ) : null}
+        </div>
+      </div>
+
+      {!wide && panel && !state.adding ? (
+        <PipelineDialog
+          title={selected?.n ?? state.company}
+          icon={Building2Icon}
+          className="max-w-xl"
+          onClose={() => set({ company: '' })}
+        >
+          {panel}
+        </PipelineDialog>
+      ) : null}
+      {state.adding ? (
+        <AddJobDialog
+          draft={draft ?? { company: state.company, title: state.q, url: state.postingUrl }}
+          onClose={closeAdd}
+        />
+      ) : null}
+      {state.job ? (
+        <Suspense fallback={null}>
+          <LinkedJobDrawer
+            jobId={state.job}
+            onClose={() => set({ job: '' })}
+            onSelectJob={(job) => set({ job }, { push: true })}
+          />
+        </Suspense>
+      ) : null}
+    </JobsScrollFrame>
+  );
+}
+
+/** The value once it has stopped changing, so typing sends one request. */
+function useSettled(value: string): string {
+  const [settled, setSettled] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(value), 300);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return settled;
+}
+
+function ListBar({
+  filtered,
+  onClear,
+  children,
+}: {
+  filtered: boolean;
+  onClear: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-edge px-3 py-2 text-xs text-ink3">
+      <span role="status">{children}</span>
+      {filtered ? (
+        <button tabIndex={0} type="button" onClick={onClear} className="jobs-card__link">
+          Clear filters
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function WatchlistNotice({ watchlist }: { watchlist: ReturnType<typeof useRadarWatchlist> }) {
+  if (watchlist.issue === 'full')
+    return (
+      <p role="status" className="text-xs text-warn">
+        Your watchlist is full. Stop watching one of your {RADAR_WATCHLIST_LIMIT} companies to add
+        another.
+      </p>
+    );
+  if (watchlist.issue === 'save')
+    return (
+      <p role="alert" className="text-xs text-bad">
+        Couldn’t save that change. Try the watch button again.
+      </p>
+    );
+  if (watchlist.issue === 'temporary')
+    return (
+      <p role="status" className="text-xs text-ink2">
+        This watchlist is temporary because browser storage is unavailable.
+      </p>
+    );
+  if (watchlist.unavailable)
+    return (
+      <p role="status" className="text-xs text-ink2">
+        Can’t refresh your watchlist. Showing what this device has.{' '}
+        <button
+          tabIndex={0}
+          type="button"
+          className="underline"
+          onClick={() => void watchlist.retry()}
+        >
+          Retry
+        </button>
+      </p>
+    );
+  return null;
+}
+
+function UnlistedCompany({
+  name,
+  onAdd,
+  onClose,
+}: {
+  name: string;
+  onAdd: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <div className="grid gap-3 p-4">
+      <h2 className="wrap-anywhere text-base font-semibold text-ink">{name}</h2>
+      <p className="text-xs text-ink3">
+        This company isn’t in the directory yet. Look for its roles on the job boards:
+      </p>
+      <BoardLinks role={name} place="" />
+      <div className="flex flex-wrap gap-2">
+        <button tabIndex={0} type="button" onClick={onAdd} className="jobs-btn-hue">
+          Add a role here
+        </button>
+        <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
+          Close
+        </button>
+      </div>
+    </div>
+  );
+}

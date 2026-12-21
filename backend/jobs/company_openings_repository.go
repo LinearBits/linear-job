@@ -214,6 +214,9 @@ func (r *Repository) SearchCompanyOpenings(ctx context.Context, q openingsQuery)
 	if q.Companies != nil {
 		where.WriteString("\n   and o.company_slug = any(" + arg(q.Companies) + "::text[])")
 	}
+	if q.Place != "" {
+		where.WriteString("\n   and lower(o.location) like " + arg("%"+likeEscaper.Replace(q.Place)+"%"))
+	}
 	if q.Remote {
 		where.WriteString("\n   and o.remote")
 	}

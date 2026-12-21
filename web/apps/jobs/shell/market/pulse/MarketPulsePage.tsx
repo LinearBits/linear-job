@@ -237,7 +237,7 @@ function PulseBody({
       <MarketCard
         title="Who is hiring"
         caption={`Most tech roles posted in the last ${days} days.`}
-        action={<MarketCardLink to={JOBS_PATHS.companies}>All companies</MarketCardLink>}
+        action={<MarketCardLink to={JOBS_PATHS.search}>All companies</MarketCardLink>}
       >
         <PulseCompanies companies={pulse.topHiring} days={days} />
       </MarketCard>
@@ -447,7 +447,7 @@ function PulseMore({ market }: { market: string }) {
             hue="teal"
             label="Companies hiring"
             hint="Every employer with open tech roles"
-            to={JOBS_PATHS.companies}
+            to={JOBS_PATHS.search}
             close={close}
           />
           <MenuLabel>How it’s counted</MenuLabel>

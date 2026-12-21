@@ -59,10 +59,9 @@ describe('studioStore', () => {
     expect(clean.pins.every((pin) => !('zone' in pin))).toBe(true);
   });
 
-  it('starts new users with Home’s two views pinned', () => {
+  it('starts new users with Companies & Jobs pinned', () => {
     expect(readStudioPrefs().pins.map((pin) => [pin.id, pin.to])).toEqual([
       ['page:search', '/jobs/search'],
-      ['page:companies', '/jobs/companies'],
     ]);
   });
 

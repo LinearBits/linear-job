@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsStatPills, type JobsStat } from '@jobs/design/components/JobsCommandRow';
-import { JOBS_PATHS, inboxPath, inboxThreadPath } from '@jobs/jobsPaths';
+import { companyPath, JOBS_PATHS, inboxPath, inboxThreadPath } from '@jobs/jobsPaths';
 import { formatMediumDateTime } from '@jobs/lib/format/formatDate';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
@@ -194,27 +194,24 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
       title="Company watchlist"
       action={{
         label: 'Manage',
-        to: watching.length ? `${JOBS_PATHS.companies}?watchlist=1` : JOBS_PATHS.companies,
+        to: watching.length ? `${JOBS_PATHS.search}?watchlist=1` : JOBS_PATHS.search,
       }}
     >
       {error ? (
-        <p className="text-sm text-ink2">Watchlist unavailable. Retry from Company Radar.</p>
+        <p className="text-sm text-ink2">Watchlist unavailable. Retry from Companies &amp; Jobs.</p>
       ) : total === undefined ? (
         <Skeleton className="h-12 w-full" />
       ) : watching.length === 0 ? (
         <CompactPrompt
           title="Keep track of target employers"
           hint="Pin companies in this browser to revisit their careers pages."
-          action={<ActionLink to={JOBS_PATHS.companies}>Choose companies</ActionLink>}
+          action={<ActionLink to={JOBS_PATHS.search}>Choose companies</ActionLink>}
         />
       ) : (
         <ul>
           {watching.slice(0, 4).map((item) => (
             <li key={item.s}>
-              <Link
-                className={rowLinkClass}
-                to={`${JOBS_PATHS.companies}?${new URLSearchParams({ q: item.n, watchlist: '1' })}`}
-              >
+              <Link className={rowLinkClass} to={companyPath(item.s)}>
                 <RowMark name={item.n} />
                 <span className="truncate">{item.n}</span>
                 <ArrowRight className="ml-auto size-3.5" aria-hidden />

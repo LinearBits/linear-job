@@ -68,9 +68,11 @@ type openingsQuery struct {
 	Words []openingWord
 	// Companies limits the search; nil means every employer.
 	Companies []string
-	Remote    bool
-	Limit     int
-	Offset    int
+	// Place is part of a location, in lower case.
+	Place  string
+	Remote bool
+	Limit  int
+	Offset int
 }
 
 type companyOpeningsStore interface {
@@ -252,6 +254,11 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 		Remote: params.Get("remote") == "true",
 		// One more than a page says whether there is another.
 		Limit: openingsPageSize + 1,
+	}
+	if place := strings.ToLower(strings.TrimSpace(clampLen(params.Get("place"), maxDirectoryQueryLen))); place == "remote" {
+		query.Remote = true
+	} else {
+		query.Place = place
 	}
 	if raw := params.Get("offset"); raw != "" {
 		offset, err := strconv.Atoi(raw)

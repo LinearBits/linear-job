@@ -42,23 +42,15 @@ const DEFAULT_RIGHT_WIDTH = 340;
 export const MIN_RIGHT_WIDTH = 288;
 export const MAX_RIGHT_WIDTH = 480;
 
-/** Home's two views have no header button of their own; the rest do. */
+/** Companies & Jobs has no header button of its own; the other pages do. */
 const DEFAULT_PINS: StudioPin[] = [
   {
     id: 'page:search',
     kind: 'page',
-    label: 'Scout',
-    subtitle: 'Paste a URL or JD to analyze & save',
+    label: 'Companies & Jobs',
+    subtitle: 'Who is hiring, and what is open',
     to: JOBS_PATHS.search,
     createdAt: 1,
-  },
-  {
-    id: 'page:companies',
-    kind: 'page',
-    label: 'Radar',
-    subtitle: '2,325 employers & direct career links',
-    to: JOBS_PATHS.companies,
-    createdAt: 2,
   },
 ];
 

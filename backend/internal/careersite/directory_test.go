@@ -24,8 +24,8 @@ func TestSlugsOfKind(t *testing.T) {
 			t.Errorf("%s is not listed as a consultancy", slug)
 		}
 	}
-	if slices.Contains(consulting, "1password") || !slices.Contains(SlugsOfKind("product"), "1password") {
-		t.Error("1Password should be a product company")
+	if slices.Contains(consulting, "1password") || !slices.Contains(SlugsOfKind("direct"), "1password") {
+		t.Error("1Password hires for itself")
 	}
 	if got := SlugsOfKind("nonsense"); len(got) != 0 {
 		t.Errorf("unknown kind matched %d companies", len(got))

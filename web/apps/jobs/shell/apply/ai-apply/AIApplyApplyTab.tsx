@@ -117,7 +117,7 @@ interface AIApplyApplyTabProps {
 /**
  * Unified single-screen split workbench for AI Apply:
  * Left rail (Queue + pinned Needs you + batch controls),
- * Center stage (Inspector / Company Radar / Saved jobs + docked live event stream),
+ * Center stage (Inspector / Companies / Saved jobs + docked live event stream),
  * Right rail / drawer (Engine controls, guardrails, pacing, live readiness).
  */
 export function AIApplyApplyTab({
@@ -198,7 +198,7 @@ export function AIApplyApplyTab({
     }
   }, [emailReviews, selectedEmailReviewId]);
 
-  // Power-user keyboard triage: J/K move across queue, X toggles batch checkbox, D switches to Company Radar.
+  // Power-user keyboard triage: J/K move across queue, X toggles batch checkbox, D switches to Companies.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.defaultPrevented) return;
@@ -292,7 +292,7 @@ export function AIApplyApplyTab({
 
   const stageTabs: { id: CockpitStage; label: string; icon: typeof Layers }[] = [
     { id: 'inspector', label: 'Inspector', icon: Layers },
-    { id: 'discover', label: 'Company Radar', icon: Sparkles },
+    { id: 'discover', label: 'Companies', icon: Sparkles },
     { id: 'saved', label: 'Saved jobs', icon: Bookmark },
   ];
 
@@ -431,7 +431,7 @@ export function AIApplyApplyTab({
                         : 'No active runs waiting right now'}
                     </h3>
                     <p className="mt-1 text-[12px] text-ink3">
-                      Find an opening on Company Radar or choose a saved role to review.
+                      Find a company that is hiring or choose a saved role to review.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -441,7 +441,7 @@ export function AIApplyApplyTab({
                       onClick={() => onSetStage('discover')}
                     >
                       <Sparkles className="size-3.5" aria-hidden />
-                      Open Company Radar
+                      Find companies
                     </button>
                     <button
                       type="button"

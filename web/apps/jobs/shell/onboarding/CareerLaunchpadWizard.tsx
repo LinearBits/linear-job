@@ -402,9 +402,9 @@ export function CareerLaunchpadWizard({
             </li>
           </ol>
           <div className="flex flex-wrap gap-2">
-            <Link to={JOBS_PATHS.companies} className="jobs-btn-hue">
+            <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
               <BriefcaseBusiness className="size-3.5" aria-hidden />
-              Open Company Radar
+              Browse companies
             </Link>
             <Link to={JOBS_PATHS.mockInterviews} className="jobs-btn-soft">
               Open Mock Interviews

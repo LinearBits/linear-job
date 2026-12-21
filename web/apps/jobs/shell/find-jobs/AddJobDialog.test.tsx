@@ -21,7 +21,7 @@ import {
   listGuestApplications,
   deleteGuestApplication,
 } from '@jobs/store/guestPersistence/applicationsStore';
-import { JobsSearchRoute } from './JobsSearchRoute';
+import { AddJobDialog, type JobDraft } from './AddJobDialog';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -34,45 +34,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-vi.mock('./LinkedJobDrawer', () => ({
-  LinkedJobDrawer: ({ jobId, onClose }: { jobId: string; onClose: () => void }) => (
-    <div role="dialog" aria-label={`Posting ${jobId}`}>
-      <button type="button" onClick={onClose}>
-        Close posting
-      </button>
-    </div>
-  ),
-}));
+function draw(draft: JobDraft) {
+  const onClose = vi.fn();
+  render(
+    <MemoryRouter>
+      <AddJobDialog draft={draft} onClose={onClose} />
+    </MemoryRouter>,
+  );
+  return onClose;
+}
 
-describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
-  it('opens the posting a link names and returns to the page when it closes', async () => {
-    render(
-      <MemoryRouter initialEntries={['/jobs/search?job=job-9']}>
-        <JobsSearchRoute />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByRole('dialog', { name: 'Posting job-9' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close posting' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(screen.getByRole('heading', { name: 'Find jobs' })).toBeTruthy();
-  });
-
-  it('opens one search on every job board', () => {
-    render(
-      <MemoryRouter initialEntries={['/jobs/search']}>
-        <JobsSearchRoute />
-      </MemoryRouter>,
-    );
-    fireEvent.change(screen.getByLabelText('Role or skill'), { target: { value: 'C++ & Go' } });
-    fireEvent.change(screen.getByLabelText('City or remote'), { target: { value: 'Austin, TX' } });
-    const href = (name: string) =>
-      new URL(screen.getByRole('link', { name }).getAttribute('href') ?? '');
-    expect(href('LinkedIn').searchParams.get('keywords')).toBe('C++ & Go');
-    expect(href('LinkedIn').searchParams.get('location')).toBe('Austin, TX');
-    expect(href('Indeed').searchParams.get('q')).toBe('C++ & Go');
-    expect(href('Indeed').searchParams.get('l')).toBe('Austin, TX');
-  });
-
+describe('AddJobDialog', () => {
   it('sends a pasted description as the posting text, so the role gets a match', async () => {
     fireEvent.click(openCapture());
     await waitFor(() =>
@@ -84,11 +56,7 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
   });
 
   function openCapture() {
-    render(
-      <MemoryRouter initialEntries={['/jobs/search?company=Solaris&q=Engineer']}>
-        <JobsSearchRoute />
-      </MemoryRouter>,
-    );
+    draw({ company: 'Solaris', title: 'Engineer' });
     fireEvent.change(screen.getByLabelText(/Job description/i), {
       target: { value: 'Remote with benefits' },
     });
@@ -174,11 +142,7 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
   });
 
   it('captures a pasted role URL directly into Pipeline and offers AI Apply', async () => {
-    render(
-      <MemoryRouter initialEntries={['/jobs/search?company=Stripe']}>
-        <JobsSearchRoute />
-      </MemoryRouter>,
-    );
+    draw({ company: 'Stripe' });
     expect((screen.getByLabelText(/^Company/i) as HTMLInputElement).value).toBe('Stripe');
 
     fireEvent.change(screen.getByLabelText(/Role title/i), {
@@ -203,5 +167,20 @@ describe('JobsSearchRoute (Zero-Crawl Scout & Direct Intake)', () => {
     expect(screen.getByRole('link', { name: 'Review in AI Apply' }).getAttribute('href')).toBe(
       '/jobs/apply/ai?view=saved',
     );
+  });
+
+  it.each([
+    ['https://jobs.ashbyhq.com/open-ai/1', 'Open Ai'],
+    ['https://acme.wd1.myworkdayjobs.com/en-US/careers/job/1', 'Acme'],
+    ['https://example.com/jobs/1', ''],
+  ])('names the employer from %s', (url, company) => {
+    draw({ url });
+    expect((screen.getByLabelText(/^Company/i) as HTMLInputElement).value).toBe(company);
+  });
+
+  it('closes from its own button', () => {
+    const onClose = draw({});
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });

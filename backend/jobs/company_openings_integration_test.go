@@ -109,6 +109,7 @@ func TestCompanyOpeningsRepositoryIntegration(t *testing.T) {
 		{"a wildcard is not one", openingsQuery{Words: []openingWord{{Text: "j_va"}}}, nil},
 		{"the company by name", openingsQuery{Words: []openingWord{{Text: "itest", Companies: []string{board}}, {Text: "data"}}}, []string{"https://a.test/3"}},
 		{"chosen companies", openingsQuery{Companies: []string{board}}, []string{"https://a.test/1", "https://a.test/3"}},
+		{"a place", openingsQuery{Place: "aust"}, []string{"https://a.test/1"}},
 		{"remote only", openingsQuery{Companies: []string{board}, Remote: true}, nil},
 	} {
 		if got := search(tc.query); !reflect.DeepEqual(got, tc.want) {

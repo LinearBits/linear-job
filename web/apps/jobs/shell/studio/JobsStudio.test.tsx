@@ -111,8 +111,7 @@ describe('Jobs Studio components', () => {
         .getAllByRole('link')
         .map((link) => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
     ).toEqual([
-      ['Scout & Intake', null],
-      ['Company Radar', null],
+      ['Companies & Jobs', null],
       ['Offer Lab', null],
       ['Comp Bands', 'page'],
     ]);
@@ -219,9 +218,9 @@ describe('Jobs Studio components', () => {
     );
     expect(screen.queryByRole('button', { name: /^Pinned/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Pinned & notes/i }));
-    expect(screen.getByText('(2)').parentElement?.textContent).toBe('Pinned (2)');
-    expect(screen.getAllByText('Scout')).toHaveLength(1);
-    expect(screen.getAllByText('Radar')).toHaveLength(1);
+    expect(screen.getByText('(1)').parentElement?.textContent).toBe('Pinned (1)');
+    const pinned = within(screen.getByRole('tabpanel'));
+    expect(pinned.getAllByText('Companies & Jobs')).toHaveLength(1);
   });
 
   it('opens the current drawer group and reveals the others on demand', () => {
@@ -257,7 +256,6 @@ describe('Jobs Studio components', () => {
       '/jobs/pipeline/scheduler',
       '/jobs/pipeline/interviews/mock',
       '/jobs/search',
-      '/jobs/companies',
       '/jobs/market',
       '/jobs/market/salaries',
       '/jobs/apply/ai',
@@ -270,7 +268,6 @@ describe('Jobs Studio components', () => {
       '/jobs/employer',
       // Pins
       '/jobs/search',
-      '/jobs/companies',
     ]);
     expect(
       within(pages)
@@ -280,7 +277,7 @@ describe('Jobs Studio components', () => {
     ).toEqual(['Pipeline', 'Find jobs', 'Apply', 'Pinned']);
     const applications = within(pages).getByRole('link', { name: /^Applications/ });
     expect(within(applications).getByRole('img', { name: '4 active applications' })).toBeTruthy();
-    const [findJobs] = within(pages).getAllByRole('link', { name: /^Scout/ });
+    const [findJobs] = within(pages).getAllByRole('link', { name: /^Companies & Jobs/ });
     expect(findJobs!.getAttribute('aria-current')).toBe('page');
 
     fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));

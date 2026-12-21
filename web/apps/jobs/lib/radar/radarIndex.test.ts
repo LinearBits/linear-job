@@ -14,11 +14,11 @@ import {
 } from './staticCompBenchmarks';
 
 describe('Company Radar static dataset', () => {
-  it('loads all 2,325 companies with zero network fetches', async () => {
+  it('loads all 2,414 companies with zero network fetches', async () => {
     const data = await loadCompanyRadar();
     expect(data.version).toBe(1);
-    expect(data.count).toBe(2325);
-    expect(data.companies.length).toBe(2325);
+    expect(data.count).toBe(2414);
+    expect(data.companies.length).toBe(2414);
     expect(data.providers.ashby).toBeGreaterThan(500);
     expect(data.providers.greenhouse).toBeGreaterThan(500);
   });

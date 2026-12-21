@@ -26,7 +26,7 @@ function draw(changes: Partial<HomeDiscoverData> = {}) {
   return data;
 }
 afterEach(cleanup);
-describe('Home Company Radar', () => {
+describe('Home companies', () => {
   it('links straight to an employer and prefills the display name on capture', () => {
     draw({ watching: [company] });
     const board = screen.getByRole('link', { name: 'Open Acme & Co careers page' });
@@ -34,7 +34,10 @@ describe('Home Company Radar', () => {
     expect(board.getAttribute('rel')).toContain('noopener');
     expect(
       screen.getByRole('link', { name: 'Save a role at Acme & Co' }).getAttribute('href'),
-    ).toBe('/jobs/search?company=Acme+%26+Co');
+    ).toBe('/jobs/search?company=acme&add=1');
+    expect(screen.getByRole('link', { name: 'Acme & Co' }).getAttribute('href')).toBe(
+      '/jobs/search?company=acme',
+    );
     expect(screen.getByLabelText('Pinned')).toBeTruthy();
     expect(screen.queryByText(/open roles/i)).toBeNull();
   });
@@ -46,7 +49,7 @@ describe('Home Company Radar', () => {
   it('leaves a directory link when every suggestion is hidden', () => {
     draw({ featured: [] });
     expect(screen.getByRole('link', { name: 'Browse the directory' }).getAttribute('href')).toBe(
-      '/jobs/companies',
+      '/jobs/search',
     );
   });
   it('provides a working retry when the directory fails', () => {

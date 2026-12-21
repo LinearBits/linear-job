@@ -85,13 +85,8 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     records: (flags) => [
       {
         href: JOBS_PATHS.search,
-        title: 'Job board',
-        description: 'Browse open tech roles with your saved defaults.',
-      },
-      {
-        href: JOBS_PATHS.companies,
-        title: 'Companies directory',
-        description: 'Starred and hidden companies on the board.',
+        title: 'Companies & Jobs',
+        description: 'Employers, their open roles, and the companies you watch.',
       },
       ...(flags.market
         ? [

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ExternalLink, Plus, Star } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
-import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { companyPath, JOBS_PATHS } from '@jobs/jobsPaths';
 import { radarBoardUrl, radarProviderLabel } from '@jobs/lib/radar/radarIndex';
 import type { HomeDiscoverData } from './useHomeDiscover';
 
@@ -12,13 +12,13 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
       <header className="jobs-home-section__head jobs-discover-head">
         <div>
           <h2 id="jobs-home-companies" className="jobs-home-section__title heading-section">
-            Company Radar
+            Companies
           </h2>
           <p className="jobs-home-section__hint">
             Check openings on each employer’s site, then save a role to track it.
           </p>
         </div>
-        <Link to={JOBS_PATHS.companies} className="jobs-card__link">
+        <Link to={JOBS_PATHS.search} className="jobs-card__link">
           All companies <ArrowRight className="size-3.5" aria-hidden />
         </Link>
       </header>
@@ -40,7 +40,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
       ) : !featured.length ? (
         <p className="jobs-home-empty">
           No employers to show here.{' '}
-          <Link className="jobs-card__link" to={JOBS_PATHS.companies}>
+          <Link className="jobs-card__link" to={JOBS_PATHS.search}>
             Browse the directory
           </Link>
         </p>
@@ -59,7 +59,9 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
                     />
                   ) : null}
                   <h3 className="truncate text-sm font-semibold text-ink" title={company.n}>
-                    {company.n}
+                    <Link to={companyPath(company.s)} className="hover:text-accent">
+                      {company.n}
+                    </Link>
                   </h3>
                 </div>
                 <span className="text-xs text-ink3">{radarProviderLabel(company.p)}</span>
@@ -76,7 +78,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
                     </a>
                   ) : null}
                   <Link
-                    to={`${JOBS_PATHS.search}?${new URLSearchParams({ company: company.n })}`}
+                    to={companyPath(company.s, { add: true })}
                     className="jobs-card__link"
                     aria-label={`Save a role at ${company.n}`}
                   >

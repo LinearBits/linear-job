@@ -313,7 +313,7 @@ describe('Get started', () => {
     });
     renderPage();
     expect(await screen.findByText(/You're all set/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Open Company Radar' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Browse companies' })).toBeTruthy();
     expect(screen.getByTestId('get-started-quick-launch')).toBeTruthy();
   });
 
@@ -348,7 +348,9 @@ describe('Get started', () => {
     });
     renderPage();
     expect(
-      await screen.findByText('AI Apply is a Pro feature. Upgrade to enable it for roles you choose.'),
+      await screen.findByText(
+        'AI Apply is a Pro feature. Upgrade to enable it for roles you choose.',
+      ),
     ).toBeTruthy();
     expect(screen.queryByText('AI Apply is ready for roles you choose.')).toBeNull();
     expect(await screen.findByText(/AI Apply is part of/)).toBeTruthy();

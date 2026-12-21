@@ -27,9 +27,9 @@ import { JobsLiveFeedbackStage } from './JobsLiveFeedbackStage';
 const CAPABILITIES = [
   {
     id: 'scout',
-    title: 'Scout & Company Radar',
+    title: 'Companies & Jobs',
     summary:
-      'Search engineering openings, watch target employers, and save roles from any career page.',
+      'See which employers are hiring, watch the ones you want, and save roles from any careers page.',
     href: JOBS_PATHS.search,
     icon: Search,
   },
@@ -135,8 +135,8 @@ export function JobsOverviewPage() {
                   <span className="lb-hero-accent">Track every application.</span>
                 </h1>
                 <p className="lb-hero-lede">
-                  Capture openings from Company Radar, tailor résumés and cover letters to each job
-                  description, manage your pipeline, and coordinate interviews from one workspace.
+                  See who is hiring, tailor résumés and cover letters to each job description,
+                  manage your pipeline, and coordinate interviews from one workspace.
                 </p>
 
                 <div className="lb-hero-actions">
@@ -188,8 +188,8 @@ export function JobsOverviewPage() {
 
                 {!viewer.loading && !viewer.signedIn && (
                   <p className="lb-hero-fine">
-                    Explore Company Radar and capture roles free. Sign in to sync your pipeline and
-                    enable AI Apply.
+                    Browse companies and save roles free. Sign in to sync your pipeline and enable
+                    AI Apply.
                   </p>
                 )}
               </div>

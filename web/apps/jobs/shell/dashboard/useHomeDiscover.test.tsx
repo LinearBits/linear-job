@@ -15,9 +15,9 @@ beforeEach(() => {
 });
 
 describe('useHomeDiscover (Zero-Crawl Company Radar)', () => {
-  it('loads the static 2,325-employer radar with zero crawled catalog fetches', async () => {
+  it('loads the static 2,414-employer radar with zero crawled catalog fetches', async () => {
     const { result } = renderHook(() => useHomeDiscover());
-    await waitFor(() => expect(result.current.total).toBe(2325));
+    await waitFor(() => expect(result.current.total).toBe(2414));
     expect(result.current.featured).toHaveLength(8);
     expect(result.current.watching).toEqual([]);
   });
@@ -29,7 +29,7 @@ describe('useHomeDiscover (Zero-Crawl Company Radar)', () => {
       JSON.stringify({ hiddenCompanies: ['10a labs'] }),
     );
     const { result } = renderHook(() => useHomeDiscover());
-    await waitFor(() => expect(result.current.total).toBe(2325));
+    await waitFor(() => expect(result.current.total).toBe(2414));
     const names = result.current.featured.map((c) => c.n);
     expect(result.current.watching.map((c) => c.s)).toEqual(['anthropic', 'cursor']);
     expect(names.slice(0, 2)).toEqual(['Anthropic', 'Cursor']);

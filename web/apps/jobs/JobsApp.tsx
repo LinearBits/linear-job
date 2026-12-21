@@ -22,13 +22,12 @@ import {
 } from '@jobs/shell/pipeline';
 import { AIApplyPage, ApplyKitLayout, WritingKitHubPage } from '@jobs/shell/apply';
 import {
-  CompaniesPage,
   ConnectAppPage,
   EmployerRoute,
+  FindJobsPage,
   GetStartedPage,
   JobsHome,
   JobsOverviewPage,
-  JobsSearchRoute,
   JobsSettingsPage,
   MarketHubPage,
   MarketLayout,
@@ -83,15 +82,6 @@ function JobsNotFound() {
   );
 }
 
-/** Home › Companies: the employer directory in Home's scrolling frame. */
-function CompaniesRoute() {
-  return (
-    <JobsScrollFrame width="wide">
-      <CompaniesPage />
-    </JobsScrollFrame>
-  );
-}
-
 /** A member's private surface; an impersonating admin sees a notice instead. */
 function PrivateRoute({ surface, children }: { surface: PrivateSurface; children: ReactNode }) {
   const { hidden } = useJobsPrivateSurface();
@@ -115,8 +105,11 @@ export function JobsRoutes() {
       <Route path="/jobs" element={<JobsRootLayout />}>
         <Route element={<JobsHubLayout />}>
           <Route index element={<JobsHome />} />
-          <Route path="search" element={<JobsSearchRoute />} />
-          <Route path="companies" element={<CompaniesRoute />} />
+          <Route path="search" element={<FindJobsPage />} />
+          <Route
+            path="companies"
+            element={<JobsRedirect to={`${JOBS_PATHS.search}?view=companies`} />}
+          />
         </Route>
         <Route path="pipeline" element={<PipelineLayout />}>
           <Route index element={<ApplicationsPage />} />

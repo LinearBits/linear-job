@@ -56,7 +56,6 @@ type sameJobCandidate struct {
 	company    string
 	location   string
 	keys       [2]string
-	sites      []string
 	appliedAt  *time.Time
 	createdAt  time.Time
 	updatedAt  time.Time
@@ -86,7 +85,7 @@ func (r *Repository) sameJobCandidates(ctx context.Context, pid pgtype.UUID) ([]
 			a.status, a.job_title, a.job_company,
 			coalesce(a.capture_payload->>'title', ''), coalesce(a.capture_payload->>'company', ''),
 			coalesce(nullif(a.capture_payload->>'location', ''), j.location, ''),
-			coalesce(a.capture_payload->'seenOn', '[]'::jsonb),
+			coalesce(a.capture_payload->'seenOn', '[]'::jsonb), coalesce(a.capture_payload->>'applyUrl', ''),
 			coalesce(j.apply_url, ''), a.applied_at, a.created_at, a.updated_at
 		from linear_job.jobtrace_applications a
 		left join linear_job.jobtrace_jobs j on j.id = a.job_id
@@ -101,11 +100,11 @@ func (r *Repository) sameJobCandidates(ctx context.Context, pid pgtype.UUID) ([]
 	candidates := make([]sameJobCandidate, 0, 64)
 	for rows.Next() {
 		var c sameJobCandidate
-		var capturedTitle, capturedCompany, applyURL string
+		var capturedTitle, capturedCompany, capturedApplyURL, applyURL string
 		var seenOn json.RawMessage
 		if err := rows.Scan(&c.record.ApplicationID, &c.record.SourceURL, &c.record.CanonicalURL, &c.record.ATSProvider,
 			&c.record.ATSTenant, &c.record.ExternalJobID, &c.status, &c.title, &c.company,
-			&capturedTitle, &capturedCompany, &c.location, &seenOn, &applyURL, &c.appliedAt, &c.createdAt, &c.updatedAt); err != nil {
+			&capturedTitle, &capturedCompany, &c.location, &seenOn, &capturedApplyURL, &applyURL, &c.appliedAt, &c.createdAt, &c.updatedAt); err != nil {
 			return nil, err
 		}
 		page := firstNonBlank(c.record.CanonicalURL, c.record.SourceURL, applyURL)
@@ -116,12 +115,8 @@ func (r *Repository) sameJobCandidates(ctx context.Context, pid pgtype.UUID) ([]
 		if c.keys[0] == "" && c.keys[1] == "" {
 			continue
 		}
-		if site := jobSite(page); site != "" {
-			c.sites = append(c.sites, site)
-			c.sightedURL = append(c.sightedURL, page)
-		}
+		c.sightedURL = []string{page, extensionApplyURL(capturedApplyURL), extensionApplyURL(applyURL)}
 		for _, sighting := range decodeJobSightings(seenOn) {
-			c.sites = append(c.sites, sighting.Site)
 			c.sightedURL = append(c.sightedURL, sighting.URL)
 		}
 		if c.record.SourceURL == "" {
@@ -144,33 +139,49 @@ func (c *sameJobCandidate) possible(reason string) *PossibleDuplicate {
 }
 
 // anotherPosting reports a different opening under the same title: another
-// requisition on the same applicant system, or another ad on the same site.
+// requisition on the same applicant system, or another ad on the same site. An
+// ad this job was already found on is never one.
 func (c *sameJobCandidate) anotherPosting(lookup ExtensionCaptureLookup) bool {
+	sameSite := false
+	for _, seen := range c.sightedURL {
+		if !jobparse.SameJobSite(lookup.CanonicalURL, seen) {
+			continue
+		}
+		if sameAd(lookup.CanonicalURL, seen) {
+			return false
+		}
+		sameSite = true
+	}
 	if lookup.ATSProvider != "" && lookup.ATSProvider != "generic" && lookup.ATSProvider == c.record.ATSProvider &&
 		lookup.ExternalJobID != "" && c.record.ExternalJobID != "" {
 		return lookup.ExternalJobID != c.record.ExternalJobID
 	}
-	site := jobSite(lookup.CanonicalURL)
-	for i, seen := range c.sites {
-		if site == "" || seen != site {
-			continue
-		}
-		if !oneJobPath(lookup.CanonicalURL, c.sightedURL[i]) {
-			return true
-		}
-	}
-	return false
+	return sameSite
 }
 
-// oneJobPath is true for a posting and its own apply page.
+// sameAd reports two links on one site that open the same posting.
+func sameAd(a, b string) bool {
+	if id := jobparse.BoardPostingID(a); id != "" {
+		return id == jobparse.BoardPostingID(b)
+	}
+	return oneJobPath(a, b)
+}
+
+// oneJobPath is true for a posting and its own apply page, not for a list of
+// jobs and one posting under it.
 func oneJobPath(a, b string) bool {
 	left, lerr := url.Parse(a)
 	right, rerr := url.Parse(b)
 	if lerr != nil || rerr != nil || left.RawQuery != right.RawQuery {
 		return false
 	}
-	x, y := strings.TrimSuffix(left.Path, "/")+"/", strings.TrimSuffix(right.Path, "/")+"/"
-	return strings.Count(x, "/") > 2 && strings.Count(y, "/") > 2 && (strings.HasPrefix(x, y) || strings.HasPrefix(y, x))
+	short, long := strings.TrimSuffix(left.Path, "/")+"/", strings.TrimSuffix(right.Path, "/")+"/"
+	if len(short) > len(long) {
+		short, long = long, short
+	}
+	rest, under := strings.CutPrefix(long, short)
+	step, _, _ := strings.Cut(rest, "/")
+	return under && strings.Count(short, "/") > 2 && (step == "" || strings.Contains(strings.ToLower(step), "appl"))
 }
 
 // matchSameJob finds the saved application for the job a lookup describes, on
@@ -318,14 +329,14 @@ func (r *Repository) recordJobSighting(ctx context.Context, pid pgtype.UUID, app
 		return err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	var canonicalURL string
+	var sourceURL, canonicalURL string
 	var raw json.RawMessage
 	err = tx.QueryRow(ctx, `
-		select canonical_url, coalesce(capture_payload->'seenOn', '[]'::jsonb)
+		select source_url, canonical_url, coalesce(capture_payload->'seenOn', '[]'::jsonb)
 		from linear_job.jobtrace_applications
 		where id = $1::uuid and profile_id = $2
 		for update
-	`, applicationID, pid).Scan(&canonicalURL, &raw)
+	`, applicationID, pid).Scan(&sourceURL, &canonicalURL, &raw)
 	if database.IsNoRows(err) {
 		return nil
 	}
@@ -333,7 +344,8 @@ func (r *Repository) recordJobSighting(ctx context.Context, pid pgtype.UUID, app
 		return err
 	}
 	sightings := decodeJobSightings(raw)
-	if canonicalURL == pageURL || len(sightings) >= maxJobSightings {
+	source := canonicalURL == pageURL && (sourceURL == "" || jobparse.SameJobSite(sourceURL, pageURL))
+	if source || len(sightings) >= maxJobSightings {
 		return nil
 	}
 	for _, sighting := range sightings {
@@ -357,14 +369,16 @@ func (r *Repository) recordJobSighting(ctx context.Context, pid pgtype.UUID, app
 
 // attachSameJobCapture folds a capture from another website into the saved
 // application. The first website stays the source; the new page only fills what
-// is empty and joins seenOn.
+// is empty, the application's own link included, and joins seenOn.
 func (r *Repository) attachSameJobCapture(ctx context.Context, pid pgtype.UUID, existing *ExtensionCaptureRecord, input ExtensionCaptureInput) (ExtensionCaptureRecord, error) {
-	input.SourceURL = existing.SourceURL
-	if jobparse.IsATSProvider(existing.ATSProvider) || !jobparse.IsATSProvider(input.ATSProvider) {
-		input.ATSProvider, input.ATSTenant, input.ExternalJobID = "generic", "", ""
-	}
 	pageURL := input.CanonicalURL
-	input.CanonicalURL = firstNonBlank(existing.CanonicalURL, extensionApplyURL(existing.SourceURL))
+	if firstNonBlank(existing.CanonicalURL, existing.SourceURL) != "" {
+		input.SourceURL = existing.SourceURL
+		input.CanonicalURL = firstNonBlank(existing.CanonicalURL, pageURL)
+		if jobparse.IsATSProvider(existing.ATSProvider) || !jobparse.IsATSProvider(input.ATSProvider) {
+			input.ATSProvider, input.ATSTenant, input.ExternalJobID = "generic", "", ""
+		}
+	}
 	kept, err := r.captureFieldsAlreadyKnown(ctx, pid, existing.ApplicationID)
 	if err != nil {
 		return ExtensionCaptureRecord{}, err
@@ -380,9 +394,11 @@ func (r *Repository) attachSameJobCapture(ctx context.Context, pid pgtype.UUID, 
 func (r *Repository) captureFieldsAlreadyKnown(ctx context.Context, pid pgtype.UUID, applicationID string) (map[string]bool, error) {
 	var fields []string
 	err := r.db.Pool().QueryRow(ctx, `
-		select coalesce(array_agg(field.key), '{}'::text[])
-		from linear_job.jobtrace_applications a, jsonb_each(a.capture_payload) field
-		where a.id = $1::uuid and a.profile_id = $2 and field.value not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, '{}'::jsonb)
+		select coalesce(array_agg(field.key) filter (where field.key is not null), '{}'::text[]) || case when coalesce(max(j.location), '') <> '' then '{location}'::text[] else '{}' end
+		from linear_job.jobtrace_applications a
+		left join linear_job.jobtrace_jobs j on j.id = a.job_id
+		left join lateral jsonb_each(a.capture_payload) field on field.value not in ('null'::jsonb, '""'::jsonb, '[]'::jsonb, '{}'::jsonb)
+		where a.id = $1::uuid and a.profile_id = $2
 	`, applicationID, pid).Scan(&fields)
 	if err != nil {
 		return nil, err

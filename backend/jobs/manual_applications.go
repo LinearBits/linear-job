@@ -135,6 +135,8 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 		Notes       string     `json:"notes"`
 		Description string     `json:"description"`
 		AppliedAt   *time.Time `json:"appliedAt"`
+		// Separate adds the role although the same job is already saved.
+		Separate bool `json:"separate"`
 		applicationLeadPatchPayload
 	}
 	if !decodeJSONBody(w, r, &body) {
@@ -197,6 +199,9 @@ func (h *Handler) handleCreateManualApplication(w http.ResponseWriter, r *http.R
 	// A contract subtype implies a contract role.
 	if in.EmploymentType == "" && in.ContractType != "" {
 		in.EmploymentType = "contract"
+	}
+	if h.refuseTrackedJob(w, r, p.ID, in, body.Separate) {
+		return
 	}
 	app, err := store.CreateManualApplication(ctx, p.ID, in)
 	if database.IsUniqueViolation(err) {

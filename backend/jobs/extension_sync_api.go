@@ -58,6 +58,8 @@ type extensionPatchApplicationBody struct {
 	ResumeID          json.RawMessage    `json:"resumeId"`
 	ResumeVariantID   json.RawMessage    `json:"resumeVariantId"`
 	ExpectedUpdatedAt applicationVersion `json:"expectedUpdatedAt"`
+	// UndoCapture removes a job this capture just added, and nothing else.
+	UndoCapture bool `json:"undoCapture"`
 	applicationLeadPatchPayload
 }
 
@@ -255,7 +257,7 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	prevStatus := ""
 	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
 		prevStatus = prior.Status
-		if existing.MatchedBy == matchedBySameJob && body.ObservedUpdatedAt.at == nil {
+		if (existing.MatchedBy == matchedBySameJob || attachID != "") && body.ObservedUpdatedAt.at == nil {
 			edits.keepSaved(prior)
 		}
 	}

@@ -45,6 +45,7 @@ import type { NoteFactKey, ParsedNotes } from './applicationNotes';
 import { APPLY_METHOD_LABEL, exactDate, NOTE_ONLY_FACTS } from './applicationDetailParts';
 import { PostingNoticeTag } from './PostingNoticeTag';
 import { ApplicationJobBrief } from './ApplicationFit';
+import { applicationSources } from './applicationSource';
 import { applicationPay, linkHost, manualApplyUrl } from './applicationText';
 import { interviewWhen } from './trackerSignals';
 
@@ -140,6 +141,29 @@ function buildApplicationGlanceItems({
         >
           {linkHost(website)}
         </a>
+      ),
+    });
+  }
+  const sources = applicationSources(app);
+  if (sources.length > 0) {
+    glance.push({
+      key: 'sources',
+      icon: Link2,
+      label: 'Found on',
+      value: (
+        <span className="flex flex-wrap gap-x-2">
+          {sources.map(({ site, url }) => (
+            <a
+              key={url}
+              className="text-[var(--jh-ink)] hover:underline"
+              href={url}
+              target="_blank"
+              rel="noreferrer noopener"
+            >
+              {site}
+            </a>
+          ))}
+        </span>
       ),
     });
   }

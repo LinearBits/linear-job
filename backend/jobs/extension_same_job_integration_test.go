@@ -105,6 +105,24 @@ func TestSameJobAcrossWebsitesIsOneApplicationPostgres(t *testing.T) {
 	if code != http.StatusOK || card["applicationId"] != id || card["sameJob"] != true || matches["seen"] == nil || matches["other"] != nil {
 		t.Fatalf("search cards: %d %v", code, batch)
 	}
+
+	// Found on LinkedIn too, then opened again inside LinkedIn's search results.
+	onLinkedIn := map[string]any{
+		"url": "https://www.linkedin.com/jobs/view/777", "ats": "linkedin", "externalJobId": "777",
+		"title": "Senior Software Engineer", "company": employer, "location": "Austin, TX", "status": "saved",
+	}
+	if code, joined := syncTestCall(t, h, http.MethodPut, byURLPath, token, onLinkedIn); code != http.StatusOK || applicationIDOf(joined) != id {
+		t.Fatalf("save from LinkedIn: %d %v", code, joined)
+	}
+	delete(onLinkedIn, "status")
+	onLinkedIn["url"] = "https://www.linkedin.com/jobs/search/?currentJobId=777&keywords=go"
+	if code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, onLinkedIn); code != http.StatusOK || applicationIDOf(status) != id {
+		t.Fatalf("the same ad in search results: %d %v", code, status)
+	}
+	onLinkedIn["url"], onLinkedIn["externalJobId"] = "https://www.linkedin.com/jobs/search/?currentJobId=778", "778"
+	if code, status = syncTestCall(t, h, http.MethodPost, statusPath, token, onLinkedIn); code != http.StatusOK || status["tracked"] != false || status["possibleDuplicate"] == nil {
+		t.Fatalf("another ad on the same site: %d %v", code, status)
+	}
 }
 
 func TestPossibleDuplicateAsksPostgres(t *testing.T) {
@@ -182,5 +200,166 @@ func TestFindSavedSameJobForCatalogJobPostgres(t *testing.T) {
 	app, _ := repo.GetApplication(ctx, found, profileID)
 	if len(app.SeenOn) != 1 || app.SeenOn[0].Site != "boards.greenhouse.io" {
 		t.Fatalf("seenOn = %+v", app.SeenOn)
+	}
+}
+
+func TestAttachAndUndoCapturePostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Umbrella " + uuid.NewString()[:8]
+	code, first := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://jobs.umbrella.example/1", "title": "Chemist", "company": employer, "location": "Remote",
+	})
+	if code != http.StatusOK {
+		t.Fatalf("save: %d %v", code, first)
+	}
+	id := applicationIDOf(first)
+
+	// "Same job": the person joins an unsure match to the saved application.
+	code, joined := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": "https://jobs.umbrella.example/2", "title": "Chemist II", "company": employer, "applicationId": id,
+	})
+	if code != http.StatusOK || applicationIDOf(joined) != id || countApplications(t, repo, profileID) != 1 {
+		t.Fatalf("join: %d %v", code, joined)
+	}
+	app, _ := repo.GetApplication(context.Background(), id, profileID)
+	if app.SourceURL != "https://jobs.umbrella.example/1" || len(app.SeenOn) != 1 || app.SeenOn[0].URL != "https://jobs.umbrella.example/2" {
+		t.Fatalf("joined application = %+v", app)
+	}
+
+	path := "/api/extension/v1/applications/" + id
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"notes": "Keep"}); code != http.StatusOK {
+		t.Fatalf("notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"undoCapture": true}); code != http.StatusConflict {
+		t.Fatalf("undo must keep a job with notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"notes": ""}); code != http.StatusOK {
+		t.Fatalf("clear notes: %d %v", code, body)
+	}
+	if code, body := syncTestCall(t, h, http.MethodPatch, path, token, map[string]any{"undoCapture": true}); code != http.StatusOK || body["removed"] != true {
+		t.Fatalf("undo: %d %v", code, body)
+	}
+	if countApplications(t, repo, profileID) != 0 {
+		t.Fatal("undo left the application")
+	}
+}
+
+// Undo only takes back an untouched job Job Companion itself added.
+func TestUndoCaptureKeepsThePersonsOwnRecordsPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	undo := func(id string) int {
+		t.Helper()
+		code, _ := syncTestCall(t, h, http.MethodPatch, "/api/extension/v1/applications/"+id, token, map[string]any{"undoCapture": true})
+		return code
+	}
+	member := proProfile()
+	member.ID = profileID
+	web := newTestHandler(repo, fakeAuth{p: member}, nil, nil, nil, nil)
+	code, typed := syncTestCall(t, web, http.MethodPost, "/api/jobs/applications/manual", "", map[string]any{"title": "Editor", "company": "Typed " + uuid.NewString()[:8]})
+	if code != http.StatusCreated {
+		t.Fatalf("typed job: %d %v", code, typed)
+	}
+	if code := undo(applicationIDOf(typed)); code != http.StatusConflict {
+		t.Fatalf("undo of a job typed in by hand: %d", code)
+	}
+	for name, change := range map[string]string{
+		"tags": `tags = array['remote']`, "a follow-up date": `next_follow_up_at = now()`, "a priority": `priority = 'high'`,
+		"notes": `notes = 'Call Sam'`, "a stage": `status = 'applied'`, "age": `created_at = now() - interval '1 hour'`,
+	} {
+		_, saved := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+			"url": "https://jobs.example.test/" + uuid.NewString(), "title": "Editor", "company": "Undo " + uuid.NewString()[:8],
+		})
+		id := applicationIDOf(saved)
+		if _, err := repo.db.Pool().Exec(context.Background(), `update linear_job.jobtrace_applications set `+change+` where id = $1::uuid`, id); err != nil {
+			t.Fatal(err)
+		}
+		if code := undo(id); code != http.StatusConflict {
+			t.Errorf("undo of a job with %s: %d", name, code)
+		}
+	}
+	if code := undo(uuid.NewString()); code != http.StatusNotFound {
+		t.Fatalf("undo of an unknown job: %d", code)
+	}
+	if count := countApplications(t, repo, profileID); count != 7 {
+		t.Fatalf("applications = %d, want 7", count)
+	}
+}
+
+// Joining a page keeps what the person already has, link or no link.
+func TestJoinKeepsSavedDetailsPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	ctx := context.Background()
+	employer := "Initrode " + uuid.NewString()[:8]
+	member := proProfile()
+	member.ID = profileID
+	web := newTestHandler(repo, fakeAuth{p: member}, nil, nil, nil, nil)
+	_, typed := syncTestCall(t, web, http.MethodPost, "/api/jobs/applications/manual", "", map[string]any{
+		"title": "Data Engineer", "company": employer, "location": "Austin, TX", "notes": "Referred by Sam",
+	})
+	id := applicationIDOf(typed)
+	page := map[string]any{
+		"url": "https://www.linkedin.com/jobs/search/?currentJobId=777&keywords=data", "ats": "linkedin", "externalJobId": "777",
+		"title": "Data Engineer II", "company": employer + " Holdings", "location": "Remote", "notes": "from the page", "applicationId": id,
+	}
+	if code, joined := syncTestCall(t, h, http.MethodPut, byURLPath, token, page); code != http.StatusOK || applicationIDOf(joined) != id {
+		t.Fatalf("join: %d %v", code, joined)
+	}
+	app, err := repo.GetApplication(ctx, id, profileID)
+	if err != nil || app == nil {
+		t.Fatal(err)
+	}
+	if app.Notes != "Referred by Sam" || app.JobTitle != "Data Engineer" || app.JobCompany != employer || app.SourceURL != "https://linkedin.com/jobs/view/777" || len(app.SeenOn) != 0 {
+		t.Fatalf("a job without a link takes the page as its source and keeps its details: %+v", app)
+	}
+	var location string
+	if err := repo.db.Pool().QueryRow(ctx, `select capture_payload->>'location' from linear_job.jobtrace_applications where id = $1::uuid`, id).Scan(&location); err != nil || location != "Austin, TX" {
+		t.Fatalf("location = %q, %v", location, err)
+	}
+	// The ad's own page and any other search that shows it are the same link now.
+	for _, link := range []string{"https://www.linkedin.com/jobs/view/777", "https://www.linkedin.com/jobs/collections/top/?currentJobId=777"} {
+		if code, status := syncTestCall(t, h, http.MethodPost, statusPath, token, map[string]any{"url": link}); code != http.StatusOK || applicationIDOf(status) != id {
+			t.Fatalf("%s: %d %v", link, code, status)
+		}
+	}
+	// The same link is never added twice, not even as a separate opening.
+	code, refused := syncTestCall(t, web, http.MethodPost, "/api/jobs/applications/manual", "", map[string]any{
+		"title": "Other", "company": "Other", "url": "https://www.linkedin.com/jobs/view/777", "separate": true,
+	})
+	if code != http.StatusConflict || refused["canAddSeparately"] != false || applicationIDOf(refused) != id {
+		t.Fatalf("the same link as a separate opening: %d %v", code, refused)
+	}
+}
+
+// A job typed in by hand answers with the one already saved; a separate opening
+// is added only when the person says so.
+func TestManualAddOfSavedJobPostgres(t *testing.T) {
+	repo, h, profileID, token := sameJobTestSession(t)
+	employer := "Acme " + uuid.NewString()[:8]
+	posting := "https://www.linkedin.com/jobs/view/777"
+	_, saved := syncTestCall(t, h, http.MethodPut, byURLPath, token, map[string]any{
+		"url": posting, "ats": "linkedin", "externalJobId": "777",
+		"title": "Data Engineer", "company": employer, "location": "Remote", "status": "applied",
+	})
+	id := applicationIDOf(saved)
+
+	const manualPath = "/api/jobs/applications/manual"
+	member := proProfile()
+	member.ID = profileID
+	web := newTestHandler(repo, fakeAuth{p: member}, nil, nil, nil, nil)
+	typed := map[string]any{"title": "Data Engineer", "company": employer + " LLC", "location": "Remote"}
+	code, refused := syncTestCall(t, web, http.MethodPost, manualPath, "", typed)
+	if code != http.StatusConflict || refused["code"] != "already_tracked" || refused["canAddSeparately"] != true || applicationIDOf(refused) != id {
+		t.Fatalf("typed again: %d %v", code, refused)
+	}
+	code, refused = syncTestCall(t, web, http.MethodPost, manualPath, "", map[string]any{"title": "DE", "company": "Other", "url": posting})
+	if code != http.StatusConflict || refused["canAddSeparately"] != false || applicationIDOf(refused) != id {
+		t.Fatalf("same link: %d %v", code, refused)
+	}
+	if count := countApplications(t, repo, profileID); count != 1 {
+		t.Fatalf("applications = %d, want 1", count)
+	}
+	typed["separate"] = true
+	if code, added := syncTestCall(t, web, http.MethodPost, manualPath, "", typed); code != http.StatusCreated || applicationIDOf(added) == id {
+		t.Fatalf("separate opening: %d %v", code, added)
 	}
 }

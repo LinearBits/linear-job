@@ -6,12 +6,11 @@ import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import type { Application, InterviewEvent } from '@jobs/lib/types/jobTypes';
-import {
-  fetchApplicationsPage,
-  listFollowUps,
-  type FollowUp,
-  listApplicationsStrict,
-} from '@jobs/shell/jobs/data/jobsApi';
+import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
+import { onCompanionApplicationsChanged } from '@jobs/shell/hub/shared/useCompanionBridge';
+import { fetchApplicationsPage, listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
+import type { FollowUpQueueItem } from '@jobs/shell/jobs/data/featuresApi';
+import { getFollowUpHistory } from '@jobs/shell/jobs/data/followUpsHistoryApi';
 import { listInterviewEvents } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { getMailCounts } from '@jobs/shell/pipeline/inbox/mailActionsApi';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
@@ -38,10 +37,15 @@ export type Tile<T> =
 export interface PipelineTile {
   stages: StageBreakdown;
   recent: Application[];
-  /** Contact follow-ups that are due or overdue, soonest first (signed in only). */
-  followUps: FollowUp[];
   /** True when the pipeline lives only on this device (guest). */
   local: boolean;
+}
+
+export interface FollowUpsTile {
+  /** What to chase now, most urgent first. */
+  due: readonly FollowUpQueueItem[];
+  /** Scheduled for later, soonest first. */
+  upcoming: readonly FollowUpQueueItem[];
 }
 
 export interface ResumeTile {
@@ -49,19 +53,27 @@ export interface ResumeTile {
 }
 
 export interface JobsHomeData {
+  followUps: Tile<FollowUpsTile>;
   pipeline: Tile<PipelineTile>;
   interviews: Tile<InterviewEvent[]>;
   /** Null data: signed in without a résumé yet. */
   resume: Tile<ResumeTile | null>;
   /** When each recent application was sent, for the weekly activity chart. */
   activity: Tile<readonly string[]>;
-  /** Sent threads still waiting on a reply; 0 signed out, private, or unknown. */
-  mailAwaiting: number;
+  /** Sent threads still waiting on a reply. */
+  mail: Tile<number>;
+  /** Changes whenever Home's data is read again. */
+  version: number;
   retry: () => void;
+  /** Reads only the follow-ups again, after one was finished or snoozed here. */
+  refreshFollowUps: () => void;
 }
 
 const RECENT_APPLICATIONS = 5;
+const UPCOMING_FOLLOW_UPS = 10;
 const ACTIVITY_PAGE = 100;
+/** Jobs added in a burst (an import, several tabs) are read once. */
+const CHANGE_BATCH_MS = 400;
 const DAY_MS = 86_400_000;
 
 const LOADING = { status: 'loading' } as const;
@@ -133,16 +145,35 @@ export function useJobsHomeData(): JobsHomeData {
   const lastReloadAt = useRef(Date.now());
   const previousResumeId = useRef(activeResumeId);
   const [version, setVersion] = useState(0);
+  const [followUps, setFollowUps] = useState<Tile<FollowUpsTile>>(LOADING);
+  const [followUpsVersion, setFollowUpsVersion] = useState(0);
   const [pipeline, setPipeline] = useState<Tile<PipelineTile>>(LOADING);
   const [interviews, setInterviews] = useState<Tile<InterviewEvent[]>>(LOADING);
   const [resume, setResume] = useState<Tile<ResumeTile | null>>(LOADING);
   const [activity, setActivity] = useState<Tile<readonly string[]>>(LOADING);
-  const [mailAwaiting, setMailAwaiting] = useState(0);
+  const [mail, setMail] = useState<Tile<number>>(LOADING);
   const retry = useCallback(() => {
     lastReloadAt.current = Date.now();
     setVersion((value) => value + 1);
   }, []);
+  const refreshFollowUps = useCallback(() => setFollowUpsVersion((value) => value + 1), []);
   useGuestMigrationRefresh(retry);
+
+  // A job Companion (or another part of Jobs) just added belongs here right away.
+  useEffect(() => {
+    let timer: number | undefined;
+    const refreshSoon = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(retry, CHANGE_BATCH_MS);
+    };
+    const stopLocal = onApplicationsChanged(refreshSoon);
+    const stopCompanion = onCompanionApplicationsChanged(refreshSoon);
+    return () => {
+      window.clearTimeout(timer);
+      stopLocal();
+      stopCompanion();
+    };
+  }, [retry]);
 
   useEffect(() => {
     const refreshWhenDue = () => {
@@ -160,6 +191,27 @@ export function useJobsHomeData(): JobsHomeData {
 
   useEffect(() => {
     if (authLoading) return;
+    // Names of the member's contacts: hidden, like mail, from an impersonating admin.
+    if (!signedIn || privateHidden) {
+      setFollowUps(signedIn ? PRIVATE : SIGNED_OUT);
+      return;
+    }
+    let alive = true;
+    setFollowUps((current) => (current.status === 'ready' ? current : LOADING));
+    void getFollowUpHistory(UPCOMING_FOLLOW_UPS)
+      .then(({ due, upcoming }) => {
+        if (alive) setFollowUps({ status: 'ready', data: { due, upcoming } });
+      })
+      .catch(() => {
+        if (alive) setFollowUps(refreshFailure);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [authLoading, signedIn, privateHidden, version, followUpsVersion]);
+
+  useEffect(() => {
+    if (authLoading) return;
     lastReloadAt.current = Date.now();
     if (!signedIn) {
       const local = listGuestApplicationsAsApi();
@@ -170,23 +222,19 @@ export function useJobsHomeData(): JobsHomeData {
           recent: [...local]
             .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
             .slice(0, RECENT_APPLICATIONS),
-          followUps: [],
           local: true,
         },
       });
       setActivity({ status: 'ready', data: sentDates(local) });
       setInterviews(SIGNED_OUT);
       setResume(SIGNED_OUT);
-      setMailAwaiting(0);
+      setMail(SIGNED_OUT);
       return;
     }
     let alive = true;
     const resumeChanged = previousResumeId.current !== activeResumeId;
     previousResumeId.current = activeResumeId;
-    setPipeline((current) => {
-      if (current.status !== 'ready') return LOADING;
-      return privateHidden ? { ...current, data: { ...current.data, followUps: [] } } : current;
-    });
+    setPipeline((current) => (current.status === 'ready' ? current : LOADING));
     setInterviews((current) =>
       !hasInterviews || privateHidden ? PRIVATE : current.status === 'ready' ? current : LOADING,
     );
@@ -194,22 +242,6 @@ export function useJobsHomeData(): JobsHomeData {
       !hasResumes ? PRIVATE : !resumeChanged && current.status === 'ready' ? current : LOADING,
     );
     setActivity((current) => (current.status === 'ready' ? current : LOADING));
-    // Null until the follow-ups answer: the pipeline keeps the ones it shows.
-    let due: FollowUp[] | null = privateHidden ? [] : null;
-    if (!privateHidden) {
-      void listFollowUps()
-        .then((items) => {
-          if (!alive) return;
-          due = [...items].sort((a, b) => a.followUpAt.localeCompare(b.followUpAt));
-          const followUps = due;
-          setPipeline((current) =>
-            current.status === 'ready'
-              ? { ...current, data: { ...current.data, followUps } }
-              : current,
-          );
-        })
-        .catch(() => undefined);
-    }
     void fetchApplicationsPage(RECENT_APPLICATIONS)
       .then((page) => {
         if (!alive) return;
@@ -223,7 +255,6 @@ export function useJobsHomeData(): JobsHomeData {
                     ? stagesFromCounts(page.counts)
                     : stagesFromApplications(applications),
                   recent: applications.slice(0, RECENT_APPLICATIONS),
-                  followUps: due ?? (current.status === 'ready' ? current.data.followUps : []),
                   local: false,
                 },
               }
@@ -233,14 +264,16 @@ export function useJobsHomeData(): JobsHomeData {
       .catch(() => {
         if (alive) setPipeline(refreshFailure);
       });
-    // A nudge, not a card: a failed count keeps the last one (or none).
-    if (privateHidden || !hasInbox) setMailAwaiting(0);
+    if (privateHidden || !hasInbox) setMail(PRIVATE);
     else {
+      setMail((current) => (current.status === 'ready' ? current : LOADING));
       void getMailCounts()
         .then((counts) => {
-          if (alive) setMailAwaiting(counts.awaiting);
+          if (alive) setMail({ status: 'ready', data: counts.awaiting });
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (alive) setMail(refreshFailure);
+        });
     }
     if (!privateHidden && hasInterviews) {
       void listInterviewEvents()
@@ -281,11 +314,14 @@ export function useJobsHomeData(): JobsHomeData {
   ]);
 
   return {
+    followUps,
     pipeline,
     interviews: hasInterviews ? interviews : PRIVATE,
     resume: hasResumes ? resume : PRIVATE,
     activity,
-    mailAwaiting: hasInbox ? mailAwaiting : 0,
+    mail: hasInbox ? mail : PRIVATE,
+    version,
     retry,
+    refreshFollowUps,
   };
 }

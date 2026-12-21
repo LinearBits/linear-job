@@ -3,6 +3,7 @@ import {
   BellRing,
   Bot,
   CalendarClock,
+  Globe,
   Hourglass,
   Loader2,
   MapPin,
@@ -29,6 +30,7 @@ import {
 import { ApplicationActionsMenu } from './ApplicationActionsMenu';
 import { FitBadge } from './ApplicationFit';
 import { ApplicationMailBadge, mailBadgeKind } from './ApplicationMailBadge';
+import { applicationSources } from './applicationSource';
 import {
   applicationCompany,
   applicationPay,
@@ -160,6 +162,7 @@ export const ApplicationCard = memo(function ApplicationCard({
   const move = nextMove(app, interview);
   const MoveIcon = move?.icon;
   const mailKind = mailBadgeKind(mail);
+  const sources = applicationSources(app).map(({ site }) => site);
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (!canMove || !event.shiftKey) return;
     if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
@@ -250,6 +253,18 @@ export const ApplicationCard = memo(function ApplicationCard({
             </span>
           );
         })()}
+        {sources.length > 0 ? (
+          <span
+            className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3"
+            title={`Found on ${sources.join(', ')}`}
+          >
+            <Globe className="h-3 w-3 shrink-0" aria-hidden />
+            <span className="truncate">
+              {sources[0]}
+              {sources.length > 1 ? ` + ${sources.length - 1} more` : ''}
+            </span>
+          </span>
+        ) : null}
         {app.fit ||
         app.priority === 'high' ||
         app.leadSource ||

@@ -1,8 +1,7 @@
 import type { Application, ApplicationStatus, InterviewEvent } from '@jobs/lib/types/jobTypes';
-import type { ApplicationCounts, FollowUp, SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
+import type { ApplicationCounts, SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
 import { inboxPath, inboxThreadPath, JOBS_PATHS, searchPath } from '@jobs/jobsPaths';
-import { trackerCardPath } from '@jobs/shell/pipeline/applications/applicationText';
 
 const DAY_MS = 86_400_000;
 
@@ -222,8 +221,6 @@ export interface HomeActionInput {
   stages: StageBreakdown | null;
   savedSearches: SavedSearchSummary | null;
   interviews: readonly InterviewEvent[] | null;
-  /** Contact follow-ups that are due or overdue; null when unknown. */
-  followUps?: readonly FollowUp[] | null;
   unread: number;
   /** Threads where the candidate wrote last and has had no reply (0 when unknown or private). */
   awaitingReplies?: number;
@@ -235,10 +232,9 @@ const FRESH_ALERT_MS = 7 * DAY_MS;
 
 /**
  * The few things most worth doing next, most urgent first: an interview in
- * the next two days, a request waiting on a reply, follow-ups that are due,
- * unread replies, sent mail still waiting on an answer, a fresh saved-search
- * alert, and saved roles waiting to be applied to. Setup controls live in the
- * cards below this row.
+ * the next two days, a request waiting on a reply, unread replies, sent mail
+ * still waiting on an answer, a fresh saved-search alert, and saved roles
+ * waiting to be applied to. Follow-ups have their own card.
  */
 export function nextActions(
   input: HomeActionInput,
@@ -282,29 +278,6 @@ export function nextActions(
       detail: 'An employer is waiting on a time from you.',
       cta: input.hasInbox === false ? 'View interviews' : 'Open request',
       to: input.hasInbox === false ? JOBS_PATHS.interviews : inboxThreadPath(needsReply.threadId),
-    });
-  }
-  const due = (input.followUps ?? []).filter((item) => timeOr(item.followUpAt, 0) <= input.now);
-  if (due.length > 0) {
-    const first = due[0]!;
-    actions.push({
-      id: 'follow-up',
-      title:
-        due.length === 1
-          ? `Follow up with ${first.contactName || first.companyName || 'your contact'}`
-          : `${due.length} follow-ups due`,
-      detail:
-        due.length === 1
-          ? first.summary ||
-            (first.companyName
-              ? `About your ${first.companyName} application.`
-              : 'A reminder you set is due.')
-          : 'Reminders you set on tracked applications are due.',
-      cta: 'Open card',
-      to:
-        due.length === 1 && first.applicationId
-          ? trackerCardPath(first.applicationId)
-          : JOBS_PATHS.pipeline,
     });
   }
   if (input.hasInbox !== false && input.unread > 0) {

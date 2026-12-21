@@ -68,3 +68,23 @@ func TestExcerptScoresWithLowConfidenceNotAPoorFit(t *testing.T) {
 		t.Fatalf("no-requirement posting changed: %+v", kept)
 	}
 }
+
+type savedResumeSource struct{ *fakeResumeSource }
+
+func (savedResumeSource) LatestResumeIDForOwner(context.Context, string) (string, bool, error) {
+	return testResumeID, true, nil
+}
+
+func TestCaptureScoreMatchesThePipelineScore(t *testing.T) {
+	mapping := fitTestMapping(t)
+	h := newTestHandler(nil, nil, savedResumeSource{&fakeResumeSource{mapping: mapping}}, nil, nil, nil)
+	job := JobMatchData{ID: fitTestJob.ID, Title: "Data Engineer", Description: "You need 5+ years with Terraform, Snowflake and Scala.", CompanyName: "Acme"}
+	want := h.scoreFitOne(context.Background(), testResumeID, mapping, job)
+	if want.Score == evaluateJobMatch(mapping, job).Score {
+		t.Fatal("the example no longer tells the two scores apart")
+	}
+	score, verdict := h.captureMatchScore(context.Background(), "p1", job.ID, job.Title, job.CompanyName, job.Description)
+	if score == nil || *score != want.Score || verdict != want.Verdict {
+		t.Fatalf("capture = %v %q, pipeline = %d %q", score, verdict, want.Score, want.Verdict)
+	}
+}

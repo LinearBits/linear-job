@@ -58,6 +58,15 @@ describe('Fast-Track Battle Plan, Playbook, Follow-Ups & Funnel Diagnostics', ()
           actionPath: '/jobs/pipeline?followups=1',
           category: 'follow_up',
         },
+        {
+          id: 'contacts',
+          title: 'Find a contact for 4 applied roles',
+          detail: 'A note to a person gets more replies.',
+          priority: 2,
+          actionLabel: 'Open Pipeline',
+          actionPath: '/jobs/pipeline?stage=applied',
+          category: 'outreach',
+        },
       ],
       playbooks: [
         {
@@ -88,9 +97,11 @@ describe('Fast-Track Battle Plan, Playbook, Follow-Ups & Funnel Diagnostics', ()
       </MemoryRouter>,
     );
 
-    expect(await screen.findByText('Today’s priorities')).toBeTruthy();
+    expect(await screen.findByText('Next steps')).toBeTruthy();
     expect(screen.getByText('6/12 this week (50%)')).toBeTruthy();
-    expect(screen.getByText('Clear 3 overdue follow-ups')).toBeTruthy();
+    expect(screen.getByText('Find a contact for 4 applied roles')).toBeTruthy();
+    // Home lists the follow-ups themselves.
+    expect(screen.queryByText('Clear 3 overdue follow-ups')).toBeNull();
     expect(screen.getByText(/Search strategies \(2\)/)).toBeTruthy();
     expect(screen.getByText('Target W2/C2C roles with immediate start.')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Search LinkedIn/ }).getAttribute('href')).toBe(

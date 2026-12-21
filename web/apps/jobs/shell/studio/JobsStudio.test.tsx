@@ -63,8 +63,6 @@ describe('Jobs Studio components', () => {
         .map((link) => [link.textContent, link.getAttribute('href')]),
     ).toEqual([
       ['Home', '/jobs'],
-      ['Scout', '/jobs/search'],
-      ['Radar', '/jobs/companies'],
       ['Hiring', '/jobs/employer'],
     ]);
     const apply = within(spaces).getByRole('button', { name: 'Apply' });
@@ -84,8 +82,8 @@ describe('Jobs Studio components', () => {
       'Follow-ups',
       'Inbox',
       'Interviews',
-      'Work Search Log',
       'Network & Referrals',
+      'Work Search Log',
       'Scheduler',
       'Mock interviews',
     ]);
@@ -102,17 +100,19 @@ describe('Jobs Studio components', () => {
     }
   });
 
-  it('follows the route and marks exactly one Comp Lab destination', () => {
+  it('follows the route and marks exactly one Find jobs destination', () => {
     renderTopBar('/jobs/market/salaries');
-    const discover = screen.getByRole('button', { name: 'Comp Lab · Comp Bands' });
+    const discover = screen.getByRole('button', { name: 'Find jobs · Comp Bands' });
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
-    const pages = screen.getByRole('dialog', { name: 'Comp Lab' });
+    const pages = screen.getByRole('dialog', { name: 'Find jobs' });
     expect(
       within(pages)
         .getAllByRole('link')
         .map((link) => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
     ).toEqual([
+      ['Scout & Intake', null],
+      ['Company Radar', null],
       ['Offer Lab', null],
       ['Comp Bands', 'page'],
     ]);
@@ -220,8 +220,8 @@ describe('Jobs Studio components', () => {
     expect(screen.queryByRole('button', { name: /^Pinned/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: /Pinned & notes/i }));
     expect(screen.getByText('(2)').parentElement?.textContent).toBe('Pinned (2)');
-    expect(screen.getAllByText('Scout')).toHaveLength(2);
-    expect(screen.getAllByText('Radar')).toHaveLength(2);
+    expect(screen.getAllByText('Scout')).toHaveLength(1);
+    expect(screen.getAllByText('Radar')).toHaveLength(1);
   });
 
   it('opens the current drawer group and reveals the others on demand', () => {
@@ -236,8 +236,8 @@ describe('Jobs Studio components', () => {
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
-    expect(within(pages).getByRole('button', { name: 'Home', expanded: true })).toBeTruthy();
-    for (const name of ['Comp Lab', /^Pipeline/, 'Apply']) {
+    expect(within(pages).getByRole('button', { name: 'Find jobs', expanded: true })).toBeTruthy();
+    for (const name of [/^Pipeline/, 'Apply']) {
       const trigger = within(pages).getByRole('button', { name, expanded: false });
       fireEvent.click(trigger);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -248,18 +248,18 @@ describe('Jobs Studio components', () => {
         .map((link) => link.getAttribute('href')),
     ).toEqual([
       '/jobs',
-      '/jobs/search',
-      '/jobs/companies',
-      '/jobs/market',
-      '/jobs/market/salaries',
       '/jobs/pipeline',
       '/jobs/pipeline/follow-ups',
       '/jobs/pipeline/inbox',
       '/jobs/pipeline/interviews',
-      '/jobs/work-search',
       '/jobs/pipeline/network',
+      '/jobs/work-search',
       '/jobs/pipeline/scheduler',
       '/jobs/pipeline/interviews/mock',
+      '/jobs/search',
+      '/jobs/companies',
+      '/jobs/market',
+      '/jobs/market/salaries',
       '/jobs/apply/ai',
       '/jobs/resumes',
       // The Writing Kit's pages, grouped with AI Apply and Résumés.
@@ -277,7 +277,7 @@ describe('Jobs Studio components', () => {
         .getAllByRole('list')
         .map((list) => list.getAttribute('aria-label'))
         .filter(Boolean),
-    ).toEqual(['Home', 'Comp Lab', 'Pipeline', 'Apply', 'Pinned']);
+    ).toEqual(['Pipeline', 'Find jobs', 'Apply', 'Pinned']);
     const applications = within(pages).getByRole('link', { name: /^Applications/ });
     expect(within(applications).getByRole('img', { name: '4 active applications' })).toBeTruthy();
     const [findJobs] = within(pages).getAllByRole('link', { name: /^Scout/ });
@@ -296,7 +296,7 @@ describe('Jobs Studio components', () => {
       </MemoryRouter>,
     );
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
-    const links = within(nav).getAllByRole('link');
+    const links = [...nav.querySelectorAll<HTMLElement>('a[href], button')];
     links[0]!.focus();
     fireEvent.keyDown(links[0]!, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(links[1]);

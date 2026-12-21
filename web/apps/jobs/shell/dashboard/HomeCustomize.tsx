@@ -5,7 +5,6 @@ import {
   ChevronDown,
   ChevronUp,
   Inbox,
-  Kanban,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
@@ -16,13 +15,15 @@ import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
-/** Home's cards in their default order; ids are what the prefs persist. */
+/**
+ * The cards under Follow-ups and Pipeline, in their default order; ids are what
+ * the prefs persist. Those two always lead, so they are not in the list.
+ */
 export const HOME_CARDS = [
-  { id: 'pipeline', title: 'Pipeline', icon: Kanban },
   { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
   { id: 'resume', title: 'Résumé readiness', icon: Sparkles },
   { id: 'alerts', title: 'Company watchlist', icon: Star },
-  { id: 'outreach', title: 'Inbox & Follow-ups', icon: Inbox },
+  { id: 'outreach', title: 'Inbox', icon: Inbox },
 ] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id'];

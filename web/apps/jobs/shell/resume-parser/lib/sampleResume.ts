@@ -78,6 +78,91 @@ const SAMPLE_MAPPING: ResumeMapping = {
   languages: ['English (Native)', 'Mandarin (Professional)'],
   glossary: [
     {
+      term: 'React',
+      what: 'A JavaScript library for building user interfaces out of components.',
+      ask: [
+        'What makes a component render again, and how do you avoid the ones you do not need?',
+        'When is an effect the wrong tool?',
+      ],
+    },
+    {
+      term: 'TypeScript',
+      what: 'JavaScript with types that are checked before the code runs.',
+      ask: [
+        'When do you reach for a generic instead of a union?',
+        'How did you type data that arrives from an API?',
+      ],
+    },
+    {
+      term: 'Node.js',
+      what: 'A runtime that runs JavaScript on servers.',
+      ask: [
+        'What blocks the event loop, and how did you find it?',
+        'How do you stop a server without dropping requests?',
+      ],
+    },
+    {
+      term: 'Go',
+      what: 'A compiled language with built-in concurrency, often used for services.',
+      ask: [
+        'How do you make sure a goroutine ends?',
+        'How do you pass a deadline through several calls?',
+      ],
+    },
+    {
+      term: 'PostgreSQL',
+      what: 'An open-source relational database.',
+      ask: [
+        'How do you find out why a query is slow?',
+        'How do you add a column or index to a busy table?',
+      ],
+    },
+    {
+      term: 'GraphQL',
+      what: 'A query language that lets a client ask an API for exactly the fields it needs.',
+      ask: [
+        'How did you prevent one query from causing hundreds of database reads?',
+        'How do you retire a field that clients still use?',
+      ],
+    },
+    {
+      term: 'AWS',
+      what: 'Amazon’s cloud: rented computing, storage and managed services.',
+      ask: [
+        'Which services did you run yourself, and why those?',
+        'How did you keep the bill and the permissions under control?',
+      ],
+    },
+    {
+      term: 'Docker',
+      what: 'Packages an application with what it needs so it runs the same everywhere.',
+      ask: [
+        'How do you keep an image small and quick to build?',
+        'What did you do about secrets at build time?',
+      ],
+    },
+    {
+      term: 'Figma',
+      what: 'A browser-based design tool that teams edit together.',
+      ask: [
+        'How did a design get from Figma into code on your team?',
+        'What did you do when the design and the product drifted apart?',
+      ],
+    },
+    {
+      term: 'Accessibility',
+      what: 'Making software usable by everyone, including people who rely on a keyboard or a screen reader.',
+      ask: [
+        'How do you test a new component with a keyboard and a screen reader?',
+        'Which accessibility problem was hardest to fix, and why?',
+      ],
+    },
+    {
+      term: 'ClickHouse',
+      what: 'A column-oriented database made for fast analytics over very large tables.',
+      ask: ['How did you choose the sorting key?', 'When would you not use it?'],
+    },
+    {
       term: 'contract testing',
       what: 'Checks that two services still agree on the requests and responses they exchange, without running both together.',
       ask: [

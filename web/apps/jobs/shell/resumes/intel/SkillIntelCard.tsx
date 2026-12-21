@@ -27,6 +27,7 @@ import {
   TermAbout,
   TermHeader,
   TermQuestions,
+  TermUsage,
 } from '@/shell/resume-insight/TermInsightCard';
 import { termInsight } from '@/shell/resume-insight/termInsight';
 import type { TermFinder } from '@/shell/resume-insight/terms';
@@ -381,6 +382,7 @@ export function SkillIntelCard({
         {tab === 'overview' ? (
           <>
             <TermAbout insight={insight} />
+            <TermUsage insight={insight} />
             <SkillMarket skill={key} country={country} />
           </>
         ) : null}

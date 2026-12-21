@@ -89,6 +89,9 @@ func New(deps Deps, cfg Config) *Hub {
 	if deps.HostedDraftSpendGuard != nil {
 		jobsHandler.SetHostedCoverLetterPilot(resumeHandler)
 	}
+	resumeHandler.SetEncyclopedia(func(ctx context.Context) bool {
+		return jobcontract.FlagEnabled(ctx, hub.flags, jobcontract.FlagTech)
+	})
 	resumeHandler.SetPythonParserClient(resume.NewPythonParserClientFromEnv())
 	if deps.TechSkills != nil {
 		resumeHandler.SetSkillPrepProvider(deps.TechSkills)

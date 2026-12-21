@@ -1,3 +1,22 @@
+.public-resume .resume-template__contact-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.public-resume .resume-template__contact-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* A printed page's margins take a third of a phone's width. The template sets them inline. */
+@media screen and (max-width: 40rem) {
+  .public-resume .resume-template {
+    --rs-margin: 1.25rem !important;
+
+    padding: 1.25rem !important;
+  }
+}
+
 /* Printing (or saving as PDF) gives the résumé alone, without the page around it. */
 @media print {
   body:has(.public-resume) .app-header {
@@ -17,7 +36,7 @@
   }
 
   .public-resume .resume-entity {
-    text-decoration: none;
+    border: 0;
     background: none;
   }
 }

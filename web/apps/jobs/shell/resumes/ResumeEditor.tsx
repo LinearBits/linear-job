@@ -308,7 +308,12 @@ export function ResumeEditor({
           inert={narrow && Boolean(dockState.dock) && !view.focusMode}
         >
           {view.showFile ? (
-            <OriginalFileView resume={resume} onDownload={workflows.downloadOriginal} />
+            <OriginalFileView
+              resume={resume}
+              mapping={state.mapping}
+              onAddSkill={readOnly ? undefined : (skill) => workflows.addSkills([skill])}
+              onDownload={workflows.downloadOriginal}
+            />
           ) : (
             <StudioStage
               mapping={state.mapping}

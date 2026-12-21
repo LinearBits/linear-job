@@ -138,6 +138,7 @@ type Handler struct {
 	auth             jobcontract.Authenticator
 	ai               *resumeopenai.Client
 	reader           resumeread.Reader
+	encyclopediaOpen func(context.Context) bool
 	python           *PythonParserClient
 	processor        *resumeBackgroundProcessor
 	onMapping        MappingChangedFunc
@@ -154,6 +155,10 @@ func NewHandler(repo Store, profiles ProfileStore, auth jobcontract.Authenticato
 		processor: newResumeBackgroundProcessor(),
 	}
 }
+
+// SetEncyclopedia tells the reader when the Tech Encyclopedia is open: while it
+// is, readings leave widely known software to it.
+func (h *Handler) SetEncyclopedia(open func(context.Context) bool) { h.encyclopediaOpen = open }
 
 func (h *Handler) SetPythonParserClient(client *PythonParserClient) {
 	h.python = client

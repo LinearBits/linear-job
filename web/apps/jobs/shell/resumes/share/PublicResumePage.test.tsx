@@ -53,14 +53,19 @@ describe('PublicResumeView', () => {
     const header = heading.closest('header')!;
     expect(header.textContent).toContain('Platform Engineer');
     expect(header.textContent).toContain('London');
-    const links = within(header)
+    expect(within(header).getByRole('link', { name: 'Email' }).getAttribute('href')).toBe(
+      'mailto:ada@example.test',
+    );
+    const resume = document.querySelector<HTMLElement>('.resume-template__header')!;
+    const links = within(resume)
       .getAllByRole('link')
       .map((link) => link.getAttribute('href'));
     expect(links).toEqual([
+      'mailto:ada@example.test',
       'tel:+442079460000',
       'https://github.com/ada',
-      'mailto:ada@example.test',
     ]);
+    expect(resume.textContent).toContain('javascript:alert(1)');
   });
 
   it('explains a term with questions for the person reading it', async () => {

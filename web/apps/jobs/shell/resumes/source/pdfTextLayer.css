@@ -1,0 +1,42 @@
+/* The page picture, with pdf.js's text layer over it. The sizing rules below are
+   the ones pdf.js expects of any text layer. */
+.jobs-app .rstudio-file__paper {
+  position: relative;
+  max-width: 100%;
+  margin-inline: auto;
+}
+.jobs-app .rstudio-file__words {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  text-align: initial;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+}
+.jobs-app .rstudio-file__words :is(span, br) {
+  position: absolute;
+  color: transparent;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+.jobs-app .rstudio-file__words .markedContent {
+  display: contents;
+}
+.jobs-app .rstudio-file__words > :not(.markedContent),
+.jobs-app .rstudio-file__words .markedContent span:not(.markedContent) {
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1))
+    scale(calc(1 / var(--min-font-size)));
+}
+.jobs-app .rstudio-file__words ::selection {
+  background: color-mix(in oklab, var(--jobs-hue, Highlight) 28%, transparent);
+}

@@ -81,16 +81,12 @@ function PublicResumeContent({ slug, preview }: PublicResumeViewProps) {
   return (
     <article className="public-resume mx-auto w-full max-w-[56rem] px-3 py-6 sm:px-6 sm:py-10">
       <PublicResumeHeader name={name || title} contact={mapping.contact ?? {}} />
-      <p className="mb-3 text-[length:var(--fs-xs)] text-ink3 print:hidden">
-        Hover over or tap an underlined term to see what it is and what to ask about it.
-      </p>
       <ResumeInsightLayer
         resume={mapping}
         audience="interviewer"
-        eager
         className="public-resume__page overflow-hidden rounded-xl border border-edge bg-white shadow-theme-md"
       >
-        <ResumeTemplate mapping={mapping} interactive />
+        <ResumeTemplate mapping={mapping} interactive linkContact />
       </ResumeInsightLayer>
       {verifiedPortfolio ? <VerifiedPortfolio portfolio={verifiedPortfolio} /> : null}
       <p className="mt-3 text-center text-[length:var(--fs-2xs)] text-ink3 print:hidden">

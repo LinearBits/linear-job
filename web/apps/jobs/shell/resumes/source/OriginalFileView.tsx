@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, Download, ExternalLink, FileText, Loader2, RotateCcw } from 'lucide-react';
 import { isLocalId } from '@jobs/lib/persistence/localId';
-import { fetchResumeSource, type Resume } from '../data/resumesApi';
+import { fetchResumeSource, type Resume, type ResumeMapping } from '../data/resumesApi';
+import { ResumeEntityPopoverLayer } from '../intel/InteractiveResumePreview';
 import { isPlaceholderSource } from '../library/resumeSummary';
 import { PdfPages, type PdfOpenFailure } from './PdfPages';
 import { hasDesignSource } from './sourceReport';
@@ -305,7 +306,7 @@ function PdfFile({
             <ExternalLink className="h-3 w-3" aria-hidden />
             Open in a new tab
           </a>{' '}
-          to search, select or print it.
+          to search or print it.
         </p>
       ) : null}
     </>
@@ -376,9 +377,14 @@ function WordFile({
  */
 export function OriginalFileView({
   resume,
+  mapping,
+  onAddSkill,
   onDownload,
 }: {
   resume: Resume;
+  /** What was read from the file: its terms explain themselves on hover. */
+  mapping: ResumeMapping;
+  onAddSkill?: ((skillName: string) => void) | undefined;
   onDownload?: (() => void) | undefined;
 }) {
   const kind = isPdf(resume)
@@ -394,7 +400,12 @@ export function OriginalFileView({
       aria-label="Your uploaded file"
       data-kind={kind}
     >
-      <div className="rstudio-file__body">
+      <ResumeEntityPopoverLayer
+        mapping={mapping}
+        className="rstudio-file__body"
+        allowClickThrough
+        onAddSkill={onAddSkill}
+      >
         {kind === 'pdf' ? (
           <PdfFile resume={resume} onDownload={onDownload} />
         ) : kind === 'word' ? (
@@ -408,7 +419,7 @@ export function OriginalFileView({
             onDownload={onDownload}
           />
         )}
-      </div>
+      </ResumeEntityPopoverLayer>
     </section>
   );
 }

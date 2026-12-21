@@ -1,21 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, Globe, Mail, MapPin, Phone, Printer } from 'lucide-react';
+import { CheckIcon, CopyIcon, MailIcon, PrinterIcon } from 'lucide-react';
 import { copyText } from '@linearbits/shared/browser/clipboard';
-import { safeEmailLink, safePhoneLink, safeWebLink } from '../../resume-parser/lib/links';
+import { safeEmailLink } from '../../resume-parser/lib/links';
 import type { ResumeMapping } from '../data/resumesApi';
 
 const button =
   'inline-flex min-h-9 items-center gap-1.5 rounded-theme border px-3 text-[length:var(--fs-sm)] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45';
 const quiet = `${button} border-edge bg-panel text-ink2 hover:border-accent/40 hover:text-ink`;
 const primary = `${button} border-accent bg-accent text-accent-contrast hover:opacity-90`;
-const detail =
-  'inline-flex min-w-0 items-center gap-1.5 rounded text-[length:var(--fs-sm)] text-ink2';
-const detailLink = `${detail} underline-offset-2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45`;
-
-/** "https://www.linkedin.com/in/ada/" reads as "linkedin.com/in/ada". */
-function linkLabel(href: string): string {
-  return href.replace(/^https?:\/\/(?:www\.)?/i, '').replace(/\/$/, '');
-}
 
 function CopyLinkButton() {
   const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -27,7 +19,7 @@ function CopyLinkButton() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setState('idle'), 2500);
   };
-  const Icon = state === 'copied' ? Check : Copy;
+  const Icon = state === 'copied' ? CheckIcon : CopyIcon;
   return (
     <button type="button" className={quiet} onClick={() => void copy()}>
       <Icon className="size-4" aria-hidden />
@@ -38,7 +30,7 @@ function CopyLinkButton() {
   );
 }
 
-/** Who this is and how to reach them, above the résumé itself. */
+/** Whose résumé this is and what a reader can do with it. The résumé holds the rest. */
 export function PublicResumeHeader({
   name,
   contact,
@@ -46,57 +38,31 @@ export function PublicResumeHeader({
   name: string;
   contact: Partial<ResumeMapping['contact']>;
 }) {
-  const headline = contact.headline?.trim() || contact.tagline?.trim() || '';
-  const location = contact.location?.trim() ?? '';
+  const about = [contact.headline?.trim() || contact.tagline?.trim(), contact.location?.trim()]
+    .filter(Boolean)
+    .join(' · ');
   const email = safeEmailLink(contact.email ?? '');
-  const phone = safePhoneLink(contact.phone ?? '');
-  const links = [...new Set((contact.links ?? []).map(safeWebLink))].filter(
-    (href): href is string => href !== null,
-  );
   return (
-    <header className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 print:hidden">
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 print:hidden">
       <div className="min-w-0 flex-1 basis-72">
-        <h1 className="text-[1.75rem] leading-tight font-semibold text-balance text-ink">{name}</h1>
-        {headline ? (
-          <p className="mt-1 text-[length:var(--fs-base)] text-ink2">{headline}</p>
-        ) : null}
-        <address className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 not-italic">
-          {location ? (
-            <span className={detail}>
-              <MapPin className="size-4 shrink-0 text-ink3" aria-hidden />
-              {location}
-            </span>
-          ) : null}
-          {phone ? (
-            <a className={detailLink} href={phone}>
-              <Phone className="size-4 shrink-0 text-ink3" aria-hidden />
-              {contact.phone?.trim()}
-            </a>
-          ) : null}
-          {links.map((href) => (
-            <a
-              key={href}
-              className={detailLink}
-              href={href}
-              target="_blank"
-              rel="noopener noreferrer nofollow"
-            >
-              <Globe className="size-4 shrink-0 text-ink3" aria-hidden />
-              <span className="truncate">{linkLabel(href)}</span>
-            </a>
-          ))}
-        </address>
+        <h1 className="text-[length:var(--fs-xl)] leading-tight font-semibold text-balance text-ink">
+          {name}
+        </h1>
+        {about ? <p className="mt-0.5 text-[length:var(--fs-sm)] text-ink2">{about}</p> : null}
+        <p className="mt-1.5 text-[length:var(--fs-xs)] text-ink3">
+          Underlined terms open a short explanation and questions to ask.
+        </p>
       </div>
       <div className="flex flex-wrap gap-2">
         {email ? (
           <a className={primary} href={email}>
-            <Mail className="size-4" aria-hidden />
+            <MailIcon className="size-4" aria-hidden />
             Email
           </a>
         ) : null}
         <CopyLinkButton />
         <button type="button" className={quiet} onClick={() => window.print()}>
-          <Printer className="size-4" aria-hidden />
+          <PrinterIcon className="size-4" aria-hidden />
           Print or save PDF
         </button>
       </div>

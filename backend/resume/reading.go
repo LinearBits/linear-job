@@ -26,7 +26,10 @@ type resumeReading struct {
 // answered without usable sections.
 func (h *Handler) readResume(ctx context.Context, ownerID string, client *llm.Client, text string, fresh bool) (resumeReading, error) {
 	start := time.Now()
-	reading, err := h.reader.Read(ctx, client, resumeread.Request{Owner: ownerID, Text: text, Fresh: fresh})
+	reading, err := h.reader.Read(ctx, client, resumeread.Request{
+		Owner: ownerID, Text: text, Fresh: fresh,
+		ExplainKnown: h.encyclopediaOpen == nil || !h.encyclopediaOpen(ctx),
+	})
 	if !reading.Cached {
 		failed := err
 		if errors.Is(failed, resumeread.ErrUnreadable) {

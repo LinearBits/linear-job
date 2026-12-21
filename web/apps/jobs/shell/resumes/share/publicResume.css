@@ -17,10 +17,29 @@
   }
 }
 
-/* Printing (or saving as PDF) gives the résumé alone, without the page around it. */
+/* Printing (or saving as PDF) gives the résumé alone, on white paper whatever the
+   theme. The app scrolls inside boxes that clip, which would lose the second page. */
+@page public-resume {
+  margin: 14mm 16mm;
+}
+
 @media print {
-  body:has(.public-resume) .app-header {
-    display: none;
+  html:has(.public-resume),
+  body:has(.public-resume),
+  body :has(.public-resume) {
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+    background: #ffffff !important;
+    color-scheme: light !important;
+  }
+
+  body:has(.public-resume) {
+    page: public-resume;
+  }
+
+  body:has(.public-resume) :not(:has(.public-resume), .public-resume, .public-resume *) {
+    display: none !important;
   }
 
   .public-resume {
@@ -32,6 +51,11 @@
     overflow: visible;
     border: 0;
     border-radius: 0;
+    box-shadow: none;
+  }
+
+  .public-resume .resume-template {
+    padding: 0 !important;
     box-shadow: none;
   }
 

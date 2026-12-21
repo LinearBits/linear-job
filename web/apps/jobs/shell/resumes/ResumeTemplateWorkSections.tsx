@@ -1,4 +1,4 @@
-import { EntityMark } from '@/shell/resume-insight/InsightText';
+import { InsightTitle } from '@/shell/resume-insight/InsightText';
 import { joinPresent, tidyResumeText } from '@/platform/api/resumesApi';
 import type { ResumeExperience, ResumeProject } from './data/resumesApi';
 import {
@@ -128,9 +128,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntityMark kind="title" entityKey={role}>
-                        {role}
-                      </EntityMark>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}
@@ -180,9 +178,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntityMark kind="title" entityKey={role}>
-                        {role}
-                      </EntityMark>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}
@@ -248,9 +244,7 @@ export function ResumeTemplateExperienceContent({
                         placeholder="Role"
                       />
                     ) : entityInteractive && role ? (
-                      <EntityMark kind="title" entityKey={role}>
-                        {role}
-                      </EntityMark>
+                      <InsightTitle title={role} />
                     ) : (
                       role
                     )}

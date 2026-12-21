@@ -77,6 +77,24 @@ describe('PublicResumeView', () => {
     expect(card.textContent).toContain('How did you version a running workflow?');
   });
 
+  it('marks no job title, since nothing here explains one', async () => {
+    await open({
+      ...MAPPING,
+      experience: [
+        {
+          company: 'Acme',
+          role: 'Staff Engineer',
+          start: '2020',
+          end: '2024',
+          bullets: [{ text: 'Ran Temporal in production.', tags: [] }],
+        },
+      ],
+    });
+    expect(screen.getByText('Staff Engineer')).toBeTruthy();
+    expect(document.querySelector('[data-entity="title"]')).toBeNull();
+    expect(document.querySelectorAll('[data-entity-key="Temporal"]').length).toBeGreaterThan(1);
+  });
+
   it('copies the address without the owner’s preview flag, and prints', async () => {
     const original = window.location.href;
     window.history.replaceState(null, '', '/jobs/r/ada-king-abc123def4?preview=1');

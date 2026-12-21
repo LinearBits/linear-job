@@ -244,7 +244,11 @@ func (h *Handler) handleExtensionImportAndQueueAIApply(w http.ResponseWriter, r 
 		CapturePayload:   capturePayload,
 		DetectionPayload: body.Detection,
 		CatalogJobID:     catalogJobID,
+		Reserve:          h.reserveCapture(profileID),
 	})
+	if writeDailyJobLimit(w, err) {
+		return
+	}
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "import failed")
 		return

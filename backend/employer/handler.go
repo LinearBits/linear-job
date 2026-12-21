@@ -38,6 +38,9 @@ type Handler struct {
 	lookupTXT func(context.Context, string) ([]string, error)
 	now       func() time.Time
 	erpSync   *ERPSync
+	// applyLimit returns the 402 body when the candidate's plan has no room for
+	// another application today.
+	applyLimit func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, error)
 
 	streamMu      sync.Mutex
 	activeStreams map[string]int
@@ -62,6 +65,11 @@ func NewHandler(repo *Repository, auth profile.Authenticator, mailService *mail.
 		h.mail = mailService
 	}
 	return h
+}
+
+// SetApplyLimit wires the plan allowance first-party applications count against.
+func (h *Handler) SetApplyLimit(limit func(ctx context.Context, p *profile.Profile, jobID string) (map[string]any, error)) {
+	h.applyLimit = limit
 }
 
 // SetResumeRenderer wires the PDF renderer first-party applications attach

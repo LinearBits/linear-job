@@ -3,6 +3,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  clearDailyJobLimit,
+  noteDailyJobLimitResponse,
+} from '@jobs/platform/api/dailyJobLimitSignal';
 import { CsvImportDialog } from './CsvImportDialog';
 import type { PipelineMutationResult } from './usePipelineApplications';
 import JSZip from 'jszip';
@@ -21,7 +25,10 @@ const JOB_B = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4b';
 const JOB_C = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4c';
 
 describe('CsvImportDialog', () => {
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    clearDailyJobLimit();
+  });
 
   it('reads a picked .csv file, adds rows one at a time, and reports server refusals', async () => {
     const order: string[] = [];
@@ -60,6 +67,26 @@ describe('CsvImportDialog', () => {
     expect(within(dialog).getByText('Not added: Already closed')).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
     expect(onDone).toHaveBeenCalledWith({ imported: 1, skipped: 0, failed: 1 });
+  });
+
+  it('stops at the daily job limit and leaves the later rows for another day', async () => {
+    const error = 'You have added or applied to 20 jobs today, the most your plan allows.';
+    const onAddUrl = vi.fn(async ({ url }: { url: string }): Promise<PipelineMutationResult> => {
+      if (url.endsWith('/1')) return { ok: true };
+      noteDailyJobLimitResponse(402, { error, key: 'tracked_jobs' });
+      return { ok: false, error };
+    });
+    const { dialog } = setup(onAddUrl);
+    fireEvent.change(within(dialog).getByLabelText('CSV text'), {
+      target: {
+        value:
+          'Link,Role,Company\nhttps://a.example/1,One,A\nhttps://a.example/2,Two,A\nhttps://a.example/3,Three,A',
+      },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import 3 applications' }));
+    expect(await within(dialog).findByText('Imported 1 · Skipped 1 · 1 not added')).toBeTruthy();
+    expect(within(dialog).getByText(`Not added: ${error}`)).toBeTruthy();
+    expect(onAddUrl).toHaveBeenCalledTimes(2);
   });
 
   it('sends the sheet stage and applied date with each row', async () => {

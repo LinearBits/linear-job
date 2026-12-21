@@ -15,6 +15,7 @@ import (
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"github.com/google/uuid"
 )
 
 // An application kit from a pasted job description: a tracked application
@@ -335,6 +336,16 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	undoDailyJob, err := h.takeDailyJob(ctx, p, "job-add:"+uuid.NewString())
+	if writeDailyJobLimit(w, err) {
+		return
+	}
+	added := false
+	defer func() {
+		if !added {
+			undoDailyJob()
+		}
+	}()
 	kitSlot, ok := h.takeUsage(w, r, p.ID, usageKits)
 	if !ok {
 		return
@@ -358,6 +369,7 @@ func (h *Handler) handleCreateKit(w http.ResponseWriter, r *http.Request) {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not create the application")
 		return
 	}
+	added = true
 	var warnings []string
 	job := JobMatchData{Title: header.Title, CompanyName: header.Company, Description: description}
 

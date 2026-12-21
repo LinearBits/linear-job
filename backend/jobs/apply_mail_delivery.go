@@ -33,6 +33,9 @@ func (h *Handler) handleApplyByEmail(w http.ResponseWriter, r *http.Request) {
 	// A new send is paced like AI Apply; resuming one already prepared is not.
 	release := func() {}
 	if current, gerr := h.repo.GetApplication(ctx, id, p.ID); gerr == nil && current != nil && current.Status == "saved" {
+		if writeDailyJobLimit(w, h.takeDailyApply(ctx, p, current)) {
+			return
+		}
 		applyURL := firstNonBlank(current.SourceURL, current.CanonicalURL)
 		if current.Job != nil {
 			applyURL = firstNonBlank(current.Job.ApplyURL, applyURL)

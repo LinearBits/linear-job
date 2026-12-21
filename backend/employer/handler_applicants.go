@@ -478,6 +478,17 @@ func (h *Handler) handleFirstPartyApply(w http.ResponseWriter, r *http.Request) 
 		})
 		return
 	}
+	if h.applyLimit != nil {
+		refusal, err := h.applyLimit(r.Context(), p, jobID)
+		if err != nil {
+			writeRepositoryError(w, err)
+			return
+		}
+		if refusal != nil {
+			httputil.WriteJSON(w, http.StatusPaymentRequired, refusal)
+			return
+		}
+	}
 	result, err := h.repo.CreateSubmission(r.Context(), p.ID, target, input)
 	if err != nil {
 		telemetry.Failure(

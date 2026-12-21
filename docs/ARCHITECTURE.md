@@ -1487,6 +1487,27 @@ layout, so it opens from the mobile drawer too.
 
 ### Daily limits
 
+A plan caps how many jobs a member adds or applies to in a UTC day: 20 on Free and legacy Starter,
+none on Pro. The cap is the `tracked_jobs` allowance in the host's billing catalog, so operators
+change it in Admin → Usage limits and Pro lifts it with every other Pro feature.
+`backend/jobs/daily_jobs.go` holds the rules, and every path that adds a job or marks one applied
+goes through it:
+
+- Adding a job by hand, from the catalog, from a pasted description, with Job Companion, over MCP or
+  by picking it for AI Apply takes one place, as does confirming a forwarded application. A job
+  already in the pipeline takes none.
+- Applying takes a place unless the job was added the same day. A retry of the same job is free for
+  the rest of the day.
+- Undoing an automatic capture gives the place back. Deleting a job does not.
+- Submissions AI Apply makes spend `job_applies` credits instead, and stages read from an employer's
+  mail are never counted. Jobs already in the pipeline can always be edited and moved past Applied.
+- When the allowance cannot be read, the job is saved.
+
+Past the cap the API answers the shared usage-limit 402 with a sentence for the member.
+`web/apps/jobs/platform/api/dailyJobLimitSignal.ts` picks it out of any response, and the layout
+shows it with an upgrade button. Jobs a guest keeps on the device are not counted until they are
+uploaded after sign-up; what does not fit that day stays on the device for the next one.
+
 Metered actions (`backend/jobs/usage_limits.go`) are counted per profile over the last 24 hours in
 `jobtrace_usage_events`.
 

@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { FEATURE_LABELS, type FeatureKey } from '@/platform/api/billingApi';
+import { DAILY_JOBS_METER } from '@jobs/platform/api/dailyJobLimitSignal';
 import { useOptionalPremiumUpgrade } from '@/store/billing/premiumUpgradeContext';
 
 export interface UpgradeCheckoutApi {
@@ -27,4 +28,19 @@ export function useUpgradeCheckout(feature: FeatureKey, source: string): Upgrade
     });
   }, [feature, premiumUpgrade, source]);
   return { startUpgrade, available: premiumUpgrade !== null };
+}
+
+/** Opens the shared Pro dialog for the daily job limit, or null without a host. */
+export function useUnlimitedJobsUpgrade(): (() => void) | null {
+  const premiumUpgrade = useOptionalPremiumUpgrade();
+  const open = useCallback(() => {
+    premiumUpgrade?.open({
+      source: `feature:${DAILY_JOBS_METER}`,
+      featureLabel: 'Unlimited jobs',
+      title: 'Add unlimited jobs with Pro',
+      lede: 'Add, follow and apply to as many jobs as you want each day. The jobs you already added stay in your pipeline on any plan.',
+      returnPath: `${window.location.pathname}${window.location.search}`,
+    });
+  }, [premiumUpgrade]);
+  return premiumUpgrade ? open : null;
 }

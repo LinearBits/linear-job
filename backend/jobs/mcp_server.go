@@ -321,7 +321,11 @@ func mcpSaveJob(ctx context.Context, h *Handler, p *jobcontract.Profile, args ma
 	} else if !visible {
 		return nil, mcpUserError{"No such job."}
 	}
-	app, created, err := h.repo.CreateApplication(ctx, p.ID, jobID, "saved", jobs[0].Title, jobs[0].CompanyName)
+	app, created, err := h.saveCatalogJob(ctx, p, jobID, jobs[0].Title, jobs[0].CompanyName)
+	var limit *dailyJobLimitError
+	if errors.As(err, &limit) {
+		return nil, mcpUserError{limit.msg}
+	}
 	if err != nil {
 		return nil, err
 	}

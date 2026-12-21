@@ -245,25 +245,30 @@ func (e extensionCaptureEdits) conflicts(app *Application) []string {
 // (attachID when set, else the row the lookup matches) and writes the
 // capture's edits to that row first, while its version and last
 // clientEventId are still the ones the extension saw.
-func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, attachID string, body extensionUpsertRequest) (string, extensionCaptureEdits) {
+func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDataStore, profileID string, lookup ExtensionCaptureLookup, attachID string, body extensionUpsertRequest) (string, extensionCaptureEdits, error) {
 	edits := newExtensionCaptureEdits(body)
 	existing := &ExtensionCaptureRecord{ApplicationID: attachID}
 	if attachID == "" {
 		var err error
 		if existing, err = store.FindExtensionCapture(ctx, profileID, lookup); err != nil || existing == nil {
-			return "", edits
+			return "", edits, nil
 		}
 	}
 	prevStatus := ""
 	if prior, getErr := h.repo.GetApplication(ctx, existing.ApplicationID, profileID); getErr == nil && prior != nil {
 		prevStatus = prior.Status
+		if !body.RefreshOnly && existing.MatchedBy != "clientEventId" && prior.Status != "tentative" && startsApplying(prior.Status, body.Status) {
+			if err := h.takeDailyApplyFor(ctx, profileID, prior); err != nil {
+				return "", edits, err
+			}
+		}
 		if (existing.MatchedBy == matchedBySameJob || attachID != "") && body.ObservedUpdatedAt.at == nil {
 			edits.keepSaved(prior)
 		}
 	}
 	guarded, ok := store.(extensionCaptureEditStore)
 	if !edits.pending || !ok {
-		return prevStatus, edits
+		return prevStatus, edits, nil
 	}
 	result, err := guarded.ApplyExtensionCaptureEdits(ctx, profileID, existing.ApplicationID, edits.update, body.ClientEventID, body.ObservedUpdatedAt.at)
 	if err != nil {
@@ -271,7 +276,7 @@ func (h *Handler) prepareExtensionCapture(ctx context.Context, store extensionDa
 	}
 	edits.pending = err == nil && result == extensionEditsMissing
 	edits.kept = err == nil && result == extensionEditsKept
-	return prevStatus, edits
+	return prevStatus, edits, nil
 }
 
 func (h *Handler) enrichExtensionBootstrap(ctx context.Context, profileID, tz string, resp map[string]any) {

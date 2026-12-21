@@ -4,6 +4,7 @@ package employer
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -41,7 +42,7 @@ func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 	var resumeID string
 	if err := pool.QueryRow(ctx, `
 		insert into linear_job.resumes (owner_profile_id, title, original_filename, content_type, file_bytes, mapping)
-		values ($1::uuid, 'Candidate résumé', 'cv.pdf', 'application/pdf', '\x255044462d'::bytea, '{"text":"cv"}'::jsonb)
+		values ($1::uuid, 'Candidate résumé', 'cv.pdf', 'application/pdf', '\x255044462d'::bytea, '{"summary":"Night-shift nurse","awards":["Private note"],"presentation":{"hiddenSections":["awards"]}}'::jsonb)
 		returning id::text`, integrationCandidateID).Scan(&resumeID); err != nil {
 		t.Fatal(err)
 	}
@@ -49,6 +50,18 @@ func TestNewApplicationNotificationNamesAnUnnamedCandidate(t *testing.T) {
 		ResumeID: resumeID, Answers: json.RawMessage(`{}`), Consent: true, ConsentVersion: "first-party-v1",
 	}); err != nil {
 		t.Fatal(err)
+	}
+	var submissionID string
+	if err := pool.QueryRow(ctx, `select id::text from linear_job.employer_application_submissions
+		where organization_id=$1::uuid`, org.ID).Scan(&submissionID); err != nil {
+		t.Fatal(err)
+	}
+	sections, err := repo.ApplicantResumeSections(ctx, org.ID, submissionID)
+	if err != nil || !strings.Contains(string(sections), "Night-shift nurse") || strings.Contains(string(sections), "Private note") {
+		t.Fatalf("submitted résumé sections = %s %v", sections, err)
+	}
+	if _, err := repo.ApplicantResumeSections(ctx, integrationOwnerID, submissionID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another organization read the résumé: %v", err)
 	}
 	var body string
 	if err := pool.QueryRow(ctx, `select body from linear_job.employer_notifications

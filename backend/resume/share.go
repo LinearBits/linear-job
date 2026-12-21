@@ -13,12 +13,14 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/LinearBits/linear-job/internal/resumefocus"
 	"github.com/LinearBits/linear-bits/shared/clientip"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
+	"golang.org/x/text/unicode/norm"
 )
 
 // A résumé's private share link: anyone with /jobs/r/{slug} can read it while
@@ -52,11 +54,22 @@ type shareStore interface {
 	CountResumeShareView(ctx context.Context, slug string) error
 }
 
-var shareSlugRe = regexp.MustCompile(`^[a-z0-9]{10,32}$`)
+// shareSlugRe accepts "maya-okonkwo-k7m2..." and the bare codes older links use.
+var shareSlugRe = regexp.MustCompile(`^(?:[a-z0-9]+-){0,8}[a-z0-9]{10,32}$`)
 
-const shareSlugAlphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+const (
+	shareSlugAlphabet  = "abcdefghjkmnpqrstuvwxyz23456789"
+	maxShareSlugLength = 80
+	maxShareNameLength = 40
+)
 
-func newShareSlug() (string, error) {
+func validShareSlug(slug string) bool {
+	return len(slug) <= maxShareSlugLength && shareSlugRe.MatchString(slug)
+}
+
+// newShareSlug puts the person's name in front of a random code. The name is
+// for whoever reads the link; the code alone is what makes it unguessable.
+func newShareSlug(name string) (string, error) {
 	buf := make([]byte, 12)
 	if _, err := rand.Read(buf); err != nil {
 		return "", err
@@ -65,7 +78,48 @@ func newShareSlug() (string, error) {
 	for i, b := range buf {
 		out[i] = shareSlugAlphabet[int(b)%len(shareSlugAlphabet)]
 	}
+	if readable := shareSlugName(name); readable != "" {
+		return readable + "-" + string(out), nil
+	}
 	return string(out), nil
+}
+
+// shareSlugName is a name as link words: "Zoë O'Brien" becomes "zoe-obrien". A
+// name with no Latin letters gives "", because a guessed romanisation can be
+// wrong about someone's own name.
+func shareSlugName(name string) string {
+	var words []string
+	length := 0
+	for _, word := range strings.Fields(strings.ReplaceAll(name, "-", " ")) {
+		var b strings.Builder
+		for _, r := range norm.NFD.String(strings.ToLower(word)) {
+			switch {
+			case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+				b.WriteRune(r)
+			case unicode.IsLetter(r):
+				return ""
+			}
+		}
+		if b.Len() == 0 {
+			continue
+		}
+		if length += b.Len() + 1; length > maxShareNameLength || len(words) == 4 {
+			break
+		}
+		words = append(words, b.String())
+	}
+	return strings.Join(words, "-")
+}
+
+// sharedName is the name a public résumé is published under.
+func sharedName(mapping json.RawMessage) string {
+	var m struct {
+		Contact struct {
+			Name string `json:"name"`
+		} `json:"contact"`
+	}
+	_ = json.Unmarshal(mapping, &m)
+	return strings.Join(strings.Fields(m.Contact.Name), " ")
 }
 
 func sharePath(slug string) string {
@@ -153,7 +207,26 @@ func (h *Handler) handlePutResumeShare(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteErr(w, http.StatusForbidden, "share links are turned on from the member's own session, not while impersonating")
 		return
 	}
-	slug, err := newShareSlug()
+	name := ""
+	if body.Enabled {
+		resume, err := h.repo.GetResumeForOwner(r.Context(), r.PathValue("id"), p.ID)
+		if err != nil {
+			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+			return
+		}
+		if resume == nil {
+			httputil.WriteErr(w, http.StatusNotFound, "not found")
+			return
+		}
+		if name = sharedName(resume.Mapping); name == "" {
+			httputil.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
+				"error": "Add your name to this résumé before you share it. The page is published under it.",
+				"code":  "resume_name_required",
+			})
+			return
+		}
+	}
+	slug, err := newShareSlug(name)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "could not make a link")
 		return
@@ -211,7 +284,7 @@ func firstShareView(slug, addr string, now time.Time) bool {
 // handlePublicResume serves a shared résumé to anyone with the link.
 func (h *Handler) handlePublicResume(w http.ResponseWriter, r *http.Request) {
 	slug := strings.ToLower(strings.TrimSpace(r.PathValue("slug")))
-	if !shareSlugRe.MatchString(slug) {
+	if !validShareSlug(slug) {
 		httputil.WriteErr(w, http.StatusNotFound, "not found")
 		return
 	}

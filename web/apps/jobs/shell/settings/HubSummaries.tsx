@@ -1,12 +1,5 @@
 import { useEffect, useState } from 'react';
 import { Meter, Skeleton } from '@linearbits/sdk/ui';
-import { useSiteConfig } from '@/platform/config/siteConfigContext';
-import { normalizeJobsSiteConfig } from '@/lib/siteConfig';
-import {
-  resolveJobSearchSort,
-  resolveJobSearchView,
-  useJobSearchPrefs,
-} from '@/shell/jobsSettingsSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useAdoptAccountGoal, useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import {
@@ -38,23 +31,6 @@ import { useAIProviderStatus } from './useAIProviderStatus';
 
 const P = JOBS_SETTINGS_SUBPATHS;
 const S = jobsSettingsPath;
-
-const SORT_SHORT: Readonly<Record<string, string>> = {
-  fresh: 'Freshest',
-  relevance: 'Relevant',
-  posted: 'Newest',
-  salary: 'Highest pay',
-  match: 'Best match',
-  ghost: 'Low ghost risk',
-  company: 'Company A–Z',
-};
-
-const WORK_MODE_SHORT: Readonly<Record<string, string>> = {
-  '': 'Any mode',
-  remote: 'Remote',
-  hybrid: 'Hybrid',
-  on_site: 'On-site',
-};
 
 interface HubLiveSnapshot {
   readonly setup: SetupStatus | null;
@@ -168,14 +144,10 @@ export function useHubLiveSnapshot(): HubLiveSnapshot {
 export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
   const { signedIn, flags } = useJobsSettingsEnvironment();
   const companionMode = useCompanionStepMode();
-  const site = normalizeJobsSiteConfig(useSiteConfig().config.jobs);
-  const boardPrefs = useJobSearchPrefs();
   const [weeklyGoal] = useWeeklyGoal();
   const { status: aiStatus, loading: aiLoading } = useAIProviderStatus(signedIn);
   const { state: companion } = useCompanionBridge();
 
-  const view = resolveJobSearchView(boardPrefs, site.defaultView);
-  const sort = resolveJobSearchSort(boardPrefs, site.defaultSort);
   const totalSteps = countedSetupSteps(companionMode).length;
   const doneSteps = snapshot.setup ? setupDoneCount(snapshot.setup, companionMode) : 0;
   const setupPct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
@@ -212,12 +184,8 @@ export function HubKpis({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {
 
       <StatTile
         label="Search & board"
-        value={signedIn ? `${weeklyGoal} / week` : view === 'grid' ? 'Cards' : 'List'}
-        hint={
-          signedIn
-            ? `${view === 'grid' ? 'Cards' : 'List'} · ${SORT_SHORT[sort] ?? sort}`
-            : `Sorted by ${SORT_SHORT[sort] ?? sort}`
-        }
+        value={`${weeklyGoal} / week`}
+        hint="Application target"
         to={S(P.search)}
       />
 
@@ -322,19 +290,8 @@ export function SetupCardSummary({ snapshot }: { readonly snapshot: HubLiveSnaps
 }
 
 export function SearchCardSummary() {
-  const { signedIn } = useJobsSettingsEnvironment();
-  const site = normalizeJobsSiteConfig(useSiteConfig().config.jobs);
-  const board = useJobSearchPrefs();
   const [weeklyGoal] = useWeeklyGoal();
-  const view = resolveJobSearchView(board, site.defaultView);
-  const sort = resolveJobSearchSort(board, site.defaultSort);
-  const parts = [
-    signedIn ? `${weeklyGoal}/week` : null,
-    view === 'grid' ? 'Cards' : 'List',
-    SORT_SHORT[sort] ?? sort,
-    board.defaultWorkMode ? WORK_MODE_SHORT[board.defaultWorkMode] : null,
-  ].filter(Boolean);
-  return <span className="block truncate">{parts.join(' · ')}</span>;
+  return <span className="block truncate">{`${weeklyGoal} applications / week`}</span>;
 }
 
 export function MatchingCardSummary({ snapshot }: { readonly snapshot: HubLiveSnapshot }) {

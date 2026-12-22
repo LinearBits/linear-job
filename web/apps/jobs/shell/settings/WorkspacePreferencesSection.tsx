@@ -1,8 +1,6 @@
-import { ArrowUpRight, Layers } from 'lucide-react';
+import { Layers } from 'lucide-react';
 import { FormItemLayout } from '@linearbits/sdk/ui';
-import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
-import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import { SettingsCard } from './SettingsCard';
 
@@ -14,7 +12,7 @@ export function WorkspacePreferencesSection({ readOnly }: { readOnly: boolean })
       id="workspace-prefs"
       icon={<Layers />}
       title="Search preferences"
-      lede="Set your application goal and choose how the job board opens."
+      lede="Set your application goal and review your saved lists."
     >
       <div
         data-testid="settings-workspace-prefs"
@@ -42,18 +40,6 @@ export function WorkspacePreferencesSection({ readOnly }: { readOnly: boolean })
               ))}
           </select>
         </FormItemLayout>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3">
-          <div className="min-w-[min(100%,12rem)] flex-1">
-            <h3 className="font-medium text-ink">Job board defaults</h3>
-            <p className="leading-relaxed text-ink3">
-              Your profile saves the sort order, work mode and posting filters.
-            </p>
-          </div>
-          <LearnLink href={`${profilePathForMode('jobs')}#jobs`} className="jobs-btn-soft">
-            Board preferences
-            <ArrowUpRight aria-hidden className="size-3.5" />
-          </LearnLink>
-        </div>
         <div className="flex flex-wrap items-center gap-3 border-t border-edge pt-3">
           <dl className="flex flex-1 flex-wrap gap-x-5 gap-y-2">
             {[

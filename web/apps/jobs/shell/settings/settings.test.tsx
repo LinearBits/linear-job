@@ -64,9 +64,6 @@ vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shell/jobsSettingsSeam')>();
   return {
     ...actual,
-    JobSearchPreferencesSection: () => (
-      <div data-testid="job-board-defaults">Board preferences</div>
-    ),
     JobsNotificationPreferencesSection: () => <div>Notification preferences</div>,
     useEntitlements: () => ({ can: () => true }),
   };
@@ -881,13 +878,13 @@ describe('Jobs settings', () => {
     await waitFor(() =>
       expect(screen.getByTestId('loc').textContent).toBe('/jobs/settings/search#workspace-prefs'),
     );
-    expect(screen.getByTestId('job-board-defaults')).toBeTruthy();
 
     const card = await screen.findByTestId('settings-workspace-prefs');
     const goalSelect = within(card).getByLabelText(
       'Weekly application target',
     ) as HTMLSelectElement;
-    expect(goalSelect.value).toBe('7');
+    // The account's goal replaces this device's copy once it loads.
+    await waitFor(() => expect(goalSelect.value).toBe('5'));
     fireEvent.change(goalSelect, { target: { value: '15' } });
     expect(goalSelect.value).toBe('15');
     expect(goalApi.updateWeeklyGoal).toHaveBeenCalledWith(15);
@@ -895,6 +892,7 @@ describe('Jobs settings', () => {
     const unhideBtn = screen.getByRole('button', { name: 'Unhide all companies (2)' });
     fireEvent.click(unhideBtn);
     expect(screen.queryByRole('button', { name: /Unhide all companies/ })).toBeNull();
+    expect(screen.queryByText('Job board defaults')).toBeNull();
     window.localStorage.removeItem('linearbits:jobs:ui-prefs:v1');
   });
 });

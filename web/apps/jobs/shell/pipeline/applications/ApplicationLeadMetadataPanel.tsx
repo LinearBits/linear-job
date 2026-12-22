@@ -18,6 +18,7 @@ import {
   followStored,
   leadForm,
   leadPatch,
+  withPayCurrency,
   type LeadField,
   type LeadForm,
 } from './leadDetailsForm';
@@ -131,7 +132,7 @@ export function ApplicationLeadMetadataPanel({
     if (!canWrite || saving) return;
     const sent = edited;
     const sentForm = form;
-    const patch = override ?? leadPatch(form, stored, sent);
+    const patch = override ?? withPayCurrency(leadPatch(form, stored, sent), form, app);
     if (!override && Object.keys(patch).length === 0) {
       setEdited(new Set());
       return;

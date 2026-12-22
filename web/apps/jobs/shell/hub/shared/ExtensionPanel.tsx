@@ -282,7 +282,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
   };
 
   return (
-    <div id="extension" className="flex w-full min-w-0 flex-col gap-3 scroll-mt-4">
+    <div className="flex w-full min-w-0 flex-col gap-3">
       {/* One section: what the Companion is, then pairing and connected browsers. */}
       <section className={`jobs-card p-3.5 ${pairHighlight ? 'ring-1 ring-ink/30' : ''}`}>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">

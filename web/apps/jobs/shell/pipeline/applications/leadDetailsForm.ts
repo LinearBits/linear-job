@@ -32,7 +32,7 @@ export function leadForm(app: Application): LeadForm {
     workMode: app.workMode || app.job?.workMode || '',
     compMin: app.compMin != null ? String(app.compMin) : '',
     compMax: app.compMax != null ? String(app.compMax) : '',
-    compCurrency: app.compCurrency || 'USD',
+    compCurrency: app.compCurrency || app.job?.salaryCurrency || 'USD',
     compUnit: app.compUnit || '',
     leadSource: app.leadSource || '',
     tagsText: (app.tags ?? []).join(', '),
@@ -87,6 +87,17 @@ export function leadPatch(
     if (form[field] !== stored[field]) patch = { ...patch, ...wireValue(form, field) };
   }
   return patch;
+}
+
+/** Pay saved on a row with no currency takes the form's, so it never shows as a bare number. */
+export function withPayCurrency(
+  patch: ApplicationPatch,
+  form: LeadForm,
+  app: Application,
+): ApplicationPatch {
+  const setsPay = patch.compMin != null || patch.compMax != null;
+  if (!setsPay || app.compCurrency || patch.compCurrency) return patch;
+  return { ...patch, compCurrency: form.compCurrency };
 }
 
 /** The stored row's values, except the fields the member is still editing. */

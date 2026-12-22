@@ -382,7 +382,7 @@ export function JobsSettingsPanel({
             icon={SlidersHorizontal}
             color="#0ea5e9"
             title="Job board defaults"
-            description="How Find jobs opens for a member who has not picked their own view or sort. Members override both in Profile → Jobs."
+            description="How Find jobs opens for a member who has not picked their own view or sort. Members override both in Jobs settings → Search & board."
           >
             <fieldset
               disabled={readOnly || saving}

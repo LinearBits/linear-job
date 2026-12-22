@@ -78,6 +78,24 @@ func (h *Handler) questionService(ctx context.Context, p *jobcontract.Profile) (
 	return learnresume.NewTemplateQuestionService(), false
 }
 
+// mockQuestionRequestForAI lets the candidate's AI write questions without a
+// résumé. The question service only asks it when there is a résumé mapping, so
+// an empty one stands in and the prompt says the résumé is missing.
+func mockQuestionRequestForAI(
+	req learnresume.GenerateQuestionsRequest,
+	hasAI bool,
+) learnresume.GenerateQuestionsRequest {
+	if !hasAI || len(req.ResumeRaw) > 0 {
+		return req
+	}
+	req.ResumeRaw = json.RawMessage(`{}`)
+	req.JobDescription = clampLen(strings.TrimSpace(
+		"The candidate shared no résumé. Base every question on the role and this job description, "+
+			"and do not assume past employers, projects or skills.\n"+req.JobDescription,
+	), maxMockJobDescriptionLen)
+	return req
+}
+
 func (h *Handler) handleListMockInterviews(w http.ResponseWriter, r *http.Request) {
 	p, ok := h.requireSignedIn(w, r)
 	if !ok {
@@ -287,9 +305,9 @@ func (h *Handler) handleCreateMockInterview(w http.ResponseWriter, r *http.Reque
 			}
 		}
 	}
-	svc, _ := h.questionService(ctx, p)
-	questions, source, err := svc.GenerateQuestions(ctx, req)
-	if err != nil || len(questions) == 0 {
+	svc, hasAI := h.questionService(ctx, p)
+	questions, source, err := svc.GenerateQuestions(ctx, mockQuestionRequestForAI(req, hasAI))
+	if err != nil || len(questions) == 0 || (source != "ai" && len(mapping) == 0) {
 		if err != nil {
 			slog.Warn("jobs: mock interview AI questions failed, using templates", "profile", p.ID, "error", err)
 		}

@@ -89,6 +89,7 @@
 
 .erp-resume-parser .template-preview__sections p,
 .erp-resume-parser .template-preview__sections strong,
+.erp-resume-parser .template-preview__sections em,
 .erp-resume-parser .template-preview__sections span {
   display: block;
   margin: 0;
@@ -98,6 +99,7 @@
 
 .erp-resume-parser .template-preview--detailed .template-preview__sections p,
 .erp-resume-parser .template-preview--detailed .template-preview__sections strong,
+.erp-resume-parser .template-preview--detailed .template-preview__sections em,
 .erp-resume-parser .template-preview--detailed .template-preview__sections span {
   font-size: 9px;
 }

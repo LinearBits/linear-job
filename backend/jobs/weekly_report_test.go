@@ -53,3 +53,30 @@ func TestEnrichWeeklyReportActionItems(t *testing.T) {
 		t.Errorf("expected skills item in %v", enriched.ActionItems)
 	}
 }
+
+func TestWeeklyReportMomentumMatchesActivity(t *testing.T) {
+	item := func(applied, studied int) string {
+		r := WeeklyCareerReport{PeriodDays: 7}
+		r.Pipeline.AppliedInWin = applied
+		r.Learning.StudyEventsCount = studied
+		items := finalizeWeeklyReport(r).ActionItems
+		if len(items) != 1 {
+			t.Fatalf("applied %d, studied %d: got %d items %v, want 1", applied, studied, len(items), items)
+		}
+		return items[0]
+	}
+	for _, tc := range []struct {
+		name             string
+		applied, studied int
+		want             string
+	}{
+		{"nothing", 0, 0, "Nothing logged"},
+		{"applications only", 2, 0, "Your search is moving"},
+		{"study only", 0, 3, "Your study is on track"},
+		{"both", 2, 3, "Momentum is healthy"},
+	} {
+		if got := item(tc.applied, tc.studied); !strings.HasPrefix(got, tc.want) {
+			t.Errorf("%s: got %q, want it to start with %q", tc.name, got, tc.want)
+		}
+	}
+}

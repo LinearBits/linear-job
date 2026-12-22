@@ -48,6 +48,9 @@ import { usePipelineSearch } from './PipelineSearch';
 import { ApplicationsContentView } from './ApplicationsContentView';
 import { ApplicationsDialogs } from './ApplicationsDialogs';
 
+/** Params that say what is open, not what is listed: changing one keeps the page. */
+const KEEPS_PAGE = new Set(['app', 'page', 'followups', 'add']);
+
 /** Pipeline › Applications: the board and dense table of every tracked role. */
 export function ApplicationsPage() {
   const { identityEpoch, profile, userId } = useAuth();
@@ -85,7 +88,8 @@ function ApplicationsPageContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showPeripheral, setShowPeripheral] = useState(false);
-  const [adding, setAdding] = useState(() => searchParams.get('add') === '1');
+  const [addOpened, setAddOpened] = useState(false);
+  const adding = addOpened || searchParams.get('add') === '1';
   const [buildingKit, setBuildingKit] = useState(false);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -116,7 +120,7 @@ function ApplicationsPageContent() {
       setSearchParams(
         (previous) => {
           const params = new URLSearchParams(previous);
-          if (name !== 'app' && name !== 'page' && name !== 'followups') params.delete('page');
+          if (!KEEPS_PAGE.has(name)) params.delete('page');
           if (name === 'stage') params.delete('status');
           if (value) params.set(name, value);
           else params.delete(name);
@@ -333,7 +337,7 @@ function ApplicationsPageContent() {
   const refreshing = pipeline.loading;
 
   const empty = pipeline.applications.length === 0;
-  const openAdd = () => setAdding(true);
+  const openAdd = () => setAddOpened(true);
   const filtering =
     Boolean(query) || view.activeStage !== 'all' || signal !== null || view.extraFiltering;
 
@@ -501,7 +505,10 @@ function ApplicationsPageContent() {
         selectedInterview={selected ? view.nextInterviews.get(selected.id) : undefined}
         detailNav={detailNav}
         otherOpenCount={otherOpenCount}
-        onCloseAdding={() => setAdding(false)}
+        onCloseAdding={() => {
+          setAddOpened(false);
+          if (searchParams.has('add')) replaceParam('add', null);
+        }}
         onCloseBuildingKit={() => setBuildingKit(false)}
         onCloseImporting={() => setImporting(false)}
         onCloseExporting={() => setExporting(false)}

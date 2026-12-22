@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/httputil"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // WeeklyCareerReport aggregates end-to-end job search + learning velocity over a window (#11).
@@ -184,10 +184,26 @@ func finalizeWeeklyReport(r WeeklyCareerReport) WeeklyCareerReport {
 		items = append(items, fmt.Sprintf("Respond promptly to %d inbound recruiter/ATS email reply(ies) from this period.", r.Inbox.InboundReplies))
 	}
 	if len(items) == 0 {
-		items = append(items, "Momentum is healthy across both applications and study sessions — keep daily targets steady.")
+		items = append(items, weeklyMomentumItem(r))
 	}
 	r.ActionItems = items
 	return r
+}
+
+// weeklyMomentumItem is the one suggestion for a period with nothing to unblock.
+func weeklyMomentumItem(r WeeklyCareerReport) string {
+	searched := r.Pipeline.AppliedInWin+r.Pipeline.MovedInWin+r.AIApply.Submitted+r.Inbox.OutboundSent+r.Interviews.CompletedCount > 0
+	studied := r.Learning.StudyEventsCount+r.Learning.ProblemsSolvedWin > 0
+	switch {
+	case searched && studied:
+		return "Momentum is healthy across both applications and study sessions — keep daily targets steady."
+	case searched:
+		return "Your search is moving — add a study session to stay ready for interviews."
+	case studied:
+		return "Your study is on track — send an application to put it to use."
+	default:
+		return "Nothing logged in this period yet — save a role or send one application to get started."
+	}
 }
 
 func enrichWeeklyReportActionItems(r WeeklyCareerReport, meta *ResumeEnrichmentMetadata, highPriorityFollowUps int) WeeklyCareerReport {

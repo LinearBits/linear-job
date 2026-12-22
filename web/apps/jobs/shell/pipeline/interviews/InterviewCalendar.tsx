@@ -200,7 +200,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
                   }}
                   className={cn(
                     'flex h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg text-[length:var(--fs-xs)] tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow,var(--accent))]',
-                    inMonth ? 'text-ink' : 'text-ink3/60',
+                    inMonth ? 'text-ink' : 'text-ink3',
                     selected === key ? 'bg-ink text-panel' : 'hover:bg-panel2',
                     key === todayKey &&
                       selected !== key &&

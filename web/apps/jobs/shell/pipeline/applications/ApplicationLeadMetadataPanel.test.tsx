@@ -43,6 +43,28 @@ describe('ApplicationLeadMetadataPanel', () => {
     expect(onPatch.mock.calls[0]?.[0]).toEqual({ nextAction: 'DM the hiring manager' });
   });
 
+  it('saves a currency with pay on a row that has none, and leaves a stored one alone', async () => {
+    const onPatch = vi.fn().mockResolvedValue(true);
+    const view = render(<ApplicationLeadMetadataPanel app={row()} canWrite onPatch={onPatch} />);
+    fireEvent.change(field('Rate / Comp min'), { target: { value: '120000' } });
+    save();
+    await waitFor(() => expect(onPatch).toHaveBeenCalledOnce());
+    expect(onPatch.mock.calls[0]?.[0]).toEqual({ compMin: 120_000, compCurrency: 'USD' });
+    view.unmount();
+
+    render(
+      <ApplicationLeadMetadataPanel
+        app={row({ compCurrency: 'EUR' })}
+        canWrite
+        onPatch={onPatch}
+      />,
+    );
+    fireEvent.change(field('Rate / Comp min'), { target: { value: '90000' } });
+    save();
+    await waitFor(() => expect(onPatch).toHaveBeenCalledTimes(2));
+    expect(onPatch.mock.calls[1]?.[0]).toEqual({ compMin: 90_000 });
+  });
+
   it('saves nothing when nothing changed', async () => {
     const onPatch = vi.fn().mockResolvedValue(true);
     render(<ApplicationLeadMetadataPanel app={row()} canWrite onPatch={onPatch} />);

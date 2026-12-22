@@ -237,13 +237,15 @@ export function JobsAiProvidersPanel() {
                     <label className="relative inline-flex cursor-pointer items-center">
                       <input
                         type="checkbox"
+                        role="switch"
+                        aria-label={`Let members use ${provider.label}`}
                         className="sr-only peer"
                         checked={!isDisabled}
                         // A switch flipped mid-save was overwritten by the response.
                         disabled={saving || !canManage}
                         onChange={() => toggleProvider(provider.id)}
                       />
-                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good after:absolute after:top-[2px] after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
+                      <div className="h-5 w-9 rounded-full bg-edge peer-checked:bg-good peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] peer-focus-visible:ring-offset-1 after:absolute after:top-[2px] after:left-[2px] after:h-4 after:w-4 after:rounded-full after:bg-white after:transition-all after:content-[''] peer-checked:after:translate-x-full"></div>
                     </label>
                   </div>
                 </div>

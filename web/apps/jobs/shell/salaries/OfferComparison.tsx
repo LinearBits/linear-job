@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { cn } from '@/lib/utils/cn';
 import { randomId } from '@linearbits/shared/randomId';
 import { formatMoney } from '@jobs/lib/format';
@@ -37,6 +38,7 @@ import {
   type OfferDraft,
   offerPayload,
   offerTotals,
+  padOffers,
   readOffers,
   writeOffers,
 } from './offerDraft';
@@ -239,28 +241,36 @@ export function OfferComparison({
       setSyncMsg(`Saved ${saved} offer${saved === 1 ? '' : 's'} to your account.`);
     }
   };
-  const removeOffer = (offer: OfferDraft) => {
+  const deleteSaved = async (serverId: string) => {
+    const res = await deleteJobOffer(serverId);
+    if (!res.ok && res.status !== 404) throw new Error(res.error);
+  };
+  const removeOffer = async (offer: OfferDraft) => {
+    if (signedIn && offer.serverId) {
+      const name = offer.name.trim() || 'this offer';
+      const confirmed = await requestConfirm({
+        title: `Delete ${name}?`,
+        body: 'It is deleted from your account too, and from the application it was logged on, if any. This can’t be undone.',
+        confirmLabel: 'Delete offer',
+      });
+      if (!confirmed) return;
+    }
     const index = offers.findIndex((item) => item.id === offer.id);
     setOffers((current) => {
       const next = current.filter((item) => item.id !== offer.id);
       return next.length < MIN_OFFERS ? [...next, blankOffer()] : next;
     });
     if (!signedIn || !offer.serverId) return;
-    void deleteJobOffer(offer.serverId)
-      .then((res) => {
-        if (res.ok || res.status === 404) return;
-        throw new Error(res.error);
-      })
-      .catch(() => {
-        setOffers((current) =>
-          current.length >= MAX_OFFERS
-            ? current
-            : [...current.slice(0, index), offer, ...current.slice(index)],
-        );
-        setSyncMsg(
-          `Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`,
-        );
-      });
+    void deleteSaved(offer.serverId).catch(() => {
+      setOffers((current) =>
+        current.length >= MAX_OFFERS
+          ? current
+          : [...current.slice(0, index), offer, ...current.slice(index)],
+      );
+      setSyncMsg(
+        `Couldn’t remove ${offer.name.trim() || 'this offer'} from your account. Try again.`,
+      );
+    });
   };
   const edit = (id: string, key: keyof OfferDraft, value: string) => {
     setCleared(null);
@@ -275,11 +285,32 @@ export function OfferComparison({
   };
 
   const nothingEntered = isBlank(offers);
-  const clearOffers = () => {
-    if (!nothingEntered) setCleared(offers);
-    setOffers(blankOffers());
+  const clearOffers = async () => {
+    const saved = signedIn ? offers.filter((offer) => offer.serverId) : [];
+    if (saved.length > 0) {
+      const which = saved.length === 1 ? 'The saved offer is' : `${saved.length} saved offers are`;
+      const confirmed = await requestConfirm({
+        title: 'Clear and delete saved offers?',
+        body: `${which} deleted from your account too, and from any application logged with them. This can’t be undone.`,
+        confirmLabel: 'Clear and delete',
+      });
+      if (!confirmed) return;
+    }
     setBench(null);
     setSyncMsg(null);
+    // Undo brings back what was only on this device; a deleted offer is gone.
+    const unsaved = offers.filter((offer) => !saved.includes(offer) && !isBlank([offer]));
+    setCleared(unsaved.length > 0 ? padOffers(unsaved) : null);
+    setOffers(blankOffers());
+    if (saved.length === 0) return;
+    const results = await Promise.allSettled(saved.map((offer) => deleteSaved(offer.serverId!)));
+    const kept = saved.filter((_, index) => results[index]!.status === 'rejected');
+    if (kept.length === 0) return;
+    setCleared(null);
+    setOffers(padOffers([...kept, ...unsaved]));
+    setSyncMsg(
+      `Couldn’t delete ${kept.map((offer) => offer.name.trim() || 'an offer').join(', ')} from your account. Try again.`,
+    );
   };
 
   const allBlank = offers.every((o) => !o.name.trim() && !o.base.trim());
@@ -367,7 +398,12 @@ export function OfferComparison({
           Undo clear
         </Button>
       ) : (
-        <Button variant="ghost" size="xs" disabled={nothingEntered} onClick={clearOffers}>
+        <Button
+          variant="ghost"
+          size="xs"
+          disabled={nothingEntered}
+          onClick={() => void clearOffers()}
+        >
           <RotateCcw className="size-3.5" aria-hidden />
           Clear
         </Button>
@@ -409,7 +445,7 @@ export function OfferComparison({
                       <button
                         type="button"
                         aria-label={`Remove ${names[index]}`}
-                        onClick={() => removeOffer(offer)}
+                        onClick={() => void removeOffer(offer)}
                         className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                       >
                         <X className="size-3.5" aria-hidden />

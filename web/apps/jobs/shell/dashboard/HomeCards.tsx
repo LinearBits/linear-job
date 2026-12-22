@@ -204,7 +204,7 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
       ) : watching.length === 0 ? (
         <CompactPrompt
           title="Keep track of target employers"
-          hint="Pin companies in this browser to revisit their careers pages."
+          hint="Watch companies to see their open roles and careers pages here."
           action={<ActionLink to={JOBS_PATHS.search}>Choose companies</ActionLink>}
         />
       ) : (

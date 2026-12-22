@@ -4,18 +4,19 @@ import {
   Building2,
   CalendarClock,
   ExternalLink,
-  Loader2,
   Mail,
   MessageSquarePlus,
+  Pencil,
   Plus,
   Search,
   Send,
-  Sparkles,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
@@ -29,14 +30,13 @@ import { hueForName } from '@jobs/design/jobsHue';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
-import {
-  actOnFollowUp,
-  quickContactOutreach,
-  type NetworkContactOverview,
-  type NetworkFilter,
-  type NetworkOverviewPage,
+import type {
+  NetworkContactOverview,
+  NetworkFilter,
+  NetworkOverviewPage,
 } from '@jobs/shell/jobs/data/featuresApi';
 import {
+  deleteContact,
   listAllApplicationsStrict,
   updateContact,
   type Application,
@@ -53,9 +53,9 @@ import {
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import { applicationCompany } from '../applications/applicationText';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
-import { PipelineDialog } from '../PipelineDialog';
-import { AddContactSheet } from './NetworkAddContactSheet';
+import { ContactSheet } from './NetworkContactSheet';
 import { FIELD, LEAD_STATUS_OPTIONS, RELATIONSHIP_LABELS } from './networkCrmOptions';
+import { OutreachDialog } from './NetworkOutreachDialog';
 import { NetworkPager } from './NetworkPager';
 import { useNetworkContacts } from './useNetworkContacts';
 
@@ -154,10 +154,14 @@ const ICON_LINK =
 function ContactRow({
   contact: c,
   onReachOut,
+  onEdit,
+  onDelete,
   onStatusChange,
 }: {
   contact: NetworkContactOverview;
   onReachOut: (contact: NetworkContactOverview) => void;
+  onEdit: (contact: NetworkContactOverview) => void;
+  onDelete: (contact: NetworkContactOverview) => void;
   onStatusChange?: (contactId: string, status: ContactLeadStatus) => void;
 }) {
   const raw = c.linkedinUrl?.trim();
@@ -250,6 +254,24 @@ function ContactRow({
             <ExternalLink className="h-3.5 w-3.5" aria-hidden />
           </a>
         ) : null}
+        <button
+          type="button"
+          className={ICON_LINK}
+          title="Edit contact"
+          aria-label={`Edit ${c.fullName}`}
+          onClick={() => onEdit(c)}
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden />
+        </button>
+        <button
+          type="button"
+          className={cn(ICON_LINK, 'hover:text-bad')}
+          title="Delete contact"
+          aria-label={`Delete ${c.fullName}`}
+          onClick={() => onDelete(c)}
+        >
+          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        </button>
         <Button
           size="xs"
           variant="ghost"
@@ -261,170 +283,6 @@ function ContactRow({
         </Button>
       </div>
     </li>
-  );
-}
-
-function OutreachDialog({
-  contact,
-  onClose,
-  onLogged,
-}: {
-  contact: NetworkContactOverview;
-  onClose: () => void;
-  onLogged: () => void;
-}) {
-  const { push } = useToast();
-  const [channel, setChannel] = useState<'linkedin' | 'email' | 'call'>(
-    contact.email ? 'email' : 'linkedin',
-  );
-  const [appId, setAppId] = useState(contact.matchingApplications[0]?.applicationId ?? '');
-  const [summary, setSummary] = useState(contact.suggestedMessage);
-  const [followDays, setFollowDays] = useState(7);
-  const [polishing, setPolishing] = useState(false);
-  const [busy, setBusy] = useState(false);
-
-  const polish = async () => {
-    if (!summary.trim() || polishing) return;
-    setPolishing(true);
-    const matched = contact.matchingApplications.find((m) => m.applicationId === appId);
-    const res = await actOnFollowUp({
-      action: 'polish_ai',
-      body: summary,
-      company: contact.companyName,
-      jobTitle: matched?.title || contact.role || 'opportunity',
-    });
-    setPolishing(false);
-    if (!res.ok || !res.data) {
-      push(res.ok ? 'Could not polish message.' : res.error || 'Could not polish message.', 'bad');
-      return;
-    }
-    const data = res.data;
-    if (data.body) setSummary(data.body);
-    push(
-      data.polished
-        ? 'Message polished with AI.'
-        : 'Using ready-to-send draft (connect an AI key in Settings for AI polish).',
-      data.polished ? 'good' : 'info',
-    );
-  };
-
-  const submit = async () => {
-    if (!summary.trim() || busy) return;
-    setBusy(true);
-    const res = await quickContactOutreach(contact.id, {
-      ...(appId ? { applicationId: appId } : {}),
-      channel,
-      summary: summary.trim(),
-      followUpDays: followDays,
-    });
-    setBusy(false);
-    if (!res.ok) {
-      push(res.error || 'Could not log outreach.', 'bad');
-      return;
-    }
-    push(`Outreach logged for ${contact.fullName}.`, 'good');
-    onLogged();
-  };
-
-  return (
-    <PipelineDialog
-      title={`Reach out to ${contact.fullName}`}
-      description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
-      icon={Send}
-      onClose={onClose}
-    >
-      <form
-        className="grid text-[length:var(--fs-xs)]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-      >
-        <div className="jobs-dialog__body grid gap-2.5">
-          <div className="grid grid-cols-2 gap-2">
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Channel</span>
-              <select
-                value={channel}
-                onChange={(e) => setChannel(e.target.value as 'linkedin' | 'email' | 'call')}
-                className={FIELD}
-              >
-                <option value="linkedin">LinkedIn message</option>
-                <option value="email">Email</option>
-                <option value="call">Call or coffee chat</option>
-              </select>
-            </label>
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Follow up in (days)</span>
-              <input
-                type="number"
-                min={1}
-                max={90}
-                value={followDays}
-                onChange={(e) =>
-                  setFollowDays(Math.min(90, Math.max(1, Number(e.target.value) || 7)))
-                }
-                className={FIELD}
-              />
-            </label>
-          </div>
-          {contact.matchingApplications.length > 0 ? (
-            <label className="grid gap-1">
-              <span className="font-medium text-ink2">Application (optional)</span>
-              <select value={appId} onChange={(e) => setAppId(e.target.value)} className={FIELD}>
-                <option value="">None</option>
-                {contact.matchingApplications.map((m) => (
-                  <option key={m.applicationId} value={m.applicationId}>
-                    {m.title} · {statusLabel(m.status as ApplicationStatus)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <div className="grid gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium text-ink2">Message or note</span>
-              <Button
-                type="button"
-                size="xs"
-                variant="quiet"
-                disabled={polishing || !summary.trim()}
-                onClick={() => void polish()}
-              >
-                {polishing ? (
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
-                ) : (
-                  <Sparkles className="h-3 w-3" aria-hidden />
-                )}
-                Polish with AI
-              </Button>
-            </div>
-            <textarea
-              required
-              rows={5}
-              aria-label="Message or note"
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              className="rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] leading-5 text-ink"
-            />
-          </div>
-        </div>
-        <div className="jobs-dialog__foot">
-          <Button type="button" size="sm" variant="quiet" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            size="sm"
-            variant="primary"
-            loading={busy}
-            disabled={!summary.trim()}
-          >
-            Log outreach
-          </Button>
-        </div>
-      </form>
-    </PipelineDialog>
   );
 }
 
@@ -542,6 +400,7 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
   const [search, setSearch] = useState('');
   /** The company "Add contact" starts with; null while the sheet is closed. */
   const [adding, setAdding] = useState<string | null>(null);
+  const [editing, setEditing] = useState<NetworkContactOverview | null>(null);
   const [outreachTarget, setOutreachTarget] = useState<NetworkContactOverview | null>(null);
 
   const [applicationsFailed, setApplicationsFailed] = useState(false);
@@ -620,6 +479,22 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
   const clearFilters = () => {
     setSearch('');
     setFilterMode('all');
+  };
+
+  const removeContact = async (contact: NetworkContactOverview) => {
+    const confirmed = await requestConfirm({
+      title: `Delete ${contact.fullName}?`,
+      body: `Delete ${contact.fullName} from your contacts? They are removed from every application and their follow-ups go with them. This can’t be undone.`,
+      confirmLabel: 'Delete contact',
+    });
+    if (!confirmed) return;
+    const res = await deleteContact(contact.id);
+    if (!res.ok && res.status !== 404) {
+      push(res.error || 'Could not delete contact.', 'bad');
+      return;
+    }
+    push(`Deleted ${contact.fullName}.`, 'good');
+    reload();
   };
 
   return (
@@ -702,6 +577,8 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
                   key={c.id}
                   contact={c}
                   onReachOut={setOutreachTarget}
+                  onEdit={setEditing}
+                  onDelete={(target) => void removeContact(target)}
                   onStatusChange={async (id, nextStatus) => {
                     const res = await updateContact(id, { leadStatus: nextStatus });
                     if (!res.ok) {
@@ -729,11 +606,22 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
       </div>
 
       {adding !== null ? (
-        <AddContactSheet
+        <ContactSheet
           initialCompany={adding}
           onClose={() => setAdding(null)}
           onSaved={() => {
             setAdding(null);
+            reload();
+          }}
+        />
+      ) : null}
+
+      {editing ? (
+        <ContactSheet
+          contact={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
             reload();
           }}
         />

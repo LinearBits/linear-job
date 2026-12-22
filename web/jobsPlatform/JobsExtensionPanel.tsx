@@ -217,7 +217,7 @@ export function JobsExtensionPanel({
                   'Keys the Job Companion extension can sign in with now: not revoked, not expired.',
                 points: [
                   'Revoke a key that leaked or belongs to a suspended account.',
-                  'The member can create a new key from Apply kit → Extension.',
+                  'The member can create a new key from Jobs settings → AI & connections.',
                 ],
               },
             },
@@ -326,7 +326,7 @@ export function JobsExtensionPanel({
         title="Revoke this extension key?"
         description={
           revoking
-            ? `${revoking.name || revoking.tokenPrefix} for ${revoking.email || revoking.profileId} stops working at the extension’s next call. The member signs in again with a new key from Apply kit → Extension. This cannot be undone.`
+            ? `${revoking.name || revoking.tokenPrefix} for ${revoking.email || revoking.profileId} stops working at the extension’s next call. The member signs in again with a new key from Jobs settings → AI & connections. This cannot be undone.`
             : ''
         }
         confirmLabel="Revoke key"

@@ -332,7 +332,8 @@ func TestSanitizeExportFilename(t *testing.T) {
 	cases := map[string]string{
 		"Sam Rivera — Backend": "Sam_Rivera_Backend",
 		"  ":                   "resume",
-		"résumé/v2":            "rsumv2",
+		"résumé/v2":            "resumev2",
+		"Søren Łuczak Weiß":    "Soren_Luczak_Weiss",
 		"a.b*c":                "abc",
 	}
 	for in, want := range cases {
@@ -356,7 +357,7 @@ func TestExportDispositionKeepsLettersInAnyScript(t *testing.T) {
 		t.Fatalf("ascii title = %s", got)
 	}
 	got := exportDisposition(`Zoë Ångström — "lead"`, "docx")
-	want := `attachment; filename="Zo_ngstrm_lead.docx"; filename*=UTF-8''Zo%C3%AB_%C3%85ngstr%C3%B6m_lead.docx`
+	want := `attachment; filename="Zoe_Angstrom_lead.docx"; filename*=UTF-8''Zo%C3%AB_%C3%85ngstr%C3%B6m_lead.docx`
 	if got != want {
 		t.Fatalf("unicode title = %s, want %s", got, want)
 	}

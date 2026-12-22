@@ -21,6 +21,9 @@ afterEach(cleanup);
 describe('MarketHubPage (Zero-Crawl Offer & Comp Lab)', () => {
   it('computes Year-1 and recurring total comp client-side and switches to Reference Bands', () => {
     renderLab('/jobs/market');
+    expect(screen.getByRole('link', { name: 'Tracked offers' }).getAttribute('href')).toBe(
+      '/jobs/pipeline?stage=offer',
+    );
     expect(screen.getByText('$291,000')).toBeTruthy();
     expect(screen.getByText('$266,000')).toBeTruthy();
 

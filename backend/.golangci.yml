@@ -1,4 +1,5 @@
 # golangci-lint configuration for Linear Jobs backend
+version: "2"
 run:
   timeout: 5m
   modules-download-mode: readonly
@@ -8,9 +9,7 @@ linters:
     - bodyclose
     - errcheck
     - errorlint
-    - gofmt
     - gosec
-    - gosimple
     - govet
     - ineffassign
     - misspell
@@ -18,23 +17,38 @@ linters:
     - noctx
     - rowserrcheck
     - sqlclosecheck
-    - staticcheck
+    - staticcheck # includes gosimple (S*) since golangci-lint v2
     - unconvert
     - unused
+  settings:
+    gosec:
+      excludes:
+        - G104 # covered by errcheck
+        - G115 # integer overflow conversions audited per call site
+    staticcheck:
+      # v2 folded stylecheck (ST*) and quickfix (QF*) in; neither was enabled here.
+      checks: ["all", "-ST*", "-QF*"]
+  exclusions:
+    generated: lax
+    # The presets that `exclude-use-default: true` stood for in v1.
+    presets:
+      - comments
+      - common-false-positives
+      - legacy
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters:
+          - bodyclose
+          - gosec
+          - noctx
 
-linters-settings:
-  gosec:
-    excludes:
-      - G104 # covered by errcheck
-      - G115 # integer overflow conversions audited per call site
+formatters:
+  enable:
+    - gofmt
+  exclusions:
+    generated: lax
 
 issues:
   max-issues-per-linter: 0
   max-same-issues: 0
-  exclude-use-default: true
-  exclude-rules:
-    - path: _test\.go
-      linters:
-        - bodyclose
-        - gosec
-        - noctx

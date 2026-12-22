@@ -382,11 +382,14 @@ const DEFAULT_APPLY_PREFERENCES: ApplyPreferences = {
   autopilotEnabled: false,
   experienceLevels: [],
   jobTypes: [],
+  contractTypes: [],
   industries: [],
   locationPrefs: [],
   radiusKm: null,
   minSalary: null,
+  minHourlyRate: null,
   salaryCurrency: 'USD',
+  weeklyGoal: 10,
 };
 
 const REMOTE_PREFS: readonly RemotePref[] = ['any', 'remote', 'onsite', 'hybrid'];
@@ -447,12 +450,15 @@ export function normalizeApplyPreferences(raw: Partial<ApplyPreferences> | null 
     autopilotEnabled: raw.autopilotEnabled === true,
     experienceLevels: stringList(raw.experienceLevels),
     jobTypes: stringList(raw.jobTypes),
+    contractTypes: stringList(raw.contractTypes),
     industries: stringList(raw.industries),
     locationPrefs: locationPrefList(raw.locationPrefs),
     radiusKm: optionalInt(raw.radiusKm),
     minSalary: optionalInt(raw.minSalary),
+    minHourlyRate: optionalInt(raw.minHourlyRate),
     salaryCurrency:
       typeof raw.salaryCurrency === 'string' && raw.salaryCurrency ? raw.salaryCurrency : 'USD',
+    weeklyGoal: raw.weeklyGoal ? intIn(raw.weeklyGoal, 1, 200, 10) : 10,
   };
   if (raw.updatedAt) prefs.updatedAt = raw.updatedAt;
   return prefs;

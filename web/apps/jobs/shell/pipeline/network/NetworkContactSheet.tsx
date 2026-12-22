@@ -1,15 +1,22 @@
 import { useId, useState } from 'react';
-import { UserPlus } from 'lucide-react';
+import { Pencil, UserPlus } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
+import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
 import {
   createContact,
+  updateContact,
   type ContactLeadStatus,
   type ContactRelationship,
 } from '@jobs/shell/jobs/data/jobsApi';
-import { followUpInstant } from '../followUpDay';
+import { followUpInstant, localDay } from '../followUpDay';
 import { SideSheet } from '../SideSheet';
-import { FIELD, LEAD_STATUS_OPTIONS, RELATIONSHIP_OPTIONS } from './networkCrmOptions';
+import {
+  FIELD,
+  LEAD_STATUS_OPTIONS,
+  RELATIONSHIP_LABELS,
+  RELATIONSHIP_OPTIONS,
+} from './networkCrmOptions';
 
 interface ContactDraft {
   fullName: string;
@@ -35,31 +42,75 @@ const EMPTY_DRAFT: ContactDraft = {
   tags: '',
 };
 
-export function AddContactSheet({
-  initialCompany,
+function draftFrom(contact: NetworkContactOverview): ContactDraft {
+  return {
+    fullName: contact.fullName,
+    companyName: contact.companyName,
+    role: contact.role,
+    email: contact.email,
+    linkedinUrl: contact.linkedinUrl,
+    relationship: contact.relationship as ContactRelationship,
+    leadStatus: (contact.leadStatus || 'new') as ContactLeadStatus,
+    nextFollowUpAt: localDay(contact.nextFollowUpAt),
+    tags: (contact.tags ?? []).join(', '),
+  };
+}
+
+function tagList(tags: string): string[] {
+  return tags
+    .split(',')
+    .map((tag) => tag.trim())
+    .filter(Boolean);
+}
+
+/** Only what was edited: a field another tab changed meanwhile keeps its newer value. */
+function changedFields(from: ContactDraft, to: ContactDraft): Parameters<typeof updateContact>[1] {
+  const changed = (key: keyof ContactDraft) => to[key].trim() !== from[key].trim();
+  return {
+    ...(changed('fullName') ? { fullName: to.fullName.trim() } : {}),
+    ...(changed('companyName') ? { companyName: to.companyName.trim() } : {}),
+    ...(changed('role') ? { role: to.role.trim() } : {}),
+    ...(changed('email') ? { email: to.email.trim() } : {}),
+    ...(changed('linkedinUrl') ? { linkedinUrl: to.linkedinUrl.trim() } : {}),
+    ...(changed('relationship') ? { relationship: to.relationship } : {}),
+    ...(changed('leadStatus') ? { leadStatus: to.leadStatus } : {}),
+    ...(changed('nextFollowUpAt') ? { nextFollowUpAt: followUpInstant(to.nextFollowUpAt) } : {}),
+    ...(changed('tags') ? { tags: tagList(to.tags) } : {}),
+  };
+}
+
+/** Adds a contact, or edits the one given. */
+export function ContactSheet({
+  contact,
+  initialCompany = '',
   onClose,
   onSaved,
 }: {
-  initialCompany: string;
+  contact?: NetworkContactOverview;
+  initialCompany?: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const { push } = useToast();
   const formId = useId();
-  const [draft, setDraft] = useState<ContactDraft>({ ...EMPTY_DRAFT, companyName: initialCompany });
+  const [initial] = useState<ContactDraft>(() =>
+    contact ? draftFrom(contact) : { ...EMPTY_DRAFT, companyName: initialCompany },
+  );
+  const [draft, setDraft] = useState(initial);
   const [busy, setBusy] = useState(false);
   const set = (patch: Partial<ContactDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
   const ready = Boolean(draft.fullName.trim() && draft.companyName.trim());
+  const relationships = RELATIONSHIP_OPTIONS.some(([value]) => value === initial.relationship)
+    ? RELATIONSHIP_OPTIONS
+    : ([
+        [initial.relationship, RELATIONSHIP_LABELS[initial.relationship] ?? initial.relationship],
+        ...RELATIONSHIP_OPTIONS,
+      ] as typeof RELATIONSHIP_OPTIONS);
 
-  const save = async () => {
-    if (!ready || busy) return;
-    setBusy(true);
-    const tags = draft.tags
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+  const create = () => {
+    const tags = tagList(draft.tags);
     const followUpAt = followUpInstant(draft.nextFollowUpAt);
-    const res = await createContact({
+    return createContact({
       fullName: draft.fullName.trim(),
       companyName: draft.companyName.trim(),
       relationship: draft.relationship,
@@ -70,20 +121,35 @@ export function AddContactSheet({
       ...(draft.email.trim() ? { email: draft.email.trim() } : {}),
       ...(draft.linkedinUrl.trim() ? { linkedinUrl: draft.linkedinUrl.trim() } : {}),
     });
-    setBusy(false);
-    if (!res.ok) {
-      push(res.error || 'Could not add contact.', 'bad');
+  };
+
+  const save = async () => {
+    if (!ready || busy) return;
+    const patch = contact ? changedFields(initial, draft) : null;
+    if (patch && Object.keys(patch).length === 0) {
+      onClose();
       return;
     }
-    push(`Added ${draft.fullName.trim()}.`, 'good');
+    setBusy(true);
+    const res = await (contact && patch ? updateContact(contact.id, patch) : create());
+    setBusy(false);
+    if (!res.ok) {
+      push(res.error || (contact ? 'Could not save contact.' : 'Could not add contact.'), 'bad');
+      return;
+    }
+    push(`${contact ? 'Saved' : 'Added'} ${draft.fullName.trim()}.`, 'good');
     onSaved();
   };
 
   return (
     <SideSheet
-      title="Add contact"
-      subtitle="Someone who can refer you or tell you about the team"
-      icon={UserPlus}
+      title={contact ? `Edit ${contact.fullName}` : 'Add contact'}
+      subtitle={
+        contact
+          ? 'Changes show on every application they are on'
+          : 'Someone who can refer you or tell you about the team'
+      }
+      icon={contact ? Pencil : UserPlus}
       onClose={onClose}
       footer={
         <>
@@ -150,7 +216,7 @@ export function AddContactSheet({
             onChange={(e) => set({ relationship: e.target.value as ContactRelationship })}
             className={FIELD}
           >
-            {RELATIONSHIP_OPTIONS.map(([value, label]) => (
+            {relationships.map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>

@@ -847,8 +847,12 @@ workspace's Roles and Settings, the apply forms) reports them with `useReportUns
 before leaving through `useUnsavedNavigationGuard`. "Open AI provider settings" in the studio goes
 to `/jobs/settings#ai-keys` inside the app; only export storage still opens Learn's Profile. The
 weekly goal saves to the account and puts the last goal back when the save fails; an impersonated
-session sees it without steppers. Home's "closed" count is every finished application: accepted,
-rejected, withdrawn or no response. List reads that can fail (offers, interview loops, the network
+session sees it without steppers. Home, the Settings hub and Search settings each adopt the
+account's goal when they load, so a device that never opened Home does not show its own default. Home's "closed" count is every finished application: accepted,
+rejected, withdrawn or no response. Contacts are added, edited and deleted on the Network page as
+well as on an application; an edit sends only the fields that changed. Offer numbers logged on an
+application and in Compare offers are the same account record, so deleting one asks first and says
+it goes from both. List reads that can fail (offers, interview loops, the network
 page) say so with Retry instead of showing an empty list.
 
 ### Page frame and header
@@ -1413,7 +1417,8 @@ Mock interviews (`/jobs/pipeline/interviews/mock`, a view of the Interviews hub;
 description, with a résumé. `POST /api/jobs/mock-interviews` writes up to 10 questions with the
 résumé package's `QuestionService` through the candidate's allowed AI route (`resolveAllowedAI`);
 without one, `NewTemplateQuestionService` builds them from the résumé and role and adds one question
-naming the posting's skills, never falling back to the platform key. Each
+naming the posting's skills, never falling back to the platform key. When the candidate has an AI
+route but no résumé, the AI still writes the questions, from the role and description alone. Each
 `POST …/{id}/turns/{n}/answer` scores the answer (AI rubric or STAR heuristics) and stores the
 feedback; once every question is answered the session's score is the mean and its summary lifts
 strengths from the best answers and gaps from the weakest. Answers can be typed or dictated with the

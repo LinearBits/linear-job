@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Award, Copy, Handshake, Plus, TrendingUp } from 'lucide-react';
+import { Award, Copy, Handshake, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react';
+import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
   buildNegotiationPlan,
   createJobOffer,
+  deleteJobOffer,
   getApplicationOffer,
+  updateJobOffer,
   type JobOfferRecord,
   type NegotiationPlan,
 } from '@jobs/shell/jobs/data/featuresApi';
@@ -189,6 +192,30 @@ export function NegotiationPlanContent({
   );
 }
 
+const OFFER_FIELDS = ['base', 'bonusPct', 'signOn', 'equity'] as const;
+
+type OfferForm = Record<(typeof OFFER_FIELDS)[number], string>;
+
+function fieldLabel(field: (typeof OFFER_FIELDS)[number], offer: JobOfferRecord | null): string {
+  const currency = offer?.currency || 'USD';
+  if (field === 'base') return `Base (${currency})`;
+  if (field === 'bonusPct') return 'Bonus %';
+  if (field === 'signOn') return `Sign-on (${currency})`;
+  return `${offer?.equityVestYears || 4}y equity (${currency})`;
+}
+
+const BLANK_OFFER_FORM: OfferForm = { base: '', bonusPct: '10', signOn: '', equity: '' };
+
+function offerForm(offer: JobOfferRecord): OfferForm {
+  const text = (value: number) => (value > 0 ? String(value) : '');
+  return {
+    base: text(offer.baseSalary),
+    bonusPct: text(offer.annualBonusPct),
+    signOn: text(offer.signOnBonus),
+    equity: text(offer.equityTotal),
+  };
+}
+
 export function ApplicationOfferCard({
   applicationId,
   companyName,
@@ -204,12 +231,9 @@ export function ApplicationOfferCard({
   const [offer, setOffer] = useState<JobOfferRecord | null | undefined>(undefined);
   // A failed read is not "no offer": offering Log there created a second offer row.
   const [loadFailed, setLoadFailed] = useState(false);
-  const [logging, setLogging] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [playbookOpen, setPlaybookOpen] = useState(false);
-  const [baseSalary, setBaseSalary] = useState('');
-  const [bonusPct, setBonusPct] = useState('10');
-  const [signOn, setSignOn] = useState('');
-  const [equityTotal, setEquityTotal] = useState('');
+  const [form, setForm] = useState(BLANK_OFFER_FORM);
   const [saving, setSaving] = useState(false);
 
   const load = () => {
@@ -222,33 +246,61 @@ export function ApplicationOfferCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [applicationId]);
 
+  const toggleForm = () => {
+    if (!editing) setForm(offer ? offerForm(offer) : BLANK_OFFER_FORM);
+    setEditing((open) => !open);
+  };
+
   const handleSaveOffer = async () => {
-    const base = Math.round(Number(baseSalary) || 0);
+    const base = Math.round(Number(form.base) || 0);
     if (base <= 0) {
       push('Enter base salary to log the offer.', 'bad');
       return;
     }
-    setSaving(true);
-    const res = await createJobOffer({
-      applicationId,
-      companyName: companyName || 'Company',
-      roleTitle: roleTitle || 'Role',
-      currency: 'USD',
+    const numbers = {
       baseSalary: base,
-      annualBonusPct: Number(bonusPct) || 0,
-      signOnBonus: Math.round(Number(signOn) || 0),
-      equityTotal: Math.round(Number(equityTotal) || 0),
-      equityVestYears: 4,
-      status: 'negotiating',
-    });
+      annualBonusPct: Number(form.bonusPct) || 0,
+      signOnBonus: Math.round(Number(form.signOn) || 0),
+      equityTotal: Math.round(Number(form.equity) || 0),
+    };
+    setSaving(true);
+    const res = offer
+      ? await updateJobOffer(offer.id, numbers)
+      : await createJobOffer({
+          applicationId,
+          companyName: companyName || 'Company',
+          roleTitle: roleTitle || 'Role',
+          currency: 'USD',
+          ...numbers,
+          equityVestYears: 4,
+          status: 'negotiating',
+        });
     setSaving(false);
     if (!res.ok || !res.data?.offer) {
-      push(res.ok ? 'Could not log offer.' : res.error || 'Could not log offer.', 'bad');
+      const failed = offer ? 'Could not save offer.' : 'Could not log offer.';
+      push(res.ok ? failed : res.error || failed, 'bad');
       return;
     }
     setOffer(res.data.offer);
-    setLogging(false);
-    push('Offer saved and linked to application.', 'good');
+    setEditing(false);
+    push(offer ? 'Offer updated.' : 'Offer saved and linked to application.', 'good');
+  };
+
+  const handleDeleteOffer = async (logged: JobOfferRecord) => {
+    const confirmed = await requestConfirm({
+      title: 'Delete these offer numbers?',
+      body: `The offer from ${logged.companyName} is removed here and from Compare offers. The application keeps its stage. This can’t be undone.`,
+      confirmLabel: 'Delete offer',
+    });
+    if (!confirmed) return;
+    const res = await deleteJobOffer(logged.id);
+    if (!res.ok && res.status !== 404) {
+      push(res.error || 'Could not delete offer.', 'bad');
+      return;
+    }
+    setOffer(null);
+    setEditing(false);
+    push('Offer numbers deleted.', 'good');
   };
 
   if (offer === undefined) {
@@ -274,19 +326,76 @@ export function ApplicationOfferCard({
           {offer ? 'Offer numbers' : 'Offer'}
         </span>
         {offer ? (
-          <Button size="xs" variant="primary" onClick={() => setPlaybookOpen(true)}>
-            <Handshake className="h-3 w-3" aria-hidden />
-            Counter-offer plan
-          </Button>
+          <span className="flex items-center gap-1">
+            {canWrite ? (
+              <>
+                <Button
+                  size="xs"
+                  variant="quiet"
+                  aria-label="Edit offer numbers"
+                  aria-expanded={editing}
+                  onClick={toggleForm}
+                >
+                  <Pencil className="h-3 w-3" aria-hidden />
+                  Edit
+                </Button>
+                <Button
+                  size="xs"
+                  variant="quiet"
+                  aria-label="Delete offer numbers"
+                  onClick={() => void handleDeleteOffer(offer)}
+                >
+                  <Trash2 className="h-3 w-3" aria-hidden />
+                  Delete
+                </Button>
+              </>
+            ) : null}
+            <Button size="xs" variant="primary" onClick={() => setPlaybookOpen(true)}>
+              <Handshake className="h-3 w-3" aria-hidden />
+              Counter-offer plan
+            </Button>
+          </span>
         ) : canWrite ? (
-          <Button size="xs" variant="quiet" onClick={() => setLogging((v) => !v)}>
+          <Button size="xs" variant="quiet" aria-expanded={editing} onClick={toggleForm}>
             <Plus className="h-3 w-3" aria-hidden />
             Log offer numbers
           </Button>
         ) : null}
       </div>
 
-      {offer ? (
+      {editing && canWrite ? (
+        <form
+          className="grid gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void handleSaveOffer();
+          }}
+        >
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {OFFER_FIELDS.map((key) => (
+              <label key={key} className="grid gap-1 text-ink3">
+                {fieldLabel(key, offer)}
+                <input
+                  type="number"
+                  min={0}
+                  step={key === 'bonusPct' ? 'any' : 1}
+                  value={form[key]}
+                  onChange={(event) => setForm({ ...form, [key]: event.target.value })}
+                  className="h-8 min-w-0 rounded-theme border border-edge bg-panel px-2 tabular-nums text-ink"
+                />
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" size="xs" variant="quiet" onClick={() => setEditing(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="xs" variant="primary" disabled={saving}>
+              {offer ? 'Save changes' : 'Save linked offer'}
+            </Button>
+          </div>
+        </form>
+      ) : offer ? (
         <div className="grid grid-cols-3 gap-2">
           <div>
             <div className="text-ink3">Base</div>
@@ -314,52 +423,6 @@ export function ApplicationOfferCard({
                 maxFractionDigits: 0,
               })}
             </div>
-          </div>
-        </div>
-      ) : logging ? (
-        <div className="grid gap-2">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <input
-              type="number"
-              placeholder="Base ($)"
-              value={baseSalary}
-              onChange={(e) => setBaseSalary(e.target.value)}
-              className="h-8 rounded-theme border border-edge bg-panel px-2 text-ink"
-            />
-            <input
-              type="number"
-              placeholder="Bonus %"
-              value={bonusPct}
-              onChange={(e) => setBonusPct(e.target.value)}
-              className="h-8 rounded-theme border border-edge bg-panel px-2 text-ink"
-            />
-            <input
-              type="number"
-              placeholder="Sign-on ($)"
-              value={signOn}
-              onChange={(e) => setSignOn(e.target.value)}
-              className="h-8 rounded-theme border border-edge bg-panel px-2 text-ink"
-            />
-            <input
-              type="number"
-              placeholder="4y Equity ($)"
-              value={equityTotal}
-              onChange={(e) => setEquityTotal(e.target.value)}
-              className="h-8 rounded-theme border border-edge bg-panel px-2 text-ink"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <Button size="xs" variant="quiet" onClick={() => setLogging(false)}>
-              Cancel
-            </Button>
-            <Button
-              size="xs"
-              variant="primary"
-              disabled={saving}
-              onClick={() => void handleSaveOffer()}
-            >
-              Save linked offer
-            </Button>
           </div>
         </div>
       ) : (

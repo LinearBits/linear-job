@@ -77,11 +77,12 @@ describe('JobsAiProvidersPanel', () => {
     expect(screen.getByText('5 keys · 10 calls in 24h')).toBeTruthy();
     expect(screen.getByText('10%')).toBeTruthy();
 
-    const checkboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
+    const checkboxes = screen.getAllByRole('switch') as HTMLInputElement[];
     expect(checkboxes).toHaveLength(7);
 
     // Disable Groq (sixth in the catalog)
     const groqSwitch = checkboxes[5]!;
+    expect(screen.getByRole('switch', { name: 'Let members use groq' })).toBe(groqSwitch);
     expect(groqSwitch.checked).toBe(true);
     fireEvent.click(groqSwitch);
     expect(groqSwitch.checked).toBe(false);
@@ -132,6 +133,6 @@ describe('JobsAiProvidersPanel', () => {
     expect(await screen.findByText('DeepSeek')).toBeTruthy();
     expect(screen.queryByText('OpenAI')).toBeNull();
     expect(screen.queryByRole('button', { name: /save changes/i })).toBeNull();
-    expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole('switch') as HTMLInputElement).disabled).toBe(true);
   });
 });

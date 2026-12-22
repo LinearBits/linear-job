@@ -37,7 +37,7 @@ export const FILE_SIZE_RATCHET = {
   'apps/jobs/shell/pipeline/inbox/MailThreadActions.tsx': 754,
   'apps/jobs/shell/pipeline/interviews/InterviewRequestsPanel.tsx': 615,
   'apps/jobs/shell/pipeline/interviews/mock/MockInterviewSession.tsx': 684,
-  'apps/jobs/shell/pipeline/network/NetworkCrmPage.tsx': 754,
+  'apps/jobs/shell/pipeline/network/NetworkCrmPage.tsx': 642,
   'apps/jobs/shell/resumes/DirectoryPage.tsx': 614,
   'apps/jobs/shell/resumes/ResumeEditorForm.tsx': 616,
   'apps/jobs/shell/resumes/ResumesPage.tsx': 1125,

@@ -4,7 +4,6 @@ import { chromeText, cn, FormItemLayout } from '@linearbits/sdk/ui';
 import { JobSearchPreferencesSection } from '@/shell/jobsSettingsSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
 import {
   JobsSettingsPageShell,
@@ -14,6 +13,7 @@ import {
 } from '../SettingsPrimitives';
 import { useJobsSettingsEnvironment } from '../settingsContext';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '../settingsPaths';
+import { useAccountWeeklyGoal } from '../useAccountWeeklyGoal';
 
 const SECTIONS: readonly SectionJumpLink[] = [
   { id: 'board-defaults', label: 'Job board defaults' },
@@ -50,7 +50,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
 export function SearchSettingsPage() {
   const { signedIn, readOnly } = useJobsSettingsEnvironment();
   const { prefs, update, clearHiddenJobs } = useJobsUiPrefs();
-  const [weeklyGoal, setWeeklyGoal] = useWeeklyGoal();
+  const [weeklyGoal, setWeeklyGoal] = useAccountWeeklyGoal();
 
   const removeStarred = (company: string) =>
     update((prev) => ({
@@ -129,7 +129,7 @@ export function SearchSettingsPage() {
               id="settings-weekly-goal"
               disabled={readOnly || !setWeeklyGoal}
               value={weeklyGoal}
-              onChange={(event) => setWeeklyGoal?.(Number(event.target.value) || 5)}
+              onChange={(event) => setWeeklyGoal?.(Number(event.target.value) || 10)}
               className="min-h-8 w-full rounded-[var(--radius)] border border-edge bg-panel px-2 py-1 tabular-nums text-ink pointer-coarse:min-h-11"
             >
               {[...new Set([3, 5, 10, 15, 20, 30, weeklyGoal])]

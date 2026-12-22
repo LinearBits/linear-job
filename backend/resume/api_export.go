@@ -12,6 +12,7 @@ import (
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	profile "github.com/LinearBits/linear-bits/shared/jobcontract"
+	"golang.org/x/text/unicode/norm"
 )
 
 // handleExportResume streams the résumé as a real .docx (selectable, ATS-parseable
@@ -286,7 +287,7 @@ func variantExportTitle(v *ResumeVariantExport) string {
 
 // exportDisposition names a download twice: an ASCII filename for old clients
 // and, when the title holds other letters, a UTF-8 filename* (RFC 6266) so
-// "Zoë Ångström" saves as Zoë_Ångström, not Zo_ngstrm.
+// "Zoë Ångström" saves as Zoë_Ångström, not Zoe_Angstrom.
 func exportDisposition(title, format string) string {
 	ascii := sanitizeExportFilename(title) + "." + format
 	disposition := `attachment; filename="` + ascii + `"`
@@ -323,9 +324,17 @@ func unicodeExportFilename(title string) string {
 	return name
 }
 
+// asciiFilenameLetters covers the Latin letters Unicode does not decompose.
+var asciiFilenameLetters = strings.NewReplacer(
+	"ß", "ss", "æ", "ae", "Æ", "AE", "œ", "oe", "Œ", "OE", "ø", "o", "Ø", "O",
+	"ł", "l", "Ł", "L", "đ", "d", "Đ", "D", "ð", "d", "Ð", "D", "þ", "th", "Þ", "Th", "ı", "i",
+)
+
 // sanitizeExportFilename reduces a résumé title to a safe ASCII download name.
+// Accented letters keep their base letter: AI Apply attaches the file under
+// this name, and an employer should read "resume", not "rsum".
 func sanitizeExportFilename(title string) string {
-	title = strings.TrimSpace(title)
+	title = norm.NFD.String(asciiFilenameLetters.Replace(strings.TrimSpace(title)))
 	var b strings.Builder
 	prevSep := false
 	for _, r := range title {

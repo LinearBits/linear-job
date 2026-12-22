@@ -1417,7 +1417,8 @@ Mock interviews (`/jobs/pipeline/interviews/mock`, a view of the Interviews hub;
 description, with a résumé. `POST /api/jobs/mock-interviews` writes up to 10 questions with the
 résumé package's `QuestionService` through the candidate's allowed AI route (`resolveAllowedAI`);
 without one, `NewTemplateQuestionService` builds them from the résumé and role and adds one question
-naming the posting's skills, never falling back to the platform key. Each
+naming the posting's skills, never falling back to the platform key. When the candidate has an AI
+route but no résumé, the AI still writes the questions, from the role and description alone. Each
 `POST …/{id}/turns/{n}/answer` scores the answer (AI rubric or STAR heuristics) and stores the
 feedback; once every question is answered the session's score is the mean and its summary lifts
 strengths from the best answers and gaps from the weakest. Answers can be typed or dictated with the

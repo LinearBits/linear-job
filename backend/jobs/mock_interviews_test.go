@@ -111,6 +111,28 @@ func TestTemplateQuestionsWithoutResumeUseTheRole(t *testing.T) {
 	}
 }
 
+func TestMockQuestionRequestForAIWorksWithoutAResume(t *testing.T) {
+	bare := learnresume.GenerateQuestionsRequest{JobTitle: "Staff Engineer", JobDescription: "Own payments."}
+
+	if got := mockQuestionRequestForAI(bare, false); len(got.ResumeRaw) != 0 || got.JobDescription != bare.JobDescription {
+		t.Fatalf("without AI the request must not change: %+v", got)
+	}
+	got := mockQuestionRequestForAI(bare, true)
+	if string(got.ResumeRaw) != "{}" {
+		t.Fatalf("ResumeRaw = %q, want an empty mapping so the AI is asked", got.ResumeRaw)
+	}
+	if !strings.Contains(got.JobDescription, "no résumé") || !strings.Contains(got.JobDescription, "Own payments.") {
+		t.Fatalf("JobDescription = %q", got.JobDescription)
+	}
+
+	withResume := bare
+	withResume.ResumeRaw = []byte(`{"headline":"Engineer"}`)
+	if kept := mockQuestionRequestForAI(withResume, true); string(kept.ResumeRaw) != string(withResume.ResumeRaw) ||
+		kept.JobDescription != bare.JobDescription {
+		t.Fatalf("a request with a résumé must not change: %+v", kept)
+	}
+}
+
 func TestTemplateQuestionServiceNeverNeedsAI(t *testing.T) {
 	svc := learnresume.NewTemplateQuestionService()
 	questions, source, err := svc.GenerateQuestions(t.Context(), learnresume.GenerateQuestionsRequest{JobTitle: "Backend Engineer"})

@@ -191,7 +191,7 @@ export function FindFilters({
             >
               {type.label}
               {type.count === undefined ? null : (
-                <span className="font-normal tabular-nums opacity-70">
+                <span className="font-normal tabular-nums opacity-85">
                   {type.count.toLocaleString()}
                 </span>
               )}
@@ -201,7 +201,7 @@ export function FindFilters({
         <span className="mx-1 hidden h-5 w-px bg-edge sm:block" aria-hidden />
         <Toggle on={state.watching} onChange={(on) => set({ watching: flag(on) })}>
           Watching
-          <span className="font-normal tabular-nums opacity-70">
+          <span className="font-normal tabular-nums opacity-85">
             {watching}/{RADAR_WATCHLIST_LIMIT}
           </span>
         </Toggle>

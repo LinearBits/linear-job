@@ -8,6 +8,7 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { formatShortDate } from '@jobs/lib/format';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { useJobsConnectAIOptional } from '@jobs/shell/settings/JobsConnectAIProvider';
+import { preferredAIProvider, useAIProviderStatus } from '@jobs/shell/settings/useAIProviderStatus';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { applicationCompany, applicationTitle } from '../../applications/applicationText';
@@ -62,6 +63,21 @@ function MockInterviewAILink() {
       <KeyRound className="size-3" aria-hidden />
       AI keys
     </Link>
+  );
+}
+
+function MockInterviewAINote() {
+  const { status, providers } = useAIProviderStatus(true);
+  const active = status ? preferredAIProvider(status) : undefined;
+  if (active) {
+    const label = providers.find((provider) => provider.id === active)?.label ?? 'your LLM';
+    return <span>Questions and feedback come from {label}.</span>;
+  }
+  return (
+    <>
+      <span>Uses your connected LLM when set; otherwise template questions.</span>
+      <MockInterviewAILink />
+    </>
   );
 }
 
@@ -497,8 +513,7 @@ function NewMockInterviewForm() {
             {starting ? 'Writing your questions…' : 'Start mock interview'}
           </button>
           <p className="flex flex-wrap items-center gap-1.5 text-[length:var(--fs-2xs)] text-ink3">
-            <span>Uses your connected LLM when set; otherwise template questions.</span>
-            <MockInterviewAILink />
+            <MockInterviewAINote />
           </p>
         </form>
       )}

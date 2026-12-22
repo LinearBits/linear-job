@@ -15,6 +15,13 @@ const sources = vi.hoisted(() => ({
   fetchApplicationsPage: vi.fn(),
 }));
 
+const integrations = vi.hoisted(() => ({ getProfileIntegrations: vi.fn() }));
+
+vi.mock('@/platform/api/profileIntegrationsApi', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/platform/api/profileIntegrationsApi')>()),
+  ...integrations,
+  getIntegrationCatalog: vi.fn().mockResolvedValue(null),
+}));
 vi.mock('./mockInterviewApi', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./mockInterviewApi')>()),
   ...api,
@@ -46,6 +53,7 @@ function renderList(path = '/jobs/pipeline/interviews/mock') {
 describe('MockInterviewsList', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    integrations.getProfileIntegrations.mockResolvedValue({ ok: false });
     sources.listResumesResult.mockResolvedValue({
       ok: true,
       data: [{ id: 'r1', title: 'Main résumé' }],
@@ -127,6 +135,16 @@ describe('MockInterviewsList', () => {
     expect((await screen.findByRole('alert')).textContent).toBe(
       'You have started 20 mock interviews today.',
     );
+  });
+
+  it('names the connected AI instead of asking to connect one', async () => {
+    integrations.getProfileIntegrations.mockResolvedValue({
+      ok: true,
+      data: { openai: { configured: false }, ai: { activeProvider: 'anthropic', providers: [] } },
+    });
+    renderList();
+    expect(await screen.findByText(/Questions and feedback come from Claude/)).toBeTruthy();
+    expect(screen.queryByText('AI keys')).toBeNull();
   });
 
   it('lists past interviews and deletes one after confirming', async () => {

@@ -84,7 +84,7 @@ describe('settingsIndex & settingsSearch', () => {
     expect(restricted.some((entry) => entry.flag === 'connectors')).toBe(false);
     expect(restricted.some((entry) => entry.flag === 'hiring')).toBe(false);
     expect(restricted.some((entry) => entry.label === 'Workspace density')).toBe(true);
-    expect(restricted.some((entry) => entry.label === 'Results view')).toBe(true);
+    expect(restricted.some((entry) => entry.label === 'Watched skills')).toBe(true);
   });
 
   it('ranks exact label matches ahead of keyword and section matches', () => {
@@ -97,7 +97,7 @@ describe('settingsIndex & settingsSearch', () => {
 
     const accented = normalizeSettingsText('Résumé match');
     expect(accented).toBe('resume match');
-    expect(searchSettings(catalog, 'resume match')[0]?.label).toBe('Résumé match');
+    expect(searchSettings(catalog, 'resume first kit')[0]?.label).toBe('Guided setup checklist');
   });
 
   it('builds ?find= links only for focusable settings while preserving hashes', () => {

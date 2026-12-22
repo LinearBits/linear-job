@@ -12,7 +12,7 @@ with the admin tables, dialogs and permissions it needs.
 | Mail         | Retry a failed notification or forward, and mark an email application as sent or not sent | `JobsOutboxPanel.tsx`                                    |
 | Employers    | Approve or reject a company's domain check                                                | `JobsEmployersPanel.tsx`                                 |
 | Extension    | Find and revoke Job Companion keys                                                        | `JobsExtensionPanel.tsx`                                 |
-| Settings     | Set search defaults, featured roles and extension store links                             | `JobsSettingsPanel.tsx`                                  |
+| Settings     | Set featured roles and extension store links                                              | `JobsSettingsPanel.tsx`                                  |
 | AI Providers | Choose the AI providers members may connect, and set the pace of AI Apply                 | `JobsAiProvidersPanel.tsx`, `JobsAiApplyPacingPanel.tsx` |
 
 The tab is in the URL as `?tab=`.

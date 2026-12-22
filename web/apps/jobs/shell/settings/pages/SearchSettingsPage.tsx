@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Banknote, Layers, Search, Target, X } from 'lucide-react';
 import { chromeText, cn, FormItemLayout } from '@linearbits/sdk/ui';
-import { JobSearchPreferencesSection } from '@/shell/jobsSettingsSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
@@ -16,7 +15,6 @@ import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '../settingsPaths';
 import { useAccountWeeklyGoal } from '../useAccountWeeklyGoal';
 
 const SECTIONS: readonly SectionJumpLink[] = [
-  { id: 'board-defaults', label: 'Job board defaults' },
   { id: 'workspace-prefs', label: 'Application target' },
   { id: 'saved-lists', label: 'Saved lists' },
 ];
@@ -43,9 +41,8 @@ const RELATED: readonly RelatedSettingsLink[] = [
 ];
 
 /**
- * `/jobs/settings/search`: Job board defaults & posting signals (editable inline
- * for both signed-in users and guests), weekly application target, role searches,
- * and saved lists (starred/hidden companies, watched skills, hidden postings).
+ * `/jobs/settings/search`: weekly application target, role searches, and saved
+ * lists (starred/hidden companies, watched skills, hidden postings).
  */
 export function SearchSettingsPage() {
   const { signedIn, readOnly } = useJobsSettingsEnvironment();
@@ -74,7 +71,7 @@ export function SearchSettingsPage() {
     <JobsSettingsPageShell
       icon={Search}
       title="Search & board"
-      description="Configure your weekly application target, saved lists, and role capture defaults for Companies & Jobs."
+      description="Set your weekly application target and manage role searches and saved lists."
       sections={SECTIONS}
       relatedLinks={RELATED}
       actions={
@@ -95,16 +92,6 @@ export function SearchSettingsPage() {
         )
       }
     >
-      <section
-        id="board-defaults"
-        tabIndex={-1}
-        aria-label="Job board defaults"
-        className="profile-app min-w-0 scroll-mt-6"
-        data-hue="sky"
-      >
-        <JobSearchPreferencesSection readOnly={readOnly} />
-      </section>
-
       <SettingsPanel
         id="workspace-prefs"
         title="Application target"

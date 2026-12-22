@@ -33,43 +33,6 @@ export function buildJobsSettingsIndex(): JobsSettingsEntry[] {
       ],
       { requiresAuth: true },
     ),
-    ...buildEntryGroup('search.board', 'Search & board', 'Job board defaults', searchTo, [
-      [
-        'Results view',
-        'Open Find jobs as a dense list or roomier cards.',
-        'board list grid cards layout',
-      ],
-      [
-        'Default sort',
-        'Freshest first, relevance, newest, salary, résumé match, ghost risk or company.',
-        'order ranking sort board',
-      ],
-      [
-        'Work mode',
-        'Pre-filter the board to Remote, Hybrid or On-site roles.',
-        'remote hybrid onsite location mode',
-      ],
-      [
-        'Salary',
-        'Show disclosed pay ranges on each posting card.',
-        'signals badge pay compensation card',
-      ],
-      [
-        'Résumé match',
-        'Show fit score badges when a résumé is active.',
-        'signals fit score resume card',
-      ],
-      [
-        'Freshness',
-        'Show posting and update recency on each card.',
-        'signals fresh age posted date',
-      ],
-      [
-        'Ghost risk',
-        'Show confidence that the role is still open.',
-        'signals ghost stale expired open',
-      ],
-    ]),
     ...buildEntryGroup('search.target', 'Search & board', 'Application target', searchTo, [
       [
         'Weekly application target',

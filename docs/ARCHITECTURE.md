@@ -1701,19 +1701,19 @@ Jobs reuses Learn instead of duplicating it:
   the Interview Room résumé panel, and the Command Center.
 
 Jobs settings live under the revisioned `jobs` key of the merged `/api/profiles/me/settings` blob.
-Search preferences (default sort and work mode, posting signals) are a Learn preference
-(`../linear-bits/web/src/store/user-prefs/jobSearchPrefs.ts`) edited in Jobs settings and in Profile
-→ Jobs. `../linear-bits/web/src/surfaces/account/settings/useJobSearchPrefsSync.ts` carries it under
+The old search board's view, sort, work mode and posting signals are a Learn preference
+(`../linear-bits/web/src/store/user-prefs/jobSearchPrefs.ts`). No settings page edits them, because
+no route opens that board (`web/apps/jobs/shell/hub/job-search/JobSearchPage.tsx`).
+`../linear-bits/web/src/surfaces/account/settings/useJobSearchPrefsSync.ts` carries it under
 `jobs.discovery` in that blob for signed-in accounts. The live copy records its owning account; at
 sign-out that account's copy is set aside under `<key>@<accountId>` and the signed-out reader starts
 from the defaults, so the next account to sign in never inherits (or pushes) it. A signed-out
 reader's picks are kept: the next account takes them as its local copy, and an account whose
 set-aside copy is here gets that copy back with the picks laid over it.
 
-Operator defaults for search and the extension store links are the `jobs` block of Learn's site
-config, edited at Admin → Jobs → Settings and read through `useJobsSiteConfig()`. A reader's own
-pick wins over the operator default. Learn's command palette (⌘K) lists the Jobs destinations for
-viewers Jobs is open to.
+The featured roles and the extension store links are the `jobs` block of Learn's site config,
+edited at Admin → Jobs → Settings and read through `useJobsSiteConfig()`. Learn's command palette
+(⌘K) lists the Jobs destinations for viewers Jobs is open to.
 
 The old `/resume` route redirects to `/jobs/resumes`. The Interview Room keeps its own résumé
 analysis panel

@@ -50,17 +50,6 @@ vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/shell/jobsSettingsSeam')>();
   return {
     ...actual,
-    JobSearchPreferencesSection: () => (
-      <div data-testid="job-board-defaults">
-        <label>
-          Results view
-          <select aria-label="Results view" defaultValue="list">
-            <option value="list">List</option>
-            <option value="grid">Cards</option>
-          </select>
-        </label>
-      </div>
-    ),
     JobsNotificationPreferencesSection: ({
       onDirtyChange,
     }: {
@@ -437,10 +426,12 @@ describe('Jobs Settings Workspace (ERP redesign)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'General settings' })).toBeTruthy();
     expect(screen.getAllByText('Guest').length).toBeGreaterThan(0);
 
-    // Search & board renders inline job board defaults for guests.
+    // Search & board lets guests change the weekly target saved on this device.
     const nav = screen.getByRole('navigation', { name: 'Settings sections' });
     fireEvent.click(within(nav).getByRole('link', { name: 'Search & board' }));
-    expect(await screen.findByTestId('job-board-defaults')).toBeTruthy();
+    expect(
+      ((await screen.findByLabelText('Weekly application target')) as HTMLSelectElement).disabled,
+    ).toBe(false);
 
     // Display preferences works for guests.
     fireEvent.click(within(nav).getByRole('link', { name: 'Display preferences' }));

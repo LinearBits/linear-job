@@ -235,10 +235,8 @@ export function SettingsHubPage() {
         to: S(P.search),
         icon: SearchIcon,
         title: 'Search & board',
-        description:
-          'Default board view, sort, work mode, posting signals, weekly target, and saved lists.',
-        keywords:
-          'board view sort remote signals salary ghost weekly target starred hidden companies',
+        description: 'Weekly application target, role searches, and saved lists.',
+        keywords: 'weekly target goal role searches starred hidden companies watched skills',
         summary: <SearchCardSummary />,
       },
       {

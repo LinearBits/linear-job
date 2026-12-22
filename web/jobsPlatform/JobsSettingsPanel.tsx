@@ -8,24 +8,18 @@ import {
 } from 'react';
 import {
   AlertTriangle,
-  ArrowDownAZ,
   ArrowUpRight,
   BrainCircuit,
   Check,
   Chrome,
-  Clock3,
   Cloud,
   Code2,
   Compass,
   Database,
-  DollarSign,
   FlaskConical,
-  Ghost,
   Globe,
-  LayoutGrid,
   LayoutTemplate,
   Layers,
-  List,
   Loader2,
   Lock,
   Network,
@@ -35,16 +29,14 @@ import {
   Save,
   Server,
   ShieldCheck,
-  SlidersHorizontal,
   Smartphone,
   Sparkles,
   Users,
   Wrench,
-  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { getAdminSiteConfig, putAdminSiteConfig } from '@linearbits/shared/api/adminUsersApi';
-import type { JobsBoardSort, JobsBoardView, SiteConfig } from '@linearbits/shared/api/usersApi';
+import type { SiteConfig } from '@linearbits/shared/api/usersApi';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   btnCls,
@@ -66,11 +58,7 @@ import {
   trustedStoreHref,
   type ExtensionStoreKey,
 } from '@/lib/integrations/extensionStores';
-import {
-  DEFAULT_JOBS_SITE_CONFIG,
-  JOBS_BOARD_SORTS,
-  normalizeJobsSiteConfig,
-} from '@/lib/siteConfig';
+import { DEFAULT_JOBS_SITE_CONFIG, normalizeJobsSiteConfig } from '@/lib/siteConfig';
 import { countLabel } from '@/lib/utils/plural';
 import type { JobsTab } from './jobsHealth';
 import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from './jobsVocabulary';
@@ -83,34 +71,11 @@ const CONFIGURATION_LINKS = [
 ] as const;
 
 type SettingsForm = {
-  defaultView: JobsBoardView;
-  defaultSort: JobsBoardSort;
   featuredRoles: string[];
   stores: Record<ExtensionStoreKey, string>;
 };
 
 type VersionedConfig = SiteConfig & { configVersion?: string };
-
-const VIEW_OPTIONS: readonly {
-  id: JobsBoardView;
-  label: string;
-  hint: string;
-  icon: LucideIcon;
-}[] = [
-  { id: 'list', label: 'List', hint: 'Dense rows, aligned columns', icon: List },
-  { id: 'grid', label: 'Cards', hint: 'Roomier cards, two to four across', icon: LayoutGrid },
-];
-
-const SORT_OPTIONS: Readonly<
-  Record<JobsBoardSort, { label: string; hint: string; icon: LucideIcon }>
-> = {
-  fresh: { label: 'Freshest first', hint: 'Recently seen or updated', icon: Zap },
-  relevance: { label: 'Most relevant', hint: 'Best match for the search', icon: Compass },
-  posted: { label: 'Newest posting', hint: 'By the employer’s post date', icon: Clock3 },
-  salary: { label: 'Highest salary', hint: 'Disclosed pay, top first', icon: DollarSign },
-  ghost: { label: 'Lowest ghost risk', hint: 'Most likely still open', icon: Ghost },
-  company: { label: 'Company A–Z', hint: 'Alphabetical by employer', icon: ArrowDownAZ },
-};
 
 const ROLE_ICONS: Readonly<Record<RoleCategory, { icon: LucideIcon; color: string }>> = {
   software: { icon: Code2, color: '#0ea5e9' },
@@ -144,8 +109,6 @@ function hydrate(config: SiteConfig | null): SettingsForm {
     stores[store] = typeof value === 'string' ? value.trim() : '';
   }
   return {
-    defaultView: jobs.defaultView,
-    defaultSort: jobs.defaultSort,
     featuredRoles: jobs.featuredRoles,
     stores,
   };
@@ -153,8 +116,6 @@ function hydrate(config: SiteConfig | null): SettingsForm {
 
 function sameForm(a: SettingsForm, b: SettingsForm): boolean {
   return (
-    a.defaultView === b.defaultView &&
-    a.defaultSort === b.defaultSort &&
     a.featuredRoles.join('|') === b.featuredRoles.join('|') &&
     EXTENSION_STORE_KEYS.every((store) => a.stores[store].trim() === b.stores[store].trim())
   );
@@ -236,8 +197,7 @@ function Stat({
 }
 
 /**
- * Jobs → Settings: the operator defaults every member's board starts from
- * (view, sort), the role categories Jobs Home features, and where the Job
+ * Jobs → Settings: the role categories Jobs Home features, and where the Job
  * Companion extension installs from — the `jobs` block of the site config,
  * saved with the same version check Site Config uses. Beside it: where the
  * catalog comes from, with ways into the boards and feeds.
@@ -310,8 +270,6 @@ export function JobsSettingsPanel({
             firefox: form.stores.firefox.trim(),
             safari: form.stores.safari.trim(),
           },
-          defaultView: form.defaultView,
-          defaultSort: form.defaultSort,
           featuredRoles: [...form.featuredRoles],
         },
         ...(config?.configVersion ? { expectedVersion: config.configVersion } : {}),
@@ -377,114 +335,6 @@ export function JobsSettingsPanel({
               </button>
             </div>
           ) : null}
-
-          <SettingsCard
-            icon={SlidersHorizontal}
-            color="#0ea5e9"
-            title="Job board defaults"
-            description="How Find jobs opens for a member who has not picked their own view or sort. Members override both in Jobs settings → Search & board."
-          >
-            <fieldset
-              disabled={readOnly || saving}
-              aria-label="Board defaults"
-              className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]"
-            >
-              <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                  Results view
-                </p>
-                <div
-                  role="radiogroup"
-                  aria-label="Default results view"
-                  className="grid grid-cols-2 gap-2"
-                >
-                  {VIEW_OPTIONS.map((option) => {
-                    const selected = form.defaultView === option.id;
-                    const Icon = option.icon;
-                    return (
-                      <button
-                        key={option.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() =>
-                          setForm((current) => ({ ...current, defaultView: option.id }))
-                        }
-                        className={cn(
-                          'flex flex-col items-start gap-1 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-                          selected
-                            ? 'border-accent/60 bg-accent/10'
-                            : 'border-edge bg-panel hover:border-accent/40',
-                        )}
-                      >
-                        <span className="flex w-full items-center gap-1.5 text-xs font-semibold text-ink">
-                          <Icon
-                            className={cn('h-3.5 w-3.5', selected ? 'text-accent' : 'text-ink3')}
-                            aria-hidden="true"
-                          />
-                          {option.label}
-                          {selected ? (
-                            <Check className="ms-auto h-3.5 w-3.5 text-accent" aria-hidden="true" />
-                          ) : null}
-                        </span>
-                        <span className="text-[11px] leading-snug text-ink3">{option.hint}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-              <div>
-                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                  Sort order
-                </p>
-                <div
-                  role="radiogroup"
-                  aria-label="Default sort"
-                  className="grid gap-2 sm:grid-cols-2 2xl:grid-cols-3"
-                >
-                  {JOBS_BOARD_SORTS.map((sort) => {
-                    const option = SORT_OPTIONS[sort];
-                    const selected = form.defaultSort === sort;
-                    const Icon = option.icon;
-                    return (
-                      <button
-                        key={sort}
-                        type="button"
-                        role="radio"
-                        aria-checked={selected}
-                        onClick={() => setForm((current) => ({ ...current, defaultSort: sort }))}
-                        className={cn(
-                          'flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50',
-                          selected
-                            ? 'border-accent/60 bg-accent/10'
-                            : 'border-edge bg-panel hover:border-accent/40',
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            'h-3.5 w-3.5 shrink-0',
-                            selected ? 'text-accent' : 'text-ink3',
-                          )}
-                          aria-hidden="true"
-                        />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-semibold text-ink">
-                            {option.label}
-                          </span>
-                          <span className="block truncate text-[11px] text-ink3">
-                            {option.hint}
-                          </span>
-                        </span>
-                        {selected ? (
-                          <Check className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-                        ) : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </fieldset>
-          </SettingsCard>
 
           <SettingsCard
             icon={Sparkles}
@@ -741,8 +591,7 @@ export function JobsSettingsPanel({
               </li>
               <li className="flex items-start gap-1.5">
                 <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden="true" />
-                Members only ever see the result, and keep their own board preferences in Profile →
-                Jobs.
+                Members only ever see the result.
               </li>
             </ul>
             <p

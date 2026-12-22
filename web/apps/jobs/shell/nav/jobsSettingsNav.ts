@@ -47,9 +47,9 @@ export const JOBS_SETTINGS_NAV_SUBROUTES: readonly JobsSettingsNavSubroute[] = [
   {
     path: `${JOBS_PATHS.settings}/search`,
     label: 'Search & board',
-    subtitle: 'Board defaults, posting signals, target and saved lists',
+    subtitle: 'Weekly target, role searches and saved lists',
     icon: Search,
-    keywords: 'board defaults view sort signals weekly target hidden starred',
+    keywords: 'weekly target goal role searches hidden starred watched',
   },
   {
     path: `${JOBS_PATHS.settings}/matching`,

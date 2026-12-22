@@ -68,8 +68,8 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     settings: () => [
       {
         href: S(P.search),
-        title: 'Job board defaults & posting signals',
-        description: 'Default results view, sort order, work mode, and salary/match/ghost signals.',
+        title: 'Search & board',
+        description: 'Weekly application target, role searches, and saved lists.',
       },
       {
         href: S(P.matching),

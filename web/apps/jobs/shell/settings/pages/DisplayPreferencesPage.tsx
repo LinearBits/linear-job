@@ -44,7 +44,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.search),
     label: 'Search & board',
-    description: 'Configure default results view, sort order, and posting card signals.',
+    description: 'Set your weekly target and manage saved lists.',
     icon: Search,
   },
   {

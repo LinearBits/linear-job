@@ -50,7 +50,7 @@ beforeEach(() => {
     admin_role: 'owner',
   };
   vi.mocked(getAdminSiteConfig).mockResolvedValue({
-    jobs: { defaultView: 'list', defaultSort: 'fresh', featuredRoles: [], extensionStores: {} },
+    jobs: { featuredRoles: [], extensionStores: {} },
     configVersion: 'v1',
   } as never);
 });
@@ -81,12 +81,7 @@ describe('JobsSettingsPanel', () => {
     vi.mocked(putAdminSiteConfig).mockResolvedValue({
       ok: true,
       data: {
-        jobs: {
-          defaultView: 'grid',
-          defaultSort: 'fresh',
-          featuredRoles: ['backend'],
-          extensionStores: {},
-        },
+        jobs: { featuredRoles: ['backend'], extensionStores: {} },
         configVersion: 'v2',
       },
     } as never);
@@ -94,7 +89,7 @@ describe('JobsSettingsPanel', () => {
 
     const roles = await screen.findByRole('region', { name: 'Featured roles on Jobs Home' });
     fireEvent.click(within(roles).getByRole('button', { name: /Backend/ }));
-    fireEvent.click(screen.getByRole('radio', { name: /Cards/ }));
+    expect(screen.queryByRole('region', { name: 'Job board defaults' })).toBeNull();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
@@ -103,8 +98,6 @@ describe('JobsSettingsPanel', () => {
     expect(vi.mocked(putAdminSiteConfig).mock.calls[0]?.[0]).toEqual({
       jobs: {
         extensionStores: { chrome: '', edge: '', firefox: '', safari: '' },
-        defaultView: 'grid',
-        defaultSort: 'fresh',
         featuredRoles: ['backend'],
       },
       expectedVersion: 'v1',

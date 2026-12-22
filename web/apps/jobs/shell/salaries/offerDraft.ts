@@ -53,6 +53,12 @@ export function blankOffers(): OfferDraft[] {
   return Array.from({ length: MIN_OFFERS }, blankOffer);
 }
 
+/** The offers with enough blank columns after them for a comparison. */
+export function padOffers(offers: readonly OfferDraft[]): OfferDraft[] {
+  const blanks = Math.max(0, MIN_OFFERS - offers.length);
+  return [...offers, ...Array.from({ length: blanks }, blankOffer)];
+}
+
 export function offerTotals(offer: OfferDraft): OfferTotals {
   const base = parseAmount(offer.base);
   const bonus = (base * Math.min(parseAmount(offer.bonusPct), MAX_BONUS_PCT)) / 100;

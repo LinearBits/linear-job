@@ -847,8 +847,12 @@ workspace's Roles and Settings, the apply forms) reports them with `useReportUns
 before leaving through `useUnsavedNavigationGuard`. "Open AI provider settings" in the studio goes
 to `/jobs/settings#ai-keys` inside the app; only export storage still opens Learn's Profile. The
 weekly goal saves to the account and puts the last goal back when the save fails; an impersonated
-session sees it without steppers. Home's "closed" count is every finished application: accepted,
-rejected, withdrawn or no response. List reads that can fail (offers, interview loops, the network
+session sees it without steppers. Home, the Settings hub and Search settings each adopt the
+account's goal when they load, so a device that never opened Home does not show its own default. Home's "closed" count is every finished application: accepted,
+rejected, withdrawn or no response. Contacts are added, edited and deleted on the Network page as
+well as on an application; an edit sends only the fields that changed. Offer numbers logged on an
+application and in Compare offers are the same account record, so deleting one asks first and says
+it goes from both. List reads that can fail (offers, interview loops, the network
 page) say so with Retry instead of showing an empty list.
 
 ### Page frame and header

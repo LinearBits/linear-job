@@ -1782,6 +1782,9 @@ describe('ApplicationsPage', () => {
     renderPage('/jobs/pipeline?add=1');
     expect(await screen.findByRole('dialog', { name: /Add application/i })).toBeTruthy();
     closeSheet('Add application');
+    // Closed for good: a reload does not open it again, and the next link to it does.
+    await waitFor(() => expect(screen.getByTestId('nav').textContent).toBe('REPLACE'));
+    expect(screen.queryByRole('dialog', { name: /Add application/i })).toBeNull();
 
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Role stale-1 at Acme' }));
     expect(screen.getByRole('button', { name: 'Export CSV' })).toBeTruthy();

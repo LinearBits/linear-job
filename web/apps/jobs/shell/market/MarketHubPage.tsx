@@ -141,7 +141,7 @@ export function MarketHubPage() {
             }}
           />
           <Link
-            to={JOBS_PATHS.pipeline}
+            to={`${JOBS_PATHS.pipeline}?stage=offer`}
             className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
           >
             <Kanban className="size-3.5" aria-hidden />

@@ -276,12 +276,25 @@ describe('normalizeApplyPreferences', () => {
       autopilotEnabled: true,
       experienceLevels: [],
       jobTypes: [],
+      contractTypes: [],
       industries: [],
       locationPrefs: [],
       radiusKm: null,
       minSalary: null,
+      minHourlyRate: null,
       salaryCurrency: 'USD',
+      weeklyGoal: 10,
     });
+  });
+
+  it('keeps the fields the form saves back, so a save does not reset them', () => {
+    expect(
+      normalizeApplyPreferences({
+        weeklyGoal: 22,
+        contractTypes: ['w2', 'c2c'],
+        minHourlyRate: 90,
+      }),
+    ).toMatchObject({ weeklyGoal: 22, contractTypes: ['w2', 'c2c'], minHourlyRate: 90 });
   });
 
   it('keeps valid places and drops bad modes and coordinates', () => {

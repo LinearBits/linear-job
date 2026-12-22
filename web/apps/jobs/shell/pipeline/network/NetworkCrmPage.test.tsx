@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   outreach: vi.fn(),
   listAllApplicationsStrict: vi.fn(),
   createContact: vi.fn(),
+  updateContact: vi.fn(),
+  deleteContact: vi.fn(),
+  requestConfirm: vi.fn(),
   push: vi.fn(),
 }));
 
@@ -26,7 +29,10 @@ vi.mock('@jobs/shell/jobs/data/featuresApi', () => ({
 vi.mock('@jobs/shell/jobs/data/jobsApi', () => ({
   listAllApplicationsStrict: api.listAllApplicationsStrict,
   createContact: api.createContact,
+  updateContact: api.updateContact,
+  deleteContact: api.deleteContact,
 }));
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm: api.requestConfirm }));
 
 import { appliedCompanies, companyKey, NetworkCrmPage } from './NetworkCrmPage';
 
@@ -228,6 +234,57 @@ describe('NetworkCrmPage', () => {
         followUpDays: 7,
       }),
     );
+  });
+
+  it('edits a contact, sending only what changed', async () => {
+    serve([contact({ relationship: 'unknown', tags: ['go'], nextFollowUpAt: '2026-12-30' })]);
+    api.updateContact.mockResolvedValue({ ok: true, data: {} });
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam Lee' }));
+    const sheet = screen.getByRole('dialog', { name: 'Edit Sam Lee' });
+    expect(within(sheet).getByLabelText('Relationship')).toHaveProperty('value', 'unknown');
+    fireEvent.change(within(sheet).getByLabelText('Title or team'), {
+      target: { value: 'Director' },
+    });
+    fireEvent.change(within(sheet).getByLabelText(/^Next follow-up/), { target: { value: '' } });
+    fireEvent.change(within(sheet).getByLabelText(/^Tags/), { target: { value: 'go, sre' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save contact' }));
+    await waitFor(() =>
+      expect(api.updateContact).toHaveBeenCalledWith('c1', {
+        role: 'Director',
+        nextFollowUpAt: null,
+        tags: ['go', 'sre'],
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.overview).toHaveBeenCalledTimes(2);
+  });
+
+  it('closes an edit with no changes without saving', async () => {
+    serve([contact()]);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Sam Lee' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save contact' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(api.updateContact).not.toHaveBeenCalled();
+  });
+
+  it('deletes a contact only after a yes', async () => {
+    serve([contact()]);
+    api.deleteContact.mockImplementation(async () => {
+      serve([]);
+      return { ok: true, data: null };
+    });
+    renderPage();
+    api.requestConfirm.mockResolvedValueOnce(false);
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete Sam Lee' }));
+    await waitFor(() => expect(api.requestConfirm).toHaveBeenCalledTimes(1));
+    expect(api.deleteContact).not.toHaveBeenCalled();
+
+    api.requestConfirm.mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Sam Lee' }));
+    await waitFor(() => expect(api.deleteContact).toHaveBeenCalledWith('c1'));
+    expect(await screen.findByText(/^No contacts yet/)).toBeTruthy();
   });
 
   it('pages past the first page of contacts and counts companies across every page', async () => {

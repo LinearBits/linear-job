@@ -8,7 +8,7 @@ import {
   useJobSearchPrefs,
 } from '@/shell/jobsSettingsSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
-import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
+import { useAdoptAccountGoal, useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import {
   getApplyInboxHealth,
   getApplyPreferences,
@@ -81,6 +81,7 @@ export function useHubLiveSnapshot(): HubLiveSnapshot {
   const [policy, setPolicy] = useState<{ autoClose: boolean; noResponseDays: number } | null>(null);
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
   const [telegram, setTelegram] = useState<TelegramStatus | null>(null);
+  useAdoptAccountGoal(applyPrefs?.weeklyGoal);
 
   useEffect(() => {
     if (!signedIn) {

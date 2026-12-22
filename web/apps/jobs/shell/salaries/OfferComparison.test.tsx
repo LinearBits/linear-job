@@ -11,6 +11,8 @@ const features = vi.hoisted(() => ({
   listJobOffers: vi.fn(),
 }));
 vi.mock('@jobs/shell/jobs/data/featuresApi', () => features);
+const requestConfirm = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/chrome/confirmDialogStore', () => ({ requestConfirm }));
 const auth = vi.hoisted(() => ({ signedIn: true }));
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => auth.signedIn }));
 
@@ -36,6 +38,7 @@ describe('OfferComparison', () => {
     vi.clearAllMocks();
     auth.signedIn = true;
     features.listJobOffers.mockResolvedValue([]);
+    requestConfirm.mockResolvedValue(true);
   });
   afterEach(() => {
     cleanup();
@@ -392,7 +395,7 @@ describe('OfferComparison', () => {
       await screen.findByDisplayValue('Initech');
 
       fireEvent.click(screen.getByRole('button', { name: 'Remove Initech' }));
-      expect(features.deleteJobOffer).toHaveBeenCalledWith('srv-3');
+      await waitFor(() => expect(features.deleteJobOffer).toHaveBeenCalledWith('srv-3'));
       expect(screen.queryByDisplayValue('Initech')).toBeNull();
 
       fireEvent.click(screen.getByRole('button', { name: 'Add offer' }));
@@ -402,6 +405,34 @@ describe('OfferComparison', () => {
         await screen.findByText('Couldn’t remove Globex from your account. Try again.'),
       ).toBeTruthy();
       expect(screen.getByDisplayValue('Globex')).toBeTruthy();
+    });
+
+    it('clears saved offers from the account once confirmed, and keeps one it could not delete', async () => {
+      features.listJobOffers.mockResolvedValue([
+        record(),
+        record({ id: 'srv-2', companyName: 'Globex' }),
+      ]);
+      render(<OfferComparison currency="USD" />);
+      await screen.findByDisplayValue('Globex');
+
+      requestConfirm.mockResolvedValueOnce(false);
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      await waitFor(() => expect(requestConfirm).toHaveBeenCalledTimes(1));
+      expect(features.deleteJobOffer).not.toHaveBeenCalled();
+      expect(screen.getByDisplayValue('Globex')).toBeTruthy();
+
+      features.deleteJobOffer.mockImplementation(async (id: string) =>
+        id === 'srv-2'
+          ? { ok: false, status: 500, error: 'boom' }
+          : { ok: true, data: { deleted: true } },
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+      expect(
+        await screen.findByText('Couldn’t delete Globex from your account. Try again.'),
+      ).toBeTruthy();
+      expect(features.deleteJobOffer.mock.calls.map(([id]) => id)).toEqual(['srv-1', 'srv-2']);
+      expect(screen.getByDisplayValue('Globex')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Undo clear' })).toBeNull();
     });
 
     it('keeps guests on the device: no account calls, truthful caption', async () => {

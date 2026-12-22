@@ -106,7 +106,7 @@ function checklists(value: unknown): Record<string, string[]> {
 const DEFAULT_PREFS: JobsUiPrefsState = {
   density: 'compact',
   pipelineView: 'table',
-  weeklyGoal: 5,
+  weeklyGoal: 10,
   recentSearches: [],
   dismissedActions: [],
   hiddenJobIds: [],

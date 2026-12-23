@@ -699,6 +699,8 @@ advancing it, so concurrent pipeline edits cannot be rolled back or terminal sta
 Timeline events use the stage observed under that lock. Creating a tracked application with a
 historical applied date saves the row and date atomically. A date-write failure leaves no partial
 application; replaying an existing import preserves its original applied date.
+Manual tracking, including MCP imports, retains an explicitly supplied historical application date
+for completed stages such as Rejected or Withdrawn. Saved and In progress entries remain unsubmitted.
 
 Every application response (list, changed rows, detail, create and patch) carries what the capture
 read off the posting, `companyWebsite`, `applyUrl` and `postedAt`, plus `fit`: the main résumé

@@ -8,12 +8,12 @@ import (
 	"strings"
 	"time"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
-	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/LinearBits/linear-bits/shared/httputil"
 	"github.com/LinearBits/linear-bits/shared/pgtext"
-	"github.com/jackc/pgx/v5/pgtype"
+	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-job/internal/jobparse"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // ManualApplicationInput creates a standalone tracked role or lead (with or
@@ -74,12 +74,11 @@ func (r *Repository) CreateManualApplication(ctx context.Context, profileID stri
 	}
 	captureJSON, _ := json.Marshal(capture)
 	var appliedAt pgtype.Timestamptz
-	if in.Status == "applied" || in.Status == "interviewing" || in.Status == "offer" {
-		if in.AppliedAt != nil {
-			appliedAt = pgtype.Timestamptz{Time: in.AppliedAt.UTC(), Valid: true}
-		} else {
-			appliedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
-		}
+	submitted := in.Status == "applied" || in.Status == "interviewing" || in.Status == "offer"
+	if in.AppliedAt != nil && (submitted || terminalApplicationStatus(in.Status)) {
+		appliedAt = pgtype.Timestamptz{Time: in.AppliedAt.UTC(), Valid: true}
+	} else if submitted {
+		appliedAt = pgtype.Timestamptz{Time: time.Now().UTC(), Valid: true}
 	}
 	var compMin, compMax pgtype.Int4
 	if in.CompMin != nil {

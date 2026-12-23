@@ -74,3 +74,61 @@ return NEW; end $$`, name, owner))
 		t.Fatalf("replay: app=%+v created=%v status=%d", again, created, code)
 	}
 }
+
+func TestManualApplicationPreservesHistoricalClosedStageDate(t *testing.T) {
+	db := openJobsIntegrationDatabase(t)
+	t.Cleanup(db.Close)
+	ctx := context.Background()
+	owner := uuid.NewString()
+	if _, err := db.Pool().Exec(ctx, "insert into public.profiles(id) values ($1)", owner); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.Pool().Exec(ctx, "delete from public.profiles where id=$1", owner); err != nil {
+			t.Error(err)
+		}
+	})
+	repo := NewRepository(db)
+	at := time.Date(2017, 12, 18, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		status   string
+		wantDate bool
+	}{
+		{status: "applied", wantDate: true},
+		{status: "interviewing", wantDate: true},
+		{status: "offer", wantDate: true},
+		{status: "accepted", wantDate: true},
+		{status: "rejected", wantDate: true},
+		{status: "withdrawn", wantDate: true},
+		{status: "no_response", wantDate: true},
+		{status: "saved"},
+		{status: "in_progress"},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			app, err := repo.CreateManualApplication(ctx, owner, ManualApplicationInput{
+				Title:     "Historical role",
+				Company:   "History test",
+				Status:    tc.status,
+				AppliedAt: &at,
+			})
+			if err != nil || app == nil || app.Status != tc.status {
+				t.Fatalf("creation: app=%+v err=%v", app, err)
+			}
+			if tc.wantDate {
+				if app.AppliedAt == nil || !app.AppliedAt.Equal(at) {
+					t.Fatalf("application date=%v, want %v", app.AppliedAt, at)
+				}
+			} else if app.AppliedAt != nil {
+				t.Fatalf("application date=%v, want no submission date", app.AppliedAt)
+			}
+		})
+	}
+	t.Run("undated rejection", func(t *testing.T) {
+		app, err := repo.CreateManualApplication(ctx, owner, ManualApplicationInput{
+			Title: "Undated role", Company: "History test", Status: "rejected",
+		})
+		if err != nil || app == nil || app.AppliedAt != nil {
+			t.Fatalf("undated rejection: app=%+v err=%v", app, err)
+		}
+	})
+}

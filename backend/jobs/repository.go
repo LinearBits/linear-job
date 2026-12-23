@@ -13,3 +13,17 @@ type Repository struct {
 
 // NewRepository constructs a Repository backed by db.
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
+
+type dbHealthChecker interface {
+	hasDB() bool
+}
+
+func (r *Repository) hasDB() bool { return r != nil && r.db != nil }
+
+func storeHasDB(repo Store) bool {
+	if repo == nil {
+		return false
+	}
+	checker, ok := repo.(dbHealthChecker)
+	return ok && checker.hasDB()
+}

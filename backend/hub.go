@@ -413,7 +413,7 @@ func (h *Hub) Workers() []Worker {
 		}},
 	}
 	if h.mail != nil && h.mail.Available() {
-		if outbox := notify.NewWorker(h.db.Pool(), h.mail); outbox != nil {
+		if outbox := notify.NewWorkerWithDB(h.db, h.mail); outbox != nil {
 			workers = append(workers, Worker{Name: "jobs-notification-email", Run: func(ctx context.Context) { outbox.Run(ctx, h.active) }})
 		}
 	}

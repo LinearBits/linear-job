@@ -43,17 +43,31 @@ func (h *Handler) registerAdminOps(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/admin/employer-verifications", h.handleAdminEmployerVerifications)
 }
 
-// adminRepo is the concrete repository the console reads; fakes answer 503.
-func (h *Handler) adminRepo(w http.ResponseWriter, r *http.Request) (*Repository, bool) {
+// adminOpsStore is the data interface backing the operator console; fakes answer 503.
+type adminOpsStore interface {
+	AdminKPIs(ctx context.Context) (JobsKPIs, error)
+	ListExtensionTokensForAdminFiltered(ctx context.Context, profileID, q string, activeOnly bool, limit, offset int) ([]AdminExtensionToken, int, error)
+	RevokeExtensionTokenForAdmin(ctx context.Context, id pgtype.UUID) (bool, error)
+	ListPendingEmployerVerifications(ctx context.Context) ([]PendingVerification, error)
+	ListOutboxDeadLettersByState(ctx context.Context, kind, state string, limit, offset int) ([]OutboxItem, int, error)
+	RetryOutboxItem(ctx context.Context, kind, id string) error
+}
+
+func (h *Handler) adminStore(w http.ResponseWriter, r *http.Request) (adminOpsStore, bool) {
 	if _, ok := h.requireAdmin(w, r); !ok {
 		return nil, false
 	}
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
+	store, ok := h.repo.(adminOpsStore)
+	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return nil, false
 	}
-	return repo, true
+	return store, true
+}
+
+func isDBChecked(repo Store) bool {
+	_, ok := repo.(dbHealthChecker)
+	return ok
 }
 
 func adminPage(r *http.Request) (limit, offset int, ok bool) {
@@ -103,25 +117,6 @@ type JobsKPIs struct {
 		ForwardStuck          int `json:"forwardStuck"`
 		EmailApplyNeedsReview int `json:"emailApplyNeedsReview"`
 	} `json:"outbox"`
-}
-
-type adminOpsStore interface {
-	AdminKPIs(ctx context.Context) (JobsKPIs, error)
-	ListExtensionTokensForAdminFiltered(ctx context.Context, profileID, q string, activeOnly bool, limit, offset int) ([]AdminExtensionToken, int, error)
-	RevokeExtensionTokenForAdmin(ctx context.Context, id pgtype.UUID) (bool, error)
-	ListPendingEmployerVerifications(ctx context.Context) ([]PendingVerification, error)
-}
-
-func (h *Handler) adminStore(w http.ResponseWriter, r *http.Request) (adminOpsStore, bool) {
-	if _, ok := h.requireAdmin(w, r); !ok {
-		return nil, false
-	}
-	store, ok := h.repo.(adminOpsStore)
-	if !ok {
-		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
-		return nil, false
-	}
-	return store, true
 }
 
 func (h *Handler) handleAdminKPIs(w http.ResponseWriter, r *http.Request) {

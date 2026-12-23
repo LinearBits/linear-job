@@ -22,44 +22,6 @@ type extensionRelatedAppsStore interface {
 	ListRelatedApplicationsForCompany(ctx context.Context, profileID, company string, limit int) ([]extensionRelatedApplication, error)
 }
 
-func (r *Repository) ListRelatedApplicationsForCompany(ctx context.Context, profileID, company string, limit int) ([]extensionRelatedApplication, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return nil, err
-	}
-	if limit <= 0 || limit > 20 {
-		limit = 5
-	}
-	trimmed := strings.TrimSpace(company)
-	if trimmed == "" {
-		return []extensionRelatedApplication{}, nil
-	}
-	escaped := likeEscaper.Replace(trimmed)
-	rows, err := r.db.Pool().Query(ctx, `
-select a.id::text, a.job_title, a.status, a.updated_at
-from linear_job.jobtrace_applications a
-where a.profile_id = $1::uuid
-  and (
-    lower(btrim(a.job_company)) = lower($2)
-    or (char_length($2) >= 3 and a.job_company ilike '%' || $3 || '%')
-  )
-order by (lower(btrim(a.job_company)) = lower($2)) desc, a.updated_at desc, a.id desc
-limit $4`, pid, trimmed, escaped, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]extensionRelatedApplication, 0, limit)
-	for rows.Next() {
-		var row extensionRelatedApplication
-		if err := rows.Scan(&row.ID, &row.JobTitle, &row.Status, &row.UpdatedAt); err != nil {
-			return nil, err
-		}
-		out = append(out, row)
-	}
-	return out, rows.Err()
-}
-
 type extensionContactSearchStore interface {
 	SearchContacts(ctx context.Context, profileID, companyID, applicationID, company, q string, limit int) ([]Contact, error)
 }
@@ -294,23 +256,23 @@ func (h *Handler) handleExtensionCreateContact(w http.ResponseWriter, r *http.Re
 		}
 		contact = &created
 	}
-	if repo, ok := h.repo.(*Repository); ok && contact != nil {
+	if leadStore, ok := h.repo.(contactLeadFieldsStore); ok && contact != nil {
 		leadStatus := strings.TrimSpace(body.LeadStatus)
 		touched := body.LogTouch || strings.TrimSpace(body.TouchSummary) != ""
 		if leadStatus != "" || setFollowUp || len(body.Tags) > 0 {
-			if err := repo.saveContactLeadFields(r.Context(), contact.ID, profileID, leadStatus, setFollowUp, followUpAt, len(body.Tags) > 0, body.Tags); err != nil {
+			if err := leadStore.saveContactLeadFields(r.Context(), contact.ID, profileID, leadStatus, setFollowUp, followUpAt, len(body.Tags) > 0, body.Tags); err != nil {
 				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact save failed")
 				return
 			}
 		}
 		if leadStatus == "" && touched {
-			if err := repo.markContactReachedOut(r.Context(), contact.ID, profileID, false, nil); err != nil {
+			if err := leadStore.markContactReachedOut(r.Context(), contact.ID, profileID, false, nil); err != nil {
 				httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "contact save failed")
 				return
 			}
 		}
 		if leadStatus != "" || setFollowUp || len(body.Tags) > 0 || touched {
-			repo.attachContactLeadFields(r.Context(), []*Contact{contact})
+			leadStore.attachContactLeadFields(r.Context(), []*Contact{contact})
 		}
 	}
 	if appID != "" && contact != nil {

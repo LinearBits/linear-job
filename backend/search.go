@@ -5,8 +5,6 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/jackc/pgx/v5"
-
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -85,7 +83,7 @@ SELECT kind, id, title, subtitle, score
 // SearchCareerEntities searches a signed-in member's resumes, tracked job
 // applications, and curated companies for unified global search.
 func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string, limit int) ([]CareerSearchHit, error) {
-	if h == nil || h.db == nil || h.db.Pool() == nil {
+	if h == nil || h.db == nil {
 		return []CareerSearchHit{}, nil
 	}
 	uid, err := database.ParseUUID(profileID)
@@ -100,24 +98,7 @@ func (h *Hub) SearchCareerEntities(ctx context.Context, profileID, query string,
 		limit = 12
 	}
 	pat := "%" + careerSearchLikeEscaper.Replace(q) + "%"
-	// Planned for this text: two letters hold no trigram, and a plan shared by all
-	// searches would walk both indexes for them.
-	rows, err := h.db.Pool().Query(ctx, careerSearchSQL, pgx.QueryExecModeCacheDescribe, uid, q, pat, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	out := make([]CareerSearchHit, 0, limit)
-	for rows.Next() {
-		var hit CareerSearchHit
-		if err := rows.Scan(&hit.Kind, &hit.ID, &hit.Title, &hit.Subtitle, &hit.Score); err != nil {
-			return nil, err
-		}
-		hit.URL = careerSearchHitURL(hit.Kind, hit.ID, hit.Title)
-		out = append(out, hit)
-	}
-	return out, rows.Err()
+	return queryCareerSearchEntities(ctx, h.db, uid, q, pat, limit)
 }
 
 // careerSearchHitURL is the Jobs address that opens one hit. The router has

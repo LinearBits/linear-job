@@ -282,3 +282,20 @@ func (r *Repository) linksForTenant(ctx context.Context, tenantID string) ([]str
 	}
 	return out, rows.Err()
 }
+
+func (r *Repository) withERPReconcileLock(ctx context.Context, lockKey int64, fn func(context.Context)) (bool, error) {
+	conn, err := r.db.Pool().Acquire(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer conn.Release()
+	var locked bool
+	if err := conn.QueryRow(ctx, `select pg_try_advisory_lock($1)`, lockKey).Scan(&locked); err != nil || !locked {
+		return false, err
+	}
+	defer func() {
+		_, _ = conn.Exec(context.WithoutCancel(ctx), `select pg_advisory_unlock($1)`, lockKey)
+	}()
+	fn(ctx)
+	return true, nil
+}

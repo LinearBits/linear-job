@@ -57,7 +57,7 @@ function oneAtATime<T>(key: string, run: () => Promise<T>, runtime?: AppRuntime)
   if (!runtime) {
     const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
     if (locks && typeof locks.request === 'function') {
-      return locks.request(`linear-jobs:note-sync:${key}`, run);
+      return locks.request(`linear-jobs:note-sync:${key}`, run) as Promise<T>;
     }
     return run();
   }

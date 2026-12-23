@@ -242,7 +242,7 @@ export function ApplicationTimeline({
   );
   const events = signedIn ? (eventsQuery.data ?? EMPTY_EVENTS) : EMPTY_EVENTS;
   const followUps = signedIn ? (followUpsQuery.data ?? EMPTY_FOLLOW_UPS) : EMPTY_FOLLOW_UPS;
-  const state: LoadState = !signedIn
+  const state: 'loading' | 'ready' | 'error' = !signedIn
     ? 'ready'
     : eventsQuery.data !== undefined
       ? 'ready'

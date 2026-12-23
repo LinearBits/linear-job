@@ -214,7 +214,8 @@ export function PdfPages({
   useEffect(() => {
     if (!doc) return;
     return () => {
-      if (typeof doc.destroy === 'function') void doc.destroy();
+      const maybeDestroy = (doc as { destroy?: () => Promise<void> }).destroy;
+      if (typeof maybeDestroy === 'function') void maybeDestroy.call(doc);
     };
   }, [doc]);
 

@@ -56,7 +56,7 @@ export function MailThreadsPanel({
   const drafts = useSyncExternalStore(
     subscribeDrafts,
     () => draftsVersion(),
-    () => 0,
+    () => '',
   );
   const draftSet = useMemo(() => draftKeys(), [drafts]); // eslint-disable-line react-hooks/exhaustive-deps
 

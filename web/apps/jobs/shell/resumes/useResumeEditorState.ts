@@ -347,7 +347,7 @@ export function useResumeEditorState({
     applyProcessedResume,
     isProcessing,
     processPollQuery.data,
-    processPollQuery.dataUpdateCount,
+    processPollQuery.dataUpdatedAt,
   ]);
 
   useEffect(() => {

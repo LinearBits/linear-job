@@ -63,7 +63,9 @@ export function CoverLettersPanel({
   const sheet = useCoverLetterSheet({
     letters: library.letters,
     setLetters: library.setLetters,
-    refresh: library.refresh,
+    refresh: async () => {
+      await library.refresh();
+    },
   });
 
   const [resumeId, setResumeId] = useState(() => resumes[0]?.id ?? '');

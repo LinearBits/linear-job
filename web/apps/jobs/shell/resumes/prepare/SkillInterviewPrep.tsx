@@ -100,7 +100,16 @@ function useSkillPrepPlan(
         ? prev
         : { inputs, settledMapping, settledRole, settledJd, aiOn, nonce: refreshNonce },
     );
-  }, [aiOn, activeRequest.inputs, inputs, refreshNonce, resumeId, settledJd, settledMapping, settledRole]);
+  }, [
+    aiOn,
+    activeRequest.inputs,
+    inputs,
+    refreshNonce,
+    resumeId,
+    settledJd,
+    settledMapping,
+    settledRole,
+  ]);
 
   const query = useQuery(
     {
@@ -114,8 +123,8 @@ function useSkillPrepPlan(
         activeRequest.aiOn,
         activeRequest.nonce,
       ],
-      queryFn: ({ signal }) =>
-        fetchSkillPrep(
+      queryFn: async ({ signal }) => {
+        const plan = await fetchSkillPrep(
           {
             resumeId,
             mapping: JSON.parse(activeRequest.settledMapping) as ResumeMapping,
@@ -124,32 +133,33 @@ function useSkillPrepPlan(
             useAi: activeRequest.aiOn,
           },
           signal,
-        ),
-      staleTime: Infinity,
+        );
+        if (!plan.ok) throw new Error(plan.error);
+        return plan.data;
+      },
+      // Each read may be a paid AI request: a session refresh must not repeat it.
+      staleTime: 'static',
       retry: false,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
 
   const lastPlanRef = useRef<SkillPrepPlan | null>(null);
-  if (query.data?.ok) {
-    lastPlanRef.current = query.data.data;
-  }
+  if (query.data) lastPlanRef.current = query.data;
   const stale =
-    aiOn &&
-    activeRequest.inputs.startsWith(`${resumeId}\n`) &&
-    activeRequest.inputs !== inputs;
+    aiOn && activeRequest.inputs.startsWith(`${resumeId}\n`) && activeRequest.inputs !== inputs;
 
   const state: PlanState = query.isFetching
     ? { status: 'loading', plan: lastPlanRef.current }
-    : query.isError || (query.data && !query.data.ok)
+    : query.isError
       ? {
           status: 'error',
           plan: lastPlanRef.current,
-          error: query.data && !query.data.ok ? query.data.error : 'Failed to load skill prep',
+          error: query.error.message || 'Failed to load skill prep',
         }
-      : query.data?.ok
-        ? { status: 'ready', plan: query.data.data }
+      : query.data
+        ? { status: 'ready', plan: query.data }
         : { status: 'loading', plan: lastPlanRef.current };
 
   const refresh = useCallback(() => {

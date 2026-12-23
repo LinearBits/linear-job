@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import {
   companionPairingPending,
@@ -83,14 +84,12 @@ function getPairState(runtime: AppRuntime): QuickPairState {
 }
 
 /** Drops a kept key whose device was revoked, so no click sends a dead token. */
-export function forgetHeldKey(deviceId: string, runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function forgetHeldKey(deviceId: string, runtime: AppRuntime = currentAppRuntime()): void {
   const state = getPairState(runtime);
   if (state.heldKey?.device.id === deviceId) state.heldKey = null;
 }
 
-function takeHeldKey(aiApply: boolean, runtime?: AppRuntime): HeldKey | null {
-  if (!runtime) return null;
+function takeHeldKey(aiApply: boolean, runtime: AppRuntime = currentAppRuntime()): HeldKey | null {
   const state = getPairState(runtime);
   const held = state.heldKey;
   state.heldKey = null;
@@ -109,8 +108,10 @@ function clickStillCounts(): boolean {
 
 const refusedForClick = (error: string) => /click the button again/i.test(error);
 
-function takeHeldCode(aiApply: boolean, runtime?: AppRuntime): HeldCode | null {
-  if (!runtime) return null;
+function takeHeldCode(
+  aiApply: boolean,
+  runtime: AppRuntime = currentAppRuntime(),
+): HeldCode | null {
   const state = getPairState(runtime);
   const held = state.heldCode;
   state.heldCode = null;
@@ -133,7 +134,7 @@ async function pairWithCode(
   pairBrowser: PairBrowser,
   label: string,
   aiApply: boolean,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): Promise<QuickPairOutcome> {
   let held = takeHeldCode(aiApply, runtime);
   if (!held) {
@@ -190,7 +191,8 @@ export async function quickPairCompanion(input: {
   const aiApply = Boolean(input.aiApply);
   // The Companion's window is already asking the member: a second code would only replace it.
   if (companionPairingPending()) return { ok: true, pending: true, reply: null };
-  if (companionPairsWithCodes()) return pairWithCode(input.pairBrowser, label, aiApply, input.runtime);
+  if (companionPairsWithCodes())
+    return pairWithCode(input.pairBrowser, label, aiApply, input.runtime);
   let key = takeHeldKey(aiApply, input.runtime);
   if (!key) {
     try {
@@ -205,7 +207,7 @@ export async function quickPairCompanion(input: {
       };
     }
     if (!clickStillCounts()) {
-      if (input.runtime) getPairState(input.runtime).heldKey = key;
+      getPairState(input.runtime ?? currentAppRuntime()).heldKey = key;
       return { ok: false, error: CLICK_AGAIN_TO_PAIR, clickAgain: true, device: key.device };
     }
   }
@@ -218,11 +220,11 @@ export async function quickPairCompanion(input: {
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Could not pair this Chrome automatically';
     if (isUnanswered(err)) {
-      if (input.runtime) getPairState(input.runtime).heldKey = { ...key, maybeSaved: true };
+      getPairState(input.runtime ?? currentAppRuntime()).heldKey = { ...key, maybeSaved: true };
       return { ok: false, error: CHROME_NO_REPLY, clickAgain: true, device: key.device };
     }
     if (refusedForClick(error)) {
-      if (input.runtime) getPairState(input.runtime).heldKey = key;
+      getPairState(input.runtime ?? currentAppRuntime()).heldKey = key;
       return { ok: false, error, clickAgain: true, device: key.device };
     }
     if (!key.maybeSaved) void revokeExtensionDevice(key.device.id).catch(() => undefined);

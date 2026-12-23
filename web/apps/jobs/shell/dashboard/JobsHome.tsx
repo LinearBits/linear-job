@@ -16,6 +16,7 @@ import {
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -146,6 +147,7 @@ function SetupChip() {
       queryKey: ['jobs', 'setupStatus'],
       enabled: !dismissed,
       queryFn: () => getSetupStatus(),
+      ...LIVE_READ,
     },
     queryClient,
   );

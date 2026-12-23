@@ -22,7 +22,7 @@ const PREFS_KEY = 'linearbits:jobs:ui-prefs:v1';
 let runtime = createTestRuntime();
 const wrapper = ({ children }: { children: ReactNode }) =>
   createElement(RuntimeProvider, { runtime, children });
-const renderHook = <T,>(callback: () => T) => rtlRenderHook(callback, { wrapper });
+const renderHook = <T>(callback: () => T) => rtlRenderHook(callback, { wrapper });
 
 /** A definite answer from auth: this account (null: signed out). */
 function settledAs(userId: string | null, extra: Partial<JobsAuthState> = {}) {
@@ -71,7 +71,9 @@ describe('useJobsUiPrefs', () => {
     settledAs(null);
     const { result, rerender } = renderHook(() => useJobsUiPrefs());
     act(() => result.current.update((prev) => ({ ...prev, hiddenCompanies: ['guest-hidden'] })));
-    act(() => recordRecentJobSearch({ query: 'guest search', location: '', remote: false }, runtime));
+    act(() =>
+      recordRecentJobSearch({ query: 'guest search', location: '', remote: false }, runtime),
+    );
 
     settledAs('user-a');
     rerender();

@@ -150,7 +150,9 @@ function WorkspaceReader() {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: 0, gcTime: 0 },
+        },
       }),
   );
   const [revoked, setRevoked] = useState(false);

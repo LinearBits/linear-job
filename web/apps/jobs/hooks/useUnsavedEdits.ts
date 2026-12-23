@@ -1,6 +1,7 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /**
@@ -60,7 +61,7 @@ export function useReportUnsavedEdits(dirty: boolean): void {
 }
 
 /** True when nothing is unsaved, or the user agrees to discard it. */
-export function confirmLeaveUnsaved(runtime?: AppRuntime): boolean {
+export function confirmLeaveUnsaved(runtime: AppRuntime = currentAppRuntime()): boolean {
   if (!hasUnsavedEdits()) return true;
   const leave = window.confirm('You have unsaved changes. Leave this view and discard them?');
   if (leave) {
@@ -77,7 +78,10 @@ export function confirmLeaveUnsaved(runtime?: AppRuntime): boolean {
  * True just after the user agreed to discard their edits, so a page unload
  * that follows the confirmed link does not ask a second time.
  */
-export function leaveJustConfirmed(now = Date.now(), runtime?: AppRuntime): boolean {
+export function leaveJustConfirmed(
+  now = Date.now(),
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
   if (runtime) return now - getState(runtime).leaveConfirmedAt < 2000;
   if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return false;
   const event = new CustomEvent<number>(QUERY_LEAVE_CONFIRMED_EVENT, {
@@ -94,7 +98,7 @@ function staysOnView(href: string): boolean {
   return target.pathname + target.search === window.location.pathname + window.location.search;
 }
 
-function wasClickConfirmed(nativeEvent: Event, runtime?: AppRuntime): boolean {
+function wasClickConfirmed(nativeEvent: Event, runtime: AppRuntime = currentAppRuntime()): boolean {
   if (runtime) return getState(runtime).confirmedClicks.has(nativeEvent);
   if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return false;
   const event = new CustomEvent<Event>(QUERY_CLICK_CONFIRMED_EVENT, {
@@ -112,7 +116,7 @@ function wasClickConfirmed(nativeEvent: Event, runtime?: AppRuntime): boolean {
  */
 export function guardUnsavedLinkClick(
   event: MouseEvent<HTMLAnchorElement>,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (event.defaultPrevented || event.button !== 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

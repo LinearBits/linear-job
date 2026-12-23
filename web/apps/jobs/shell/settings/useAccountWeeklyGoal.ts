@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useAdoptAccountGoal, useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 import { getApplyPreferences } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -19,6 +20,7 @@ export function useAccountWeeklyGoal(): ReturnType<typeof useWeeklyGoal> {
       queryKey: ['jobs', 'accountWeeklyGoal'],
       enabled: signedIn,
       queryFn: () => getApplyPreferences(),
+      ...LIVE_READ,
     },
     queryClient,
   );

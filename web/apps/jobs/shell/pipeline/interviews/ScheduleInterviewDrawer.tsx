@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Link } from 'react-router-dom';
 import { CalendarClockIcon, CalendarCogIcon, ClockIcon, Share2Icon } from 'lucide-react';
 import {
@@ -79,7 +80,7 @@ export function ScheduleInterviewDrawer({
           hasHours: availability.rules.length > 0,
         };
       },
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

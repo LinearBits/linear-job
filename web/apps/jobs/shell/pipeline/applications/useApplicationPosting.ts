@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { getApplication, type Application } from '@jobs/shell/jobs/data/jobsApi';
 
 export interface ApplicationPosting {
@@ -37,13 +38,17 @@ export function useApplicationPosting(row: Application): ApplicationPosting {
       queryKey: ['jobs', 'application-posting', id],
       queryFn: async () => (await getApplication(id))?.capturedDescription ?? '',
       enabled: needsFetch,
-      staleTime: Infinity,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
 
-  const text = savedText !== undefined ? savedText : query.data;
+  const { data: fetched } = query;
+  useEffect(() => {
+    if (fetched !== undefined) keep(id, fetched);
+  }, [id, fetched, keep]);
+
+  const text = savedText !== undefined ? savedText : fetched;
   const failed = needsFetch && query.isError && !query.isFetching;
   const loading = needsFetch && text === undefined && !failed;
 

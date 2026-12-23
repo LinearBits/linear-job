@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   JOBS_UI_PREFS_KEY,
@@ -62,7 +63,7 @@ export interface JobsUiPrefsState {
 }
 
 /** Each account reads and writes its own copy of the prefs (see jobsAccountScope). */
-const storageKey = (runtime?: AppRuntime) =>
+const storageKey = (runtime: AppRuntime = currentAppRuntime()) =>
   scopedJobsKey(JOBS_UI_PREFS_KEY, jobsAccountScope(runtime));
 const VIEWED_LIMIT = 200;
 const CHANGE_EVENT = 'linearbits:jobs-ui-prefs-changed';
@@ -126,7 +127,7 @@ const DEFAULT_PREFS: JobsUiPrefsState = {
   favoriteAnswers: [],
 };
 
-function readPrefs(runtime?: AppRuntime): JobsUiPrefsState {
+function readPrefs(runtime: AppRuntime = currentAppRuntime()): JobsUiPrefsState {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
   try {
     const raw = window.localStorage.getItem(storageKey(runtime));
@@ -191,7 +192,7 @@ function readPrefs(runtime?: AppRuntime): JobsUiPrefsState {
   }
 }
 
-function writePrefs(next: JobsUiPrefsState, runtime?: AppRuntime): void {
+function writePrefs(next: JobsUiPrefsState, runtime: AppRuntime = currentAppRuntime()): void {
   // Auth has not said whose these are yet: the change shows, but is not filed
   // under the signed-out visitor's key.
   if (typeof window === 'undefined' || !jobsAccountScopeWritable(runtime)) return;
@@ -205,7 +206,7 @@ function writePrefs(next: JobsUiPrefsState, runtime?: AppRuntime): void {
 
 function updateJobsUiPrefs(
   updater: Partial<JobsUiPrefsState> | ((prev: JobsUiPrefsState) => JobsUiPrefsState),
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): JobsUiPrefsState {
   const prev = readPrefs(runtime);
   const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
@@ -215,43 +216,40 @@ function updateJobsUiPrefs(
 
 export function recordRecentJobSearch(
   entry: Omit<RecentJobSearch, 'savedAt'>,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   const q = entry.query.trim();
   const company = entry.company?.trim() ?? '';
   const loc = entry.location.trim();
   if (!q && !company && !loc && !entry.remote) return;
-  updateJobsUiPrefs(
-    (prev) => {
-      const deduped = prev.recentSearches.filter(
-        (item) =>
-          !(
-            item.query.toLowerCase() === q.toLowerCase() &&
-            (item.company ?? '') === company &&
-            item.location.toLowerCase() === loc.toLowerCase() &&
-            item.remote === entry.remote
-          ),
-      );
-      return {
-        ...prev,
-        recentSearches: [
-          {
-            query: q,
-            ...(company ? { company } : {}),
-            location: loc,
-            remote: entry.remote,
-            savedAt: new Date().toISOString(),
-          },
-          ...deduped,
-        ].slice(0, 5),
-      };
-    },
-    runtime,
-  );
+  updateJobsUiPrefs((prev) => {
+    const deduped = prev.recentSearches.filter(
+      (item) =>
+        !(
+          item.query.toLowerCase() === q.toLowerCase() &&
+          (item.company ?? '') === company &&
+          item.location.toLowerCase() === loc.toLowerCase() &&
+          item.remote === entry.remote
+        ),
+    );
+    return {
+      ...prev,
+      recentSearches: [
+        {
+          query: q,
+          ...(company ? { company } : {}),
+          location: loc,
+          remote: entry.remote,
+          savedAt: new Date().toISOString(),
+        },
+        ...deduped,
+      ].slice(0, 5),
+    };
+  }, runtime);
 }
 
 /** Remembers a role the user opened, most recent first, for the "Viewed" mark on results. */
-export function recordViewedJob(jobId: string, runtime?: AppRuntime): void {
+export function recordViewedJob(jobId: string, runtime: AppRuntime = currentAppRuntime()): void {
   if (!jobId || readPrefs(runtime).viewedJobIds[0] === jobId) return;
   updateJobsUiPrefs(
     (prev) => ({
@@ -266,7 +264,10 @@ export function recordViewedJob(jobId: string, runtime?: AppRuntime): void {
 }
 
 /** Remembers an opened posting for Find jobs' "Recently viewed" list. */
-export function recordRecentJob(job: Omit<RecentJob, 'viewedAt'>, runtime?: AppRuntime): void {
+export function recordRecentJob(
+  job: Omit<RecentJob, 'viewedAt'>,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   if (!job.id) return;
   updateJobsUiPrefs(
     (prev) => ({

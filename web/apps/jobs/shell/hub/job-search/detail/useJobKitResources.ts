@@ -50,6 +50,7 @@ export function useJobKitResources({
         }
       },
       staleTime: 0,
+      gcTime: 0,
       retry: false,
     },
     queryClient,

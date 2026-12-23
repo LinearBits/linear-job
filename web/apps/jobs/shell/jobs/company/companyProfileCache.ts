@@ -81,10 +81,7 @@ function isStale(entry: CacheEntry): boolean {
   return age >= READY_TTL_MS;
 }
 
-export function peekCompanyProfile(
-  runtime: AppRuntime,
-  boardId: string,
-): CacheEntry | undefined {
+export function peekCompanyProfile(runtime: AppRuntime, boardId: string): CacheEntry | undefined {
   const store = getStore(runtime);
   const entry = store.cache.get(boardId);
   if (entry) {

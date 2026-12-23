@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { PanelLoading } from '../PanelLoading';
 import {
@@ -94,7 +95,7 @@ export function ApplyPreferencesPanel({
     {
       queryKey: ['jobs', 'apply', 'preferences', userId, activeRole?.id ?? null],
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
       queryFn: () => getApplyPreferences(),
     },
     queryClient,

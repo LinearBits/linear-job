@@ -2,6 +2,7 @@ import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -92,7 +93,10 @@ function publish(store: PipelineBadgesStore, next: Partial<BadgeState>): void {
   for (const listener of store.listeners) listener();
 }
 
-export function publishActiveApplications(count: number, runtime?: AppRuntime): void {
+export function publishActiveApplications(
+  count: number,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const clamped = Math.max(0, count);
   if (runtime) {
     const store = getStore(runtime);
@@ -100,11 +104,13 @@ export function publishActiveApplications(count: number, runtime?: AppRuntime): 
     publish(store, { active: clamped });
   }
   if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-    window.dispatchEvent(new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { active: clamped } }));
+    window.dispatchEvent(
+      new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { active: clamped } }),
+    );
   }
 }
 
-export function publishInboxUnread(count: number, runtime?: AppRuntime): void {
+export function publishInboxUnread(count: number, runtime: AppRuntime = currentAppRuntime()): void {
   const clamped = Math.max(0, count);
   if (runtime) {
     const store = getStore(runtime);
@@ -112,7 +118,9 @@ export function publishInboxUnread(count: number, runtime?: AppRuntime): void {
     publish(store, { unread: clamped });
   }
   if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
-    window.dispatchEvent(new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { unread: clamped } }));
+    window.dispatchEvent(
+      new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { unread: clamped } }),
+    );
   }
 }
 
@@ -127,7 +135,8 @@ function recountActiveApplications(store: PipelineBadgesStore): void {
   }
   const version = ++store.activeRefreshVersion;
   void fetchApplicationCounts().then((counts) => {
-    if (!counts || version !== store.activeRefreshVersion || accountKey !== store.activeAccountKey) return;
+    if (!counts || version !== store.activeRefreshVersion || accountKey !== store.activeAccountKey)
+      return;
     const { tentative = 0, saved, applied, interviewing, offer } = counts;
     store.activeRefreshVersion += 1;
     publish(store, { active: Math.max(0, tentative + saved + applied + interviewing + offer) });

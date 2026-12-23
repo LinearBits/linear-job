@@ -1,6 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
+import { GUEST_DATA_MIGRATED_EVENT } from '@jobs/store/guestPersistence/events';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -678,6 +679,21 @@ describe('JobsHome', () => {
     expect(screen.getByTestId('where').textContent).toBe(
       '/jobs/search?view=companies&q=Able+%26+Co',
     );
+  });
+
+  it('shows a role a visitor saves while Home is open', async () => {
+    auth.isAnonymous = true;
+    renderHome();
+    expect(screen.queryByRole('region', { name: 'Pipeline' })).toBeNull();
+    try {
+      act(() => {
+        createGuestApplication({ ...roleJob, companySlug: 'acme' } as JobSummary);
+        window.dispatchEvent(new Event(GUEST_DATA_MIGRATED_EVENT));
+      });
+      expect(await screen.findByRole('region', { name: 'Pipeline' })).toBeTruthy();
+    } finally {
+      clearGuestApplications();
+    }
   });
 
   it('labels the directory count as employers without advertising job counts or freshness', () => {

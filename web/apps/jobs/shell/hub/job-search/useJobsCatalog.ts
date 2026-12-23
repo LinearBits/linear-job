@@ -389,10 +389,8 @@ export function useJobsCatalog({
 
   const handledResultRef = useRef<typeof catalogQuery.data>(undefined);
   useEffect(() => {
-    if (skipSnap) {
-      skipSnapBackFetchRef.current = null;
-      return;
-    }
+    if (skipSnap) return;
+    skipSnapBackFetchRef.current = null;
     if (!enabled || !catalogReady) return;
     if (catalogQuery.isFetching) {
       setError(null);

@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfJs } from './pdfjsLoader';
 import { PdfTextLayer } from './PdfTextLayer';
@@ -35,12 +36,14 @@ function useColumnWidth(ref: React.RefObject<HTMLElement | null>): number {
 
 function PdfPageCanvas({
   doc,
+  docKey,
   pageNumber,
   pageCount,
   width,
   filename,
 }: {
   doc: PDFDocumentProxy;
+  docKey: string;
   pageNumber: number;
   pageCount: number;
   width: number;
@@ -52,13 +55,13 @@ function PdfPageCanvas({
 
   const pageQuery = useQuery(
     {
-      queryKey: ['resumes', 'pdf-page-meta', doc.fingerprints?.[0] ?? '', pageNumber],
+      queryKey: ['resumes', 'pdf-page-meta', docKey, pageNumber],
       queryFn: async () => {
         const page = await doc.getPage(pageNumber);
         const base = page.getViewport({ scale: 1 });
         return { page, ratio: base.height / base.width };
       },
-      staleTime: Infinity,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -69,13 +72,7 @@ function PdfPageCanvas({
 
   useQuery(
     {
-      queryKey: [
-        'resumes',
-        'pdf-page-render',
-        doc.fingerprints?.[0] ?? '',
-        pageNumber,
-        width,
-      ],
+      queryKey: ['resumes', 'pdf-page-render', docKey, pageNumber, width],
       enabled: Boolean(pageQuery.data && width > 0),
       queryFn: async ({ signal }) => {
         const canvas = canvasRef.current;
@@ -94,9 +91,7 @@ function PdfPageCanvas({
         await task.promise.catch(() => undefined);
         return true;
       },
-      staleTime: Infinity,
-      gcTime: 0,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -105,14 +100,13 @@ function PdfPageCanvas({
   // once per page, not per redraw.
   const textQuery = useQuery(
     {
-      queryKey: ['resumes', 'pdf-page-text', doc.fingerprints?.[0] ?? '', pageNumber],
+      queryKey: ['resumes', 'pdf-page-text', docKey, pageNumber],
       queryFn: async () => {
         const page = await doc.getPage(pageNumber);
         const content = await page.getTextContent();
         return pageText(content.items);
       },
-      staleTime: Infinity,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -131,7 +125,7 @@ function PdfPageCanvas({
             aspectRatio: ratio ? `1 / ${ratio}` : '8.5 / 11',
           }}
         />
-        <PdfTextLayer doc={doc} pageNumber={pageNumber} width={width} />
+        <PdfTextLayer doc={doc} docKey={docKey} pageNumber={pageNumber} width={width} />
       </div>
       {text ? (
         <div className="sr-only" data-pdf-page-text={pageNumber}>
@@ -174,12 +168,15 @@ export function PdfPages({
   const columnRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(initialPage ?? 1);
   const width = useColumnWidth(columnRef);
+  const viewerId = useId();
   const docIdRef = useRef(0);
   const prevDataRef = useRef<Blob | null>(null);
   if (prevDataRef.current !== data) {
     prevDataRef.current = data;
     docIdRef.current += 1;
   }
+  // Fingerprints repeat between files; a page belongs to the open document it came from.
+  const docKey = `${viewerId}:${docIdRef.current}`;
   const failureRef = useRef(onFailure);
   useEffect(() => {
     failureRef.current = onFailure;
@@ -187,7 +184,7 @@ export function PdfPages({
 
   const docQuery = useQuery(
     {
-      queryKey: ['resumes', 'pdf-doc', docIdRef.current],
+      queryKey: ['resumes', 'pdf-doc', docKey],
       queryFn: async ({ signal }) => {
         const pdfjs = await loadPdfJs();
         const bytes = new Uint8Array(await data.arrayBuffer());
@@ -196,9 +193,7 @@ export function PdfPages({
         signal.addEventListener('abort', () => void task.destroy(), { once: true });
         return task.promise;
       },
-      staleTime: Infinity,
-      gcTime: 0,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -256,6 +251,7 @@ export function PdfPages({
             <PdfPageCanvas
               key={single ? current : index}
               doc={doc}
+              docKey={docKey}
               pageNumber={single ? current : index + 1}
               pageCount={pageCount}
               width={width}

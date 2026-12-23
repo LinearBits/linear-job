@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { BellRingIcon, PlusIcon, XIcon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 
 import { Chip } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -145,29 +146,46 @@ export function SavedSearchesPanel({
         if (userId) claimLocalSavedSearches(userId, new Set(device.map((s) => s.id)));
         const local = device.map(localToSavedSearch);
         try {
-          return { local, outcome: await loadAndMigrateSavedSearches(local, () => signal.aborted), failed: false };
+          return {
+            local,
+            outcome: await loadAndMigrateSavedSearches(local, () => signal.aborted),
+            failed: false,
+          };
         } catch {
           return { local, outcome: null, failed: true };
         }
       },
-      staleTime: 0,
-      gcTime: 0,
-      retry: false,
+      ...LIVE_READ,
     },
     queryClient,
   );
   useEffect(() => {
     setPriorityAlerts(false);
     setPriorityAlertsAvailable(false);
-    if (!signedIn) { setSearches(loadLocalSavedSearches(null).map(localToSavedSearch)); setLoading(false); return; }
-    if (savedSearchesQuery.isFetching || !savedSearchesQuery.data) { setLoading(true); return; }
+    if (!signedIn) {
+      setSearches(loadLocalSavedSearches(null).map(localToSavedSearch));
+      setLoading(false);
+      return;
+    }
+    if (savedSearchesQuery.isFetching || !savedSearchesQuery.data) {
+      setLoading(true);
+      return;
+    }
     const { local, outcome, failed } = savedSearchesQuery.data;
     setLoading(false);
-    if (failed) { setSearches(local); setError('Could not load saved searches'); return; }
+    if (failed) {
+      setSearches(local);
+      setError('Could not load saved searches');
+      return;
+    }
     if (!outcome) return;
     setSearches(outcome.searches);
     setPriorityAlertsAvailable(outcome.priorityAlertsAvailable);
-    setError(outcome.remaining.length > 0 ? 'Some device searches could not sync yet. They remain saved on this device.' : null);
+    setError(
+      outcome.remaining.length > 0
+        ? 'Some device searches could not sync yet. They remain saved on this device.'
+        : null,
+    );
   }, [signedIn, userId, savedSearchesQuery.data, savedSearchesQuery.isFetching]);
 
   const cleanedFilter: JobSearchQuery = { ...currentFilter };

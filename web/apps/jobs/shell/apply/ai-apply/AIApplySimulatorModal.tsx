@@ -127,7 +127,15 @@ export function AIApplySimulatorModal({
   const hasTarget = Boolean(target.jobId || target.applicationId);
   const simulateQuery = useQuery(
     {
-      queryKey: ['jobs', 'ai-apply', 'simulate', target.jobId, target.applicationId, useAi, attempt],
+      queryKey: [
+        'jobs',
+        'ai-apply',
+        'simulate',
+        target.jobId,
+        target.applicationId,
+        useAi,
+        attempt,
+      ],
       enabled: isOpen && hasTarget,
       staleTime: 0,
       gcTime: 0,

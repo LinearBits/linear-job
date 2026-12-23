@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   GUEST_OWNER,
@@ -460,9 +461,8 @@ interface WorkSearchStoreContainer {
   stopCleared: (() => void) | null;
 }
 
-const WORK_SEARCH_STORE_TOKEN = createRuntimeToken<WorkSearchStoreContainer>(
-  'jobs/work-search-store',
-);
+const WORK_SEARCH_STORE_TOKEN =
+  createRuntimeToken<WorkSearchStoreContainer>('jobs/work-search-store');
 function clearAccountLogs(c: WorkSearchStoreContainer): void {
   for (const log of c.accountLogs.values()) log.close();
   c.accountLogs.clear();
@@ -583,8 +583,7 @@ export function restoreActivity(
 }
 
 /** Forgets every loaded log on the given runtime (tests only; the device copies are untouched). */
-export function resetWorkSearchStoreForTests(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetWorkSearchStoreForTests(runtime: AppRuntime = currentAppRuntime()): void {
   const container = getContainer(runtime);
   clearAccountLogs(container);
   container.guestLog = null;

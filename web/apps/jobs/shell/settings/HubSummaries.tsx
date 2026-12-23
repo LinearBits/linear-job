@@ -65,6 +65,7 @@ export function useHubLiveSnapshot(): HubLiveSnapshot {
       queryKey: ['jobs', 'settingsHub', 'applyPrefs'],
       enabled: signedIn,
       staleTime: 0,
+      gcTime: 0,
       queryFn: () => getApplyPreferences(),
     },
     queryClient,

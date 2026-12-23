@@ -49,7 +49,9 @@ export function PrivateRemindersProvider({ children }: { children: ReactNode }) 
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: 0, gcTime: 0 },
+        },
       }),
   );
   const identity = useWorkspaceIdentity();

@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Link } from 'react-router-dom';
 import { Button, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -40,7 +41,7 @@ export function PipelineLifecycleForm({
         if (!result.ok || !result.data) throw new Error('policy-load-failed');
         return result.data;
       },
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

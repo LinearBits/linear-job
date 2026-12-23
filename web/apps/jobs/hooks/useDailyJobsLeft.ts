@@ -16,6 +16,8 @@ export function useDailyJobsLeft(signedIn: boolean): DailyJobsLeft | null {
     {
       queryKey: ['jobs', 'dailyJobsLeft'],
       enabled: signedIn,
+      staleTime: 0,
+      gcTime: 0,
       queryFn: async (): Promise<DailyJobsLeft | null> => {
         try {
           const me = await fetchBillingMe();

@@ -1,5 +1,6 @@
 import { apiUrl } from '@linearbits/shared/api/request';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 
 /** One `application.changed` event from `GET /api/jobs/events`. */
 export interface ApplicationChange {
@@ -43,9 +44,8 @@ interface ApplicationEventsState {
   onPageShow: (() => void) | null;
 }
 
-const APPLICATION_EVENTS_TOKEN = createRuntimeToken<ApplicationEventsState>(
-  'jobs/application-events',
-);
+const APPLICATION_EVENTS_TOKEN =
+  createRuntimeToken<ApplicationEventsState>('jobs/application-events');
 
 function getState(runtime: AppRuntime): ApplicationEventsState {
   return runtime.get(APPLICATION_EVENTS_TOKEN, (rt) => {
@@ -238,7 +238,10 @@ async function connect(state: ApplicationEventsState): Promise<void> {
   state.controller = null;
   if (current.signal.aborted) return;
   state.lostAt = Date.now();
-  schedule(state, ended && state.lostAt - openedAt >= MIN_HEALTHY_STREAM_MS ? RESUME_MS : state.retryMs);
+  schedule(
+    state,
+    ended && state.lostAt - openedAt >= MIN_HEALTHY_STREAM_MS ? RESUME_MS : state.retryMs,
+  );
 }
 
 function disconnect(state: ApplicationEventsState): void {
@@ -249,8 +252,10 @@ function disconnect(state: ApplicationEventsState): void {
 }
 
 /** Remembers a delete initiated in this tab so its echoed SSE event skips a 404 refetch. */
-export function markApplicationDeletedLocally(id: string, runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function markApplicationDeletedLocally(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   const { recentlyDeletedLocally } = getState(runtime);
   const now = Date.now();
   recentlyDeletedLocally.set(id, now + LOCAL_DELETE_TTL_MS);
@@ -261,8 +266,10 @@ export function markApplicationDeletedLocally(id: string, runtime?: AppRuntime):
   }
 }
 
-export function wasApplicationDeletedLocally(id: string, runtime?: AppRuntime): boolean {
-  if (!runtime) return false;
+export function wasApplicationDeletedLocally(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
   const { recentlyDeletedLocally } = getState(runtime);
   const expiresAt = recentlyDeletedLocally.get(id);
   if (expiresAt === undefined) return false;
@@ -273,13 +280,17 @@ export function wasApplicationDeletedLocally(id: string, runtime?: AppRuntime): 
   return true;
 }
 
-export function forgetApplicationDeletedLocally(id: string, runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function forgetApplicationDeletedLocally(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
   getState(runtime).recentlyDeletedLocally.delete(id);
 }
 
-export function subscribeApplicationEvents(listener: Listener, runtime?: AppRuntime): () => void {
-  if (!runtime) return () => {};
+export function subscribeApplicationEvents(
+  listener: Listener,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
   const state = getState(runtime);
   state.listeners.add(listener);
   if (!state.running && applicationEventsSupported()) {

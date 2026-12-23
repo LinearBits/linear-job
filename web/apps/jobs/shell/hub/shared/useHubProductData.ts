@@ -78,6 +78,7 @@ export function useHubProductData({
 
   const activeResumeId = useHubActiveResume();
   const applicationsRequestRef = useRef(0);
+  const appliedPageRef = useRef<{ data: unknown; at: number } | null>(null);
 
   // The stored default résumé while it is still in the list, else the newest
   // one. Read-only: only the library's "Make default" stores a choice, so
@@ -133,6 +134,11 @@ export function useHubProductData({
         setApplicationsLoading(false);
       } else if (applicationsQuery.data) {
         const result = applicationsQuery.data;
+        setApplicationsLoading(false);
+        // Each read replaces the rows once; roles saved here since then stay.
+        const applied = appliedPageRef.current;
+        if (applied?.data === result && applied.at === applicationsQuery.dataUpdatedAt) return;
+        appliedPageRef.current = { data: result, at: applicationsQuery.dataUpdatedAt };
         if (!result.ok) {
           setApplications([]);
           setApplicationsTotal(0);
@@ -148,11 +154,11 @@ export function useHubProductData({
             version: current.version + 1,
           }));
         }
-        setApplicationsLoading(false);
       }
       return;
     }
     ++applicationsRequestRef.current;
+    appliedPageRef.current = null;
     setApplicationsLoadingMore(false);
     if (needsApps) {
       const guestApps = listGuestApplicationsAsApi();

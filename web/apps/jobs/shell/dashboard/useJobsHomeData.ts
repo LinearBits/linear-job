@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useAuth } from '@/platform/session/authContext';
@@ -129,7 +129,8 @@ export function useJobsHomeData(): JobsHomeData {
   const hasInterviews = gate(['jobs_interviews']);
   const hasResumes = gate(['jobs_resumes']);
   const hasInbox = gate(['jobs_inbox']);
-  const { loading: authLoading } = useAuth();
+  const { loading: authLoading, identityEpoch, userId } = useAuth();
+  const account = `${identityEpoch}:${userId ?? 'guest'}`;
   const signedIn = useSignedIn();
   const { hidden: privateHidden } = useJobsPrivateSurface();
   const activeResumeId = useHubActiveResume();
@@ -178,12 +179,14 @@ export function useJobsHomeData(): JobsHomeData {
   }, [authLoading, signedIn, version]);
 
   const canLoadSignedIn = !authLoading && signedIn;
+  const keepAccountData = <T>(previous: T | undefined, query?: { queryKey: readonly unknown[] }) =>
+    query?.queryKey[2] === account ? previous : undefined;
   const followUpsQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'followUps', version, followUpsVersion],
+      queryKey: ['jobs', 'home', account, 'followUps', version, followUpsVersion],
       enabled: canLoadSignedIn && !privateHidden,
       staleTime: 0,
-      placeholderData: keepPreviousData,
+      placeholderData: keepAccountData,
       queryFn: async (): Promise<FollowUpsTile> => {
         const { due, upcoming } = await getOpenFollowUps(UPCOMING_FOLLOW_UPS);
         return { due, upcoming };
@@ -193,10 +196,10 @@ export function useJobsHomeData(): JobsHomeData {
   );
   const pipelineQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'pipeline', version],
+      queryKey: ['jobs', 'home', account, 'pipeline', version],
       enabled: canLoadSignedIn,
       staleTime: 0,
-      placeholderData: keepPreviousData,
+      placeholderData: keepAccountData,
       queryFn: async (): Promise<PipelineTile> => {
         const page = await fetchApplicationsPage(RECENT_APPLICATIONS);
         if (!page) throw new Error('Pipeline unavailable');
@@ -214,57 +217,65 @@ export function useJobsHomeData(): JobsHomeData {
   );
   const mailQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'mail', version],
+      queryKey: ['jobs', 'home', account, 'mail', version],
       enabled: canLoadSignedIn && !privateHidden && hasInbox,
       staleTime: 0,
-      placeholderData: keepPreviousData,
+      placeholderData: keepAccountData,
       queryFn: async () => (await getMailCounts()).awaiting,
     },
     queryClient,
   );
   const interviewsQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'interviews', version],
+      queryKey: ['jobs', 'home', account, 'interviews', version],
       enabled: canLoadSignedIn && !privateHidden && hasInterviews,
       staleTime: 0,
-      placeholderData: keepPreviousData,
+      placeholderData: keepAccountData,
       queryFn: () => listInterviewEvents(),
     },
     queryClient,
   );
   const activityQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'activity', version],
+      queryKey: ['jobs', 'home', account, 'activity', version],
       enabled: canLoadSignedIn,
       staleTime: 0,
-      placeholderData: keepPreviousData,
+      placeholderData: keepAccountData,
       queryFn: () => listSentDates(new Date(Date.now() - ACTIVITY_WEEKS * 7 * DAY_MS)),
     },
     queryClient,
   );
   const resumeQuery = useQuery(
     {
-      queryKey: ['jobs', 'home', 'resume', activeResumeId, version],
+      queryKey: ['jobs', 'home', account, 'resume', activeResumeId, version],
       enabled: canLoadSignedIn && hasResumes,
       staleTime: 0,
       placeholderData: (previous, previousQuery) =>
-        previousQuery?.queryKey[3] === activeResumeId ? previous : undefined,
+        previousQuery?.queryKey[2] === account && previousQuery.queryKey[4] === activeResumeId
+          ? previous
+          : undefined,
       queryFn: () => loadResume(activeResumeId),
     },
     queryClient,
   );
 
-  const stickyFollowUps = useStickyValue(followUpsQuery.data, `${canLoadSignedIn}:${privateHidden}`);
-  const stickyPipeline = useStickyValue(pipelineQuery.data, canLoadSignedIn);
-  const stickyMail = useStickyValue(mailQuery.data, `${canLoadSignedIn}:${privateHidden}:${hasInbox}`);
+  const stickyFollowUps = useStickyValue(
+    followUpsQuery.data,
+    `${account}:${canLoadSignedIn}:${privateHidden}`,
+  );
+  const stickyPipeline = useStickyValue(pipelineQuery.data, `${account}:${canLoadSignedIn}`);
+  const stickyMail = useStickyValue(
+    mailQuery.data,
+    `${account}:${canLoadSignedIn}:${privateHidden}:${hasInbox}`,
+  );
   const stickyInterviews = useStickyValue(
     interviewsQuery.data,
-    `${canLoadSignedIn}:${privateHidden}:${hasInterviews}`,
+    `${account}:${canLoadSignedIn}:${privateHidden}:${hasInterviews}`,
   );
-  const stickyActivity = useStickyValue(activityQuery.data, canLoadSignedIn);
+  const stickyActivity = useStickyValue(activityQuery.data, `${account}:${canLoadSignedIn}`);
   const stickyResume = useStickyValue(
     resumeQuery.data,
-    `${canLoadSignedIn}:${hasResumes}:${activeResumeId ?? ''}`,
+    `${account}:${canLoadSignedIn}:${hasResumes}:${activeResumeId ?? ''}`,
   );
 
   const guestLocal = useMemo(() => {
@@ -283,7 +294,7 @@ export function useJobsHomeData(): JobsHomeData {
       },
       activity: { status: 'ready' as const, data: sentDates(local) },
     };
-  }, [authLoading, signedIn]);
+  }, [authLoading, signedIn, version]);
 
   if (authLoading) {
     return {

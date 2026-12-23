@@ -1,5 +1,5 @@
 /** @vitest-environment happy-dom */
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   matchJobs,
@@ -21,6 +21,8 @@ vi.mock('@jobs/store/guestPersistence', () => ({
   listGuestResumeSummaries: () => [],
 }));
 
+import { platformFetchResult } from '@jobs/platform/api/platformClient';
+import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { useHubJobMatches, useHubProductData } from './useHubProductData';
 
 describe('useHubProductData.upsertApplication', () => {
@@ -74,4 +76,30 @@ it('ignores a late fallback score across an empty page and a résumé change', a
   expect(result.current.matches.job?.score).toBe(73);
   expect(result.current.matchPending).toBe(false);
   expect(matchJobs).toHaveBeenCalledTimes(1);
+});
+
+it('keeps a role saved here when the résumés start loading', async () => {
+  vi.mocked(platformFetchResult).mockResolvedValue({
+    ok: true,
+    data: { applications: [], total: 0 },
+  } as never);
+  vi.mocked(listResumesResult).mockResolvedValue({ ok: true, data: [] } as never);
+  const { result, rerender } = renderHook(
+    ({ needsResumes }) =>
+      useHubProductData({
+        signedIn: true,
+        userId: 'u2',
+        resumeOwnerKey: 'u2',
+        needsApps: true,
+        needsResumes,
+      }),
+    { initialProps: { needsResumes: false } },
+  );
+  await waitFor(() => expect(result.current.applicationsLoading).toBe(false));
+  act(() =>
+    result.current.upsertApplication({ id: 'a1', jobId: 'j1', status: 'saved' } as Application),
+  );
+  rerender({ needsResumes: true });
+  await waitFor(() => expect(result.current.resumesLoaded).toBe(true));
+  expect(result.current.applications.map((app) => app.id)).toEqual(['a1']);
 });

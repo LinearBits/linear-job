@@ -19,6 +19,7 @@
  */
 
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
 import {
   buildJobDigest,
@@ -55,7 +56,11 @@ const MIN_STRUCTURED_CHARS = 400;
 const MAX_STACK_SKILLS = 40;
 
 /** Prefer Title Case / polished labels when merging token shapes. */
-function preferDisplayName(a: string, b: string, runtime?: AppRuntime): string {
+function preferDisplayName(
+  a: string,
+  b: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): string {
   const aLabel = skillLabel(a, runtime);
   const bLabel = skillLabel(b, runtime);
   // Prefer the one that looks less like a raw server token (has uppercase / punctuation).
@@ -68,7 +73,7 @@ function preferDisplayName(a: string, b: string, runtime?: AppRuntime): string {
 function unionJobSkills(
   serverSkills: string[] | undefined,
   text: string,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): { skills: string[]; skillsSource: SkillsSource } {
   const server = (serverSkills ?? []).map((s) => s.trim()).filter(Boolean);
   const client = extractSkills(text, runtime);
@@ -98,7 +103,7 @@ function unionJobSkills(
 
 export function resolveJobIntel(
   job: JobDetail | null,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): ResolvedJobIntel | null {
   if (!job) return null;
 

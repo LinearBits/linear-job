@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import {
   pageAnswers,
   type Answer,
@@ -55,22 +56,21 @@ export function useAnswerLibraryData(signedIn: boolean, favorites: string | unde
     [effectiveSearch, favorites],
   );
 
+  useEffect(() => setLoadMoreError(null), [queryKey]);
+
   const query = useQuery<AnswersQueryData>(
     {
       queryKey,
       enabled: signedIn,
-      staleTime: 30_000,
+      ...LIVE_READ,
       placeholderData: keepPreviousData,
       queryFn: async () => {
-        const version = ++requestVersion.current;
+        requestVersion.current += 1;
         const page = await pageAnswers({
           search: effectiveSearch,
           favorites,
           limit: ANSWER_PAGE_SIZE,
         });
-        if (version !== requestVersion.current) {
-          throw new Error('Superseded answers request');
-        }
         return {
           answers: page.answers,
           totals: page.totals,

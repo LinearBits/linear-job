@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
@@ -62,13 +63,26 @@ export function HomeBattlePlanCard({
   const gate = useFeatureGate();
   const planQuery = useQuery(
     {
-      queryKey: ['jobs', 'dailyBattlePlan', version],
+      queryKey: ['jobs', 'dailyBattlePlan'],
       enabled: signedIn,
       staleTime: 0,
-      queryFn: async () => (await getDailyBattlePlan()) ?? null,
+      gcTime: 0,
+      queryFn: async () => {
+        const plan = await getDailyBattlePlan();
+        if (!plan) throw new Error('Daily plan unavailable');
+        return plan;
+      },
     },
     queryClient,
   );
+  const { refetch } = planQuery;
+  // The plan stays on screen while Home reads again, and when that read fails.
+  const readVersion = useRef(version);
+  useEffect(() => {
+    if (readVersion.current === version) return;
+    readVersion.current = version;
+    if (signedIn) void refetch();
+  }, [refetch, signedIn, version]);
   const plan = signedIn ? (planQuery.data ?? null) : null;
   const ui = useAdoptAccountGoal(plan?.weeklyGoal);
 

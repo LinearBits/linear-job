@@ -1,5 +1,6 @@
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 
 export interface LiveNotificationEvent {
   id?: number;
@@ -43,7 +44,7 @@ function getService(runtime: AppRuntime): NotificationServiceState {
 /** Registers the account scope resolver from the store layer on the given runtime. */
 export function setNotificationAccountScopeResolver(
   resolver: () => string,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (runtime) getService(runtime).resolveAccountScope = resolver;
 }
@@ -54,17 +55,13 @@ export function subscribeNotificationEvents({
   organizationId,
   onEvent,
   pollingIntervalMs = 30_000,
-  runtime,
+  runtime = currentAppRuntime(),
 }: {
   organizationId?: string;
   onEvent: (event: LiveNotificationEvent) => void;
   pollingIntervalMs?: number;
   runtime?: AppRuntime;
 }): () => void {
-  if (!runtime) {
-    const key = `guest:${organizationId ?? 'candidate'}`;
-    return openNotificationStream(organizationId, key, pollingIntervalMs, onEvent);
-  }
   const service = getService(runtime);
   const key = `${service.resolveAccountScope()}:${organizationId ?? 'candidate'}`;
   let channel = service.channels.get(key);

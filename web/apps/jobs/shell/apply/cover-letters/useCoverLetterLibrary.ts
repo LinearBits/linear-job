@@ -1,6 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { pageCoverLetters, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { LETTER_PAGE_SIZE } from './coverLetterHelpers';
 
@@ -37,18 +46,17 @@ export function useCoverLetterLibrary(signedIn: boolean) {
     [effectiveSearch],
   );
 
+  useEffect(() => setLoadMoreError(null), [queryKey]);
+
   const query = useQuery<CoverLettersQueryData>(
     {
       queryKey,
       enabled: signedIn,
-      staleTime: 30_000,
+      ...LIVE_READ,
       placeholderData: keepPreviousData,
       queryFn: async () => {
-        const version = ++requestVersion.current;
+        requestVersion.current += 1;
         const page = await pageCoverLetters({ search: effectiveSearch, limit: LETTER_PAGE_SIZE });
-        if (version !== requestVersion.current) {
-          throw new Error('Superseded cover letter request');
-        }
         return {
           coverLetters: page.coverLetters,
           hasMore: page.hasMore,
@@ -128,9 +136,7 @@ export function useCoverLetterLibrary(signedIn: boolean) {
       }
     } catch (err) {
       if (version === requestVersion.current) {
-        setLoadMoreError(
-          err instanceof Error ? err.message : 'Could not load more cover letters',
-        );
+        setLoadMoreError(err instanceof Error ? err.message : 'Could not load more cover letters');
       }
     } finally {
       setLoadingMore(false);

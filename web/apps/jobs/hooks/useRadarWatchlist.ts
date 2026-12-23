@@ -45,7 +45,8 @@ export function useRadarWatchlist() {
   const disabled = access === 'readonly' || pending !== null || (sync && remote.isLoading);
 
   async function toggle(slug: string) {
-    if (disabled || scope !== jobsAccountScope(runtime) || access !== jobsPreferenceAccess(runtime)) return;
+    if (disabled || scope !== jobsAccountScope(runtime) || access !== jobsPreferenceAccess(runtime))
+      return;
     const add = !pins.includes(slug);
     if (add && pins.length >= RADAR_WATCHLIST_LIMIT) {
       setIssue('full');
@@ -54,7 +55,9 @@ export function useRadarWatchlist() {
     if (!sync) {
       const { next } = toggleWatchlist(pins, slug, runtime);
       setLocal({ scope, pins: next });
-      setIssue(JSON.stringify(next) !== JSON.stringify(readWatchlist(runtime)) ? 'temporary' : null);
+      setIssue(
+        JSON.stringify(next) !== JSON.stringify(readWatchlist(runtime)) ? 'temporary' : null,
+      );
       return;
     }
     setIssue(null);
@@ -63,7 +66,8 @@ export function useRadarWatchlist() {
       const saved = await setRadarPin(slug, add, pins);
       if (!saved) throw new Error('Watchlist was not saved');
       await cancelAccountQuery(identity, radarPins);
-      if (scope !== jobsAccountScope(runtime) || jobsPreferenceAccess(runtime) !== 'account') return;
+      if (scope !== jobsAccountScope(runtime) || jobsPreferenceAccess(runtime) !== 'account')
+        return;
       setAccountQueryData(identity, radarPins, saved);
       saveRadarWatchlist(saved, scopedJobsKey(RADAR_WATCHLIST_KEY, scope));
       setLocal({ scope, pins: saved });

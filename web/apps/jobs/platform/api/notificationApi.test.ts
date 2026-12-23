@@ -288,3 +288,44 @@ describe('notification events stream', () => {
     }
   });
 });
+
+it('shares one stream between subscribers that name no runtime, under the account’s cursor', () => {
+  const opened: string[] = [];
+  const stored = new Map([
+    ['linear-job:notification-cursors:guest:candidate', JSON.stringify({ candidate: 99 })],
+  ]);
+  class FakeEventSource {
+    static readonly CLOSED = 2;
+    onopen = null;
+    onerror = null;
+    constructor(url: string) {
+      opened.push(url);
+    }
+    addEventListener() {}
+    close() {}
+  }
+  vi.stubGlobal('EventSource', FakeEventSource);
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: vi.fn(),
+    removeItem: vi.fn(),
+  });
+  setJobsAccountScope({
+    configured: true,
+    loading: false,
+    userId: 'account-b',
+    isAnonymous: false,
+    impersonating: false,
+  });
+  const stopBadge = subscribeNotificationEvents({ onEvent: vi.fn() });
+  const stopPanel = subscribeNotificationEvents({ onEvent: vi.fn() });
+  try {
+    expect(opened).toHaveLength(1);
+    expect(opened[0]).not.toContain('candidateAfter=99');
+  } finally {
+    stopBadge();
+    stopPanel();
+    resetJobsAccountScopeForTests();
+    vi.unstubAllGlobals();
+  }
+});

@@ -93,7 +93,16 @@ export function useActivitySearch(
     [effectiveNeedle, status, origin, newestFirst],
   );
   const queryKey = useMemo(
-    () => ['jobs', 'ai-apply', 'activity-search', effectiveNeedle, status, origin, newestFirst] as const,
+    () =>
+      [
+        'jobs',
+        'ai-apply',
+        'activity-search',
+        effectiveNeedle,
+        status,
+        origin,
+        newestFirst,
+      ] as const,
     [effectiveNeedle, status, origin, newestFirst],
   );
 
@@ -133,12 +142,11 @@ export function useActivitySearch(
 
   const runs = !active || !ready || debouncing ? [] : (searchQuery.data?.runs ?? []);
   const hasMore = !active || !ready || debouncing ? false : (searchQuery.data?.hasMore ?? false);
-  const loading =
-    active && ready && (debouncing || (searchQuery.isFetching && !loadingMore));
+  const loading = active && ready && (debouncing || (searchQuery.isFetching && !loadingMore));
   const error =
     !active || !ready || debouncing
       ? ''
-      : (loadMoreError || (searchQuery.isError ? 'Activity search could not load. Try again.' : ''));
+      : loadMoreError || (searchQuery.isError ? 'Activity search could not load. Try again.' : '');
 
   const state: ActivitySearchState = !active
     ? EMPTY_SEARCH
@@ -149,15 +157,7 @@ export function useActivitySearch(
   const loadMore = useCallback(async () => {
     const last = runs.at(-1);
     const scope = scopeRef.current;
-    if (
-      !active ||
-      !ready ||
-      debouncing ||
-      loading ||
-      !hasMore ||
-      !last ||
-      scope.pagePending
-    )
+    if (!active || !ready || debouncing || loading || !hasMore || !last || scope.pagePending)
       return;
     const controller = new AbortController();
     scope.pageController = controller;

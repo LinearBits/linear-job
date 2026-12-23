@@ -105,9 +105,7 @@ export function useResumeListState({
             return res.ok ? res.data : null;
           }),
         );
-        return results.filter(
-          (r): r is Resume => r !== null && r.parseStatus !== 'processing',
-        );
+        return results.filter((r): r is Resume => r !== null && r.parseStatus !== 'processing');
       },
       staleTime: 0,
       gcTime: 0,

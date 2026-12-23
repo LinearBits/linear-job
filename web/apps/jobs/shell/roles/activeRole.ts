@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 
 /**
@@ -12,21 +15,13 @@ export interface ActiveRole {
 }
 
 const STORAGE_KEY = 'jobs.activeRole';
-const CHANGED_EVENT = 'linear-jobs:active-role-changed';
 const REQUEST_EVENT = 'linear-jobs:request-active-role';
 
-function readRaw(): string | null {
+function readStored(): ActiveRole | null {
   if (typeof window === 'undefined') return null;
   try {
-    return window.localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function parseRole(raw: string | null): ActiveRole | null {
-  if (!raw) return null;
-  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ActiveRole>;
     return typeof parsed.id === 'string' && typeof parsed.name === 'string'
       ? { id: parsed.id, name: parsed.name }
@@ -36,8 +31,20 @@ function parseRole(raw: string | null): ActiveRole | null {
   }
 }
 
+interface ActiveRoleState {
+  current: ActiveRole | null;
+  listeners: Set<() => void>;
+}
+
+const ACTIVE_ROLE_TOKEN = createRuntimeToken<ActiveRoleState>('jobs/active-role');
+
+/** The tab's own role: another tab's switch must not reload a form being edited here. */
+function getState(runtime: AppRuntime = currentAppRuntime()): ActiveRoleState {
+  return runtime.get(ACTIVE_ROLE_TOKEN, () => ({ current: readStored(), listeners: new Set() }));
+}
+
 export function getActiveRole(): ActiveRole | null {
-  return parseRole(readRaw());
+  return getState().current;
 }
 
 /** The role id API calls send, or undefined for the main search. */
@@ -46,17 +53,16 @@ export function activeRoleId(): string | undefined {
 }
 
 export function setActiveRole(role: ActiveRole | null): void {
-  const prev = getActiveRole();
-  if (role?.id === prev?.id && role?.name === prev?.name) return;
+  const state = getState();
+  if (role?.id === state.current?.id && role?.name === state.current?.name) return;
+  state.current = role;
   try {
     if (role) window.localStorage.setItem(STORAGE_KEY, JSON.stringify(role));
     else window.localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Storage blocked: notify listeners anyway so mounted views react.
+    // Storage blocked: the choice lasts for this page only.
   }
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(CHANGED_EVENT));
-  }
+  for (const listener of [...state.listeners]) listener();
 }
 
 // The sign-out sweep removes the stored role; the next visitor starts in the main search.
@@ -106,19 +112,22 @@ export function useRoleSwitchHold(hold: RoleSwitchHold | null): void {
   }, [holding]);
 }
 
-function subscribe(listener: () => void): () => void {
-  if (typeof window === 'undefined') return () => {};
-  window.addEventListener(CHANGED_EVENT, listener);
-  window.addEventListener('storage', listener);
-  return () => {
-    window.removeEventListener(CHANGED_EVENT, listener);
-    window.removeEventListener('storage', listener);
-  };
-}
-
 export function useActiveRole(): ActiveRole | null {
-  const raw = useSyncExternalStore(subscribe, readRaw, () => null);
-  return useMemo(() => parseRole(raw), [raw]);
+  const state = getState(useAppRuntime());
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      state.listeners.add(listener);
+      return () => {
+        state.listeners.delete(listener);
+      };
+    },
+    [state],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => state.current,
+    () => null,
+  );
 }
 
 /** Appends `roleId` to a path when a role other than the main search is active. */

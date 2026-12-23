@@ -2,6 +2,7 @@ import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRoundIcon, Loader2Icon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
@@ -120,8 +121,9 @@ export function MockInterviewsList() {
     setDeleteError(null);
     try {
       await deleteMockInterview(id);
-      runtime.queryClient.setQueryData<MockInterview[]>(['jobs', 'mock-interviews'], (prev) =>
-        prev?.filter((item) => item.id !== id) ?? prev,
+      runtime.queryClient.setQueryData<MockInterview[]>(
+        ['jobs', 'mock-interviews'],
+        (prev) => prev?.filter((item) => item.id !== id) ?? prev,
       );
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : 'Could not delete that interview');
@@ -284,7 +286,7 @@ function NewMockInterviewForm() {
           .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
         return { resumes: nextResumes, applications: apps };
       },
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

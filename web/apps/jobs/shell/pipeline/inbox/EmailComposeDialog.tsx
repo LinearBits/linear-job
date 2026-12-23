@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BriefcaseIcon, CircleSlashIcon, PenSquareIcon, ShieldCheckIcon } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
@@ -138,7 +139,7 @@ function ComposeForm({
     {
       queryKey: ['jobs', 'mail-signature'],
       queryFn: ({ signal }) => getMailSignature(signal),
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -149,8 +150,7 @@ function ComposeForm({
     // Writing starts above the signature, not under it.
     requestAnimationFrame(() => {
       const el = bodyRef.current;
-      if (el && document.activeElement === el && !touchedBody.current)
-        el.setSelectionRange(0, 0);
+      if (el && document.activeElement === el && !touchedBody.current) el.setSelectionRange(0, 0);
     });
   }, [loadedSignature]);
 

@@ -114,9 +114,7 @@ export function LocationAutocomplete({
   }, [open]);
 
   const showList =
-    open &&
-    q.length >= MIN_QUERY_LEN &&
-    Boolean(loading || suggestions.length > 0 || error);
+    open && q.length >= MIN_QUERY_LEN && Boolean(loading || suggestions.length > 0 || error);
 
   const pick = (suggestion: LocationSuggestion) => {
     // Callers set `value` to the place's filterQuery after selection.

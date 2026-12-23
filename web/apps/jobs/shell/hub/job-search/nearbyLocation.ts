@@ -8,6 +8,7 @@
 
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import {
   jobsAccountScope,
   jobsAccountScopeWritable,
@@ -407,7 +408,9 @@ export async function reverseGeocode(
   return place;
 }
 
-export function loadPersistedNearby(runtime?: AppRuntime): NearbyPersisted | null {
+export function loadPersistedNearby(
+  runtime: AppRuntime = currentAppRuntime(),
+): NearbyPersisted | null {
   try {
     const raw = localStorage.getItem(
       scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
@@ -443,7 +446,7 @@ export function formatDistanceMi(distanceKm: number): string {
   return `${Math.round(mi)} mi`;
 }
 
-export function persistNearby(place: NearbyPlace, runtime?: AppRuntime): void {
+export function persistNearby(place: NearbyPlace, runtime: AppRuntime = currentAppRuntime()): void {
   // Whose place this is is not known until auth answers: keep it out of the guest key.
   if (!jobsAccountScopeWritable(runtime)) return;
   try {
@@ -457,7 +460,7 @@ export function persistNearby(place: NearbyPlace, runtime?: AppRuntime): void {
   }
 }
 
-export function clearPersistedNearby(runtime?: AppRuntime): void {
+export function clearPersistedNearby(runtime: AppRuntime = currentAppRuntime()): void {
   if (!jobsAccountScopeWritable(runtime)) return;
   try {
     localStorage.removeItem(

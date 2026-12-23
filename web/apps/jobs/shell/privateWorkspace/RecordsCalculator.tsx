@@ -152,7 +152,9 @@ export function RecordsCalculator(props: Props) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: Infinity, gcTime: 0 },
+        },
       }),
   );
   const worksheetQuery = useQuery(
@@ -162,7 +164,8 @@ export function RecordsCalculator(props: Props) {
     },
     queryClient,
   );
-  const worksheet = worksheetQuery.isFetching || worksheetQuery.isError ? undefined : worksheetQuery.data;
+  const worksheet =
+    worksheetQuery.isFetching || worksheetQuery.isError ? undefined : worksheetQuery.data;
   return (
     <SideSheet title="Hours calculator" icon={CalculatorIcon} onClose={close}>
       {worksheet ? (

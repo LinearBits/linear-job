@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
 import { getApplication } from '@jobs/shell/jobs/data/jobsApi';
@@ -169,7 +170,7 @@ export function useInboxFeeds({
       queryKey: ['jobs', 'mail-signature'],
       queryFn: ({ signal }) => getMailSignature(signal),
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -212,7 +213,7 @@ export function useInboxFeeds({
           signal,
         }),
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
@@ -265,7 +266,7 @@ export function useInboxFeeds({
       queryKey: ['jobs', 'inbox-first-party-threads', parsed.text, retryKey],
       queryFn: () => listFirstPartyMessageThreads({ q: parsed.text, limit: PAGE_SIZE, offset: 0 }),
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

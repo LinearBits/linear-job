@@ -12,6 +12,7 @@ import {
 import { useState, type ReactElement } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { ApplicantProfilePanel, profileFieldErrors } from './ApplicantProfilePanel';
 import { WritingKitToolbarProvider } from '../writing-kit/WritingKitToolbar';
 import {
@@ -614,4 +615,20 @@ describe('profileFieldErrors', () => {
       'Pick a start date between a year ago and three years from now.',
     );
   });
+});
+
+it('keeps unsaved edits when the session is refreshed', async () => {
+  vi.mocked(getApplicantProfile).mockResolvedValue(PROFILE);
+  vi.mocked(getApplyInboxHealth).mockRejectedValue(new Error('off'));
+  testingRender(
+    <MemoryRouter>
+      <ApplicantProfilePanel />
+    </MemoryRouter>,
+  );
+  const name = (await screen.findByDisplayValue('Sam Rivera')) as HTMLInputElement;
+  fireEvent.change(name, { target: { value: 'Sam R. Rivera' } });
+
+  await act(async () => currentAppRuntime().refreshAccountState());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  expect(name.value).toBe('Sam R. Rivera');
 });

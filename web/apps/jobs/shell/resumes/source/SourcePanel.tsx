@@ -53,8 +53,9 @@ export function useSourceLayout(resume: Resume): {
         throw new Error(res.error);
       },
       enabled: wanted,
-      staleTime: Infinity,
+      staleTime: 'static',
       gcTime: 10 * 60_000,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );

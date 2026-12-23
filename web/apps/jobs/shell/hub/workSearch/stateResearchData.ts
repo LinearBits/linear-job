@@ -327,36 +327,35 @@ const COMMON_ACTIVITIES = [
   'Connecting directly with recruiters, hiring managers, or placement agencies',
 ];
 
-const RESEARCH_INDEX: Readonly<Partial<Record<StateCode, StateResearchInfo>>> =
-  Object.fromEntries(
-    researchJson.states.flatMap((raw): Array<[StateCode, StateResearchInfo]> => {
-      const code = STATE_NAME_TO_CODE[raw.state];
-      if (!code) return [];
-      const portal = STATE_PORTAL_MAP[code] ?? {
-        agency: `${raw.state} Unemployment Agency`,
-        url: 'https://www.careeronestop.org',
-        retention: '1 year',
-      };
-      return [
-        [
-          code,
-          {
-            stateCode: code,
-            stateName: raw.state,
-            agencyName: portal.agency,
-            portalUrl: portal.url,
-            requiresWorkSearchLog: raw.requiresWorkSearchLog,
-            minActivitiesRule: raw.minActivitiesPerWeek,
-            ownLogAllowed: raw.ownLogAllowed,
-            auditRetention: portal.retention,
-            recommendedColumns: raw.logColumns || [],
-            acceptableActivities: COMMON_ACTIVITIES,
-            notes: raw.notes,
-          },
-        ],
-      ];
-    }),
-  );
+const RESEARCH_INDEX: Readonly<Partial<Record<StateCode, StateResearchInfo>>> = Object.fromEntries(
+  researchJson.states.flatMap((raw): Array<[StateCode, StateResearchInfo]> => {
+    const code = STATE_NAME_TO_CODE[raw.state];
+    if (!code) return [];
+    const portal = STATE_PORTAL_MAP[code] ?? {
+      agency: `${raw.state} Unemployment Agency`,
+      url: 'https://www.careeronestop.org',
+      retention: '1 year',
+    };
+    return [
+      [
+        code,
+        {
+          stateCode: code,
+          stateName: raw.state,
+          agencyName: portal.agency,
+          portalUrl: portal.url,
+          requiresWorkSearchLog: raw.requiresWorkSearchLog,
+          minActivitiesRule: raw.minActivitiesPerWeek,
+          ownLogAllowed: raw.ownLogAllowed,
+          auditRetention: portal.retention,
+          recommendedColumns: raw.logColumns || [],
+          acceptableActivities: COMMON_ACTIVITIES,
+          notes: raw.notes,
+        },
+      ],
+    ];
+  }),
+);
 
 export function getStateResearch(code: StateCode): StateResearchInfo {
   const info = RESEARCH_INDEX[code];

@@ -1,5 +1,6 @@
 import { randomId } from '@linearbits/shared/randomId';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { JobOfferRecord } from '@jobs/shell/jobs/data/featuresApi';
 import {
   OFFER_COMPARE_KEY as STORAGE_KEY,
@@ -68,11 +69,10 @@ export function offerTotals(offer: OfferDraft): OfferTotals {
   return { bonus, annualized, firstYear: annualized + parseAmount(offer.signOn) };
 }
 
-export function readOffers(runtime?: AppRuntime): OfferDraft[] {
+export function readOffers(runtime: AppRuntime = currentAppRuntime()): OfferDraft[] {
   try {
     const parsed: unknown = JSON.parse(
-      window.localStorage.getItem(scopedJobsKey(STORAGE_KEY, jobsAccountScope(runtime))) ??
-        'null',
+      window.localStorage.getItem(scopedJobsKey(STORAGE_KEY, jobsAccountScope(runtime))) ?? 'null',
     );
     if (!Array.isArray(parsed)) return blankOffers();
     const offers = parsed.slice(0, MAX_OFFERS).map((raw: Partial<OfferDraft>) => {
@@ -100,7 +100,7 @@ export function isBlank(offers: readonly OfferDraft[]): boolean {
   );
 }
 
-export function writeOffers(offers: OfferDraft[], runtime?: AppRuntime) {
+export function writeOffers(offers: OfferDraft[], runtime: AppRuntime = currentAppRuntime()) {
   if (!jobsAccountScopeWritable(runtime)) return;
   const key = scopedJobsKey(STORAGE_KEY, jobsAccountScope(runtime));
   try {

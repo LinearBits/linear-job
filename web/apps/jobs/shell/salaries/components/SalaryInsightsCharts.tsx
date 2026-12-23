@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
-import { Button } from '@/components/shared/formControls';
+import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { jobSearchPath } from '@jobs/shell/market/marketPaths';
 import { trackMarket } from '@jobs/shell/market/marketAnalytics';

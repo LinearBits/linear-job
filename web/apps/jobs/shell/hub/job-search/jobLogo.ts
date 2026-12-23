@@ -1,4 +1,4 @@
-import { companyLogoUrl } from '@/components/shared/CompanyAvatar';
+import { companyLogoUrl } from '@/shell/jobsCompanyLogosSeam';
 import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 
 /**

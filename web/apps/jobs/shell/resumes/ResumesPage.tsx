@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/platform/session/authContext';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';

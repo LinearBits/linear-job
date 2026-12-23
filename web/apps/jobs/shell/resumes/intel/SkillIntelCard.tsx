@@ -21,7 +21,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
+import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
   EncyclopediaLink,
   TermAbout,

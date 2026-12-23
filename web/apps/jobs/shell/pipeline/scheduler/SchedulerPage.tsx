@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { useFeaturePlanPrompt } from '@/surfaces/learning/learn/premium/featurePlanAccess';
+import { useFeaturePlanPrompt } from '@/shell/jobsPlanAccessSeam';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useSchedulingAccess } from '../useSchedulingAvailable';
@@ -9,7 +9,7 @@ import './scheduler.css';
 
 // Learn's scheduler, embedded: event types, availability, bookings, insights.
 const CalendlyPage = lazy(() =>
-  import('@/surfaces/career/calendly/CalendlyPage').then((m) => ({ default: m.CalendlyPage })),
+  import('@/shell/jobsCalendlyPageSeam').then((m) => ({ default: m.CalendlyPage })),
 );
 
 const LOCK_FRAME = 'jobs-card grid min-h-[calc(100dvh-9.5rem)] place-items-center';

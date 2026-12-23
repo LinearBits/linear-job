@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useOptionalEntitlements } from '@linearbits/shared/billing/EntitlementsProvider';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { useOptionalPremiumUpgrade } from '@/store/billing/premiumUpgradeContext';
+import { useOptionalPremiumUpgrade } from '@/shell/jobsHostSeam';
 import { platformFetch } from '@jobs/platform/api/platformClient';
 
 /**

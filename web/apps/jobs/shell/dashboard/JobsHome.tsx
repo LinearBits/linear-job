@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useInboxUnread } from '@jobs/shell/pipeline';

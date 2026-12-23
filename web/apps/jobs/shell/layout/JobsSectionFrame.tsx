@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
 import { resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';

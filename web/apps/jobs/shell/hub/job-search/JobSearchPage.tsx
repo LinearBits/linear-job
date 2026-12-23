@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useNavigationType, useSearchParams } from 're
 import { track } from '@/lib/analytics/track';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';

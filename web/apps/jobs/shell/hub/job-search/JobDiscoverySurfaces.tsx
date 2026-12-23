@@ -16,7 +16,7 @@ import { jobWorkMode } from '@jobs/shell/jobs/data/jobLocation';
 import { STRONG_FIT_SCORE, isStrongFit } from '@jobs/shell/jobs/data/fitThresholds';
 import type { Application, JobStats, JobSummary, MatchMap } from '@jobs/shell/jobs/data/jobsApi';
 import type { JobsFilterState } from './jobsFilterConstants';
-import type { JobSearchSignals } from '@/store/user-prefs/jobSearchPrefs';
+import type { JobSearchSignals } from '@/shell/jobsHostSeam';
 import {
   FOCUS_PRESETS,
   InsightKpi,

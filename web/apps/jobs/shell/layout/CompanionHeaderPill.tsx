@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';

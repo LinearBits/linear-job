@@ -14,7 +14,7 @@ import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
-import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
+import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import {
   activateAIProvider,
   connectAIProvider,
@@ -32,8 +32,8 @@ import {
   normalizePastedApiKey,
   useProviderKeyHandoff,
   validateKeyFormatHint,
-} from '@/components/shared/aiKeyProviders';
-import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
+  ProviderKeyHandoffSteps,
+} from '@/shell/jobsAiKeyProvidersSeam';
 import { SettingsCard } from './SettingsCard';
 import {
   AICustomEndpointForm,

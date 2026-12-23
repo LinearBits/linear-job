@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { CreditsWidget } from '@jobs/shell/hub/shared/CreditsWidget';

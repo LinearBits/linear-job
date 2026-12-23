@@ -1,7 +1,7 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
-import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
+import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
 import {
   activateAIProvider,
@@ -18,8 +18,8 @@ import {
   normalizePastedApiKey,
   useProviderKeyHandoff,
   validateKeyFormatHint,
-} from '@/components/shared/aiKeyProviders';
-import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
+  ProviderKeyHandoffSteps,
+} from '@/shell/jobsAiKeyProvidersSeam';
 import { preferredAIProvider, useAIProviderStatus } from '@jobs/shell/settings/useAIProviderStatus';
 import {
   ConnectAIProviderFooter,

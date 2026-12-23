@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
 import { FEATURE_LABELS, type FeatureKey } from '@/platform/api/billingApi';
 import { DAILY_JOBS_METER } from '@jobs/platform/api/dailyJobLimitSignal';
-import { useOptionalPremiumUpgrade } from '@/store/billing/premiumUpgradeContext';
+import { useOptionalPremiumUpgrade } from '@/shell/jobsHostSeam';
 
 export interface UpgradeCheckoutApi {
   /** Opens Learn's plan checkout for the plan that unlocks `feature`. */

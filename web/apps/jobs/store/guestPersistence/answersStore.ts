@@ -1,4 +1,4 @@
-import { createSyncStore } from '@/store/createSyncStore';
+import { createSyncStore } from '@/shell/jobsGuestPersistenceSeam';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { createGuestStoreLoadSave } from './guestStorePersistence';
 import { stampOwner, visibleToViewer } from './guestOwner';

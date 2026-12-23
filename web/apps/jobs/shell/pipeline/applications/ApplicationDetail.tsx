@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BadgeCheckIcon, HistoryIcon, KeyRoundIcon, Link2Icon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';

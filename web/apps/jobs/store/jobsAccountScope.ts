@@ -13,7 +13,7 @@
  * company under the signed-out visitor's key.
  */
 
-import { readSignedInOwner } from '@/store/auth/signedInHint';
+import { readSignedInOwner } from '@/shell/jobsGuestPersistenceSeam';
 import { setNotificationAccountScopeResolver } from '@jobs/platform/api/notificationApi';
 
 const GUEST = 'guest';

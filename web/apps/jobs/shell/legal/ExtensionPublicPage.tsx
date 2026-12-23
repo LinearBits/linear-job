@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils/cn';
-import { useOptionalWorkspaceAppearance } from '@/store/workspace/useWorkspace';
+import { useOptionalWorkspaceAppearance } from '@/shell/jobsHostSeam';
 
 /**
  * Accent as text, deepened toward the ink so it reads at 4.5:1 on light

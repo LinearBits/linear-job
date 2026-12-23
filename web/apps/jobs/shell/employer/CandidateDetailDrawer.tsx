@@ -11,7 +11,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
+import { useKeyedCopyFeedback } from '@/shell/jobsHostSeam';
 import { track } from '@/lib/analytics/track';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';

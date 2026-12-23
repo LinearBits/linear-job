@@ -1,6 +1,6 @@
 import { certList, type ResumeMapping } from '../data/resumesApi';
 import { bulletList } from '../resumeEditorHelpers';
-import { removeStorageValue, writeStorageJson } from '@/store/persistence/storage';
+import { removeStorageValue, writeStorageJson } from '@/shell/jobsGuestPersistenceSeam';
 import { countLabel } from '@/lib/utils/plural';
 
 /**

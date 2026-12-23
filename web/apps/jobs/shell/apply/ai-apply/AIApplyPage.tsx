@@ -4,7 +4,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { Loader2Icon } from 'lucide-react';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import {

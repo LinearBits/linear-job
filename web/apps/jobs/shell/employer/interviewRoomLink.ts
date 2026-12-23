@@ -3,7 +3,7 @@ import {
   interviewPrepDraftForBoard,
 } from '@/lib/interview/interviewLaunch';
 import { pagePath } from '@/lib/navigation/appRoute';
-import { writeStorageJson } from '@/store/persistence/storage';
+import { writeStorageJson } from '@/shell/jobsGuestPersistenceSeam';
 
 /** Whether a stored meeting link is a LinearBits Interview Room invite. */
 export function isInterviewRoomLink(url: string | null | undefined): boolean {

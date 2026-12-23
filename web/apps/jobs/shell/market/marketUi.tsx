@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, CalendarRangeIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { Tooltip } from '@linearbits/design/components';
-import { companyLogoUrl } from '@/components/shared/CompanyAvatar';
+import { companyLogoUrl } from '@/shell/jobsCompanyLogosSeam';
 import { CompanyAvatar, companyLogoSrc } from '@jobs/shell/hub/shared/hubUi';
 import { cn } from '@/lib/utils/cn';
 import {

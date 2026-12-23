@@ -1,11 +1,10 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { pageTitle, useDocumentTitle, useJobSearchPrefsSync } from '@/shell/jobsHostSeam';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { AppHeaderActions, useAppHeaderActionsAvailable } from '@/shell/AppHeaderContext';
-import { useJobSearchPrefsSync } from '@/surfaces/account/settings/useJobSearchPrefsSync';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';

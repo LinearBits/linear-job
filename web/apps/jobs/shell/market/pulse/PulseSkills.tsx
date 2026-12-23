@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { StarIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
-import { useLiveTechSkills } from '@/content/techSkillsLive';
+import { useLiveTechSkills } from '@/shell/jobsHostSeam';
 import { cn } from '@/lib/utils/cn';
 import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
 import { jobSearchPath } from '../marketPaths';

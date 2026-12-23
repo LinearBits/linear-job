@@ -16,9 +16,11 @@ import { planDisplayName } from '@/platform';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { scrollToBillingAnchor } from '@/lib/navigation/scrollToBillingAnchor';
-import { useEntitlements } from '@/hooks/useEntitlements';
-import { useOptionalPremiumUpgrade } from '@/store/billing/premiumUpgradeContext';
-import { useWorkspaceNavigation } from '@/store/workspace';
+import {
+  useEntitlements,
+  useOptionalPremiumUpgrade,
+  useWorkspaceNavigation,
+} from '@/shell/jobsHostSeam';
 import { useOptionalEntitlements } from '@linearbits/shared/billing/EntitlementsProvider';
 import { planPayloadUnread } from '@linearbits/shared/billing/helpers';
 import { cn } from '@/lib/utils/cn';

@@ -3,7 +3,7 @@ import { track } from '@/lib/analytics/track';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { customizeResume } from '@jobs/shell/resumes/data/resumesApi';

@@ -1,4 +1,4 @@
-import { readStorageJson, type StorageKey } from '@/store/persistence/storage';
+import { readStorageJson, type StorageKey } from '@/shell/jobsGuestPersistenceSeam';
 import { tryWriteGuestJson } from './guestSaveFailure';
 
 /** Bump when persisted guest-store item shapes change. */

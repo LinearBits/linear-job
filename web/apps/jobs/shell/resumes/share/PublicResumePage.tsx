@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Loader2Icon } from 'lucide-react';
-import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { pageTitle, useDocumentTitle } from '@/shell/jobsHostSeam';
 import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
 import { ResumeTemplate } from '../ResumeTemplate';
 import { PublicResumeHeader } from './PublicResumeHeader';

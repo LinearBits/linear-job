@@ -1,7 +1,7 @@
 import {
   registerGuestProductMigrator,
   type GuestProductMigrator,
-} from '@/store/guestPersistence/productMigrators';
+} from '@/shell/jobsGuestPersistenceSeam';
 
 /**
  * Jobs' guest stores (`linear-pad:jobs:*`) as one product migrator. Learn's

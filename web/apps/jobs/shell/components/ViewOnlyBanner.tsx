@@ -4,7 +4,7 @@ import { Notice } from '@linearbits/design/components';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { LocalSaveNotice } from './LocalSaveNotice';
 import { useAuth } from '@/platform/session/authContext';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { planDisplayName, type FeatureKey } from '@/platform/api/billingApi';
 

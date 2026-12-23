@@ -1,6 +1,5 @@
 import type { GuestResumeApi, GuestResumeMapping, GuestResumeSummary } from './types';
-import { createSyncStore } from '@/store/createSyncStore';
-import { removeStorageValue } from '@/store/persistence/storage';
+import { createSyncStore, removeStorageValue } from '@/shell/jobsGuestPersistenceSeam';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { createGuestStoreLoadSave } from './guestStorePersistence';
 import { createLocalId, isLocalId } from '@jobs/lib/persistence/localId';

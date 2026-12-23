@@ -1,4 +1,4 @@
-import { useOptionalWorkspaceAppearance } from '@/store/workspace/useWorkspace';
+import { useOptionalWorkspaceAppearance } from '@/shell/jobsHostSeam';
 
 /**
  * Learn's type-scale density for Jobs surfaces: the `--fs-*` scale only exists

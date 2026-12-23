@@ -4,7 +4,11 @@ import { listGuestCoverLetters } from './coverLettersStore';
 import { listGuestAnswers } from './answersStore';
 import { loadLocalSavedSearches } from './savedSearchesLocal';
 import type { GuestPendingCounts } from './types';
-import { readStorageJson, removeStorageValue, writeStorageJson } from '@/store/persistence/storage';
+import {
+  readStorageJson,
+  removeStorageValue,
+  writeStorageJson,
+} from '@/shell/jobsGuestPersistenceSeam';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 
 export function getPendingGuestCounts(): GuestPendingCounts {

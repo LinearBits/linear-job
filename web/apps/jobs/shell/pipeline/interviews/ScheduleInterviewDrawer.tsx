@@ -10,7 +10,7 @@ import {
 } from '@/platform/api/calendlyApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
-import { ShareEventModal } from '@/surfaces/career/calendly/ShareEventModal';
+import { ShareEventModal } from '@/shell/jobsCalendlyShareSeam';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { SideSheet } from '../SideSheet';

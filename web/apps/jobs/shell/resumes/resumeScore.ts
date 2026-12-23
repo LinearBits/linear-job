@@ -1,4 +1,4 @@
-import { toLearnResumeMapping } from '@/surfaces/career/resume/lib/learnResumeAdapter';
+import { toLearnResumeMapping } from '@/shell/jobsResumeAdapterSeam';
 import { calculateClientAtsScore, quantificationStatus } from '@/lib/resume/resumeGrade';
 import type { AtsScoreBreakdown, ResumeInsightStatus } from '@/lib/resume/types';
 import type { ResumeMapping } from './data/resumesApi';

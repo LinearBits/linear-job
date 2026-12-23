@@ -4,7 +4,7 @@ import { ChevronDownIcon, EllipsisIcon, PanelsTopLeftIcon } from 'lucide-react';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
 import { resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';

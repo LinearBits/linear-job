@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
+import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import {
   AI_PROVIDER_CATALOG,
   getIntegrationCatalog,
@@ -9,7 +9,7 @@ import {
   type IntegrationCatalog,
   type ProfileIntegrations,
 } from '@/platform/api/profileIntegrationsApi';
-import { AiProvidersPanel } from '@/surfaces/account/settings/AiProvidersPanel';
+import { AiProvidersPanel } from '@/shell/jobsAiProvidersSeam';
 import { APPLY_BTN_SOFT, APPLY_CHIP, APPLY_ICON_BTN, ApplyErrorNotice } from '../applyUi';
 import { SettingsBlock, SettingsRow, SettingsSection } from './AIApplySettingsUI';
 

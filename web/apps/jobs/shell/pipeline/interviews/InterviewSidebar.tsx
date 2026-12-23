@@ -15,13 +15,13 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
+import { useKeyedCopyFeedback } from '@/shell/jobsHostSeam';
 import { calendlyHashBody } from '@/lib/navigation/calendlyRoute';
 import {
   CALENDLY_COPY_FEEDBACK_MS,
   durationLabel,
   publicBookingUrl,
-} from '@/surfaces/career/calendly/calendlyUi';
+} from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';

@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import type { DraftExport } from './export/draftExport';
 import { resumePlainText } from './export/resumePlainText';

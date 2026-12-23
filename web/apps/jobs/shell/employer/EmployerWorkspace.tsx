@@ -31,7 +31,7 @@ import { ErrorState, LoadingState, StatusPill, compactError } from './employerUi
 import type { EmployerWorkspaceRoute } from './types';
 import { useEmployerActivity } from './useEmployerActivity';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 
 const NAVIGATION: Array<{
   route: EmployerWorkspaceRoute;

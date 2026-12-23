@@ -1,5 +1,5 @@
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
-import { useFeaturePlanAccess } from '@/surfaces/learning/learn/premium/featurePlanLock';
+import { useFeaturePlanAccess } from '@/shell/jobsPlanAccessSeam';
 import { ROUTE_FLAG_GATES } from '@/lib/navigation/routeDefs';
 
 interface SchedulingAccess {

@@ -29,7 +29,7 @@ import {
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
 import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
-import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
+import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
   HoverCardPanel,
   useHoverCardController,

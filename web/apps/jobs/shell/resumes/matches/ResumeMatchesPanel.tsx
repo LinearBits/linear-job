@@ -320,7 +320,10 @@ export function ResumeMatchesPanel(props: Props) {
           <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
         <div className="border-t border-edge pt-3 text-xs leading-relaxed text-ink2">
-          <p>Your draft stays on this device. Sign in to rank recent openings with your LLM.</p>
+          <p>
+            Your draft stays on this device. Sign in to save résumés and score pasted job
+            descriptions.
+          </p>
           <button
             tabIndex={0}
             type="button"
@@ -378,23 +381,26 @@ function MatchesBody({
       <JobsEmptyState
         compact
         art="target"
-        title="Which roles fit?"
-        hint="Your LLM compares your skills and experience with up to 12 recent openings and explains each match."
+        title="Save changes first"
+        hint="Central catalog ranking is retired in Zero-Crawl mode. Save this draft, then score pasted job descriptions or open postings with Job Companion."
         actions={
-          <button
-            tabIndex={0}
-            type="button"
-            disabled={saveStep !== 'idle'}
-            onClick={phase === 'dirty' ? saveAndRank : rank}
-            className="jobs-btn-hue"
-          >
-            <TargetIcon className="h-3.5 w-3.5" aria-hidden />
-            {saveStep !== 'idle'
-              ? 'Saving…'
-              : phase === 'dirty'
-                ? 'Save and rank jobs'
-                : 'Rank jobs with LLM'}
-          </button>
+          phase === 'dirty' ? (
+            <button
+              tabIndex={0}
+              type="button"
+              disabled={saveStep !== 'idle'}
+              onClick={saveAndRank}
+              className="jobs-btn-hue"
+            >
+              <TargetIcon className="h-3.5 w-3.5" aria-hidden />
+              {saveStep !== 'idle' ? 'Saving…' : 'Save draft'}
+            </button>
+          ) : (
+            <Link to={searchPath('')} className="jobs-btn-hue">
+              Find jobs
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </Link>
+          )
         }
       />
     );
@@ -437,13 +443,33 @@ function MatchesBody({
     );
   }
   if (!rows.length) {
+    if (phase === 'ready') {
+      return (
+        <JobsEmptyState
+          compact
+          art="target"
+          role="status"
+          title="Central ranking is retired"
+          hint={
+            message ??
+            'In Zero-Crawl mode, score your résumé against a pasted job description or open a live posting with Job Companion.'
+          }
+          actions={
+            <Link to={searchPath('')} className="jobs-btn-hue">
+              Find jobs
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </Link>
+          }
+        />
+      );
+    }
     return (
       <JobsEmptyState
         compact
         art="target"
         role={phase === 'error' ? 'alert' : 'status'}
-        title={phase === 'error' ? 'Ranking unavailable' : 'No recent openings'}
-        hint={message ?? 'Check back when more jobs are available.'}
+        title="Ranking unavailable"
+        hint={message ?? 'Try again or score a pasted job description instead.'}
         actions={retry}
       />
     );

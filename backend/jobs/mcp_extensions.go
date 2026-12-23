@@ -70,6 +70,8 @@ func (h *Handler) mcpExtendedTools(ctx context.Context, p *jobcontract.Profile, 
 			"notes":         mcp.Text("Updated note text for this application.", 1000),
 		}, "applicationId", "notes"),
 	}, mcpUpdateApplicationNote)
+
+	h.mcpTrackerTools(ctx, p, add)
 }
 
 func (h *Handler) mcpResources(ctx context.Context, p *jobcontract.Profile) []mcp.Resource {
@@ -296,11 +298,14 @@ func mcpGetResume(ctx context.Context, h *Handler, p *jobcontract.Profile, args 
 	if json.Unmarshal(raw, &mapped) != nil || mapped == nil {
 		return nil, mcpUserError{"Unable to read résumé structure."}
 	}
-	// Redact contact email/phone/address from MCP output while preserving headline/skills/experience/education.
-	if contact, ok := mapped["contact"].(map[string]any); ok {
-		delete(contact, "email")
-		delete(contact, "phone")
-		delete(contact, "address")
+	// Redact contact email/phone/address from MCP output unless profile:read is
+	// also granted, while preserving headline/skills/experience/education.
+	if !mcp.HasScope(ctx, "profile:read") {
+		if contact, ok := mapped["contact"].(map[string]any); ok {
+			delete(contact, "email")
+			delete(contact, "phone")
+			delete(contact, "address")
+		}
 	}
 	return map[string]any{"id": id, "mapping": mapped}, nil
 }

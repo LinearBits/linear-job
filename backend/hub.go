@@ -6,12 +6,15 @@ package jobhub
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/LinearBits/linear-bits/shared/httproute"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	resumeopenai "github.com/LinearBits/linear-bits/shared/llm"
 	"github.com/LinearBits/linear-bits/shared/mail"
+	"github.com/LinearBits/linear-bits/shared/mcp"
 	"github.com/LinearBits/linear-job/employer"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/privateworkspace"
@@ -207,7 +210,88 @@ func (h *Hub) MCPContribution(ctx context.Context, p *jobcontract.Profile) jobco
 	if h == nil || h.jobs == nil {
 		return jobcontract.MCPContribution{}
 	}
-	return h.jobs.MCPContribution(ctx, p)
+	contrib := h.jobs.MCPContribution(ctx, p)
+	if p != nil && h.workspace.IsAdminProfile(p) {
+		contrib.Tools = append(contrib.Tools, h.privateWorkspaceMCPTools(p)...)
+	}
+	return contrib
+}
+
+func privateWorkspaceMCPErr(err error) error {
+	switch {
+	case errors.Is(err, privateworkspace.ErrNotFound):
+		return mcp.UserError("Private workspace tracker not found.")
+	case errors.Is(err, privateworkspace.ErrConflict):
+		return mcp.UserError("Private tracker changed elsewhere. Reload get_private_follow_ups and retry.")
+	case errors.Is(err, privateworkspace.ErrInvalid):
+		return mcp.UserError("Invalid private tracker payload.")
+	case errors.Is(err, privateworkspace.ErrUnavailable):
+		return mcp.UserError("Private tracker is temporarily unavailable.")
+	default:
+		return err
+	}
+}
+
+func (h *Hub) privateWorkspaceMCPTools(p *jobcontract.Profile) []mcp.Tool {
+	return []mcp.Tool{
+		{
+			Scope:       "jobs:read",
+			Name:        "get_private_follow_ups",
+			Title:       "Read private follow-up tracker",
+			Description: "Decrypt and return the designated admin's private follow-up tracker snapshot and current revision.",
+			InputSchema: mcp.Input(nil),
+			Annotations: mcp.ReadOnly(),
+			Run: func(ctx context.Context, _ map[string]any) (any, error) {
+				snap, err := h.workspace.LoadTrackerForAdmin(ctx, p)
+				if err != nil {
+					return nil, privateWorkspaceMCPErr(err)
+				}
+				return snap, nil
+			},
+		},
+		{
+			Scope:       "jobs:read",
+			Name:        "get_private_reminders",
+			Title:       "Check private follow-up reminders",
+			Description: "Count due and overdue private follow-ups for a calendar date (YYYY-MM-DD).",
+			InputSchema: mcp.Input(mcp.Fields{
+				"today": mcp.Text("Calendar date in YYYY-MM-DD format.", 10),
+			}, "today"),
+			Annotations: mcp.ReadOnly(),
+			Run: func(ctx context.Context, args map[string]any) (any, error) {
+				today, _ := args["today"].(string)
+				rem, err := h.workspace.RemindersForAdmin(ctx, p, today)
+				if err != nil {
+					return nil, privateWorkspaceMCPErr(err)
+				}
+				return rem, nil
+			},
+		},
+		{
+			Scope:       "jobs:write",
+			Name:        "save_private_follow_ups",
+			Title:       "Update private follow-up tracker",
+			Description: "Validate, encrypt, and save an updated private follow-up tracker snapshot using optimistic revision locking. Confirm changes before calling.",
+			InputSchema: mcp.Input(mcp.Fields{
+				"fileId":   mcp.Text("Manifest file ID from get_private_follow_ups.", 32),
+				"sha256":   mcp.Text("Manifest file SHA-256 from get_private_follow_ups.", 64),
+				"revision": mcp.Integer(0, 1000000000),
+				"state":    mcp.AnyObject("Full tracker state object (version, applications, changes)."),
+			}, "fileId", "sha256", "revision", "state"),
+			Annotations: mcp.Hints{Destructive: false, Idempotent: true, OpenWorld: false},
+			Run: func(ctx context.Context, args map[string]any) (any, error) {
+				raw, err := json.Marshal(args)
+				if err != nil {
+					return nil, mcp.UserError("Invalid private tracker payload.")
+				}
+				nextRev, err := h.workspace.SaveTrackerForAdmin(ctx, p, raw)
+				if err != nil {
+					return nil, privateWorkspaceMCPErr(err)
+				}
+				return map[string]any{"revision": nextRev}, nil
+			},
+		},
+	}
 }
 
 func (h *Hub) MCPConnectorAllowed(ctx context.Context, p *jobcontract.Profile) bool {

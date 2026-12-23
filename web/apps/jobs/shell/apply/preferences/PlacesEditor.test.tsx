@@ -65,9 +65,7 @@ describe('PlacesEditor', () => {
   });
 
   it('does not call the retired geocoder and keeps radius copy accurate for saved coordinates', async () => {
-    render(
-      <Harness initial={[{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]} />,
-    );
+    render(<Harness initial={[{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]} />);
     const input = screen.getByRole('combobox', { name: 'Add a place' });
     fireEvent.change(input, { target: { value: 'Aus' } });
     await act(async () => {

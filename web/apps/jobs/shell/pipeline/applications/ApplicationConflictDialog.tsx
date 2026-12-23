@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { GitMerge } from 'lucide-react';
+import { GitMergeIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
@@ -63,7 +63,7 @@ export function ApplicationConflictDialog({
     <PipelineDialog
       title="This application changed somewhere else"
       description={`${applicationTitle(theirs)} at ${applicationCompany(theirs)} was saved from another place (the Companion or another tab) while you were editing.`}
-      icon={GitMerge}
+      icon={GitMergeIcon}
       className="max-w-2xl"
       onClose={() => onChoose('cancel')}
     >

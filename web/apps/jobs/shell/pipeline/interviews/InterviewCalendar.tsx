@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import {
+  CalendarDaysIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ExternalLinkIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import type { InterviewEvent } from '@jobs/lib/types/jobTypes';
@@ -117,7 +122,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
   return (
     <section aria-labelledby="interview-calendar-title" className="grid min-w-0 gap-2">
       <div className="flex items-center gap-0.5">
-        <CalendarDays className="mr-1 size-3.5 shrink-0 text-ink3" aria-hidden />
+        <CalendarDaysIcon className="mr-1 size-3.5 shrink-0 text-ink3" aria-hidden />
         <h2
           id="interview-calendar-title"
           aria-live="polite"
@@ -126,20 +131,22 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
           {monthLabel}
         </h2>
         <button
+          tabIndex={0}
           type="button"
           className={NAV_BUTTON}
           aria-label="Previous month"
           onClick={() => shift(-1)}
         >
-          <ChevronLeft className="size-4" aria-hidden />
+          <ChevronLeftIcon className="size-4" aria-hidden />
         </button>
         <button
+          tabIndex={0}
           type="button"
           className={NAV_BUTTON}
           aria-label="Next month"
           onClick={() => shift(1)}
         >
-          <ChevronRight className="size-4" aria-hidden />
+          <ChevronRightIcon className="size-4" aria-hidden />
         </button>
         <Button
           size="xs"
@@ -272,7 +279,7 @@ export function InterviewCalendar({ now = new Date() }: { now?: Date }) {
                         aria-label={`Open ${e.title} (new tab)`}
                         className={NAV_BUTTON}
                       >
-                        <ExternalLink className="size-3.5" aria-hidden />
+                        <ExternalLinkIcon className="size-3.5" aria-hidden />
                       </a>
                     ) : null}
                   </li>

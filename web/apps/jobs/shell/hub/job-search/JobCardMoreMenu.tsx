@@ -1,13 +1,13 @@
 import {
-  Ban,
-  Bot,
-  Columns3,
-  ExternalLink,
-  EyeOff,
-  Link2,
-  Loader2,
-  Pin,
-  PinOff,
+  BanIcon,
+  BotIcon,
+  Columns3Icon,
+  ExternalLinkIcon,
+  EyeOffIcon,
+  Link2Icon,
+  Loader2Icon,
+  PinIcon,
+  PinOffIcon,
 } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
@@ -41,6 +41,7 @@ export function AIApplyControl({
   if (!aiApplyEligible(job, application)) return null;
   return (
     <button
+      tabIndex={applying ? -1 : 0}
       type="button"
       disabled={applying}
       onClick={() => void onAIApply(job)}
@@ -53,11 +54,11 @@ export function AIApplyControl({
       className="jobs-btn-soft shrink-0"
     >
       {applying ? (
-        <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />
+        <Loader2Icon className="h-3 w-3 animate-spin motion-reduce:animate-none" aria-hidden />
       ) : queued ? (
         <span className="jobs-dot jobs-dot--accent" aria-hidden />
       ) : (
-        <Bot className="h-3.5 w-3.5" aria-hidden />
+        <BotIcon className="h-3.5 w-3.5" aria-hidden />
       )}
       <span>{queued ? 'Queued' : 'AI'}</span>
     </button>
@@ -137,7 +138,7 @@ function CardMoreItems({
     <>
       {onAIApply && aiApplyEligible(job, application) ? (
         <MenuItem
-          icon={Bot}
+          icon={BotIcon}
           hue="fuchsia"
           label={aiQueued ? 'Wake AI Apply' : aiApplyProLocked ? 'AI Apply · Pro' : 'AI Apply'}
           hint={
@@ -154,7 +155,7 @@ function CardMoreItems({
       ) : null}
       {selectable && onToggleSelect ? (
         <MenuItem
-          icon={Columns3}
+          icon={Columns3Icon}
           label={selected ? 'Remove from compare' : 'Add to compare'}
           hint={!selected && selectDisabled ? 'Compare up to 4 roles at once' : 'Shortcut: c'}
           disabled={!selected && selectDisabled}
@@ -163,7 +164,7 @@ function CardMoreItems({
         />
       ) : null}
       <MenuItem
-        icon={pinned ? PinOff : Pin}
+        icon={pinned ? PinOffIcon : PinIcon}
         label={pinned ? 'Unpin from the right dock' : 'Pin to Studio'}
         hint={pinned ? undefined : 'Keep it in the Right Dock'}
         close={close}
@@ -182,7 +183,7 @@ function CardMoreItems({
       />
       {jobEligibility(job).canApply && isSafeHttpUrl(job.applyUrl) ? (
         <MenuItem
-          icon={ExternalLink}
+          icon={ExternalLinkIcon}
           label="Open original posting"
           hint={job.source ? `On ${sourceLabel(job.source)}` : undefined}
           close={close}
@@ -208,13 +209,13 @@ function CardMoreItems({
           }}
         />
       ) : null}
-      <MenuItem icon={Link2} label="Copy link" close={close} onClick={() => void copyLink()} />
+      <MenuItem icon={Link2Icon} label="Copy link" close={close} onClick={() => void copyLink()} />
       {onHide || (onHideCompany && job.companyName) ? (
         <span aria-hidden className="my-1 h-px shrink-0 bg-edge/70" />
       ) : null}
       {onHide ? (
         <MenuItem
-          icon={EyeOff}
+          icon={EyeOffIcon}
           label="Hide this role"
           hint="Shortcut: h"
           close={close}
@@ -223,7 +224,7 @@ function CardMoreItems({
       ) : null}
       {onHideCompany && job.companyName ? (
         <MenuItem
-          icon={Ban}
+          icon={BanIcon}
           hue="rose"
           label={`Not interested in ${job.companyName}`}
           hint="Hide all its roles"

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import {
-  Bookmark,
-  BookmarkPlus,
-  Download,
-  GitCompareArrows,
-  Search,
-  Trash2,
-  X,
+  BookmarkIcon,
+  BookmarkPlusIcon,
+  DownloadIcon,
+  GitCompareArrowsIcon,
+  SearchIcon,
+  Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -49,7 +49,7 @@ function SavedViewsMenu({
       label="Views"
       value={active?.name ?? null}
       active={Boolean(active)}
-      icon={Bookmark}
+      icon={BookmarkIcon}
       align="end"
       width={280}
       panelAriaLabel="Saved views"
@@ -61,6 +61,7 @@ function SavedViewsMenu({
               {views.map((view) => (
                 <li key={view.id} className="flex items-center gap-1">
                   <button
+                    tabIndex={0}
                     type="button"
                     data-option
                     aria-current={view.id === activeViewId ? 'true' : undefined}
@@ -76,12 +77,13 @@ function SavedViewsMenu({
                     {view.name}
                   </button>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-label={`Delete saved view ${view.name}`}
                     onClick={() => onDelete(view.id)}
                     className="grid size-7 shrink-0 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-bad focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2Icon className="size-3.5" aria-hidden />
                   </button>
                 </li>
               ))}
@@ -112,7 +114,7 @@ function SavedViewsMenu({
               />
             </label>
             <Button type="submit" size="xs" variant="primary" disabled={!canSave || !name.trim()}>
-              <BookmarkPlus className="size-3.5" aria-hidden />
+              <BookmarkPlusIcon className="size-3.5" aria-hidden />
               Save
             </Button>
           </form>
@@ -172,7 +174,7 @@ export function EmployerCandidatesToolbar({
       <div className="flex flex-wrap items-center gap-1.5">
         <label className="relative min-w-[12rem] flex-1 max-sm:basis-full">
           <span className="sr-only">Search candidates</span>
-          <Search
+          <SearchIcon
             className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
             aria-hidden
           />
@@ -229,6 +231,7 @@ export function EmployerCandidatesToolbar({
             const active = triageFilter === id;
             return (
               <button
+                tabIndex={0}
                 key={id}
                 type="button"
                 aria-pressed={active}
@@ -241,6 +244,7 @@ export function EmployerCandidatesToolbar({
           })}
           {layout === 'board' && stageFilter ? (
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Clear the ${STAGE_LABELS[stageFilter]} stage filter`}
               onClick={() => onStageChange('')}
@@ -248,7 +252,7 @@ export function EmployerCandidatesToolbar({
             >
               <StageDot stage={stageFilter} />
               {STAGE_LABELS[stageFilter]}
-              <X className="size-3" aria-hidden />
+              <XIcon className="size-3" aria-hidden />
             </button>
           ) : null}
         </span>
@@ -268,6 +272,7 @@ export function EmployerCandidatesToolbar({
           className="flex items-center gap-1 max-sm:-mx-3 max-sm:overflow-x-auto max-sm:px-3 max-sm:[scrollbar-width:none] sm:flex-wrap"
         >
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={stageFilter === ''}
             onClick={() => onStageChange('')}
@@ -279,6 +284,7 @@ export function EmployerCandidatesToolbar({
             const active = stageFilter === stage;
             return (
               <button
+                tabIndex={0}
                 key={stage}
                 type="button"
                 aria-pressed={active}
@@ -341,12 +347,12 @@ export function CandidateBulkActionBar({
             }
           }}
         >
-          <GitCompareArrows className="size-3.5" aria-hidden />
+          <GitCompareArrowsIcon className="size-3.5" aria-hidden />
           Compare
         </Button>
       </Tooltip>
       <Button size="xs" variant="quiet" onClick={onExportSelected}>
-        <Download className="size-3.5" aria-hidden />
+        <DownloadIcon className="size-3.5" aria-hidden />
         Export
       </Button>
       <label className="flex items-center gap-1.5 text-xs text-ink3">

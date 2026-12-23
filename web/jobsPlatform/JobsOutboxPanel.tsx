@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MailCheck, RotateCcw } from 'lucide-react';
+import { MailCheckIcon, RotateCcwIcon } from 'lucide-react';
 import {
   useLatestRequest,
   AdminTable,
@@ -219,6 +219,7 @@ export function JobsOutboxPanel({
         cell: (row) =>
           row.kind === 'email_apply' ? (
             <button
+              tabIndex={0}
               type="button"
               className={btnCls}
               onClick={(event) => {
@@ -226,7 +227,7 @@ export function JobsOutboxPanel({
                 setResolving(row);
               }}
             >
-              <MailCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <MailCheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Resolve
             </button>
           ) : row.state === 'suppressed' ? (
@@ -238,6 +239,7 @@ export function JobsOutboxPanel({
             </span>
           ) : (
             <button
+              tabIndex={0}
               type="button"
               className={btnCls}
               onClick={(event) => {
@@ -245,7 +247,7 @@ export function JobsOutboxPanel({
                 setRetrying(row);
               }}
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCcwIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Retry
             </button>
           ),
@@ -286,6 +288,7 @@ export function JobsOutboxPanel({
               ] as const
             ).map(([val, label]) => (
               <button
+                tabIndex={0}
                 key={label}
                 type="button"
                 aria-pressed={stateFilter === val}

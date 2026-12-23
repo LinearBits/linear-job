@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, Loader2 } from 'lucide-react';
+import { BotIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import {
@@ -147,7 +147,7 @@ export function AutopilotPill() {
     <FilterDropdown
       label={view ? `Daily matches ${view.label.toLowerCase()}` : 'Daily matches'}
       active={view?.tone === 'good'}
-      icon={Bot}
+      icon={BotIcon}
       align="end"
       width={300}
       ariaLabel={view ? `Daily matches: ${view.label}` : 'Daily matches'}
@@ -166,7 +166,7 @@ export function AutopilotPill() {
               </span>
             ) : (
               <span className="flex-1">
-                <Loader2
+                <Loader2Icon
                   className="h-4 w-4 animate-spin text-ink3"
                   aria-label="Loading daily matches"
                 />
@@ -174,12 +174,13 @@ export function AutopilotPill() {
             )}
             {action ? (
               <button
+                tabIndex={mutating ? -1 : 0}
                 type="button"
                 onClick={() => run(action.kind)}
                 disabled={mutating}
                 className={action.kind === 'pause' ? 'jobs-btn-soft' : 'jobs-btn-hue'}
               >
-                {mutating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.label}
+                {mutating ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" /> : action.label}
               </button>
             ) : null}
           </div>

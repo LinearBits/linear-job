@@ -1,7 +1,7 @@
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
 import { useCallback, useEffect, useId, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { KeyRound, Loader2, Play, Trash2 } from 'lucide-react';
+import { KeyRoundIcon, Loader2Icon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -41,6 +41,7 @@ function MockInterviewAILink() {
   if (connectAI) {
     return (
       <button
+        tabIndex={0}
         type="button"
         onClick={() =>
           connectAI.openConnectAi({
@@ -50,7 +51,7 @@ function MockInterviewAILink() {
         }
         className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"
       >
-        <KeyRound className="size-3" aria-hidden />
+        <KeyRoundIcon className="size-3" aria-hidden />
         Connect LLM
       </button>
     );
@@ -60,7 +61,7 @@ function MockInterviewAILink() {
       to={`${JOBS_PATHS.settings}#ai-keys`}
       className="inline-flex items-center gap-1 font-medium text-ink2 underline hover:text-ink"
     >
-      <KeyRound className="size-3" aria-hidden />
+      <KeyRoundIcon className="size-3" aria-hidden />
       AI keys
     </Link>
   );
@@ -188,6 +189,7 @@ export function MockInterviewsList() {
                   <span className="flex items-center gap-1.5">
                     <span className="text-[length:var(--fs-2xs)] text-ink2">Delete it?</span>
                     <button
+                      tabIndex={deleting === item.id ? -1 : 0}
                       type="button"
                       className={cn(APPLY_BTN_SOFT, 'text-bad')}
                       disabled={deleting === item.id}
@@ -196,6 +198,7 @@ export function MockInterviewsList() {
                       {deleting === item.id ? 'Deleting…' : 'Delete'}
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       className={APPLY_BTN_SOFT}
                       onClick={() => setConfirming(null)}
@@ -215,12 +218,13 @@ export function MockInterviewsList() {
                       {item.status === 'completed' ? 'Review' : 'Continue'}
                     </Link>
                     <button
+                      tabIndex={0}
                       type="button"
                       className={APPLY_BTN_SOFT}
                       aria-label={`Delete mock interview for ${item.title || 'this role'}`}
                       onClick={() => setConfirming(item.id)}
                     >
-                      <Trash2 className="size-3.5" aria-hidden />
+                      <Trash2Icon className="size-3.5" aria-hidden />
                     </button>
                   </span>
                 )}
@@ -501,14 +505,15 @@ function NewMockInterviewForm() {
             </p>
           ) : null}
           <button
+            tabIndex={!canStart || starting ? -1 : 0}
             type="submit"
             className={cn(APPLY_BTN_PRIMARY, 'self-start')}
             disabled={!canStart || starting}
           >
             {starting ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <Play className="size-3.5" aria-hidden />
+              <PlayIcon className="size-3.5" aria-hidden />
             )}
             {starting ? 'Writing your questions…' : 'Start mock interview'}
           </button>

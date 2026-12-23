@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, X } from 'lucide-react';
+import { StarIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
@@ -79,7 +79,7 @@ export function SkillWatchlist({
   return (
     <FilterDropdown
       label={label}
-      icon={Star}
+      icon={StarIcon}
       align="end"
       width={320}
       className="jobs-cmd-phone-icon"
@@ -117,13 +117,14 @@ export function SkillWatchlist({
                     </span>
                   )}
                   <button
+                    tabIndex={0}
                     type="button"
                     data-option
                     onClick={() => onRemove(skill)}
                     aria-label={`Stop watching ${name}`}
                     className="grid size-6 place-items-center rounded-md text-ink3 transition-colors hover:bg-panel hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                   >
-                    <X className="size-3.5" aria-hidden />
+                    <XIcon className="size-3.5" aria-hidden />
                   </button>
                 </li>
               );

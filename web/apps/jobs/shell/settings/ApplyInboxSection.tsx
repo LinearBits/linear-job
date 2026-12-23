@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Mail } from 'lucide-react';
+import { MailIcon } from 'lucide-react';
 import { Admonition } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -44,7 +44,7 @@ export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
   return (
     <SettingsCard
       id="mailbox"
-      icon={<Mail />}
+      icon={<MailIcon />}
       title="Apply inbox"
       lede="Choose which employer replies to forward to your email."
       action={

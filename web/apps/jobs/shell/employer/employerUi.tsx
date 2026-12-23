@@ -1,5 +1,5 @@
 import { cloneElement, isValidElement, useId, type ReactNode } from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircleIcon, RefreshCwIcon } from 'lucide-react';
 import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { NETWORK_ERROR_MESSAGE, SERVER_ERROR_MESSAGE } from '@linearbits/shared/api/request';
@@ -218,7 +218,7 @@ export function UpdatingNote({ active }: { active: boolean }) {
       role="status"
       className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3"
     >
-      <RefreshCw className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
+      <RefreshCwIcon className="size-3 animate-spin motion-reduce:animate-none" aria-hidden />
       Updating…
     </span>
   );
@@ -253,7 +253,7 @@ export function ErrorState({
         badgeTone="warning"
         title={title}
         description={message}
-        media={<AlertCircle className="size-4 text-bad" aria-hidden />}
+        media={<AlertCircleIcon className="size-4 text-bad" aria-hidden />}
         actions={
           onRetry || action ? (
             <>

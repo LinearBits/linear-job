@@ -1,6 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronRight, ExternalLink, FileText, Loader2, ScanSearch, XCircle } from 'lucide-react';
-import { cn } from '@/lib/utils/cn';
+import { ChevronRightIcon, Loader2Icon, XCircleIcon } from 'lucide-react';
 import { resolveSalary, salaryLabel } from '@jobs/lib/format';
 import { Notice } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -15,39 +14,22 @@ import { jobsHref, searchJobPath } from '@jobs/jobsPaths';
 import { recordRecentJob, recordViewedJob } from '@jobs/hooks/useJobsUiPrefs';
 import {
   companionCanOpenJob,
-  isPlainPrimaryClick,
   jobCompanionHandoff,
   openJobWithCompanion,
 } from '@jobs/shell/hub/shared/companionCapabilities';
-import { RoleFastTrackPlaybookPanel } from '@jobs/shell/hub/shared/RoleFastTrackPlaybookPanel';
 import { detectAts } from './atsTargeting';
-import { JobIntelligenceSections } from './JobIntelligenceSections';
-import { sourceLabel } from '../shared/hubUi';
 import { displayMatchScore } from './matchExplain';
-import {
-  JobFactsRail,
-  JobLifeTimeline,
-  JobSectionList,
-  JobSignalsCard,
-  RequirementChecklist,
-  hasStructuredContent,
-  resolveJobIntel,
-  SkillHoverProvider,
-  SkillHoverZone,
-} from '@jobs/shell/jobs/detail';
+import { resolveJobIntel } from '@jobs/shell/jobs/detail';
 import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
 import { useJobDetailLoader } from './useJobDetailLoader';
 import { useJobIntelligence } from './useJobIntelligence';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import '../shared/jobSearch.css';
 import './jobSearchBoard.css';
-import { jobAccent } from './JobRoleArt';
 import { jobBriefText } from './detail/jobBrief';
-import { JobApplicationKitPanel } from './detail/JobApplicationKitPanel';
 import { JobDetailHeader } from './detail/JobDetailHeader';
 import { JobDetailNotice } from './detail/JobDetailNotice';
-import { LinkOutNotice } from './detail/LinkOutNotice';
-import { JobMatchBreakdownPanel } from './detail/JobMatchBreakdownPanel';
+import { JobDetailPostingContent } from './detail/JobDetailPostingContent';
 import { useJobApplicationActions } from './detail/useJobApplicationActions';
 import {
   ARROW_OWNERS,
@@ -380,6 +362,7 @@ export function JobDetailDrawer({
   return (
     <div className="fixed inset-0 z-50 flex items-stretch justify-center sm:items-center sm:p-4 lg:p-8">
       <button
+        tabIndex={0}
         type="button"
         aria-label="Close details"
         onClick={onClose}
@@ -396,7 +379,7 @@ export function JobDetailDrawer({
       >
         {loading && !job ? (
           <div role="status" className="flex flex-1 items-center justify-center">
-            <Loader2
+            <Loader2Icon
               className="h-5 w-5 animate-spin text-ink3 motion-reduce:animate-none"
               aria-hidden
             />
@@ -410,16 +393,26 @@ export function JobDetailDrawer({
               hint={loadErrorMessage(loadError ?? 'server')}
               actions={
                 <>
-                  <button type="button" onClick={() => void loadJob()} className={PRIMARY_BTN}>
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    onClick={() => void loadJob()}
+                    className={PRIMARY_BTN}
+                  >
                     Try again
                   </button>
-                  <button type="button" onClick={onClose} className={OUTLINE_BTN}>
+                  <button tabIndex={0} type="button" onClick={onClose} className={OUTLINE_BTN}>
                     Close
                   </button>
                   {canStepNext && onStep && (
-                    <button type="button" onClick={() => onStep(1)} className={OUTLINE_BTN}>
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      onClick={() => onStep(1)}
+                      className={OUTLINE_BTN}
+                    >
                       Next role
-                      <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                      <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden />
                     </button>
                   )}
                 </>
@@ -478,7 +471,7 @@ export function JobDetailDrawer({
             >
               {loading ? (
                 <div role="status" className="flex min-h-[12rem] items-center justify-center">
-                  <Loader2
+                  <Loader2Icon
                     className="h-5 w-5 animate-spin text-ink3 motion-reduce:animate-none"
                     aria-hidden
                   />
@@ -493,9 +486,10 @@ export function JobDetailDrawer({
                       title="Full details unavailable"
                       description={loadErrorMessage(loadError)}
                       className="mb-4"
-                      media={<XCircle className="h-4 w-4 text-bad" aria-hidden />}
+                      media={<XCircleIcon className="h-4 w-4 text-bad" aria-hidden />}
                       actions={
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => void loadJob()}
                           className="text-[length:var(--fs-xs)] font-semibold text-[var(--jh-ink)] hover:underline"
@@ -519,267 +513,30 @@ export function JobDetailDrawer({
                     />
                   )}
 
-                  {/* Two columns from lg up: the posting reads on the left while the
-                  facts rail stays pinned on the right. Below lg the posting comes first and the facts follow. SkillHoverProvider owns one encyclopedia popover; zones
-                  wrap only stack + description marks. */}
-                  <SkillHoverProvider>
-                    <div
-                      data-hue={jobAccent(job)}
-                      className="jobs-detail-content grid gap-3 lg:grid-cols-[minmax(0,1fr)_18.5rem] lg:items-start lg:gap-4"
-                    >
-                      {/* The rail scrolls with the posting: pinned, its lower
-                      cards would sit out of reach on short screens. */}
-                      <div className="jobs-detail-rail space-y-3 lg:order-2">
-                        {/* Key facts + stack: the at-a-glance shape of the role. */}
-                        <SkillHoverZone>
-                          <JobFactsRail
-                            job={job}
-                            skills={intel?.skills ?? []}
-                            skillsSource={intel?.skillsSource ?? 'client'}
-                          />
-                        </SkillHoverZone>
-
-                        {/* One evidence card: is it live, how it pays, where it is
-                        posted, visa. Details sit in popovers. */}
-                        <JobSignalsCard
-                          job={job}
-                          signals={evidence.signals}
-                          sponsorship={evidence.sponsorship}
-                          sightings={evidence.sightings}
-                          compBenchmark={evidence.compBenchmark}
-                        />
-
-                        {/* Flags the posting raises + a private role note */}
-                        <section
-                          className="jobs-card space-y-3 p-4"
-                          data-testid="job-friction-and-notes-card"
-                        >
-                          {frictionSignals.length > 0 ? (
-                            <div>
-                              <h3 className="text-xs font-semibold tracking-[-0.01em] text-ink">
-                                Flags in the posting
-                              </h3>
-                              <ul className="mt-2 flex flex-wrap gap-1.5">
-                                {frictionSignals.map((sig) => (
-                                  <li
-                                    key={sig.id}
-                                    title={sig.detail}
-                                    className={cn(
-                                      'inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[length:var(--fs-2xs)] font-medium',
-                                      sig.tone === 'warn'
-                                        ? 'border-warn/30 bg-warn/10 text-warn'
-                                        : sig.tone === 'good'
-                                          ? 'border-good/30 bg-good/10 text-good'
-                                          : 'border-edge bg-panel2 text-ink2',
-                                    )}
-                                  >
-                                    <span>{sig.label}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ) : null}
-
-                          <div
-                            className={cn(
-                              frictionSignals.length > 0 &&
-                                'border-t border-[var(--jobs-hairline)] pt-2.5',
-                            )}
-                          >
-                            <label className="block text-xs font-semibold tracking-[-0.01em] text-ink">
-                              Private role note
-                              <textarea
-                                rows={2}
-                                value={roleNote}
-                                maxLength={4000}
-                                onChange={(e) => setRoleNote(e.target.value)}
-                                placeholder="Referral contact, comp target, or questions to ask…"
-                                className="mt-1.5 w-full rounded-lg border border-edge bg-panel px-2.5 py-1.5 text-[length:var(--fs-xs)] font-normal text-ink placeholder:text-ink3 focus:border-[var(--jh-line)] focus:outline-none"
-                              />
-                            </label>
-                            {roleNoteProblem ? (
-                              <p role="alert" className="mt-1 text-[length:var(--fs-2xs)] text-bad">
-                                This note is kept on this device only, not in your account:{' '}
-                                {roleNoteProblem}
-                              </p>
-                            ) : null}
-                          </div>
-                        </section>
-                      </div>
-
-                      <SkillHoverZone className="min-w-0 lg:order-1">
-                        {application && canWrite && !guestSave && job.status === 'active' && (
-                          <JobApplicationKitPanel
-                            job={job}
-                            application={application}
-                            applicantProfile={applicantProfile}
-                            firstPartyJob={actions.firstPartyJob}
-                            kitReadiness={actions.kitReadiness}
-                            coverLetters={actions.coverLetters}
-                            answers={actions.answers}
-                            selectedCoverLetterId={actions.selectedCoverLetterId}
-                            onSelectCoverLetterId={actions.setSelectedCoverLetterId}
-                            selectedAnswerIds={actions.selectedAnswerIds}
-                            onToggleAnswerSelection={actions.toggleAnswerSelection}
-                            screeningAnswers={actions.screeningAnswers}
-                            onChangeScreeningAnswers={actions.setScreeningAnswers}
-                            firstPartyConsent={actions.firstPartyConsent}
-                            onChangeFirstPartyConsent={actions.setFirstPartyConsent}
-                            kitBuilding={actions.kitBuilding}
-                            applying={actions.applying}
-                            canApply={actions.canApply}
-                            canOpenPosting={actions.canOpenPosting}
-                            canSubmitKit={actions.canSubmitKit}
-                            hasFirstPartyResume={actions.hasFirstPartyResume}
-                            requiredScreeningComplete={actions.requiredScreeningComplete}
-                            hasAutoApply={actions.hasAutoApply}
-                            credits={actions.credits}
-                            outOfCredits={actions.outOfCredits}
-                            creditsHeldByRuns={actions.creditsHeldByRuns}
-                            creditsUnavailableTitle={actions.creditsUnavailableTitle}
-                            matchingResumes={actions.matchingResumes}
-                            onSetMatchingResumes={actions.setMatchingResumes}
-                            resumeRecs={actions.resumeRecs}
-                            onSetResumeRecs={actions.setResumeRecs}
-                            chosenResumeId={actions.chosenResumeId}
-                            onSetChosenResumeId={actions.setChosenResumeId}
-                            manualApplyOpen={actions.manualApplyOpen}
-                            onSetManualApplyOpen={actions.setManualApplyOpen}
-                            detectedAts={detectedAts}
-                            onBuildKit={() => void actions.handleBuildKit()}
-                            onFirstPartyApply={() => void actions.handleFirstPartyApply()}
-                            onAIApply={actions.handleAIApply}
-                            onAssistedApply={() => void actions.handleAssistedApply()}
-                            onEmailApply={actions.emailApply.request}
-                            emailConfirmOpen={actions.emailApply.confirming}
-                            onConfirmEmailApply={actions.emailApply.confirm}
-                            onCancelEmailApply={actions.emailApply.cancel}
-                            onMove={(status) => void actions.handleMove(status)}
-                            onNotice={actions.setNotice}
-                          />
-                        )}
-
-                        {match && !evaluationIsEmpty(match) && (
-                          <JobMatchBreakdownPanel
-                            match={match}
-                            fitScore={fitScore}
-                            hasSkillBreakdown={hasSkillBreakdown}
-                            onOpenResumeStudio={() => {
-                              actions.seedTargetJobInStudio();
-                              onOpenResumes();
-                            }}
-                          />
-                        )}
-
-                        {/* Per-requirement breakdown. Server-computed against the résumé;
-                  absent when the posting stated nothing parseable. */}
-                        {match?.requirements && match.requirements.length > 0 && (
-                          <RequirementChecklist className="mb-4" verdicts={match.requirements} />
-                        )}
-
-                        {/* Parsed posting body. Falls back to the raw text when the
-                  posting is sparse or the parser found no structure. */}
-                        {job.description && intel && (
-                          <JobSectionList
-                            className="mb-4"
-                            summary={hasStructuredContent(intel) ? intel.summary : undefined}
-                            responsibilities={
-                              hasStructuredContent(intel) ? intel.responsibilities : []
-                            }
-                            requirements={hasStructuredContent(intel) ? intel.requirements : []}
-                            niceToHave={hasStructuredContent(intel) ? intel.niceToHave : []}
-                            rawFallback={job.description}
-                            highlightSkills
-                          />
-                        )}
-                        {job.linkOut && job.linkOutUrl ? (
-                          <LinkOutNotice url={job.linkOutUrl} />
-                        ) : null}
-
-                        {!loadError && !job.description?.trim() && (
-                          <div className="jobs-card mb-4 flex items-start gap-2.5 p-4">
-                            <FileText className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
-                            <div className="min-w-0 flex-1">
-                              <p className="text-sm font-semibold tracking-[-0.01em] text-ink">
-                                Full description is on the employer’s site
-                              </p>
-                              <p className="mt-0.5 text-[length:var(--fs-xs)] text-ink3">
-                                {job.source
-                                  ? `${sourceLabel(job.source)} shared`
-                                  : 'The source shared'}{' '}
-                                the title, location, and apply link only.
-                              </p>
-                              {actions.canOpenPosting && (
-                                <a
-                                  href={job.applyUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="jobs-card__link mt-2"
-                                  onClick={(event) => {
-                                    if (canOpenWithCompanion && isPlainPrimaryClick(event)) {
-                                      event.preventDefault();
-                                      openPostingWithCompanion('job');
-                                    }
-                                  }}
-                                >
-                                  Read the posting
-                                  <ExternalLink className="h-3 w-3" aria-hidden />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Land this fast — outreach & people playbook */}
-                        {canWrite && (
-                          <RoleFastTrackPlaybookPanel
-                            jobId={job.id}
-                            applicationId={application?.id}
-                            title={job.title}
-                            company={job.companyName}
-                            location={job.location}
-                            employmentType={job.employmentType}
-                            contractType={job.contractType}
-                            workMode={job.workMode}
-                            description={job.description}
-                            skills={job.skills}
-                            status={application?.status}
-                            postedAt={job.postedAt}
-                            signedIn={canWrite}
-                            className="mb-4"
-                          />
-                        )}
-
-                        {/* ATS optimization tips */}
-                        {detectedAts && (
-                          <details className="jobs-card group mb-4 p-4">
-                            <summary className="flex cursor-pointer list-none items-center gap-2.5 text-sm font-semibold tracking-[-0.01em] text-ink [&::-webkit-details-marker]:hidden">
-                              <ScanSearch className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                              Optimize for {detectedAts.name}
-                              <span className="ml-auto text-[length:var(--fs-xs)] font-normal text-ink3 group-open:hidden">
-                                Show tips
-                              </span>
-                            </summary>
-                            <ul className="mt-2 list-disc space-y-1 pl-5 text-[length:var(--fs-xs)] text-ink2">
-                              {detectedAts.tips.map((tip, i) => (
-                                <li key={i}>{tip}</li>
-                              ))}
-                            </ul>
-                          </details>
-                        )}
-
-                        <JobIntelligenceSections
-                          job={job}
-                          activeResumeId={activeResumeId}
-                          signedIn={!guestSave && canWrite}
-                          intel={evidence}
-                          {...(onSelectJob ? { onSelectJob } : {})}
-                        />
-                        {/* life timeline */}
-                        <JobLifeTimeline className="mt-3" events={job.events} />
-                      </SkillHoverZone>
-                    </div>
-                  </SkillHoverProvider>
+                  <JobDetailPostingContent
+                    job={job}
+                    match={match}
+                    application={application}
+                    applicantProfile={applicantProfile}
+                    activeResumeId={activeResumeId}
+                    canWrite={canWrite}
+                    guestSave={guestSave}
+                    loadError={loadError}
+                    intel={intel}
+                    evidence={evidence}
+                    actions={actions}
+                    detectedAts={detectedAts}
+                    fitScore={fitScore}
+                    hasSkillBreakdown={hasSkillBreakdown}
+                    frictionSignals={frictionSignals}
+                    roleNote={roleNote}
+                    roleNoteProblem={roleNoteProblem}
+                    canOpenWithCompanion={canOpenWithCompanion}
+                    onRoleNoteChange={setRoleNote}
+                    onOpenPostingWithCompanion={openPostingWithCompanion}
+                    onOpenResumes={onOpenResumes}
+                    onSelectJob={onSelectJob}
+                  />
                 </>
               )}
             </div>

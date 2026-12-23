@@ -1,4 +1,11 @@
-import { CalendarPlus, ExternalLink, Mail, MessageSquare, Phone, UserRound } from 'lucide-react';
+import {
+  CalendarPlusIcon,
+  ExternalLinkIcon,
+  MailIcon,
+  MessageSquareIcon,
+  PhoneIcon,
+  UserRoundIcon,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -37,7 +44,8 @@ export function FollowUpHistoryRow({
 
   const channelKey = (item.channel || item.kind || 'note').toLowerCase();
   const channelLabel = CHANNEL_LABELS[channelKey] || channelKey;
-  const ChannelIcon = channelKey === 'email' ? Mail : channelKey === 'call' ? Phone : MessageSquare;
+  const ChannelIcon =
+    channelKey === 'email' ? MailIcon : channelKey === 'call' ? PhoneIcon : MessageSquareIcon;
 
   async function scheduleAgain(days: number) {
     if (scheduling) return;
@@ -85,7 +93,7 @@ export function FollowUpHistoryRow({
           </div>
           {item.recipientName || item.recipientEmail ? (
             <span className="flex items-center gap-1.5 text-ink2">
-              <UserRound className="h-3 w-3 shrink-0" aria-hidden />
+              <UserRoundIcon className="h-3 w-3 shrink-0" aria-hidden />
               {[item.recipientName, item.recipientEmail].filter(Boolean).join(' · ')}
             </span>
           ) : null}
@@ -117,7 +125,7 @@ export function FollowUpHistoryRow({
             rel="noopener noreferrer"
             className="inline-flex h-6 items-center gap-1 rounded px-2 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:bg-panel2 hover:text-ink"
           >
-            <ExternalLink className="h-3 w-3" aria-hidden />
+            <ExternalLinkIcon className="h-3 w-3" aria-hidden />
             Posting
           </a>
         ) : null}
@@ -129,7 +137,7 @@ export function FollowUpHistoryRow({
               disabled={scheduling}
               onClick={() => void scheduleAgain(3)}
             >
-              <CalendarPlus className="h-3 w-3" aria-hidden />
+              <CalendarPlusIcon className="h-3 w-3" aria-hidden />
               Follow up +3d
             </Button>
             <Button

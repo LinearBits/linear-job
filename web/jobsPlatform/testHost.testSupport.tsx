@@ -80,6 +80,7 @@ function TestAdminTabs<T extends string>({
     <div role="tablist" aria-label={label}>
       {tabs.map((tab) => (
         <button
+          tabIndex={tab.disabled ? -1 : 0}
           key={tab.id}
           type="button"
           role="tab"
@@ -144,7 +145,7 @@ function TestStatCard({ label, value, sub, to, children }: JobsAdminStatCardProp
 
 function TestInfoButton({ label }: JobsAdminInfoButtonProps) {
   return (
-    <button type="button" aria-label={label}>
+    <button tabIndex={0} type="button" aria-label={label}>
       i
     </button>
   );
@@ -157,7 +158,7 @@ function TestDialog({ open, onClose, title, description, children, footer }: Job
     <div role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <h2 id={titleId}>{title}</h2>
       {description ? <p>{description}</p> : null}
-      <button type="button" aria-label={`Close ${title}`} onClick={onClose}>
+      <button tabIndex={0} type="button" aria-label={`Close ${title}`} onClick={onClose}>
         Close
       </button>
       <div>{children}</div>
@@ -190,10 +191,11 @@ function TestConfirmDialog({
       description={description}
       footer={
         <>
-          <button type="button" disabled={busy} onClick={onClose}>
+          <button tabIndex={busy ? -1 : 0} type="button" disabled={busy} onClick={onClose}>
             Cancel
           </button>
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             disabled={busy}
             onClick={() => {
@@ -272,6 +274,7 @@ function TestPager({
   return (
     <div>
       <button
+        tabIndex={0}
         type="button"
         disabled={disabled || page === 0}
         onClick={() => onPage(page - 1)}
@@ -281,6 +284,7 @@ function TestPager({
       </button>
       {children}
       <button
+        tabIndex={0}
         type="button"
         disabled={disabled || (page + 1) * pageSize >= total}
         onClick={() => onPage(page + 1)}
@@ -300,7 +304,7 @@ function TestErrorRetry({ message, onRetry }: JobsAdminErrorRetryProps) {
   return (
     <div role="alert">
       <p>{message}</p>
-      <button type="button" onClick={onRetry}>
+      <button tabIndex={0} type="button" onClick={onRetry}>
         Retry
       </button>
     </div>
@@ -317,7 +321,7 @@ function TestCreditSheet({ open, onClose, userLabel }: JobsAdminCreditSheetProps
     <div role="dialog" aria-modal="true" aria-label={`Jobs credits — ${userLabel}`}>
       <h2>Jobs credit balance</h2>
       <p>{userLabel}</p>
-      <button type="button" onClick={onClose}>
+      <button tabIndex={0} type="button" onClick={onClose}>
         Close
       </button>
     </div>

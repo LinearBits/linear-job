@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, ListTree } from 'lucide-react';
+import { ArrowRightIcon, ListTreeIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import {
   SettingsResults,
@@ -60,7 +60,7 @@ function PagePanel({
             'inline-flex size-7 items-center justify-center rounded-[var(--radius)] text-ink3 hover:bg-panel2 hover:text-ink',
           )}
         >
-          <ArrowRight aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+          <ArrowRightIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
         </Link>
       }
     >
@@ -149,7 +149,7 @@ export function SettingsIndexPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={ListTree}
+      icon={ListTreeIcon}
       title="All settings"
       description={
         selected

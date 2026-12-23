@@ -1,15 +1,15 @@
 import { useEffect, useId } from 'react';
 import {
-  Bot,
-  Check,
-  CheckCircle2,
-  Crown,
-  Loader2,
-  LogIn,
-  RefreshCw,
-  Sparkles,
-  Terminal,
-  UserRound,
+  BotIcon,
+  CheckIcon,
+  CheckCircle2Icon,
+  CrownIcon,
+  Loader2Icon,
+  LogInIcon,
+  RefreshCwIcon,
+  SparklesIcon,
+  TerminalIcon,
+  UserRoundIcon,
 } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { planDisplayName } from '@/platform';
@@ -70,7 +70,7 @@ function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) 
   if (state === 'done') {
     return (
       <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-good">
-        <CheckCircle2 className="size-3" aria-hidden />
+        <CheckCircle2Icon className="size-3" aria-hidden />
         SENT
       </span>
     );
@@ -78,14 +78,14 @@ function RunState({ state }: { state: (typeof EXAMPLE_RUNS)[number]['state'] }) 
   if (state === 'running') {
     return (
       <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-ink">
-        <Loader2 className="size-3 motion-safe:animate-spin" aria-hidden />
+        <Loader2Icon className="size-3 motion-safe:animate-spin" aria-hidden />
         3/5 FILL
       </span>
     );
   }
   return (
     <span className="inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-warn">
-      <UserRound className="size-3" aria-hidden />
+      <UserRoundIcon className="size-3" aria-hidden />
       REVIEW
     </span>
   );
@@ -145,7 +145,7 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
     >
       <div className="flex min-w-0 flex-col items-start gap-3">
         <span className={cn(APPLY_CHIP, 'text-ink2')}>
-          <Crown className="size-3 text-warn" aria-hidden />
+          <CrownIcon className="size-3 text-warn" aria-hidden />
           {planName}
         </span>
         <div className="flex flex-col gap-1">
@@ -165,12 +165,13 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
         </div>
         {unconfirmed && !checking ? (
           <button
+            tabIndex={entitlements?.loading === true ? -1 : 0}
             type="button"
             className={APPLY_BTN_SOFT}
             disabled={entitlements?.loading === true}
             onClick={() => void entitlements?.refresh()}
           >
-            <RefreshCw
+            <RefreshCwIcon
               className={cn(
                 'size-3.5',
                 entitlements?.loading === true && 'motion-safe:animate-spin',
@@ -185,16 +186,16 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
             <ul className="flex flex-col gap-1.5 text-[length:var(--fs-xs)] text-ink2">
               {POINTS.map((point) => (
                 <li key={point} className="flex items-start gap-2">
-                  <Check className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                  <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
                   {point}
                 </li>
               ))}
             </ul>
-            <button type="button" className={APPLY_BTN_PRIMARY} onClick={upgrade}>
+            <button tabIndex={0} type="button" className={APPLY_BTN_PRIMARY} onClick={upgrade}>
               {signedIn ? (
-                <Sparkles className="size-3.5" aria-hidden />
+                <SparklesIcon className="size-3.5" aria-hidden />
               ) : (
-                <LogIn className="size-3.5" aria-hidden />
+                <LogInIcon className="size-3.5" aria-hidden />
               )}
               {signedIn ? `Upgrade to ${planName}` : 'Sign in free'}
             </button>
@@ -208,7 +209,7 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
       >
         <figcaption className="flex items-center justify-between gap-2 border-b border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[11px] text-ink3">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink2">
-            <Bot className="size-3.5" aria-hidden />
+            <BotIcon className="size-3.5" aria-hidden />
             AI Apply cockpit
           </span>
           <span className="font-mono text-[11px]">EXAMPLE</span>
@@ -228,7 +229,7 @@ export function AIApplyUpsell({ title, lede }: { title: string; lede: string }) 
         </ul>
         <div className="border-t border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2.5 py-2 font-mono text-[11px] leading-4">
           <div className="mb-1 flex items-center gap-1 text-ink3">
-            <Terminal className="size-3" aria-hidden />
+            <TerminalIcon className="size-3" aria-hidden />
             <span>LIVE EVENT STREAM</span>
           </div>
           {EXAMPLE_LOG.map((line) => (

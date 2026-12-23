@@ -1,5 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { BriefcaseBusiness, Download, ExternalLink, FileText, UploadCloud } from 'lucide-react';
+import {
+  BriefcaseBusinessIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  UploadCloudIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -184,7 +190,7 @@ export function JobsResumeBridgeSheet({
             )}
           >
             Open Jobs Résumés Studio
-            <ExternalLink aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+            <ExternalLinkIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           </a>
           <Btn variant="quiet" onClick={onClose} disabled={busy}>
             Close
@@ -196,7 +202,7 @@ export function JobsResumeBridgeSheet({
               form={formId}
               loading={saving}
               disabled={loadingId !== null}
-              icon={<UploadCloud className="size-3.5" />}
+              icon={<UploadCloudIcon className="size-3.5" />}
             >
               {existingResumeId ? 'Update in Linear Jobs' : 'Save to Linear Jobs'}
             </Btn>
@@ -270,7 +276,7 @@ export function JobsResumeBridgeSheet({
             />
           ) : !library || library.length === 0 ? (
             <EmptyState
-              icon={<BriefcaseBusiness />}
+              icon={<BriefcaseBusinessIcon />}
               title="No saved Linear Jobs résumés found"
               hint="Parse a résumé here and save it to your cloud library, or upload one in Linear Jobs Résumés Studio."
             />
@@ -286,7 +292,7 @@ export function JobsResumeBridgeSheet({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <span aria-hidden="true" className="erp-chip size-8">
-                        <FileText className="size-4" />
+                        <FileTextIcon className="size-4" />
                       </span>
                       <div className="min-w-0">
                         <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
@@ -303,7 +309,7 @@ export function JobsResumeBridgeSheet({
                       loading={loadingId === item.id}
                       disabled={busy && loadingId !== item.id}
                       aria-label={`${loadLabel}: ${item.title || item.originalFilename}`}
-                      icon={<Download className="size-3.5" />}
+                      icon={<DownloadIcon className="size-3.5" />}
                       onClick={() => void handleLoad(item.id)}
                     >
                       {loadLabel}

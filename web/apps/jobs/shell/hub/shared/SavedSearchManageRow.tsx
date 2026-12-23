@@ -1,5 +1,13 @@
 import { useId, useRef, type MouseEvent } from 'react';
-import { Bell, BellOff, ExternalLink, Eye, Loader2, Rss, Trash2 } from 'lucide-react';
+import {
+  BellIcon,
+  BellOffIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  Loader2Icon,
+  RssIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { Chip } from '@linearbits/design/components';
 import { buildJobSearchQuery, type SavedSearchCadence } from '@jobs/shell/jobs/data/jobsApi';
 import type { SavedSearchFeedConfig } from '@jobs/shell/jobs/data/featuresApi';
@@ -17,7 +25,7 @@ function SavedSearchPreviewList({ state, onRetry }: { state: PreviewState; onRet
   if (state.status === 'loading') {
     return (
       <p className="flex items-center gap-1.5 text-ink3" role="status">
-        <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+        <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
         Finding matches…
       </p>
     );
@@ -28,7 +36,7 @@ function SavedSearchPreviewList({ state, onRetry }: { state: PreviewState; onRet
         <p className="text-bad" role="alert">
           {state.error}
         </p>
-        <button type="button" onClick={onRetry} className="jobs-btn-soft min-h-9">
+        <button tabIndex={0} type="button" onClick={onRetry} className="jobs-btn-soft min-h-9">
           Retry preview
         </button>
       </div>
@@ -157,7 +165,7 @@ export function SavedSearchManageRow({
           aria-label={`View results for ${search.name}`}
           title="View results"
         >
-          <ExternalLink className="size-3.5" aria-hidden />
+          <ExternalLinkIcon className="size-3.5" aria-hidden />
         </a>
         <select
           value={search.cadence}
@@ -174,6 +182,7 @@ export function SavedSearchManageRow({
         </select>
         {signedIn && (
           <button
+            tabIndex={0}
             ref={previewTrigger}
             type="button"
             onClick={onTogglePreview}
@@ -183,21 +192,23 @@ export function SavedSearchManageRow({
             aria-label={`Preview matches for ${search.name}`}
             title="Preview matches"
           >
-            <Eye className="size-3.5" aria-hidden />
+            <EyeIcon className="size-3.5" aria-hidden />
           </button>
         )}
         {signedIn && (
           <button
+            tabIndex={0}
             type="button"
             onClick={onToggleFeedSettings}
             className="grid size-7 place-items-center rounded-lg text-ink2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] hover:bg-panel2"
             aria-label={`RSS and webhook settings for ${search.name}`}
             title="RSS / JSON feed & webhook"
           >
-            <Rss className="size-3.5" aria-hidden />
+            <RssIcon className="size-3.5" aria-hidden />
           </button>
         )}
         <button
+          tabIndex={saving ? -1 : 0}
           type="button"
           onClick={onToggleActive}
           disabled={saving}
@@ -206,19 +217,20 @@ export function SavedSearchManageRow({
           title={search.active ? 'Pause alerts' : 'Resume alerts'}
         >
           {search.active ? (
-            <Bell className="size-3.5" aria-hidden />
+            <BellIcon className="size-3.5" aria-hidden />
           ) : (
-            <BellOff className="size-3.5" aria-hidden />
+            <BellOffIcon className="size-3.5" aria-hidden />
           )}
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={onDelete}
           className="grid size-7 place-items-center rounded-lg text-ink2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] hover:bg-bad/10 hover:text-bad"
           aria-label={`Delete ${search.name}`}
           title="Delete saved search"
         >
-          <Trash2 className="size-3.5" aria-hidden />
+          <Trash2Icon className="size-3.5" aria-hidden />
         </button>
       </div>
       {signedIn && previewOpen && preview ? (

@@ -1,4 +1,4 @@
-import { Download, RefreshCw } from 'lucide-react';
+import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { AuthButton } from '@/shell/auth/AuthButton';
@@ -200,7 +200,7 @@ export function ApplicationsToolbarAndBanners({
                 loading={refreshing}
                 onClick={onRefresh}
               >
-                {refreshing ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+                {refreshing ? null : <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />}
               </Button>
             ) : null}
             {signedIn && canWrite && !privateHidden ? <PipelineRulesMenu /> : null}
@@ -214,6 +214,7 @@ export function ApplicationsToolbarAndBanners({
         <p className="-mt-1.5 px-1 text-[length:var(--fs-2xs)] text-ink3">
           Filtering the {applications.length} loaded of {total}.{' '}
           <button
+            tabIndex={loadingMore ? -1 : 0}
             type="button"
             onClick={onLoadMore}
             disabled={loadingMore}
@@ -322,15 +323,17 @@ export function ApplicationsToolbarAndBanners({
               ))}
             </select>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => downloadTrackerCsv(selectedVisible)}
               className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink"
               title="Download selected applications as CSV"
             >
-              <Download className="h-3 w-3" aria-hidden />
+              <DownloadIcon className="h-3 w-3" aria-hidden />
               Export CSV
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={onClearSelection}
               className="text-[length:var(--fs-2xs)] font-medium text-ink3 hover:text-ink"
@@ -354,6 +357,7 @@ export function ApplicationsToolbarAndBanners({
           </span>
           <div className="flex items-center gap-2">
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onBulkMove(visible, 'no_response')}
               className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"
@@ -361,6 +365,7 @@ export function ApplicationsToolbarAndBanners({
               Archive all to No response
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onSnoozeApplications(visible, 7)}
               className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"

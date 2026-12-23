@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, Keyboard, Mail, XCircle } from 'lucide-react';
+import { ArrowLeftIcon, KeyboardIcon, MailIcon, XCircleIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Notice } from '@linearbits/design/components';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -188,11 +188,12 @@ export function MailThreadsPanel({
           description={feeds.error}
           media={
             <div className="rounded-lg border border-bad/30 bg-panel2 p-2 text-bad">
-              <XCircle className="h-4 w-4" aria-hidden />
+              <XCircleIcon className="h-4 w-4" aria-hidden />
             </div>
           }
           actions={
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 feeds.setError(null);
@@ -243,7 +244,7 @@ export function MailThreadsPanel({
           data-alert=""
           className="jobs-stat jobs-stat--action"
         >
-          <Mail className="jobs-stat__icon" aria-hidden strokeWidth={2.2} />
+          <MailIcon className="jobs-stat__icon" aria-hidden strokeWidth={2.2} />
           <span className="jobs-stat__label">Finish setup</span>
         </Link>
       </span>
@@ -395,8 +396,13 @@ export function MailThreadsPanel({
         >
           {actions.activeId ? (
             <div className="px-2 pt-2 lg:hidden">
-              <button type="button" className="mx-text-btn" onClick={actions.closeItem}>
-                <ArrowLeft aria-hidden />
+              <button
+                tabIndex={0}
+                type="button"
+                className="mx-text-btn"
+                onClick={actions.closeItem}
+              >
+                <ArrowLeftIcon aria-hidden />
                 Back to inbox
               </button>
             </div>
@@ -499,7 +505,7 @@ export function MailThreadsPanel({
       {shortcutsOpen ? (
         <PipelineDialog
           title="Inbox shortcuts"
-          icon={Keyboard}
+          icon={KeyboardIcon}
           onClose={() => setShortcutsOpen(false)}
         >
           <div className="jobs-dialog__body">

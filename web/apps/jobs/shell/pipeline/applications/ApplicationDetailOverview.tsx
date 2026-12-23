@@ -1,28 +1,28 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Award,
-  Banknote,
-  Bookmark,
-  Bot,
-  CalendarClock,
-  CalendarPlus,
-  ChevronDown,
-  Copy,
-  Download,
-  ExternalLink,
-  FileText,
-  Globe,
-  History,
-  Link2,
-  MapPin,
-  MessagesSquare,
-  MousePointerClick,
-  PanelRightOpen,
-  Paperclip,
-  PenLine,
-  Send,
-  Trash2,
+  AwardIcon,
+  BanknoteIcon,
+  BookmarkIcon,
+  BotIcon,
+  CalendarClockIcon,
+  CalendarPlusIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  GlobeIcon,
+  HistoryIcon,
+  Link2Icon,
+  MapPinIcon,
+  MessagesSquareIcon,
+  MousePointerClickIcon,
+  PanelRightOpenIcon,
+  PaperclipIcon,
+  PenLineIcon,
+  SendIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -68,7 +68,7 @@ function buildApplicationGlanceItems({
   const at = app.appliedAt || app.createdAt;
   glance.push({
     key: 'when',
-    icon: app.appliedAt ? Send : Bookmark,
+    icon: app.appliedAt ? SendIcon : BookmarkIcon,
     label: app.appliedAt ? 'Applied' : 'Saved',
     value: exactDate(at) ?? 'Not recorded',
     hint: at ? relativeTime(at) : undefined,
@@ -78,7 +78,7 @@ function buildApplicationGlanceItems({
   if (channel || (method && app.status !== 'saved')) {
     glance.push({
       key: 'channel',
-      icon: MousePointerClick,
+      icon: MousePointerClickIcon,
       label: 'Applied via',
       value: channel?.value ?? method,
       fromNotes: Boolean(channel),
@@ -88,7 +88,7 @@ function buildApplicationGlanceItems({
   if (resume || app.resumeVariantId || app.resumeId) {
     glance.push({
       key: 'resume',
-      icon: resume ? Paperclip : FileText,
+      icon: resume ? PaperclipIcon : FileTextIcon,
       label: 'Résumé',
       value: resume?.value ?? (app.resumeVariantId ? 'Tailored résumé' : 'Résumé on file'),
       hint: resume && app.resumeVariantId ? 'Tailored for this role' : undefined,
@@ -99,7 +99,7 @@ function buildApplicationGlanceItems({
   if (cover || app.coverLetterId) {
     glance.push({
       key: 'cover',
-      icon: FileText,
+      icon: FileTextIcon,
       label: 'Cover letter',
       value: cover?.value ?? 'Cover letter on file',
       fromNotes: Boolean(cover),
@@ -109,7 +109,7 @@ function buildApplicationGlanceItems({
   if (place || noteLocation) {
     glance.push({
       key: 'location',
-      icon: MapPin,
+      icon: MapPinIcon,
       label: 'Location',
       value: place || noteLocation!.value,
       fromNotes: !place,
@@ -120,7 +120,7 @@ function buildApplicationGlanceItems({
   if (notePay || postedPay) {
     glance.push({
       key: 'pay',
-      icon: Banknote,
+      icon: BanknoteIcon,
       label: 'Pay',
       value: notePay?.value ?? postedPay,
       hint: !notePay ? 'As posted' : postedPay ? `Posted ${postedPay}` : undefined,
@@ -131,7 +131,7 @@ function buildApplicationGlanceItems({
   if (website) {
     glance.push({
       key: 'website',
-      icon: Globe,
+      icon: GlobeIcon,
       label: 'Company website',
       value: (
         <a
@@ -149,7 +149,7 @@ function buildApplicationGlanceItems({
   if (sources.length > 0) {
     glance.push({
       key: 'sources',
-      icon: Link2,
+      icon: Link2Icon,
       label: 'Found on',
       value: (
         <span className="flex flex-wrap gap-x-2">
@@ -171,7 +171,7 @@ function buildApplicationGlanceItems({
   if (app.postedAt) {
     glance.push({
       key: 'posted',
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       label: 'Posted',
       value: relativeTime(app.postedAt),
       title: exactDate(app.postedAt) ?? undefined,
@@ -180,7 +180,7 @@ function buildApplicationGlanceItems({
   if (interview) {
     glance.push({
       key: 'interview',
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       label: 'Interview',
       value: (
         <>
@@ -192,7 +192,7 @@ function buildApplicationGlanceItems({
             onClick={onAddToCalendar}
             aria-label={`Add to calendar: ${interview.title}`}
           >
-            <CalendarPlus className="h-3.5 w-3.5" aria-hidden />
+            <CalendarPlusIcon className="h-3.5 w-3.5" aria-hidden />
             Add to calendar
           </Button>
         </>
@@ -227,7 +227,7 @@ function buildApplicationGlanceItems({
   if (app.status !== 'saved') {
     glance.push({
       key: 'updated',
-      icon: History,
+      icon: HistoryIcon,
       label: 'Last updated',
       value: exactDate(app.updatedAt) ?? 'Not recorded',
       hint: app.updatedAt ? relativeTime(app.updatedAt) : undefined,
@@ -329,7 +329,7 @@ export function ApplicationDetailOverview({
           {/* The select sits invisibly over its pill: phones force controls to 16px. */}
           <span className="ad-stage-select">
             <span aria-hidden>{statusLabel(app.status)}</span>
-            <ChevronDown aria-hidden />
+            <ChevronDownIcon aria-hidden />
             <select
               id={stageId}
               value={app.status}
@@ -354,13 +354,13 @@ export function ApplicationDetailOverview({
             aiQueued ? (
               <Button asChild size="sm" variant="primary">
                 <Link to={JOBS_PATHS.applyAI}>
-                  <Bot className="h-3.5 w-3.5" aria-hidden />
+                  <BotIcon className="h-3.5 w-3.5" aria-hidden />
                   Open AI Apply
                 </Link>
               </Button>
             ) : (
               <Button size="sm" variant="primary" loading={queuingAI} onClick={onSendWithAIApply}>
-                <Bot className="h-3.5 w-3.5" aria-hidden />
+                <BotIcon className="h-3.5 w-3.5" aria-hidden />
                 {hasAutoApply ? 'AI Apply' : 'AI Apply · Pro'}
               </Button>
             )
@@ -380,7 +380,7 @@ export function ApplicationDetailOverview({
                   }
                 }}
               >
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
                 Apply manually
               </a>
             </Button>
@@ -388,7 +388,7 @@ export function ApplicationDetailOverview({
           {app.job && app.job.source !== 'extension' ? (
             <Button asChild size="sm" variant={toApply ? 'quiet' : 'default'}>
               <Link to={searchJobPath(app.job.id)}>
-                <FileText className="h-3.5 w-3.5" aria-hidden />
+                <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
                 View posting
               </Link>
             </Button>
@@ -406,26 +406,26 @@ export function ApplicationDetailOverview({
                 }}
               >
                 Open listing
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
               </a>
             </Button>
           ) : null}
           <Button size="sm" variant="quiet" onClick={onOpenComposer}>
-            <PenLine className="h-3.5 w-3.5" aria-hidden />
+            <PenLineIcon className="h-3.5 w-3.5" aria-hidden />
             Draft a message
           </Button>
           <MoreMenu label="More actions" iconOnly width={260} hue={stage.hue}>
             {(close) => (
               <>
                 <MenuItem
-                  icon={MessagesSquare}
+                  icon={MessagesSquareIcon}
                   label="Practice a mock interview"
                   to={`${JOBS_PATHS.mockInterviews}?applicationId=${encodeURIComponent(app.id)}`}
                   close={close}
                 />
                 {canSchedule ? (
                   <MenuItem
-                    icon={CalendarPlus}
+                    icon={CalendarPlusIcon}
                     label="Interview booking link…"
                     hint="Let the employer pick a time"
                     opensDialog
@@ -435,22 +435,22 @@ export function ApplicationDetailOverview({
                 ) : null}
                 {companionReady && sourceUrl ? (
                   <MenuItem
-                    icon={PanelRightOpen}
+                    icon={PanelRightOpenIcon}
                     label="Open with Companion"
                     hint="The listing with the Companion side panel"
                     close={close}
                     onClick={() => onOpenWithCompanion()}
                   />
                 ) : null}
-                <MenuItem icon={Copy} label="Copy title" close={close} onClick={onCopyTitle} />
+                <MenuItem icon={CopyIcon} label="Copy title" close={close} onClick={onCopyTitle} />
                 <MenuItem
-                  icon={Link2}
+                  icon={Link2Icon}
                   label="Copy application link"
                   close={close}
                   onClick={onCopyLink}
                 />
                 <MenuItem
-                  icon={Download}
+                  icon={DownloadIcon}
                   label="Export this application"
                   hint="CSV, one row"
                   close={close}
@@ -459,7 +459,7 @@ export function ApplicationDetailOverview({
                 {renderWithdrawalMenuItem(close)}
                 {canWrite ? (
                   <MenuItem
-                    icon={Trash2}
+                    icon={Trash2Icon}
                     label="Remove from tracker…"
                     close={close}
                     onClick={onConfirmRemove}
@@ -539,7 +539,7 @@ export function ApplicationDetailStatusBanners({
           role="status"
           className="flex items-center gap-2 rounded-lg border border-good/30 bg-good/10 px-3 py-2 text-[length:var(--fs-xs)] text-ink"
         >
-          <Award className="h-4 w-4 shrink-0 text-good" aria-hidden />
+          <AwardIcon className="h-4 w-4 shrink-0 text-good" aria-hidden />
           <span>
             <strong className="font-semibold">Offer accepted.</strong> Recorded as hired.
           </span>
@@ -552,7 +552,7 @@ export function ApplicationDetailStatusBanners({
             pauses AI Apply.
           </span>
           <Button variant="primary" size="xs" onClick={onOpenAcceptOffer}>
-            <Award className="h-3.5 w-3.5" aria-hidden />
+            <AwardIcon className="h-3.5 w-3.5" aria-hidden />
             Accept offer
           </Button>
         </div>

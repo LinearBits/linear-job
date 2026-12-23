@@ -1,15 +1,15 @@
 import type { HomeDiscoverData } from './useHomeDiscover';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  BellRing,
-  CalendarClock,
-  Hourglass,
-  Inbox,
-  MessageSquareReply,
-  Send,
-  X,
-  Zap,
+  ArrowRightIcon,
+  BellRingIcon,
+  CalendarClockIcon,
+  HourglassIcon,
+  InboxIcon,
+  MessageSquareReplyIcon,
+  SendIcon,
+  XIcon,
+  ZapIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -38,12 +38,12 @@ import {
 import { quietButtonClass } from './WeeklyGoal';
 
 const ACTION_ICONS: Readonly<Record<string, LucideIcon>> = {
-  'interview-soon': CalendarClock,
-  'interview-reply': MessageSquareReply,
-  unread: Inbox,
-  'awaiting-replies': Hourglass,
-  'alert-matches': BellRing,
-  'apply-saved': Send,
+  'interview-soon': CalendarClockIcon,
+  'interview-reply': MessageSquareReplyIcon,
+  unread: InboxIcon,
+  'awaiting-replies': HourglassIcon,
+  'alert-matches': BellRingIcon,
+  'apply-saved': SendIcon,
 };
 
 /** The Needs attention popover's list: one quiet row per action, each dismissible. */
@@ -61,6 +61,7 @@ function NextActions({
   const restore =
     dismissedCount > 0 && onRestore ? (
       <button
+        tabIndex={0}
         type="button"
         data-option
         onClick={onRestore}
@@ -88,7 +89,7 @@ function NextActions({
     <>
       <ol className="flex min-w-0 flex-col gap-px">
         {actions.map((action) => {
-          const ActionIcon = ACTION_ICONS[action.id] ?? ArrowRight;
+          const ActionIcon = ACTION_ICONS[action.id] ?? ArrowRightIcon;
           const body = (
             <>
               <ActionIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
@@ -100,7 +101,7 @@ function NextActions({
               </span>
               <span className="inline-flex shrink-0 items-center gap-0.5 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors group-hover:text-ink">
                 {action.cta}
-                <ArrowRight className="h-3 w-3" aria-hidden />
+                <ArrowRightIcon className="h-3 w-3" aria-hidden />
               </span>
             </>
           );
@@ -115,6 +116,7 @@ function NextActions({
               ) : null}
               {onDismiss ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   data-option
                   onClick={() => onDismiss(action.id)}
@@ -122,7 +124,7 @@ function NextActions({
                   aria-label={`Dismiss ${action.title}`}
                   className={cn(quietButtonClass, 'grid size-7 shrink-0 place-items-center')}
                 >
-                  <X className="h-3 w-3" aria-hidden />
+                  <XIcon className="h-3 w-3" aria-hidden />
                 </button>
               ) : null}
             </li>
@@ -159,7 +161,7 @@ export function NeedsAttentionMenu({
         label="Needs attention"
         value={count > 0 ? `${count} to do` : null}
         active={count > 0}
-        icon={Zap}
+        icon={ZapIcon}
         align="end"
         width={340}
         ariaLabel={
@@ -214,7 +216,7 @@ export function WatchlistCard({ data }: { data: HomeDiscoverData }) {
               <Link className={rowLinkClass} to={companyPath(item.s)}>
                 <RowMark name={item.n} />
                 <span className="truncate">{item.n}</span>
-                <ArrowRight className="ml-auto size-3.5" aria-hidden />
+                <ArrowRightIcon className="ml-auto size-3.5" aria-hidden />
               </Link>
             </li>
           ))}
@@ -305,7 +307,7 @@ export function InterviewsCard({
                         aria-label={`Reply to ${event.title}`}
                       >
                         Reply
-                        <ArrowRight className="size-3" aria-hidden />
+                        <ArrowRightIcon className="size-3" aria-hidden />
                       </Link>
                     ) : !waiting && gate(['jobs_interviews']) ? (
                       <Link
@@ -314,7 +316,7 @@ export function InterviewsCard({
                         aria-label={`Practice for ${event.title}`}
                       >
                         Practice
-                        <ArrowRight className="h-3 w-3" aria-hidden />
+                        <ArrowRightIcon className="h-3 w-3" aria-hidden />
                       </Link>
                     ) : (
                       <Link
@@ -323,7 +325,7 @@ export function InterviewsCard({
                         aria-label={`View ${event.title}`}
                       >
                         View
-                        <ArrowRight className="size-3" aria-hidden />
+                        <ArrowRightIcon className="size-3" aria-hidden />
                       </Link>
                     )}
                   </li>

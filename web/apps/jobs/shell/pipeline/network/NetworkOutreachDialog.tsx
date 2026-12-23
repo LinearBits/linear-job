@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, Send, Sparkles } from 'lucide-react';
+import { Loader2Icon, SendIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
@@ -78,7 +78,7 @@ export function OutreachDialog({
     <PipelineDialog
       title={`Reach out to ${contact.fullName}`}
       description={`${contact.companyName} · ${RELATIONSHIP_LABELS[contact.relationship] ?? contact.relationship}`}
-      icon={Send}
+      icon={SendIcon}
       onClose={onClose}
     >
       <form
@@ -140,9 +140,9 @@ export function OutreachDialog({
                 onClick={() => void polish()}
               >
                 {polishing ? (
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
                 ) : (
-                  <Sparkles className="h-3 w-3" aria-hidden />
+                  <SparklesIcon className="h-3 w-3" aria-hidden />
                 )}
                 Polish with AI
               </Button>

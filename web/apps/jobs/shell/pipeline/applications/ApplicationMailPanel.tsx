@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Inbox, Mail, PenSquare, RefreshCw } from 'lucide-react';
+import { InboxIcon, MailIcon, PenSquareIcon, RefreshCwIcon } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
@@ -144,7 +144,7 @@ export function ApplicationMailPanel({
 
   const composeButton = canWrite ? (
     <Button size="xs" variant={empty ? 'ghost' : 'quiet'} onClick={() => setComposing(true)}>
-      <PenSquare className="h-3.5 w-3.5" aria-hidden />
+      <PenSquareIcon className="h-3.5 w-3.5" aria-hidden />
       Email
     </Button>
   ) : null;
@@ -157,7 +157,7 @@ export function ApplicationMailPanel({
       {/* One header row: the title, unread count, and the section's actions. */}
       <div className="ad-section__head">
         <h3 id={`application-mail-${app.id}`} className="ad-section__title">
-          <Mail aria-hidden />
+          <MailIcon aria-hidden />
           Messages
           {unread > 0 ? (
             <span className="jobs-tag ml-1 tabular-nums">
@@ -175,11 +175,11 @@ export function ApplicationMailPanel({
             aria-label="Refresh messages"
             title="Refresh messages"
           >
-            <RefreshCw size={12} aria-hidden />
+            <RefreshCwIcon size={12} aria-hidden />
           </Button>
           <Button asChild size="xs" variant="quiet">
             <Link to={inboxPath({ app: app.id })}>
-              <Inbox className="h-3.5 w-3.5" aria-hidden />
+              <InboxIcon className="h-3.5 w-3.5" aria-hidden />
               {state.status === 'ready' && state.total > state.threads.length
                 ? `All ${state.total}`
                 : 'Open in inbox'}

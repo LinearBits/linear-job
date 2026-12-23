@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { Check, CheckCircle2, Copy, ExternalLink, FileText, Mail, Sparkles } from 'lucide-react';
+import {
+  CheckIcon,
+  CheckCircle2Icon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  MailIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import {
@@ -92,6 +100,7 @@ export function JobManualApplyPanel({
           </p>
         </div>
         <button
+          tabIndex={0}
           type="button"
           onClick={onClose}
           className="text-[length:var(--fs-2xs)] font-medium text-ink3 hover:text-ink"
@@ -102,7 +111,7 @@ export function JobManualApplyPanel({
 
       {atsTip ? (
         <p className="mt-2 flex items-center gap-1.5 rounded-lg border border-edge bg-panel px-2.5 py-1.5 text-[length:var(--fs-2xs)] text-ink2">
-          <Sparkles className="size-3.5 shrink-0 text-[var(--jh-ink)]" aria-hidden />
+          <SparklesIcon className="size-3.5 shrink-0 text-[var(--jh-ink)]" aria-hidden />
           <span>
             <strong>{detectedAts?.name}:</strong> {atsTip}
           </span>
@@ -141,7 +150,7 @@ export function JobManualApplyPanel({
               className="inline-flex items-center gap-1.5 rounded-md bg-[var(--jh-ink)] px-2.5 py-1 text-[length:var(--fs-2xs)] font-semibold text-panel transition hover:opacity-90"
             >
               Open posting
-              <ExternalLink className="size-3" aria-hidden />
+              <ExternalLinkIcon className="size-3" aria-hidden />
             </a>
           ) : (
             <span className="text-[length:var(--fs-2xs)] text-ink3">No external URL</span>
@@ -153,34 +162,37 @@ export function JobManualApplyPanel({
           <div className="flex flex-wrap gap-1.5">
             {resumeText ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => void copyText('resume', resumeText)}
                 className="inline-flex items-center gap-1 rounded-md border border-edge bg-panel2 px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:text-ink"
               >
                 {copiedKey === 'resume' ? (
-                  <Check className="size-3 text-good" aria-hidden />
+                  <CheckIcon className="size-3 text-good" aria-hidden />
                 ) : (
-                  <FileText className="size-3" aria-hidden />
+                  <FileTextIcon className="size-3" aria-hidden />
                 )}
                 {copiedKey === 'resume' ? 'Copied résumé' : 'Copy résumé text'}
               </button>
             ) : null}
             {coverLetter?.body ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => void copyText('cover', coverLetter.body)}
                 className="inline-flex items-center gap-1 rounded-md border border-edge bg-panel2 px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:text-ink"
               >
                 {copiedKey === 'cover' ? (
-                  <Check className="size-3 text-good" aria-hidden />
+                  <CheckIcon className="size-3 text-good" aria-hidden />
                 ) : (
-                  <Mail className="size-3" aria-hidden />
+                  <MailIcon className="size-3" aria-hidden />
                 )}
                 {copiedKey === 'cover' ? 'Copied cover letter' : 'Copy cover letter'}
               </button>
             ) : null}
             {answers.slice(0, 3).map((ans) => (
               <button
+                tabIndex={0}
                 key={ans.id}
                 type="button"
                 onClick={() => void copyText(`ans-${ans.id}`, ans.answer)}
@@ -188,9 +200,9 @@ export function JobManualApplyPanel({
                 className="inline-flex max-w-[14rem] items-center gap-1 truncate rounded-md border border-edge bg-panel2 px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-ink2 hover:text-ink"
               >
                 {copiedKey === `ans-${ans.id}` ? (
-                  <Check className="size-3 shrink-0 text-good" aria-hidden />
+                  <CheckIcon className="size-3 shrink-0 text-good" aria-hidden />
                 ) : (
-                  <Copy className="size-3 shrink-0" aria-hidden />
+                  <CopyIcon className="size-3 shrink-0" aria-hidden />
                 )}
                 <span className="truncate">
                   {copiedKey === `ans-${ans.id}` ? 'Copied' : ans.question}
@@ -208,6 +220,7 @@ export function JobManualApplyPanel({
         <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge bg-panel px-3 py-2">
           <span className="font-medium text-ink">3. Track it in your pipeline</span>
           <button
+            tabIndex={alreadyApplied || busy ? -1 : 0}
             type="button"
             disabled={alreadyApplied || busy}
             onClick={onMarkApplied}
@@ -218,7 +231,7 @@ export function JobManualApplyPanel({
                 : 'border-edge bg-panel2 text-ink hover:border-ink',
             )}
           >
-            <CheckCircle2 className="size-3.5" aria-hidden />
+            <CheckCircle2Icon className="size-3.5" aria-hidden />
             {alreadyApplied ? 'Marked as applied' : 'Mark as applied'}
           </button>
         </li>

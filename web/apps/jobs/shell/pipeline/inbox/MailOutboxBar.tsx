@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, Loader2, Send } from 'lucide-react';
+import { AlertTriangleIcon, Loader2Icon, SendIcon } from 'lucide-react';
 import {
   hasPendingMail,
   outboxSnapshot,
@@ -48,11 +48,11 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
         {spoken}
       </span>
       {item.status === 'failed' ? (
-        <AlertTriangle className="h-4 w-4 shrink-0 text-bad" aria-hidden />
+        <AlertTriangleIcon className="h-4 w-4 shrink-0 text-bad" aria-hidden />
       ) : item.status === 'sending' ? (
-        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-ink3" aria-hidden />
+        <Loader2Icon className="h-4 w-4 shrink-0 animate-spin text-ink3" aria-hidden />
       ) : (
-        <Send className="h-4 w-4 shrink-0 text-accent" aria-hidden />
+        <SendIcon className="h-4 w-4 shrink-0 text-accent" aria-hidden />
       )}
       <span aria-hidden className="min-w-0 flex-1">
         <span className="block truncate font-semibold" title={item.label}>
@@ -76,6 +76,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
       {item.status === 'pending' ? (
         <>
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             aria-label={`Undo send: ${item.label}`}
@@ -84,6 +85,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             Undo
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             aria-label={`Send now: ${item.label}`}
@@ -95,6 +97,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
       ) : item.status === 'failed' ? (
         <>
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             aria-label={`Retry send: ${item.label}`}
@@ -103,6 +106,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             Retry
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             aria-label={`Edit: ${item.label}`}

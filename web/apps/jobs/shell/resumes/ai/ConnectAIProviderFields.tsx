@@ -1,5 +1,13 @@
 import type { ReactNode, RefObject } from 'react';
-import { Check, Eye, EyeOff, Globe, HardDrive, Loader2, Settings2 } from 'lucide-react';
+import {
+  CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
+  GlobeIcon,
+  HardDriveIcon,
+  Loader2Icon,
+  Settings2Icon,
+} from 'lucide-react';
 import type {
   AIProviderDefinition,
   AIProviderId,
@@ -54,6 +62,7 @@ export function ConnectAIProviderPicker({
     const isLocal = providerCategory(entry) === 'local';
     return (
       <button
+        tabIndex={off || busy ? -1 : 0}
         key={entry.id}
         type="button"
         className="rconnect__provider"
@@ -75,7 +84,7 @@ export function ConnectAIProviderPicker({
           </span>
         ) : null}
         {entry.id === provider.id ? (
-          <Check className="rconnect__provider-check" aria-hidden />
+          <CheckIcon className="rconnect__provider-check" aria-hidden />
         ) : null}
       </button>
     );
@@ -91,7 +100,7 @@ export function ConnectAIProviderPicker({
       {localProviders.length > 0 || customProviders.length > 0 ? (
         <fieldset className="rconnect__field">
           <legend className="rconnect__label flex items-center gap-1.5">
-            <HardDrive className="size-3.5" aria-hidden />
+            <HardDriveIcon className="size-3.5" aria-hidden />
             Local & custom endpoints
           </legend>
           <div className="rconnect__providers">
@@ -119,6 +128,7 @@ export function ConnectAIProviderPicker({
             .
           </span>
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             className="rconnect__secondary"
             onClick={onSwitchToSaved}
@@ -172,12 +182,13 @@ export function CustomEndpointFields({
       {provider.id === 'custom' && customPresets.length > 0 ? (
         <div className="rconnect__field">
           <span className="rconnect__label flex items-center gap-1">
-            <Globe className="size-3.5" aria-hidden />
+            <GlobeIcon className="size-3.5" aria-hidden />
             Quick presets
           </span>
           <div className="mt-1 flex flex-wrap gap-1.5">
             {customPresets.map((preset) => (
               <button
+                tabIndex={busy ? -1 : 0}
                 key={preset.id}
                 type="button"
                 className="rounded-md border border-edge bg-panel2 px-2 py-1 text-[length:var(--fs-2xs)] font-medium text-ink hover:bg-panel"
@@ -280,6 +291,7 @@ export function ModelPickerRow({
             />
             {saved && modelChangedFromSaved ? (
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="rconnect__secondary"
                 onClick={onSaveModel}
@@ -293,6 +305,7 @@ export function ModelPickerRow({
             <div className="flex flex-wrap gap-1">
               {suggestedModels.map((candidate) => (
                 <button
+                  tabIndex={busy ? -1 : 0}
                   key={candidate}
                   type="button"
                   onClick={() => onModelChange(candidate)}
@@ -312,7 +325,13 @@ export function ModelPickerRow({
       ) : (
         <p>
           Model <code>{model || provider.defaultModel}</code>
-          <button type="button" className="rconnect__link" onClick={onOpen} disabled={busy}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            className="rconnect__link"
+            onClick={onOpen}
+            disabled={busy}
+          >
             Change
           </button>
         </p>
@@ -386,6 +405,7 @@ export function ConnectAIProviderKeySection({
           aria-describedby={error ? `${ids}-error` : undefined}
         />
         <button
+          tabIndex={busy ? -1 : 0}
           type="button"
           className="rconnect__reveal"
           onClick={onToggleShowKey}
@@ -394,9 +414,9 @@ export function ConnectAIProviderKeySection({
           disabled={busy}
         >
           {showKey ? (
-            <EyeOff className="size-3.5" aria-hidden />
+            <EyeOffIcon className="size-3.5" aria-hidden />
           ) : (
-            <Eye className="size-3.5" aria-hidden />
+            <EyeIcon className="size-3.5" aria-hidden />
           )}
         </button>
       </div>
@@ -437,12 +457,19 @@ export function ConnectAIProviderFooter({
   return (
     <footer className="jobs-dialog__foot rconnect__foot">
       {phase === 'done' ? (
-        <button ref={doneRef} type="button" className="rconnect__primary" onClick={onClose}>
+        <button
+          tabIndex={0}
+          ref={doneRef}
+          type="button"
+          className="rconnect__primary"
+          onClick={onClose}
+        >
           Done
         </button>
       ) : needsSignIn ? null : (
         <>
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             className="rconnect__ghost"
             onClick={() => {
@@ -451,14 +478,21 @@ export function ConnectAIProviderFooter({
             }}
             disabled={busy}
           >
-            <Settings2 className="size-3.5" aria-hidden />
+            <Settings2Icon className="size-3.5" aria-hidden />
             All AI settings
           </button>
           <span className="flex-1" />
-          <button type="button" className="rconnect__secondary" onClick={onClose} disabled={busy}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            className="rconnect__secondary"
+            onClick={onClose}
+            disabled={busy}
+          >
             Cancel
           </button>
           <button
+            tabIndex={busy || loading || providerDisabled ? -1 : 0}
             type="button"
             className="rconnect__primary"
             onClick={onConnect}
@@ -466,7 +500,7 @@ export function ConnectAIProviderFooter({
           >
             {busy ? (
               <>
-                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                 Checking with {providerLabel}…
               </>
             ) : keyOptional && !hasApiKey ? (

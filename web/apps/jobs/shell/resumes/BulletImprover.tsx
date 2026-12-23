@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Loader2, Sparkles, X } from 'lucide-react';
+import { CheckIcon, Loader2Icon, SparklesIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
 import {
@@ -110,12 +110,17 @@ export function BulletImprover({
       <div className="flex flex-wrap items-center gap-1.5">
         {canUseAI && (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => void improve()}
             disabled={busy || trimmed === ''}
             className="resume-bullet-improve inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-ink2 transition-colors hover:text-ink disabled:opacity-50"
           >
-            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+            {busy ? (
+              <Loader2Icon className="h-3 w-3 animate-spin" />
+            ) : (
+              <SparklesIcon className="h-3 w-3" />
+            )}
             {busy ? 'Improving…' : 'Improve with AI'}
           </button>
         )}
@@ -128,6 +133,7 @@ export function BulletImprover({
               {quantificationTip(trimmed, role)}
             </span>
             <button
+              tabIndex={0}
               type="button"
               aria-label="Dismiss tip"
               title="Dismiss for this session"
@@ -137,7 +143,7 @@ export function BulletImprover({
               }}
               className="rounded p-0.5 text-ink3 hover:text-ink2"
             >
-              <X className="h-3 w-3" />
+              <XIcon className="h-3 w-3" />
             </button>
           </span>
         )}
@@ -156,6 +162,7 @@ export function BulletImprover({
           <p className={cn('mt-0.5 text-ink', chromeText.xs)}>{suggestion}</p>
           <div className="mt-1.5 flex gap-1.5">
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 onAccept(suggestion);
@@ -163,14 +170,15 @@ export function BulletImprover({
               }}
               className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-contrast)] transition hover:brightness-95"
             >
-              <Check className="h-3 w-3" /> Accept
+              <CheckIcon className="h-3 w-3" /> Accept
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setProposal(null)}
               className="inline-flex items-center gap-1 rounded-md border border-edge bg-panel2 px-1.5 py-0.5 text-[11px] font-medium text-ink2 transition hover:border-edge2"
             >
-              <X className="h-3 w-3" /> Discard
+              <XIcon className="h-3 w-3" /> Discard
             </button>
           </div>
         </div>

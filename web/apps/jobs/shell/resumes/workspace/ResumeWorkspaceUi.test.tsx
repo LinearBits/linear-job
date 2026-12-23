@@ -10,16 +10,22 @@ function SwappingDialog() {
   const [mode, setMode] = useState<'upload' | 'paste'>('upload');
   return (
     <>
-      <button type="button">Behind the dialog</button>
+      <button tabIndex={0} type="button">
+        Behind the dialog
+      </button>
       <ResumeDialog open onClose={vi.fn()} labelledBy="title">
         <h2 id="title">Add a résumé</h2>
-        <button type="button">Close</button>
+        <button tabIndex={0} type="button">
+          Close
+        </button>
         {mode === 'upload' ? (
-          <button type="button" onClick={() => setMode('paste')}>
+          <button tabIndex={0} type="button" onClick={() => setMode('paste')}>
             Paste text
           </button>
         ) : (
-          <button type="button">Import</button>
+          <button tabIndex={0} type="button">
+            Import
+          </button>
         )}
       </ResumeDialog>
     </>

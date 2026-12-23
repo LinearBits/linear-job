@@ -1,6 +1,13 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Check, Pencil, Plus, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  XIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -44,17 +51,18 @@ function WeekActivities({
         </h3>
         {count ? (
           <Button size="xs" variant="quiet" onClick={() => onLogActivity(week.weekEnding)}>
-            <Plus className="size-3" aria-hidden />
+            <PlusIcon className="size-3" aria-hidden />
             Add<span className="max-sm:sr-only"> to this week</span>
           </Button>
         ) : null}
         <button
+          tabIndex={0}
           type="button"
           aria-label="Close week details"
           onClick={onClose}
           className="grid size-8 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
         >
-          <X className="size-3.5" aria-hidden />
+          <XIcon className="size-3.5" aria-hidden />
         </button>
       </div>
       {count ? (
@@ -114,22 +122,24 @@ function WeekActivities({
                       {manual ? (
                         <span className="inline-flex items-center gap-0.5">
                           <button
+                            tabIndex={0}
                             type="button"
                             aria-label={`Edit ${name}`}
                             title="Edit"
                             onClick={() => onEditActivity(row.applicationId)}
                             className="grid size-8 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                           >
-                            <Pencil className="size-3.5" aria-hidden />
+                            <PencilIcon className="size-3.5" aria-hidden />
                           </button>
                           <button
+                            tabIndex={0}
                             type="button"
                             aria-label={`Delete ${name}`}
                             title="Delete"
                             onClick={() => onDeleteActivity(row.applicationId)}
                             className="grid size-8 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-bad focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                           >
-                            <Trash2 className="size-3.5" aria-hidden />
+                            <Trash2Icon className="size-3.5" aria-hidden />
                           </button>
                         </span>
                       ) : (
@@ -156,7 +166,7 @@ function WeekActivities({
             className="self-start sm:self-auto"
             onClick={() => onLogActivity(week.weekEnding)}
           >
-            <Plus className="size-3" aria-hidden />
+            <PlusIcon className="size-3" aria-hidden />
             Log activity for this week
           </Button>
         </div>
@@ -255,6 +265,7 @@ function RecentWeeksStrip({
                 />
               ) : (
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={label}
                   aria-expanded={expanded}
@@ -287,13 +298,13 @@ function RecentWeeksStrip({
                       <span className="text-[length:var(--fs-xs)] text-ink3">/ {min}</span>
                     ) : null}
                     {short ? (
-                      <AlertTriangle
+                      <AlertTriangleIcon
                         className="ml-auto size-3.5 self-center text-warn"
                         aria-hidden
                         data-verdict="short"
                       />
                     ) : met ? (
-                      <Check
+                      <CheckIcon
                         className="ml-auto size-3.5 self-center text-good"
                         aria-hidden
                         data-verdict="met"
@@ -329,7 +340,7 @@ function SyncProblem({ message, onRetry }: { message: string; onRetry: () => voi
       className="mb-2.5 flex flex-col gap-2 rounded-lg border border-edge border-l-2 border-l-warn bg-panel2 px-3 py-2 text-[length:var(--fs-xs)] text-ink2 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="flex min-w-0 items-start gap-2">
-        <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+        <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
         <span>{message}</span>
       </p>
       <Button size="xs" className="self-start max-sm:min-h-10 sm:self-auto" onClick={onRetry}>
@@ -409,16 +420,18 @@ export function WorkSearchRecentWeeksSection({
           <div className="flex flex-wrap items-center gap-1.5">
             {currentDeficit > 0 ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onLogActivity()}
                 className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"
               >
-                <Plus className="size-3" aria-hidden />
+                <PlusIcon className="size-3" aria-hidden />
                 Quick-log activity
               </button>
             ) : null}
             {totalActivities > 0 ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onCopyWeeksCsv}
                 className="jobs-btn-soft !h-7 !px-2.5 !text-[length:var(--fs-2xs)]"

@@ -1,13 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  BookmarkMinus,
-  BookmarkPlus,
-  Bot,
-  ChevronDown,
-  ChevronUp,
-  ExternalLink,
-  X,
+  BookmarkMinusIcon,
+  BookmarkPlusIcon,
+  BotIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ExternalLinkIcon,
+  XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -112,9 +112,9 @@ function PreviewActions({
           <Button size="xs" loading={saving} onClick={() => void save()}>
             {!saving &&
               (canRemove ? (
-                <BookmarkMinus className="size-3.5" aria-hidden />
+                <BookmarkMinusIcon className="size-3.5" aria-hidden />
               ) : (
-                <BookmarkPlus className="size-3.5" aria-hidden />
+                <BookmarkPlusIcon className="size-3.5" aria-hidden />
               ))}
             {canRemove ? 'Unsave' : guestSave ? 'Save on device' : 'Save'}
           </Button>
@@ -129,7 +129,7 @@ function PreviewActions({
               else setError(jobEligibility(job).reason);
             }}
           >
-            {aiApplyingJobId !== job.id && <Bot className="size-3.5" aria-hidden />}
+            {aiApplyingJobId !== job.id && <BotIcon className="size-3.5" aria-hidden />}
             {queued ? 'Wake AI Apply' : aiApplyProLocked ? 'AI Apply · Pro' : 'AI Apply'}
           </Button>
         )}
@@ -193,7 +193,7 @@ export function JobPreview(props: PreviewProps) {
             disabled={index === 0}
             onClick={() => onNavigate(index - 1)}
           >
-            <ChevronUp className="size-3.5" aria-hidden />
+            <ChevronUpIcon className="size-3.5" aria-hidden />
           </Button>
           <Button
             size="icon"
@@ -203,7 +203,7 @@ export function JobPreview(props: PreviewProps) {
             disabled={index + 1 >= count}
             onClick={() => onNavigate(index + 1)}
           >
-            <ChevronDown className="size-3.5" aria-hidden />
+            <ChevronDownIcon className="size-3.5" aria-hidden />
           </Button>
           <Button
             size="icon"
@@ -212,7 +212,7 @@ export function JobPreview(props: PreviewProps) {
             title="Close preview"
             onClick={onClose}
           >
-            <X className="size-3.5" aria-hidden />
+            <XIcon className="size-3.5" aria-hidden />
           </Button>
         </div>
       </div>
@@ -301,7 +301,7 @@ export function JobPreview(props: PreviewProps) {
                 }
               }}
             >
-              {sourceLabel(job.source)} <ExternalLink className="size-3 shrink-0" aria-hidden />
+              {sourceLabel(job.source)} <ExternalLinkIcon className="size-3 shrink-0" aria-hidden />
             </a>
           ) : (
             sourceLabel(job.source)

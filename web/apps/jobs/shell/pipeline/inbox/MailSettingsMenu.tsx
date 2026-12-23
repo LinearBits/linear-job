@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { ArrowUpRight, Loader2, Settings2 } from 'lucide-react';
+import { ArrowUpRightIcon, Loader2Icon, Settings2Icon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
@@ -34,13 +34,14 @@ export function MailSettingsMenu({
       trigger={(props) => (
         <button
           type="button"
+          tabIndex={0}
           {...props}
           className="jobs-btn-soft shrink-0"
           aria-label="Inbox settings"
           title="Inbox settings"
           onClick={() => setOpen((value) => !value)}
         >
-          <Settings2 className="h-3.5 w-3.5" aria-hidden />
+          <Settings2Icon className="h-3.5 w-3.5" aria-hidden />
           <span className="max-xl:sr-only">Settings</span>
         </button>
       )}
@@ -107,7 +108,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
           />
         ) : signature === null ? (
           <p className="flex items-center gap-1.5 text-[11.5px] text-ink3">
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…
+            <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> Loading…
           </p>
         ) : (
           <>
@@ -142,13 +143,14 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
                 {signatureState === 'saved' ? 'Signature saved' : ''}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={signatureState === 'saving' || signature === savedSignature}
                 onClick={() => void saveSignature()}
               >
                 {signatureState === 'saving' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : null}
                 Save signature
               </button>
@@ -165,6 +167,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
         <div role="radiogroup" aria-labelledby={`${ids}-undo`} className="flex flex-wrap gap-1">
           {UNDO_SECONDS_CHOICES.map((seconds) => (
             <button
+              tabIndex={0}
               key={seconds}
               type="button"
               role="radio"
@@ -197,7 +200,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
           >
             Open full pipeline &amp; inbox settings
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </Link>
         ) : (
           <a
@@ -205,7 +208,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
           >
             Open full pipeline &amp; inbox settings
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </a>
         )}
       </div>

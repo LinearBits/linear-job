@@ -2,15 +2,15 @@ import { PrivateReminderLink } from '@jobs/shell/privateWorkspace/PrivateReminde
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  BarChart3,
-  KeyRound,
-  Plus,
-  RefreshCw,
-  Rocket,
-  RotateCcw,
-  Sparkles,
-  X,
+  ArrowRightIcon,
+  BarChart3Icon,
+  KeyRoundIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  RocketIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  XIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -94,7 +94,7 @@ function VisitorCard() {
   return (
     <section aria-labelledby="jobs-home-visitor" className="jobs-visitor-card">
       <span className="jobs-visitor-card__icon" aria-hidden>
-        <Sparkles className="size-4" />
+        <SparklesIcon className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <h2 id="jobs-home-visitor" className="jobs-visitor-card__title">
@@ -105,12 +105,13 @@ function VisitorCard() {
         </p>
       </div>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => openAuthDialog({ source: 'jobs-home-hero' })}
         className="jobs-visitor-card__action"
       >
         Sign in
-        <ArrowRight className="size-3.5" aria-hidden />
+        <ArrowRightIcon className="size-3.5" aria-hidden />
       </button>
     </section>
   );
@@ -158,7 +159,7 @@ function SetupChip() {
         className="jobs-setup-chip__link"
         title={`Finish setting up: ${done} of ${total} steps done`}
       >
-        <Rocket className="size-3.5 text-[var(--jh)]" aria-hidden />
+        <RocketIcon className="size-3.5 text-[var(--jh)]" aria-hidden />
         <span>
           Setup{' '}
           <span className="tabular-nums">
@@ -167,6 +168,7 @@ function SetupChip() {
         </span>
       </Link>
       <button
+        tabIndex={0}
         type="button"
         aria-label="Hide setup reminder"
         title="Hide setup reminder"
@@ -180,7 +182,7 @@ function SetupChip() {
           setDismissed(true);
         }}
       >
-        <X className="size-3" aria-hidden />
+        <XIcon className="size-3" aria-hidden />
       </button>
     </span>
   );
@@ -291,7 +293,7 @@ function JobsHomeContent() {
             {(close) => (
               <>
                 <MenuItem
-                  icon={BarChart3}
+                  icon={BarChart3Icon}
                   hue="sky"
                   label="Weekly report"
                   hint="Your week in numbers, with CSV export"
@@ -300,7 +302,7 @@ function JobsHomeContent() {
                   onClick={() => setReportOpen(true)}
                 />
                 <MenuItem
-                  icon={KeyRound}
+                  icon={KeyRoundIcon}
                   hue="amber"
                   label="AI providers"
                   hint="Connect Claude, ChatGPT, Gemini, Ollama, or any LLM"
@@ -311,7 +313,7 @@ function JobsHomeContent() {
             )}
           </MoreMenu>
           <Link to={`${JOBS_PATHS.pipeline}?add=1`} className="jobs-home-add">
-            <Plus className="size-3.5" aria-hidden />
+            <PlusIcon className="size-3.5" aria-hidden />
             Add a job
           </Link>
         </div>
@@ -322,11 +324,11 @@ function JobsHomeContent() {
           role="status"
           className="flex flex-wrap items-center gap-2 rounded-[calc(var(--radius)+0.25rem)] border border-border-default bg-surface-100 px-3 py-2 text-[length:var(--fs-xs)] text-foreground-light"
         >
-          <RefreshCw className="size-3.5 shrink-0 text-[var(--jh)]" aria-hidden />
+          <RefreshCwIcon className="size-3.5 shrink-0 text-[var(--jh)]" aria-hidden />
           <span className="min-w-0 flex-1">
             Some cards could not refresh. Showing earlier data.
           </span>
-          <button type="button" onClick={retry} className="jobs-card__link">
+          <button tabIndex={0} type="button" onClick={retry} className="jobs-card__link">
             Retry
           </button>
         </div>
@@ -351,8 +353,8 @@ function JobsHomeContent() {
       ) : (
         <p className="jobs-home-empty">
           The other Home cards are hidden.
-          <button type="button" onClick={layout.reset} className="jobs-card__link">
-            <RotateCcw className="size-3" aria-hidden />
+          <button tabIndex={0} type="button" onClick={layout.reset} className="jobs-card__link">
+            <RotateCcwIcon className="size-3" aria-hidden />
             Show all cards
           </button>
         </p>

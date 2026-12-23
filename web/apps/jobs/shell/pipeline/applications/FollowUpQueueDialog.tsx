@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { BellRing } from 'lucide-react';
+import { BellRingIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -130,7 +130,7 @@ export function FollowUpQueueDialog({
       <PipelineDialog
         title="Follow-up queue"
         description="Review reminders, prepare a message and record the outcome."
-        icon={BellRing}
+        icon={BellRingIcon}
         onClose={onClose}
         className="max-w-3xl"
       >

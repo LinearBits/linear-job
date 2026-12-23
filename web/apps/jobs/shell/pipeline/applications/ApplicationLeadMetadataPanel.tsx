@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BellRing, CalendarClock, Check, Loader2, Tag } from 'lucide-react';
+import { BellRingIcon, CalendarClockIcon, CheckIcon, Loader2Icon, TagIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import {
@@ -172,7 +172,7 @@ export function ApplicationLeadMetadataPanel({
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[length:var(--fs-xs)] font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-1.5">
-          <Tag className="h-3.5 w-3.5 text-ink3" aria-hidden />
+          <TagIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
           Lead details &amp; follow-up
         </span>
         <span className="truncate font-normal text-ink3">
@@ -308,12 +308,13 @@ export function ApplicationLeadMetadataPanel({
               className="flex items-center justify-between font-medium text-ink2"
             >
               <span className="inline-flex items-center gap-1">
-                <CalendarClock className="h-3 w-3 text-ink3" aria-hidden />
+                <CalendarClockIcon className="h-3 w-3 text-ink3" aria-hidden />
                 Next follow-up
               </span>
               {canWrite ? (
                 <span className="flex items-center gap-1">
                   <button
+                    tabIndex={0}
                     type="button"
                     className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                     onClick={() => setNextFollowUp(localDayAfter(3))}
@@ -321,6 +322,7 @@ export function ApplicationLeadMetadataPanel({
                     +3d
                   </button>
                   <button
+                    tabIndex={0}
                     type="button"
                     className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                     onClick={() => setNextFollowUp(localDayAfter(7))}
@@ -329,6 +331,7 @@ export function ApplicationLeadMetadataPanel({
                   </button>
                   {nextFollowUp ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="rounded px-1 text-[11px] font-medium text-ink3 hover:bg-panel2 hover:text-ink"
                       onClick={() => setNextFollowUp('')}
@@ -387,7 +390,7 @@ export function ApplicationLeadMetadataPanel({
                   })
                 }
               >
-                <BellRing className="h-3 w-3" aria-hidden />
+                <BellRingIcon className="h-3 w-3" aria-hidden />
                 Snooze 3d
               </Button>
               {app.snoozedUntil ? (
@@ -405,7 +408,7 @@ export function ApplicationLeadMetadataPanel({
             <div className="flex items-center gap-2">
               {savedFlash ? (
                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-good">
-                  <Check className="h-3 w-3" aria-hidden />
+                  <CheckIcon className="h-3 w-3" aria-hidden />
                   Synced
                 </span>
               ) : null}
@@ -416,7 +419,7 @@ export function ApplicationLeadMetadataPanel({
                 disabled={saving}
                 onClick={() => void save()}
               >
-                {saving ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+                {saving ? <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> : null}
                 Save lead details
               </Button>
             </div>

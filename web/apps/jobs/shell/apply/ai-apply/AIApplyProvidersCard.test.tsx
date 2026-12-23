@@ -30,6 +30,7 @@ vi.mock('@/surfaces/account/settings/AiProvidersPanel', () => ({
     account.providerOnChange = onChange;
     return (
       <button
+        tabIndex={0}
         type="button"
         onClick={() =>
           onChange({

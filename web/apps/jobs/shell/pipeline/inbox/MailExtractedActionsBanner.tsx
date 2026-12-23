@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { BellPlus, CalendarPlus, DollarSign, ExternalLink, Sparkles } from 'lucide-react';
+import {
+  BellPlusIcon,
+  CalendarPlusIcon,
+  DollarSignIcon,
+  ExternalLinkIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import {
@@ -78,7 +84,7 @@ export function MailExtractedActionsBanner({
       {/* A real basis, so on a phone the buttons wrap under the text instead of squeezing it. */}
       <div className="min-w-0 flex-[1_1_14rem] space-y-0.5">
         <div className="flex flex-wrap items-center gap-1.5 font-semibold text-ink">
-          <Sparkles className="h-3.5 w-3.5 text-[var(--jh-ink)]" aria-hidden />
+          <SparklesIcon className="h-3.5 w-3.5 text-[var(--jh-ink)]" aria-hidden />
           <span>
             {extracted.detectedKind === 'interview_invite'
               ? `Detected interview details${extracted.roundName ? `: ${extracted.roundName}` : ''}`
@@ -107,7 +113,7 @@ export function MailExtractedActionsBanner({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-medium text-[var(--jh-ink)] hover:underline"
             >
-              Join link <ExternalLink className="h-3 w-3" aria-hidden />
+              Join link <ExternalLinkIcon className="h-3 w-3" aria-hidden />
             </a>
           ))}
         </div>
@@ -121,7 +127,7 @@ export function MailExtractedActionsBanner({
             disabled={busyAction !== null}
             onClick={() => void triggerAction('schedule_interview')}
           >
-            <CalendarPlus className="h-3 w-3" aria-hidden />
+            <CalendarPlusIcon className="h-3 w-3" aria-hidden />
             {doneAction === 'schedule_interview' ? 'Added to loop' : 'Sync interview round'}
           </Button>
         ) : null}
@@ -132,7 +138,7 @@ export function MailExtractedActionsBanner({
             disabled={busyAction !== null}
             onClick={() => void triggerAction('log_offer')}
           >
-            <DollarSign className="h-3 w-3" aria-hidden />
+            <DollarSignIcon className="h-3 w-3" aria-hidden />
             {doneAction === 'log_offer' ? 'Offer logged' : 'Log offer'}
           </Button>
         ) : null}
@@ -142,7 +148,7 @@ export function MailExtractedActionsBanner({
           disabled={busyAction !== null}
           onClick={() => void triggerAction('add_deadline_reminder')}
         >
-          <BellPlus className="h-3 w-3" aria-hidden />
+          <BellPlusIcon className="h-3 w-3" aria-hidden />
           {doneAction === 'add_deadline_reminder' ? 'Reminder set' : 'Add reminder'}
         </Button>
       </div>

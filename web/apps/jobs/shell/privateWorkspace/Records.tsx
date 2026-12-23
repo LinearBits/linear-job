@@ -1,5 +1,12 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, BookOpen, Calculator, ChevronRight, Folder, Search } from 'lucide-react';
+import {
+  ArrowUpIcon,
+  BookOpenIcon,
+  CalculatorIcon,
+  ChevronRightIcon,
+  FolderIcon,
+  SearchIcon,
+} from 'lucide-react';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { formatFileSize } from '@jobs/shell/resumes/data/resumeFormats';
@@ -36,7 +43,7 @@ function FileRows({
         <div key={item.meta?.id ?? item.file.id} className="records-row">
           <span className="records-format">{item.fmt}</span>
           <div>
-            <button type="button" className="records-title" onClick={() => open(item)}>
+            <button tabIndex={0} type="button" className="records-title" onClick={() => open(item)}>
               {item.label}
             </button>
             <p>
@@ -70,6 +77,7 @@ function FileRows({
             ) : null}
           </span>
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-soft"
             aria-label={'Details for ' + item.label}
@@ -81,6 +89,7 @@ function FileRows({
       ))}
       {rows.length > limit && (
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft m-2"
           onClick={() => setLimit((n) => n + perPage)}
@@ -117,6 +126,7 @@ function Results({
   return (
     <>
       <button
+        tabIndex={0}
         type="button"
         className="records-link"
         onClick={() => setExpanded(all ? new Set() : new Set(groups.map(([name]) => name)))}
@@ -128,6 +138,7 @@ function Results({
         {groups.map(([label, items]) => (
           <div key={label}>
             <button
+              tabIndex={0}
               type="button"
               aria-expanded={expanded.has(label)}
               className="records-group"
@@ -138,8 +149,8 @@ function Results({
                 setExpanded(next);
               }}
             >
-              <ChevronRight size={14} aria-hidden />
-              <Folder size={16} aria-hidden />
+              <ChevronRightIcon size={14} aria-hidden />
+              <FolderIcon size={16} aria-hidden />
               <span>{label}</span>
               <meter
                 aria-hidden="true"
@@ -314,20 +325,30 @@ function RecordsBrowser({
                 </optgroup>
               ))}
             </select>
-            <button type="button" className="jobs-btn-soft" onClick={() => setPanel('guide')}>
-              <BookOpen size={15} aria-hidden /> Archive guide
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => setPanel('guide')}
+            >
+              <BookOpenIcon size={15} aria-hidden /> Archive guide
             </button>
           </>
         )}
         {calculator && (
-          <button type="button" className="jobs-btn-soft" onClick={() => setPanel('calculator')}>
-            <Calculator size={15} aria-hidden /> Hours calculator
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-soft"
+            onClick={() => setPanel('calculator')}
+          >
+            <CalculatorIcon size={15} aria-hidden /> Hours calculator
           </button>
         )}
       </div>
       <div className="records-actions">
         <label className="records-search">
-          <Search size={15} aria-hidden />
+          <SearchIcon size={15} aria-hidden />
           <input
             ref={search}
             aria-label="Search files"
@@ -363,7 +384,12 @@ function RecordsBrowser({
           />
         )}
         {filtered && (
-          <button type="button" className="records-link" onClick={() => setFilters(clear)}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="records-link"
+            onClick={() => setFilters(clear)}
+          >
             Clear filters
           </button>
         )}
@@ -372,6 +398,7 @@ function RecordsBrowser({
         <div className="records-actions">
           {personal.shortcuts.map((term) => (
             <button
+              tabIndex={0}
               type="button"
               className="records-shortcut"
               key={term}
@@ -399,6 +426,7 @@ function RecordsBrowser({
           change={setMode}
         />
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           aria-pressed={compact}
@@ -412,6 +440,7 @@ function RecordsBrowser({
           {personal.blocked && <SourceLink url={personal.blocked} label="Original message" />}
           {personal.report && (
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               onClick={() => openFile(personal.report!)}
@@ -425,7 +454,12 @@ function RecordsBrowser({
         <div className="records-actions">
           <p>{filtered ? 'No files match your filters.' : 'No files here yet.'}</p>
           {filtered && (
-            <button type="button" className="jobs-btn-soft" onClick={() => setFilters(clear)}>
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => setFilters(clear)}
+            >
               Show all
             </button>
           )}
@@ -440,8 +474,13 @@ function RecordsBrowser({
           details={setPanel}
         />
       )}
-      <button type="button" className="records-link" onClick={() => search.current?.focus()}>
-        <ArrowUp size={14} aria-hidden /> Back to search
+      <button
+        tabIndex={0}
+        type="button"
+        className="records-link"
+        onClick={() => search.current?.focus()}
+      >
+        <ArrowUpIcon size={14} aria-hidden /> Back to search
       </button>
       {panel === 'guide' && catalog && (
         <RecordsGuide catalog={catalog} openFile={preview} close={close} />

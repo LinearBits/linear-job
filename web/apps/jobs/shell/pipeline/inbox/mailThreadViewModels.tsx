@@ -1,4 +1,4 @@
-import { Bell, Briefcase, CalendarClock, Mail } from 'lucide-react';
+import { BellIcon, BriefcaseIcon, CalendarClockIcon, MailIcon } from 'lucide-react';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import type { EmailMessage, FirstPartyMessage } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { ComposeInitial } from './EmailComposeDialog';
@@ -47,7 +47,7 @@ export function buildInboxRowModel(
       preview: firstLine,
       at: item.at,
       unread: n.readAt ? 0 : 1,
-      avatarIcon: n.kind.includes('interview') ? <CalendarClock /> : <Bell />,
+      avatarIcon: n.kind.includes('interview') ? <CalendarClockIcon /> : <BellIcon />,
     };
   }
   if (item.source === 'first-party') {
@@ -62,7 +62,7 @@ export function buildInboxRowModel(
       at: item.at,
       unread: t.unreadCount,
       avatarName: t.organizationName,
-      avatarIcon: <Briefcase />,
+      avatarIcon: <BriefcaseIcon />,
       badge: { text: 'Employer', hue: 'teal' },
       draft: draftSet.has(draftKey('first-party', t.id)),
     };
@@ -93,7 +93,7 @@ export function buildInboxRowModel(
     count: t.messageCount,
     draft: draftSet.has(draftKey('mail', t.id)),
     avatarName: senderLabel(t.counterpartName, t.counterpart),
-    avatarIcon: <Mail />,
+    avatarIcon: <MailIcon />,
   };
 }
 

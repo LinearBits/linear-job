@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { ClipboardPaste, FileUp, KeyRound, Loader2 } from 'lucide-react';
+import { ClipboardPasteIcon, FileUpIcon, KeyRoundIcon, Loader2Icon } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { UploadGlyph } from './UploadGlyph';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
@@ -255,11 +255,12 @@ export function ResumeIntake({
       </p>
       {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={openConnect}
           className="inline-flex items-center gap-1.5 font-medium text-ink underline underline-offset-2"
         >
-          <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden />
           Connect LLM provider
         </button>
       ) : null}
@@ -279,7 +280,11 @@ export function ResumeIntake({
       {!busy && !blocked ? (
         <label htmlFor={inputId} aria-hidden className="resume-intake__target" />
       ) : null}
-      {busy ? <Loader2 className="size-7 animate-spin text-accent" aria-hidden /> : <UploadGlyph />}
+      {busy ? (
+        <Loader2Icon className="size-7 animate-spin text-accent" aria-hidden />
+      ) : (
+        <UploadGlyph />
+      )}
       <div className="resume-intake__copy" role={busy ? 'status' : undefined}>
         <h2 id={headingId} className="resume-intake__title">
           {atLimit
@@ -307,20 +312,22 @@ export function ResumeIntake({
       {!busy && !blocked ? (
         <div className="resume-intake__actions">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => inputRef.current?.click()}
             className={compact ? 'jobs-btn-soft' : 'jobs-btn-hue'}
           >
-            <FileUp size={15} aria-hidden />
+            <FileUpIcon size={15} aria-hidden />
             {compact ? 'Upload' : 'Choose a file'}
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={onPasteText}
             className="jobs-btn-soft"
             aria-label={compact ? 'Paste text' : 'Paste text instead'}
           >
-            <ClipboardPaste size={15} aria-hidden />
+            <ClipboardPasteIcon size={15} aria-hidden />
             Paste text
           </button>
         </div>

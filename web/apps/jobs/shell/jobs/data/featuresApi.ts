@@ -1,325 +1,104 @@
-import {
-  ApiRequestError,
-  platformFetch,
-  platformFetchResult,
-} from '@jobs/platform/api/platformClient';
+import { platformFetch, platformFetchResult } from '@jobs/platform/api/platformClient';
+import type {
+  ApplicationEventItem,
+  CompBenchmarkResult,
+  CompanySuggestionRecord,
+  CompanyWatchRecord,
+  CountryFacetItem,
+  DueReminderItem,
+  GlobalMarketTrends,
+  InterviewPrepNoteRecord,
+  JobBookmarkItem,
+  JobMuteItem,
+  JobOfferRecord,
+  JobSignalsBreakdown,
+  JobSourceSighting,
+  JobSponsorshipAnalysis,
+  SavedSearchFeedConfig,
+  SearchFunnelAnalytics,
+  SimilarJobItem,
+  SkillGapReport,
+  StaleApplicationNudge,
+} from './featuresTypes';
 
-export * from './followUpApi';
-export * from './pipelineVelocityApi';
-
-export interface CountryFacetItem {
-  country: string;
-  count: number;
-}
-
-export interface JobBookmarkItem {
-  id: string;
-  jobId: string;
-  collection: string;
-  note: string;
-  priority: number;
-  title?: string;
-  companyName?: string;
-  companySlug?: string;
-  companyLogoUrl?: string;
-  location?: string;
-  remote?: boolean;
-  jobStatus?: string;
-  applyUrl?: string;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  roleCategory?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface JobMuteItem {
-  id: string;
-  kind: 'job' | 'company' | 'keyword';
-  targetId?: string;
-  targetValue?: string;
-  reason?: string;
-  createdAt: string;
-}
-
-export interface JobSourceSighting {
-  id: number;
-  canonicalJobId: string;
-  sourceJobId: string;
-  source: string;
-  companyName: string;
-  externalId: string;
-  applyUrl: string;
-  jobStatus: string;
-  firstSeenAt: string;
-  lastSeenAt: string;
-}
-
-export interface SimilarJobItem {
-  id: string;
-  companyId: string;
-  companyName: string;
-  companySlug: string;
-  companyAtsProvider: string;
-  companyLogoUrl?: string;
-  title: string;
-  location: string;
-  remote: boolean;
-  department: string;
-  roleCategory: string;
-  seniority: string;
-  salaryMin?: number;
-  salaryMax?: number;
-  salaryCurrency?: string;
-  applyUrl: string;
-  ghostScore: number;
-  skills: string[];
-  postedAt?: string;
-  firstSeenAt: string;
-}
-
-export interface SavedSearchFeedConfig {
-  id: string;
-  feedToken?: string;
-  webhookUrl?: string;
-  jsonFeedUrl?: string;
-  rssFeedUrl?: string;
-}
-
-interface JobSignalFactor {
-  key: string;
-  label: string;
-  impact: number;
-  detail: string;
-}
-
-export interface JobSignalsBreakdown {
-  jobId: string;
-  ghostScore: number;
-  riskTier: 'low' | 'moderate' | 'high';
-  freshnessTier: 'hot' | 'fresh' | 'aging' | 'stale' | 'unknown';
-  ageDays: number;
-  lastSeenHours: number;
-  hasSalary: boolean;
-  isDirectAts: boolean;
-  sourceCount: number;
-  repostedCount: number;
-  status: string;
-  recommendation: string;
-  factors: JobSignalFactor[];
-}
-
-export interface CompBenchmarkResult {
-  roleCategory?: string;
-  country?: string;
-  seniority?: string;
-  currency: string;
-  sampleSize: number;
-  min: number;
-  p25: number;
-  p50: number;
-  p75: number;
-  p90: number;
-  max: number;
-  offeredAnnual?: number;
-  offeredPercentile?: number;
-}
-
-interface SponsorshipFlag {
-  code: string;
-  label: string;
-  sentiment: 'positive' | 'restrictive' | 'neutral';
-  explanation: string;
-}
-
-export interface JobSponsorshipAnalysis {
-  jobId: string;
-  status: 'yes' | 'no' | 'unspecified';
-  details?: string;
-  summary: string;
-  flags: SponsorshipFlag[];
-  usCitizenRequired: boolean;
-  clearanceRequired: boolean;
-  visaSupport: boolean;
-}
-
-export interface ApplicationEventItem {
-  id: string;
-  applicationId: string;
-  kind:
-    | 'stage_change'
-    | 'status_change'
-    | 'note'
-    | 'call'
-    | 'reminder'
-    | 'outreach'
-    | 'email'
-    | 'milestone'
-    | 'kit_built';
-  fromStatus?: string;
-  toStatus?: string;
-  note: string;
-  dueAt?: string;
-  completedAt?: string;
-  createdAt: string;
-}
-
-export interface DueReminderItem {
-  id: string;
-  applicationId: string;
-  note: string;
-  dueAt?: string;
-  createdAt: string;
-  jobTitle: string;
-  jobCompany: string;
-  applicationStatus: string;
-}
-
-export interface StaleApplicationNudge {
-  applicationId: string;
-  jobTitle: string;
-  jobCompany: string;
-  status: string;
-  daysInStage: number;
-  stageSince: string;
-  updatedAt: string;
-  suggestedNote: string;
-}
-
-export interface JobOfferRecord {
-  id: string;
-  applicationId?: string;
-  companyName: string;
-  roleTitle: string;
-  currency: string;
-  baseSalary: number;
-  annualBonusPct: number;
-  signOnBonus: number;
-  equityTotal: number;
-  equityVestYears: number;
-  benefitsAnnual: number;
-  ptoDays: number;
-  remote: boolean;
-  location: string;
-  status: 'pending' | 'negotiating' | 'accepted' | 'declined' | 'expired';
-  notes: string;
-  expiresAt?: string;
-  createdAt: string;
-  updatedAt: string;
-  annualBonusAmount: number;
-  annualEquity: number;
-  year1TotalComp: number;
-  recurringTotalComp: number;
-  effectiveHourly: number;
-}
-
-export interface PrepChecklistItem {
-  id: string;
-  label: string;
-  done: boolean;
-}
-
-export interface InterviewPrepNoteRecord {
-  id: string;
-  applicationId: string;
-  jobCompany?: string;
-  jobTitle?: string;
-  roundName: string;
-  roundType: string;
-  scheduledAt?: string;
-  interviewers: string;
-  questionsAsked: string;
-  notes: string;
-  rating?: number;
-  outcome: 'upcoming' | 'passed' | 'mixed' | 'failed';
-  prepChecklist?: PrepChecklistItem[];
-  thankYouSentAt?: string;
-  recommendedProblemIds?: string[];
-  createdAt: string;
-  updatedAt: string;
-}
-
-export interface SkillGapReport {
-  jobId: string;
-  resumeId: string;
-  readinessPct: number;
-  verdict: string;
-  confidence: string;
-  matchedSkills: string[];
-  missingSkills: string[];
-  resumeOnlySkills: string[];
-  recommendations: string[];
-}
-
-export interface CompanyWatchRecord {
-  id: string;
-  companyId: string;
-  companyName?: string;
-  companySlug?: string;
-  companyLogoUrl?: string;
-  roleCategories: string[];
-  remoteOnly: boolean;
-  keyword: string;
-  active: boolean;
-  activeJobs: number;
-  lastNotifiedAt?: string;
-  createdAt: string;
-  /** The directory card (employer) the watched board belongs to; set when listed. */
-  employerId?: string;
-}
-
-interface WeeklyFunnelPoint {
-  weekStart: string;
-  applied: number;
-  interviewing: number;
-  offers: number;
-  rejected: number;
-}
-
-export interface SearchFunnelAnalytics {
-  windowDays: number;
-  totalTracked: number;
-  savedCount: number;
-  appliedCount: number;
-  interviewCount: number;
-  offerCount: number;
-  rejectedCount: number;
-  withdrawnCount: number;
-  activeOffers: number;
-  interviewRate: number;
-  offerRate: number;
-  weeklyActivity: WeeklyFunnelPoint[];
-}
-
-export interface CompanySuggestionRecord {
-  id: string;
-  companyName: string;
-  careersUrl: string;
-  detectedProvider: string;
-  detectedToken: string;
-  status: string;
-  notes: string;
-  promotedCompanyId?: string;
-  discoverySummary?: string;
-  liveJobCount?: number;
-  createdAt: string;
-  reviewedAt?: string;
-}
-
-export interface GlobalMarketTrends {
-  windowDays: number;
-  country?: string;
-  totalRecentJobs: number;
-  totalPriorJobs: number;
-  velocityDeltaPct: number;
-  remoteSharePct: number;
-  salaryDisclosurePct: number;
-  risingSkills: { skill: string; recentCount: number; priorCount: number; growthPct: number }[];
-  topHubs: { country: string; activeJobs: number; remoteJobs: number; remoteShare: number }[];
-}
-
-// --- API functions ---
+export {
+  actOnFollowUp,
+  fetchRoleFastTrackPlaybook,
+  getDailyBattlePlan,
+  listFollowUpQueue,
+} from './followUpApi';
+export type {
+  DailyBattlePlan,
+  FastHirePlaybook,
+  FollowUpQueueItem,
+  OutreachScript,
+  PeopleSearchLink,
+  RoleFastTrackPlaybook,
+  SprintTask,
+  WarmContactMatch,
+} from './followUpApi';
+export { getPipelineVelocity } from './pipelineVelocityApi';
+export type {
+  FunnelDiagnosticTip,
+  JobTypeConversionStat,
+  LeadSourceConversionStat,
+  PipelineVelocityReport,
+} from './pipelineVelocityApi';
+export {
+  applyMailExtractedAction,
+  auditSavedAnswers,
+  autofixAIApplyPreflight,
+  buildNegotiationPlan,
+  checkReapplyConflicts,
+  createJobPrepPlan,
+  getAIApplyATSHealth,
+  getApplicationOffer,
+  getMailExtractedActions,
+  getNetworkOverview,
+  getWeeklyCareerReport,
+  listInterviewLoops,
+  quickContactOutreach,
+  submitCareerLaunchpad,
+  testSavedSearchWebhook,
+  weeklyCareerReportExportPath,
+} from './featuresNetworkReportsApi';
+export type {
+  ATSProviderHealth,
+  AnswerAuditIssue,
+  AnswerAuditReport,
+  ApplicationEventItem,
+  CareerLaunchpadResponse,
+  CompBenchmarkResult,
+  CompanySuggestionRecord,
+  CompanyWatchRecord,
+  CountryFacetItem,
+  DueReminderItem,
+  ExtractedMailActions,
+  GlobalMarketTrends,
+  InterviewLoopApp,
+  InterviewPrepNoteRecord,
+  JobBookmarkItem,
+  JobMuteItem,
+  JobOfferRecord,
+  JobSignalsBreakdown,
+  JobSourceSighting,
+  JobSponsorshipAnalysis,
+  NegotiationPlan,
+  NetworkContactOverview,
+  NetworkFilter,
+  NetworkOverviewPage,
+  NetworkOverviewQuery,
+  PrepChecklistItem,
+  ReapplyConflict,
+  SavedSearchFeedConfig,
+  SearchFunnelAnalytics,
+  SimilarJobItem,
+  SiteCooldownHealth,
+  SkillGapReport,
+  StaleApplicationNudge,
+  WebhookTestResult,
+  WeeklyCareerReport,
+} from './featuresTypes';
 
 export async function listCountryFacets(status = 'active'): Promise<CountryFacetItem[]> {
   const qs = status ? `?status=${encodeURIComponent(status)}` : '';
@@ -695,455 +474,4 @@ export async function getGlobalMarketTrends(
   if (country) sp.set('country', country);
   const res = await platformFetch<{ trends: GlobalMarketTrends }>(`/api/jobs/market/trends?${sp}`);
   return res?.trends ?? null;
-}
-
-// --- Commercial Enhancements (#1-#11, #16, #18, #20) ---
-
-export interface ReapplyConflict {
-  targetId: string;
-  company: string;
-  title: string;
-  priorApplicationId: string;
-  priorTitle: string;
-  priorStatus: string;
-  priorAppliedAt: string;
-  cooldownEndsAt: string;
-  daysRemaining: number;
-  matchKind: 'exact_job' | 'company_role' | 'canonical_url';
-}
-
-export function checkReapplyConflicts(body: {
-  jobIds?: string[];
-  applicationIds?: string[];
-  company?: string;
-  title?: string;
-  url?: string;
-}) {
-  return platformFetchResult<{ cooldownDays: number; conflicts: ReapplyConflict[] }>(
-    '/api/jobs/ai-apply/reapply-check',
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
-}
-
-export interface ExtractedMailActions {
-  threadId: string;
-  applicationId?: string;
-  detectedKind: 'interview_invite' | 'assessment_invite' | 'offer' | 'deadline' | '';
-  suggestedAction: 'schedule_interview' | 'add_deadline_reminder' | 'log_offer' | '';
-  roundType?: string;
-  roundName?: string;
-  meetingUrls: string[];
-  dateHints: string[];
-  compHints: string[];
-  estimatedBase?: number;
-  deadlineSummary?: string;
-}
-
-export async function getMailExtractedActions(
-  threadId: string,
-): Promise<ExtractedMailActions | null> {
-  const res = await platformFetch<{ extracted: ExtractedMailActions }>(
-    `/api/jobs/mail/threads/${encodeURIComponent(threadId)}/extracted-actions`,
-  );
-  return res?.extracted ?? null;
-}
-
-export function applyMailExtractedAction(
-  threadId: string,
-  body: {
-    action: 'schedule_interview' | 'add_deadline_reminder' | 'log_offer';
-    roundName?: string;
-    roundType?: string;
-    note?: string;
-    dueDays?: number;
-    baseSalary?: number;
-  },
-) {
-  return platformFetchResult<{ created: string }>(
-    `/api/jobs/mail/threads/${encodeURIComponent(threadId)}/apply-action`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
-}
-
-interface NetworkApplicationMatch {
-  applicationId: string;
-  title: string;
-  company: string;
-  status: string;
-}
-
-export interface NetworkContactOverview {
-  id: string;
-  companyId?: string;
-  companyName: string;
-  fullName: string;
-  role: string;
-  email: string;
-  linkedinUrl: string;
-  relationship: string;
-  source?: string;
-  leadStatus?: string;
-  tags?: string[];
-  notes: string;
-  touchCount: number;
-  lastTouchAt?: string;
-  nextFollowUpAt?: string;
-  daysSinceLastTouch?: number;
-  matchingApplications: NetworkApplicationMatch[];
-  needsOutreach: boolean;
-  suggestedMessage: string;
-}
-
-export type NetworkFilter = 'all' | 'warm' | 'needs_outreach';
-
-export interface NetworkOverviewQuery {
-  limit?: number;
-  offset?: number;
-  /** Matches name, company, role or email. */
-  q?: string;
-  filter?: NetworkFilter;
-}
-
-/** One page of the ranked network, with counts over every contact. */
-export interface NetworkOverviewPage {
-  contacts: NetworkContactOverview[];
-  /** Contacts matching the filter and search, across all pages. */
-  total: number;
-  limit: number;
-  offset: number;
-  /** Every contact, whatever the filter. */
-  contactCount: number;
-  /** Each company name on a contact, with how many contacts carry it. */
-  companies: { name: string; contacts: number }[];
-  warmReferralCount: number;
-  needsOutreachCount: number;
-  /** The server ranked only its first 10,000 contacts. */
-  truncated?: boolean;
-}
-
-/** Throws when the read fails, so a page can tell "no contacts" from "did not load". */
-export async function getNetworkOverview(
-  query: NetworkOverviewQuery = {},
-): Promise<NetworkOverviewPage> {
-  const qs = new URLSearchParams();
-  if (query.limit !== undefined) qs.set('limit', String(query.limit));
-  if (query.offset) qs.set('offset', String(query.offset));
-  if (query.q?.trim()) qs.set('q', query.q.trim());
-  if (query.filter && query.filter !== 'all') qs.set('filter', query.filter);
-  const suffix = qs.size ? `?${qs}` : '';
-  const res = await platformFetch<Partial<NetworkOverviewPage>>(
-    `/api/jobs/network/overview${suffix}`,
-  );
-  if (!res) throw new Error('Your network did not load.');
-  const contacts = res.contacts ?? [];
-  return {
-    contacts,
-    total: res.total ?? contacts.length,
-    limit: res.limit ?? contacts.length,
-    offset: res.offset ?? query.offset ?? 0,
-    contactCount: res.contactCount ?? res.total ?? contacts.length,
-    companies: res.companies ?? [],
-    warmReferralCount: res.warmReferralCount ?? 0,
-    needsOutreachCount: res.needsOutreachCount ?? 0,
-    ...(res.truncated ? { truncated: true } : {}),
-  };
-}
-
-export function quickContactOutreach(
-  contactId: string,
-  body: {
-    applicationId?: string;
-    channel?: 'email' | 'linkedin' | 'call' | 'meeting' | 'other';
-    summary: string;
-    followUpDays?: number;
-  },
-) {
-  return platformFetchResult<{ touch: { id: number } }>(
-    `/api/jobs/contacts/${encodeURIComponent(contactId)}/quick-outreach`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
-}
-
-/** The application's offer, or null when it has none; throws when it could not be read. */
-export async function getApplicationOffer(appId: string): Promise<JobOfferRecord | null> {
-  const res = await platformFetchResult<{ offer: JobOfferRecord | null }>(
-    `/api/jobs/applications/${encodeURIComponent(appId)}/offer`,
-  );
-  if (!res.ok) throw new ApiRequestError(res.error, res.status);
-  return res.data?.offer ?? null;
-}
-
-interface NegotiationScript {
-  id: string;
-  title: string;
-  subject: string;
-  body: string;
-}
-
-export interface NegotiationPlan {
-  offerAnnualBase: number;
-  offerYear1Total: number;
-  offerRecurringTotal: number;
-  marketP50?: number;
-  marketP75?: number;
-  marketP90?: number;
-  offeredPercentile?: number;
-  conservativeCounter: number;
-  recommendedCounter: number;
-  stretchCounter: number;
-  suggestedSignOnBridge: number;
-  rationale: string[];
-  scripts: NegotiationScript[];
-}
-
-export function buildNegotiationPlan(body: {
-  companyName: string;
-  roleTitle: string;
-  roleCategory?: string;
-  country?: string;
-  seniority?: string;
-  currency?: string;
-  baseSalary: number;
-  annualBonusPct?: number;
-  signOnBonus?: number;
-  equityTotal?: number;
-  equityVestYears?: number;
-  benefitsAnnual?: number;
-  ptoDays?: number;
-  competingOfferAnnual?: number;
-  targetAnnual?: number;
-}) {
-  return platformFetchResult<{ plan: NegotiationPlan }>('/api/jobs/offers/negotiation-plan', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
-export interface ATSProviderHealth {
-  atsProvider: string;
-  label: string;
-  totalRuns: number;
-  submittedRuns: number;
-  failedRuns: number;
-  needsUserRuns: number;
-  successRate: number;
-  avgSeconds?: number;
-  activeCooldownSites: number;
-}
-
-export interface SiteCooldownHealth {
-  siteKey: string;
-  atsProvider: string;
-  strikes: number;
-  lastReason?: string;
-  cooldownUntil?: string;
-}
-
-export async function getAIApplyATSHealth(): Promise<{
-  providers: ATSProviderHealth[];
-  cooldowns: SiteCooldownHealth[];
-}> {
-  const res = await platformFetch<{
-    providers: ATSProviderHealth[];
-    cooldowns: SiteCooldownHealth[];
-  }>('/api/jobs/ai-apply/ats-health');
-  return res ?? { providers: [], cooldowns: [] };
-}
-
-export function autofixAIApplyPreflight(body: { applicationIds: string[] }) {
-  return platformFetchResult<{
-    assignedCount: number;
-    assigned: { applicationId: string; resumeId: string; resumeTitle: string; score: number }[];
-    cooldownBlocked: ReapplyConflict[];
-    stillMissing: string[];
-  }>('/api/jobs/ai-apply/preflight/autofix', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
-export interface AnswerAuditIssue {
-  kind: 'conflict' | 'stale' | 'unfinished';
-  bucket: string;
-  severity: 'warning' | 'info';
-  summary: string;
-  answerIds: string[];
-  prompts: string[];
-  values: string[];
-}
-
-export interface AnswerAuditReport {
-  totalAnswers: number;
-  issueCount: number;
-  healthScore: number;
-  issues: AnswerAuditIssue[];
-}
-
-export async function auditSavedAnswers(): Promise<AnswerAuditReport | null> {
-  const res = await platformFetch<{ audit: AnswerAuditReport }>('/api/jobs/answers/audit');
-  return res?.audit ?? null;
-}
-
-export interface WebhookTestResult {
-  delivered: boolean;
-  previewOnly?: boolean;
-  statusCode?: number;
-  format: string;
-  matchCount: number;
-  error?: string;
-  payload: unknown;
-}
-
-export function testSavedSearchWebhook(
-  searchId: string,
-  body: { webhookUrl?: string; format?: 'slack' | 'discord' | 'json'; dryRun?: boolean },
-) {
-  return platformFetchResult<WebhookTestResult>(
-    `/api/jobs/saved-searches/${encodeURIComponent(searchId)}/test-webhook`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    },
-  );
-}
-
-export interface WeeklyCareerReport {
-  periodDays: number;
-  windowStart: string;
-  windowEnd: string;
-  generatedAt: string;
-  pipeline: {
-    saved: number;
-    applied: number;
-    interviewing: number;
-    offers: number;
-    rejected: number;
-    appliedInWindow: number;
-    movedInWindow: number;
-  };
-  aiApply: {
-    submitted: number;
-    needsUser: number;
-    failed: number;
-    queuedOrActive: number;
-  };
-  inbox: {
-    inboundReplies: number;
-    outboundSent: number;
-    interviewSignals: number;
-  };
-  interviews: {
-    upcomingCount: number;
-    completedCount: number;
-    resumesCount: number;
-  };
-  learning: {
-    studyEventsCount: number;
-    activeStudyDays: number;
-    problemsSolvedWindow: number;
-    totalSolved: number;
-    openMistakes: number;
-  };
-  channels: { channel: string; count: number }[];
-  actionItems: string[];
-}
-
-export async function getWeeklyCareerReport(days = 7): Promise<WeeklyCareerReport | null> {
-  return platformFetch<WeeklyCareerReport>(`/api/jobs/reports/weekly?days=${days}`);
-}
-
-export function weeklyCareerReportExportPath(days = 7, format: 'csv' | 'markdown' = 'markdown') {
-  return `/api/jobs/reports/weekly?days=${days}&format=${format}`;
-}
-
-interface RecommendedPracticeItem {
-  problemId: string;
-  title: string;
-  category: string;
-  path: string;
-}
-
-export interface InterviewLoopApp {
-  applicationId: string;
-  jobId?: string;
-  company: string;
-  roleTitle: string;
-  status: string;
-  stageEnteredAt?: string;
-  notes: InterviewPrepNoteRecord[];
-  checklistDone: number;
-  checklistTotal: number;
-  thankYouPendingCount: number;
-  nextRoundAt?: string;
-  recommendedProblems: RecommendedPracticeItem[];
-  readinessSummary: string;
-}
-
-/** Interview loops with their rounds; null when the read failed (not "none"). */
-export async function listInterviewLoops(): Promise<InterviewLoopApp[] | null> {
-  const res = await platformFetch<{ loops: InterviewLoopApp[] }>('/api/jobs/interviews/loops');
-  return res ? (res.loops ?? []) : null;
-}
-
-export interface CareerLaunchpadResponse {
-  marketSnapshot: {
-    matchingJobs: number;
-    sampleSize: number;
-    medianSalary?: number;
-    salaryCurrency: string;
-    topMarketSkills: { skill: string; jobCount: number; haveSkill: boolean }[];
-    missingSkills: string[];
-    hasPrimaryResume: boolean;
-    resumeId?: string;
-  };
-  studyPlan: {
-    trackKey: string;
-    title: string;
-    weeklyStudyGoalDays: number;
-    topics: string[];
-    problems: RecommendedPracticeItem[];
-  };
-  nextSteps: string[];
-}
-
-export function submitCareerLaunchpad(body: {
-  targetRoles: string[];
-  targetTrack?: string;
-  experienceLevel?: string;
-  workMode?: 'remote' | 'hybrid' | 'onsite' | 'any';
-  country?: string;
-  minSalary?: number;
-  skills?: string[];
-  weeklyStudyGoal?: number;
-  dailyApplyGoal?: number;
-  resumeId?: string;
-}) {
-  return platformFetchResult<CareerLaunchpadResponse>('/api/jobs/launchpad', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-}
-
-export function createJobPrepPlan(body: { title: string; itemIds: string[] }) {
-  return platformFetchResult<{ id: string; title: string }>('/api/prep-plans', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
 }

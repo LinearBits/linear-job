@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { chromeText, cn, countOf, PageStack } from '@linearbits/sdk/ui';
 import type { ParserResult } from '../lib/types';
 import { TemplatePicker } from './TemplatePicker';
@@ -20,7 +20,7 @@ function SectionsFound({ sections }: { readonly sections: readonly string[] }) {
               'inline-flex items-center gap-0.5 rounded-full bg-panel2 px-1.5 py-0.5 text-ink2 capitalize',
             )}
           >
-            <Check aria-hidden="true" className="size-3 text-good" />
+            <CheckIcon aria-hidden="true" className="size-3 text-good" />
             {section}
           </li>
         ))}

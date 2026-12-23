@@ -21,7 +21,7 @@ function CopyLinkButton() {
   };
   const Icon = state === 'copied' ? CheckIcon : CopyIcon;
   return (
-    <button type="button" className={quiet} onClick={() => void copy()}>
+    <button tabIndex={0} type="button" className={quiet} onClick={() => void copy()}>
       <Icon className="size-4" aria-hidden />
       <span aria-live="polite">
         {state === 'copied' ? 'Link copied' : state === 'failed' ? 'Copy blocked' : 'Copy link'}
@@ -61,7 +61,7 @@ export function PublicResumeHeader({
           </a>
         ) : null}
         <CopyLinkButton />
-        <button type="button" className={quiet} onClick={() => window.print()}>
+        <button tabIndex={0} type="button" className={quiet} onClick={() => window.print()}>
           <PrinterIcon className="size-4" aria-hidden />
           Print or save PDF
         </button>

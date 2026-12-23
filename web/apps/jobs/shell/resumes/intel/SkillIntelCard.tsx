@@ -4,20 +4,20 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  ArrowRight,
-  Banknote,
-  BookOpen,
-  Building2,
-  CalendarPlus,
-  Check,
-  CheckCircle2,
-  FileText,
-  Flame,
-  ListChecks,
-  MessageSquare,
-  Plus,
-  Sparkles,
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  BanknoteIcon,
+  BookOpenIcon,
+  Building2Icon,
+  CalendarPlusIcon,
+  CheckIcon,
+  CheckCircle2Icon,
+  FileTextIcon,
+  FlameIcon,
+  ListChecksIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -54,10 +54,10 @@ import {
 type Tab = 'overview' | 'interview' | 'writing' | 'stack';
 
 const TABS: { id: Tab; label: string; icon: LucideIcon }[] = [
-  { id: 'overview', label: 'Overview', icon: BookOpen },
-  { id: 'interview', label: 'Interview prep', icon: MessageSquare },
-  { id: 'writing', label: 'Writing it', icon: FileText },
-  { id: 'stack', label: 'Stack', icon: Sparkles },
+  { id: 'overview', label: 'Overview', icon: BookOpenIcon },
+  { id: 'interview', label: 'Interview prep', icon: MessageSquareIcon },
+  { id: 'writing', label: 'Writing it', icon: FileTextIcon },
+  { id: 'stack', label: 'Stack', icon: SparklesIcon },
 ];
 
 function SkillMarket({ skill, country }: { skill: string; country: string }) {
@@ -74,22 +74,22 @@ function SkillMarket({ skill, country }: { skill: string; country: string }) {
     <>
       <div className="grid grid-cols-2 gap-1.5">
         <IntelStatTile
-          icon={Flame}
+          icon={FlameIcon}
           label="Open roles"
           value={entry.data.activeJobs.toLocaleString()}
         />
         <IntelStatTile
-          icon={CalendarPlus}
+          icon={CalendarPlusIcon}
           label="New this month"
           value={entry.data.newJobs30d.toLocaleString()}
         />
         <IntelStatTile
-          icon={Building2}
+          icon={Building2Icon}
           label="Companies"
           value={entry.data.companyCount.toLocaleString()}
         />
         <IntelStatTile
-          icon={Banknote}
+          icon={BanknoteIcon}
           label="Typical pay"
           value={formatCompRange(entry.data.comp) ?? '—'}
         />
@@ -99,7 +99,7 @@ function SkillMarket({ skill, country }: { skill: string; country: string }) {
         <div className="grid grid-cols-2 gap-x-2.5 gap-y-1.5">
           {entry.data.topCompanies.length > 0 && (
             <div className="min-w-0 space-y-1">
-              <IntelSectionLabel icon={Building2} title="Hiring most" />
+              <IntelSectionLabel icon={Building2Icon} title="Hiring most" />
               {entry.data.topCompanies.map((c) => (
                 <p
                   key={c.id}
@@ -113,7 +113,7 @@ function SkillMarket({ skill, country }: { skill: string; country: string }) {
           )}
           {entry.data.coSkills.length > 0 && (
             <div className="min-w-0 space-y-1">
-              <IntelSectionLabel icon={Flame} title="Paired with" />
+              <IntelSectionLabel icon={FlameIcon} title="Paired with" />
               <div className="flex flex-wrap gap-1">
                 {entry.data.coSkills.slice(0, 6).map((s) => (
                   <SkillChip key={s.skill} name={s.skill} />
@@ -126,7 +126,7 @@ function SkillMarket({ skill, country }: { skill: string; country: string }) {
 
       {entry.data.sampleJobs.length > 0 && (
         <div className="space-y-1">
-          <IntelSectionLabel icon={ArrowRight} title="Open now" />
+          <IntelSectionLabel icon={ArrowRightIcon} title="Open now" />
           {entry.data.sampleJobs.slice(0, 3).map((job) => (
             <IntelSampleJobRow key={job.id} job={job} />
           ))}
@@ -153,7 +153,7 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
       ) : null}
       {signals.expertiseLevels.length > 0 ? (
         <div className="space-y-1">
-          <IntelSectionLabel icon={ListChecks} title="Expertise tiers" />
+          <IntelSectionLabel icon={ListChecksIcon} title="Expertise tiers" />
           {signals.expertiseLevels.map((tier) => (
             <div
               key={tier.level}
@@ -167,11 +167,11 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
       ) : null}
       {signals.strongBulletPatterns.length > 0 ? (
         <div className="space-y-1">
-          <IntelSectionLabel icon={CheckCircle2} title="Strong bullet patterns" />
+          <IntelSectionLabel icon={CheckCircle2Icon} title="Strong bullet patterns" />
           <ul className="space-y-1 text-[length:var(--fs-2xs)] leading-4 text-ink2">
             {signals.strongBulletPatterns.slice(0, 3).map((pat) => (
               <li key={pat} className="flex items-start gap-1.5">
-                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
+                <CheckCircle2Icon className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
                 <span>{pat}</span>
               </li>
             ))}
@@ -180,11 +180,11 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
       ) : null}
       {signals.weakBulletFlags.length > 0 ? (
         <div className="space-y-1">
-          <IntelSectionLabel icon={AlertTriangle} title="Weak bullet flags" />
+          <IntelSectionLabel icon={AlertTriangleIcon} title="Weak bullet flags" />
           <ul className="space-y-1 text-[length:var(--fs-2xs)] leading-4 text-ink3">
             {signals.weakBulletFlags.slice(0, 3).map((flag) => (
               <li key={flag} className="flex items-start gap-1.5">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
+                <AlertTriangleIcon className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
                 <span>{flag}</span>
               </li>
             ))}
@@ -193,7 +193,7 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
       ) : null}
       {signals.verificationHints.length > 0 ? (
         <div className="space-y-1">
-          <IntelSectionLabel icon={Sparkles} title="How interviewers verify it" />
+          <IntelSectionLabel icon={SparklesIcon} title="How interviewers verify it" />
           <ul className="space-y-0.5 text-[length:var(--fs-2xs)] leading-4 text-ink2">
             {signals.verificationHints.slice(0, 3).map((hint) => (
               <li key={hint}>• {hint}</li>
@@ -208,7 +208,7 @@ function SkillWriting({ signals }: { signals: NonNullable<TechSkillDef['resumeSi
 function SkillPitfalls({ pitfalls }: { pitfalls: NonNullable<TechSkillDef['pitfalls']> }) {
   return (
     <div className="space-y-1.5">
-      <IntelSectionLabel icon={AlertTriangle} title="Production pitfalls to avoid" />
+      <IntelSectionLabel icon={AlertTriangleIcon} title="Production pitfalls to avoid" />
       {pitfalls.map((pf) => (
         <div
           key={pf.title}
@@ -237,7 +237,7 @@ function SkillStack({
     <div className="space-y-2.5">
       {kb.cheatSheet && kb.cheatSheet.length > 0 && (
         <div className="space-y-1.5">
-          <IntelSectionLabel icon={Sparkles} title="Quick vocabulary & terms" />
+          <IntelSectionLabel icon={SparklesIcon} title="Quick vocabulary & terms" />
           {kb.cheatSheet.map((cs) => (
             <div key={cs.term} className="py-0.5 text-[length:var(--fs-2xs)] leading-4">
               <code className="font-mono font-semibold text-ink">{cs.term}</code>
@@ -248,7 +248,7 @@ function SkillStack({
       )}
       {kb.related && kb.related.length > 0 && (
         <div className="space-y-1.5">
-          <IntelSectionLabel icon={ListChecks} title="Connected Encyclopedia skills" />
+          <IntelSectionLabel icon={ListChecksIcon} title="Connected Encyclopedia skills" />
           <div className="flex flex-wrap gap-1.5">
             {kb.related.map((rel) => {
               const relLabel = skillLabel(rel.toId);
@@ -261,6 +261,7 @@ function SkillStack({
                   className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[length:var(--fs-2xs)]"
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onPivot(rel.toId)}
                     className="inline-flex items-center gap-1 font-medium text-ink hover:underline"
@@ -270,6 +271,7 @@ function SkillStack({
                   </button>
                   {!hasRel && onAddSkill ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => onAddSkill(relLabel)}
                       title={`Add ${relLabel} to CV`}
@@ -333,16 +335,17 @@ export function SkillIntelCard({
       <TermHeader insight={insight}>
         {insight.listed ? (
           <span className="inline-flex items-center gap-1 text-ink3">
-            <Check className="size-3.5 text-good" aria-hidden />
+            <CheckIcon className="size-3.5 text-good" aria-hidden />
             In your skills
           </span>
         ) : onAddSkill ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onAddSkill(insight.name)}
             className="inline-flex items-center gap-1 rounded-md bg-accent px-2 py-1 font-medium text-[var(--accent-contrast)] transition hover:brightness-95"
           >
-            <Plus className="size-3.5" aria-hidden />
+            <PlusIcon className="size-3.5" aria-hidden />
             Add to skills
           </button>
         ) : null}
@@ -356,6 +359,7 @@ export function SkillIntelCard({
         >
           {tabs.map(({ id, label, icon: Icon }) => (
             <button
+              tabIndex={0}
               key={id}
               type="button"
               role="tab"
@@ -375,7 +379,7 @@ export function SkillIntelCard({
 
       <div className="term-card__body">
         {pivotedKey ? (
-          <button type="button" onClick={() => show(null)} className="term-card__more">
+          <button tabIndex={0} type="button" onClick={() => show(null)} className="term-card__more">
             Back to {skillLabel(skillKey)}
           </button>
         ) : null}
@@ -403,7 +407,7 @@ export function SkillIntelCard({
             className={intelCtaClass}
           >
             Browse {insight.name} jobs
-            <ArrowRight className="size-3.5" aria-hidden />
+            <ArrowRightIcon className="size-3.5" aria-hidden />
           </Link>
           <EncyclopediaLink insight={insight} />
         </div>

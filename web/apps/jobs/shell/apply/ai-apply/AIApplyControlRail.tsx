@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  ArrowRight,
-  AtSign,
-  CheckCircle2,
-  Copy,
-  Puzzle,
-  ShieldCheck,
-  SlidersHorizontal,
-  XCircle,
+  AlertTriangleIcon,
+  ArrowRightIcon,
+  AtSignIcon,
+  CheckCircle2Icon,
+  CopyIcon,
+  PuzzleIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  XCircleIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
@@ -170,7 +170,7 @@ export function AIApplyControlRail({
         {/* Chrome Companion live strip */}
         <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2 text-[11px]">
           <span className="inline-flex min-w-0 items-center gap-1.5 text-ink2">
-            <Puzzle
+            <PuzzleIcon
               className={cn(
                 'size-3.5 shrink-0',
                 browserRunnerOn
@@ -198,6 +198,7 @@ export function AIApplyControlRail({
             />
           ) : readyBridge ? (
             <button
+              tabIndex={busy ? -1 : 0}
               type="button"
               disabled={busy}
               onClick={() => onToggleBrowserRunner(!browserRunnerOn)}
@@ -356,6 +357,7 @@ export function AIApplyControlRail({
 
         {identity.email ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               void copyToClipboard(identity.email).then((ok) => {
@@ -371,12 +373,12 @@ export function AIApplyControlRail({
             className="flex min-w-0 items-center gap-1.5 rounded bg-[var(--jobs-muted-fill)] px-2 py-1 text-left text-[11px] text-ink2 hover:text-ink"
             title="Copy private apply email"
           >
-            <AtSign className="size-3 shrink-0 text-ink3" aria-hidden />
+            <AtSignIcon className="size-3 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0 flex-1 truncate font-mono text-[11px]">{identity.email}</span>
             {copiedEmail ? (
-              <CheckCircle2 className="size-3 shrink-0 text-good" aria-hidden />
+              <CheckCircle2Icon className="size-3 shrink-0 text-good" aria-hidden />
             ) : (
-              <Copy className="size-3 shrink-0 text-ink3" aria-hidden />
+              <CopyIcon className="size-3 shrink-0 text-ink3" aria-hidden />
             )}
           </button>
         ) : null}
@@ -400,11 +402,12 @@ export function AIApplyControlRail({
               </span>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenPreflight}
               className="inline-flex items-center gap-0.5 text-[11px] font-medium normal-case tracking-normal text-ink2 hover:text-ink hover:underline"
             >
-              <ShieldCheck className="size-3" aria-hidden />
+              <ShieldCheckIcon className="size-3" aria-hidden />
               Pre-flight
             </button>
           </div>
@@ -416,11 +419,11 @@ export function AIApplyControlRail({
               const dest = actionDestination(item.actionKey);
               const icon =
                 item.status === 'ok' ? (
-                  <CheckCircle2 className="mt-0.5 size-3 shrink-0 text-good" aria-hidden />
+                  <CheckCircle2Icon className="mt-0.5 size-3 shrink-0 text-good" aria-hidden />
                 ) : item.status === 'blocker' ? (
-                  <XCircle className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
+                  <XCircleIcon className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
                 ) : (
-                  <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
+                  <AlertTriangleIcon className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
                 );
               const content = (
                 <span className="flex min-w-0 flex-1 items-start gap-1.5">
@@ -444,7 +447,7 @@ export function AIApplyControlRail({
                     >
                       {content}
                       {item.status !== 'ok' ? (
-                        <ArrowRight className="size-3 shrink-0 text-ink3" aria-hidden />
+                        <ArrowRightIcon className="size-3 shrink-0 text-ink3" aria-hidden />
                       ) : null}
                     </Link>
                   ) : dest?.href ? (
@@ -454,7 +457,7 @@ export function AIApplyControlRail({
                     >
                       {content}
                       {item.status !== 'ok' ? (
-                        <ArrowRight className="size-3 shrink-0 text-ink3" aria-hidden />
+                        <ArrowRightIcon className="size-3 shrink-0 text-ink3" aria-hidden />
                       ) : null}
                     </a>
                   ) : (
@@ -469,15 +472,16 @@ export function AIApplyControlRail({
         )}
 
         <button
+          tabIndex={0}
           type="button"
           onClick={onOpenSetup}
           className="mt-1 inline-flex items-center justify-between gap-1 rounded-md border border-[var(--jobs-hairline)] bg-panel px-2 py-1.5 text-[11px] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
         >
           <span className="inline-flex items-center gap-1.5">
-            <SlidersHorizontal className="size-3" aria-hidden />
+            <SlidersHorizontalIcon className="size-3" aria-hidden />
             Site accounts, AI keys &amp; filters
           </span>
-          <ArrowRight className="size-3" aria-hidden />
+          <ArrowRightIcon className="size-3" aria-hidden />
         </button>
       </section>
     </aside>

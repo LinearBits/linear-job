@@ -1,15 +1,15 @@
 import type { ReactNode } from 'react';
 import {
-  AlertTriangle,
-  Check,
-  Database,
-  KeyRound,
-  Loader2,
-  RefreshCw,
-  Scissors,
-  Settings2,
-  Sparkles,
-  Zap,
+  AlertTriangleIcon,
+  CheckIcon,
+  DatabaseIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  ScissorsIcon,
+  Settings2Icon,
+  SparklesIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeAiRoute, ResumeVectorStatus } from '../data/resumesApi';
@@ -157,6 +157,7 @@ export function StudioStatusBar({
       </span>
       {over && onShrinkToFit ? (
         <button
+          tabIndex={shrinking ? -1 : 0}
           type="button"
           className="rstudio-status__shrink"
           onClick={onShrinkToFit}
@@ -164,9 +165,9 @@ export function StudioStatusBar({
           title={`Tighten spacing, margins and type until it fits ${pageTarget} ${pageTarget === 1 ? 'page' : 'pages'}`}
         >
           {shrinking ? (
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+            <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
           ) : (
-            <Scissors className="h-3 w-3" aria-hidden />
+            <ScissorsIcon className="h-3 w-3" aria-hidden />
           )}
           <span className="rstudio-status__label">Shrink to fit</span>
         </button>
@@ -186,6 +187,7 @@ export function StudioStatusBar({
             ] as const
           ).map(([id, label, tip]) => (
             <button
+              tabIndex={0}
               key={id}
               type="button"
               aria-pressed={density === id}
@@ -200,6 +202,7 @@ export function StudioStatusBar({
 
       {savedTokensTotal > 0 || lastCacheHit ? (
         <button
+          tabIndex={0}
           type="button"
           className="rstudio-status__savings"
           data-cached={lastCacheHit ? '' : undefined}
@@ -210,7 +213,7 @@ export function StudioStatusBar({
               : `Cumulative AI tokens saved on this résumé via RAG, JD distillation, prompt caching & reuse`
           }
         >
-          <Zap className="h-2.5 w-2.5" aria-hidden />
+          <ZapIcon className="h-2.5 w-2.5" aria-hidden />
           <span className="tabular-nums">
             {lastCacheHit ? '0-tok reuse' : `${formatTokenCount(savedTokensTotal)} saved`}
           </span>
@@ -233,13 +236,13 @@ export function StudioStatusBar({
           }
         >
           {saveState === 'saving' ? (
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+            <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
           ) : saveState === 'failed' ? (
-            <AlertTriangle className="h-3 w-3" aria-hidden />
+            <AlertTriangleIcon className="h-3 w-3" aria-hidden />
           ) : saveState === 'dirty' ? (
             <span className="rstudio-status__dot" aria-hidden />
           ) : (
-            <Check className="h-3 w-3" aria-hidden />
+            <CheckIcon className="h-3 w-3" aria-hidden />
           )}
           <span className="rstudio-status__save-text">
             {saveState === 'saving'
@@ -261,13 +264,14 @@ export function StudioStatusBar({
         align="right"
         trigger={(props) => (
           <button
+            tabIndex={0}
             {...props}
             className="rstudio-status__btn rstudio-status__settings"
             data-attention={noKey ? '' : undefined}
             aria-label={noKey ? 'Studio settings — no AI key' : 'Studio settings'}
             title="Studio settings"
           >
-            <Settings2 className="h-3.5 w-3.5" aria-hidden />
+            <Settings2Icon className="h-3.5 w-3.5" aria-hidden />
           </button>
         )}
       >
@@ -299,6 +303,7 @@ export function StudioStatusBar({
             ) : null}
             <hr className="resume-more__sep" />
             <button
+              tabIndex={0}
               type="button"
               className="resume-more__item"
               data-tone={noKey ? 'warn' : undefined}
@@ -313,9 +318,9 @@ export function StudioStatusBar({
               }
             >
               {noKey ? (
-                <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               <span className="min-w-0 flex-1 truncate">
                 {noKey ? 'Add an AI key' : aiRouteLabel(aiRoute)}
@@ -323,7 +328,7 @@ export function StudioStatusBar({
             </button>
             {vector ? (
               <div className="resume-more__item" data-static="">
-                <Database className="h-3.5 w-3.5" aria-hidden />
+                <DatabaseIcon className="h-3.5 w-3.5" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">
                   {vectorSyncing
                     ? 'Updating search index…'
@@ -333,6 +338,7 @@ export function StudioStatusBar({
                 </span>
                 {onReindex ? (
                   <button
+                    tabIndex={vectorSyncing ? -1 : 0}
                     type="button"
                     className="rstudio-status__btn"
                     onClick={onReindex}
@@ -340,7 +346,7 @@ export function StudioStatusBar({
                     aria-label="Refresh this résumé's search index"
                     title="Refresh the search index"
                   >
-                    <RefreshCw
+                    <RefreshCwIcon
                       className={cn('h-3 w-3', vectorSyncing && 'animate-spin')}
                       aria-hidden
                     />

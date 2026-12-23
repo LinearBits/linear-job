@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Gauge, Loader2, RefreshCw, RotateCcw, Save } from 'lucide-react';
+import { GaugeIcon, Loader2Icon, RefreshCwIcon, RotateCcwIcon, SaveIcon } from 'lucide-react';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   btnCls,
@@ -209,7 +209,7 @@ export function JobsAiApplyPacingPanel() {
   if (loading && !draft) {
     return (
       <div className="flex h-32 items-center justify-center gap-2 text-xs text-ink3">
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <Loader2Icon className="size-4 animate-spin" aria-hidden />
         Loading AI Apply pacing…
       </div>
     );
@@ -221,7 +221,7 @@ export function JobsAiApplyPacingPanel() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-1.5 text-base font-semibold text-ink">
-            <Gauge className="size-4 text-ink3" aria-hidden />
+            <GaugeIcon className="size-4 text-ink3" aria-hidden />
             AI Apply pacing
           </h2>
           <p className="mt-0.5 max-w-2xl text-xs text-ink3">
@@ -231,16 +231,18 @@ export function JobsAiApplyPacingPanel() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            tabIndex={loading ? -1 : 0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
             disabled={loading}
           >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />
+            <RefreshCwIcon className={cn('size-3.5', loading && 'animate-spin')} aria-hidden />
             Refresh
           </button>
           {defaults ? (
             <button
+              tabIndex={0}
               type="button"
               className={btnCls}
               onClick={() => {
@@ -249,20 +251,21 @@ export function JobsAiApplyPacingPanel() {
                 setDirty(true);
               }}
             >
-              <RotateCcw className="size-3.5" aria-hidden />
+              <RotateCcwIcon className="size-3.5" aria-hidden />
               Defaults
             </button>
           ) : null}
           <button
+            tabIndex={!dirty || saving ? -1 : 0}
             type="button"
             className={primaryBtnCls}
             disabled={!dirty || saving}
             onClick={() => void save()}
           >
             {saving ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <Save className="size-3.5" aria-hidden />
+              <SaveIcon className="size-3.5" aria-hidden />
             )}
             Save pacing
           </button>
@@ -345,7 +348,12 @@ export function JobsAiApplyPacingPanel() {
                   {c.reason} · {c.strikes} strike{c.strikes === 1 ? '' : 's'} · until{' '}
                   {new Date(c.until).toLocaleString()}
                 </span>
-                <button type="button" className={btnCls} onClick={() => void clear(c.siteKey)}>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className={btnCls}
+                  onClick={() => void clear(c.siteKey)}
+                >
                   Lift rest
                 </button>
               </li>

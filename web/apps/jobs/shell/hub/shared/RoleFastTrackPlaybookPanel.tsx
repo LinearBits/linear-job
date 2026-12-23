@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  Check,
-  Copy,
-  ExternalLink,
-  Flame,
-  Loader2,
-  Mail,
-  Sparkles,
-  Users,
-  Zap,
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FlameIcon,
+  Loader2Icon,
+  MailIcon,
+  SparklesIcon,
+  UsersIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -188,7 +188,7 @@ export function RoleFastTrackPlaybookPanel({
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 font-semibold text-ink [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-1.5">
-          <Zap className="h-3.5 w-3.5 text-warn" aria-hidden />
+          <ZapIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
           Land this fast — outreach &amp; people playbook
         </span>
         {playbook && verdict ? (
@@ -203,7 +203,7 @@ export function RoleFastTrackPlaybookPanel({
       <div className="grid gap-3 border-t border-[var(--jobs-hairline)] p-3">
         {loading && !playbook ? (
           <p className="flex items-center gap-2 text-ink3" role="status">
-            <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             Building fast-track playbook…
           </p>
         ) : error ? (
@@ -219,7 +219,7 @@ export function RoleFastTrackPlaybookPanel({
               <ul className="grid gap-1 text-ink2">
                 {playbook.signals.map((sig) => (
                   <li key={sig} className="flex items-start gap-1.5">
-                    <Flame className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
+                    <FlameIcon className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
                     <span>{sig}</span>
                   </li>
                 ))}
@@ -237,7 +237,7 @@ export function RoleFastTrackPlaybookPanel({
                       key={c.contactId}
                       className="inline-flex items-center gap-1.5 rounded-md border border-edge bg-panel px-2 py-1 text-ink2"
                     >
-                      <Users className="h-3 w-3 text-good" aria-hidden />
+                      <UsersIcon className="h-3 w-3 text-good" aria-hidden />
                       <strong className="text-ink">{c.fullName}</strong>
                       {c.role ? <span className="text-ink3">· {c.role}</span> : null}
                       {c.email ? (
@@ -246,7 +246,7 @@ export function RoleFastTrackPlaybookPanel({
                           className="text-accent hover:underline"
                           title={`Email ${c.fullName}`}
                         >
-                          <Mail className="h-3 w-3" aria-hidden />
+                          <MailIcon className="h-3 w-3" aria-hidden />
                         </a>
                       ) : null}
                       {(() => {
@@ -259,7 +259,7 @@ export function RoleFastTrackPlaybookPanel({
                             className="text-accent hover:underline"
                             title={`Open ${c.fullName} on LinkedIn`}
                           >
-                            <ExternalLink className="h-3 w-3" aria-hidden />
+                            <ExternalLinkIcon className="h-3 w-3" aria-hidden />
                           </a>
                         ) : null;
                       })()}
@@ -282,7 +282,7 @@ export function RoleFastTrackPlaybookPanel({
                     className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 font-medium text-ink2 transition-colors hover:border-edge2 hover:bg-panel2 hover:text-ink"
                   >
                     {link.label}
-                    <ExternalLink className="h-3 w-3 text-ink3" aria-hidden />
+                    <ExternalLinkIcon className="h-3 w-3 text-ink3" aria-hidden />
                   </a>
                 ))}
               </div>
@@ -298,6 +298,7 @@ export function RoleFastTrackPlaybookPanel({
                   >
                     {playbook.scripts.map((s) => (
                       <button
+                        tabIndex={0}
                         key={s.id}
                         type="button"
                         role="tab"
@@ -323,9 +324,9 @@ export function RoleFastTrackPlaybookPanel({
                       onClick={() => void load({ polishWithAi: true, scriptId: activeScript.id })}
                     >
                       {polishingId === activeScript.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                        <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
                       ) : (
-                        <Sparkles className="h-3 w-3" aria-hidden />
+                        <SparklesIcon className="h-3 w-3" aria-hidden />
                       )}
                       {activeScript.polished ? 'Polished' : 'Polish with AI'}
                     </Button>
@@ -336,9 +337,9 @@ export function RoleFastTrackPlaybookPanel({
                       onClick={() => void copyScript(activeScript)}
                     >
                       {copiedId === activeScript.id ? (
-                        <Check className="h-3 w-3" aria-hidden />
+                        <CheckIcon className="h-3 w-3" aria-hidden />
                       ) : (
-                        <Copy className="h-3 w-3" aria-hidden />
+                        <CopyIcon className="h-3 w-3" aria-hidden />
                       )}
                       {copiedId === activeScript.id ? 'Copied' : 'Copy'}
                     </Button>

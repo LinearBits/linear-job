@@ -1,4 +1,13 @@
-import { Check, FileScan, FileUp, History, Languages, Link2, Volume2, VolumeX } from 'lucide-react';
+import {
+  CheckIcon,
+  FileScanIcon,
+  FileUpIcon,
+  HistoryIcon,
+  LanguagesIcon,
+  Link2Icon,
+  Volume2Icon,
+  VolumeXIcon,
+} from 'lucide-react';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { cn } from '@/lib/utils/cn';
@@ -64,6 +73,7 @@ export function ResumeEditorStatusPill({
         align="left"
         trigger={(props) => (
           <button
+            tabIndex={0}
             {...props}
             className="resume-status-pill"
             data-tone={parseSummary.tone}
@@ -167,7 +177,7 @@ export function buildEditorMoreItems({
       ? [
           {
             id: 'file-details',
-            icon: FileScan,
+            icon: FileScanIcon,
             label: 'How we read your file',
             onSelect: fileDetails,
           },
@@ -177,7 +187,7 @@ export function buildEditorMoreItems({
       ? [
           {
             id: 'update-from-file',
-            icon: FileUp,
+            icon: FileUpIcon,
             label: 'Update from file…',
             disabled: Boolean(baseEditBlocked),
             title: baseEditBlocked,
@@ -189,7 +199,7 @@ export function buildEditorMoreItems({
       ? [
           {
             id: 'read-aloud',
-            icon: readAloudSpeaking ? VolumeX : Volume2,
+            icon: readAloudSpeaking ? VolumeXIcon : Volume2Icon,
             label: readAloudSpeaking ? 'Stop reading' : 'Read aloud',
             onSelect: onToggleReadAloud,
           },
@@ -200,13 +210,13 @@ export function buildEditorMoreItems({
       : [
           {
             id: 'share-link',
-            icon: Link2,
+            icon: Link2Icon,
             label: 'Share link…',
             onSelect: onOpenShare,
           },
           {
             id: 'translate',
-            icon: Languages,
+            icon: LanguagesIcon,
             label: 'Translate…',
             onSelect: onOpenTranslate,
           },
@@ -234,12 +244,13 @@ export function ResumeEditorNotices({
     <div className="resume-editor-notices">
       {history.pendingDraft ? (
         <div className="resume-draft-banner" role="status">
-          <History className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
+          <HistoryIcon className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
           <p>
             You have unsaved changes from {relativeTime(history.pendingDraft.savedAt)}.
             {history.draftIsStale ? ' The saved résumé has changed since then.' : ''}
           </p>
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-hue"
             onClick={history.recoverDraft}
@@ -248,7 +259,12 @@ export function ResumeEditorNotices({
           >
             Restore changes
           </button>
-          <button type="button" className="jobs-btn-soft" onClick={history.discardDraft}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-soft"
+            onClick={history.discardDraft}
+          >
             Discard
           </button>
         </div>
@@ -273,7 +289,7 @@ export function ResumeEditorNotices({
       >
         {storageNotice ? (
           <>
-            <Check className="h-4 w-4 shrink-0" aria-hidden />
+            <CheckIcon className="h-4 w-4 shrink-0" aria-hidden />
             <p className="min-w-0 flex-1">{storageNotice}</p>
           </>
         ) : null}

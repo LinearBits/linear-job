@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ExternalLink, Loader2, Puzzle } from 'lucide-react';
+import { ExternalLinkIcon, Loader2Icon, PuzzleIcon } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
@@ -42,7 +42,7 @@ const FIRST_ANSWER_MS = 4_000;
 function Row({ text, note, children }: { text: string; note?: string; children?: ReactNode }) {
   return (
     <section aria-labelledby="home-companion" className="jobs-home-companion">
-      <Puzzle className="size-4 shrink-0 text-ink3" aria-hidden />
+      <PuzzleIcon className="size-4 shrink-0 text-ink3" aria-hidden />
       <div className="min-w-0 flex-[1_1_16rem]">
         <h2 id="home-companion" className="text-[length:var(--fs-sm)] font-medium text-ink">
           Jobs you open
@@ -93,7 +93,7 @@ function CompanionRow() {
             className="jobs-card__link"
           >
             Get Job Companion
-            <ExternalLink className="size-3" aria-hidden />
+            <ExternalLinkIcon className="size-3" aria-hidden />
           </a>
         ) : (
           <Link to={JOBS_PATHS.extensionSupport} className="jobs-card__link">
@@ -123,12 +123,13 @@ function CompanionRow() {
         note={note}
       >
         <button
+          tabIndex={busy ? -1 : 0}
           type="button"
           disabled={busy}
           onClick={() => void connect()}
           className="jobs-card__link"
         >
-          {busy ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+          {busy ? <Loader2Icon className="size-3 animate-spin" aria-hidden /> : null}
           {issue ? issue.action : 'Connect'}
         </button>
       </Row>

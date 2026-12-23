@@ -1,17 +1,17 @@
 import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Eye,
-  KeyRound,
-  Mail,
-  PanelRight,
-  Play,
-  Send,
-  ShieldCheck,
-  SlidersHorizontal,
-  BookmarkPlus,
+  ActivityIcon,
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  ClockIcon,
+  EyeIcon,
+  KeyRoundIcon,
+  MailIcon,
+  PanelRightIcon,
+  PlayIcon,
+  SendIcon,
+  ShieldCheckIcon,
+  SlidersHorizontalIcon,
+  BookmarkPlusIcon,
 } from 'lucide-react';
 import {
   JobsCommandRow,
@@ -115,7 +115,7 @@ export function AIApplyCommandHeader({
       label: 'Queued',
       value: queuedCount,
       title: 'Ready for the next pass',
-      icon: Clock,
+      icon: ClockIcon,
       hue: 'sky',
       onClick: () => toggleQueueFilter('queued'),
       active: queueFilterOn('queued'),
@@ -125,7 +125,7 @@ export function AIApplyCommandHeader({
       label: 'Applying',
       value: runningCount,
       title: 'Running in your browser',
-      icon: Play,
+      icon: PlayIcon,
       hue: 'indigo',
       onClick: () => toggleQueueFilter('running'),
       active: queueFilterOn('running'),
@@ -137,7 +137,7 @@ export function AIApplyCommandHeader({
       title: firstBlockerRun
         ? `Next blocker: ${firstBlockerRun.jobTitle}${firstBlockerRun.jobCompany ? ` at ${firstBlockerRun.jobCompany}` : ''}`
         : 'Nothing is blocked',
-      icon: AlertTriangle,
+      icon: AlertTriangleIcon,
       hue: needsUserCount > 0 ? 'amber' : 'teal',
       alert: needsUserCount > 0,
       onClick: () => toggleQueueFilter('needs_user'),
@@ -148,7 +148,7 @@ export function AIApplyCommandHeader({
       label: 'Sent',
       value: submittedCount,
       title: 'Submitted via AI Apply · open Activity',
-      icon: CheckCircle2,
+      icon: CheckCircle2Icon,
       hue: 'emerald',
       onClick: () => onChooseTab('activity'),
     },
@@ -159,7 +159,7 @@ export function AIApplyCommandHeader({
       label: emailReviewCount === 1 && !emailReviewHasMore ? 'email to check' : 'emails to check',
       value: `${emailReviewCount}${emailReviewHasMore ? '+' : ''}`,
       title: 'Application emails need your review · open Activity',
-      icon: Mail,
+      icon: MailIcon,
       hue: 'orange',
       alert: true,
       onClick: () => onChooseTab('activity'),
@@ -194,9 +194,9 @@ export function AIApplyCommandHeader({
           value={tab}
           onChange={onChooseTab}
           options={[
-            { id: 'apply', label: 'Apply', icon: Send },
-            { id: 'activity', label: 'Activity', icon: Activity },
-            { id: 'setup', label: 'Setup', icon: SlidersHorizontal },
+            { id: 'apply', label: 'Apply', icon: SendIcon },
+            { id: 'activity', label: 'Activity', icon: ActivityIcon },
+            { id: 'setup', label: 'Setup', icon: SlidersHorizontalIcon },
           ]}
         />
       }
@@ -206,7 +206,7 @@ export function AIApplyCommandHeader({
             {(close) => (
               <>
                 <MenuItem
-                  icon={ShieldCheck}
+                  icon={ShieldCheckIcon}
                   label="Pre-flight check"
                   hint="Is everything ready before AI Apply applies?"
                   close={close}
@@ -214,7 +214,7 @@ export function AIApplyCommandHeader({
                   onClick={onOpenPreflight}
                 />
                 <MenuItem
-                  icon={Eye}
+                  icon={EyeIcon}
                   label="Preview an application"
                   hint="How AI Apply would fill a job's form"
                   close={close}
@@ -229,7 +229,7 @@ export function AIApplyCommandHeader({
                   }}
                 />
                 <MenuItem
-                  icon={KeyRound}
+                  icon={KeyRoundIcon}
                   label="AI keys"
                   hint="Connect your own AI provider"
                   close={close}
@@ -250,6 +250,7 @@ export function AIApplyCommandHeader({
           />
           {tab === 'apply' && onToggleControls ? (
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={controlsOpen}
               aria-label={controlsOpen ? 'Hide controls rail' : 'Show controls rail'}
@@ -262,7 +263,7 @@ export function AIApplyCommandHeader({
                   : 'border-[var(--jobs-hairline)] bg-panel text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
               )}
             >
-              <PanelRight className="size-3.5" aria-hidden />
+              <PanelRightIcon className="size-3.5" aria-hidden />
               <span className="hidden xl:inline">Controls</span>
               {readinessBlockers > 0 ? (
                 <span
@@ -273,13 +274,14 @@ export function AIApplyCommandHeader({
             </button>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-hue"
             disabled={busy !== null}
             onClick={onChooseSaved}
             title="Review saved roles before queuing them"
           >
-            <BookmarkPlus className="size-3.5" aria-hidden />
+            <BookmarkPlusIcon className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">Choose saved roles</span>
           </button>
         </>

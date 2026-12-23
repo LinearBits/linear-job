@@ -380,7 +380,12 @@ export function SettingsHubPage() {
             <span>All settings</span>
           </Link>
           {signedIn ? (
-            <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => openRolesDialog(false)}
+            >
               <LayersIcon className="size-3.5" aria-hidden />
               <span className="max-sm:sr-only">Role searches</span>
             </button>

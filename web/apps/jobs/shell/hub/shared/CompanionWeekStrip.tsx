@@ -1,4 +1,4 @@
-import { BellRing, Flame } from 'lucide-react';
+import { BellRingIcon, FlameIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { CompanionWeekStats } from './companionCapabilities';
 
@@ -89,14 +89,14 @@ export function CompanionWeekStrip({
         ) : null}
       </span>
       <span data-hue="orange" className={chipClass(streak > 0)}>
-        <Flame
+        <FlameIcon
           className={cn('h-3 w-3', streak > 0 ? 'text-[var(--jh)]' : 'text-ink3')}
           aria-hidden
         />
         {streakLabel(streak)}
       </span>
       <span data-hue="amber" className={chipClass(followUpsDue > 0)}>
-        <BellRing
+        <BellRingIcon
           className={cn('h-3 w-3', followUpsDue > 0 ? 'text-[var(--jh)]' : 'text-ink3')}
           aria-hidden
         />

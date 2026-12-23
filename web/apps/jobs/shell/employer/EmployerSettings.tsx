@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
   claimEmployerOrganization,
@@ -384,7 +384,7 @@ export function EmployerSettings({
           tabIndex={-1}
           className="flex items-center gap-2 rounded-theme border border-good/30 bg-panel px-3 py-2 text-xs text-good outline-none"
         >
-          <Check className="size-4" aria-hidden />
+          <CheckIcon className="size-4" aria-hidden />
           {success}
         </p>
       ) : null}

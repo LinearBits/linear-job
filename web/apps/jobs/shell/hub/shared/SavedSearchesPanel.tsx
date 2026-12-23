@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { BellRing, Plus, X } from 'lucide-react';
+import { BellRingIcon, PlusIcon, XIcon } from 'lucide-react';
 
 import { Chip } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -449,7 +449,7 @@ export function SavedSearchesPanel({
         )}
       >
         <span className="grid size-6 shrink-0 place-items-center text-ink3">
-          <BellRing className="size-3.5" aria-hidden />
+          <BellRingIcon className="size-3.5" aria-hidden />
         </span>
         <h2 className="shrink-0 text-[13px] font-semibold text-ink">Saved searches</h2>
         {loading ? (
@@ -486,6 +486,7 @@ export function SavedSearchesPanel({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {searches.length > 0 && !formOpen ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setManaging((open) => !open)}
               aria-expanded={managing}
@@ -495,6 +496,7 @@ export function SavedSearchesPanel({
             </button>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               setPriorityAlerts(false);
@@ -503,7 +505,7 @@ export function SavedSearchesPanel({
             }}
             className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-edge bg-panel px-2 text-[length:var(--fs-xs)] font-semibold text-ink transition hover:border-edge2 hover:bg-panel2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            {formOpen ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
+            {formOpen ? <XIcon className="size-3.5" /> : <PlusIcon className="size-3.5" />}
             {formOpen ? 'Cancel' : 'Save this search'}
           </button>
         </div>

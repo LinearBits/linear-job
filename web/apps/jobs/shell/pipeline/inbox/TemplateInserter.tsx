@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Sparkles, ChevronDown } from 'lucide-react';
+import { SparklesIcon, ChevronDownIcon } from 'lucide-react';
 import '../playCards.css';
 import {
   InboxOfferIcon,
@@ -101,11 +101,17 @@ export function TemplateInserter({
     return (
       <div className="flex flex-wrap items-center gap-1.5 py-1">
         <span className="flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3">
-          <Sparkles className="h-3 w-3" />
+          <SparklesIcon className="h-3 w-3" />
           Quick templates:
         </span>
         {INBOX_QUICK_TEMPLATES.slice(0, 3).map((tpl) => (
-          <button key={tpl.id} type="button" onClick={() => onSelect(tpl)} className="jobs-tag">
+          <button
+            tabIndex={0}
+            key={tpl.id}
+            type="button"
+            onClick={() => onSelect(tpl)}
+            className="jobs-tag"
+          >
             {tpl.title}
           </button>
         ))}
@@ -125,6 +131,7 @@ export function TemplateInserter({
       }}
     >
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -133,9 +140,9 @@ export function TemplateInserter({
         aria-expanded={open}
         aria-label="Insert template"
       >
-        <Sparkles className="h-3.5 w-3.5 text-ink3" aria-hidden />
+        <SparklesIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
         <span aria-hidden>Template</span>
-        <ChevronDown className="h-3 w-3 text-ink3" aria-hidden />
+        <ChevronDownIcon className="h-3 w-3 text-ink3" aria-hidden />
       </button>
 
       {open ? (
@@ -158,6 +165,7 @@ export function TemplateInserter({
             <div ref={listRef} className="max-h-72 overflow-y-auto p-1">
               {INBOX_QUICK_TEMPLATES.map((tpl) => (
                 <button
+                  tabIndex={0}
                   key={tpl.id}
                   type="button"
                   role="menuitem"

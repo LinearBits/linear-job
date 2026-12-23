@@ -1,15 +1,15 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  BriefcaseBusiness,
-  CornerDownLeft,
-  Inbox,
-  LayoutDashboard,
-  Plus,
-  Search,
-  Settings,
-  UserRound,
-  Users,
-  X,
+  BriefcaseBusinessIcon,
+  CornerDownLeftIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  PlusIcon,
+  SearchIcon,
+  SettingsIcon,
+  UserRoundIcon,
+  UsersIcon,
+  XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -45,7 +45,7 @@ export function EmployerCommandMenu({
         hue: 'orange' as JobsHue,
         label: 'Hiring overview',
         detail: organizationName,
-        icon: LayoutDashboard,
+        icon: LayoutDashboardIcon,
         run: () => onRouteChange('dashboard'),
       },
       {
@@ -53,7 +53,7 @@ export function EmployerCommandMenu({
         hue: 'amber' as JobsHue,
         label: 'Manage roles',
         detail: 'Draft, publish and close tech roles',
-        icon: BriefcaseBusiness,
+        icon: BriefcaseBusinessIcon,
         run: () => onRouteChange('jobs'),
       },
       ...(onPostRole
@@ -63,7 +63,7 @@ export function EmployerCommandMenu({
               hue: 'amber' as JobsHue,
               label: 'Post a role',
               detail: 'Start a new tech role draft',
-              icon: Plus,
+              icon: PlusIcon,
               run: onPostRole,
             },
           ]
@@ -73,7 +73,7 @@ export function EmployerCommandMenu({
         hue: 'sky' as JobsHue,
         label: 'Review candidates',
         detail: 'Search, compare, assign, and move applicants',
-        icon: Users,
+        icon: UsersIcon,
         run: () => onRouteChange('candidates'),
       },
       {
@@ -81,7 +81,7 @@ export function EmployerCommandMenu({
         hue: 'violet' as JobsHue,
         label: 'Open team inbox',
         detail: 'Read and reply to candidate conversations',
-        icon: Inbox,
+        icon: InboxIcon,
         run: () => onRouteChange('inbox'),
       },
       {
@@ -89,7 +89,7 @@ export function EmployerCommandMenu({
         hue: 'teal' as JobsHue,
         label: 'Hiring settings',
         detail: 'Company, team, verification and notifications',
-        icon: Settings,
+        icon: SettingsIcon,
         run: () => onRouteChange('settings'),
       },
       ...(onWorkspaceChange
@@ -99,7 +99,7 @@ export function EmployerCommandMenu({
               hue: 'indigo' as JobsHue,
               label: 'Back to job search',
               detail: 'Your own job search, tracker and résumés',
-              icon: UserRound,
+              icon: UserRoundIcon,
               run: () => onWorkspaceChange('candidate'),
             },
           ]
@@ -160,7 +160,7 @@ export function EmployerCommandMenu({
         className="jobs-dialog w-full max-w-xl overflow-hidden"
       >
         <header className="jobs-dialog__head items-center py-2.5">
-          <Search className="size-4 shrink-0 text-ink3" aria-hidden />
+          <SearchIcon className="size-4 shrink-0 text-ink3" aria-hidden />
           <label className="min-w-0 flex-1">
             <span id="employer-command-title" className="sr-only">
               Employer quick switcher
@@ -193,7 +193,7 @@ export function EmployerCommandMenu({
             aria-label="Close quick switcher"
             onClick={() => onOpenChange(false)}
           >
-            <X className="size-4" aria-hidden />
+            <XIcon className="size-4" aria-hidden />
           </Button>
         </header>
         <div id={`${optionId}-list`} className="grid max-h-[55vh] gap-0.5 overflow-y-auto p-2">
@@ -203,6 +203,7 @@ export function EmployerCommandMenu({
               const isActive = index === active;
               return (
                 <button
+                  tabIndex={0}
                   key={id}
                   id={`${optionId}-${index}`}
                   type="button"
@@ -224,7 +225,7 @@ export function EmployerCommandMenu({
                     <span className="block text-sm font-medium text-ink">{label}</span>
                     <span className="mt-0.5 block truncate text-xs text-ink3">{detail}</span>
                   </span>
-                  <CornerDownLeft
+                  <CornerDownLeftIcon
                     className={cn(
                       'size-3.5 shrink-0 text-ink3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100',
                       isActive && 'opacity-100',

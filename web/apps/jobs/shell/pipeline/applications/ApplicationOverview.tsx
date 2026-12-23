@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Check, Sparkles, X, type LucideIcon } from 'lucide-react';
+import { CheckIcon, SparklesIcon, XIcon, type LucideIcon } from 'lucide-react';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 
@@ -72,8 +72,8 @@ export function StageTrack({
           aria-current={step.state === 'current' || step.state === 'closed' ? 'step' : undefined}
         >
           <span className="ad-track__dot" aria-hidden>
-            {step.state === 'done' ? <Check strokeWidth={3} /> : null}
-            {step.state === 'closed' ? <X strokeWidth={3} /> : null}
+            {step.state === 'done' ? <CheckIcon strokeWidth={3} /> : null}
+            {step.state === 'closed' ? <XIcon strokeWidth={3} /> : null}
           </span>
           <span>
             {step.label}
@@ -114,13 +114,13 @@ export function GlanceGrid({ items }: { items: readonly GlanceItem[] }) {
               <span className="ad-glance__label">
                 {item.label}
                 {item.fromNotes ? (
-                  <Sparkles
+                  <SparklesIcon
                     className="ad-glance__found"
                     role="img"
                     aria-label="found in your notes"
                   >
                     <title>Found in your notes</title>
-                  </Sparkles>
+                  </SparklesIcon>
                 ) : null}
               </span>
               <span className="ad-glance__value" title={item.title}>

@@ -70,6 +70,7 @@ export function AnswerLengthMeter({
             const active = value === limit;
             return (
               <button
+                tabIndex={0}
                 key={value}
                 type="button"
                 aria-pressed={active}

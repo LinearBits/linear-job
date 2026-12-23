@@ -1,4 +1,4 @@
-import { Check, Undo2, X } from 'lucide-react';
+import { CheckIcon, Undo2Icon, XIcon } from 'lucide-react';
 import type { ReviewCard } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { matchBand } from '@jobs/shell/hub/shared/hubUi';
 import { cn } from '@/lib/utils/cn';
@@ -41,6 +41,7 @@ export function DeclineReasonStrip({
         const active = reason === option;
         return (
           <button
+            tabIndex={saving ? -1 : 0}
             key={option}
             type="button"
             aria-pressed={active}
@@ -53,27 +54,29 @@ export function DeclineReasonStrip({
                 : 'text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
             )}
           >
-            {active ? <Check className="size-3" aria-hidden /> : null}
+            {active ? <CheckIcon className="size-3" aria-hidden /> : null}
             {option}
           </button>
         );
       })}
       <span aria-hidden className="mx-0.5 h-4 w-px bg-[var(--jobs-hairline)]" />
       <button
+        tabIndex={0}
         type="button"
         onClick={onUndo}
         className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-ink2 transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
       >
-        <Undo2 className="size-3" aria-hidden />
+        <Undo2Icon className="size-3" aria-hidden />
         Undo
       </button>
       <button
+        tabIndex={0}
         type="button"
         onClick={onDismiss}
         aria-label="Dismiss"
         className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
       >
-        <X className="size-3.5" aria-hidden />
+        <XIcon className="size-3.5" aria-hidden />
       </button>
       {error ? (
         <p role="alert" className="w-full text-[12px] text-bad">
@@ -113,6 +116,7 @@ export function UpNext({
             return (
               <li key={job.id}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onOpenJob(job.id)}
                   className="flex w-full min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"

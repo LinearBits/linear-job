@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { MapPin, Plus, X } from 'lucide-react';
+import { MapPinIcon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { LocationPref, WorkMode } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { fetchGeoSearch, type GeoSearchResult } from '@jobs/shell/hub/shared/geoApi';
@@ -121,7 +121,7 @@ export function PlacesEditor({
         >
           {places.map((place, index) => (
             <li key={place.name} className="flex flex-wrap items-center gap-2 px-2.5 py-1.5">
-              <MapPin className="size-3.5 shrink-0 text-ink3" aria-hidden />
+              <MapPinIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
               <span className="min-w-0 flex-1 truncate text-[length:var(--fs-xs)] font-medium text-ink">
                 {place.name}
                 {place.lat != null ? <span className="sr-only"> (pinned on the map)</span> : null}
@@ -135,6 +135,7 @@ export function PlacesEditor({
                   const on = place.modes.includes(mode);
                   return (
                     <button
+                      tabIndex={0}
                       key={mode}
                       type="button"
                       aria-pressed={on}
@@ -150,6 +151,7 @@ export function PlacesEditor({
                 })}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 aria-label={`Remove ${place.name}`}
                 onClick={() => {
@@ -160,7 +162,7 @@ export function PlacesEditor({
                 }}
                 className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
               >
-                <X className="size-3.5" aria-hidden />
+                <XIcon className="size-3.5" aria-hidden />
               </button>
             </li>
           ))}
@@ -210,12 +212,13 @@ export function PlacesEditor({
           }}
         />
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft shrink-0"
           disabled={full || !draft.trim()}
           onClick={() => add({ name: draft, modes: [] })}
         >
-          <Plus className="size-3.5" aria-hidden />
+          <PlusIcon className="size-3.5" aria-hidden />
           Add
         </button>
         {open ? (

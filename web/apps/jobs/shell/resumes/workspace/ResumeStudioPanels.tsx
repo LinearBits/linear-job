@@ -1,13 +1,12 @@
-import { memo, useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useId, useState } from 'react';
 import {
-  AlignCenter,
-  AlignLeft,
-  Check,
-  ChevronRight,
-  FileScan,
-  Loader2,
-  RotateCcw,
-  Wand2,
+  AlignCenterIcon,
+  AlignLeftIcon,
+  CheckIcon,
+  FileScanIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+  Wand2Icon,
 } from 'lucide-react';
 import {
   DEFAULT_RESUME_PRESENTATION,
@@ -22,7 +21,6 @@ import {
 } from '../customize/resumeCanvasConfig';
 import type { ResumeMapping, ResumePresentation } from '../data/resumesApi';
 import {
-  ResumeTemplate,
   availableResumeTemplates,
   resolveTemplate,
   type ResumeTemplateCategory,
@@ -30,6 +28,9 @@ import {
 } from '../ResumeTemplate';
 import { hasSourceStyle } from '../source/originalTemplate';
 import { describeSourceStyle } from '../source/sourceReport';
+import { StudioCard, TemplateThumb } from './StudioCard';
+
+export { StudioCard } from './StudioCard';
 
 const FIELD_CLS =
   'h-8 w-full rounded-lg border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink transition focus:border-[color-mix(in_oklab,var(--text)_30%,var(--border))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
@@ -57,104 +58,6 @@ const LAYOUT_NOTES: Partial<Record<ResumeTemplateId, string>> = {
   faang: 'Split header',
   ivy: 'Harvard entries',
 };
-
-/**
- * One titled section of a studio dock panel: a title row, then its content —
- * no box. `collapsible` turns the title into a disclosure: closed, the row
- * keeps a one-line `summary` (a count, the current pick) so the panel reads as
- * a short list of sections and the details open on demand.
- */
-export function StudioCard({
-  title,
-  aside,
-  children,
-  collapsible = false,
-  defaultOpen = true,
-  summary,
-}: {
-  title: string;
-  aside?: ReactNode;
-  children: ReactNode;
-  collapsible?: boolean;
-  defaultOpen?: boolean;
-  /** Shown on the title row while the section is closed. */
-  summary?: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  const bodyId = useId();
-  // A section that starts closed for lack of content opens once content arrives.
-  useEffect(() => {
-    if (defaultOpen) setOpen(true);
-  }, [defaultOpen]);
-  if (!collapsible) {
-    return (
-      <section className="resume-studio-card">
-        <h3 className="resume-studio-card__title">
-          <span className="min-w-0 flex-1">{title}</span>
-          {aside}
-        </h3>
-        {children}
-      </section>
-    );
-  }
-  return (
-    <section className="resume-studio-card" data-collapsible="" data-open={open || undefined}>
-      <h3 className="resume-studio-card__title">
-        <button
-          type="button"
-          className="resume-studio-card__toggle"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((value) => !value)}
-        >
-          <ChevronRight className="resume-studio-card__chevron" aria-hidden />
-          <span className="min-w-0 flex-1 truncate">{title}</span>
-          {!open && summary !== undefined && summary !== null ? (
-            <span className="resume-studio-card__summary">{summary}</span>
-          ) : null}
-        </button>
-        {open ? aside : null}
-      </h3>
-      {open ? (
-        <div id={bodyId} className="resume-studio-card__body">
-          {children}
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
-/**
- * The top of the résumé drawn in one template, scaled to the tile's width.
- * Memoised and fed a deferred mapping: a keystroke re-renders the page now and
- * the tiles' full résumés in the background.
- */
-const TemplateThumb = memo(function TemplateThumb({
-  mapping,
-  templateId,
-}: {
-  mapping: ResumeMapping;
-  templateId: ResumeTemplateId;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.2);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry && entry.contentRect.width > 0) setScale(entry.contentRect.width / 816);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div ref={ref} className="resume-template-tile__thumb" aria-hidden="true">
-      <div className="resume-template-tile__mini" style={{ transform: `scale(${scale})` }}>
-        <ResumeTemplate mapping={mapping} templateId={templateId} />
-      </div>
-    </div>
-  );
-});
 
 /** Dock panel: page length, live-thumbnail templates, colour and typography for the live page. */
 export function ResumeDesignPanel({
@@ -234,18 +137,24 @@ export function ResumeDesignPanel({
           </p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             {onRestoreOriginal ? (
-              <button type="button" className="jobs-btn-soft" onClick={onRestoreOriginal}>
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              <button
+                tabIndex={0}
+                type="button"
+                className="jobs-btn-soft"
+                onClick={onRestoreOriginal}
+              >
+                <RotateCcwIcon className="h-3.5 w-3.5" aria-hidden />
                 {activeTemplate === 'original' ? 'Undo my design changes' : 'Use original look'}
               </button>
             ) : null}
             {onOpenSource ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="rstudio-link inline-flex items-center gap-1"
                 onClick={onOpenSource}
               >
-                <FileScan className="h-3.5 w-3.5" aria-hidden />
+                <FileScanIcon className="h-3.5 w-3.5" aria-hidden />
                 How we read your file
               </button>
             ) : null}
@@ -271,6 +180,7 @@ export function ResumeDesignPanel({
         >
           {[1, 2, 3].map((count) => (
             <button
+              tabIndex={0}
               key={count}
               type="button"
               aria-pressed={pageTarget === count}
@@ -282,15 +192,16 @@ export function ResumeDesignPanel({
           ))}
           {onShrinkToFit ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onShrinkToFit}
               disabled={shrinking || pages <= pageTarget + 0.02}
               className="jobs-btn-soft ml-auto"
             >
               {shrinking ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Wand2 className="h-3.5 w-3.5" aria-hidden />
+                <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
               )}
               Shrink to fit
             </button>
@@ -307,6 +218,7 @@ export function ResumeDesignPanel({
         <div className="flex flex-wrap gap-1" role="group" aria-label="Template categories">
           {TEMPLATE_CATEGORIES.map((cat) => (
             <button
+              tabIndex={0}
               key={cat.id}
               type="button"
               aria-pressed={category === cat.id}
@@ -324,6 +236,7 @@ export function ResumeDesignPanel({
             const note = LAYOUT_NOTES[tpl.id];
             return (
               <button
+                tabIndex={0}
                 key={tpl.id}
                 type="button"
                 aria-pressed={active}
@@ -338,7 +251,7 @@ export function ResumeDesignPanel({
                 <TemplateThumb mapping={thumbMapping} templateId={tpl.id} />
                 <span className="flex w-full min-w-0 items-center gap-1 font-medium text-ink">
                   <span className="truncate">{tpl.label}</span>
-                  {active ? <Check className="h-3 w-3 shrink-0 text-ink2" aria-hidden /> : null}
+                  {active ? <CheckIcon className="h-3 w-3 shrink-0 text-ink2" aria-hidden /> : null}
                   {!tpl.public ? (
                     <span className="resume-template-tile__staff-dot" aria-hidden />
                   ) : null}
@@ -357,12 +270,13 @@ export function ResumeDesignPanel({
         aside={
           onResetDesign ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onResetDesign}
               className="jobs-btn-soft rstudio-mini"
               title="Reset visual design overrides back to template defaults"
             >
-              <RotateCcw className="h-3 w-3" aria-hidden />
+              <RotateCcwIcon className="h-3 w-3" aria-hidden />
               Reset
             </button>
           ) : null
@@ -375,6 +289,7 @@ export function ResumeDesignPanel({
               presentation.textColor === preset.textColor;
             return (
               <button
+                tabIndex={0}
                 key={preset.id}
                 type="button"
                 aria-pressed={active}
@@ -408,23 +323,25 @@ export function ResumeDesignPanel({
           </label>
           <div className="flex items-center gap-1" role="group" aria-label="Header alignment">
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={(presentation.headerAlignment ?? 'left') === 'left'}
               onClick={() => onPresentationChange({ headerAlignment: 'left' })}
               className="resume-focus-chip"
               title="Left-align header"
             >
-              <AlignLeft className="h-3 w-3" aria-hidden />
+              <AlignLeftIcon className="h-3 w-3" aria-hidden />
               Left
             </button>
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={presentation.headerAlignment === 'center'}
               onClick={() => onPresentationChange({ headerAlignment: 'center' })}
               className="resume-focus-chip"
               title="Center-align header"
             >
-              <AlignCenter className="h-3 w-3" aria-hidden />
+              <AlignCenterIcon className="h-3 w-3" aria-hidden />
               Center
             </button>
           </div>

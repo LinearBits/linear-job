@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, CheckCircle2, Download, FileText } from 'lucide-react';
+import { BarChart3Icon, CheckCircle2Icon, DownloadIcon, FileTextIcon } from 'lucide-react';
 import { countLabel } from '@/lib/utils/plural';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -72,7 +72,7 @@ export function WeeklyCareerReportDialog({
     <PipelineDialog
       title="Weekly report"
       description="Applications, interviews, replies and practice in one place."
-      icon={BarChart3}
+      icon={BarChart3Icon}
       onClose={onClose}
       className="max-w-2xl"
     >
@@ -80,6 +80,7 @@ export function WeeklyCareerReportDialog({
         <div className="flex items-center gap-1" role="group" aria-label="Report period">
           {[7, 14, 30].map((w) => (
             <button
+              tabIndex={0}
               key={w}
               type="button"
               aria-pressed={days === w}
@@ -154,7 +155,7 @@ export function WeeklyCareerReportDialog({
                   <ul className="grid gap-1.5 text-ink2">
                     {report.actionItems.map((item) => (
                       <li key={item} className="flex items-start gap-1.5">
-                        <CheckCircle2
+                        <CheckCircle2Icon
                           className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good"
                           aria-hidden
                         />
@@ -175,7 +176,7 @@ export function WeeklyCareerReportDialog({
             download={`linearbits-career-report-${days}d.md`}
             className="jobs-btn-soft"
           >
-            <FileText className="h-3.5 w-3.5" aria-hidden />
+            <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
             Markdown
           </a>
           <a
@@ -183,7 +184,7 @@ export function WeeklyCareerReportDialog({
             download={`linearbits-career-report-${days}d.csv`}
             className="jobs-btn-soft"
           >
-            <Download className="h-3.5 w-3.5" aria-hidden />
+            <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
             Export CSV
           </a>
         </div>

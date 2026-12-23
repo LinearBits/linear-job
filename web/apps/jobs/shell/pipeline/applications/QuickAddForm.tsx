@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { BadgeCheck, Bookmark, Link2, Plus, Send, Sparkles } from 'lucide-react';
+import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
-import { cn } from '@/lib/utils/cn';
 import { PipelineDialog } from '../PipelineDialog';
 import {
   companyFromUrl,
@@ -22,6 +21,13 @@ import {
   manualLeadPayload,
   type QuickAddEntryMode,
 } from './ManualLeadFields';
+import {
+  ExternalLinkFields,
+  QUICK_ADD_STAGES,
+  ResumePicker,
+  StagePicker,
+  type QuickAddMode,
+} from './QuickAddPickers';
 import type { AddJobOptions, PipelineMutationResult } from './usePipelineApplications';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { recommendResumes } from '@jobs/shell/apply/ai-apply/aiApplyApi';
@@ -30,14 +36,6 @@ import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { useDailyJobsLeft } from '@jobs/hooks/useDailyJobsLeft';
 import { useUnlimitedJobsUpgrade } from '@jobs/hooks/useUpgradeCheckout';
-
-const STAGES = [
-  { value: 'saved', label: 'Saved', icon: Bookmark },
-  { value: 'applied', label: 'Applied', icon: Send },
-  { value: 'ai_apply', label: 'Import & AI Apply', icon: Sparkles },
-] as const;
-
-type QuickAddMode = (typeof STAGES)[number]['value'];
 
 /**
  * Paste a link to add an application. Our own job links resolve to the catalog
@@ -172,7 +170,8 @@ export function QuickAddDialog({
   };
 
   // A manual lead has no posting for AI Apply to open.
-  const visibleStages = canAIApply && entryMode === 'link' ? STAGES : STAGES.slice(0, 2);
+  const visibleStages =
+    canAIApply && entryMode === 'link' ? QUICK_ADD_STAGES : QUICK_ADD_STAGES.slice(0, 2);
   const aiApply = mode === 'ai_apply' && visibleStages.length === 3;
 
   const onLinkChange = (value: string) => {
@@ -303,85 +302,30 @@ export function QuickAddDialog({
       setError('Could not confirm the save. Check your pipeline before trying again.');
     });
 
-  const stagePicker = (
-    <fieldset className="grid gap-1.5">
-      <legend className={cn(LABEL, 'mb-1.5')}>Stage</legend>
-      <div className={cn('grid gap-2', visibleStages.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-        {visibleStages.map((option) => (
-          <label
-            key={option.value}
-            className={cn(
-              'flex h-10 cursor-pointer items-center gap-1.5 rounded-theme border px-2.5 text-[length:var(--fs-xs)] transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--jh-glow)]',
-              mode === option.value
-                ? 'border-edge2 bg-panel2 font-medium text-ink'
-                : 'border-edge text-ink2 hover:border-edge2',
-            )}
-          >
-            <input
-              type="radio"
-              name={`${id}-status`}
-              value={option.value}
-              checked={mode === option.value}
-              onChange={() => setMode(option.value)}
-              className="sr-only"
-            />
-            <option.icon className="h-3.5 w-3.5 shrink-0 text-ink2" aria-hidden />
-            <span className="truncate">{option.label}</span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
+  const stagePicker = <StagePicker id={id} stages={visibleStages} mode={mode} onChange={setMode} />;
 
   const resumePicker =
     signedIn || resumes.length > 0 ? (
-      <div className="grid gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <label htmlFor={`${id}-resume`} className={LABEL}>
-            Résumé version
-          </label>
-          <button
-            type="button"
-            disabled={recommending || (!title.trim() && !description.trim() && !jobId)}
-            onClick={() => void loadAndMatchResumes()}
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-accent hover:underline disabled:opacity-50"
-          >
-            <Sparkles className="h-3 w-3" aria-hidden />
-            {recommending ? 'Matching…' : 'Auto-pick best fit'}
-          </button>
-        </div>
-        {resumes.length > 0 ? (
-          <select
-            id={`${id}-resume`}
-            value={resumeId}
-            onChange={(e) => {
-              cancelMatch();
-              setResumeId(e.target.value);
-            }}
-            className={FIELD}
-          >
-            <option value="">Auto-match best résumé</option>
-            {resumes.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.title || r.originalFilename || 'Résumé'}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <p className="text-[11px] text-ink3">
-            The best-matching résumé is selected automatically on import, or click “Auto-pick best
-            fit” to preview and override.
-          </p>
-        )}
-        {recommendHint ? <p className="text-[11px] text-good">{recommendHint}</p> : null}
-      </div>
+      <ResumePicker
+        id={id}
+        resumes={resumes}
+        resumeId={resumeId}
+        recommending={recommending}
+        canRecommend={Boolean(title.trim() || description.trim() || jobId)}
+        recommendHint={recommendHint}
+        onRecommend={() => void loadAndMatchResumes()}
+        onSelect={(next) => {
+          cancelMatch();
+          setResumeId(next);
+        }}
+      />
     ) : null;
 
   return (
     <PipelineDialog
       title="Add application"
       description="Paste a posting link from LinearBits or any careers site."
-      icon={Plus}
+      icon={PlusIcon}
       onClose={onClose}
     >
       <form
@@ -427,7 +371,7 @@ export function QuickAddDialog({
                   Job link
                 </label>
                 <div className="relative">
-                  <Link2
+                  <Link2Icon
                     className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
                     aria-hidden
                   />
@@ -452,8 +396,8 @@ export function QuickAddDialog({
                 ) : null}
                 {jobId ? (
                   <p className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] text-good">
-                    <BadgeCheck className="h-3.5 w-3.5" aria-hidden />A LinearBits posting — it is
-                    added with its full details.
+                    <BadgeCheckIcon className="h-3.5 w-3.5" aria-hidden />A LinearBits posting — it
+                    is added with its full details.
                   </p>
                 ) : null}
               </div>
@@ -464,68 +408,28 @@ export function QuickAddDialog({
                 </>
               ) : null}
               {external ? (
-                <>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="grid gap-1.5">
-                      <label htmlFor={`${id}-title`} className={LABEL}>
-                        Role
-                      </label>
-                      <input
-                        id={`${id}-title`}
-                        value={title}
-                        onChange={(event) => {
-                          cancelMatch();
-                          setTitle(event.target.value);
-                        }}
-                        placeholder="e.g. Senior Backend Engineer"
-                        className={FIELD}
-                      />
-                    </div>
-                    <div className="grid gap-1.5">
-                      <label htmlFor={`${id}-company`} className={LABEL}>
-                        Company
-                      </label>
-                      <input
-                        id={`${id}-company`}
-                        value={company}
-                        onChange={(event) => {
-                          cancelMatch();
-                          setCompany(event.target.value);
-                        }}
-                        className={FIELD}
-                      />
-                    </div>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <label htmlFor={`${id}-location`} className={LABEL}>
-                      Location <span className="font-normal text-ink3">(optional)</span>
-                    </label>
-                    <input
-                      id={`${id}-location`}
-                      value={location}
-                      onChange={(event) => setLocation(event.target.value)}
-                      placeholder="e.g. Berlin, or Remote"
-                      className={FIELD}
-                    />
-                  </div>
-                  {resumePicker}
-                  <details className="rounded-theme border border-edge bg-panel2/30 px-2.5 py-2">
-                    <summary className="cursor-pointer text-[length:var(--fs-xs)] font-medium text-ink2">
-                      Paste job description (optional — improves résumé auto-match &amp; tailoring)
-                    </summary>
-                    <textarea
-                      rows={4}
-                      value={description}
-                      onChange={(e) => {
-                        cancelMatch();
-                        setDescription(e.target.value);
-                      }}
-                      placeholder="Paste key responsibilities and skills…"
-                      className="mt-2 w-full rounded-theme border border-edge bg-panel p-2 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
-                    />
-                  </details>
-                  {stagePicker}
-                </>
+                <ExternalLinkFields
+                  id={id}
+                  title={title}
+                  company={company}
+                  location={location}
+                  description={description}
+                  onTitle={(value) => {
+                    cancelMatch();
+                    setTitle(value);
+                  }}
+                  onCompany={(value) => {
+                    cancelMatch();
+                    setCompany(value);
+                  }}
+                  onLocation={setLocation}
+                  onDescription={(value) => {
+                    cancelMatch();
+                    setDescription(value);
+                  }}
+                  resumePicker={resumePicker}
+                  stagePicker={stagePicker}
+                />
               ) : null}
             </>
           )}
@@ -548,6 +452,7 @@ export function QuickAddDialog({
               <>
                 {' '}
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     onClose();
@@ -582,9 +487,9 @@ export function QuickAddDialog({
             aria-describedby={missing.length > 0 ? `${id}-missing` : undefined}
           >
             {aiApply ? (
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
             ) : (
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             {aiApply ? 'Import & AI Apply' : 'Add application'}
           </Button>

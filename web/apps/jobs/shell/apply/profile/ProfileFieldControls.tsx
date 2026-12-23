@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CheckCircle2, Contact } from 'lucide-react';
+import { CheckCircle2Icon, ContactIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import type { ApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -257,6 +257,7 @@ export function ProfileCompleteness({
             {missing.map((field) => (
               <li key={field.key}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onJump(field.key)}
                   aria-label={`Go to ${field.label}`}
@@ -273,7 +274,7 @@ export function ProfileCompleteness({
         </div>
       ) : (
         <p className="flex items-center gap-1.5 text-[12px] text-ink2">
-          <CheckCircle2 className="size-3.5 shrink-0 text-good" aria-hidden />
+          <CheckCircle2Icon className="size-3.5 shrink-0 text-good" aria-hidden />
           Every core detail is filled in, so autofill can answer the usual form fields.
         </p>
       )}
@@ -297,7 +298,7 @@ export function CompletenessPill({
       value={`${filled}/${CORE_FIELDS.length} filled`}
       ariaLabel={`Profile completeness: ${filled}/${CORE_FIELDS.length} filled`}
       active
-      icon={missing.length === 0 ? CheckCircle2 : Contact}
+      icon={missing.length === 0 ? CheckCircle2Icon : ContactIcon}
       width={300}
     >
       {(close) => (

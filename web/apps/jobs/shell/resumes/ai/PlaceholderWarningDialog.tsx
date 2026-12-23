@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Download, X } from 'lucide-react';
+import { AlertTriangleIcon, DownloadIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
@@ -82,7 +82,7 @@ export function PlaceholderWarningDialog({
         aria-labelledby="placeholder-warning-title"
       >
         <div className="jobs-dialog__body flex items-start gap-2.5">
-          <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
           <div className="min-w-0 flex-1">
             <div className="flex items-center justify-between">
               <h3
@@ -92,12 +92,13 @@ export function PlaceholderWarningDialog({
                 Placeholders left to fill
               </h3>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
                 className="rounded-lg p-1 text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
               >
-                <X className="size-4" aria-hidden />
+                <XIcon className="size-4" aria-hidden />
               </button>
             </div>
             <p className={cn('mt-1.5 text-ink3 text-xs leading-relaxed', chromeText.sm)}>
@@ -126,6 +127,7 @@ export function PlaceholderWarningDialog({
 
         <div className="jobs-dialog__foot">
           <button
+            tabIndex={0}
             ref={cancelBtnRef}
             type="button"
             onClick={onClose}
@@ -134,6 +136,7 @@ export function PlaceholderWarningDialog({
             Review and edit
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               onClose();
@@ -141,7 +144,7 @@ export function PlaceholderWarningDialog({
             }}
             className="flex h-8 items-center gap-1.5 rounded-lg border border-edge bg-panel px-3.5 text-xs font-medium text-ink transition-colors hover:bg-[var(--jobs-muted-fill)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <Download className="size-3.5" />
+            <DownloadIcon className="size-3.5" />
             Export anyway
           </button>
         </div>

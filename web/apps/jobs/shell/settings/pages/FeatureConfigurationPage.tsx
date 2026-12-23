@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { ChevronRightIcon, SlidersHorizontalIcon } from 'lucide-react';
 import { chromeText, cn, EmptyState, focusRing } from '@linearbits/sdk/ui';
 import type { ConfigurationFeature, ConfigurationLink } from '../featureConfiguration';
 import { JobsSettingsPageShell, SettingsPanel } from '../SettingsPrimitives';
@@ -28,7 +28,7 @@ function LinkRows({ links }: { readonly links: readonly ConfigurationLink[] }) {
                 </span>
               ) : null}
             </span>
-            <ChevronRight
+            <ChevronRightIcon
               aria-hidden="true"
               className="size-4 shrink-0 text-ink3 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
             />
@@ -76,7 +76,7 @@ export function FeatureConfigurationPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={feature?.icon ?? SlidersHorizontal}
+      icon={feature?.icon ?? SlidersHorizontalIcon}
       title={feature ? `${feature.title} configuration` : 'Feature configuration'}
       description={
         featureId
@@ -106,7 +106,7 @@ export function FeatureConfigurationPage() {
         </div>
       ) : featureId || features.length === 0 ? (
         <EmptyState
-          icon={<SlidersHorizontal />}
+          icon={<SlidersHorizontalIcon />}
           title={
             featureId
               ? 'Feature configuration is unavailable'

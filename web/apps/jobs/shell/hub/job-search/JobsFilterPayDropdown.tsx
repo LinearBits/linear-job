@@ -153,6 +153,7 @@ export function JobsFilterPayDropdown({
               ] as const
             ).map((opt) => (
               <button
+                tabIndex={0}
                 key={opt.value}
                 type="button"
                 aria-pressed={payPeriod === opt.value}

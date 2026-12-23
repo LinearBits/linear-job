@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2, MailX } from 'lucide-react';
+import { Loader2Icon, MailXIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -112,14 +112,14 @@ export function WithdrawByEmailDialog({
     <PipelineDialog
       title="Withdraw by email"
       description={`Tell ${company || 'the employer'} you are withdrawing from ${title}.`}
-      icon={MailX}
+      icon={MailXIcon}
       onClose={busy ? () => undefined : onClose}
     >
       <form onSubmit={(event) => void submit(event)} className="grid">
         <div className="jobs-dialog__body grid gap-2.5">
           {loading ? (
             <p className="flex items-center gap-2 text-xs text-ink3" role="status">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               Preparing the email…
             </p>
           ) : preview ? (
@@ -171,9 +171,9 @@ export function WithdrawByEmailDialog({
             disabled={!preview || busy || tooLong || !body.trim()}
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <MailX className="h-3.5 w-3.5" aria-hidden />
+              <MailXIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             Send withdrawal
           </Button>
@@ -195,7 +195,7 @@ export function useWithdrawByEmail(app: Application, enabled: boolean, onWithdra
     menuItem: (close: () => void) =>
       offered ? (
         <MenuItem
-          icon={MailX}
+          icon={MailXIcon}
           label="Withdraw by email…"
           hint="Tell the employer from your apply inbox"
           opensDialog

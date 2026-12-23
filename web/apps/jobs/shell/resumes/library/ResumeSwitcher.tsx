@@ -1,15 +1,15 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bot,
-  ChevronsUpDown,
-  ClipboardPaste,
-  Columns2,
-  FilePlus2,
-  FileUp,
-  Library,
-  Loader2,
-  Users,
+  BotIcon,
+  ChevronsUpDownIcon,
+  ClipboardPasteIcon,
+  Columns2Icon,
+  FilePlus2Icon,
+  FileUpIcon,
+  LibraryIcon,
+  Loader2Icon,
+  UsersIcon,
 } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
@@ -76,15 +76,16 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
         }}
         trigger={(triggerProps) => (
           <button
+            tabIndex={0}
             {...triggerProps}
             className="resume-switcher-trigger"
             aria-label={`Your résumés (${resumes.length})${opening ? ', opening one' : ''}`}
             title="Switch, add or manage résumés"
           >
             {opening ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <Library className="h-3.5 w-3.5" aria-hidden />
+              <LibraryIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             <span aria-hidden className="hidden lg:inline">
               Library
@@ -92,7 +93,7 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
             <span className="resume-switcher-trigger__count" aria-hidden>
               {resumes.length}
             </span>
-            <ChevronsUpDown className="h-3 w-3 opacity-70" aria-hidden />
+            <ChevronsUpDownIcon className="h-3 w-3 opacity-70" aria-hidden />
           </button>
         )}
       >
@@ -109,6 +110,7 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
               </div>
               {props.onLoadResume && resumes.length > 1 ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     close();
@@ -117,7 +119,7 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                   className="jobs-btn-soft"
                   title="Compare two résumés side by side"
                 >
-                  <Columns2 className="h-3.5 w-3.5" aria-hidden />
+                  <Columns2Icon className="h-3.5 w-3.5" aria-hidden />
                   Compare
                 </button>
               ) : null}
@@ -187,6 +189,7 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                 ) : null}
                 <div className="resume-switcher__add">
                   <button
+                    tabIndex={intakeBlocked ? -1 : 0}
                     type="button"
                     disabled={intakeBlocked}
                     title={limitTitle}
@@ -197,10 +200,11 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                     }}
                     className="resume-add-tile"
                   >
-                    <FileUp className="h-3.5 w-3.5" aria-hidden />
+                    <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
                     Upload
                   </button>
                   <button
+                    tabIndex={intakeBlocked ? -1 : 0}
                     type="button"
                     disabled={intakeBlocked}
                     title={limitTitle}
@@ -211,10 +215,11 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                     }}
                     className="resume-add-tile"
                   >
-                    <ClipboardPaste className="h-3.5 w-3.5" aria-hidden />
+                    <ClipboardPasteIcon className="h-3.5 w-3.5" aria-hidden />
                     Paste text
                   </button>
                   <button
+                    tabIndex={intakeBlocked || props.creatingBlank ? -1 : 0}
                     type="button"
                     disabled={intakeBlocked || props.creatingBlank}
                     title={limitTitle}
@@ -226,9 +231,9 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                     className="resume-add-tile"
                   >
                     {props.creatingBlank ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     ) : (
-                      <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
+                      <FilePlus2Icon className="h-3.5 w-3.5" aria-hidden />
                     )}
                     Start blank
                   </button>
@@ -239,6 +244,7 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
               <div className="resume-switcher__links">
                 {props.canBrowseDirectory ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => {
                       close();
@@ -246,13 +252,13 @@ export function ResumeSwitcher(props: ResumeSwitcherProps) {
                     }}
                     className="resume-switcher__link"
                   >
-                    <Users className="h-3.5 w-3.5" aria-hidden />
+                    <UsersIcon className="h-3.5 w-3.5" aria-hidden />
                     Browse public résumés
                   </button>
                 ) : null}
                 {props.canAutoApply ? (
                   <Link to={JOBS_PATHS.applyAI} className="resume-switcher__link">
-                    <Bot className="h-3.5 w-3.5" aria-hidden />
+                    <BotIcon className="h-3.5 w-3.5" aria-hidden />
                     {props.aiApplyProLocked ? 'Open AI Apply · Pro' : 'Open AI Apply'}
                   </Link>
                 ) : null}

@@ -1,5 +1,5 @@
 import { useId, useRef, type ReactNode } from 'react';
-import { X, type LucideIcon } from 'lucide-react';
+import { XIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
@@ -92,12 +92,13 @@ export function SideSheet({
               </div>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               onClick={onClose}
               aria-label="Close"
               className="sticky top-0 grid size-8 shrink-0 place-items-center self-start rounded-lg bg-surface-100 text-foreground-lighter transition hover:bg-surface-75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
             >
-              <X className="h-4 w-4" aria-hidden />
+              <XIcon className="h-4 w-4" aria-hidden />
             </button>
           </div>
         ) : (

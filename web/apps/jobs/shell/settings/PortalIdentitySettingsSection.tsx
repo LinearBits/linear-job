@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { useScrollToHashCard } from '@jobs/shell/apply/ApplyCard';
 import { AccountsCard, IdentityCard } from '@jobs/shell/apply/ai-apply/AIApplySetupPanel';
@@ -51,7 +51,7 @@ export function PortalIdentitySettingsSection({ onSettled }: { onSettled?: () =>
   if (loading && !data) {
     return (
       <p role="status" className="inline-flex items-center gap-2 text-xs text-ink3">
-        <Loader2 className="size-4 animate-spin" aria-hidden />
+        <Loader2Icon className="size-4 animate-spin" aria-hidden />
         Loading portal login details…
       </p>
     );

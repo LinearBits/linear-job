@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Layers, Loader2, Pause, Play, Trash2 } from 'lucide-react';
+import { LayersIcon, Loader2Icon, PauseIcon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { contractTypeLabel, employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
@@ -160,14 +160,14 @@ export function RolesDialog({
     <PipelineDialog
       title="Role searches"
       description="Search for several kinds of role at once. AI Apply’s daily limit is shared."
-      icon={Layers}
+      icon={LayersIcon}
       onClose={onClose}
       className="max-w-xl"
     >
       <div className="jobs-dialog__body grid gap-3">
         {roles === null && !error ? (
           <p role="status" className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
             Loading your roles…
           </p>
         ) : null}
@@ -241,6 +241,7 @@ export function RolesDialog({
                   ))}
                 </select>
                 <button
+                  tabIndex={0}
                   type="button"
                   className="jobs-btn-soft"
                   aria-label={role.paused ? `Resume ${role.name}` : `Pause ${role.name}`}
@@ -255,9 +256,9 @@ export function RolesDialog({
                   }
                 >
                   {role.paused ? (
-                    <Play className="size-3.5" aria-hidden />
+                    <PlayIcon className="size-3.5" aria-hidden />
                   ) : (
-                    <Pause className="size-3.5" aria-hidden />
+                    <PauseIcon className="size-3.5" aria-hidden />
                   )}
                 </button>
                 {role.isDefault ? null : confirmingRemove === role.id ? (
@@ -267,6 +268,7 @@ export function RolesDialog({
                     aria-label={`Remove ${role.name}?`}
                   >
                     <button
+                      tabIndex={0}
                       type="button"
                       className="jobs-btn-soft text-bad"
                       disabled={busy !== null}
@@ -281,6 +283,7 @@ export function RolesDialog({
                       Remove
                     </button>
                     <button
+                      tabIndex={0}
                       ref={keepRef}
                       type="button"
                       className="jobs-btn-soft"
@@ -291,6 +294,7 @@ export function RolesDialog({
                   </span>
                 ) : (
                   <button
+                    tabIndex={0}
                     type="button"
                     className="jobs-btn-soft text-bad"
                     data-icon-only=""
@@ -300,7 +304,7 @@ export function RolesDialog({
                     disabled={busy !== null}
                     onClick={() => setConfirmingRemove(role.id)}
                   >
-                    <Trash2 className="size-3.5" aria-hidden />
+                    <Trash2Icon className="size-3.5" aria-hidden />
                   </button>
                 )}
               </li>
@@ -318,6 +322,7 @@ export function RolesDialog({
               <span className={LABEL}>Quick presets:</span>
               {ROLE_TRACK_PRESETS.map((preset) => (
                 <button
+                  tabIndex={0}
                   key={preset.id}
                   type="button"
                   title={preset.hint}
@@ -344,6 +349,7 @@ export function RolesDialog({
                   ...contractTypes.map(contractTypeLabel),
                 ].join(' · ')}
                 <button
+                  tabIndex={0}
                   type="button"
                   className="font-medium text-accent hover:underline"
                   onClick={() => {
@@ -447,16 +453,17 @@ export function RolesDialog({
               Set the rest under AI Apply › Settings once this role is picked.
             </p>
             <div className="flex justify-end gap-2">
-              <button type="button" className="jobs-btn-soft" onClick={closeForm}>
+              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={closeForm}>
                 Cancel
               </button>
               <button
+                tabIndex={0}
                 type="submit"
                 className="jobs-btn-hue"
                 disabled={busy !== null || !name.trim()}
               >
                 {busy === 'add' ? (
-                  <Loader2
+                  <Loader2Icon
                     className="size-3.5 animate-spin motion-reduce:animate-none"
                     aria-hidden
                   />
@@ -478,6 +485,7 @@ export function RolesDialog({
             {roles ? `${roles.length} of ${limit} roles` : ''}
           </span>
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-hue"
             disabled={full || roles === null}

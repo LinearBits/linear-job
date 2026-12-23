@@ -2,24 +2,24 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import {
-  Bot,
-  Compass,
-  Globe,
-  Handshake,
-  Hourglass,
-  Kanban,
-  Keyboard,
-  ListChecks,
-  Mail,
-  MessagesSquare,
-  PanelRight,
-  PenSquare,
-  Pin,
-  Search,
-  Settings2,
-  SlidersHorizontal,
-  Star,
-  X,
+  BotIcon,
+  CompassIcon,
+  GlobeIcon,
+  HandshakeIcon,
+  HourglassIcon,
+  KanbanIcon,
+  KeyboardIcon,
+  ListChecksIcon,
+  MailIcon,
+  MessagesSquareIcon,
+  PanelRightIcon,
+  PenSquareIcon,
+  PinIcon,
+  SearchIcon,
+  Settings2Icon,
+  SlidersHorizontalIcon,
+  StarIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -63,42 +63,42 @@ const PAGE_VIEWS: readonly {
   {
     id: 'inbox-unread',
     label: 'Inbox · Unread',
-    icon: Mail,
+    icon: MailIcon,
     to: inboxPath({ folder: 'unread' }),
     keywords: 'inbox unread new mail messages replies',
   },
   {
     id: 'inbox-starred',
     label: 'Inbox · Starred',
-    icon: Star,
+    icon: StarIcon,
     to: inboxPath({ folder: 'starred' }),
     keywords: 'inbox starred pinned flagged important mail',
   },
   {
     id: 'inbox-awaiting',
     label: 'Inbox · Waiting on reply',
-    icon: Hourglass,
+    icon: HourglassIcon,
     to: inboxPath({ folder: 'awaiting' }),
     keywords: 'inbox waiting awaiting reply sent no response nudge follow up mail',
   },
   {
     id: 'apply-review',
     label: 'AI Apply · Match deck',
-    icon: ListChecks,
+    icon: ListChecksIcon,
     to: `${JOBS_PATHS.applyAI}?view=deck`,
     keywords: 'apply review queue deck swipe matches approve decline',
   },
   {
     id: 'apply-ai',
     label: 'AI Apply · Queue & runs',
-    icon: Bot,
+    icon: BotIcon,
     to: `${JOBS_PATHS.applyAI}?view=apply`,
     keywords: 'apply ai runs queue automation blockers',
   },
   {
     id: 'apply-settings',
     label: 'AI Apply · Setup & extension',
-    icon: Settings2,
+    icon: Settings2Icon,
     to: `${JOBS_PATHS.applyAI}?view=setup`,
     keywords: 'apply settings extension chrome companion preferences setup',
   },
@@ -174,7 +174,7 @@ export function JobsQuickPalette({
             label: `Pinned · ${pin.label}`,
             group: 'Page',
             detail: pin.subtitle ?? 'Pinned to the right dock',
-            icon: Pin,
+            icon: PinIcon,
             keywords: `pin ${pin.label} ${pin.subtitle ?? ''} ${pin.kind}`,
             path: pin.to,
             run: () => go(pin.to),
@@ -185,7 +185,7 @@ export function JobsQuickPalette({
         label: 'Compose email',
         group: 'Action',
         detail: 'Inbox',
-        icon: PenSquare,
+        icon: PenSquareIcon,
         keywords: 'compose new email write message send mail recruiter inbox',
         path: JOBS_PATHS.inbox,
         run: () => go(inboxPath({ compose: {} })),
@@ -195,7 +195,7 @@ export function JobsQuickPalette({
         label: 'Write a follow-up email',
         group: 'Action',
         detail: 'Templates',
-        icon: Mail,
+        icon: MailIcon,
         keywords: 'follow up email check in status recruiter withdraw',
         path: JOBS_PATHS.applyTemplates,
         run: () => go(templatesPath({ family: 'follow_up' })),
@@ -205,7 +205,7 @@ export function JobsQuickPalette({
         label: 'Write an interview thank-you',
         group: 'Action',
         detail: 'Templates',
-        icon: MessagesSquare,
+        icon: MessagesSquareIcon,
         keywords: 'interview thank you questions to ask confirm reschedule',
         path: JOBS_PATHS.applyTemplates,
         run: () => go(templatesPath({ family: 'interview' })),
@@ -215,7 +215,7 @@ export function JobsQuickPalette({
         label: 'Negotiate or answer an offer',
         group: 'Action',
         detail: 'Templates',
-        icon: Handshake,
+        icon: HandshakeIcon,
         keywords: 'offer negotiate salary accept decline counter',
         path: JOBS_PATHS.applyTemplates,
         run: () => go(templatesPath({ family: 'offer' })),
@@ -227,7 +227,7 @@ export function JobsQuickPalette({
               label: 'Keyboard shortcuts',
               group: 'Action' as const,
               keys: '?',
-              icon: Keyboard,
+              icon: KeyboardIcon,
               keywords: 'keyboard shortcuts keys hotkeys help cheat sheet',
               run: () => {
                 onClose();
@@ -244,7 +244,7 @@ export function JobsQuickPalette({
               label: 'Search all of LinearBits',
               group: 'Action' as const,
               keys: IS_MAC ? '⌘K' : 'Ctrl+K',
-              icon: Globe,
+              icon: GlobeIcon,
               keywords: 'search everything site global problems learn courses linearbits',
               run: () => {
                 onClose();
@@ -258,7 +258,7 @@ export function JobsQuickPalette({
         label: `Switch to ${prefs.density === 'compact' ? 'comfortable' : 'compact'} density`,
         group: 'Action',
         detail: `Now ${prefs.density === 'compact' ? 'compact' : 'comfortable'}`,
-        icon: SlidersHorizontal,
+        icon: SlidersHorizontalIcon,
         keywords: 'density compact comfortable spacing ui',
         run: () => {
           toggleDensity();
@@ -270,7 +270,7 @@ export function JobsQuickPalette({
         label: `Open Pipeline as a ${prefs.pipelineView === 'table' ? 'board' : 'table'} by default`,
         group: 'Action',
         detail: `Now ${prefs.pipelineView === 'table' ? 'a table' : 'a board'}`,
-        icon: Kanban,
+        icon: KanbanIcon,
         keywords: 'pipeline table board kanban view toggle default',
         run: () => {
           update({ pipelineView: prefs.pipelineView === 'table' ? 'board' : 'table' });
@@ -284,7 +284,7 @@ export function JobsQuickPalette({
               label: `Restore ${prefs.hiddenJobIds.length} hidden job${prefs.hiddenJobIds.length === 1 ? '' : 's'}`,
               group: 'Action' as const,
               detail: 'Find jobs',
-              icon: Compass,
+              icon: CompassIcon,
               keywords: 'restore unhide hidden jobs reset',
               run: () => {
                 clearHiddenJobs();
@@ -302,7 +302,7 @@ export function JobsQuickPalette({
                 : 'Open the right dock',
               group: 'Action' as const,
               detail: 'Inspector, pulse & pins',
-              icon: PanelRight,
+              icon: PanelRightIcon,
               keywords: 'studio right sidebar dock inspector pins pulse notes',
               run: () => {
                 // Below 2xl the dock is a drawer: flipping rightOpen would do nothing visible.
@@ -369,7 +369,7 @@ export function JobsQuickPalette({
         className="w-full max-w-xl overflow-hidden rounded-[var(--radius)] border border-border-default bg-surface-100 shadow-theme-xl outline-none"
       >
         <div className="flex items-center gap-2 border-b border-border-default px-3 py-2">
-          <Search className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
+          <SearchIcon className="h-4 w-4 shrink-0 text-ink3" aria-hidden />
           <h2 id={titleId} className="sr-only">
             Jobs quick switcher
           </h2>
@@ -405,12 +405,13 @@ export function JobsQuickPalette({
             className="h-7 min-w-0 flex-1 bg-transparent text-[length:var(--fs-sm)] text-ink outline-none placeholder:text-ink3"
           />
           <button
+            tabIndex={0}
             type="button"
             onClick={onClose}
             aria-label="Close quick switcher"
             className="grid size-7 place-items-center rounded-md text-ink3 transition hover:bg-panel2 hover:text-ink"
           >
-            <X className="h-3.5 w-3.5" aria-hidden />
+            <XIcon className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
 
@@ -500,6 +501,7 @@ export function JobsQuickPalette({
           </span>
           {onOpenShortcuts ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 onClose();
@@ -507,7 +509,7 @@ export function JobsQuickPalette({
               }}
               className="ml-auto inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-ink2 transition hover:bg-panel2 hover:text-ink"
             >
-              <Keyboard className="h-3 w-3" aria-hidden />
+              <KeyboardIcon className="h-3 w-3" aria-hidden />
               All shortcuts
               <kbd className="jobs-kbd">?</kbd>
             </button>

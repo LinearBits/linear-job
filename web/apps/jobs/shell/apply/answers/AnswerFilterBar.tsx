@@ -1,4 +1,4 @@
-import { Heart, Search } from 'lucide-react';
+import { HeartIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { AnswerCategory } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { APPLY_INPUT as INPUT_CLASS } from '../applyUi';
@@ -63,7 +63,7 @@ export function AnswerFilterBar({
         </span>
       </span>
       <label className="relative min-w-[10rem] flex-1">
-        <Search
+        <SearchIcon
           className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
           aria-hidden
         />
@@ -90,6 +90,7 @@ export function AnswerFilterBar({
         className="flex w-full flex-wrap items-center gap-1"
       >
         <button
+          tabIndex={0}
           type="button"
           aria-pressed={categoryFilter === 'all'}
           onClick={() => onCategoryFilterChange('all')}
@@ -99,13 +100,18 @@ export function AnswerFilterBar({
         </button>
         {favoriteCount > 0 || favoritesOnly ? (
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={favoritesOnly}
             onClick={onToggleFavoritesOnly}
             title="Only the answers you marked as favorites"
             className={cn(CATEGORY_CHIP, 'tabular-nums', favoritesOnly ? CHIP_ON : CHIP_OFF)}
           >
-            <Heart className="h-3 w-3" aria-hidden fill={favoritesOnly ? 'currentColor' : 'none'} />
+            <HeartIcon
+              className="h-3 w-3"
+              aria-hidden
+              fill={favoritesOnly ? 'currentColor' : 'none'}
+            />
             <span>Favorites</span>
             <span className="opacity-70">{favoriteCount}</span>
           </button>
@@ -116,6 +122,7 @@ export function AnswerFilterBar({
           const active = categoryFilter === cat.id;
           return (
             <button
+              tabIndex={0}
               key={cat.id}
               type="button"
               aria-pressed={active}

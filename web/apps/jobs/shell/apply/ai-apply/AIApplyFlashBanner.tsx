@@ -1,4 +1,10 @@
-import { CheckCircle2, ChevronDown, CircleAlert, X, XCircle } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  CircleAlertIcon,
+  XIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_ICON_BTN } from '../applyUi';
 import type { AIApplyRun, AIApplySkip } from './aiApplyApi';
@@ -35,11 +41,11 @@ export function AIApplyFlashBanner({
       )}
     >
       {flash.kind === 'ok' ? (
-        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
+        <CheckCircle2Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
       ) : flash.kind === 'warn' ? (
-        <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
+        <CircleAlertIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
       ) : (
-        <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bad" aria-hidden />
+        <XCircleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-bad" aria-hidden />
       )}
       <div className="min-w-0 flex-1">
         <p>{flash.text}</p>
@@ -53,7 +59,7 @@ export function AIApplyFlashBanner({
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden">
               Review {flash.skipped.length} skipped job
               {flash.skipped.length === 1 ? '' : 's'}
-              <ChevronDown
+              <ChevronDownIcon
                 className="size-3.5 transition-transform group-open:rotate-180"
                 aria-hidden
               />
@@ -77,6 +83,7 @@ export function AIApplyFlashBanner({
                   </span>
                   {item.conflict ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       disabled={busy !== null}
                       onClick={() => onForceReapply(item)}
@@ -86,6 +93,7 @@ export function AIApplyFlashBanner({
                     </button>
                   ) : item.reason === SKIP_POSSIBLE_PREVIOUS_SUBMIT ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       disabled={busy !== null}
                       onClick={() => onForceReapply(item)}
@@ -102,6 +110,7 @@ export function AIApplyFlashBanner({
       </div>
       {flash.undo ? (
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft -my-1 h-7 shrink-0"
           disabled={busy !== null}
@@ -113,12 +122,13 @@ export function AIApplyFlashBanner({
         </button>
       ) : null}
       <button
+        tabIndex={0}
         type="button"
         className={cn(APPLY_ICON_BTN, '-my-1 -mr-1.5 size-6')}
         onClick={onDismiss}
         aria-label="Dismiss"
       >
-        <X className="size-3.5" aria-hidden />
+        <XIcon className="size-3.5" aria-hidden />
       </button>
     </div>
   );

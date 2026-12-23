@@ -1,5 +1,5 @@
 import { useId, type RefObject } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import type { SavedSearchCadence } from '@jobs/shell/jobs/data/jobsApi';
 import { CADENCE_OPTIONS, THRESHOLD_OPTIONS } from './savedSearchesHelpers';
 
@@ -121,12 +121,16 @@ export function SavedSearchCreateForm({
             </label>
           ) : null}
           <button
+            tabIndex={busy ? -1 : 0}
             type="submit"
             disabled={busy}
             className="jobs-primary-btn inline-flex h-8 items-center gap-1 rounded-lg px-3 text-[length:var(--fs-xs)] font-semibold"
           >
             {busy && (
-              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+              <Loader2Icon
+                className="size-3.5 animate-spin motion-reduce:animate-none"
+                aria-hidden
+              />
             )}
             {busy ? 'Saving search…' : 'Save search'}
           </button>

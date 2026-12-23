@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CalendarClock, CalendarCog, Clock, Share2 } from 'lucide-react';
+import { CalendarClockIcon, CalendarCogIcon, ClockIcon, Share2Icon } from 'lucide-react';
 import {
   createEventType,
   getAvailability,
@@ -132,7 +132,7 @@ export function ScheduleInterviewDrawer({
     <SideSheet
       title="Interview booking link"
       subtitle={[job.title, job.companyName].filter(Boolean).join(' · ')}
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       onClose={onClose}
     >
       {phase.kind === 'loading' ? (
@@ -165,7 +165,7 @@ export function ScheduleInterviewDrawer({
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" aria-hidden />
+                      <ClockIcon className="h-3 w-3" aria-hidden />
                       {phase.eventType.durationMinutes} minutes
                     </span>
                     <span className="jobs-tag">
@@ -180,12 +180,12 @@ export function ScheduleInterviewDrawer({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="primary" size="sm" onClick={() => setSharing(true)}>
-                  <Share2 className="h-3.5 w-3.5" aria-hidden />
+                  <Share2Icon className="h-3.5 w-3.5" aria-hidden />
                   Share link
                 </Button>
                 <Button asChild size="sm" variant="quiet">
                   <Link to={JOBS_PATHS.scheduler}>
-                    <CalendarCog className="h-3.5 w-3.5" aria-hidden />
+                    <CalendarCogIcon className="h-3.5 w-3.5" aria-hidden />
                     Manage in Scheduler
                   </Link>
                 </Button>
@@ -201,7 +201,7 @@ export function ScheduleInterviewDrawer({
               ) : null}
               <div>
                 <Button variant="primary" size="sm" loading={busy} onClick={() => void create()}>
-                  {busy ? null : <CalendarClock className="h-3.5 w-3.5" aria-hidden />}
+                  {busy ? null : <CalendarClockIcon className="h-3.5 w-3.5" aria-hidden />}
                   Create booking link
                 </Button>
               </div>

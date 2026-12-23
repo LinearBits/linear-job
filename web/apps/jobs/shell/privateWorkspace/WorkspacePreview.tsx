@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, FileText } from 'lucide-react';
+import { DownloadIcon, FileTextIcon } from 'lucide-react';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { PdfPages } from '@jobs/shell/resumes/source/PdfPages';
 import { formatFileSize } from '@jobs/shell/resumes/data/resumeFormats';
@@ -16,7 +16,7 @@ export function OriginalDownload({ file }: { file: WorkspaceFile }) {
       aria-label="Download original"
       title="Download original"
     >
-      <Download aria-hidden className="size-4" />
+      <DownloadIcon aria-hidden className="size-4" />
       <span className="hidden sm:inline">Original</span>
     </a>
   );
@@ -93,7 +93,7 @@ export function WorkspacePreview({
   return (
     <SideSheet
       title={name}
-      icon={FileText}
+      icon={FileTextIcon}
       subtitle={formatFileSize(file.size)}
       size="lg"
       onClose={close}
@@ -106,6 +106,7 @@ export function WorkspacePreview({
           <div role="alert">
             {error}{' '}
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               onClick={() => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookmarkPlus, Mail, MonitorSmartphone } from 'lucide-react';
+import { BookmarkPlusIcon, MailIcon, MonitorSmartphoneIcon } from 'lucide-react';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -45,7 +45,7 @@ export function CompanionBrowserFallback({
       aria-label="Apply without the Companion"
     >
       <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-        <MonitorSmartphone className="h-3.5 w-3.5 text-ink3" aria-hidden />
+        <MonitorSmartphoneIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
         Job Companion isn’t available {desktop ? 'in' : 'on'} {unsupportedBrowserName(browser)}
       </p>
       <p className="mt-1 text-xs text-ink2">
@@ -63,11 +63,11 @@ export function CompanionBrowserFallback({
                 title="Drag this to your bookmarks bar, then click it on the employer's apply page to fill known fields from your Vault. It never submits anything for you."
                 className="flex h-8 cursor-grab items-center gap-1.5 rounded-theme border border-dashed border-edge px-2.5 font-medium text-ink"
               >
-                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden />
+                <BookmarkPlusIcon className="h-3.5 w-3.5" aria-hidden />
                 Autofill bookmarklet
               </a>
             ) : (
-              <BookmarkPlus className="h-3.5 w-3.5 text-ink3" aria-hidden />
+              <BookmarkPlusIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             )}
             <span>
               {profile && hasAutofillData(profile) ? (
@@ -84,7 +84,7 @@ export function CompanionBrowserFallback({
           </li>
         )}
         <li className="flex flex-wrap items-center gap-2">
-          <Mail className="h-3.5 w-3.5 text-ink3" aria-hidden />
+          <MailIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
           <span>
             <strong className="font-semibold text-ink">Email Apply</strong> is available on postings
             that accept applications by email.{' '}

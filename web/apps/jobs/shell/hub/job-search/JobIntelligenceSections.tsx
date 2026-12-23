@@ -2,13 +2,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
-  Bell,
-  BellOff,
-  Bookmark,
-  CheckCircle2,
-  EyeOff,
-  Layers,
-  Sparkles,
+  BellIcon,
+  BellOffIcon,
+  BookmarkIcon,
+  CheckCircle2Icon,
+  EyeOffIcon,
+  LayersIcon,
+  SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -255,6 +255,7 @@ export function JobIntelligenceSections({
       {signedIn && (
         <div className="flex flex-wrap items-center gap-1.5">
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={bookmarked}
             onClick={() => {
@@ -263,12 +264,13 @@ export function JobIntelligenceSections({
             title={bookmarked ? `In “${activeCollection}”` : 'Add to your shortlist'}
             className={cn(TOOL_BTN, bookmarked ? TOOL_ON : TOOL_OFF)}
           >
-            <Bookmark className={cn('h-3.5 w-3.5', bookmarked && 'fill-current')} aria-hidden />
+            <BookmarkIcon className={cn('h-3.5 w-3.5', bookmarked && 'fill-current')} aria-hidden />
             {bookmarked ? 'Shortlisted' : 'Shortlist'}
           </button>
 
           {job.companyId && (
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={watchingCompany}
               onClick={() => {
@@ -277,15 +279,16 @@ export function JobIntelligenceSections({
               className={cn(TOOL_BTN, watchingCompany ? TOOL_ON : TOOL_OFF)}
             >
               {watchingCompany ? (
-                <BellOff className="h-3.5 w-3.5" aria-hidden />
+                <BellOffIcon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <Bell className="h-3.5 w-3.5" aria-hidden />
+                <BellIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               {watchingCompany ? `Watching ${job.companyName}` : `Watch ${job.companyName}`}
             </button>
           )}
 
           <button
+            tabIndex={skillGapLoading ? -1 : 0}
             type="button"
             onClick={() => {
               void handleRunSkillGap();
@@ -293,16 +296,17 @@ export function JobIntelligenceSections({
             disabled={skillGapLoading}
             className={cn(TOOL_BTN, TOOL_OFF, 'disabled:opacity-60')}
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
             {skillGapLoading ? 'Checking gaps…' : 'Skill gaps'}
           </button>
 
           {muted ? (
             <span className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3">
-              <EyeOff className="h-3 w-3" aria-hidden />
+              <EyeOffIcon className="h-3 w-3" aria-hidden />
               Muted in future searches
               {muteId ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     void deleteJobMute(muteId).then((res) => {
@@ -327,7 +331,7 @@ export function JobIntelligenceSections({
                   ).map((col) => (
                     <MenuItem
                       key={col}
-                      icon={Bookmark}
+                      icon={BookmarkIcon}
                       label={col}
                       current={bookmarked && col === activeCollection}
                       close={close}
@@ -343,7 +347,7 @@ export function JobIntelligenceSections({
                       {DISMISS_REASONS.map((reason) => (
                         <MenuItem
                           key={reason.code}
-                          icon={EyeOff}
+                          icon={EyeOffIcon}
                           label={reason.label}
                           hint={reason.hint}
                           close={close}
@@ -352,7 +356,7 @@ export function JobIntelligenceSections({
                       ))}
                       {job.companyId ? (
                         <MenuItem
-                          icon={EyeOff}
+                          icon={EyeOffIcon}
                           hue="rose"
                           label={`Mute ${job.companyName}`}
                           hint="Skip all its roles"
@@ -391,7 +395,7 @@ export function JobIntelligenceSections({
 
       {skillGap && (
         <IntelCard
-          icon={CheckCircle2}
+          icon={CheckCircle2Icon}
           title={`Skill-gap audit · ${skillGap.readinessPct}% readiness (${skillGap.verdict})`}
           aside={`${skillGap.confidence} confidence`}
         >
@@ -426,11 +430,12 @@ export function JobIntelligenceSections({
       )}
 
       {similar.length > 0 && (
-        <IntelCard icon={Layers} title="Similar roles">
+        <IntelCard icon={LayersIcon} title="Similar roles">
           <ul className="mt-2 grid gap-x-4 sm:grid-cols-2">
             {similar.map((sim) => (
               <li key={sim.id} className="min-w-0">
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onSelectJob?.(sim.id)}
                   title={`${sim.title} · ${sim.companyName}`}

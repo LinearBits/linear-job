@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ClipboardPaste, KeyRound, Loader2 } from 'lucide-react';
+import { ClipboardPasteIcon, KeyRoundIcon, Loader2Icon } from 'lucide-react';
 import { track } from '@/lib/analytics/track';
 import { uploadResume, type Resume } from './data/resumesApi';
 import { showProviderSettings } from './data/resumeIntakeErrors';
@@ -106,7 +106,7 @@ export function PasteProfileImport({
   return (
     <section className="paste-import" aria-labelledby={headingId}>
       <h2 id={headingId} className="paste-import__title">
-        <ClipboardPaste className="h-4 w-4" aria-hidden />
+        <ClipboardPasteIcon className="h-4 w-4" aria-hidden />
         Paste profile text
       </h2>
       <p id={hintId} className="paste-import__hint">
@@ -132,19 +132,26 @@ export function PasteProfileImport({
             ? 'Ready to import'
             : `${MIN_LEN - trimmedLength} more characters needed`}
         </p>
-        <button type="button" onClick={onClose} disabled={busy} className="paste-import__cancel">
+        <button
+          tabIndex={busy ? -1 : 0}
+          type="button"
+          onClick={onClose}
+          disabled={busy}
+          className="paste-import__cancel"
+        >
           Cancel
         </button>
         <button
+          tabIndex={!canImport ? -1 : 0}
           type="button"
           onClick={() => void doImport()}
           disabled={!canImport}
           className="paste-import__run"
         >
           {busy ? (
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+            <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
           ) : (
-            <ClipboardPaste className="h-4 w-4" aria-hidden />
+            <ClipboardPasteIcon className="h-4 w-4" aria-hidden />
           )}
           {busy ? 'Importing…' : 'Import'}
         </button>
@@ -154,11 +161,12 @@ export function PasteProfileImport({
           <p className="text-sm text-bad">{error.message}</p>
           {showProviderSettings(error.code) || isOpenAIKeyError(error.message) ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={openConnect}
               className="inline-flex items-center gap-1.5 text-sm font-medium text-ink underline underline-offset-2"
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden />
+              <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden />
               Connect LLM provider
             </button>
           ) : null}

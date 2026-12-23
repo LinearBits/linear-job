@@ -1,14 +1,14 @@
 import { useRef } from 'react';
 import {
-  Check,
-  Clock,
-  ExternalLink,
-  FileCheck2,
-  FileDown,
-  FileText,
-  MapPin,
-  ShieldCheck,
-  X,
+  CheckIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  FileCheck2Icon,
+  FileDownIcon,
+  FileTextIcon,
+  MapPinIcon,
+  ShieldCheckIcon,
+  XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
@@ -77,12 +77,13 @@ export function StateComplianceDrawer({
             <p className="mt-1 text-xs text-ink3 truncate">{research.agencyName}</p>
           </div>
           <button
+            tabIndex={0}
             type="button"
             aria-label="Close drawer"
             onClick={onClose}
             className="grid size-8 place-items-center rounded-lg text-ink3 transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <X className="size-4" aria-hidden />
+            <XIcon className="size-4" aria-hidden />
           </button>
         </div>
 
@@ -95,12 +96,12 @@ export function StateComplianceDrawer({
               className="flex-1 text-xs"
               onClick={() => onSelectHomeState(spec.code)}
             >
-              <MapPin className="size-3.5 text-ink3" aria-hidden />
+              <MapPinIcon className="size-3.5 text-ink3" aria-hidden />
               Set as my state
             </Button>
           ) : (
             <div className="flex flex-1 items-center gap-1.5 px-2 text-xs font-medium text-ink2">
-              <Check className="size-3.5 text-good" aria-hidden />
+              <CheckIcon className="size-3.5 text-good" aria-hidden />
               Your weeks are counted by these rules
             </div>
           )}
@@ -110,7 +111,7 @@ export function StateComplianceDrawer({
             className="flex-1 text-xs"
             onClick={() => onOpenExport(spec.code)}
           >
-            <FileDown className="size-3.5" aria-hidden />
+            <FileDownIcon className="size-3.5" aria-hidden />
             Export {spec.name} record
           </Button>
         </div>
@@ -122,7 +123,7 @@ export function StateComplianceDrawer({
             <h3 className="text-xs font-semibold text-ink2">Each week</h3>
             <div className="flex items-start gap-3">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--jobs-muted-fill)] text-ink2">
-                <Clock className="size-4" aria-hidden />
+                <ClockIcon className="size-4" aria-hidden />
               </div>
               <div>
                 <p className="font-semibold text-ink">{weeklyTarget(spec)}</p>
@@ -139,9 +140,9 @@ export function StateComplianceDrawer({
             <div className="flex items-start gap-3 pt-2 border-t border-edge">
               <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--jobs-muted-fill)] text-ink2">
                 {hasOfficial ? (
-                  <FileCheck2 className="size-4" aria-hidden />
+                  <FileCheck2Icon className="size-4" aria-hidden />
                 ) : (
-                  <FileText className="size-4" aria-hidden />
+                  <FileTextIcon className="size-4" aria-hidden />
                 )}
               </div>
               <div className="min-w-0 flex-1">
@@ -161,7 +162,7 @@ export function StateComplianceDrawer({
                     className="mt-1.5 inline-flex items-center gap-1 text-xs font-medium text-ink2 hover:text-ink hover:underline"
                   >
                     The state’s own form
-                    <ExternalLink className="size-3" aria-hidden />
+                    <ExternalLinkIcon className="size-3" aria-hidden />
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 ) : null}
@@ -175,7 +176,7 @@ export function StateComplianceDrawer({
             <ul className="grid gap-2 text-xs text-ink2">
               {research.acceptableActivities.map((act, index) => (
                 <li key={index} className="flex items-start gap-2">
-                  <Check className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                  <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
                   <span>{act}</span>
                 </li>
               ))}
@@ -199,7 +200,7 @@ export function StateComplianceDrawer({
                 className="shrink-0 inline-flex items-center gap-1 rounded-lg border border-edge bg-surface px-2.5 py-1.5 text-xs font-medium text-ink hover:border-edge2 transition-colors"
               >
                 State site
-                <ExternalLink className="size-3 text-ink3" aria-hidden />
+                <ExternalLinkIcon className="size-3 text-ink3" aria-hidden />
                 <span className="sr-only"> (opens in a new tab)</span>
               </a>
             </div>
@@ -208,7 +209,7 @@ export function StateComplianceDrawer({
           {/* Audit & Recordkeeping */}
           <section className="rounded-xl border border-edge bg-panel2/60 p-4 space-y-2">
             <div className="flex items-center gap-2 text-ink font-semibold text-xs">
-              <ShieldCheck className="size-4 text-good" aria-hidden />
+              <ShieldCheckIcon className="size-4 text-good" aria-hidden />
               Keep your records for {research.auditRetention}
             </div>
             <p className="text-xs text-ink3 leading-relaxed">

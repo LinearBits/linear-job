@@ -136,6 +136,7 @@ export function EntryModeToggle({
     >
       {tabs.map((tab) => (
         <button
+          tabIndex={0}
           key={tab.id}
           type="button"
           aria-pressed={value === tab.id}
@@ -261,6 +262,7 @@ export function ManualLeadFields({
         <span className="text-[length:var(--fs-xs)] font-medium text-ink3">Preset:</span>
         {MANUAL_LEAD_PRESETS.map((preset) => (
           <button
+            tabIndex={0}
             key={preset.id}
             type="button"
             onClick={() => onDraft({ ...draft, ...preset.patch })}

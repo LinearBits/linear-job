@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ScanText } from 'lucide-react';
+import { ScanTextIcon } from 'lucide-react';
 import {
   announce,
   ConfirmDialog,
@@ -292,7 +292,7 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
 
   return (
     <PageFrame
-      icon={ScanText}
+      icon={ScanTextIcon}
       title="Résumé parser"
       description="Explore a résumé, correct any mistakes, then download it formatted or copy the details as JSON."
       actions={actions}

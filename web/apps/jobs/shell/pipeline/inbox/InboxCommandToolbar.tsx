@@ -1,13 +1,13 @@
 import type { ReactNode, RefObject } from 'react';
 import {
-  AtSign,
-  CalendarClock,
-  CheckCheck,
-  Copy,
-  Download,
-  FileText,
-  Keyboard,
-  Search,
+  AtSignIcon,
+  CalendarClockIcon,
+  CheckCheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileTextIcon,
+  KeyboardIcon,
+  SearchIcon,
 } from 'lucide-react';
 import { apiUrl } from '@linearbits/shared/api/request';
 import { JobsCommandRow } from '@jobs/design/components/JobsCommandRow';
@@ -77,7 +77,7 @@ export function InboxCommandToolbar({
                 <span id="inbox-search-hint" className="sr-only">
                   Narrow with from:name, tag:interview, is:unread, is:waiting, or in:sent.
                 </span>
-                <Search
+                <SearchIcon
                   className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
                   aria-hidden
                 />
@@ -107,7 +107,7 @@ export function InboxCommandToolbar({
                 <>
                   {totalUnread > 0 ? (
                     <MenuItem
-                      icon={CheckCheck}
+                      icon={CheckCheckIcon}
                       label={`Mark all read (${totalUnread})`}
                       hint="Mail, employer messages, and updates"
                       close={close}
@@ -115,7 +115,7 @@ export function InboxCommandToolbar({
                     />
                   ) : null}
                   <MenuItem
-                    icon={Keyboard}
+                    icon={KeyboardIcon}
                     label="Keyboard shortcuts"
                     hint="Press ? anywhere in the inbox"
                     close={close}
@@ -125,7 +125,7 @@ export function InboxCommandToolbar({
                   <MenuLabel>Set up</MenuLabel>
                   {applyAddress ? (
                     <MenuItem
-                      icon={Copy}
+                      icon={CopyIcon}
                       label="Copy apply address"
                       hint={applyAddress}
                       close={close}
@@ -134,7 +134,7 @@ export function InboxCommandToolbar({
                   ) : null}
                   {setupPill ? null : (
                     <MenuItem
-                      icon={AtSign}
+                      icon={AtSignIcon}
                       label="Apply address"
                       hint="Where outside employers’ replies arrive"
                       to={JOBS_PATHS.applyProfile}
@@ -142,7 +142,7 @@ export function InboxCommandToolbar({
                     />
                   )}
                   <MenuItem
-                    icon={FileText}
+                    icon={FileTextIcon}
                     label="Message templates"
                     hint="Follow-ups, thank-yous, and replies"
                     to={JOBS_PATHS.applyTemplates}
@@ -150,7 +150,7 @@ export function InboxCommandToolbar({
                   />
                   {onOpenInterviews ? (
                     <MenuItem
-                      icon={CalendarClock}
+                      icon={CalendarClockIcon}
                       label="Interview requests"
                       hint="Found in your mail"
                       close={close}
@@ -158,7 +158,7 @@ export function InboxCommandToolbar({
                     />
                   ) : null}
                   <MenuItem
-                    icon={Download}
+                    icon={DownloadIcon}
                     label="Export mail"
                     hint="Every conversation as CSV"
                     href={apiUrl('/api/jobs/mail/export')}
@@ -169,6 +169,7 @@ export function InboxCommandToolbar({
               )}
             </MoreMenu>
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenCompose}
               className="jobs-btn-hue"

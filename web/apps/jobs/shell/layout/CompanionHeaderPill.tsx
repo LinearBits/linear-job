@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bot,
-  ExternalLink,
-  Loader2,
-  PanelRightOpen,
-  Play,
-  Power,
-  RefreshCw,
-  Zap,
+  BotIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  PanelRightOpenIcon,
+  PlayIcon,
+  PowerIcon,
+  RefreshCwIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -309,13 +309,14 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
           </p>
         </div>
         <button
+          tabIndex={0}
           type="button"
           onClick={() => void bridge.refresh()}
           aria-label="Check the Companion again"
           title="Check the Companion again"
           className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition hover:bg-panel2 hover:text-ink"
         >
-          <RefreshCw className="h-3 w-3" aria-hidden />
+          <RefreshCwIcon className="h-3 w-3" aria-hidden />
         </button>
       </div>
 
@@ -333,7 +334,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 data-hue="violet"
               >
                 Install the extension
-                <ExternalLink className="h-3 w-3" aria-hidden />
+                <ExternalLinkIcon className="h-3 w-3" aria-hidden />
               </a>
             ) : null}
             <Link to={APPLY_CARDS.extension.to} className={SOFT_BTN}>
@@ -347,6 +348,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
             </Link>
           ) : (
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleQuickPair()}
@@ -354,9 +356,9 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               data-hue="amber"
             >
               {busy === 'pair' ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
               ) : (
-                <RefreshCw className="h-3 w-3" aria-hidden />
+                <RefreshCwIcon className="h-3 w-3" aria-hidden />
               )}
               {issue.action}
             </button>
@@ -373,6 +375,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               </p>
             ) : signedIn ? (
               <button
+                tabIndex={0}
                 type="button"
                 disabled={busy !== null}
                 onClick={() => void handleQuickPair()}
@@ -380,9 +383,9 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
                 data-hue="emerald"
               >
                 {busy === 'pair' ? (
-                  <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
                 ) : (
-                  <Zap className="h-3 w-3" aria-hidden />
+                  <ZapIcon className="h-3 w-3" aria-hidden />
                 )}
                 Pair this Chrome
               </button>
@@ -392,12 +395,13 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               </Link>
             )}
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleOpenPanel()}
               className={SOFT_BTN}
             >
-              <PanelRightOpen className="h-3 w-3" aria-hidden />
+              <PanelRightOpenIcon className="h-3 w-3" aria-hidden />
               Side panel
             </button>
           </>
@@ -405,27 +409,29 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
           <>
             {aiApplyUpgradeAvailable ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={startAIApplyUpgrade}
                 className="inline-flex h-7 items-center gap-1 rounded-theme border border-edge2 bg-panel px-2 text-[11px] font-semibold text-ink transition hover:bg-panel2"
                 data-hue="indigo"
               >
-                <Zap className="h-3 w-3" aria-hidden />
+                <ZapIcon className="h-3 w-3" aria-hidden />
                 AI Apply · Pro
               </button>
             ) : (
               <Link to={JOBS_PATHS.applyAI} className={SOFT_BTN}>
-                <Bot className="h-3 w-3" aria-hidden />
+                <BotIcon className="h-3 w-3" aria-hidden />
                 AI Apply · Pro
               </Link>
             )}
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleOpenPanel()}
               className={SOFT_BTN}
             >
-              <PanelRightOpen className="h-3 w-3" aria-hidden />
+              <PanelRightOpenIcon className="h-3 w-3" aria-hidden />
               Side panel
             </button>
           </>
@@ -437,18 +443,20 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               className="jobs-primary-btn inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-theme px-2.5 text-[11px] font-semibold disabled:opacity-50"
             />
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleOpenPanel()}
               className={SOFT_BTN}
             >
-              <PanelRightOpen className="h-3 w-3" aria-hidden />
+              <PanelRightOpenIcon className="h-3 w-3" aria-hidden />
               Side panel
             </button>
           </>
         ) : (
           <>
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleToggleRunner()}
@@ -461,32 +469,34 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
               data-hue="emerald"
             >
               {busy === 'toggle' ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
               ) : (
-                <Power className="h-3 w-3" aria-hidden />
+                <PowerIcon className="h-3 w-3" aria-hidden />
               )}
               {bridge.state.aiApplyEnabled ? 'Pause AI Apply' : 'Turn on AI Apply'}
             </button>
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleRunNow()}
               className={cn(SOFT_BTN, 'font-semibold text-ink')}
             >
               {busy === 'run' ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
               ) : (
-                <Play className="h-3 w-3" aria-hidden />
+                <PlayIcon className="h-3 w-3" aria-hidden />
               )}
               Run now
             </button>
             <button
+              tabIndex={0}
               type="button"
               disabled={busy !== null}
               onClick={() => void handleOpenPanel()}
               className={SOFT_BTN}
             >
-              <PanelRightOpen className="h-3 w-3" aria-hidden />
+              <PanelRightOpenIcon className="h-3 w-3" aria-hidden />
               Side panel
             </button>
           </>
@@ -507,7 +517,7 @@ export function CompanionPanel({ bridge }: { bridge: CompanionBridge }) {
           to={JOBS_PATHS.applyAI}
           className="inline-flex items-center gap-1 font-semibold text-ink2 hover:text-ink"
         >
-          <Bot className="h-3 w-3" aria-hidden />
+          <BotIcon className="h-3 w-3" aria-hidden />
           Open AI Apply →
         </Link>
         <Link to={APPLY_CARDS.extension.to} className="text-ink3 hover:text-ink">

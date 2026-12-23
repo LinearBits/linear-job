@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
-  AlertTriangle,
-  Check,
-  CheckSquare,
-  Cpu,
-  Database,
-  Palette,
-  Sparkles,
-  Square,
-  X,
+  AlertTriangleIcon,
+  CheckIcon,
+  CheckSquareIcon,
+  CpuIcon,
+  DatabaseIcon,
+  PaletteIcon,
+  SparklesIcon,
+  SquareIcon,
+  XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
@@ -187,7 +187,7 @@ export function ResumeAIDiffModal({
         {/* Header */}
         <div className="flex items-start justify-between border-b border-edge px-5 py-4">
           <div className="flex items-start gap-2.5">
-            <Sparkles className="size-4 shrink-0 text-ink3" aria-hidden />
+            <SparklesIcon className="size-4 shrink-0 text-ink3" aria-hidden />
             <div>
               <h3 id="ai-diff-title" className="text-sm font-semibold tracking-[-0.01em] text-ink">
                 {title}
@@ -200,14 +200,14 @@ export function ResumeAIDiffModal({
                 <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                   {tokenSavings && tokenSavings.savedPercent > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
-                      <Database className="size-3 text-good" />
+                      <DatabaseIcon className="size-3 text-good" />
                       Saved {tokenSavings.savedPercent}% tokens ({tokenSavings.savedTokens} tokens ·{' '}
                       {tokenSavings.selectedChunks}/{tokenSavings.totalChunks} vector chunks)
                     </span>
                   )}
                   {provider && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 font-medium text-ink2">
-                      <Cpu className="size-3 text-ink3" />
+                      <CpuIcon className="size-3 text-ink3" />
                       {provider}
                       {model ? ` · ${model}` : ''}
                     </span>
@@ -217,19 +217,20 @@ export function ResumeAIDiffModal({
             </div>
           </div>
           <button
+            tabIndex={0}
             type="button"
             onClick={onClose}
             className="rounded-lg p-1 text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             aria-label="Close dialog"
           >
-            <X className="size-4" />
+            <XIcon className="size-4" />
           </button>
         </div>
 
         {/* Warning if placeholders exist */}
         {hasPlaceholders && (
           <div className="mx-5 mt-4 flex items-start gap-2.5 rounded-xl border border-warn/30 bg-warn/10 p-3 text-xs text-warn">
-            <AlertTriangle className="size-4 shrink-0 mt-0.5" aria-hidden />
+            <AlertTriangleIcon className="size-4 shrink-0 mt-0.5" aria-hidden />
             <div>
               <strong className="font-semibold">Bracketed placeholders detected</strong>
               <p className="mt-0.5 leading-snug">
@@ -247,17 +248,18 @@ export function ResumeAIDiffModal({
             <strong className="text-ink font-semibold">{totalAccepted} accepted</strong>
           </span>
           <button
+            tabIndex={0}
             type="button"
             onClick={toggleAll}
             className="flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
           >
             {allAccepted ? (
               <>
-                <Square className="size-3.5" /> Deselect all
+                <SquareIcon className="size-3.5" /> Deselect all
               </>
             ) : (
               <>
-                <CheckSquare className="size-3.5" /> Select all
+                <CheckSquareIcon className="size-3.5" /> Select all
               </>
             )}
           </button>
@@ -282,7 +284,7 @@ export function ResumeAIDiffModal({
                     onChange={() => setAcceptDesign((prev) => !prev)}
                     className="size-4 rounded border-edge accent-[var(--accent)]"
                   />
-                  <Palette className="size-4 text-ink3" />
+                  <PaletteIcon className="size-4 text-ink3" />
                   <span className="text-xs font-semibold text-ink">
                     Visual & Layout Redesign Recommendation
                   </span>
@@ -405,6 +407,7 @@ export function ResumeAIDiffModal({
         {/* Footer actions */}
         <div className="jobs-dialog__foot justify-between">
           <button
+            tabIndex={0}
             ref={cancelBtnRef}
             type="button"
             onClick={onClose}
@@ -413,12 +416,13 @@ export function ResumeAIDiffModal({
             Cancel
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={handleApply}
             disabled={totalAccepted === 0}
             className="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-xs font-semibold text-[var(--accent-contrast)] transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] disabled:opacity-50"
           >
-            <Check className="size-3.5" />
+            <CheckIcon className="size-3.5" />
             Apply {totalAccepted} {totalAccepted === 1 ? 'change' : 'changes'}
           </button>
         </div>

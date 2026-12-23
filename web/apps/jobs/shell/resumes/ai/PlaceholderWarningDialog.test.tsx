@@ -22,7 +22,7 @@ function GuardHarness({ mapping, run }: { mapping: ResumeMapping; run: () => voi
   const { guard, dialog } = usePlaceholderExportGuard(mapping);
   return (
     <>
-      <button type="button" onClick={() => guard(run)}>
+      <button tabIndex={0} type="button" onClick={() => guard(run)}>
         Export
       </button>
       {dialog}

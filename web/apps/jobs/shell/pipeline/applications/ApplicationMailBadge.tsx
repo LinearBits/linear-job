@@ -1,6 +1,6 @@
 import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Hourglass, Mail } from 'lucide-react';
+import { HourglassIcon, MailIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { inboxPath, inboxThreadPath } from '@jobs/jobsPaths';
 import type { ApplicationMailSummary } from '@jobs/shell/pipeline/inbox/mailActionsApi';
@@ -62,7 +62,7 @@ export function ApplicationMailBadge({
         data-mail-badge="unread"
         className={cn(LINK, 'font-semibold text-ink', className)}
       >
-        <Mail className="text-accent" aria-hidden />
+        <MailIcon className="text-accent" aria-hidden />
         {n > 99 ? '99+' : n}
       </Link>
     );
@@ -81,7 +81,7 @@ export function ApplicationMailBadge({
         data-mail-badge="waiting"
         className={cn(LINK, className)}
       >
-        <Hourglass className="text-warn" aria-hidden />
+        <HourglassIcon className="text-warn" aria-hidden />
         {text}
       </Link>
     );
@@ -99,7 +99,7 @@ export function ApplicationMailBadge({
       data-mail-badge="threads"
       className={cn(LINK, 'text-ink3', className)}
     >
-      <Mail aria-hidden />
+      <MailIcon aria-hidden />
       {n}
     </Link>
   );

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { CalendarPlus, NotebookPen, Pencil, Sparkles } from 'lucide-react';
+import { CalendarPlusIcon, NotebookPenIcon, PencilIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { NotesReader } from './ApplicationNotesView';
 import type { ParsedNotes } from './applicationNotes';
@@ -46,7 +46,7 @@ export function ApplicationDetailNotesSection({
   return (
     <Section
       title="Notes"
-      icon={NotebookPen}
+      icon={NotebookPenIcon}
       actions={
         canWrite ? (
           <>
@@ -63,12 +63,12 @@ export function ApplicationDetailNotesSection({
                 )
               }
             >
-              <CalendarPlus className="h-3.5 w-3.5" aria-hidden />
+              <CalendarPlusIcon className="h-3.5 w-3.5" aria-hidden />
               Add dated note
             </Button>
             {!showEditor ? (
               <Button variant="quiet" size="xs" onClick={() => onStartEditing()}>
-                <Pencil className="h-3.5 w-3.5" aria-hidden />
+                <PencilIcon className="h-3.5 w-3.5" aria-hidden />
                 Edit
               </Button>
             ) : null}
@@ -137,7 +137,7 @@ export function ApplicationDetailNotesSection({
           {liftedSomething && parsed.blocks.length > 0 ? (
             <p className="ad-notes-foot">
               <span className="ad-notes-foot__hint">
-                <Sparkles aria-hidden />
+                <SparklesIcon aria-hidden />
                 Links and details found in these notes are shown above.
               </span>
             </p>

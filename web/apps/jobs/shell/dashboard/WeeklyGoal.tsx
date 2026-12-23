@@ -1,4 +1,4 @@
-import { Minus, Plus } from 'lucide-react';
+import { MinusIcon, PlusIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 /** A quiet icon button on Home cards. */
 export const quietButtonClass =
@@ -59,6 +59,7 @@ export function WeeklyGoal({
       {onChange ? (
         <div className="-mr-1 flex items-center">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               if (!atMin) onChange(goal - 1);
@@ -68,9 +69,10 @@ export function WeeklyGoal({
             title={atMin ? `The goal is at least ${WEEKLY_GOAL_MIN} a week` : undefined}
             className={stepClass}
           >
-            <Minus className="h-3 w-3" aria-hidden />
+            <MinusIcon className="h-3 w-3" aria-hidden />
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               if (!atMax) onChange(goal + 1);
@@ -80,7 +82,7 @@ export function WeeklyGoal({
             title={atMax ? `The goal tops out at ${WEEKLY_GOAL_MAX} a week` : undefined}
             className={stepClass}
           >
-            <Plus className="h-3 w-3" aria-hidden />
+            <PlusIcon className="h-3 w-3" aria-hidden />
           </button>
         </div>
       ) : null}

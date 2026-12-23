@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from 'react';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -63,6 +63,7 @@ export function ApplicationDetailHeaderActions({
             {nav.index + 1} of {nav.total}
           </span>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onStep(-1)}
             disabled={busy || nav.index === 0}
@@ -71,9 +72,10 @@ export function ApplicationDetailHeaderActions({
             title="Previous application (k)"
             className={NAV_BUTTON}
           >
-            <ChevronUp className="h-4 w-4" aria-hidden />
+            <ChevronUpIcon className="h-4 w-4" aria-hidden />
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onStep(1)}
             disabled={busy || nav.index >= nav.total - 1}
@@ -82,7 +84,7 @@ export function ApplicationDetailHeaderActions({
             title="Next application (j)"
             className={NAV_BUTTON}
           >
-            <ChevronDown className="h-4 w-4" aria-hidden />
+            <ChevronDownIcon className="h-4 w-4" aria-hidden />
           </button>
         </>
       ) : null}

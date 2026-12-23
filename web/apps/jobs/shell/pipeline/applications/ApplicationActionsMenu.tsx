@@ -1,4 +1,4 @@
-import { AlarmClock, ChevronLeft, ChevronRight, ExternalLink } from 'lucide-react';
+import { AlarmClockIcon, ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon } from 'lucide-react';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { PIPELINE_STAGES, stageOf } from '@jobs/shell/hub/applications/pipelineMeta';
 import {
@@ -52,7 +52,7 @@ export function ApplicationActionsMenu({
         <>
           {sourceUrl ? (
             <MenuItem
-              icon={ExternalLink}
+              icon={ExternalLinkIcon}
               label="Open the posting"
               hint={new URL(sourceUrl).hostname.replace(/^www\./, '')}
               close={close}
@@ -76,7 +76,7 @@ export function ApplicationActionsMenu({
           ) : null}
           {steps && canStepForward && nextStage ? (
             <MenuItem
-              icon={ChevronRight}
+              icon={ChevronRightIcon}
               label={`Move to ${nextStage.label}`}
               hint="Next stage · Shift+→"
               close={close}
@@ -85,7 +85,7 @@ export function ApplicationActionsMenu({
           ) : null}
           {steps && canStepBack && previousStage ? (
             <MenuItem
-              icon={ChevronLeft}
+              icon={ChevronLeftIcon}
               label={`Move back to ${previousStage.label}`}
               hint="Previous stage · Shift+←"
               close={close}
@@ -98,7 +98,7 @@ export function ApplicationActionsMenu({
               {SNOOZE_OPTIONS.map((option) => (
                 <MenuItem
                   key={option.id}
-                  icon={AlarmClock}
+                  icon={AlarmClockIcon}
                   label={option.label}
                   close={close}
                   onClick={() => onSnooze(app, option.days)}

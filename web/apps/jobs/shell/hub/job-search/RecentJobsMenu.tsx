@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, Clock3, Trash2 } from 'lucide-react';
+import { BriefcaseBusinessIcon, Clock3Icon, Trash2Icon } from 'lucide-react';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { MenuItem, MenuLabel } from '../shared/JobsCondense';
@@ -17,7 +17,7 @@ export function RecentJobsMenu({ onOpen }: { onOpen: (jobId: string) => void }) 
       <FilterDropdown
         label="Recent"
         panelAriaLabel="Recent"
-        icon={Clock3}
+        icon={Clock3Icon}
         align="end"
         width={300}
         ariaLabel={
@@ -37,7 +37,7 @@ export function RecentJobsMenu({ onOpen }: { onOpen: (jobId: string) => void }) 
                 {recent.map((job) => (
                   <MenuItem
                     key={job.id}
-                    icon={BriefcaseBusiness}
+                    icon={BriefcaseBusinessIcon}
                     label={job.title}
                     hint={[job.company, job.location, relativeTime(job.viewedAt)]
                       .filter(Boolean)
@@ -49,7 +49,7 @@ export function RecentJobsMenu({ onOpen }: { onOpen: (jobId: string) => void }) 
                 ))}
                 <div className="mt-1 border-t border-edge/70 pt-1">
                   <MenuItem
-                    icon={Trash2}
+                    icon={Trash2Icon}
                     label="Clear"
                     hint="Forget recently viewed roles"
                     close={close}

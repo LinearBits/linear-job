@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Copy, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CheckCircle2Icon, CopyIcon, EyeIcon, EyeOffIcon, Loader2Icon } from 'lucide-react';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { APPLY_ICON_BTN } from '../applyUi';
 import { copyToClipboard } from './aiApplyHelpers';
@@ -64,6 +64,7 @@ export function AIApplySecretValue({
         {shown && value ? value : '••••••••••••••••••••'}
       </code>
       <button
+        tabIndex={0}
         type="button"
         className={APPLY_ICON_BTN}
         aria-label={shown ? `Hide ${label}` : `Show ${label}`}
@@ -83,14 +84,15 @@ export function AIApplySecretValue({
         }}
       >
         {state === 'loading' ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
         ) : shown ? (
-          <EyeOff className="h-3.5 w-3.5" aria-hidden />
+          <EyeOffIcon className="h-3.5 w-3.5" aria-hidden />
         ) : (
-          <Eye className="h-3.5 w-3.5" aria-hidden />
+          <EyeIcon className="h-3.5 w-3.5" aria-hidden />
         )}
       </button>
       <button
+        tabIndex={0}
         type="button"
         className={APPLY_ICON_BTN}
         aria-label={`Copy ${label}`}
@@ -109,9 +111,9 @@ export function AIApplySecretValue({
         }}
       >
         {state === 'copied' ? (
-          <CheckCircle2 className="h-3.5 w-3.5 text-good" aria-hidden />
+          <CheckCircle2Icon className="h-3.5 w-3.5 text-good" aria-hidden />
         ) : (
-          <Copy className="h-3.5 w-3.5" aria-hidden />
+          <CopyIcon className="h-3.5 w-3.5" aria-hidden />
         )}
       </button>
       {state === 'error' ? (

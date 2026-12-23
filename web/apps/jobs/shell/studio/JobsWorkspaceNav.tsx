@@ -1,5 +1,5 @@
 import { Fragment, type KeyboardEvent } from 'react';
-import { LoaderCircle } from 'lucide-react';
+import { LoaderCircleIcon } from 'lucide-react';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
@@ -156,7 +156,7 @@ export function JobsWorkspaceNav({
                   {badge ? <NavCount badge={badge} /> : null}
                 </>
               }
-              icon={status?.running ? LoaderCircle : workspace.icon}
+              icon={status?.running ? LoaderCircleIcon : workspace.icon}
               variant="quiet"
               width={320}
               keepMounted

@@ -1,4 +1,4 @@
-import { ArrowUpRight, Check } from 'lucide-react';
+import { ArrowUpRightIcon, CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { AIProviderId } from '@/platform/api/profileIntegrationsApi';
 import type { useAIProviderStatus } from './useAIProviderStatus';
@@ -43,6 +43,7 @@ export function AIProviderPicker({
               : '';
         return (
           <button
+            tabIndex={off || saving || (readOnly && !saved) ? -1 : 0}
             key={entry.id}
             type="button"
             disabled={off || saving || (readOnly && !saved)}
@@ -69,9 +70,9 @@ export function AIProviderPicker({
                 Active
               </span>
             ) : saved ? (
-              <Check className="size-3.5 shrink-0 text-good" aria-hidden />
+              <CheckIcon className="size-3.5 shrink-0 text-good" aria-hidden />
             ) : off ? null : (
-              <ArrowUpRight className="size-3.5 shrink-0 text-ink3" aria-hidden />
+              <ArrowUpRightIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             )}
           </button>
         );

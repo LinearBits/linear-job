@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, EyeOff } from 'lucide-react';
+import { Building2Icon, EyeOffIcon } from 'lucide-react';
 import { deleteJobMute, listJobMutes, type JobMuteItem } from '@jobs/shell/jobs/data/featuresApi';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { forgetMute } from './savedJobState';
@@ -78,12 +78,13 @@ export function AccountMutesSection({ onChanged }: { onChanged?: (() => void) | 
             className="flex min-h-8 items-center gap-2 rounded-lg px-2 text-[length:var(--fs-xs)] text-ink2"
           >
             {mute.kind === 'company' ? (
-              <Building2 className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+              <Building2Icon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             ) : (
-              <EyeOff className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+              <EyeOffIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             )}
             <span className="min-w-0 flex-1 truncate">{muteLabel(mute)}</span>
             <button
+              tabIndex={busyId === mute.id ? -1 : 0}
               type="button"
               data-option
               disabled={busyId === mute.id}

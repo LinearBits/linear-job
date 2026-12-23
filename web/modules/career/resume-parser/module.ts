@@ -1,4 +1,4 @@
-import { LayoutTemplate, ScanText } from 'lucide-react';
+import { LayoutTemplateIcon, ScanTextIcon } from 'lucide-react';
 import { defineModule } from '@linearbits/sdk';
 
 /**
@@ -14,7 +14,7 @@ export default defineModule({
   title: 'Résumé Parser',
   description:
     'Turn résumés into structured candidate details, readiness insights, and polished CVs.',
-  icon: ScanText,
+  icon: ScanTextIcon,
   category: 'Career',
   order: 20,
   scope: 'both',
@@ -23,12 +23,12 @@ export default defineModule({
   backendModules: [],
   basePath: '/jobs/resumes',
   pages: [
-    { path: '', href: '/jobs/resumes?view=parser', title: 'Parser', icon: ScanText },
+    { path: '', href: '/jobs/resumes?view=parser', title: 'Parser', icon: ScanTextIcon },
     {
       path: 'templates',
       href: '/jobs/resumes?view=templates',
       title: 'Templates',
-      icon: LayoutTemplate,
+      icon: LayoutTemplateIcon,
     },
   ],
 });

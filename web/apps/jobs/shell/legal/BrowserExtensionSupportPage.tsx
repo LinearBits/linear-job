@@ -1,12 +1,12 @@
 import {
-  ArrowRight,
-  CircleHelp,
-  ExternalLink,
-  Mail,
-  Puzzle,
-  ShieldCheck,
-  Sparkles,
-  WifiOff,
+  ArrowRightIcon,
+  CircleHelpIcon,
+  ExternalLinkIcon,
+  MailIcon,
+  PuzzleIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  WifiOffIcon,
 } from 'lucide-react';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { useExtensionStoreListing } from '@jobs/shell/hub/shared/extensionStoreLinks';
@@ -39,25 +39,25 @@ function diagnosticsSupportMailto(): string {
 const GUIDES = [
   {
     id: 'connect',
-    icon: Puzzle,
+    icon: PuzzleIcon,
     title: 'Connect or reconnect',
     body: 'Install Job Companion in a supported desktop browser. Open Linear Jobs → AI Apply → Setup, connect your browser and confirm the account in the extension window. If AI Apply is off, open Job Companion in Jobs settings. You can revoke old browsers there too.',
   },
   {
     id: 'queued-updates',
-    icon: WifiOff,
+    icon: WifiOffIcon,
     title: 'Recover queued updates',
     body: 'Keep the extension installed and reconnect to the internet. Queued saves and application updates retry automatically; Refresh status confirms the result.',
   },
   {
     id: 'site-access',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     title: 'Manage site access',
     body: 'Submit detection, in-page companion controls, and feed duplicate badges are limited to supported job boards plus any additional job site or embedded application origin you explicitly grant. Change or remove that access whenever you want.',
   },
   {
     id: 'smart-capture',
-    icon: Sparkles,
+    icon: SparklesIcon,
     title: 'Review smart capture',
     body: 'Pay, deadline, workplace, seniority, and skill signals come from the job page alongside keyword gap scores, autofill previews you check before anything is filled, and tailored answers. Check capture completeness and source details, then correct key fields before saving when a posting is ambiguous.',
   },
@@ -68,7 +68,7 @@ export function BrowserExtensionSupportPage() {
   return (
     <ExtensionPublicPage
       titleId="browser-extension-support-title"
-      icon={<CircleHelp className="h-5 w-5" aria-hidden />}
+      icon={<CircleHelpIcon className="h-5 w-5" aria-hidden />}
       title="Browser extension support"
       detail="Connection, sync, permission, and account help for the browser extension."
     >
@@ -85,7 +85,7 @@ export function BrowserExtensionSupportPage() {
         className="flex flex-col gap-4 rounded-xl border border-accent/25 bg-accent/5 p-4 sm:flex-row sm:items-center sm:p-5"
       >
         <ExtensionIcon>
-          <Mail className="h-5 w-5" />
+          <MailIcon className="h-5 w-5" />
         </ExtensionIcon>
         <div className="min-w-0 flex-1">
           <h2 id="extension-support-contact" className="text-base font-semibold text-ink">
@@ -101,7 +101,7 @@ export function BrowserExtensionSupportPage() {
           </p>
         </div>
         <a href={diagnosticsSupportMailto()} className={`${extensionButtonClass} shrink-0`}>
-          <Mail className="h-4 w-4" aria-hidden />
+          <MailIcon className="h-4 w-4" aria-hidden />
           Compose a support email with diagnostics
         </a>
       </section>
@@ -113,15 +113,15 @@ export function BrowserExtensionSupportPage() {
         {store && (
           <a href={store.href} target="_blank" rel="noreferrer" className={extensionButtonClass}>
             Install from {store.name}
-            <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden />
+            <ExternalLinkIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
           </a>
         )}
         <LearnLink href={jobsHref(APPLY_CARDS.extension.to)} className={extensionButtonClass}>
           Manage browser connections
-          <ArrowRight className="h-3.5 w-3.5 opacity-80" aria-hidden />
+          <ArrowRightIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
         </LearnLink>
         <LearnLink href={jobsHref(JOBS_PATHS.extensionPrivacy)} className={extensionButtonClass}>
-          <ShieldCheck className="h-3.5 w-3.5 opacity-80" aria-hidden />
+          <ShieldCheckIcon className="h-3.5 w-3.5 opacity-80" aria-hidden />
           Privacy &amp; permissions
         </LearnLink>
       </nav>

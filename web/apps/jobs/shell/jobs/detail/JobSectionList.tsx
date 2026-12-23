@@ -7,13 +7,13 @@
 import { useState } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import {
-  Check,
-  ChevronDown,
-  ChevronUp,
-  FileText,
-  ListChecks,
-  Sparkles,
-  Target,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FileTextIcon,
+  ListChecksIcon,
+  SparklesIcon,
+  TargetIcon,
 } from 'lucide-react';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
 import { cn } from '@/lib/utils/cn';
@@ -71,7 +71,7 @@ function BulletList({
           className="flex gap-2 text-[length:var(--fs-sm)] leading-relaxed text-ink2"
         >
           {marker === 'check' ? (
-            <Check
+            <CheckIcon
               aria-hidden
               className={cn(
                 'mt-0.5 size-3 shrink-0',
@@ -138,7 +138,7 @@ export function JobSectionList({
     if (!fullPlainText) return null;
     return (
       <section className={cn('jobs-card p-4', className)}>
-        <SectionHeading icon={FileText}>Description</SectionHeading>
+        <SectionHeading icon={FileTextIcon}>Description</SectionHeading>
         <p className="whitespace-pre-wrap text-[length:var(--fs-sm)] leading-relaxed text-ink2">
           <SkillAwareText text={fullPlainText} highlightSkills={highlightSkills} />
         </p>
@@ -154,7 +154,7 @@ export function JobSectionList({
     <div className={cn('jobs-card space-y-5 p-4', className)}>
       {summary && (
         <section>
-          <SectionHeading icon={FileText}>Overview</SectionHeading>
+          <SectionHeading icon={FileTextIcon}>Overview</SectionHeading>
           <p className="text-[length:var(--fs-sm)] leading-relaxed text-ink2">
             <SkillAwareText text={summary} highlightSkills={highlightSkills} />
           </p>
@@ -162,7 +162,7 @@ export function JobSectionList({
       )}
       {responsibilities.length > 0 && (
         <section>
-          <SectionHeading icon={ListChecks} count={responsibilities.length}>
+          <SectionHeading icon={ListChecksIcon} count={responsibilities.length}>
             What you&rsquo;ll do
           </SectionHeading>
           <BulletList
@@ -175,7 +175,7 @@ export function JobSectionList({
       )}
       {requirements.length > 0 && (
         <section>
-          <SectionHeading icon={Target} count={requirements.length}>
+          <SectionHeading icon={TargetIcon} count={requirements.length}>
             What they&rsquo;re looking for
           </SectionHeading>
           <BulletList
@@ -188,7 +188,7 @@ export function JobSectionList({
       )}
       {niceToHave.length > 0 && (
         <section>
-          <SectionHeading icon={Sparkles} count={niceToHave.length}>
+          <SectionHeading icon={SparklesIcon} count={niceToHave.length}>
             Nice to have
           </SectionHeading>
           <BulletList
@@ -202,15 +202,16 @@ export function JobSectionList({
       {fullPlainText && (
         <section className="border-t border-[var(--jobs-hairline)] pt-3">
           <button
+            tabIndex={0}
             type="button"
             aria-expanded={showFullText}
             onClick={() => setShowFullText((open) => !open)}
             className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
             {showFullText ? (
-              <ChevronUp className="size-3.5" aria-hidden />
+              <ChevronUpIcon className="size-3.5" aria-hidden />
             ) : (
-              <ChevronDown className="size-3.5" aria-hidden />
+              <ChevronDownIcon className="size-3.5" aria-hidden />
             )}
             {showFullText ? 'Hide full posting text' : 'View full posting text'}
           </button>

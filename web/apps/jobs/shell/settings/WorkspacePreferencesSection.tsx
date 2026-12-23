@@ -1,4 +1,4 @@
-import { Layers } from 'lucide-react';
+import { LayersIcon } from 'lucide-react';
 import { FormItemLayout } from '@linearbits/sdk/ui';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
@@ -10,7 +10,7 @@ export function WorkspacePreferencesSection({ readOnly }: { readOnly: boolean })
   return (
     <SettingsCard
       id="workspace-prefs"
-      icon={<Layers />}
+      icon={<LayersIcon />}
       title="Search preferences"
       lede="Set your application goal and review your saved lists."
     >
@@ -55,6 +55,7 @@ export function WorkspacePreferencesSection({ readOnly }: { readOnly: boolean })
           </dl>
           {prefs.hiddenCompanies.length > 0 && (
             <button
+              tabIndex={readOnly ? -1 : 0}
               type="button"
               disabled={readOnly}
               onClick={() => update((prev) => ({ ...prev, hiddenCompanies: [] }))}

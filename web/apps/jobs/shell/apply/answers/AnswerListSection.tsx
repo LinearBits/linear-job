@@ -1,14 +1,14 @@
 import { useId, useRef } from 'react';
 import {
-  Copy,
-  CopyPlus,
-  Heart,
-  Loader2,
-  Pencil,
-  Sparkles,
-  Star,
-  StarOff,
-  Trash2,
+  CopyIcon,
+  CopyPlusIcon,
+  HeartIcon,
+  Loader2Icon,
+  PencilIcon,
+  SparklesIcon,
+  StarIcon,
+  StarOffIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -130,7 +130,7 @@ export function AnswerListSection({
     return !listError ? (
       <p className="py-4 text-center text-[12px] text-ink3">
         No saved answers match your search.{' '}
-        <button type="button" className={TEXT_LINK_CLASS} onClick={onClearSearch}>
+        <button tabIndex={0} type="button" className={TEXT_LINK_CLASS} onClick={onClearSearch}>
           Clear search
         </button>
       </p>
@@ -149,7 +149,7 @@ export function AnswerListSection({
     return (
       <p role="status" className="py-4 text-center text-[12px] text-ink3">
         {favoritesOnly ? 'No favorite answers in this view.' : 'No answers in this category.'}{' '}
-        <button type="button" className={TEXT_LINK_CLASS} onClick={onResetFilters}>
+        <button tabIndex={0} type="button" className={TEXT_LINK_CLASS} onClick={onResetFilters}>
           Show all answers
         </button>
       </p>
@@ -224,6 +224,7 @@ export function AnswerListSection({
                         ) : null}
                         <div className="flex items-center justify-end gap-2">
                           <button
+                            tabIndex={0}
                             type="button"
                             onClick={onCancelEdit}
                             className={APPLY_BTN_SECONDARY}
@@ -231,6 +232,7 @@ export function AnswerListSection({
                             Cancel
                           </button>
                           <button
+                            tabIndex={0}
                             type="button"
                             onClick={() => onSaveEdit(a.id)}
                             disabled={
@@ -242,7 +244,7 @@ export function AnswerListSection({
                             }
                             className={APPLY_BTN_PRIMARY}
                           >
-                            {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                            {savingEdit && <Loader2Icon className="h-3.5 w-3.5 animate-spin" />}
                             Save
                           </button>
                         </div>
@@ -259,22 +261,24 @@ export function AnswerListSection({
                                 className="mt-1 inline-flex items-center gap-1 rounded-full border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-0.5 text-[11px] font-medium text-ink3"
                                 title="Auto-filled from your parsed résumé — edit or remove anytime."
                               >
-                                <Sparkles className="h-2.5 w-2.5 text-accent" aria-hidden />
+                                <SparklesIcon className="h-2.5 w-2.5 text-accent" aria-hidden />
                                 Inferred from résumé
                               </span>
                             ) : null}
                           </div>
                           <div className="-mr-1 flex shrink-0 items-center">
                             <button
+                              tabIndex={0}
                               type="button"
                               onClick={() => onCopyAnswer(a)}
                               aria-label="Copy answer"
                               title="Copy the answer"
                               className={APPLY_ICON_BTN}
                             >
-                              <Copy className="h-3.5 w-3.5" aria-hidden />
+                              <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                             </button>
                             <button
+                              tabIndex={0}
                               type="button"
                               onClick={() => onToggleFavorite(a.id)}
                               aria-pressed={favoriteIds.has(a.id)}
@@ -289,7 +293,7 @@ export function AnswerListSection({
                                 favoriteIds.has(a.id) ? 'text-bad' : 'hover:text-bad',
                               )}
                             >
-                              <Heart
+                              <HeartIcon
                                 className="h-3.5 w-3.5"
                                 aria-hidden
                                 fill={favoriteIds.has(a.id) ? 'currentColor' : 'none'}
@@ -297,33 +301,34 @@ export function AnswerListSection({
                             </button>
                             {a.isDefault ? (
                               <button
+                                tabIndex={0}
                                 type="button"
                                 onClick={() => onToggleDefault(a)}
                                 aria-label="Default answer — auto-included in kits"
                                 title="Default answer — auto-included in kits. Click to remove"
                                 className={cn(APPLY_ICON_BTN, 'text-warn')}
                               >
-                                <Star className="h-3.5 w-3.5" aria-hidden fill="currentColor" />
+                                <StarIcon className="h-3.5 w-3.5" aria-hidden fill="currentColor" />
                               </button>
                             ) : null}
                             <MoreMenu label="More answer actions" iconOnly>
                               {(close) => (
                                 <>
                                   <MenuItem
-                                    icon={Pencil}
+                                    icon={PencilIcon}
                                     label="Edit answer"
                                     close={close}
                                     onClick={() => onStartEdit(a)}
                                   />
                                   <MenuItem
-                                    icon={a.isDefault ? StarOff : Star}
+                                    icon={a.isDefault ? StarOffIcon : StarIcon}
                                     label={a.isDefault ? 'Remove default' : 'Mark as default'}
                                     hint="Defaults are auto-included in every kit"
                                     close={close}
                                     onClick={() => onToggleDefault(a)}
                                   />
                                   <MenuItem
-                                    icon={CopyPlus}
+                                    icon={CopyPlusIcon}
                                     label="Duplicate answer"
                                     hint="Into the form as a new variant"
                                     close={close}
@@ -332,7 +337,7 @@ export function AnswerListSection({
                                     onClick={() => onDuplicateAnswer(a)}
                                   />
                                   <MenuItem
-                                    icon={Trash2}
+                                    icon={Trash2Icon}
                                     label="Delete answer"
                                     disabled={deletingId !== null || confirmDeleteId === a.id}
                                     close={close}
@@ -349,17 +354,19 @@ export function AnswerListSection({
                               Delete this answer? This can’t be undone.
                             </span>
                             <button
+                              tabIndex={deletingId === a.id ? -1 : 0}
                               type="button"
                               disabled={deletingId === a.id}
                               onClick={() => onConfirmDelete(a.id)}
                               className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium text-bad transition-colors hover:bg-[var(--jobs-muted-fill)] disabled:opacity-50"
                             >
                               {deletingId === a.id ? (
-                                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
                               ) : null}
                               Delete
                             </button>
                             <button
+                              tabIndex={deletingId === a.id ? -1 : 0}
                               type="button"
                               disabled={deletingId === a.id}
                               onClick={onCancelDelete}
@@ -386,18 +393,19 @@ export function AnswerListSection({
               </ul>
               {(nextOffsets[cat.id] ?? inCategory.length) < total ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   className={APPLY_BTN_SOFT}
                   disabled={loadingMoreCategory !== null || searching}
                   onClick={() => onLoadMore(cat.id)}
                 >
                   {loadingMoreCategory === cat.id ? (
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                   ) : null}
                   Load more {cat.label.toLowerCase()} answers
                 </button>
               ) : inCategory.length < total ? (
-                <button type="button" className={APPLY_BTN_SOFT} onClick={onRefresh}>
+                <button tabIndex={0} type="button" className={APPLY_BTN_SOFT} onClick={onRefresh}>
                   Refresh {cat.label.toLowerCase()} answers
                 </button>
               ) : null}

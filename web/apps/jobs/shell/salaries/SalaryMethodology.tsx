@@ -1,4 +1,4 @@
-import { BookOpenCheck } from 'lucide-react';
+import { BookOpenCheckIcon } from 'lucide-react';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import type { SalaryConfidence, SalaryInsightsResponse } from './salaryInsightsApi';
 import { CONFIDENCE_RULES } from './components/SalaryInsightsCharts';
@@ -28,7 +28,7 @@ export function SalaryMethodology({
     <SideSheet
       title="How to read these numbers"
       subtitle="Sources, sample sizes and confidence"
-      icon={BookOpenCheck}
+      icon={BookOpenCheckIcon}
       hue="teal"
       onClose={onClose}
     >

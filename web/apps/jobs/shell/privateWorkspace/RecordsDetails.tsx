@@ -1,4 +1,4 @@
-import { BookOpen, FileText } from 'lucide-react';
+import { BookOpenIcon, FileTextIcon } from 'lucide-react';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { formatFileSize } from '@jobs/shell/resumes/data/resumeFormats';
@@ -25,7 +25,7 @@ export function RecordsGuide({
   close: () => void;
 }) {
   return (
-    <SideSheet title="Archive guide" icon={BookOpen} onClose={close}>
+    <SideSheet title="Archive guide" icon={BookOpenIcon} onClose={close}>
       <div className="records-detail">
         {catalog.guide.map(([heading, text]) => (
           <section key={heading}>
@@ -35,6 +35,7 @@ export function RecordsGuide({
         ))}
         {catalog.exports.map((file) => (
           <button
+            tabIndex={0}
             type="button"
             key={file.id}
             className="jobs-btn-soft"
@@ -83,7 +84,7 @@ export function RecordsDetails({
   const highlight = parts.some(matches) && !parts.every(matches);
   if (highlight) parts.sort((a, b) => Number(matches(b)) - Number(matches(a)));
   return (
-    <SideSheet title="Record details" subtitle={entry.section} icon={FileText} onClose={close}>
+    <SideSheet title="Record details" subtitle={entry.section} icon={FileTextIcon} onClose={close}>
       <div className="records-detail">
         <section>
           <h3>{entry.label}</h3>
@@ -97,18 +98,29 @@ export function RecordsDetails({
           {meta?.check && <p>{meta.check}</p>}
         </section>
         <div className="records-actions">
-          <button type="button" className="jobs-btn-hue" onClick={() => openFile(file)}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-hue"
+            onClick={() => openFile(file)}
+          >
             Open file
           </button>
           {parent && (
             <>
-              <button type="button" className="jobs-btn-soft" onClick={() => show(parent)}>
+              <button
+                tabIndex={0}
+                type="button"
+                className="jobs-btn-soft"
+                onClick={() => show(parent)}
+              >
                 {parent.meta?.combined || parent.meta?.packet
                   ? 'Pages and originals'
                   : 'Matching files'}
               </button>
               {meta?.start && (
                 <button
+                  tabIndex={0}
                   type="button"
                   className="records-link"
                   onClick={() => openFile(parent.file, 'page=' + meta.start)}
@@ -150,6 +162,7 @@ export function RecordsDetails({
                 <p>{part.label}</p>
                 <div className="records-actions">
                   <button
+                    tabIndex={0}
                     type="button"
                     className="records-link"
                     onClick={() => openFile(part.file)}
@@ -161,6 +174,7 @@ export function RecordsDetails({
                     return (
                       page > 0 && (
                         <button
+                          tabIndex={0}
                           type="button"
                           key={range}
                           className="records-link"
@@ -171,7 +185,12 @@ export function RecordsDetails({
                       )
                     );
                   })}
-                  <button type="button" className="jobs-btn-soft" onClick={() => show(part)}>
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    className="jobs-btn-soft"
+                    onClick={() => show(part)}
+                  >
                     Details
                   </button>
                 </div>
@@ -187,6 +206,7 @@ export function RecordsDetails({
               <div key={i} className="records-part">
                 {catalog?.localSources.has(source.url) ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     className="records-link"
                     onClick={() => openFile(catalog.localSources.get(source.url)!)}

@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  BadgeCheck,
-  Briefcase,
-  BriefcaseBusiness,
-  Building2,
-  CircleCheck,
-  Clock3,
-  FileText,
-  Inbox,
-  Info,
-  KeyRound,
-  MailWarning,
-  Plug,
-  Rocket,
-  Send,
-  Sparkles,
-  Users,
+  AlertTriangleIcon,
+  BadgeCheckIcon,
+  BriefcaseIcon,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  CircleCheckIcon,
+  Clock3Icon,
+  FileTextIcon,
+  InboxIcon,
+  InfoIcon,
+  KeyRoundIcon,
+  MailWarningIcon,
+  PlugIcon,
+  RocketIcon,
+  SendIcon,
+  SparklesIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { profileCanAccessModule } from '@linearbits/shared/permissions';
 import { cn } from '@linearbits/shared/ui/cn';
@@ -35,23 +35,24 @@ import { attentionItems, tabHref, type AttentionItem } from './jobsHealth';
 import type { JobsHealth } from './useJobsHealth';
 import { countLabel } from '@/lib/utils/plural';
 
-const ATTENTION_STYLE: Record<AttentionItem['tone'], { icon: typeof Info; className: string }> = {
-  bad: {
-    icon: AlertTriangle,
-    className:
-      'border-[color:color-mix(in_srgb,var(--bad)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--bad)_8%,transparent)] [&_svg.tone]:text-bad',
-  },
-  warn: {
-    icon: Clock3,
-    className:
-      'border-[color:color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--warn)_8%,transparent)] [&_svg.tone]:text-warn',
-  },
-  info: {
-    icon: Info,
-    className:
-      'border-edge bg-[color:color-mix(in_srgb,var(--surface-2)_40%,transparent)] [&_svg.tone]:text-accent',
-  },
-};
+const ATTENTION_STYLE: Record<AttentionItem['tone'], { icon: typeof InfoIcon; className: string }> =
+  {
+    bad: {
+      icon: AlertTriangleIcon,
+      className:
+        'border-[color:color-mix(in_srgb,var(--bad)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--bad)_8%,transparent)] [&_svg.tone]:text-bad',
+    },
+    warn: {
+      icon: Clock3Icon,
+      className:
+        'border-[color:color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--warn)_8%,transparent)] [&_svg.tone]:text-warn',
+    },
+    info: {
+      icon: InfoIcon,
+      className:
+        'border-edge bg-[color:color-mix(in_srgb,var(--surface-2)_40%,transparent)] [&_svg.tone]:text-accent',
+    },
+  };
 
 const STAT_GRID = 'grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-2';
 
@@ -85,7 +86,7 @@ function AttentionList({ items }: { items: readonly AttentionItem[] }) {
         role="status"
         className="flex items-center gap-2 rounded-lg border border-[color:color-mix(in_srgb,var(--good)_35%,transparent)] bg-[color:color-mix(in_srgb,var(--good)_8%,transparent)] px-3 py-2 text-xs text-ink2"
       >
-        <CircleCheck className="h-4 w-4 shrink-0 text-good" aria-hidden="true" />
+        <CircleCheckIcon className="h-4 w-4 shrink-0 text-good" aria-hidden="true" />
         All clear: no blocked mail, unresolved email applications, or employer verification
         requests.
       </p>
@@ -186,20 +187,20 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             label="Applications"
             value={candidates.applications.toLocaleString()}
             sub={`${candidates.applications7d.toLocaleString()} added this week`}
-            icon={Send}
+            icon={SendIcon}
             info={{ summary: 'Applications members track in their pipeline, whoever sent them.' }}
           />
           <StatCard
             label="Résumés"
             value={candidates.resumes.toLocaleString()}
-            icon={FileText}
+            icon={FileTextIcon}
             tone="info"
           />
           <StatCard
             label="Extension connections"
             value={candidates.activeExtensionTokens.toLocaleString()}
             sub="Active Job Companion keys"
-            icon={Plug}
+            icon={PlugIcon}
             tone="neutral"
             to={tabHref('extension')}
             info={{
@@ -219,7 +220,7 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             label="Organizations"
             value={employers.organizations.toLocaleString()}
             sub={`${employers.verified.toLocaleString()} verified`}
-            icon={Building2}
+            icon={Building2Icon}
             ring={{
               value: employers.verified,
               max: Math.max(1, employers.organizations),
@@ -230,21 +231,21 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             label="Waiting for verification"
             value={employers.manualPending.toLocaleString()}
             sub={employers.manualPending > 0 ? 'Asked for a manual domain check' : 'Nobody waiting'}
-            icon={BadgeCheck}
+            icon={BadgeCheckIcon}
             tone={employers.manualPending > 0 ? 'warn' : 'good'}
             to={tabHref('employers')}
           />
           <StatCard
             label="Published postings"
             value={employers.publishedPostings.toLocaleString()}
-            icon={Briefcase}
+            icon={BriefcaseIcon}
             tone="info"
           />
           <StatCard
             label="Applications received"
             value={employers.submissions7d.toLocaleString()}
             sub="Last 7 days"
-            icon={Inbox}
+            icon={InboxIcon}
             tone="info"
           />
         </div>
@@ -260,7 +261,7 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
         actions={
           canOpenRevenue ? (
             <Link to="/admin/billing" className={btnCls}>
-              <BriefcaseBusiness className="h-3.5 w-3.5" aria-hidden="true" />
+              <BriefcaseBusinessIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Adjust a member’s credits
             </Link>
           ) : null
@@ -271,14 +272,14 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
             label="Credits spent"
             value={credits.spent30d.toLocaleString()}
             sub="Last 30 days"
-            icon={Send}
+            icon={SendIcon}
             tone="warn"
           />
           <StatCard
             label="Credits granted"
             value={credits.granted30d.toLocaleString()}
             sub="Last 30 days: allowances, refunds, operator grants"
-            icon={Sparkles}
+            icon={SparklesIcon}
             tone="good"
           />
           <StatCard
@@ -289,14 +290,14 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
                 ? `${countLabel(autoApply.profilesWithCredits, 'member')} holding credits`
                 : 'AI Apply stats unavailable'
             }
-            icon={Rocket}
+            icon={RocketIcon}
             tone="info"
           />
           <StatCard
             label="Apply kits ready"
             value={autoApply ? autoApply.kitsReady.toLocaleString() : '—'}
             sub="Tailored résumé + cover letter + answers"
-            icon={Users}
+            icon={UsersIcon}
             tone="neutral"
           />
         </div>
@@ -313,13 +314,13 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
           <StatCard
             label="Notifications pending"
             value={outbox.notificationPending.toLocaleString()}
-            icon={MailWarning}
+            icon={MailWarningIcon}
             tone="neutral"
           />
           <StatCard
             label="Notifications dead"
             value={outbox.notificationDead.toLocaleString()}
-            icon={MailWarning}
+            icon={MailWarningIcon}
             tone="good"
             alarm={outbox.notificationDead > 0}
             to={tabHref('outbox', { kind: 'notification' })}
@@ -327,20 +328,20 @@ export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; relo
           <StatCard
             label="Forwards pending"
             value={outbox.forwardPending.toLocaleString()}
-            icon={Inbox}
+            icon={InboxIcon}
             tone="neutral"
           />
           <StatCard
             label="Forwards stuck"
             value={outbox.forwardStuck.toLocaleString()}
-            icon={Inbox}
+            icon={InboxIcon}
             tone={outbox.forwardStuck > 0 ? 'warn' : 'good'}
             to={tabHref('outbox', { kind: 'forward' })}
           />
           <StatCard
             label="Email applies to resolve"
             value={outbox.emailApplyNeedsReview.toLocaleString()}
-            icon={KeyRound}
+            icon={KeyRoundIcon}
             tone="good"
             alarm={outbox.emailApplyNeedsReview > 0}
             to={tabHref('outbox', { kind: 'email_apply' })}

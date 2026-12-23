@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type {
   ApplicantProfile,
@@ -116,6 +116,7 @@ export function ApplicantVaultDetails({
               ) : null}
             </select>
             <button
+              tabIndex={0}
               type="button"
               aria-label={`Remove language ${index + 1}`}
               className="grid size-8 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
@@ -126,19 +127,20 @@ export function ApplicantVaultDetails({
                 )
               }
             >
-              <X className="size-3.5" aria-hidden />
+              <XIcon className="size-3.5" aria-hidden />
             </button>
           </div>
         ))}
         {languages.length < MAX_LANGUAGES ? (
           <button
+            tabIndex={0}
             type="button"
             className={cn(APPLY_CHIP, 'self-start hover:text-ink')}
             onClick={() =>
               onChange('languages', [...languages, { language: '', proficiency: 'Professional' }])
             }
           >
-            <Plus className="size-3" aria-hidden />
+            <PlusIcon className="size-3" aria-hidden />
             Add language
           </button>
         ) : null}
@@ -178,6 +180,7 @@ export function ApplicantVaultDetails({
                   {...(badYear ? { 'aria-invalid': true } : {})}
                 />
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-label={`Remove certification ${index + 1}`}
                   className="grid size-8 place-items-center rounded-md text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
@@ -188,7 +191,7 @@ export function ApplicantVaultDetails({
                     )
                   }
                 >
-                  <X className="size-3.5" aria-hidden />
+                  <XIcon className="size-3.5" aria-hidden />
                 </button>
               </div>
               {badYear ? (
@@ -201,13 +204,14 @@ export function ApplicantVaultDetails({
         })}
         {certifications.length < MAX_CERTIFICATIONS ? (
           <button
+            tabIndex={0}
             type="button"
             className={cn(APPLY_CHIP, 'self-start hover:text-ink')}
             onClick={() =>
               onChange('certifications', [...certifications, { name: '', issuer: '', year: '' }])
             }
           >
-            <Plus className="size-3" aria-hidden />
+            <PlusIcon className="size-3" aria-hidden />
             Add certification
           </button>
         ) : null}

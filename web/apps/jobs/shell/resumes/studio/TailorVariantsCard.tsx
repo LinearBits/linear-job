@@ -1,5 +1,12 @@
 import { useToast } from '@linearbits/shared/ui/toast';
-import { CloudUpload, Download, FileText, Loader2, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  CloudUploadIcon,
+  DownloadIcon,
+  FileTextIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { updateResumeVariantTemplate } from '../data/resumesApi';
 import { StudioCard } from '../workspace/ResumeStudioPanels';
@@ -31,6 +38,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
             return (
               <li key={variant.id} data-open={open || undefined}>
                 <button
+                  tabIndex={0}
                   type="button"
                   className="rstudio-variants__open"
                   onClick={() => (open ? tailor.closeDraft() : tailor.openVariant(variant))}
@@ -58,27 +66,27 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                   ) : null}
                 </button>
                 {busyHere ? (
-                  <Loader2 className="h-3 w-3 shrink-0 animate-spin text-ink3" aria-hidden />
+                  <Loader2Icon className="h-3 w-3 shrink-0 animate-spin text-ink3" aria-hidden />
                 ) : null}
                 <MoreMenu label={`More for ${name}`} iconOnly width={220} hue="indigo">
                   {(close) => (
                     <>
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label="Download PDF"
                         close={close}
                         disabled={tailor.exporting !== null}
                         onClick={() => void tailor.exportVariant(variant, 'pdf')}
                       />
                       <MenuItem
-                        icon={FileText}
+                        icon={FileTextIcon}
                         label="Download Word (DOCX)"
                         close={close}
                         disabled={tailor.exporting !== null}
                         onClick={() => void tailor.exportVariant(variant, 'docx')}
                       />
                       <MenuItem
-                        icon={CloudUpload}
+                        icon={CloudUploadIcon}
                         label="Save DOCX to storage"
                         close={close}
                         disabled={tailor.exporting !== null}
@@ -87,7 +95,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                         }
                       />
                       <MenuItem
-                        icon={CloudUpload}
+                        icon={CloudUploadIcon}
                         label="Save PDF to storage"
                         close={close}
                         disabled={tailor.exporting !== null}
@@ -97,7 +105,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                       />
                       {variant.inheritsTemplate === false ? (
                         <MenuItem
-                          icon={RotateCcw}
+                          icon={RotateCcwIcon}
                           label="Inherit base template"
                           close={close}
                           onClick={() => {
@@ -118,7 +126,7 @@ export function TailorVariantsCard({ tailor }: { tailor: ReturnType<typeof useSt
                         />
                       ) : null}
                       <MenuItem
-                        icon={Trash2}
+                        icon={Trash2Icon}
                         label="Delete variant"
                         close={close}
                         onClick={() => void tailor.removeVariant(variant)}

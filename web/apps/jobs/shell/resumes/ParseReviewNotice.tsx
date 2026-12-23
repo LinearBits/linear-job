@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Check, ChevronDown } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { Resume, ResumeMapping } from './data/resumesApi';
 import { parseNotices, parseVerdictLine, unresolvedNoticeCount } from './parseDiagnostics';
@@ -47,6 +47,7 @@ export function ParseReviewNotice({
       aria-label="Parsing notes"
     >
       <button
+        tabIndex={0}
         type="button"
         aria-expanded={open}
         aria-controls={listId}
@@ -61,7 +62,7 @@ export function ParseReviewNotice({
           {outstanding > 0 ? `${outstanding} to check` : 'All resolved'}
           {verdict ? ` · ${verdict}` : ''}
         </span>
-        <ChevronDown
+        <ChevronDownIcon
           className={cn(
             'h-3.5 w-3.5 shrink-0 text-ink3 transition-transform',
             open && 'rotate-180',
@@ -79,7 +80,7 @@ export function ParseReviewNotice({
           {notices.map(({ id, text, resolved, fieldPath }) => (
             <li key={id} className="resume-review__item">
               {resolved ? (
-                <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden="true" />
+                <CheckIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden="true" />
               ) : (
                 <span
                   className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-warn"
@@ -92,6 +93,7 @@ export function ParseReviewNotice({
               </span>
               {!resolved && fieldPath && onFocusField ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onFocusField(fieldPath)}
                   className="resume-review__fix"

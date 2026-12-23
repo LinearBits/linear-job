@@ -1,6 +1,13 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { FileText, Loader2, Mail, PackagePlus, Send, Sparkles } from 'lucide-react';
+import {
+  FileTextIcon,
+  Loader2Icon,
+  MailIcon,
+  PackagePlusIcon,
+  SendIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
@@ -132,7 +139,7 @@ export function NewKitDialog({
       <PipelineDialog
         title="Your application kit"
         description={kitHeading(kit)}
-        icon={PackagePlus}
+        icon={PackagePlusIcon}
         onClose={onClose}
         className="max-w-4xl"
       >
@@ -148,7 +155,7 @@ export function NewKitDialog({
         </div>
         <div className="jobs-dialog__foot">
           {pathname === JOBS_PATHS.applyKits ? (
-            <button type="button" onClick={onClose} className="jobs-btn-soft">
+            <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
               Done
             </button>
           ) : (
@@ -169,7 +176,7 @@ export function NewKitDialog({
     <PipelineDialog
       title="New application kit"
       description="Paste a job description; get a tracked application with a tailored résumé, a cover letter and a follow-up."
-      icon={PackagePlus}
+      icon={PackagePlusIcon}
       onClose={onClose}
       className="max-w-4xl"
     >
@@ -261,7 +268,7 @@ export function NewKitDialog({
                 </label>
                 {resumes === null ? (
                   <p className="flex h-9 items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                     Loading your résumés…
                   </p>
                 ) : resumesFailed ? (
@@ -271,6 +278,7 @@ export function NewKitDialog({
                   >
                     Could not load your résumés.
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => setResumesAttempt((n) => n + 1)}
                       className="font-medium text-ink hover:underline"
@@ -344,14 +352,19 @@ export function NewKitDialog({
           </div>
         </div>
         <div className="jobs-dialog__foot">
-          <button type="button" className="jobs-btn-soft" onClick={onClose}>
+          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="jobs-btn-hue" disabled={busy || tooShort || !resumeId}>
+          <button
+            tabIndex={busy || tooShort || !resumeId ? -1 : 0}
+            type="submit"
+            className="jobs-btn-hue"
+            disabled={busy || tooShort || !resumeId}
+          >
             {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-3.5" aria-hidden />
+              <SparklesIcon className="size-3.5" aria-hidden />
             )}
             {busy ? 'Building your kit…' : 'Build kit'}
           </button>
@@ -362,9 +375,9 @@ export function NewKitDialog({
 }
 
 const KIT_OUTPUTS = [
-  { icon: FileText, label: 'Tailored résumé', busy: 'Tailoring your résumé…' },
-  { icon: Mail, label: 'Cover letter', busy: 'Writing the letter…' },
-  { icon: Send, label: 'Follow-up email', busy: 'Drafting the follow-up…' },
+  { icon: FileTextIcon, label: 'Tailored résumé', busy: 'Tailoring your résumé…' },
+  { icon: MailIcon, label: 'Cover letter', busy: 'Writing the letter…' },
+  { icon: SendIcon, label: 'Follow-up email', busy: 'Drafting the follow-up…' },
 ] as const;
 
 /** What the kit holds, and while it builds, what is being written. */
@@ -381,7 +394,7 @@ function KitOutputs({ busy }: { busy: boolean }) {
             className="flex min-w-0 items-center gap-2 text-[length:var(--fs-xs)] text-ink2"
           >
             {busy ? (
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-ink3" aria-hidden />
+              <Loader2Icon className="size-3.5 shrink-0 animate-spin text-ink3" aria-hidden />
             ) : (
               <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             )}

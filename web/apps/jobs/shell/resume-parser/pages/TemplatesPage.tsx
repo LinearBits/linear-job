@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { LayoutGrid, LayoutTemplate, List, ScanText } from 'lucide-react';
+import { LayoutGridIcon, LayoutTemplateIcon, ListIcon, ScanTextIcon } from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -56,8 +56,8 @@ const FILTER_OPTIONS = FILTERS.map((filter) => ({
 
 const VIEWS: readonly GalleryView[] = ['cards', 'list'];
 const VIEW_OPTIONS: readonly ViewToggleOption<GalleryView>[] = [
-  { value: 'cards', label: 'Cards with previews', icon: LayoutGrid },
-  { value: 'list', label: 'Compact list', icon: List },
+  { value: 'cards', label: 'Cards with previews', icon: LayoutGridIcon },
+  { value: 'list', label: 'Compact list', icon: ListIcon },
 ];
 
 /**
@@ -172,7 +172,7 @@ export default function TemplatesPage({ embedded = false }: { readonly embedded?
             <NoMatches
               title="No templates match that search."
               hint="Try a role, a style, or a goal, or pick another category."
-              icon={<LayoutTemplate />}
+              icon={<LayoutTemplateIcon />}
               onClear={clearFilters}
             />
           ) : view === 'list' ? (
@@ -210,13 +210,13 @@ export default function TemplatesPage({ embedded = false }: { readonly embedded?
 
   return (
     <PageFrame
-      icon={LayoutTemplate}
+      icon={LayoutTemplateIcon}
       title="Templates"
       description="Every template uses the same parsed result, so design changes never alter the source."
       actions={
         <ButtonLink
           to={JOBS_PATHS.resumeParser}
-          icon={<ScanText aria-hidden="true" className="size-3.5" />}
+          icon={<ScanTextIcon aria-hidden="true" className="size-3.5" />}
         >
           {result ? 'Back to the résumé' : 'Parse a résumé'}
         </ButtonLink>

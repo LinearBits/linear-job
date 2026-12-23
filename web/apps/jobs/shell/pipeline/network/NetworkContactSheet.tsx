@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Pencil, UserPlus } from 'lucide-react';
+import { PencilIcon, UserPlusIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { NetworkContactOverview } from '@jobs/shell/jobs/data/featuresApi';
@@ -149,7 +149,7 @@ export function ContactSheet({
           ? 'Changes show on every application they are on'
           : 'Someone who can refer you or tell you about the team'
       }
-      icon={contact ? Pencil : UserPlus}
+      icon={contact ? PencilIcon : UserPlusIcon}
       onClose={onClose}
       footer={
         <>

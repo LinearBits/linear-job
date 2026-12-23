@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { FileText, ListChecks, Loader2, Plus, Sparkles } from 'lucide-react';
+import { FileTextIcon, ListChecksIcon, Loader2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, templatesPath } from '@jobs/jobsPaths';
 import { isOpenAIKeyError } from '@jobs/shell/resumes/formatResumeAiError';
@@ -108,6 +108,7 @@ export function AnswerComposer({
           </p>
         ) : (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               onOpenComposer();
@@ -115,13 +116,14 @@ export function AnswerComposer({
             }}
             className={APPLY_BTN_SOFT}
           >
-            <Plus className="h-3.5 w-3.5" aria-hidden />
+            <PlusIcon className="h-3.5 w-3.5" aria-hidden />
             Add an answer
           </button>
         )}
         <div className="flex flex-wrap items-center gap-1.5">
           {signedIn ? (
             <button
+              tabIndex={enrichingFromResume ? -1 : 0}
               type="button"
               onClick={onEnrichFromResume}
               disabled={enrichingFromResume}
@@ -129,9 +131,9 @@ export function AnswerComposer({
               className={APPLY_BTN_SOFT}
             >
               {enrichingFromResume ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <FileText className="h-3.5 w-3.5" aria-hidden />
+                <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               <span>{enrichingFromResume ? 'Filling…' : 'Fill from résumé'}</span>
             </button>
@@ -183,6 +185,7 @@ export function AnswerComposer({
           <div className="flex items-center justify-between gap-2">
             <span className={APPLY_LABEL}>Answer</span>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 setShowStar((open) => {
@@ -195,7 +198,7 @@ export function AnswerComposer({
               }}
               className={APPLY_BTN_SOFT}
             >
-              <ListChecks className="h-3.5 w-3.5" />
+              <ListChecksIcon className="h-3.5 w-3.5" />
               {showStar ? 'Hide STAR helper' : 'STAR helper'}
             </button>
           </div>
@@ -204,6 +207,7 @@ export function AnswerComposer({
               <p className="text-[12px] text-ink3">{starKit.description}</p>
               <SectionKitEditor kit={starKit} value={starValue} onChange={setStarValue} />
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => {
                   onReplaceAnswer(
@@ -291,19 +295,21 @@ export function AnswerComposer({
           />
           <div className="flex flex-wrap items-center gap-2">
             <button
+              tabIndex={0}
               type="button"
               onClick={onSuggest}
               disabled={suggesting || !question.trim()}
               className={APPLY_BTN_SECONDARY}
             >
               {suggesting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Sparkles className="h-3.5 w-3.5" />
+                <SparklesIcon className="h-3.5 w-3.5" />
               )}
               Suggest with AI
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={onAdd}
               disabled={
@@ -316,9 +322,9 @@ export function AnswerComposer({
               className={cn(APPLY_BTN_PRIMARY, 'ml-auto')}
             >
               {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <Plus className="h-3.5 w-3.5" />
+                <PlusIcon className="h-3.5 w-3.5" />
               )}{' '}
               Add answer
             </button>
@@ -336,6 +342,7 @@ export function AnswerComposer({
                 ? {
                     actions: connectAi ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() =>
                           connectAi.openConnectAi({

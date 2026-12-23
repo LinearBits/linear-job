@@ -2,12 +2,10 @@ import { apiUrl } from '@linearbits/shared/api/request';
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
-import { activeRoleId, setActiveRole, withRoleQuery } from '@jobs/shell/roles/activeRole';
 import type { HostedDraftAllowance } from '@jobs/shell/resumes/data/resumesApi';
 import type {
   Answer,
   AnswerCategory,
-  Application,
   ApplicantProfile,
   ApplyPreferences,
   CoverLetter,
@@ -42,6 +40,42 @@ export type {
   ReviewDecisionKind,
   WorkMode,
 };
+
+export {
+  buildApplicationKit,
+  fetchReviewDeck,
+  getApplyPreferences,
+  normalizeApplyPreferences,
+  saveApplyPreferences,
+  submitApplication,
+  submitReviewDecision,
+  type KitReadiness,
+  type ReviewDecisionResult,
+} from './autoApplyPrefsApi';
+
+export {
+  getCandidateInboxActivity,
+  getCandidateInboxUnread,
+  getFirstPartyMessageThread,
+  getMailThread,
+  listFirstPartyMessageThreads,
+  listInbox,
+  listInterviewEvents,
+  listMailThreads,
+  markAllFirstPartyMessageThreadsRead,
+  markAllInboxRead,
+  markAllMailRead,
+  markFirstPartyMessageThreadRead,
+  markInboxRead,
+  markMailThreadRead,
+  replyFirstPartyApplication,
+  replyMailThread,
+  sendMail,
+  updateInterviewEvent,
+  type CandidateInboxActivity,
+  type FirstPartyMessage,
+  type FirstPartyMessageThread,
+} from './autoApplyMailApi';
 
 import {
   publishInferredAnswerIds,
@@ -369,475 +403,6 @@ export async function deleteCoverLetter(id: string): Promise<void> {
   await request(`/api/jobs/cover-letters/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
-// --- Apply preferences ---
-
-const DEFAULT_APPLY_PREFERENCES: ApplyPreferences = {
-  titles: [],
-  locations: [],
-  remotePref: 'any',
-  matchFloor: 60,
-  dailyCap: 5,
-  sources: [],
-  excludedCompanies: [],
-  autopilotEnabled: false,
-  experienceLevels: [],
-  jobTypes: [],
-  contractTypes: [],
-  industries: [],
-  locationPrefs: [],
-  radiusKm: null,
-  minSalary: null,
-  minHourlyRate: null,
-  salaryCurrency: 'USD',
-  weeklyGoal: 10,
-};
-
-const REMOTE_PREFS: readonly RemotePref[] = ['any', 'remote', 'onsite', 'hybrid'];
-const WORK_MODES: readonly WorkMode[] = ['remote', 'hybrid', 'on_site'];
-
-function locationPrefList(value: unknown): LocationPref[] {
-  if (!Array.isArray(value)) return [];
-  const out: LocationPref[] = [];
-  for (const item of value) {
-    if (!item || typeof item !== 'object') continue;
-    const raw = item as Partial<LocationPref>;
-    if (typeof raw.name !== 'string' || !raw.name.trim()) continue;
-    const place: LocationPref = {
-      name: raw.name,
-      modes: Array.isArray(raw.modes)
-        ? raw.modes.filter((m): m is WorkMode => WORK_MODES.includes(m))
-        : [],
-    };
-    if (typeof raw.lat === 'number' && typeof raw.lng === 'number') {
-      place.lat = raw.lat;
-      place.lng = raw.lng;
-    }
-    out.push(place);
-  }
-  return out;
-}
-
-function optionalInt(value: unknown): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : null;
-}
-
-function stringList(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
-}
-
-function intIn(value: unknown, min: number, max: number, fallback: number): number {
-  const n = typeof value === 'number' ? value : Number(value);
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
-}
-
-/**
- * The form reads `titles.join(', ')` and `matchFloor` as a percent; a null list
- * or out-of-range number from an older row must not crash or render NaN.
- */
-export function normalizeApplyPreferences(raw: Partial<ApplyPreferences> | null | undefined) {
-  if (!raw) return { ...DEFAULT_APPLY_PREFERENCES };
-  const d = DEFAULT_APPLY_PREFERENCES;
-  const prefs: ApplyPreferences = {
-    titles: stringList(raw.titles),
-    locations: stringList(raw.locations),
-    remotePref: REMOTE_PREFS.includes(raw.remotePref as RemotePref)
-      ? (raw.remotePref as RemotePref)
-      : d.remotePref,
-    matchFloor: intIn(raw.matchFloor, 0, 100, d.matchFloor),
-    dailyCap: intIn(raw.dailyCap, 0, 50, d.dailyCap),
-    sources: stringList(raw.sources),
-    excludedCompanies: stringList(raw.excludedCompanies),
-    autopilotEnabled: raw.autopilotEnabled === true,
-    experienceLevels: stringList(raw.experienceLevels),
-    jobTypes: stringList(raw.jobTypes),
-    contractTypes: stringList(raw.contractTypes),
-    industries: stringList(raw.industries),
-    locationPrefs: locationPrefList(raw.locationPrefs),
-    radiusKm: optionalInt(raw.radiusKm),
-    minSalary: optionalInt(raw.minSalary),
-    minHourlyRate: optionalInt(raw.minHourlyRate),
-    salaryCurrency:
-      typeof raw.salaryCurrency === 'string' && raw.salaryCurrency ? raw.salaryCurrency : 'USD',
-    weeklyGoal: raw.weeklyGoal ? intIn(raw.weeklyGoal, 1, 200, 10) : 10,
-  };
-  if (raw.updatedAt) prefs.updatedAt = raw.updatedAt;
-  return prefs;
-}
-
-/** A role removed elsewhere: fall back to the main search and retry once. */
-async function withActiveRole<T>(run: (path: (p: string) => string) => Promise<T>): Promise<T> {
-  try {
-    return await run(withRoleQuery);
-  } catch (err) {
-    if (activeRoleId() && err instanceof Error && /role not found/i.test(err.message)) {
-      setActiveRole(null);
-      return run((p) => p);
-    }
-    throw err;
-  }
-}
-
-export async function getApplyPreferences(): Promise<ApplyPreferences> {
-  return withActiveRole(async (path) => {
-    const res = await request<{ preferences: ApplyPreferences }>(
-      path('/api/jobs/apply-preferences'),
-    );
-    return normalizeApplyPreferences(res?.preferences);
-  });
-}
-
-export async function saveApplyPreferences(
-  prefs: Partial<ApplyPreferences>,
-): Promise<ApplyPreferences> {
-  return withActiveRole(async (path) => {
-    const res = await request<{ preferences: ApplyPreferences }>(
-      path('/api/jobs/apply-preferences'),
-      {
-        method: 'PUT',
-        body: JSON.stringify(prefs),
-      },
-    );
-    if (!res) throw new Error('Save failed');
-    return normalizeApplyPreferences(res.preferences);
-  });
-}
-
-// --- Review deck ---
-
-export async function fetchReviewDeck(resumeId: string, limit = 10): Promise<ReviewCard[]> {
-  if (isLocalId(resumeId)) return [];
-  return withActiveRole(async (path) => {
-    const res = await request<{ cards: ReviewCard[] }>(
-      path(`/api/jobs/review?resumeId=${encodeURIComponent(resumeId)}&limit=${limit}`),
-    );
-    return res?.cards ?? [];
-  });
-}
-
-/**
- * An approval's outcome: `queued` only when AI Apply took a run. With
- * `skipReason` the role was saved but not queued (not-authorized-country,
- * no-sponsorship, clearance-required, citizenship-required,
- * eligibility-unchecked).
- */
-export interface ReviewDecisionResult {
-  application: Application | null;
-  queued: boolean;
-  skipReason?: string;
-}
-
-export async function submitReviewDecision(
-  jobId: string,
-  decision: ReviewDecisionKind,
-  reason?: string,
-  queueAiApply?: boolean,
-  /** The résumé the deck scored against; a decline learns its gaps from it. */
-  resumeId?: string,
-): Promise<ReviewDecisionResult | null> {
-  if (isLocalId(jobId)) return null;
-  const res = await request<{
-    decision: string;
-    application?: Application;
-    run?: unknown;
-    skipReason?: string;
-  }>('/api/jobs/review/decision', {
-    method: 'POST',
-    body: JSON.stringify({
-      jobId,
-      decision,
-      reason,
-      queueAiApply,
-      ...(resumeId && !isLocalId(resumeId) ? { resumeId } : {}),
-      ...(activeRoleId() ? { roleId: activeRoleId() } : {}),
-    }),
-  });
-  if (res?.application) notifyApplicationsChanged();
-  return {
-    application: res?.application ?? null,
-    queued: Boolean(res?.run),
-    ...(typeof res?.skipReason === 'string' && res.skipReason
-      ? { skipReason: res.skipReason }
-      : {}),
-  };
-}
-
-// --- Application kit + assisted apply ---
-
-interface KitReadinessItem {
-  key: string;
-  label: string;
-  status: 'ready' | 'missing' | 'stale';
-}
-
-export interface KitReadiness {
-  items: KitReadinessItem[];
-  ready: number;
-  total: number;
-  percent: number;
-}
-
-export async function buildApplicationKit(
-  applicationId: string,
-  input: { resumeVariantId?: string; coverLetterId?: string; answerIds?: string[] },
-): Promise<{ application: Application; readiness: KitReadiness }> {
-  if (isLocalId(applicationId)) throw new Error('not found');
-  const body = {
-    ...input,
-    ...(input.resumeVariantId && isLocalId(input.resumeVariantId)
-      ? { resumeVariantId: undefined }
-      : {}),
-    ...(input.coverLetterId && isLocalId(input.coverLetterId) ? { coverLetterId: undefined } : {}),
-    ...(input.answerIds ? { answerIds: input.answerIds.filter((id) => !isLocalId(id)) } : {}),
-  };
-  if (body.resumeVariantId === undefined) {
-    delete (body as { resumeVariantId?: string }).resumeVariantId;
-  }
-  if (body.coverLetterId === undefined) delete (body as { coverLetterId?: string }).coverLetterId;
-  const res = await request<{ application: Application; readiness: KitReadiness }>(
-    `/api/jobs/applications/${encodeURIComponent(applicationId)}/kit`,
-    {
-      method: 'POST',
-      body: JSON.stringify(body),
-    },
-  );
-  if (!res) throw new Error('Kit build failed');
-  return res;
-}
-
-export async function submitApplication(
-  applicationId: string,
-): Promise<{ application: Application; applyUrl: string; creditsBalance: number }> {
-  if (isLocalId(applicationId)) throw new Error('not found');
-  const res = await request<{ application: Application; applyUrl: string; creditsBalance: number }>(
-    `/api/jobs/applications/${encodeURIComponent(applicationId)}/submit`,
-    { method: 'POST' },
-  );
-  if (!res) throw new Error('Submit failed');
-  return res;
-}
-
-export async function listMailThreads(
-  opts: {
-    q?: string;
-    label?: string;
-    limit?: number;
-    offset?: number;
-    folder?: MailFolder;
-    unread?: boolean;
-    application?: string;
-    from?: string;
-    signal?: AbortSignal;
-  } = {},
-): Promise<{ threads: EmailThread[]; total: number; unread: number }> {
-  const qs = new URLSearchParams();
-  if (opts.q) qs.set('q', opts.q);
-  if (opts.label) qs.set('label', opts.label);
-  if (opts.folder && opts.folder !== 'inbox') qs.set('folder', opts.folder);
-  if (opts.unread) qs.set('unread', '1');
-  if (opts.application) qs.set('application', opts.application);
-  if (opts.from) qs.set('from', opts.from);
-  if (opts.limit != null) qs.set('limit', String(opts.limit));
-  if (opts.offset) qs.set('offset', String(opts.offset));
-  const suffix = qs.size > 0 ? `?${qs}` : '';
-  const res = await request<{ threads: EmailThread[]; total: number; unread: number }>(
-    `/api/jobs/mail/threads${suffix}`,
-    opts.signal ? { signal: opts.signal } : {},
-  );
-  return { threads: res?.threads ?? [], total: res?.total ?? 0, unread: res?.unread ?? 0 };
-}
-
-export async function replyMailThread(id: string, body: string): Promise<EmailMessage> {
-  const res = await request<{ message: EmailMessage }>(
-    `/api/jobs/mail/threads/${encodeURIComponent(id)}/reply`,
-    {
-      method: 'POST',
-      body: JSON.stringify({ body }),
-    },
-  );
-  if (!res) throw new Error('Reply failed');
-  return res.message;
-}
-
-export async function sendMail(payload: {
-  to: string;
-  subject: string;
-  body: string;
-  jobId?: string;
-  applicationId?: string;
-}): Promise<{ thread: EmailThread; message: EmailMessage }> {
-  const res = await request<{ thread: EmailThread; message: EmailMessage }>('/api/jobs/mail/send', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-  if (!res) throw new Error('Send failed');
-  return res;
-}
-
-export async function markMailThreadRead(id: string): Promise<number> {
-  const res = await request<{ updated: number }>(
-    `/api/jobs/mail/threads/${encodeURIComponent(id)}/read`,
-    {
-      method: 'POST',
-    },
-  );
-  return res?.updated ?? 0;
-}
-
-export async function markAllMailRead(): Promise<number> {
-  const res = await request<{ updated: number }>('/api/jobs/mail/read-all', { method: 'POST' });
-  return res?.updated ?? 0;
-}
-
-export async function getMailThread(
-  id: string,
-): Promise<{ thread: EmailThread; messages: EmailMessage[] }> {
-  const res = await request<{ thread: EmailThread; messages: EmailMessage[] }>(
-    `/api/jobs/mail/threads/${encodeURIComponent(id)}`,
-  );
-  if (!res) throw new Error('Thread not found');
-  return res;
-}
-
-export interface FirstPartyMessageThread {
-  id: string;
-  applicationId: string;
-  organizationId: string;
-  organizationName: string;
-  catalogJobId?: string;
-  jobTitle: string;
-  subject: string;
-  lastMessage: string;
-  lastMessageAt: string;
-  unreadCount: number;
-}
-
-export interface FirstPartyMessage {
-  id: string;
-  threadId: string;
-  senderProfileId?: string;
-  direction: 'employer' | 'candidate';
-  body: string;
-  deliveryStatus: string;
-  providerId?: string;
-  readAt?: string;
-  createdAt: string;
-}
-
-export async function listFirstPartyMessageThreads(
-  opts: { q?: string; limit?: number; offset?: number } = {},
-): Promise<{
-  threads: FirstPartyMessageThread[];
-  total: number;
-  unread: number;
-  limit: number;
-  offset: number;
-}> {
-  const qs = new URLSearchParams();
-  if (opts.q) qs.set('q', opts.q);
-  if (opts.limit != null) qs.set('limit', String(opts.limit));
-  if (opts.offset) qs.set('offset', String(opts.offset));
-  const suffix = qs.size > 0 ? `?${qs}` : '';
-  const res = await request<{
-    threads: FirstPartyMessageThread[];
-    total: number;
-    unread: number;
-    limit: number;
-    offset: number;
-  }>(`/api/jobs/first-party/messages${suffix}`);
-  return {
-    threads: res?.threads ?? [],
-    total: res?.total ?? 0,
-    unread: res?.unread ?? 0,
-    limit: res?.limit ?? opts.limit ?? 30,
-    offset: res?.offset ?? opts.offset ?? 0,
-  };
-}
-
-export async function getFirstPartyMessageThread(id: string): Promise<{
-  thread: FirstPartyMessageThread & { messages: FirstPartyMessage[] };
-}> {
-  const res = await request<{
-    thread: FirstPartyMessageThread & { messages: FirstPartyMessage[] };
-  }>(`/api/jobs/first-party/messages/${encodeURIComponent(id)}`);
-  if (!res) throw new Error('Conversation not found');
-  return res;
-}
-
-export async function markFirstPartyMessageThreadRead(id: string): Promise<number> {
-  const res = await request<{ updated: number }>(
-    `/api/jobs/first-party/messages/${encodeURIComponent(id)}/read`,
-    { method: 'POST' },
-  );
-  return res?.updated ?? 0;
-}
-
-export async function markAllFirstPartyMessageThreadsRead(): Promise<number> {
-  let offset = 0;
-  let total: number;
-  let updated = 0;
-  do {
-    const page = await listFirstPartyMessageThreads({ limit: 100, offset });
-    total = page.total;
-    const results = await Promise.allSettled(
-      page.threads
-        .filter((thread) => thread.unreadCount > 0)
-        .map((thread) => markFirstPartyMessageThreadRead(thread.id)),
-    );
-    if (results.some((result) => result.status === 'rejected')) {
-      throw new Error('Some employer conversations could not be marked read');
-    }
-    updated += results.reduce(
-      (sum, result) => sum + (result.status === 'fulfilled' ? result.value : 0),
-      0,
-    );
-    if (page.threads.length === 0) break;
-    offset += page.threads.length;
-  } while (offset < total);
-  return updated;
-}
-
-export async function replyFirstPartyApplication(
-  applicationId: string,
-  body: string,
-  idempotencyKey: string,
-): Promise<{ message: FirstPartyMessage; created: boolean }> {
-  if (isLocalId(applicationId)) throw new Error('not found');
-  const res = await request<{ message: FirstPartyMessage; created: boolean }>(
-    `/api/jobs/applications/${encodeURIComponent(applicationId)}/messages/reply`,
-    {
-      method: 'POST',
-      headers: { 'Idempotency-Key': idempotencyKey },
-      body: JSON.stringify({ body, idempotencyKey }),
-    },
-  );
-  if (!res) throw new Error('Reply failed');
-  return res;
-}
-
-// --- Interview requests detected from apply mail ---
-
-export async function listInterviewEvents(includeClosed = false): Promise<InterviewEvent[]> {
-  const suffix = includeClosed ? '?includeClosed=true' : '';
-  const res = await request<{ interviewEvents: InterviewEvent[] }>(
-    `/api/jobs/interview-events${suffix}`,
-  );
-  if (!Array.isArray(res?.interviewEvents)) throw new Error('Interview requests are unavailable');
-  return res.interviewEvents;
-}
-
-/** `reopen` puts a handled or dismissed event back: scheduled when it has a time, else awaiting a reply. */
-export async function updateInterviewEvent(
-  id: string,
-  action: 'complete' | 'dismiss' | 'reopen',
-): Promise<InterviewEvent> {
-  const res = await request<{ interviewEvent: InterviewEvent }>(
-    `/api/jobs/interview-events/${encodeURIComponent(id)}/${action}`,
-    { method: 'POST' },
-  );
-  if (!res) throw new Error('Interview update failed');
-  return res.interviewEvent;
-}
-
 // --- Match deck: declined jobs ---
 
 export interface DeclinedJob {
@@ -911,89 +476,3 @@ export {
   type JobsCredits,
   type JobsFeatureState,
 } from './autoApplyAccountApi';
-
-// --- Inbox ---
-
-export async function listInbox(
-  opts: { q?: string; limit?: number; offset?: number; source?: 'updates' } = {},
-): Promise<{
-  notifications: JobsNotification[];
-  unread: number;
-  unreadUpdates: number | undefined;
-  hasMore: boolean;
-  offset: number;
-}> {
-  const qs = new URLSearchParams();
-  if (opts.q) qs.set('q', opts.q);
-  if (opts.limit != null) qs.set('limit', String(opts.limit));
-  if (opts.offset) qs.set('offset', String(opts.offset));
-  if (opts.source) qs.set('source', opts.source);
-  const res = await request<{
-    notifications: JobsNotification[];
-    unread: number;
-    unreadUpdates?: number;
-    hasMore?: boolean;
-    offset?: number;
-  }>(`/api/jobs/inbox${qs.size > 0 ? `?${qs}` : ''}`);
-  return {
-    notifications: res?.notifications ?? [],
-    unread: res?.unread ?? 0,
-    unreadUpdates: res?.unreadUpdates,
-    hasMore: res?.hasMore ?? false,
-    offset: res?.offset ?? opts.offset ?? 0,
-  };
-}
-
-export async function markInboxRead(id: number): Promise<void> {
-  await request(`/api/jobs/inbox/${encodeURIComponent(String(id))}/read`, { method: 'POST' });
-}
-
-export async function markAllInboxRead(): Promise<void> {
-  await request('/api/jobs/inbox/read-all', { method: 'POST' });
-}
-
-export interface CandidateInboxActivity {
-  unread: number;
-  /** Every notification up to this ID is in `unread`; 0 when there are none. */
-  newestNotificationId: number;
-}
-
-export async function getCandidateInboxActivity(): Promise<CandidateInboxActivity> {
-  // Read before the threads: a message is stored no later than its
-  // notification, so the counts below cover every ID this read returned.
-  const updates = await request<{
-    notifications: JobsNotification[];
-    unread: number;
-    unreadUpdates?: number;
-  }>('/api/jobs/inbox?limit=1');
-  const [mail, firstParty] = await Promise.all([
-    request<{ threads: EmailThread[]; total: number; unread: number }>(
-      '/api/jobs/mail/threads?limit=1',
-    ),
-    request<{
-      threads: FirstPartyMessageThread[];
-      total: number;
-      unread: number;
-      limit: number;
-      offset: number;
-    }>('/api/jobs/first-party/messages?limit=1'),
-  ]);
-  if (!updates || !mail || !firstParty) throw new Error('Inbox activity is unavailable');
-  const updateUnread =
-    updates.unreadUpdates ??
-    updates.notifications.filter(
-      (notification) =>
-        !(
-          (notification.kind === 'email_reply' || notification.kind === 'interview_request') &&
-          notification.body.split('\n').some((line) => line.trim().startsWith('mail-thread:'))
-        ) && !notification.readAt,
-    ).length;
-  return {
-    unread: updateUnread + mail.unread + firstParty.unread,
-    newestNotificationId: updates.notifications[0]?.id ?? 0,
-  };
-}
-
-export async function getCandidateInboxUnread(): Promise<number> {
-  return (await getCandidateInboxActivity()).unread;
-}

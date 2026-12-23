@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { Building2, ShieldCheck } from 'lucide-react';
+import { Building2Icon, ShieldCheckIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { EmployerClaimChallenge, EmployerOrganization } from '@jobs/platform/api/employerApi';
 import { EmployerField, EmployerPanel, StatusPill, inputClass } from './employerUi';
@@ -107,7 +107,7 @@ export function EmployerOrganizationPanel({
                 loading={saving === 'claim'}
                 disabled={!canManageTeam || organizationBusy || !domain.trim()}
               >
-                <Building2 className="size-4" aria-hidden />
+                <Building2Icon className="size-4" aria-hidden />
                 Claim domain
               </Button>
               {organization.verificationStatus === 'pending' ? (
@@ -122,7 +122,7 @@ export function EmployerOrganizationPanel({
                     domain.trim().toLowerCase() !== organization.domain.trim().toLowerCase()
                   }
                 >
-                  <ShieldCheck className="size-4" aria-hidden />
+                  <ShieldCheckIcon className="size-4" aria-hidden />
                   Check verification
                 </Button>
               ) : null}
@@ -171,7 +171,7 @@ export function EmployerOrganizationPanel({
             <span>Company domain</span>
             <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-1">
               <span className="flex min-w-0 items-center gap-1.5 text-[length:var(--fs-sm)] font-normal text-ink">
-                <ShieldCheck className="size-4 shrink-0 text-good" aria-hidden />
+                <ShieldCheckIcon className="size-4 shrink-0 text-good" aria-hidden />
                 <span className="truncate">{organization.domain || 'Verified by review'}</span>
               </span>
               <span className="font-normal text-ink3">Verified. Your roles can be published.</span>

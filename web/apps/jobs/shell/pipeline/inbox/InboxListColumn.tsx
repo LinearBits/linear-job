@@ -1,18 +1,18 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import {
-  Archive,
-  ArchiveRestore,
-  AtSign,
-  Briefcase,
-  CheckCheck,
-  ChevronLeft,
-  ChevronRight,
-  MailOpen,
-  RotateCcw,
-  Star,
-  Tag,
-  Trash2,
-  X,
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  AtSignIcon,
+  BriefcaseIcon,
+  CheckCheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MailOpenIcon,
+  RotateCcwIcon,
+  StarIcon,
+  TagIcon,
+  Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -201,6 +201,7 @@ export function InboxListColumn({
             {effectiveFolder === 'trash' ? (
               <>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn"
                   aria-label="Restore selected"
@@ -208,11 +209,12 @@ export function InboxListColumn({
                   disabled={bulkBusy}
                   onClick={() => void onRunBulk('restore')}
                 >
-                  <RotateCcw aria-hidden />
+                  <RotateCcwIcon aria-hidden />
                 </button>
                 {bulkPurgeArmed ? (
                   <span role="alert" className="flex items-center gap-1">
                     <button
+                      tabIndex={bulkBusy ? -1 : 0}
                       type="button"
                       className="mx-text-btn text-bad"
                       disabled={bulkBusy}
@@ -221,6 +223,7 @@ export function InboxListColumn({
                       Delete {selectedIds.length} forever
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="mx-text-btn"
                       autoFocus
@@ -231,6 +234,7 @@ export function InboxListColumn({
                   </span>
                 ) : (
                   <button
+                    tabIndex={bulkBusy ? -1 : 0}
                     type="button"
                     className="mx-icon-btn mx-icon-btn--danger"
                     aria-label="Delete selected forever"
@@ -238,13 +242,14 @@ export function InboxListColumn({
                     disabled={bulkBusy}
                     onClick={() => onSetBulkPurgeArmed(true)}
                   >
-                    <Trash2 aria-hidden />
+                    <Trash2Icon aria-hidden />
                   </button>
                 )}
               </>
             ) : (
               <>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn"
                   aria-label={
@@ -257,12 +262,13 @@ export function InboxListColumn({
                   }
                 >
                   {effectiveFolder === 'archived' ? (
-                    <ArchiveRestore aria-hidden />
+                    <ArchiveRestoreIcon aria-hidden />
                   ) : (
-                    <Archive aria-hidden />
+                    <ArchiveIcon aria-hidden />
                   )}
                 </button>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn"
                   aria-label="Mark selected read"
@@ -270,9 +276,10 @@ export function InboxListColumn({
                   disabled={bulkBusy}
                   onClick={() => void onRunBulk('read')}
                 >
-                  <CheckCheck aria-hidden />
+                  <CheckCheckIcon aria-hidden />
                 </button>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn"
                   aria-label="Mark selected unread"
@@ -280,9 +287,10 @@ export function InboxListColumn({
                   disabled={bulkBusy}
                   onClick={() => void onRunBulk('unread')}
                 >
-                  <MailOpen aria-hidden />
+                  <MailOpenIcon aria-hidden />
                 </button>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn"
                   aria-label="Star selected"
@@ -290,7 +298,7 @@ export function InboxListColumn({
                   disabled={bulkBusy}
                   onClick={() => void onRunBulk('star')}
                 >
-                  <Star aria-hidden />
+                  <StarIcon aria-hidden />
                 </button>
                 <MailPopover
                   open={bulkTagOpen}
@@ -301,6 +309,7 @@ export function InboxListColumn({
                   trigger={(props) => (
                     <button
                       type="button"
+                      tabIndex={bulkBusy ? -1 : 0}
                       {...props}
                       className="mx-icon-btn"
                       aria-label="Tag selected"
@@ -308,13 +317,14 @@ export function InboxListColumn({
                       disabled={bulkBusy}
                       onClick={() => onSetBulkTagOpen((v) => !v)}
                     >
-                      <Tag aria-hidden />
+                      <TagIcon aria-hidden />
                     </button>
                   )}
                 >
                   <div role="group" aria-label="Mail category" className="flex flex-wrap gap-1 p-1">
                     {Object.keys(MAIL_LABEL_TEXT).map((key) => (
                       <button
+                        tabIndex={bulkBusy ? -1 : 0}
                         key={key}
                         type="button"
                         className="mx-chip"
@@ -327,6 +337,7 @@ export function InboxListColumn({
                       </button>
                     ))}
                     <button
+                      tabIndex={bulkBusy ? -1 : 0}
                       type="button"
                       className="mx-chip mx-chip--quiet"
                       disabled={bulkBusy}
@@ -337,6 +348,7 @@ export function InboxListColumn({
                   </div>
                 </MailPopover>
                 <button
+                  tabIndex={bulkBusy ? -1 : 0}
                   type="button"
                   className="mx-icon-btn mx-icon-btn--danger"
                   aria-label="Delete selected"
@@ -344,18 +356,19 @@ export function InboxListColumn({
                   disabled={bulkBusy}
                   onClick={() => void onRunBulk('delete')}
                 >
-                  <Trash2 aria-hidden />
+                  <Trash2Icon aria-hidden />
                 </button>
               </>
             )}
             <button
+              tabIndex={0}
               type="button"
               className="mx-icon-btn"
               aria-label="Clear selection"
               title="Clear selection (Esc)"
               onClick={() => onSetSelected(new Set())}
             >
-              <X aria-hidden />
+              <XIcon aria-hidden />
             </button>
           </div>
         </div>
@@ -378,45 +391,48 @@ export function InboxListColumn({
           ) : null}
           {effectiveLabel ? (
             <button
+              tabIndex={0}
               type="button"
               className="mx-icon-btn"
               aria-label="Clear tag filter"
               onClick={onClearTagFilter}
             >
-              <X aria-hidden />
+              <XIcon aria-hidden />
             </button>
           ) : null}
         </div>
       )}
       {appFilter ? (
         <div className="flex items-center gap-2 border-b border-[var(--jobs-hairline)] px-3 py-1.5 text-[12px]">
-          <Briefcase className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+          <BriefcaseIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-ink2">
             About <span className="font-semibold text-ink">{appFilterLabel}</span>
           </span>
           <button
+            tabIndex={0}
             type="button"
             className="mx-icon-btn"
             aria-label="Clear role filter"
             onClick={onClearAppFilter}
           >
-            <X aria-hidden />
+            <XIcon aria-hidden />
           </button>
         </div>
       ) : null}
       {parsedFrom ? (
         <div className="flex items-center gap-2 border-b border-[var(--jobs-hairline)] px-3 py-1.5 text-[12px] text-ink2">
-          <AtSign className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+          <AtSignIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
           <span className="min-w-0 flex-1 truncate" title={parsedFrom}>
             From <span className="font-semibold text-ink">{parsedFrom}</span>
           </span>
           <button
+            tabIndex={0}
             type="button"
             className="mx-icon-btn"
             aria-label="Clear sender filter"
             onClick={onClearFromFilter}
           >
-            <X aria-hidden />
+            <XIcon aria-hidden />
           </button>
         </div>
       ) : null}
@@ -438,6 +454,7 @@ export function InboxListColumn({
               <span className="line-clamp-2">Some inbox items could not load.</span>
             </span>
             <button
+              tabIndex={0}
               type="button"
               onClick={onRetry}
               className="shrink-0 font-semibold text-accent hover:underline"
@@ -459,7 +476,12 @@ export function InboxListColumn({
               hint="Replies to your applications arrive here."
               className="lg:hidden"
               actions={
-                <button type="button" className="jobs-btn-soft" onClick={onOpenCompose}>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className="jobs-btn-soft"
+                  onClick={onOpenCompose}
+                >
                   <InboxComposeIcon className="h-3.5 w-3.5" />
                   Write a message
                 </button>
@@ -512,6 +534,7 @@ export function InboxListColumn({
         offset === 0 &&
         (firstPartyNextOffset < firstPartyTotal || updatesHasMore) ? (
           <button
+            tabIndex={firstPartyLoadingMore || updatesLoadingMore ? -1 : 0}
             type="button"
             disabled={firstPartyLoadingMore || updatesLoadingMore}
             onClick={() =>
@@ -531,13 +554,14 @@ export function InboxListColumn({
       {pages > 1 ? (
         <div className="flex items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] px-2 py-1.5">
           <button
+            tabIndex={0}
             type="button"
             disabled={offset === 0}
             onClick={() => onSetOffset((o) => Math.max(0, o - PAGE_SIZE))}
             className="mx-text-btn"
             aria-label="Previous page"
           >
-            <ChevronLeft aria-hidden />
+            <ChevronLeftIcon aria-hidden />
             Prev
           </button>
           <span className="text-[11.5px] tabular-nums text-ink3">
@@ -545,6 +569,7 @@ export function InboxListColumn({
             <span className="sr-only" aria-live="polite">{`Page ${page} of ${pages}`}</span>
           </span>
           <button
+            tabIndex={0}
             type="button"
             disabled={page >= pages}
             onClick={() => onSetOffset((o) => o + PAGE_SIZE)}
@@ -552,7 +577,7 @@ export function InboxListColumn({
             aria-label="Next page"
           >
             Next
-            <ChevronRight aria-hidden />
+            <ChevronRightIcon aria-hidden />
           </button>
         </div>
       ) : null}

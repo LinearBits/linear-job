@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type DragEvent } from 'react';
-import { Archive, MoveDown } from 'lucide-react';
+import { ArchiveIcon, MoveDownIcon } from 'lucide-react';
 import { StageDot } from './StageDot';
 import { cn } from '@/lib/utils/cn';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
@@ -150,6 +150,7 @@ function StageColumn({
         )}
         {apps.length > shown && (
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-soft shrink-0 justify-center"
             onClick={() => setShown((value) => value + 20)}
@@ -210,7 +211,7 @@ function EmptyColumn({
         dropping ? 'border-edge2 text-ink2' : 'border-[var(--jobs-hairline)] text-ink3',
       )}
     >
-      {dropping ? <MoveDown className="h-4 w-4" aria-hidden /> : null}
+      {dropping ? <MoveDownIcon className="h-4 w-4" aria-hidden /> : null}
       {dropping ? `Drop to move to ${label}` : hint}
     </p>
   );
@@ -385,12 +386,13 @@ export function PipelineBoard({
         {expanded ? 'All stages' : 'Saved to Offer'}
       </p>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-btn-soft"
         aria-pressed={expanded}
         onClick={onTogglePeripheral ?? (() => setLocalPeripheral((value) => !value))}
       >
-        <Archive className="h-3.5 w-3.5" aria-hidden />
+        <ArchiveIcon className="h-3.5 w-3.5" aria-hidden />
         {expanded ? 'Hide Closed' : 'Show Closed'}
         <span className="tabular-nums text-ink3">{totals.closed.total}</span>
       </button>

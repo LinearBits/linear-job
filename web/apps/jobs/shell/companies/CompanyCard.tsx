@@ -181,6 +181,7 @@ export function CompanyCard({
         <span className="ml-auto flex shrink-0 items-center gap-0.5">
           {onToggleStar ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onToggleStar(starKey)}
               aria-pressed={starred}

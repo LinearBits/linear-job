@@ -1,4 +1,4 @@
-import { BriefcaseBusiness, RotateCcw } from 'lucide-react';
+import { BriefcaseBusinessIcon, RotateCcwIcon } from 'lucide-react';
 import { Btn } from '@linearbits/sdk/ui';
 import type { ParserResult } from '../lib/types';
 import { DownloadMenu } from './DownloadMenu';
@@ -22,12 +22,12 @@ export function ParserActions({
   return (
     <>
       {result && (
-        <Btn icon={<RotateCcw className="size-3.5" />} onClick={onNewResume}>
+        <Btn icon={<RotateCcwIcon className="size-3.5" />} onClick={onNewResume}>
           New résumé
         </Btn>
       )}
       <Btn
-        icon={<BriefcaseBusiness className="size-3.5" />}
+        icon={<BriefcaseBusinessIcon className="size-3.5" />}
         disabled={busy}
         onClick={onOpenJobsLibrary}
       >

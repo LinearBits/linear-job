@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
-  ChevronDown,
-  KeyRound,
-  Loader2,
-  MessageCircleQuestion,
-  Sparkles,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  MessageCircleQuestionIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
@@ -159,6 +159,7 @@ function SkillCard({
   return (
     <li className="skill-prep__skill" data-expanded={expanded ? '' : undefined}>
       <button
+        tabIndex={0}
         type="button"
         className="skill-prep__skill-head"
         aria-expanded={expanded}
@@ -179,7 +180,7 @@ function SkillCard({
         <span className="skill-prep__count tabular-nums">
           {done}/{item.questions.length}
         </span>
-        <ChevronDown className="skill-prep__chevron h-3.5 w-3.5" aria-hidden />
+        <ChevronDownIcon className="skill-prep__chevron h-3.5 w-3.5" aria-hidden />
       </button>
       {expanded ? (
         <div id={bodyId} className="skill-prep__skill-body">
@@ -191,7 +192,7 @@ function SkillCard({
               className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
             >
               Open in Encyclopedia
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
+              <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
             </a>
             <a
               href={drillBankHref}
@@ -199,7 +200,7 @@ function SkillCard({
               className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
             >
               Drill in Interview Bank
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
+              <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
             </a>
           </div>
           {item.evidence.length > 0 ? (
@@ -342,11 +343,14 @@ export function SkillInterviewPrep({
     <section className="skill-prep" aria-labelledby={headingId}>
       <div className="skill-prep__head">
         <h3 id={headingId} className="resume-prepare__subtitle">
-          <MessageCircleQuestion className="h-3.5 w-3.5 text-ink3" aria-hidden />
+          <MessageCircleQuestionIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
           Questions on your skills
         </h3>
         {state.status === 'loading' ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-ink3" aria-label="Loading questions" />
+          <Loader2Icon
+            className="h-3.5 w-3.5 animate-spin text-ink3"
+            aria-label="Loading questions"
+          />
         ) : null}
       </div>
 
@@ -356,7 +360,7 @@ export function SkillInterviewPrep({
           {practisedTotal} practised
           {plan.source === 'encyclopedia+ai' ? (
             <span className="skill-prep__badge" data-tone="ai">
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               AI-sharpened
             </span>
           ) : null}
@@ -367,6 +371,7 @@ export function SkillInterviewPrep({
         <div className="skill-prep__toolbar">
           {postingCount > 0 ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               aria-pressed={postingOnly}
@@ -377,13 +382,14 @@ export function SkillInterviewPrep({
           ) : null}
           {canUseAi && plan && items.length > 0 && plan.source !== 'encyclopedia+ai' ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               onClick={sharpenWithAi}
               disabled={state.status === 'loading'}
               title="Rewrite the résumé questions for your first skills with your AI key"
             >
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               Sharpen with AI
             </button>
           ) : !canUseAi &&
@@ -392,6 +398,7 @@ export function SkillInterviewPrep({
             items.length > 0 &&
             plan.source !== 'encyclopedia+ai' ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               onClick={() =>
@@ -402,7 +409,7 @@ export function SkillInterviewPrep({
                 })
               }
             >
-              <KeyRound className="h-3 w-3" aria-hidden />
+              <KeyRoundIcon className="h-3 w-3" aria-hidden />
               Connect LLM to sharpen
             </button>
           ) : null}
@@ -414,15 +421,15 @@ export function SkillInterviewPrep({
           {plan
             ? 'Couldn’t refresh these questions. '
             : 'Couldn’t load questions for this résumé right now. '}
-          <button type="button" className="skill-prep__toggle" onClick={refresh}>
+          <button tabIndex={0} type="button" className="skill-prep__toggle" onClick={refresh}>
             Try again
           </button>
         </p>
       ) : stale ? (
         <p className="resume-prepare__empty">
           Your résumé changed since these questions were sharpened.{' '}
-          <button type="button" className="skill-prep__toggle" onClick={refresh}>
-            <Sparkles className="h-3 w-3" aria-hidden />
+          <button tabIndex={0} type="button" className="skill-prep__toggle" onClick={refresh}>
+            <SparklesIcon className="h-3 w-3" aria-hidden />
             Refresh
           </button>
         </p>

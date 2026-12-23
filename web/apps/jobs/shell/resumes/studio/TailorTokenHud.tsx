@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BookOpen, Sparkles, Zap } from 'lucide-react';
+import { BookOpenIcon, SparklesIcon, ZapIcon } from 'lucide-react';
 import type { ResumeMapping, TokenSavingsStats } from '../data/resumesApi';
 import { auditResumeWithEncyclopedia } from '../encyclopedia/encyclopediaEngine';
 import { useEncyclopediaCatalog } from '../encyclopedia/encyclopediaLoader';
@@ -36,7 +36,7 @@ export function TailorTokenHud({
     <div className="rstudio-token-hud" aria-label="Token-saving tailoring controls">
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 font-semibold text-ink">
-          <Zap className="h-3 w-3 text-good" aria-hidden />
+          <ZapIcon className="h-3 w-3 text-good" aria-hidden />
           Token-Saver Mode
         </span>
         {ledger.totalSaved > 0 || zeroTokenHits > 0 ? (
@@ -62,6 +62,7 @@ export function TailorTokenHud({
           ] as const
         ).map(([id, label, tip]) => (
           <button
+            tabIndex={0}
             key={id}
             type="button"
             aria-pressed={depth === id}
@@ -125,19 +126,20 @@ export function TailorTransferableSkills({
   return (
     <div className="mt-2 space-y-1 border-t border-edge pt-2">
       <p className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-ink3">
-        <BookOpen className="h-3 w-3 text-accent" aria-hidden />
+        <BookOpenIcon className="h-3 w-3 text-accent" aria-hidden />
         Transferable via Encyclopedia ({matches.length})
       </p>
       <div className="flex flex-wrap gap-1">
         {matches.slice(0, 6).map((m) => (
           <button
+            tabIndex={0}
             key={m.missingEntry.id}
             type="button"
             onClick={() => onInspectSkill?.(m.missingEntry.id)}
             className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--accent)_30%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_6%,var(--surface))] px-1.5 py-0.5 text-[11px] text-ink hover:text-accent"
             title={`${m.missingLabel} ↔ ${m.viaEntry.name}: ${m.bridgeTip}`}
           >
-            <Sparkles className="h-2.5 w-2.5 text-accent" aria-hidden />
+            <SparklesIcon className="h-2.5 w-2.5 text-accent" aria-hidden />
             <span>{m.missingLabel}</span>
             <span className="text-ink3">via {m.viaEntry.name}</span>
           </button>

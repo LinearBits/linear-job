@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { Building2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import {
@@ -117,7 +117,7 @@ export function SuggestCompanySheet({
     <SideSheet
       title="Suggest a company"
       subtitle="A tech company careers board we should track"
-      icon={Building2}
+      icon={Building2Icon}
       hue="sky"
       onClose={onClose}
     >

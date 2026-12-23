@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Lock, RotateCcw, Search } from 'lucide-react';
+import { LockIcon, RotateCcwIcon, SearchIcon } from 'lucide-react';
 import { Btn, chromeText, cn, focusRing, Skeleton } from '@linearbits/sdk/ui';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 
@@ -56,7 +56,7 @@ export function ReadOnlyNote({ children }: { readonly children: ReactNode }) {
         'flex items-center gap-2 rounded-[var(--radius)] border border-border-default bg-surface-75 px-3 py-2 text-foreground-light',
       )}
     >
-      <Lock aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+      <LockIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
       {children}
     </p>
   );
@@ -114,7 +114,7 @@ export function SettingsSaveBar({
         end={
           <>
             <Btn variant="quiet" disabled={!dirty || saving} onClick={onDiscard}>
-              <RotateCcw aria-hidden="true" className="size-3.5" />
+              <RotateCcwIcon aria-hidden="true" className="size-3.5" />
               Discard changes
             </Btn>
             <Btn
@@ -199,7 +199,7 @@ export function NoMatches({
 }) {
   return (
     <div className="flex flex-col items-center gap-2 rounded-[var(--radius)] border border-dashed border-edge bg-panel/60 px-6 py-8 text-center">
-      <Search aria-hidden="true" className="size-5 text-ink3" />
+      <SearchIcon aria-hidden="true" className="size-5 text-ink3" />
       <p className={cn(chromeText.sm, 'm-0 font-semibold text-ink')}>{title}</p>
       <p className={cn(chromeText.xs, 'm-0 max-w-md text-ink3')}>{hint}</p>
       <Btn variant="quiet" onClick={onClear} className="mt-1">

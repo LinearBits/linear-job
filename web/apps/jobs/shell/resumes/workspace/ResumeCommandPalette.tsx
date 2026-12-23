@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Command, Search, type LucideIcon } from 'lucide-react';
+import { CommandIcon, SearchIcon, type LucideIcon } from 'lucide-react';
 import { Kbd, ResumeDialog } from './ResumeWorkspaceUi';
 import { RESUME_SHORTCUTS } from './resumeShortcuts';
 
@@ -84,7 +84,7 @@ export function ResumeCommandPalette({
           Résumé actions
         </h2>
         <div className="resume-palette__search">
-          <Search className="h-4 w-4 shrink-0" aria-hidden />
+          <SearchIcon className="h-4 w-4 shrink-0" aria-hidden />
           <input
             ref={inputRef}
             value={query}
@@ -167,7 +167,7 @@ export function ResumeCommandPalette({
             <Kbd keys={['↵']} /> run
           </span>
           <span className="ml-auto inline-flex items-center gap-1">
-            <Command className="h-3 w-3" /> Résumé actions
+            <CommandIcon className="h-3 w-3" /> Résumé actions
           </span>
         </div>
       </div>
@@ -195,6 +195,7 @@ export function ResumeShortcutSheet({ open, onClose }: { open: boolean; onClose:
           </p>
         </div>
         <button
+          tabIndex={0}
           type="button"
           onClick={onClose}
           className="resume-icon-button"

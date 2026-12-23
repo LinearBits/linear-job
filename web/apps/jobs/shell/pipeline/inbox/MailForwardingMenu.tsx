@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Forward } from 'lucide-react';
+import { ForwardIcon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { getMailForwarding, saveMailForwarding, type MailForwarding } from './mailActionsApi';
@@ -10,7 +10,7 @@ export function MailForwardingMenu() {
     <FilterDropdown
       label="Forwarding"
       panelAriaLabel="Forward to your personal inbox"
-      icon={Forward}
+      icon={ForwardIcon}
       align="end"
       width={320}
     >

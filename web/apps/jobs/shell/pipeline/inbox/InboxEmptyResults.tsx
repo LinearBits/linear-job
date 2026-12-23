@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import { mailLabelText } from './mailUi';
 import { EMPTY_FOLDER_TEXT } from './mailThreadsHelpers';
@@ -54,12 +54,13 @@ export function InboxEmptyResults({
             .filter((action) => action.visible)
             .map(({ kind, label }) => (
               <button
+                tabIndex={0}
                 type="button"
                 className="mx-text-btn"
                 onClick={onClearFilters[kind]}
                 key={kind}
               >
-                <X aria-hidden />
+                <XIcon aria-hidden />
                 {label}
               </button>
             ))}

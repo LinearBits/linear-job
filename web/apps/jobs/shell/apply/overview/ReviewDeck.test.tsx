@@ -515,7 +515,9 @@ describe('ReviewDeck', () => {
         <nav aria-label="Jobs">
           <a href="/apply/ai">AI Apply</a>
         </nav>
-        <button type="button">Queued 3</button>
+        <button tabIndex={0} type="button">
+          Queued 3
+        </button>
         <ReviewDeck resumeId="r1" onOpenJob={vi.fn()} onApplied={vi.fn()} queueAiApply />
       </>,
     );
@@ -684,6 +686,7 @@ describe('ReviewDeck', () => {
         onApplied={vi.fn()}
         toolbarMore={(close) => (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               onDeclined();

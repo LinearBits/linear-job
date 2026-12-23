@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Loader2, Save } from 'lucide-react';
+import { CheckIcon, CopyIcon, DownloadIcon, Loader2Icon, SaveIcon } from 'lucide-react';
 import type { ApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import { WritingKitToolbar } from '../writing-kit/WritingKitToolbar';
@@ -39,7 +39,7 @@ export function ProfileTopBar({
           role="status"
           className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] font-medium text-good"
         >
-          <Check className="h-3.5 w-3.5" aria-hidden />
+          <CheckIcon className="h-3.5 w-3.5" aria-hidden />
           Saved
         </span>
       ) : null}
@@ -48,7 +48,7 @@ export function ProfileTopBar({
           role="status"
           className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] font-medium text-ink3"
         >
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
           Building kit…
         </span>
       ) : null}
@@ -56,14 +56,14 @@ export function ProfileTopBar({
         {(close) => (
           <>
             <MenuItem
-              icon={Copy}
+              icon={CopyIcon}
               label="Copy contact block"
               hint="Name, email, phone, location and links"
               close={close}
               onClick={onCopyContactBlock}
             />
             <MenuItem
-              icon={Download}
+              icon={DownloadIcon}
               label="Download kit"
               hint="Profile, answers and letters in one file"
               disabled={exporting}
@@ -74,15 +74,16 @@ export function ProfileTopBar({
         )}
       </MoreMenu>
       <button
+        tabIndex={saving || importing ? -1 : 0}
         type="button"
         onClick={onSave}
         disabled={saving || importing}
         className="jobs-btn-hue"
       >
         {saving ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Save className="h-3.5 w-3.5" />
+          <SaveIcon className="h-3.5 w-3.5" />
         )}
         Save profile
       </button>
@@ -120,15 +121,16 @@ export function ProfileFooterActions({
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--jobs-hairline)] pt-3">
         <SaveHint invalid={visibleInvalid} />
         <button
+          tabIndex={saving || importing ? -1 : 0}
           type="button"
           onClick={onSave}
           disabled={saving || importing}
           className={APPLY_BTN_PRIMARY}
         >
           {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Save className="h-3.5 w-3.5" />
+            <SaveIcon className="h-3.5 w-3.5" />
           )}
           Save profile
         </button>
@@ -139,28 +141,30 @@ export function ProfileFooterActions({
   return (
     <div className="flex flex-wrap items-center gap-2 border-t border-[var(--jobs-hairline)] pt-3">
       <button
+        tabIndex={saving || importing ? -1 : 0}
         type="button"
         onClick={onSave}
         disabled={saving || importing}
         className={APPLY_BTN_PRIMARY}
       >
         {saving ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Save className="h-3.5 w-3.5" />
+          <SaveIcon className="h-3.5 w-3.5" />
         )}
         Save profile
       </button>
       <button
+        tabIndex={exporting ? -1 : 0}
         type="button"
         onClick={onDownloadKit}
         disabled={exporting}
         className={APPLY_BTN_SECONDARY}
       >
         {exporting ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Download className="h-3.5 w-3.5" />
+          <DownloadIcon className="h-3.5 w-3.5" />
         )}
         Download kit
       </button>
@@ -169,7 +173,7 @@ export function ProfileFooterActions({
           role="status"
           className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] font-medium text-good"
         >
-          <Check className="h-3.5 w-3.5" aria-hidden />
+          <CheckIcon className="h-3.5 w-3.5" aria-hidden />
           Saved
         </span>
       )}

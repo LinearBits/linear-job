@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Star, TrendingDown, TrendingUp } from 'lucide-react';
+import { StarIcon, TrendingDownIcon, TrendingUpIcon } from 'lucide-react';
 import { useLiveTechSkills } from '@/content/techSkillsLive';
 import { cn } from '@/lib/utils/cn';
 import { skillLabel } from '@jobs/shell/jobs/data/skillSpans';
@@ -13,7 +13,7 @@ function SkillDelta({ delta, days }: { delta: number | null; days: number }) {
   if (delta === null)
     return <span className="text-[length:var(--fs-xs,0.75rem)] text-ink3">—</span>;
   const rounded = Math.round(delta);
-  const Icon = rounded > 0 ? TrendingUp : TrendingDown;
+  const Icon = rounded > 0 ? TrendingUpIcon : TrendingDownIcon;
   return (
     <span
       className={cn(
@@ -41,6 +41,7 @@ function WatchToggle({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-pressed={watched}
       aria-label={`Watch ${skillLabel(skill)}`}
@@ -51,7 +52,7 @@ function WatchToggle({
         watched ? 'text-ink' : 'text-ink3 hover:text-ink',
       )}
     >
-      <Star className={cn('size-3.5', watched && 'fill-current')} aria-hidden />
+      <StarIcon className={cn('size-3.5', watched && 'fill-current')} aria-hidden />
     </button>
   );
 }

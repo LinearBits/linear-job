@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ChevronRight, type LucideIcon } from 'lucide-react';
+import { ChevronRightIcon, type LucideIcon } from 'lucide-react';
 
 /**
  * One folding group of the profile: the summary names it and counts what is
@@ -45,7 +45,7 @@ export function ProfileSection({
         <span className="shrink-0 text-[12px] tabular-nums text-ink3">
           {filled}/{total}
         </span>
-        <ChevronRight
+        <ChevronRightIcon
           className="size-3.5 shrink-0 text-ink3 transition-transform group-open:rotate-90"
           aria-hidden
         />

@@ -1,12 +1,11 @@
 import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Keyboard } from 'lucide-react';
+import { KeyboardIcon } from 'lucide-react';
 import { useLocation, useNavigate, useNavigationType, useSearchParams } from 'react-router-dom';
 import { track } from '@/lib/analytics/track';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
-import { useToast } from '@linearbits/shared/ui/toast';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
@@ -17,31 +16,6 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { LocalSaveNotice } from '@jobs/shell/components/LocalSaveNotice';
 import { SectionTabs } from '@jobs/shell/pipeline/SectionTabs';
 import {
-  AI_APPLY_CHANGED_EVENT,
-  companionWakeAction,
-  dispatchAIApply,
-  formatDispatchToast,
-  isAIApplyUpgradeError,
-} from '@jobs/shell/apply/ai-apply/aiApplyActions';
-import { getAIApplyOpenApplications } from '@jobs/shell/apply/ai-apply/aiApplyApi';
-import { useCompanionBridge } from '../shared/useCompanionBridge';
-import {
-  createApplication,
-  deleteApplication,
-  fetchJob,
-  updateApplication,
-  type ApplicationStatus,
-  type JobSummary,
-} from '@jobs/shell/jobs/data/jobsApi';
-import {
-  createGuestApplication,
-  deleteGuestApplication,
-  guestApplicationToApi,
-  updateGuestApplication,
-} from '@jobs/store/guestPersistence';
-import { ScheduleInterviewDrawer } from '@jobs/shell/pipeline';
-import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
-import {
   useApplicationsForVisibleJobs,
   useHubJobMatches,
   useHubProductData,
@@ -49,7 +23,6 @@ import {
 import { SavedSearchesPanel } from '../shared/SavedSearchesPanel';
 import { notifyCreditsChanged } from '../shared/creditsSignal';
 import { EMPTY_JOBS_FILTER, JobsBoard, type JobsFilterState } from './JobsBoard';
-import { aiApplyEligible } from './JobCardMoreMenu';
 import {
   jobsFilterToSearchParams,
   resolveInitialJobsFilter,
@@ -58,8 +31,14 @@ import {
   withResultsPage,
 } from './jobSearchRouteState';
 import { useJobsCatalog } from './useJobsCatalog';
+import { useJobSearchActions } from './useJobSearchActions';
+import { useJobSearchVisibility } from './useJobSearchVisibility';
 import { DropdownHeader, FilterDropdown } from './FilterDropdown';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
+
+import { ScheduleInterviewDrawer } from '@jobs/shell/pipeline';
+import { useSkillVocabulary } from '@jobs/shell/jobs/detail/TechSkillHover';
+import type { JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 
 const BOARD_SHORTCUTS: readonly [readonly string[], string][] = [
   [['/'], 'Search'],
@@ -71,16 +50,6 @@ const BOARD_SHORTCUTS: readonly [readonly string[], string][] = [
   [['p'], 'Quick preview pane'],
   [['esc'], 'Clear selection'],
 ];
-
-/** The key a hidden company is stored under: its lower-cased name. */
-function companyKey(name: string | null | undefined): string {
-  return (name ?? '').trim().toLowerCase();
-}
-
-async function fetchPosting(jobId: string): Promise<JobSummary | null> {
-  const fetched = await fetchJob(jobId);
-  return fetched.ok ? fetched.job : null;
-}
 
 const EMPTY_MATCHES: Record<string, never> = {};
 
@@ -109,7 +78,6 @@ export function JobSearchPage({
   const navigate = useNavigate();
   const inStudio = useJobsStudioOptional() !== null;
   const { enterResumes } = useJobsNavigation();
-  const { push: toast } = useToast();
   const country = JOBS_COUNTRY;
   const { configured, userId, isAnonymous, impersonating, refreshProfile } = useAuth();
   const signedIn = configured && !isAnonymous && !!userId;
@@ -119,9 +87,6 @@ export function JobSearchPage({
   // An admin viewing a user's account via impersonation is strictly read-only:
   // never mutate the account or spend the user's credits from an impersonated session.
   const canWrite = !impersonating;
-  const companion = useCompanionBridge();
-  const [aiQueuedAppIds, setAiQueuedAppIds] = useState<Set<string>>(() => new Set());
-  const [aiApplyingJobId, setAiApplyingJobId] = useState<string | null>(null);
   const aiApplyPlan = useAiApplyPlan(useEntitlements().can);
   const canTriggerAIApply = useFeatureFlag('jobs_ai_apply') && signedIn && canWrite;
   const aiApplyEnabledForUser = canTriggerAIApply && aiApplyPlan === 'granted';
@@ -348,233 +313,37 @@ export function JobSearchPage({
   const applicationsByJobRef = useRef(applicationsByJob);
   applicationsByJobRef.current = applicationsByJob;
 
-  /**
-   * Saves one role without a confirmation; bulk saves confirm once for the
-   * batch. `created` is false when the role was already in the tracker.
-   */
-  const saveJobDetailed = useCallback(
-    async (jobId: string): Promise<{ error: string | null; created: boolean }> => {
-      let created = true;
-      if (signedIn) {
-        const res = await createApplication(jobId);
-        if (!res.ok) return { error: res.error, created: false };
-        created = res.created !== false;
-        const before = applicationsRef.current.find((a) => a.id === res.data.id);
-        // An existing row outside the loaded page has an unknown prior status.
-        if (created || before) shiftApplicationCounts(before, res.data);
-        upsertApplication(res.data);
-      } else {
-        const job = findJob(jobId) ?? (await fetchPosting(jobId));
-        if (!job) return { error: 'Could not load this role. Try again.', created: false };
-        created = !applicationsByJobRef.current.has(jobId);
-        upsertApplication(guestApplicationToApi(createGuestApplication(job)));
-      }
-      track('jobs_job_save', { signed_in: signedIn ? 'yes' : 'no' });
-      return { error: null, created };
-    },
-    [signedIn, upsertApplication, findJob, shiftApplicationCounts],
-  );
-
-  const saveJob = useCallback(
-    async (jobId: string): Promise<string | null> => (await saveJobDetailed(jobId)).error,
-    [saveJobDetailed],
-  );
-
-  const confirmSaved = useCallback(
-    (count: number) => {
-      const what = count === 1 ? 'Role saved' : `${count} roles saved`;
-      toast(signedIn ? `${what} to your tracker` : `${what} on this device`, 'good', {
-        label: 'View tracker',
-        onClick: () => void navigate(JOBS_PATHS.pipeline),
-      });
-    },
-    [navigate, signedIn, toast],
-  );
-
-  const handleSaveJob = useCallback(
-    async (jobId: string): Promise<string | null> => {
-      const { error, created } = await saveJobDetailed(jobId);
-      if (error) return error;
-      if (created) confirmSaved(1);
-      else toast('Already in your tracker', 'info');
-      return null;
-    },
-    [confirmSaved, saveJobDetailed, toast],
-  );
-
-  const handleMoveApplication = useCallback(
-    async (id: string, status: ApplicationStatus): Promise<string | null> => {
-      if (signedIn) {
-        const res = await updateApplication(id, { status });
-        if (!res.ok) return res.error;
-        shiftApplicationCounts(
-          applicationsRef.current.find((a) => a.id === id),
-          res.data,
-        );
-        upsertApplication(res.data);
-        return null;
-      }
-      const updated = updateGuestApplication(id, { status });
-      if (!updated) return 'Could not update — try again.';
-      upsertApplication(guestApplicationToApi(updated));
-      return null;
-    },
-    [signedIn, upsertApplication, shiftApplicationCounts],
-  );
-
-  const handleLinkVariant = useCallback(
-    async (id: string, resumeVariantId: string): Promise<string | null> => {
-      if (signedIn) {
-        const res = await updateApplication(id, { resumeVariantId });
-        if (!res.ok) return res.error;
-        upsertApplication(res.data);
-        return null;
-      }
-      const updated = updateGuestApplication(id, { resumeVariantId });
-      if (!updated) return 'Could not link résumé — try again.';
-      upsertApplication(guestApplicationToApi(updated));
-      return null;
-    },
-    [signedIn, upsertApplication],
-  );
-
-  const handleDeleteApplication = useCallback(
-    async (id: string): Promise<boolean> => {
-      if (signedIn) {
-        const ok = await deleteApplication(id);
-        if (ok) {
-          shiftApplicationCounts(
-            applicationsRef.current.find((a) => a.id === id),
-            undefined,
-          );
-          setApplications((prev) => prev.filter((a) => a.id !== id));
-        }
-        return ok;
-      }
-      const ok = deleteGuestApplication(id);
-      if (ok) refreshGuestApplications();
-      return ok;
-    },
-    [signedIn, refreshGuestApplications, shiftApplicationCounts, setApplications],
-  );
-
-  const handleUnsaveJob = useCallback(
-    async (id: string): Promise<string | null> => {
-      if (!(await handleDeleteApplication(id))) return 'Could not remove — try again.';
-      toast('Removed from your tracker', 'info');
-      return null;
-    },
-    [handleDeleteApplication, toast],
-  );
-
-  useEffect(() => {
-    if (!aiApplyEnabledForUser) {
-      setAiQueuedAppIds(new Set());
-      return;
-    }
-    let alive = true;
-    const syncOpenRuns = () => {
-      void getAIApplyOpenApplications()
-        .then((items) => {
-          if (!alive) return;
-          setAiQueuedAppIds(new Set(items.map((item) => item.applicationId)));
-        })
-        .catch(() => {
-          // Non-fatal in offline/guest tests; keep current state.
-        });
-    };
-    syncOpenRuns();
-    window.addEventListener(AI_APPLY_CHANGED_EVENT, syncOpenRuns);
-    return () => {
-      alive = false;
-      window.removeEventListener(AI_APPLY_CHANGED_EVENT, syncOpenRuns);
-    };
-  }, [aiApplyEnabledForUser]);
-
-  const handleQuickAIApply = useCallback(
-    async (job: JobSummary) => {
-      if (!canTriggerAIApply || aiApplyingJobId) return;
-      const existing = applicationsByJobRef.current.get(job.id);
-      if (!aiApplyEligible(job, existing ?? null)) return;
-      if (aiApplyPlan === 'locked') {
-        if (aiApplyUpgradeAvailable) startAIApplyUpgrade();
-        else toast('AI Apply is a Pro feature. Upgrade to Pro to automate applications.', 'info');
-        return;
-      }
-      setAiApplyingJobId(job.id);
-      try {
-        const res = await dispatchAIApply({
-          ...(existing ? { applicationIds: [existing.id] } : { jobIds: [job.id] }),
-          autoEnableIfPaused: true,
-          bridge: companion,
-        });
-        const queuedRun = res.queued[0];
-        if (queuedRun) {
-          setAiQueuedAppIds((prev) => {
-            const next = new Set(prev);
-            next.add(queuedRun.applicationId);
-            return next;
-          });
-          if (!existing || queuedRun.status === 'submitted') {
-            refreshProductData();
-          }
-        }
-        const summary = formatDispatchToast(res);
-        const wake = companionWakeAction(res.wakeOutcome, companion, (text, ok, again) =>
-          toast(text, ok ? 'good' : 'bad', again && { label: again.label, onClick: again.run }),
-        );
-        toast(
-          summary.text,
-          summary.tone === 'bad' ? 'bad' : 'good',
-          wake
-            ? { label: wake.label, onClick: wake.run }
-            : res.queued.length > 0
-              ? { label: 'AI Apply', onClick: () => void navigate(JOBS_PATHS.applyAI) }
-              : undefined,
-        );
-      } catch (err) {
-        if (isAIApplyUpgradeError(err) && aiApplyUpgradeAvailable) {
-          startAIApplyUpgrade();
-        } else {
-          toast(err instanceof Error ? err.message : 'AI Apply failed', 'bad');
-        }
-      } finally {
-        setAiApplyingJobId(null);
-      }
-    },
-    [
-      aiApplyingJobId,
-      aiApplyPlan,
-      aiApplyUpgradeAvailable,
-      canTriggerAIApply,
-      companion,
-      navigate,
-      refreshProductData,
-      startAIApplyUpgrade,
-      toast,
-    ],
-  );
-
-  // Practice happens in Learn's Live Interview Rooms.
-  const handlePrepareInterview = useCallback(
-    (job: JobSummary) => {
-      setSelectedJobId(null);
-      const q = new URLSearchParams();
-      if (job.id) q.set('jobId', job.id);
-      if (job.title) q.set('title', job.title);
-      if (job.companyName) q.set('company', job.companyName);
-      if (matchedResumeId) q.set('resumeId', matchedResumeId);
-      const qs = q.toString();
-      void navigate(qs ? `${JOBS_PATHS.mockInterviews}?${qs}` : JOBS_PATHS.mockInterviews);
-    },
-    [matchedResumeId, navigate, setSelectedJobId],
-  );
-
-  // Open the in-app scheduling drawer for this job (find-or-create the interview
-  // link there — no redirect out, no duplicate event types per click).
-  const handleScheduleMeeting = useCallback((job: JobSummary) => {
-    setScheduleJob(job);
-  }, []);
+  const {
+    aiQueuedAppIds,
+    aiApplyingJobId,
+    saveJob,
+    confirmSaved,
+    handleSaveJob,
+    handleMoveApplication,
+    handleLinkVariant,
+    handleUnsaveJob,
+    handleQuickAIApply,
+    handlePrepareInterview,
+    handleScheduleMeeting,
+  } = useJobSearchActions({
+    signedIn,
+    canTriggerAIApply,
+    aiApplyPlan: aiApplyPlan === 'granted' ? 'granted' : 'locked',
+    aiApplyEnabledForUser,
+    aiApplyUpgradeAvailable,
+    startAIApplyUpgrade,
+    matchedResumeId,
+    findJob,
+    applicationsRef,
+    applicationsByJobRef,
+    upsertApplication,
+    shiftApplicationCounts,
+    refreshProductData,
+    refreshGuestApplications,
+    setApplications,
+    setSelectedJobId,
+    setScheduleJob,
+  });
 
   // Stable identity so the drawer's focus trap isn't torn down (and focus
   // yanked out of the dialog) on every HubPage re-render while it's open.
@@ -585,136 +354,29 @@ export function JobSearchPage({
     return jobs.find((j) => j.id === selectedJobId) ?? null;
   }, [selectedJobId, jobs]);
 
-  const hiddenSet = useMemo(() => new Set(prefs.hiddenJobIds), [prefs.hiddenJobIds]);
-  const viewedSet = useMemo(() => new Set(prefs.viewedJobIds), [prefs.viewedJobIds]);
-  const hiddenCompanySet = useMemo(
-    () => new Set(prefs.hiddenCompanies.map(companyKey)),
-    [prefs.hiddenCompanies],
-  );
-  // The catalog already excludes hidden companies on the server; this also
-  // drops them from the page on screen the moment one is hidden.
-  const companyVisibleJobs = useMemo(
-    () =>
-      hiddenCompanySet.size === 0
-        ? jobs
-        : jobs.filter(
-            (job) =>
-              !hiddenCompanySet.has(companyKey(job.companyName)) &&
-              !hiddenCompanySet.has(companyKey(job.companySlug)),
-          ),
-    [jobs, hiddenCompanySet],
-  );
-  const visibleJobs = useMemo(
-    () =>
-      hiddenSet.size === 0
-        ? companyVisibleJobs
-        : companyVisibleJobs.filter((job) => !hiddenSet.has(job.id)),
-    [companyVisibleJobs, hiddenSet],
-  );
-
-  const displayJobs = useMemo(
-    () => (unseenOnly ? visibleJobs.filter((job) => !viewedSet.has(job.id)) : visibleJobs),
-    [unseenOnly, viewedSet, visibleJobs],
-  );
-  const drawerJobs = useMemo(
-    () =>
-      unseenOnly
-        ? visibleJobs.filter((job) => job.id === selectedJobId || !viewedSet.has(job.id))
-        : visibleJobs,
-    [selectedJobId, unseenOnly, viewedSet, visibleJobs],
-  );
-
-  const selectedIndex = selectedJobId
-    ? drawerJobs.findIndex((job) => job.id === selectedJobId)
-    : -1;
-  const selectedPosition = useMemo(
-    () => (selectedIndex >= 0 ? { index: selectedIndex, total: drawerJobs.length } : null),
-    [drawerJobs.length, selectedIndex],
-  );
-  const handleStepJob = useCallback(
-    (direction: 1 | -1) => {
-      const target = selectedIndex >= 0 ? drawerJobs[selectedIndex + direction] : undefined;
-      if (target) setSelectedJobId(target.id, true);
-    },
-    [drawerJobs, selectedIndex, setSelectedJobId],
-  );
-
-  // Hide the role, move on to the next visible one (or close at the end), and
-  // offer Undo, which brings the role back and returns to it if still browsing.
-  const handleNotInterested = useCallback(
-    (job: JobSummary) => {
-      const index = drawerJobs.findIndex((item) => item.id === job.id);
-      const next = index >= 0 ? drawerJobs[index + 1] : undefined;
-      hideJob(job.id);
-      if (next) setSelectedJobId(next.id, true);
-      else setSelectedJobId(null);
-      toast('Role hidden from your results', 'info', {
-        label: 'Undo',
-        onClick: () => {
-          unhideJob(job.id);
-          if (selectedJobIdRef.current) setSelectedJobId(job.id, true);
-        },
-      });
-    },
-    [drawerJobs, hideJob, setSelectedJobId, toast, unhideJob],
-  );
-  const hiddenVisibleCount = companyVisibleJobs.length - visibleJobs.length;
-
-  const unhideCompany = useCallback(
-    (name: string) => {
-      const key = companyKey(name);
-      updateUiPrefs((prev) => ({
-        ...prev,
-        hiddenCompanies: prev.hiddenCompanies.filter((item) => item !== key),
-      }));
-    },
-    [updateUiPrefs],
-  );
-  const unhideAllCompanies = useCallback(
-    () => updateUiPrefs((prev) => ({ ...prev, hiddenCompanies: [] })),
-    [updateUiPrefs],
-  );
-  // "Not interested in <company>": every role from it leaves the results (and
-  // later searches) until it is unhidden from More filters; Undo right away.
-  const handleHideCompany = useCallback(
-    (job: JobSummary) => {
-      const key = companyKey(job.companyName);
-      if (!key) return;
-      updateUiPrefs((prev) =>
-        prev.hiddenCompanies.includes(key)
-          ? prev
-          : { ...prev, hiddenCompanies: [...prev.hiddenCompanies, key].slice(-100) },
-      );
-      toast(`Hiding roles from ${job.companyName}`, 'info', {
-        label: 'Undo',
-        onClick: () => unhideCompany(key),
-      });
-    },
-    [toast, unhideCompany, updateUiPrefs],
-  );
-  const handleHideSelected = useCallback(
-    (jobIds: string[]) => {
-      const added = jobIds.filter((id) => !prefs.hiddenJobIds.includes(id));
-      if (added.length === 0) return;
-      updateUiPrefs((prev) => ({
-        ...prev,
-        hiddenJobIds: Array.from(new Set([...prev.hiddenJobIds, ...added])).slice(-200),
-      }));
-      toast(
-        added.length === 1 ? 'Role hidden from your results' : `${added.length} roles hidden`,
-        'info',
-        {
-          label: 'Undo',
-          onClick: () =>
-            updateUiPrefs((prev) => ({
-              ...prev,
-              hiddenJobIds: prev.hiddenJobIds.filter((id) => !added.includes(id)),
-            })),
-        },
-      );
-    },
-    [prefs.hiddenJobIds, toast, updateUiPrefs],
-  );
+  const {
+    viewedSet,
+    visibleJobs,
+    displayJobs,
+    selectedPosition,
+    hiddenVisibleCount,
+    handleStepJob,
+    handleNotInterested,
+    unhideCompany,
+    unhideAllCompanies,
+    handleHideCompany,
+    handleHideSelected,
+  } = useJobSearchVisibility({
+    jobs,
+    prefs,
+    unseenOnly,
+    selectedJobId,
+    selectedJobIdRef,
+    hideJob,
+    unhideJob,
+    updateUiPrefs,
+    setSelectedJobId,
+  });
 
   const partialDataErrors = Array.from(
     new Set(
@@ -736,7 +398,7 @@ export function JobSearchPage({
           </div>
           <FilterDropdown
             label="Shortcuts"
-            icon={Keyboard}
+            icon={KeyboardIcon}
             variant="quiet"
             align="end"
             width={230}

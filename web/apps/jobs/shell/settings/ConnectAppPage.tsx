@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Bot, Loader2, Plug, ShieldCheck } from 'lucide-react';
+import { BotIcon, Loader2Icon, PlugIcon, ShieldCheckIcon } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -136,7 +136,7 @@ export function ConnectAppPage() {
       <ProductAuthGate
         headingLevel="h1"
         variant="pipeline"
-        icon={<Plug className="h-6 w-6" strokeWidth={1.5} />}
+        icon={<PlugIcon className="h-6 w-6" strokeWidth={1.5} />}
         eyebrow="Connect an assistant"
         title="Sign in to connect your assistant"
         lede="An AI assistant wants to connect to LinearBits. Sign in to review its permissions."
@@ -225,7 +225,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
     return (
       <Shell>
         <div role="status" className="flex items-center gap-3">
-          <Loader2
+          <Loader2Icon
             className="size-5 shrink-0 animate-spin text-ink3 motion-reduce:animate-none"
             aria-hidden
           />
@@ -288,14 +288,14 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
           aria-hidden
           className="grid size-10 shrink-0 place-items-center rounded-lg border border-edge bg-panel2 text-ink2"
         >
-          <Bot className="size-5" />
+          <BotIcon className="size-5" />
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[length:var(--fs-xs)] text-ink3">LinearBits MCP</p>
             {client.client_kind === 'cimd' ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-good/30 bg-good/10 px-2 py-0.5 text-[11px] font-medium text-good">
-                <ShieldCheck className="size-3" aria-hidden />
+                <ShieldCheckIcon className="size-3" aria-hidden />
                 Verified metadata
               </span>
             ) : null}
@@ -349,7 +349,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
         ) : null}
       </fieldset>
       <p className="flex gap-2 text-[length:var(--fs-xs)] text-ink3">
-        <ShieldCheck className="size-4 shrink-0" aria-hidden />
+        <ShieldCheckIcon className="size-4 shrink-0" aria-hidden />
         Only connect if you trust this app and its return address. Disconnect it anytime in Jobs
         settings.
       </p>
@@ -365,6 +365,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
       ) : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           disabled={busy !== null}
@@ -376,13 +377,14 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
           Deny
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-hue"
           disabled={busy !== null || impersonating || !granted.length}
           onClick={() => void allow()}
         >
           {busy === 'allow' ? (
-            <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
           ) : null}
           Allow
         </button>

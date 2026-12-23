@@ -1,5 +1,11 @@
 import { useId, useMemo } from 'react';
-import { CheckCircle2, ChevronDown, Gauge, Lightbulb, Target } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  ChevronDownIcon,
+  GaugeIcon,
+  LightbulbIcon,
+  TargetIcon,
+} from 'lucide-react';
 import {
   chromeText,
   cn,
@@ -32,7 +38,7 @@ export function ResumeInsights({ resume }: { readonly resume: ParsedResume }) {
   return (
     <PageSection
       id="readiness"
-      icon={Gauge}
+      icon={GaugeIcon}
       title="Make every section count"
       description="Résumé readiness: a transparent content and ATS-readiness check based only on this résumé, not a hiring prediction."
       landmark
@@ -73,7 +79,7 @@ export function ResumeInsights({ resume }: { readonly resume: ParsedResume }) {
             id={strengthsId}
             className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}
           >
-            <CheckCircle2 aria-hidden="true" className="size-4 text-good" />
+            <CheckCircle2Icon aria-hidden="true" className="size-4 text-good" />
             What is working
           </h3>
           {insights.strengths.length > 0 ? (
@@ -102,7 +108,7 @@ export function ResumeInsights({ resume }: { readonly resume: ParsedResume }) {
             id={suggestionsId}
             className={cn(chromeText.sm, 'flex items-center gap-1.5 font-semibold text-ink')}
           >
-            <Lightbulb aria-hidden="true" className="size-4 text-warn" />
+            <LightbulbIcon aria-hidden="true" className="size-4 text-warn" />
             Highest-impact improvements
           </h3>
           {focusedSuggestions.length > 0 ? (
@@ -143,9 +149,9 @@ export function ResumeInsights({ resume }: { readonly resume: ParsedResume }) {
             'flex cursor-pointer list-none items-center gap-1.5 px-[var(--erp-panel-pad,0.75rem)] py-2 font-semibold text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden',
           )}
         >
-          <Target aria-hidden="true" className="size-4" />
+          <TargetIcon aria-hidden="true" className="size-4" />
           How the score is calculated
-          <ChevronDown
+          <ChevronDownIcon
             aria-hidden="true"
             className="ms-auto size-4 transition-transform group-open:rotate-180 motion-reduce:transition-none"
           />

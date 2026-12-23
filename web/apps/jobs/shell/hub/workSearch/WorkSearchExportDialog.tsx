@@ -1,17 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import {
-  AlertTriangle,
-  CalendarRange,
-  Check,
-  ExternalLink,
-  FileCheck2,
-  FileDown,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  Printer,
-  ShieldCheck,
+  AlertTriangleIcon,
+  CheckIcon,
+  FileDownIcon,
+  Loader2Icon,
+  PrinterIcon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -24,7 +18,6 @@ import { FORM_CAPACITY } from './forms';
 import { WORK_SEARCH_STATE_LIST, stateSpec, type StateCode } from './stateRegistry';
 import {
   deriveRow,
-  fmtFormDate,
   groupByWeek,
   isoDateParts,
   partitionEligible,
@@ -50,24 +43,15 @@ import {
   type ManualActivityOwner,
 } from './manualActivities';
 import { useManualActivities } from './workSearchStore';
+import {
+  StepHeading,
+  WorkSearchExportPreview,
+  WorkSearchFormatSection,
+} from './WorkSearchExportParts';
 
 type RangePreset = 'last4' | 'last8' | 'last12' | 'all' | 'custom';
 
 const MAX_RANGE_WEEKS = 60;
-
-function StepHeading({ step, children }: { step: number; children: ReactNode }) {
-  return (
-    <h3 className="flex items-center gap-2 text-sm font-semibold tracking-[-0.01em] text-ink">
-      <span
-        aria-hidden
-        className="grid size-5 shrink-0 place-items-center rounded-full bg-panel2 text-[10.5px] font-semibold tabular-nums text-ink2"
-      >
-        {step}
-      </span>
-      {children}
-    </h3>
-  );
-}
 
 function todayIso(): IsoDate {
   const now = new Date();
@@ -316,7 +300,7 @@ export function WorkSearchExportDialog({
           titleId="work-search-export-title"
           title="Export work search record"
           description="The applications you tracked, grouped into your state’s benefit weeks, as a PDF."
-          icon={FileDown}
+          icon={FileDownIcon}
           onClose={onClose}
         />
 
@@ -324,7 +308,7 @@ export function WorkSearchExportDialog({
           {loadError || manualError ? (
             <div className="flex flex-col gap-3 rounded-xl border border-edge border-l-2 border-l-bad bg-panel2 p-4">
               <p className="flex items-start gap-2 text-[length:var(--fs-xs)] font-semibold text-bad">
-                <AlertTriangle className="mt-px size-4 shrink-0" aria-hidden />
+                <AlertTriangleIcon className="mt-px size-4 shrink-0" aria-hidden />
                 {loadError
                   ? 'Couldn’t load your full application history — exporting now would produce an incomplete record.'
                   : 'Couldn’t load the activities you logged by hand — exporting now would produce an incomplete record.'}
@@ -342,7 +326,10 @@ export function WorkSearchExportDialog({
             </div>
           ) : apps === null || manualActivities === null ? (
             <div className="flex items-center justify-center gap-2.5 py-12 text-[length:var(--fs-xs)] text-ink2">
-              <Loader2 className="size-4 animate-spin text-[var(--jh,var(--accent))]" aria-hidden />
+              <Loader2Icon
+                className="size-4 animate-spin text-[var(--jh,var(--accent))]"
+                aria-hidden
+              />
               {progress
                 ? `Loading applications… ${progress.loaded} of ${progress.total}`
                 : 'Loading applications…'}
@@ -351,7 +338,7 @@ export function WorkSearchExportDialog({
             <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_18.5rem]">
               <div className="flex min-w-0 flex-col gap-4">
                 <p className="flex items-start gap-2 rounded-lg bg-[var(--jobs-muted-fill)] px-3 py-2.5 text-[length:var(--fs-xs)] leading-snug text-ink2">
-                  <ShieldCheck className="mt-px size-3.5 shrink-0 text-good" aria-hidden />
+                  <ShieldCheckIcon className="mt-px size-3.5 shrink-0 text-good" aria-hidden />
                   <span>
                     ID and SSN fields are always left blank — fill them in by hand after
                     downloading. Nothing sensitive is stored or sent.
@@ -458,193 +445,34 @@ export function WorkSearchExportDialog({
                   </div>
                 </section>
 
-                <section className="grid gap-2">
-                  <StepHeading step={3}>Format</StepHeading>
-                  <fieldset className="grid gap-1.5">
-                    <legend className="sr-only">Format</legend>
-                    <div className="grid gap-1.5 sm:grid-cols-3">
-                      {hasOfficial ? (
-                        <label className={choiceClass}>
-                          <input
-                            type="radio"
-                            name="ws-format"
-                            className="mt-0.5 accent-[var(--jh,var(--accent))]"
-                            checked={effectiveFormat === 'official'}
-                            onChange={() => setFormat('official')}
-                          />
-                          <span className="min-w-0">
-                            <span className="flex items-center gap-1.5 font-semibold">
-                              <FileCheck2 className="size-3.5 shrink-0 text-good" aria-hidden />
-                              Official state form
-                            </span>
-                            <span
-                              className="mt-0.5 line-clamp-2 text-[length:var(--fs-xs)] text-ink3"
-                              title={spec.officialFormName}
-                            >
-                              {spec.officialFormName}
-                            </span>
-                          </span>
-                        </label>
-                      ) : null}
-                      <label className={choiceClass}>
-                        <input
-                          type="radio"
-                          name="ws-format"
-                          className="mt-0.5 accent-[var(--jh,var(--accent))]"
-                          checked={effectiveFormat === 'generic'}
-                          onChange={() => setFormat('generic')}
-                        />
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 font-semibold">
-                            <FileText className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                            Generic log (PDF)
-                          </span>
-                          <span className="mt-0.5 block text-[length:var(--fs-xs)] text-ink3">
-                            Standard audit record
-                          </span>
-                        </span>
-                      </label>
-                      <label className={choiceClass}>
-                        <input
-                          type="radio"
-                          name="ws-format"
-                          className="mt-0.5 accent-[var(--jh,var(--accent))]"
-                          checked={effectiveFormat === 'csv'}
-                          onChange={() => setFormat('csv')}
-                        />
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 font-semibold">
-                            <FileSpreadsheet className="size-3.5 shrink-0 text-good" aria-hidden />
-                            Spreadsheet (CSV)
-                          </span>
-                          <span className="mt-0.5 block text-[length:var(--fs-xs)] text-ink3">
-                            For portal copy-paste
-                          </span>
-                        </span>
-                      </label>
-                    </div>
-                    {effectiveFormat === 'official' && formCopies === 1 && (
-                      <label className="flex items-center gap-2 px-1 text-[length:var(--fs-xs)] text-ink2">
-                        <input
-                          type="checkbox"
-                          checked={keepFillable}
-                          onChange={(e) => setKeepFillable(e.target.checked)}
-                        />
-                        Keep the PDF form fillable (unchecked = frozen for submission)
-                      </label>
-                    )}
-                  </fieldset>
-                  {!hasOfficial && (
-                    <p className="rounded-xl border border-edge bg-panel2/60 px-3 py-2.5 text-[length:var(--fs-xs)] leading-relaxed text-ink2">
-                      You can export your entries as a generic log. Check {spec.name}’s requirements
-                      before submitting it.
-                      {spec.officialFormName && (
-                        <>
-                          {' '}
-                          The state’s own form is {spec.officialFormName}
-                          {spec.officialFormUrl && (
-                            <>
-                              {' — '}
-                              <a
-                                href={spec.officialFormUrl}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
-                              >
-                                download it here
-                                <ExternalLink className="h-3 w-3" aria-hidden />
-                              </a>
-                            </>
-                          )}
-                          .
-                        </>
-                      )}
-                    </p>
-                  )}
-                </section>
-
-                {missingDateBase > 0 && (
-                  <label className="flex items-start gap-2 rounded-lg border border-[var(--jobs-hairline)] px-3 py-2.5 text-[length:var(--fs-xs)] text-ink2">
-                    <input
-                      type="checkbox"
-                      checked={useCreatedAtFallback}
-                      onChange={(e) => setUseCreatedAtFallback(e.target.checked)}
-                      className="mt-0.5"
-                    />
-                    <span>
-                      {missingDateBase} application{missingDateBase === 1 ? ' has' : 's have'} no
-                      recorded application date — include {missingDateBase === 1 ? 'it' : 'them'}{' '}
-                      using the date {missingDateBase === 1 ? 'it was' : 'they were'} tracked
-                      instead. Only check this if those dates are accurate.
-                    </span>
-                  </label>
-                )}
+                <WorkSearchFormatSection
+                  spec={spec}
+                  hasOfficial={hasOfficial}
+                  effectiveFormat={effectiveFormat}
+                  formCopies={formCopies}
+                  keepFillable={keepFillable}
+                  missingDateBase={missingDateBase}
+                  useCreatedAtFallback={useCreatedAtFallback}
+                  choiceClass={choiceClass}
+                  onFormatChange={setFormat}
+                  onKeepFillableChange={setKeepFillable}
+                  onFallbackChange={setUseCreatedAtFallback}
+                />
               </div>
 
-              <aside
-                aria-label="Preview"
-                className="jobs-card flex min-w-0 flex-col gap-2 p-3 md:sticky md:top-0"
-              >
-                <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                  <CalendarRange className="size-3.5 text-ink3" aria-hidden />
-                  Preview · {fmtFormDate(range.first)} to {fmtFormDate(range.last)}
-                </p>
-                <p className="text-[length:var(--fs-xs)] text-ink2">
-                  {totalPrinted} {totalPrinted === 1 ? 'activity' : 'activities'} across{' '}
-                  {grouped.weeks.length} {grouped.weeks.length === 1 ? 'week' : 'weeks'}
-                  {effectiveFormat === 'official' && formCopies > 1
-                    ? ` — spans ${formCopies} copies of the form`
-                    : ''}
-                  {range.clamped ? ' (clamped to the most recent 60 weeks)' : ''}
-                </p>
-                <ul className="flex max-h-56 flex-col divide-y divide-edge overflow-y-auto rounded-lg border border-edge bg-panel">
-                  {grouped.weeks.map((week) => (
-                    <li
-                      key={week.weekEnding}
-                      className={cn(
-                        'flex items-center justify-between gap-2 px-2.5 py-1.5 text-[length:var(--fs-xs)]',
-                        week.deficient
-                          ? 'border-l-2 border-l-warn bg-panel2 text-ink'
-                          : 'text-ink2',
-                      )}
-                    >
-                      <span>Week ending {fmtFormDate(week.weekEnding)}</span>
-                      <span className="flex items-center gap-1 tabular-nums">
-                        {week.deficient && <AlertTriangle className="h-3 w-3" aria-hidden />}
-                        {week.entries.length}{' '}
-                        {week.entries.length === 1 ? 'activity' : 'activities'}
-                        {week.deficient &&
-                          ` — below ${spec.minActivitiesPerWeek}/week${spec.minActivitiesLabel ? '*' : ''}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {deficientCount > 0 && spec.minActivitiesLabel && (
-                  <p className="text-[length:var(--fs-xs)] text-ink3">
-                    * {spec.name}: {spec.minActivitiesLabel}. Log anything you did outside
-                    LinearBits with Log activity on Work search before you export.
-                  </p>
-                )}
-                {(notSubmittedCount > 0 || (missingDateBase > 0 && !useCreatedAtFallback)) && (
-                  <p className="text-[length:var(--fs-xs)] text-ink3">
-                    Not included:
-                    {notSubmittedCount > 0 &&
-                      ` ${notSubmittedCount} saved ${notSubmittedCount === 1 ? 'job' : 'jobs'} (saving a job is not an employer contact)`}
-                    {notSubmittedCount > 0 && missingDateBase > 0 && !useCreatedAtFallback && ';'}
-                    {missingDateBase > 0 &&
-                      !useCreatedAtFallback &&
-                      ` ${missingDateBase} with no recorded date`}
-                    .
-                  </p>
-                )}
-                {grouped.outsideRange.length > 0 && (
-                  <p className="text-[length:var(--fs-xs)] text-ink3">
-                    {grouped.outsideRange.length}{' '}
-                    {grouped.outsideRange.length === 1 ? 'activity falls' : 'activities fall'}{' '}
-                    outside this period.
-                  </p>
-                )}
-              </aside>
+              <WorkSearchExportPreview
+                spec={spec}
+                range={range}
+                weeks={grouped.weeks}
+                outsideRangeCount={grouped.outsideRange.length}
+                effectiveFormat={effectiveFormat}
+                formCopies={formCopies}
+                totalPrinted={totalPrinted}
+                deficientCount={deficientCount}
+                notSubmittedCount={notSubmittedCount}
+                missingDateBase={missingDateBase}
+                useCreatedAtFallback={useCreatedAtFallback}
+              />
 
               {buildError && (
                 <p role="alert" className="text-[length:var(--fs-xs)] text-bad md:col-span-2">
@@ -662,7 +490,7 @@ export function WorkSearchExportDialog({
           >
             {downloaded ? (
               <>
-                <Check className="size-3.5 text-good" aria-hidden />
+                <CheckIcon className="size-3.5 text-good" aria-hidden />
                 {effectiveFormat === 'official'
                   ? 'Downloaded. Add your claimant ID before you submit.'
                   : 'Downloaded.'}
@@ -697,7 +525,7 @@ export function WorkSearchExportDialog({
                 Boolean(customRangeError)
               }
             >
-              <Printer className="size-4" aria-hidden />
+              <PrinterIcon className="size-4" aria-hidden />
               Print
             </Button>
             <Button
@@ -712,7 +540,7 @@ export function WorkSearchExportDialog({
                 Boolean(customRangeError)
               }
             >
-              {building ? null : <FileDown className="size-4" aria-hidden />}
+              {building ? null : <FileDownIcon className="size-4" aria-hidden />}
               {building
                 ? 'Generating…'
                 : effectiveFormat === 'csv'

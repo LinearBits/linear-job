@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Info, type LucideIcon } from 'lucide-react';
+import { InfoIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
@@ -9,7 +9,7 @@ import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
  */
 export function DetailPopover({
   label,
-  icon = Info,
+  icon = InfoIcon,
   width = 296,
   className,
   children,

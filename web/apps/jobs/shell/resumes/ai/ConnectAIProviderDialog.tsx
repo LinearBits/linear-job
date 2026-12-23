@@ -1,6 +1,6 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useEffect, useId, useRef, useState } from 'react';
-import { CircleCheck, KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
+import { CircleCheckIcon, KeyRoundIcon, LockKeyholeIcon, ShieldCheckIcon } from 'lucide-react';
 import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
 import {
@@ -407,7 +407,7 @@ function ConnectDialogBody({
         <JobsDialogHeader
           titleId={`${ids}-title`}
           descriptionId={`${ids}-lede`}
-          icon={KeyRound}
+          icon={KeyRoundIcon}
           hue="indigo"
           title={phase === 'done' ? `${connectedLabel} is connected` : 'Connect your LLM'}
           description={
@@ -421,7 +421,7 @@ function ConnectDialogBody({
 
         {phase === 'done' ? (
           <div className="rconnect__done" role="status">
-            <CircleCheck className="size-10" aria-hidden />
+            <CircleCheckIcon className="size-10" aria-hidden />
             <p>
               <strong>{connectedLabel}</strong> is your active LLM
               {model.trim() ? (
@@ -435,9 +435,10 @@ function ConnectDialogBody({
           </div>
         ) : access.needsSignIn ? (
           <div className="rconnect__gate">
-            <LockKeyhole className="size-5" aria-hidden />
+            <LockKeyholeIcon className="size-5" aria-hidden />
             <p>Sign in to connect your own LLM provider.</p>
             <button
+              tabIndex={0}
               type="button"
               className="rconnect__primary"
               onClick={() => access.requireAccount()}
@@ -560,7 +561,7 @@ function ConnectDialogBody({
             ) : null}
 
             <p className="rconnect__privacy">
-              <ShieldCheck className="size-3.5" aria-hidden />
+              <ShieldCheckIcon className="size-3.5" aria-hidden />
               Encrypted at rest, used only for your requests. Only matching résumé chunks are sent
               so your tokens stay low.
             </p>

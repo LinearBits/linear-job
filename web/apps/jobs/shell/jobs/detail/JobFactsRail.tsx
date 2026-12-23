@@ -9,14 +9,14 @@
 
 import { useState } from 'react';
 import {
-  BriefcaseBusiness,
-  Building2,
-  Calendar,
-  Layers,
-  MapPin,
-  ShieldCheck,
-  Sparkles,
-  Users,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  CalendarIcon,
+  LayersIcon,
+  MapPinIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
@@ -62,7 +62,7 @@ export function resolveCompProvenance(source?: string): Provenance {
     return {
       short: 'Candidate reported',
       detail: 'Submitted by someone who viewed the posting — not confirmed by the employer.',
-      icon: Users,
+      icon: UsersIcon,
       tone: 'candidate',
     };
   }
@@ -70,14 +70,14 @@ export function resolveCompProvenance(source?: string): Provenance {
     return {
       short: 'Employer stated',
       detail: 'Pulled from the employer’s posting. This is disclosed pay, not an estimate.',
-      icon: ShieldCheck,
+      icon: ShieldCheckIcon,
       tone: 'employer',
     };
   }
   return {
     short: 'From the posting',
     detail: 'Taken from the job listing. Source detail wasn’t recorded.',
-    icon: Building2,
+    icon: Building2Icon,
     tone: 'unknown',
   };
 }
@@ -183,13 +183,13 @@ function formatTeamSize(raw: string): string {
 }
 
 const FACT_ICONS: Record<string, LucideIcon> = {
-  'Work mode': MapPin,
-  Employment: BriefcaseBusiness,
-  Level: Layers,
-  Industry: Building2,
-  Department: Layers,
-  'Team size': Users,
-  Posted: Calendar,
+  'Work mode': MapPinIcon,
+  Employment: BriefcaseBusinessIcon,
+  Level: LayersIcon,
+  Industry: Building2Icon,
+  Department: LayersIcon,
+  'Team size': UsersIcon,
+  Posted: CalendarIcon,
 };
 
 function skillsDebugCopy(source: SkillsSource): { method: string; detail: string } {
@@ -277,7 +277,7 @@ export function JobFactsRail({
       {facts.length > 0 && (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5">
           {facts.map((fact) => (
-            <Fact key={fact.label} label={fact.label} icon={FACT_ICONS[fact.label] ?? Layers}>
+            <Fact key={fact.label} label={fact.label} icon={FACT_ICONS[fact.label] ?? LayersIcon}>
               {fact.value}
             </Fact>
           ))}
@@ -288,7 +288,7 @@ export function JobFactsRail({
         <div className={cn(facts.length > 0 && 'mt-3 border-t border-[var(--jobs-hairline)] pt-3')}>
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <p className="flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-ink3">
-              <MapPin className="size-3" aria-hidden />
+              <MapPinIcon className="size-3" aria-hidden />
               Locations
             </p>
             <span className="text-[length:var(--fs-xs)] tabular-nums text-ink3">
@@ -307,6 +307,7 @@ export function JobFactsRail({
           </ul>
           {places.length > 6 && (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setAllPlaces((v) => !v)}
               className="mt-1 text-[11px] font-medium text-ink3 hover:text-ink"
@@ -325,7 +326,7 @@ export function JobFactsRail({
           )}
         >
           <p className="mb-1.5 flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-ink3">
-            <Sparkles className="size-3" aria-hidden />
+            <SparklesIcon className="size-3" aria-hidden />
             Benefits
           </p>
           <div className="flex flex-wrap gap-1">
@@ -361,6 +362,7 @@ export function JobFactsRail({
             ))}
             {overflow > 0 && (
               <button
+                tabIndex={0}
                 type="button"
                 aria-expanded={allSkills}
                 onClick={() => setAllSkills((value) => !value)}

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  Briefcase,
-  BriefcaseBusiness,
-  Building2,
-  ChevronDown,
-  Inbox,
-  LayoutDashboard,
-  Search,
-  Settings,
-  Users,
+  BriefcaseIcon,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  ChevronDownIcon,
+  InboxIcon,
+  LayoutDashboardIcon,
+  SearchIcon,
+  SettingsIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -36,13 +36,13 @@ import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 const NAVIGATION: Array<{
   route: EmployerWorkspaceRoute;
   label: string;
-  icon: typeof LayoutDashboard;
+  icon: typeof LayoutDashboardIcon;
 }> = [
-  { route: 'dashboard', label: 'Overview', icon: LayoutDashboard },
-  { route: 'jobs', label: 'Roles', icon: BriefcaseBusiness },
-  { route: 'candidates', label: 'Candidates', icon: Users },
-  { route: 'inbox', label: 'Inbox', icon: Inbox },
-  { route: 'settings', label: 'Settings', icon: Settings },
+  { route: 'dashboard', label: 'Overview', icon: LayoutDashboardIcon },
+  { route: 'jobs', label: 'Roles', icon: BriefcaseBusinessIcon },
+  { route: 'candidates', label: 'Candidates', icon: UsersIcon },
+  { route: 'inbox', label: 'Inbox', icon: InboxIcon },
+  { route: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
 
 export type { EmployerWorkspaceRoute };
@@ -373,7 +373,7 @@ export function EmployerWorkspace({
   const organizationSelect = (className: string) => (
     <label className={cn('relative min-w-0', className)}>
       <span className="sr-only">Organization</span>
-      <Building2
+      <Building2Icon
         className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
         aria-hidden
       />
@@ -388,7 +388,7 @@ export function EmployerWorkspace({
           </option>
         ))}
       </select>
-      <ChevronDown
+      <ChevronDownIcon
         className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
         aria-hidden
       />
@@ -412,6 +412,7 @@ export function EmployerWorkspace({
                 return (
                   <li key={itemRoute} className="flex">
                     <button
+                      tabIndex={0}
                       type="button"
                       aria-current={active ? 'page' : undefined}
                       onClick={() => navigate(itemRoute)}
@@ -439,12 +440,13 @@ export function EmployerWorkspace({
             </div>
             <span aria-hidden className="mx-0.5 hidden h-5 w-px bg-border-default lg:block" />
             <button
+              tabIndex={0}
               type="button"
               aria-label="Open Hiring quick switcher"
               onClick={() => setCommandOpen(true)}
               className="flex h-8 items-center gap-2 rounded-theme border border-border-control bg-control px-2 text-xs text-foreground-lighter outline-none transition-colors hover:border-border-control-hover hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent xl:w-40"
             >
-              <Search className="size-3.5 shrink-0" aria-hidden />
+              <SearchIcon className="size-3.5 shrink-0" aria-hidden />
               <span className="hidden flex-1 text-left xl:inline">Jump to…</span>
               <kbd className="jobs-kbd hidden sm:inline-flex">⌘K</kbd>
             </button>
@@ -553,7 +555,7 @@ function HiringBar({ nav, tools }: { nav?: ReactNode; tools?: ReactNode }) {
       {...tourAnchor(TOUR_ANCHORS.jobsSection)}
     >
       <div className={cn('flex min-w-0 shrink-0 items-center gap-2', nav && 'max-lg:sr-only')}>
-        <Briefcase className="size-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
+        <BriefcaseIcon className="size-3.5 shrink-0 text-[var(--jh,var(--accent))]" aria-hidden />
         <h1 className="truncate text-[13px] font-semibold tracking-tight text-foreground">
           Hiring
         </h1>

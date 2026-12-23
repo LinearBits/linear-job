@@ -1,14 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  BellRing,
-  CalendarClock,
-  CheckCircle2,
-  Download,
-  FileUp,
-  History,
-  RefreshCw,
-  Search,
+  BellRingIcon,
+  CalendarClockIcon,
+  CheckCircle2Icon,
+  DownloadIcon,
+  FileUpIcon,
+  HistoryIcon,
+  RefreshCwIcon,
+  SearchIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
@@ -43,9 +43,9 @@ type FollowUpView = 'all' | 'due' | 'upcoming' | 'history';
 
 const VIEW_SEGMENTS: readonly JobsSegment<FollowUpView>[] = [
   { id: 'all', label: 'All' },
-  { id: 'due', label: 'Due', icon: BellRing },
-  { id: 'upcoming', label: 'Upcoming', icon: CalendarClock },
-  { id: 'history', label: 'History', icon: History },
+  { id: 'due', label: 'Due', icon: BellRingIcon },
+  { id: 'upcoming', label: 'Upcoming', icon: CalendarClockIcon },
+  { id: 'history', label: 'History', icon: HistoryIcon },
 ];
 
 const HISTORY_CHANNELS = [
@@ -248,21 +248,21 @@ export function FollowUpsPage() {
         />
         <ProductAuthGate
           variant="pipeline"
-          icon={<CalendarClock className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<CalendarClockIcon className="h-6 w-6" strokeWidth={1.5} />}
           eyebrow="Follow-ups"
           title="Track follow-ups and outreach history"
           lede="Keep every reminder, follow-up date, email, LinkedIn touchpoint, and Excel import synced in one place."
           features={[
             {
-              icon: <BellRing className="h-4 w-4" />,
+              icon: <BellRingIcon className="h-4 w-4" />,
               label: 'Due and upcoming scheduled follow-ups across roles and contacts',
             },
             {
-              icon: <History className="h-4 w-4" />,
+              icon: <HistoryIcon className="h-4 w-4" />,
               label: 'Permanent log of completed emails, LinkedIn touches, and reminders',
             },
             {
-              icon: <Download className="h-4 w-4" />,
+              icon: <DownloadIcon className="h-4 w-4" />,
               label: 'Direct Excel (.xlsx) & CSV import/export with priority and rate metadata',
             },
           ]}
@@ -294,7 +294,7 @@ export function FollowUpsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Button size="xs" variant="quiet" onClick={() => setImporting(true)}>
-              <FileUp className="h-3.5 w-3.5" aria-hidden />
+              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
               Import XLSX / CSV
             </Button>
             <Button
@@ -303,7 +303,7 @@ export function FollowUpsPage() {
               loading={exporting}
               onClick={() => void handleExportXlsx()}
             >
-              <Download className="h-3.5 w-3.5" aria-hidden />
+              <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
               Export .xlsx
             </Button>
             <Button
@@ -313,7 +313,7 @@ export function FollowUpsPage() {
               loading={refreshing}
               onClick={() => void load(true)}
             >
-              {refreshing ? null : <RefreshCw className="h-3.5 w-3.5" aria-hidden />}
+              {refreshing ? null : <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />}
             </Button>
           </div>
         }
@@ -321,7 +321,7 @@ export function FollowUpsPage() {
 
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative block min-w-0 flex-1 sm:max-w-sm">
-          <Search
+          <SearchIcon
             className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
             aria-hidden
           />
@@ -342,6 +342,7 @@ export function FollowUpsPage() {
           >
             {HISTORY_CHANNELS.map((ch) => (
               <button
+                tabIndex={0}
                 key={ch.id}
                 type="button"
                 aria-pressed={channelFilter === ch.id}
@@ -474,7 +475,7 @@ export function FollowUpsPage() {
       {data && showHistory ? (
         <section className="grid gap-2" aria-labelledby="history-followups-heading">
           <div className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-good" aria-hidden />
+            <CheckCircle2Icon className="h-4 w-4 text-good" aria-hidden />
             <h2
               id="history-followups-heading"
               className="text-[length:var(--fs-sm)] font-semibold text-ink"

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, FileText, Layers, Search, Target } from 'lucide-react';
+import { BotIcon, FileTextIcon, LayersIcon, SearchIcon, TargetIcon } from 'lucide-react';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { ApplyPreferencesPanel } from '@jobs/shell/apply/preferences/ApplyPreferencesPanel';
 import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
@@ -18,25 +18,25 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: JOBS_PATHS.applyAI,
     label: 'AI Apply cockpit',
     description: 'Review matches generated from these preferences.',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.aiApply),
     label: 'AI Apply settings',
     description: 'Automation mode, daily pacing, portal credentials, and skip rules.',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     to: JOBS_PATHS.search,
     label: 'Companies & Jobs',
     description: 'See who is hiring and save roles to your pipeline.',
-    icon: Search,
+    icon: SearchIcon,
   },
   {
     to: JOBS_PATHS.resumes,
     label: 'Résumé Studio',
     description: 'Your active résumé sets the skill baseline for match scoring.',
-    icon: FileText,
+    icon: FileTextIcon,
   },
 ];
 
@@ -54,20 +54,25 @@ export function MatchingSettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Target}
+      icon={TargetIcon}
       title="Match preferences"
       description="Target titles, places, work modes, pay floors, match threshold, daily review cap, and trusted job sources."
       relatedLinks={RELATED}
       actions={
         signedIn ? (
           <>
-            <button type="button" className="jobs-btn-soft" onClick={() => openRolesDialog(false)}>
-              <Layers className="size-3.5" aria-hidden />
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => openRolesDialog(false)}
+            >
+              <LayersIcon className="size-3.5" aria-hidden />
               <span>Role searches</span>
             </button>
             {flags.aiApply ? (
               <Link to={JOBS_PATHS.applyAI} className="jobs-btn-soft">
-                <Bot className="size-3.5" aria-hidden />
+                <BotIcon className="size-3.5" aria-hidden />
                 <span>AI Apply</span>
               </Link>
             ) : null}
@@ -86,7 +91,7 @@ export function MatchingSettingsPage() {
         </SettingsPanel>
       ) : (
         <GuestAccountNotice
-          icon={<Target className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<TargetIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to save match preferences"
           lede="Target roles, locations, and pay floors are saved to your account."
         />

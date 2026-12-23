@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -197,8 +197,8 @@ export function VaultEssentialsStep({ onSaved }: { onSaved: () => void }) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <button type="submit" className="jobs-btn-hue" disabled={busy}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+        <button tabIndex={busy ? -1 : 0} type="submit" className="jobs-btn-hue" disabled={busy}>
+          {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           Save answers
         </button>
         <Link

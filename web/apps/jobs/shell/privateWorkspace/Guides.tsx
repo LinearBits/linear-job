@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, CornerDownRight, Search } from 'lucide-react';
+import { ArrowUpIcon, CornerDownRightIcon, SearchIcon } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import {
@@ -209,14 +209,14 @@ function Reader({
             aria-keyshortcuts="Control+K Meta+K"
             title="Jump to a page (Ctrl or Command + K)"
           >
-            <CornerDownRight size={14} aria-hidden /> Jump to…
+            <CornerDownRightIcon size={14} aria-hidden /> Jump to…
           </button>
         )}
       </div>
       {index.items.length > 0 && (
         <div className="jg-tools">
           <label className="jg-find">
-            <Search size={15} aria-hidden />
+            <SearchIcon size={15} aria-hidden />
             <input
               ref={input}
               type="search"
@@ -298,7 +298,7 @@ function Reader({
         className="jobs-btn-soft"
         onClick={() => setTarget({ element: body })}
       >
-        <ArrowUp size={14} aria-hidden /> Back to top
+        <ArrowUpIcon size={14} aria-hidden /> Back to top
       </button>
       {picker && (
         <GuidePicker guide={guide} picker={picker} follow={follow} close={() => setPicker(null)} />
@@ -371,7 +371,7 @@ function GuidePicker({
       />
       <div className="jobs-dialog__body">
         <label className="jg-find">
-          <Search size={15} aria-hidden />
+          <SearchIcon size={15} aria-hidden />
           <input
             type="search"
             autoComplete="off"

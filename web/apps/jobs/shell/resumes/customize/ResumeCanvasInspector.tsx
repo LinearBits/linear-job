@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
-  Check,
-  Eye,
-  EyeOff,
-  Layers3,
-  Palette,
-  Plus,
-  RotateCcw,
-  Search,
-  ShieldCheck,
-  X,
+  CheckIcon,
+  EyeIcon,
+  EyeOffIcon,
+  Layers3Icon,
+  PaletteIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  SearchIcon,
+  ShieldCheckIcon,
+  XIcon,
 } from 'lucide-react';
 import {
   RESUME_SECTION_IDS,
@@ -127,6 +127,7 @@ function SegmentedControl<T extends string>({
       <div className="resume-inspector__segments" role="group" aria-label={label}>
         {options.map((option) => (
           <button
+            tabIndex={0}
             key={option.value}
             type="button"
             aria-pressed={value === option.value}
@@ -199,9 +200,9 @@ export function ResumeCanvasInspector({
   const activeTemplate = resolveTemplate(mapping.templateId);
   const hiddenSections = new Set(presentation.hiddenSections ?? []);
   const inspectorTabs = [
-    ['design', Palette, 'Design'],
-    ['sections', Layers3, 'Sections'],
-    ['review', ShieldCheck, 'Review'],
+    ['design', PaletteIcon, 'Design'],
+    ['sections', Layers3Icon, 'Sections'],
+    ['review', ShieldCheckIcon, 'Review'],
   ] as const;
   const moveTabFocus = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
     let nextIndex: number | undefined;
@@ -230,8 +231,8 @@ export function ResumeCanvasInspector({
           <strong>Résumé Studio</strong>
           <span>Design, structure, and quality in one place</span>
         </div>
-        <button type="button" onClick={onClose} aria-label="Close résumé inspector">
-          <X />
+        <button tabIndex={0} type="button" onClick={onClose} aria-label="Close résumé inspector">
+          <XIcon />
         </button>
       </div>
 
@@ -282,6 +283,7 @@ export function ResumeCanvasInspector({
                     const isSelected = activeTemplate === tpl.id;
                     return (
                       <button
+                        tabIndex={0}
                         key={tpl.id}
                         type="button"
                         aria-label={`Use ${tpl.label} template`}
@@ -295,7 +297,7 @@ export function ResumeCanvasInspector({
                       >
                         <span className="flex w-full items-center justify-between text-xs font-medium">
                           {tpl.label}
-                          {isSelected && <Check className="h-3.5 w-3.5 text-ink2" />}
+                          {isSelected && <CheckIcon className="h-3.5 w-3.5 text-ink2" />}
                         </span>
                         <small className="mt-0.5 text-[11px] leading-tight text-ink3">
                           {tpl.blurb}
@@ -321,6 +323,7 @@ export function ResumeCanvasInspector({
                     presentation.textColor === preset.textColor;
                   return (
                     <button
+                      tabIndex={0}
                       key={preset.id}
                       type="button"
                       aria-label={`Use ${preset.label} colors`}
@@ -335,7 +338,7 @@ export function ResumeCanvasInspector({
                       <span style={{ background: preset.accentColor }} />
                       <span style={{ background: preset.textColor }} />
                       <small>{preset.label}</small>
-                      {active && <Check />}
+                      {active && <CheckIcon />}
                     </button>
                   );
                 })}
@@ -417,8 +420,13 @@ export function ResumeCanvasInspector({
               />
             </section>
 
-            <button type="button" className="resume-inspector__reset" onClick={onResetDesign}>
-              <RotateCcw />
+            <button
+              tabIndex={0}
+              type="button"
+              className="resume-inspector__reset"
+              onClick={onResetDesign}
+            >
+              <RotateCcwIcon />
               Reset visual design
             </button>
           </div>
@@ -442,13 +450,14 @@ export function ResumeCanvasInspector({
                 return (
                   <article key={section}>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-inspector__visibility"
                       onClick={() => onSectionVisibilityChange(section, !visible)}
                       aria-label={`${visible ? 'Hide' : 'Show'} ${sectionLabel(section)} section`}
                       aria-pressed={visible}
                     >
-                      {visible ? <Eye /> : <EyeOff />}
+                      {visible ? <EyeIcon /> : <EyeOffIcon />}
                     </button>
                     <div>
                       <SectionTitleEditor
@@ -462,12 +471,13 @@ export function ResumeCanvasInspector({
                       </span>
                     </div>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-inspector__add"
                       onClick={() => onAddSectionContent(section)}
                       aria-label={`Add ${sectionLabel(section)} content`}
                     >
-                      <Plus />
+                      <PlusIcon />
                     </button>
                   </article>
                 );
@@ -518,7 +528,7 @@ export function ResumeCanvasInspector({
             </div>
 
             <label className="resume-inspector__search">
-              <Search />
+              <SearchIcon />
               <input
                 type="search"
                 value={searchQuery}
@@ -533,6 +543,7 @@ export function ResumeCanvasInspector({
                 {searchMatches.length > 0 ? (
                   searchMatches.slice(0, 12).map((match, index) => (
                     <button
+                      tabIndex={0}
                       key={`${match.path.join('.')}:${index}`}
                       type="button"
                       onClick={() => onFocusMatch(match)}
@@ -554,7 +565,7 @@ export function ResumeCanvasInspector({
               <strong>Quality checklist</strong>
               {review.checklist.map((item) => (
                 <div key={item.id} data-passed={item.passed}>
-                  <span>{item.passed ? <Check /> : '!'}</span>
+                  <span>{item.passed ? <CheckIcon /> : '!'}</span>
                   <div>
                     <strong>{item.label}</strong>
                     {/* `detail` is remediation copy — only meaningful while the check fails. */}

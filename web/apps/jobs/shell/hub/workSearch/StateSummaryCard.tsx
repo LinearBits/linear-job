@@ -1,4 +1,11 @@
-import { CalendarRange, Clock, ExternalLink, FileCheck2, FileText, Info } from 'lucide-react';
+import {
+  CalendarRangeIcon,
+  ClockIcon,
+  ExternalLinkIcon,
+  FileCheck2Icon,
+  FileTextIcon,
+  InfoIcon,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
@@ -90,7 +97,7 @@ export function StateSummaryCard({ spec, onInspectRules, rail = false }: StateSu
           className={cn('self-start sm:self-auto', rail && 'xl:self-start')}
           onClick={onInspectRules}
         >
-          <Info className="size-3.5" aria-hidden />
+          <InfoIcon className="size-3.5" aria-hidden />
           {spec.name} rules
         </Button>
       </div>
@@ -102,21 +109,21 @@ export function StateSummaryCard({ spec, onInspectRules, rail = false }: StateSu
         )}
       >
         <Fact
-          icon={<Clock className="size-4 shrink-0 text-ink3" aria-hidden />}
+          icon={<ClockIcon className="size-4 shrink-0 text-ink3" aria-hidden />}
           title={weeklyTarget(spec)}
           detail="Each benefit week"
         />
         <Fact
-          icon={<CalendarRange className="size-4 shrink-0 text-ink3" aria-hidden />}
+          icon={<CalendarRangeIcon className="size-4 shrink-0 text-ink3" aria-hidden />}
           title={`Weeks end ${spec.weekEndingDay === 0 ? 'Sunday' : 'Saturday'}`}
           detail="Activities count in the week they happen"
         />
         <Fact
           icon={
             hasOfficial ? (
-              <FileCheck2 className="size-4 shrink-0 text-good" aria-hidden />
+              <FileCheck2Icon className="size-4 shrink-0 text-good" aria-hidden />
             ) : (
-              <FileText className="size-4 shrink-0 text-ink3" aria-hidden />
+              <FileTextIcon className="size-4 shrink-0 text-ink3" aria-hidden />
             )
           }
           title={hasOfficial ? 'We fill in the state’s form' : 'Your log is the record'}
@@ -133,7 +140,7 @@ export function StateSummaryCard({ spec, onInspectRules, rail = false }: StateSu
                     className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
                   >
                     State form
-                    <ExternalLink className="size-3" aria-hidden />
+                    <ExternalLinkIcon className="size-3" aria-hidden />
                     <span className="sr-only"> (opens in a new tab)</span>
                   </a>
                 </>

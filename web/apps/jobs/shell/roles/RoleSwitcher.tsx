@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Layers, Loader2, Plus, Settings2 } from 'lucide-react';
+import { CheckIcon, LayersIcon, Loader2Icon, PlusIcon, Settings2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
@@ -44,7 +44,7 @@ function RoleMenu({
     <div className="flex flex-col gap-px p-1.5">
       {roles === null && !error ? (
         <p className="flex items-center gap-2 px-2 py-2 text-[length:var(--fs-xs)] text-ink3">
-          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
           Loading roles…
         </p>
       ) : null}
@@ -62,6 +62,7 @@ function RoleMenu({
             return (
               <li key={role.id} role="option" aria-selected={selected}>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     const next = role.isDefault ? null : { id: role.id, name: role.name };
@@ -75,7 +76,7 @@ function RoleMenu({
                   )}
                 >
                   <span className="grid size-4 shrink-0 place-items-center">
-                    {selected ? <Check className="size-3.5" aria-hidden /> : null}
+                    {selected ? <CheckIcon className="size-3.5" aria-hidden /> : null}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{role.name}</span>
                   <span
@@ -99,6 +100,7 @@ function RoleMenu({
       ) : null}
       <div className="my-1 h-px bg-border-muted" aria-hidden />
       <button
+        tabIndex={0}
         type="button"
         disabled={roles !== null && roles.length >= limit}
         title={
@@ -112,10 +114,11 @@ function RoleMenu({
         }}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[length:var(--fs-xs)] text-ink2 hover:bg-[var(--jobs-muted-fill)] disabled:opacity-50"
       >
-        <Plus className="size-3.5" aria-hidden />
+        <PlusIcon className="size-3.5" aria-hidden />
         Search for another role
       </button>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => {
           close();
@@ -123,7 +126,7 @@ function RoleMenu({
         }}
         className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[length:var(--fs-xs)] text-ink2 hover:bg-[var(--jobs-muted-fill)]"
       >
-        <Settings2 className="size-3.5" aria-hidden />
+        <Settings2Icon className="size-3.5" aria-hidden />
         Manage roles
       </button>
     </div>
@@ -156,7 +159,7 @@ export function RoleSwitcher({
       value={name}
       active={!quiet}
       variant={quiet ? 'quiet' : 'pill'}
-      icon={Layers}
+      icon={LayersIcon}
       width={260}
       ariaLabel={`Role search: ${name}`}
       {...(className ? { className } : {})}

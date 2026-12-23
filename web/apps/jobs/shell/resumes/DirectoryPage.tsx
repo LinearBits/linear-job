@@ -1,9 +1,8 @@
 import { DirectoryCard } from './library/DirectoryCard';
 import { resumeLabel } from './library/resumeSummary';
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, RefreshCw, Search, Sparkles, ArrowLeft, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
-import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { ROLE_BLUEPRINTS } from './library/roleBlueprints';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -16,48 +15,16 @@ import { PaginationControls } from './PaginationControls';
 import type { Resume, ResumeDirectoryEntry } from './data/resumesApi';
 import { getResumeResult, listResumeDirectoryResult } from './data/resumesApi';
 import { clampPage, pageCount, pageItems } from './pagination';
+import {
+  DIRECTORY_PAGE_SIZE,
+  DIRECTORY_TRACKS,
+  DirectoryPeekModal,
+  DirectorySkeleton,
+  type DirectorySortMode,
+  type DirectoryTrack,
+} from './DirectoryParts';
 
-const DIRECTORY_PAGE_SIZE = 12;
 const QUERY_DEBOUNCE_MS = 200;
-
-type DirectoryTrack = 'all' | 'backend' | 'frontend' | 'fullstack' | 'data_ai' | 'infra' | 'lead';
-type DirectorySortMode = 'recent' | 'title';
-
-const DIRECTORY_TRACKS: readonly { id: DirectoryTrack; label: string; pattern: RegExp | null }[] = [
-  { id: 'all', label: 'All tracks', pattern: null },
-  {
-    id: 'backend',
-    label: 'Backend',
-    pattern:
-      /\b(backend|back-end|java|golang|\bgo\b|python|rust|api|distributed|systems|server)\b/i,
-  },
-  {
-    id: 'frontend',
-    label: 'Frontend',
-    pattern: /\b(frontend|front-end|react|typescript|ui|ux|web|angular|vue)\b/i,
-  },
-  {
-    id: 'fullstack',
-    label: 'Full-Stack',
-    pattern: /\b(full[\s-]*stack|software engineer|sde|product engineer)\b/i,
-  },
-  {
-    id: 'data_ai',
-    label: 'Data & AI',
-    pattern:
-      /\b(data|machine learning|\bml\b|\bai\b|analytics|scientist|llms?|large language models?|nlp)\b/i,
-  },
-  {
-    id: 'infra',
-    label: 'Infra & DevOps',
-    pattern: /\b(devops|sre|platform|cloud|kubernetes|infra|security|reliability)\b/i,
-  },
-  {
-    id: 'lead',
-    label: 'Staff & Lead',
-    pattern: /\b(staff|principal|lead|manager|director|architect|head of|vp)\b/i,
-  },
-];
 
 interface DirectoryPageProps {
   onSelect: (resume: Resume) => void;
@@ -69,32 +36,6 @@ interface DirectoryPageProps {
 
 const SESSION_BOOTSTRAP_ERROR =
   'Couldn’t start a browsing session. Check that you’re online, then retry.';
-
-function DirectorySkeleton() {
-  return (
-    <div
-      className="resume-directory-grid resume-directory-grid--enter grid items-stretch gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      aria-hidden
-    >
-      {Array.from({ length: DIRECTORY_PAGE_SIZE }, (_, index) => (
-        <div key={index} className="resume-directory-card resume-directory-card--skeleton">
-          <div className="flex items-center gap-2.5">
-            <div className="resume-directory-skeleton resume-directory-skeleton--avatar" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <div className="resume-directory-skeleton resume-directory-skeleton--title" />
-              <div className="resume-directory-skeleton resume-directory-skeleton--meta" />
-            </div>
-          </div>
-          <div className="resume-directory-skeleton resume-directory-skeleton--line" />
-          <div className="flex gap-2 mt-auto">
-            <div className="resume-directory-skeleton resume-directory-skeleton--btn flex-1" />
-            <div className="resume-directory-skeleton resume-directory-skeleton--btn flex-1" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export function DirectoryPage({
   onSelect,
@@ -117,9 +58,6 @@ export function DirectoryPage({
   const [sortMode, setSortMode] = useState<DirectorySortMode>('recent');
   const [inputValue, setInputValue] = useState(query);
   const [page, setPage] = useState(1);
-  const peekTitleId = useId();
-  const peekRef = useRef<HTMLDivElement>(null);
-  useFocusTrap(peekResume !== null, peekRef, { onEscape: () => setPeekResume(null) });
   const fetchRequestRef = useRef(0);
   const openRequestRef = useRef(0);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -305,6 +243,7 @@ export function DirectoryPage({
     <div className="resume-directory-shell flex flex-1 flex-col min-h-0">
       <div className="resume-directory-discover shrink-0">
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           data-icon-only
@@ -312,7 +251,7 @@ export function DirectoryPage({
           aria-label="Back to Résumé Studio"
           title="Back to Résumé Studio"
         >
-          <ArrowLeft size={16} aria-hidden />
+          <ArrowLeftIcon size={16} aria-hidden />
         </button>
         <div className="resume-directory-discover__copy">
           <h2 className="resume-directory-discover__title">Public résumés</h2>
@@ -321,7 +260,7 @@ export function DirectoryPage({
           ) : null}
         </div>
         <div className="resume-directory-search__box relative">
-          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3" />
+          <SearchIcon className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3" />
           <input
             type="search"
             value={inputValue}
@@ -346,6 +285,7 @@ export function DirectoryPage({
           >
             {DIRECTORY_TRACKS.map((track) => (
               <button
+                tabIndex={0}
                 key={track.id}
                 type="button"
                 aria-pressed={trackFilter === track.id}
@@ -380,9 +320,10 @@ export function DirectoryPage({
           className="mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-bad/30 bg-panel px-3 py-1.5 text-bad sm:mx-4"
           role="alert"
         >
-          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <AlertTriangleIcon className="h-4 w-4 shrink-0" />
           <p className={cn('flex-1', chromeText.sm)}>{openError}</p>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setOpenError('')}
             className="text-xs font-medium underline hover:no-underline"
@@ -417,7 +358,7 @@ export function DirectoryPage({
               hint={loadError}
               actions={
                 <Button size="sm" onClick={() => void fetchDirectory()}>
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                  <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
                   Retry
                 </Button>
               }
@@ -491,123 +432,18 @@ export function DirectoryPage({
       </div>
 
       {peekResume ? (
-        <div
-          ref={peekRef}
-          className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={peekTitleId}
-          data-testid="directory-quick-peek-modal"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPeekResume(null);
+        <DirectoryPeekModal
+          resume={peekResume}
+          onClose={() => setPeekResume(null)}
+          onView={(chosen) => {
+            setPeekResume(null);
+            onSelect(chosen);
           }}
-        >
-          <div className="jobs-card flex max-h-[85vh] w-full max-w-2xl flex-col gap-3 overflow-hidden bg-panel p-4 shadow-xl">
-            <header className="flex items-start justify-between gap-2 border-b border-edge pb-2.5">
-              <div className="min-w-0">
-                <h3 id={peekTitleId} className="truncate text-base font-semibold text-ink">
-                  {peekResume.title || 'Public résumé'}
-                </h3>
-                {peekResume.mapping.contact?.headline ? (
-                  <p className="truncate text-xs text-ink2">
-                    {peekResume.mapping.contact.headline}
-                  </p>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => setPeekResume(null)}
-                aria-label="Close quick peek"
-                className="jobs-btn-soft"
-                data-icon-only
-              >
-                <X className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            </header>
-
-            <div className="grid gap-3 overflow-y-auto pr-1 text-xs">
-              {peekResume.mapping.summary ? (
-                <div>
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                    Summary
-                  </span>
-                  <p className="mt-1 leading-relaxed text-ink2">{peekResume.mapping.summary}</p>
-                </div>
-              ) : null}
-
-              {(peekResume.mapping.skills ?? []).length > 0 ? (
-                <div>
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                    Skills ({peekResume.mapping.skills.length})
-                  </span>
-                  <div className="mt-1.5 flex flex-wrap gap-1">
-                    {peekResume.mapping.skills.slice(0, 18).map((skill) => (
-                      <span key={skill.name} className="resume-chip">
-                        {skill.name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {(peekResume.mapping.experience ?? []).length > 0 ? (
-                <div>
-                  <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink3">
-                    Experience ({peekResume.mapping.experience.length})
-                  </span>
-                  <ul className="mt-1.5 grid gap-2">
-                    {peekResume.mapping.experience.slice(0, 4).map((role, idx) => (
-                      <li
-                        key={`${role.company}-${role.role}-${idx}`}
-                        className="rounded-lg border border-edge bg-surface/60 p-2.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <strong className="text-ink">
-                            {[role.role, role.company].filter(Boolean).join(' · ')}
-                          </strong>
-                          <span className="text-[11px] text-ink3">
-                            {[role.start, role.current ? 'Present' : role.end]
-                              .filter(Boolean)
-                              .join(' – ')}
-                          </span>
-                        </div>
-                        {(role.bullets ?? [])[0]?.text ? (
-                          <p className="mt-1 line-clamp-2 text-ink2">{role.bullets[0]!.text}</p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-
-            <footer className="flex items-center justify-end gap-2 border-t border-edge pt-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  const chosen = peekResume;
-                  setPeekResume(null);
-                  onSelect(chosen);
-                }}
-                className="jobs-btn-soft"
-              >
-                View in Studio
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const chosen = peekResume;
-                  setPeekResume(null);
-                  onCustomize(chosen);
-                }}
-                className="jobs-btn-hue"
-              >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
-                Tailor this résumé
-              </button>
-            </footer>
-          </div>
-        </div>
+          onCustomize={(chosen) => {
+            setPeekResume(null);
+            onCustomize(chosen);
+          }}
+        />
       ) : null}
     </div>
   );

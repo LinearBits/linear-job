@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, FileText, Mail, Send } from 'lucide-react';
+import { CheckIcon, CopyIcon, FileTextIcon, MailIcon, SendIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import type { FollowUpDraft, Kit } from './kitsApi';
@@ -29,6 +29,7 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   useEffect(() => () => window.clearTimeout(resetTimer.current), []);
   return (
     <button
+      tabIndex={0}
       type="button"
       className="jobs-btn-soft ml-auto shrink-0"
       aria-label={
@@ -47,9 +48,9 @@ function CopyButton({ text, label }: { text: string; label: string }) {
       }
     >
       {state === 'copied' ? (
-        <Check className="size-3.5" aria-hidden />
+        <CheckIcon className="size-3.5" aria-hidden />
       ) : (
-        <Copy className="size-3.5" aria-hidden />
+        <CopyIcon className="size-3.5" aria-hidden />
       )}
       {state === 'copied' ? 'Copied' : state === 'failed' ? 'Copy blocked' : 'Copy'}
     </button>
@@ -64,7 +65,7 @@ function DocumentCard({
   copyLabel,
   children,
 }: {
-  icon: typeof Mail;
+  icon: typeof MailIcon;
   title: string;
   meta?: string;
   copy: string;
@@ -118,7 +119,7 @@ export function KitDocuments({
   return (
     <div className={cn('grid min-w-0 gap-3', className)}>
       <p className="flex min-w-0 items-center gap-2 rounded-lg bg-[var(--jobs-muted-fill)] px-3 py-2 text-[length:var(--fs-xs)] text-ink2">
-        <FileText className="size-3.5 shrink-0 text-ink3" aria-hidden />
+        <FileTextIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
         {kit.resumeVariantId
           ? 'A tailored copy of your résumé is attached to this application.'
           : 'Your résumé is attached to this application as it is.'}
@@ -126,7 +127,7 @@ export function KitDocuments({
       <div className={cn('grid min-w-0 items-start gap-3', columns && 'md:grid-cols-2')}>
         {letter ? (
           <DocumentCard
-            icon={Mail}
+            icon={MailIcon}
             title="Cover letter"
             meta={
               letter.source === 'ai'
@@ -145,7 +146,7 @@ export function KitDocuments({
         ) : null}
         {kit.followUp ? (
           <DocumentCard
-            icon={Send}
+            icon={SendIcon}
             title="Follow-up email"
             meta={
               kit.followUp.usedAi

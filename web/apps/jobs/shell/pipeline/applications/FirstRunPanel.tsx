@@ -1,21 +1,21 @@
 import type { ReactNode } from 'react';
-import { ArrowRightLeft, BellRing, Link2, type LucideIcon } from 'lucide-react';
+import { ArrowRightLeftIcon, BellRingIcon, Link2Icon, type LucideIcon } from 'lucide-react';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { BoardPreview } from './PipelineBoard';
 
 const FIRST_RUN_STEPS: { icon: LucideIcon; title: string; body: string }[] = [
   {
-    icon: Link2,
+    icon: Link2Icon,
     title: 'Save a role',
     body: 'Save from Search, or paste a link from any careers site.',
   },
   {
-    icon: ArrowRightLeft,
+    icon: ArrowRightLeftIcon,
     title: 'Move it as you hear back',
     body: 'Drag cards from Saved to Offer, or press Shift and an arrow key.',
   },
   {
-    icon: BellRing,
+    icon: BellRingIcon,
     title: 'Never drop a thread',
     body: 'Notes, contacts, follow-ups, and replies stay with each card.',
   },

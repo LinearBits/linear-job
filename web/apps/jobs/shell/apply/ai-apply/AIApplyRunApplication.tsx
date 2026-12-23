@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Check, FileText, Loader2, Pencil } from 'lucide-react';
+import { CheckIcon, FileTextIcon, Loader2Icon, PencilIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {
@@ -139,15 +139,16 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
         </h4>
         {pendingReview > 0 ? (
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             disabled={busy !== null}
             onClick={() => void review({})}
           >
             {busy === '*' ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <Check className="size-3.5" aria-hidden />
+              <CheckIcon className="size-3.5" aria-hidden />
             )}
             Mark all correct
           </button>
@@ -160,7 +161,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
         </p>
       ) : !data ? (
         <p className="flex items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
-          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
           Loading…
         </p>
       ) : (
@@ -168,7 +169,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
           {docs ? (
             <div className="flex flex-col gap-1.5 text-[12px]">
               <p className="flex items-center gap-1.5 text-ink">
-                <FileText className="size-3.5 text-ink3" aria-hidden />
+                <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
                 {runResumeLabel(docs)}
               </p>
               {docs.coverLetter ? (
@@ -265,6 +266,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                           />
                         )}
                         <button
+                          tabIndex={0}
                           type="submit"
                           className={APPLY_BTN_PRIMARY}
                           disabled={!draft.trim() || busy !== null}
@@ -272,6 +274,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                           Save
                         </button>
                         <button
+                          tabIndex={0}
                           type="button"
                           className={APPLY_BTN_SOFT}
                           onClick={() => {
@@ -304,6 +307,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                         <span className="flex shrink-0 gap-1">
                           {needsReview(a) ? (
                             <button
+                              tabIndex={0}
                               type="button"
                               className={APPLY_BTN_SOFT}
                               aria-label={`Mark answer to "${a.label}" correct`}
@@ -311,13 +315,14 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                               onClick={() => void review({ key: a.key })}
                             >
                               {busy === a.key ? (
-                                <Loader2 className="size-3 animate-spin" aria-hidden />
+                                <Loader2Icon className="size-3 animate-spin" aria-hidden />
                               ) : (
-                                <Check className="size-3" aria-hidden />
+                                <CheckIcon className="size-3" aria-hidden />
                               )}
                             </button>
                           ) : null}
                           <button
+                            tabIndex={0}
                             type="button"
                             className={APPLY_BTN_SOFT}
                             aria-label={`Correct answer to "${a.label}"`}
@@ -328,7 +333,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
                               setFieldError(null);
                             }}
                           >
-                            <Pencil className="size-3" aria-hidden />
+                            <PencilIcon className="size-3" aria-hidden />
                           </button>
                         </span>
                       </div>

@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { XIcon } from 'lucide-react';
 import { RawJsonView } from '@linearbits/sdk/ui';
 import type { SavedSearchFeedConfig, WebhookTestResult } from '@jobs/shell/jobs/data/featuresApi';
 
@@ -36,12 +36,13 @@ export function SavedSearchFeedEditor({
           {searchName ? ` · ${searchName}` : ''}
         </span>
         <button
+          tabIndex={0}
           type="button"
           onClick={onClose}
           className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 hover:bg-panel hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           aria-label="Close feed settings"
         >
-          <X className="size-3.5" />
+          <XIcon className="size-3.5" />
         </button>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -53,6 +54,7 @@ export function SavedSearchFeedEditor({
           className="h-7 min-w-[12rem] flex-1 rounded-md border border-edge bg-panel px-2 text-ink"
         />
         <button
+          tabIndex={0}
           type="button"
           onClick={() => onSaveFeed(false)}
           className="jobs-primary-btn h-7 rounded-md px-2.5 font-semibold"
@@ -61,6 +63,7 @@ export function SavedSearchFeedEditor({
         </button>
         {feed?.feedToken && (
           <button
+            tabIndex={0}
             type="button"
             onClick={() => onSaveFeed(true)}
             className="h-7 rounded-md border border-edge px-2.5 font-semibold text-ink2 hover:bg-panel"
@@ -70,6 +73,7 @@ export function SavedSearchFeedEditor({
           </button>
         )}
         <button
+          tabIndex={webhookTestBusy ? -1 : 0}
           type="button"
           disabled={webhookTestBusy}
           onClick={() => onRunWebhookTest(true)}
@@ -78,6 +82,7 @@ export function SavedSearchFeedEditor({
           Preview payload
         </button>
         <button
+          tabIndex={0}
           type="button"
           disabled={webhookTestBusy || !webhookDraft.trim()}
           onClick={() => onRunWebhookTest(false)}
@@ -97,6 +102,7 @@ export function SavedSearchFeedEditor({
                   : `Delivery failed: ${webhookTest.error || `HTTP ${webhookTest.statusCode ?? 500}`}`}
             </span>
             <button
+              tabIndex={0}
               type="button"
               onClick={onDismissWebhookTest}
               className="rounded text-ink3 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"

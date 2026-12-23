@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Calculator, Printer } from 'lucide-react';
+import { CalculatorIcon, PrinterIcon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { guideText, readGuide } from './GuidesData';
@@ -115,11 +115,12 @@ function Worksheet({
         <p>These entries clear when you close the calculator.</p>
       </section>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-btn-soft"
         onClick={() => root.current && printWorksheet(root.current)}
       >
-        <Printer size={15} aria-hidden /> Print worksheet
+        <PrinterIcon size={15} aria-hidden /> Print worksheet
       </button>
       <GuideMarkup
         guide={guide}
@@ -161,7 +162,7 @@ export function RecordsCalculator(props: Props) {
     return () => request.abort();
   }, [file, files, readText, attempt]);
   return (
-    <SideSheet title="Hours calculator" icon={Calculator} onClose={close}>
+    <SideSheet title="Hours calculator" icon={CalculatorIcon} onClose={close}>
       {worksheet ? (
         <Worksheet {...props} worksheet={worksheet} />
       ) : worksheet === null ? (

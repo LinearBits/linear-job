@@ -8,7 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Building2, ExternalLink, Linkedin, type LucideIcon } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  Building2Icon,
+  ExternalLinkIcon,
+  LinkedinIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { jobSearchPath } from '@jobs/shell/market/marketPaths';
 import type { CompanyProfile } from '@jobs/lib/types/jobTypes';
 import { HoverCardPanel, useHoverCardController } from '@jobs/components/hover-card';
@@ -167,17 +173,17 @@ export function CompanyPopoverBody({
       {website || linkedin || careers ? (
         <div className="company-popover__links">
           {website ? (
-            <ExternalLinkItem href={website} icon={ExternalLink}>
+            <ExternalLinkItem href={website} icon={ExternalLinkIcon}>
               Website
             </ExternalLinkItem>
           ) : null}
           {linkedin ? (
-            <ExternalLinkItem href={linkedin} icon={Linkedin}>
+            <ExternalLinkItem href={linkedin} icon={LinkedinIcon}>
               LinkedIn
             </ExternalLinkItem>
           ) : null}
           {careers ? (
-            <ExternalLinkItem href={careers} icon={Building2}>
+            <ExternalLinkItem href={careers} icon={Building2Icon}>
               Careers
             </ExternalLinkItem>
           ) : null}
@@ -196,6 +202,7 @@ export function CompanyPopoverBody({
         </span>
         {onFilterByCompany && slug ? (
           <button
+            tabIndex={0}
             type="button"
             className="company-popover__cta"
             onClick={() => onFilterByCompany(slug)}
@@ -205,7 +212,7 @@ export function CompanyPopoverBody({
         ) : rolesLink && (slug || name) && profile && profile.activeJobCount > 0 ? (
           <Link to={jobSearchPath({ company: slug || name })} className="company-popover__cta">
             View roles
-            <ArrowRight className="h-3 w-3" aria-hidden />
+            <ArrowRightIcon className="h-3 w-3" aria-hidden />
           </Link>
         ) : null}
       </div>

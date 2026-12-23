@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { LockKeyhole } from 'lucide-react';
+import { LockKeyholeIcon } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { usePrivateWorkspaceAccessState, useWorkspaceIdentity } from './WorkspaceAccess';
@@ -139,7 +139,7 @@ export function PrivateReminderLink() {
       className="ph-no-capture flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-3 py-2 text-[length:var(--fs-xs)] text-ink hover:bg-[var(--jobs-muted-fill)]"
     >
       <span className="inline-flex items-center gap-1.5 font-medium">
-        <LockKeyhole className="size-3.5" aria-hidden /> Private follow-ups
+        <LockKeyholeIcon className="size-3.5" aria-hidden /> Private follow-ups
       </span>
       <span className="tabular-nums text-ink2">
         {reminders.overdue} overdue · {reminders.due - reminders.overdue} due today

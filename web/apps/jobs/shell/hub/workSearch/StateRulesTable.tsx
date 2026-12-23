@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react';
 import {
-  ExternalLink,
-  FileCheck2,
-  FileDown,
-  FileText,
-  Info,
-  Layers,
-  Search,
-  X,
+  ExternalLinkIcon,
+  FileCheck2Icon,
+  FileDownIcon,
+  FileTextIcon,
+  InfoIcon,
+  LayersIcon,
+  SearchIcon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -27,17 +27,17 @@ const COVERAGE: Record<Coverage, { label: string; detail: string; icon: LucideIc
   filled: {
     label: 'Official form filled in',
     detail: 'We fill in the state’s own form for you.',
-    icon: FileCheck2,
+    icon: FileCheck2Icon,
   },
   linked: {
     label: 'Generic log + state form',
     detail: 'You get our log; the state’s form is one click away.',
-    icon: ExternalLink,
+    icon: ExternalLinkIcon,
   },
   generic: {
     label: 'Generic log',
     detail: 'The state has no form; our log is your record.',
-    icon: FileText,
+    icon: FileTextIcon,
   },
 };
 
@@ -112,11 +112,11 @@ export function StateRulesTable({
           <span className="text-[length:var(--fs-xs)] font-normal tabular-nums text-ink3">
             {WORK_SEARCH_STATE_LIST.length}
           </span>
-          <Info className="size-3.5 text-ink3" aria-hidden />
+          <InfoIcon className="size-3.5 text-ink3" aria-hidden />
         </h3>
         <FilterDropdown
           label="Form"
-          icon={Layers}
+          icon={LayersIcon}
           value={coverage === 'all' ? null : COVERAGE[coverage].label}
           active={coverage !== 'all'}
           onClear={() => setCoverage('all')}
@@ -157,7 +157,7 @@ export function StateRulesTable({
         </FilterDropdown>
         <label className="relative ml-auto block w-full sm:w-56">
           <span className="sr-only">Find your state</span>
-          <Search
+          <SearchIcon
             className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
             aria-hidden
           />
@@ -169,12 +169,13 @@ export function StateRulesTable({
           />
           {query ? (
             <button
+              tabIndex={0}
               type="button"
               aria-label="Clear the state search"
               onClick={() => setQuery('')}
               className="absolute right-1.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-ink3 hover:bg-panel2 hover:text-ink"
             >
-              <X className="size-3.5" aria-hidden />
+              <XIcon className="size-3.5" aria-hidden />
             </button>
           ) : null}
         </label>
@@ -246,7 +247,7 @@ export function StateRulesTable({
                             className="inline-flex shrink-0 items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
                           >
                             State form
-                            <ExternalLink className="size-3" aria-hidden />
+                            <ExternalLinkIcon className="size-3" aria-hidden />
                           </a>
                         ) : null}
                       </span>
@@ -262,7 +263,7 @@ export function StateRulesTable({
                           aria-label={`View ${state.name} rules`}
                           onClick={() => onInspectRules(state.code)}
                         >
-                          <Info className="size-3.5" aria-hidden />
+                          <InfoIcon className="size-3.5" aria-hidden />
                           Rules
                         </Button>
                         <Button
@@ -271,7 +272,7 @@ export function StateRulesTable({
                           aria-label={`Export a work search record for ${state.name}`}
                           onClick={() => onOpenExport(state.code)}
                         >
-                          <FileDown className="size-3.5" aria-hidden />
+                          <FileDownIcon className="size-3.5" aria-hidden />
                           Export
                         </Button>
                       </div>
@@ -284,6 +285,7 @@ export function StateRulesTable({
           {narrowed ? null : (
             <div className="border-t border-[var(--jobs-hairline)] px-3.5 py-1.5">
               <button
+                tabIndex={0}
                 type="button"
                 aria-expanded={allStates}
                 onClick={() => setAllStates((open) => !open)}

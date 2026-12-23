@@ -1,5 +1,5 @@
 import { useState, type InputHTMLAttributes } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import type { ResumeEditorState } from './useResumeEditorState';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
@@ -125,11 +125,12 @@ export function SectionHead({
       </h3>
       {!readOnly && onAdd && (
         <button
+          tabIndex={0}
           type="button"
           onClick={onAdd}
           className="resume-editor-add inline-flex items-center gap-1 rounded-md border border-edge bg-panel px-1.5 py-0.5 text-[11px] text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
         >
-          <Plus className="h-3 w-3" aria-hidden /> {addLabel}
+          <PlusIcon className="h-3 w-3" aria-hidden /> {addLabel}
         </button>
       )}
     </div>
@@ -171,12 +172,13 @@ export function StringListSection({
             />
             {!readOnly && (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onChange(items.filter((_, idx) => idx !== i))}
                 className="resume-editor-remove rounded-md border border-edge bg-panel2 px-1.5 py-1.5 text-ink3 hover:text-bad hover:border-bad/40"
                 aria-label={`Remove ${title} ${i + 1}`}
               >
-                <Trash2 className="h-3 w-3" aria-hidden />
+                <Trash2Icon className="h-3 w-3" aria-hidden />
               </button>
             )}
           </div>

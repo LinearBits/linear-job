@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Flag } from 'lucide-react';
+import { FlagIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import {
@@ -48,7 +48,7 @@ export function ReportPostingDialog({
     <PipelineDialog
       title="Report posting"
       description={`What is wrong with this ${company} posting?`}
-      icon={Flag}
+      icon={FlagIcon}
       className="max-w-lg"
       onClose={onClose}
     >

@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react';
-import { ArrowRight, Check, Sparkles, Target } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, SparklesIcon, TargetIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { LandingFeedbackBadge, LandingLink } from '@/shell/landing/LandingPrimitives';
 import type { LandingNavigate } from '@/shell/landing/landingNav';
@@ -51,6 +51,7 @@ export function JobsLiveFeedbackStage({
         <div className="flex gap-1.5" role="group" aria-label="Sample target roles">
           {DEMO_ROLES.map((item, idx) => (
             <button
+              tabIndex={0}
               key={item.id}
               type="button"
               aria-pressed={idx === roleIdx}
@@ -71,7 +72,7 @@ export function JobsLiveFeedbackStage({
           ))}
         </div>
         <span className="inline-flex items-center gap-1 rounded-full border border-border-brand bg-surface-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-accent">
-          <Target className="size-3" aria-hidden="true" />
+          <TargetIcon className="size-3" aria-hidden="true" />
           {match}% fit
         </span>
       </div>
@@ -100,7 +101,7 @@ export function JobsLiveFeedbackStage({
                   : 'border-border-muted bg-surface-75 text-foreground-light',
               )}
             >
-              {tailored && <Check className="size-3 text-accent" aria-hidden="true" />}
+              {tailored && <CheckIcon className="size-3 text-accent" aria-hidden="true" />}
               {skill}
             </span>
           ))}
@@ -108,14 +109,16 @@ export function JobsLiveFeedbackStage({
 
         <div className="flex flex-wrap items-center gap-2">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setTailored(true)}
             className="lb-btn lb-btn--primary lb-btn--sm"
           >
-            <Sparkles className="size-3.5" aria-hidden="true" />
+            <SparklesIcon className="size-3.5" aria-hidden="true" />
             {tailored ? 'Résumé tailored' : 'Tailor résumé & kit'}
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setStageIdx((curr) => (curr + 1) % STAGES.length)}
             className="lb-btn lb-btn--ghost lb-btn--sm"
@@ -148,7 +151,7 @@ export function JobsLiveFeedbackStage({
             className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
           >
             {signedIn ? 'Open Pipeline' : 'Browse open roles'}
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </LandingLink>
         </div>
       </div>

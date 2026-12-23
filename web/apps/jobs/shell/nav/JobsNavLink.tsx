@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Check, Lock, type LucideIcon } from 'lucide-react';
+import { CheckIcon, LockIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { JobsHue } from '@jobs/design/jobsHue';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
@@ -81,8 +81,8 @@ export function JobsNavLink({
         {label}
         {menuItem && subtitle ? <span className="jobs-nav-subtitle">{subtitle}</span> : null}
       </span>
-      {locked ? <Lock className="jobs-nav-lock" aria-hidden /> : null}
-      {menuItem && active ? <Check className="jobs-nav-check" aria-hidden /> : null}
+      {locked ? <LockIcon className="jobs-nav-lock" aria-hidden /> : null}
+      {menuItem && active ? <CheckIcon className="jobs-nav-check" aria-hidden /> : null}
       {badge ? <NavCount badge={badge} /> : null}
     </Link>
   );

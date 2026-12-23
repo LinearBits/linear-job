@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileTextIcon, Loader2Icon } from 'lucide-react';
 import {
   getResumeApplicationStats,
   type ResumeApplicationStat,
@@ -109,17 +109,18 @@ export function ResumePerformanceCard({
     <section className="grid gap-2 border-t border-[var(--jobs-hairline)] pt-3">
       <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink">
         <span className="inline-flex items-center gap-1.5">
-          <FileText className="h-3.5 w-3.5 text-accent" aria-hidden />
+          <FileTextIcon className="h-3.5 w-3.5 text-accent" aria-hidden />
           Résumé version performance
         </span>
         {signedIn && !serverStats ? (
           <button
+            tabIndex={loading ? -1 : 0}
             type="button"
             disabled={loading}
             onClick={() => void refreshFromServer()}
             className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3 hover:text-ink hover:underline"
           >
-            {loading ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+            {loading ? <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> : null}
             All history
           </button>
         ) : null}

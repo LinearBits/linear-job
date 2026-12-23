@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Award, CheckCircle2, Loader2 } from 'lucide-react';
+import { AwardIcon, CheckCircle2Icon, Loader2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { PipelineDialog } from '../PipelineDialog';
@@ -53,7 +53,7 @@ export function AcceptOfferDialog({
     <PipelineDialog
       title="Accept offer"
       description={`${title} at ${company} will be marked hired.`}
-      icon={Award}
+      icon={AwardIcon}
       onClose={onClose}
     >
       <form onSubmit={(event) => void handleSubmit(event)} className="grid">
@@ -114,9 +114,9 @@ export function AcceptOfferDialog({
           </Button>
           <Button type="submit" variant="primary" size="sm" disabled={busy}>
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+              <CheckCircle2Icon className="h-3.5 w-3.5" aria-hidden />
             )}
             Accept offer
           </Button>

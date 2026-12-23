@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Loader2, Plus } from 'lucide-react';
+import { Loader2Icon, PlusIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { AccountMutesSection } from '@jobs/shell/hub/job-search/AccountMutesSection';
 import { upsertJobMute } from '@jobs/shell/jobs/data/featuresApi';
@@ -68,14 +68,15 @@ export function BlockedMutesCard({ onChanged }: { onChanged: () => void }) {
           className={cn(APPLY_INPUT, 'h-8 min-w-0 flex-1')}
         />
         <button
+          tabIndex={0}
           type="submit"
           disabled={saving || keyword.trim().length < 2}
           className={APPLY_BTN_SOFT}
         >
           {saving ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
           ) : (
-            <Plus className="size-3.5" aria-hidden />
+            <PlusIcon className="size-3.5" aria-hidden />
           )}
           Mute keyword
         </button>

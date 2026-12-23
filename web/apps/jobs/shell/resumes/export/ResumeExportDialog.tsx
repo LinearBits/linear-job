@@ -1,19 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  Braces,
-  Check,
-  ClipboardCopy,
-  CloudUpload,
-  EyeOff,
-  FileCode2,
-  FileText,
-  FileType2,
-  Globe,
-  Languages,
-  Loader2,
-  Printer,
-  ShieldCheck,
+  AlertTriangleIcon,
+  EyeOffIcon,
+  FileTextIcon,
+  FileType2Icon,
+  GlobeIcon,
+  LanguagesIcon,
+  Loader2Icon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { countLabel } from '@/lib/utils/plural';
@@ -23,15 +17,9 @@ import { listResumePlaceholders } from '../ai/resumeAiDiff';
 import { dateReport } from '../studio/resumeFixers';
 import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
-import {
-  downloadTextFile,
-  jsonResume,
-  resumeFileStem,
-  resumeLatex,
-  resumeMarkdown,
-} from './resumeMarkdown';
+import { resumeFileStem } from './resumeMarkdown';
 import { resumePlainText } from './resumePlainText';
-import { resumeStandaloneHtml } from './resumePortableImport';
+import { ResumeExportMoreFormats } from './ResumeExportMoreFormats';
 
 interface PreflightCheck {
   id: string;
@@ -231,7 +219,7 @@ export function ResumeExportDialog({
         titleId={titleId}
         title="Preview and export"
         description="Check the page, then download it in the format you need."
-        icon={FileText}
+        icon={FileTextIcon}
         hue="indigo"
         onClose={onClose}
         closeLabel="Close preview and export"
@@ -246,20 +234,21 @@ export function ResumeExportDialog({
               title={checks.map((c) => `${c.ok ? '✓' : '!'} ${c.label}: ${c.detail}`).join('\n')}
             >
               {passedCount === checks.length ? (
-                <ShieldCheck className="h-3.5 w-3.5 text-good" aria-hidden />
+                <ShieldCheckIcon className="h-3.5 w-3.5 text-good" aria-hidden />
               ) : (
-                <AlertTriangle className="h-3.5 w-3.5 text-warn" aria-hidden />
+                <AlertTriangleIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
               )}
               ATS check: {passedCount}/{countLabel(checks.length, 'check')} passed
             </span>
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={redactContact}
               onClick={() => setRedactContact((v) => !v)}
               className="resume-focus-chip inline-flex items-center gap-1"
               title="Preview or export with email, phone, location, and links hidden"
             >
-              <EyeOff className="h-3 w-3" aria-hidden />
+              <EyeOffIcon className="h-3 w-3" aria-hidden />
               {redactContact ? 'Contact details hidden' : 'Hide contact details'}
             </button>
           </div>
@@ -305,7 +294,7 @@ export function ResumeExportDialog({
                   className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2.5 py-1.5 text-[length:var(--fs-xs)]"
                 >
                   <span className="flex items-center gap-1.5 font-medium text-ink">
-                    <AlertTriangle className="h-3.5 w-3.5 text-warn" aria-hidden />
+                    <AlertTriangleIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
                     {c.label}
                   </span>
                   <span className="text-[length:var(--fs-2xs)] text-ink3">{c.detail}</span>
@@ -329,6 +318,7 @@ export function ResumeExportDialog({
 
           <div className="rstudio-export-formats" role="group" aria-label="Download formats">
             <button
+              tabIndex={0}
               type="button"
               disabled={exporting || savingAndExporting || Boolean(serverExportBlocked)}
               title={serverExportBlocked}
@@ -336,9 +326,9 @@ export function ResumeExportDialog({
               className="rstudio-export-tile rstudio-export-tile--primary"
             >
               {exporting || savingAndExporting ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
               ) : (
-                <FileText className="h-4 w-4" aria-hidden />
+                <FileTextIcon className="h-4 w-4" aria-hidden />
               )}
               <span>
                 <strong>Selectable PDF</strong>
@@ -350,6 +340,7 @@ export function ResumeExportDialog({
 
             {!isGuest ? (
               <button
+                tabIndex={0}
                 type="button"
                 disabled={exportingDocx || savingAndExporting || Boolean(serverExportBlocked)}
                 title={serverExportBlocked}
@@ -357,9 +348,9 @@ export function ResumeExportDialog({
                 className="rstudio-export-tile"
               >
                 {exportingDocx ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
-                  <FileType2 className="h-4 w-4" aria-hidden />
+                  <FileType2Icon className="h-4 w-4" aria-hidden />
                 )}
                 <span>
                   <strong>Word (DOCX)</strong>
@@ -372,6 +363,7 @@ export function ResumeExportDialog({
 
             {isGuest && redactContact ? (
               <button
+                tabIndex={redactedPdfBusy ? -1 : 0}
                 type="button"
                 disabled={redactedPdfBusy}
                 onClick={() => {
@@ -387,9 +379,9 @@ export function ResumeExportDialog({
                 className="rstudio-export-tile"
               >
                 {redactedPdfBusy ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
                 ) : (
-                  <EyeOff className="h-4 w-4" aria-hidden />
+                  <EyeOffIcon className="h-4 w-4" aria-hidden />
                 )}
                 <span>
                   <strong>Redacted PDF</strong>
@@ -399,165 +391,32 @@ export function ResumeExportDialog({
             ) : null}
           </div>
 
-          {/* The everyday two lead; the rest are one-line rows (their notes are tooltips). */}
-          <div className="grid gap-1">
-            <p className="text-[length:var(--fs-2xs)] font-medium text-ink3">More formats</p>
-            <div className="rstudio-export-rows" role="group" aria-label="More formats">
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(`${stem}.tex`, resumeLatex(exportMapping), 'application/x-tex')
-                }
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                <FileCode2 className="h-4 w-4" aria-hidden />
-                <span>
-                  <strong>LaTeX (.tex)</strong>
-                  <small>
-                    {redactContact ? 'Redacted Overleaf source' : 'For Overleaf or TeX'}
-                  </small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(`${stem}.md`, resumeMarkdown(exportMapping), 'text/markdown')
-                }
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                <FileCode2 className="h-4 w-4" aria-hidden />
-                <span>
-                  <strong>Markdown</strong>
-                  <small>
-                    {redactContact ? 'Redacted plain text file' : 'Plain text with headings'}
-                  </small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(
-                    `${stem}.resume.json`,
-                    `${JSON.stringify(jsonResume(exportMapping), null, 2)}\n`,
-                    'application/json',
-                  )
-                }
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                <Braces className="h-4 w-4" aria-hidden />
-                <span>
-                  <strong>JSON Resume</strong>
-                  <small>{redactContact ? 'Redacted open format' : 'Open résumé format'}</small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  downloadTextFile(
-                    `${stem}.html`,
-                    resumeStandaloneHtml(mapping, title, { redactContact }),
-                    'text/html',
-                  )
-                }
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                <Globe className="h-4 w-4" aria-hidden />
-                <span>
-                  <strong>HTML page</strong>
-                  <small>
-                    {redactContact ? 'Redacted single web page' : 'One printable web page'}
-                  </small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => copyText('plain', plainText, 'Plain text résumé')}
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                {copiedId === 'plain' ? (
-                  <Check className="h-4 w-4 text-good" aria-hidden />
-                ) : (
-                  <ClipboardCopy className="h-4 w-4" aria-hidden />
-                )}
-                <span>
-                  <strong>Copy plain text</strong>
-                  <small>For paste-only job forms</small>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="rstudio-export-tile rstudio-export-tile--row"
-              >
-                <Printer className="h-4 w-4" aria-hidden />
-                <span>
-                  <strong>Print</strong>
-                  <small>Your browser’s print dialog</small>
-                </span>
-              </button>
-
-              {!isGuest && !readOnly ? (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={
-                      storageExporting || savingAndExporting || Boolean(serverExportBlocked)
-                    }
-                    title={serverExportBlocked}
-                    onClick={() =>
-                      void ensureSavedThen(() => onExportStorage(storageFormat, { redactContact }))
-                    }
-                    className="rstudio-export-tile rstudio-export-tile--row flex-1"
-                  >
-                    {storageExporting ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                    ) : (
-                      <CloudUpload className="h-4 w-4" aria-hidden />
-                    )}
-                    <span>
-                      <strong>Save to storage ({storageFormat.toUpperCase()})</strong>
-                      <small>
-                        {redactContact
-                          ? `Redacted ${storageFormat.toUpperCase()} to connected storage`
-                          : `${storageFormat.toUpperCase()} copy to your connected storage`}
-                      </small>
-                    </span>
-                  </button>
-                  <div
-                    className="inline-flex rounded-lg border border-edge bg-panel p-0.5 text-[11px]"
-                    role="group"
-                    aria-label="Storage format"
-                  >
-                    {(['docx', 'pdf'] as const).map((fmt) => (
-                      <button
-                        key={fmt}
-                        type="button"
-                        aria-pressed={storageFormat === fmt}
-                        onClick={() => setStorageFormat(fmt)}
-                        className={
-                          storageFormat === fmt
-                            ? 'rounded-md bg-[var(--accent)] px-2 py-1 font-medium text-white'
-                            : 'rounded-md px-2 py-1 text-ink3 hover:text-ink'
-                        }
-                      >
-                        {fmt.toUpperCase()}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          </div>
+          <ResumeExportMoreFormats
+            stem={stem}
+            title={title}
+            mapping={mapping}
+            exportMapping={exportMapping}
+            plainText={plainText}
+            redactContact={redactContact}
+            copiedId={copiedId}
+            isGuest={isGuest}
+            readOnly={readOnly}
+            storageFormat={storageFormat}
+            storageExporting={storageExporting}
+            savingAndExporting={savingAndExporting}
+            serverExportBlocked={serverExportBlocked}
+            onCopyText={copyText}
+            onSetStorageFormat={setStorageFormat}
+            onExportStorage={() =>
+              void ensureSavedThen(() => onExportStorage(storageFormat, { redactContact }))
+            }
+          />
 
           {onOpenShare || onOpenTranslate ? (
             <div className="flex flex-wrap items-center gap-2 border-t border-edge pt-3">
               {onOpenShare ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     onClose();
@@ -565,12 +424,13 @@ export function ResumeExportDialog({
                   }}
                   className="jobs-btn-soft"
                 >
-                  <Globe className="h-3.5 w-3.5" aria-hidden />
+                  <GlobeIcon className="h-3.5 w-3.5" aria-hidden />
                   Share public link
                 </button>
               ) : null}
               {onOpenTranslate ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     onClose();
@@ -578,7 +438,7 @@ export function ResumeExportDialog({
                   }}
                   className="jobs-btn-soft"
                 >
-                  <Languages className="h-3.5 w-3.5" aria-hidden />
+                  <LanguagesIcon className="h-3.5 w-3.5" aria-hidden />
                   Translate résumé
                 </button>
               ) : null}

@@ -1,4 +1,4 @@
-import { Lightbulb, ShieldCheck, Sparkles } from 'lucide-react';
+import { LightbulbIcon, ShieldCheckIcon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { JobMatch } from '@jobs/shell/jobs/data/jobsApi';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
@@ -33,8 +33,13 @@ export function JobMatchBreakdownPanel({
             {match.verdict ?? `${match.score}% skill match`}
           </p>
         </div>
-        <button type="button" onClick={onOpenResumeStudio} className="jobs-card__link ml-auto">
-          <Sparkles className="h-3 w-3" aria-hidden />
+        <button
+          tabIndex={0}
+          type="button"
+          onClick={onOpenResumeStudio}
+          className="jobs-card__link ml-auto"
+        >
+          <SparklesIcon className="h-3 w-3" aria-hidden />
           Resume Studio
         </button>
       </div>
@@ -137,7 +142,7 @@ export function JobMatchBreakdownPanel({
       {(match.resumeOnlySkills?.length ?? 0) > 0 && (
         <div className="mt-3">
           <p className={cn(GROUP_LABEL, 'flex items-center gap-1.5')}>
-            <ShieldCheck className="h-3 w-3" aria-hidden /> Your differentiators
+            <ShieldCheckIcon className="h-3 w-3" aria-hidden /> Your differentiators
           </p>
           <div className="flex flex-wrap gap-1">
             {match.resumeOnlySkills!.map((s) => (
@@ -149,7 +154,7 @@ export function JobMatchBreakdownPanel({
       {(match.recommendations?.length ?? 0) > 0 && (
         <div className={CARD_SECTION}>
           <p className={cn(GROUP_LABEL, 'flex items-center gap-1.5')}>
-            <Lightbulb className="h-3.5 w-3.5" aria-hidden /> Application plan
+            <LightbulbIcon className="h-3.5 w-3.5" aria-hidden /> Application plan
           </p>
           <ul className="space-y-1.5">
             {match.recommendations!.map((recommendation) => (

@@ -2,22 +2,18 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { PanelLoading } from '../PanelLoading';
 import {
-  Briefcase,
-  Check,
-  Crosshair,
-  Gauge,
-  Loader2,
-  MapPin,
-  Save,
-  ShieldCheck,
-  Wallet,
+  BriefcaseIcon,
+  CheckIcon,
+  CrosshairIcon,
+  Loader2Icon,
+  MapPinIcon,
+  SaveIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   getApplyPreferences,
   saveApplyPreferences,
   type ApplyPreferences,
-  type RemotePref,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PlacesEditor } from './PlacesEditor';
 import {
@@ -28,7 +24,6 @@ import {
 } from '@jobs/shell/roles/activeRole';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { SOURCE_LABELS } from '@jobs/shell/jobs/data/jobLabels';
 import {
   APPLY_BTN_PRIMARY,
   APPLY_BTN_SECONDARY,
@@ -40,12 +35,15 @@ import {
 import { HelpTip } from '../ai-apply/AIApplySettingsUI';
 import { ChipToggleGroup } from './ChipToggleGroup';
 import {
-  APPLY_SOURCE_KEYS,
+  ApplyPreferencesPaySection,
+  ApplyPreferencesQueueSection,
+  ApplyPreferencesSourcesSection,
+} from './ApplyPreferencesSections';
+import {
   CONTRACT_TYPES,
   DEFAULT_PREFS,
   EXPERIENCE_LEVELS,
   JOB_TYPES,
-  PAY_CURRENCIES,
   clampInt,
   fromCsv,
   toCsv,
@@ -292,16 +290,18 @@ export function ApplyPreferencesPanel({
             before switching to <span className="font-semibold text-ink">{nextRoleName}</span>?
           </p>
           <button
+            tabIndex={0}
             ref={pendingPromptRef}
             type="button"
             className={cn(APPLY_BTN_PRIMARY, 'max-sm:h-10')}
             disabled={saving || Boolean(loadError)}
             onClick={() => void resolvePendingRole('save')}
           >
-            {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             Save and switch
           </button>
           <button
+            tabIndex={saving ? -1 : 0}
             type="button"
             className={cn(APPLY_BTN_SECONDARY, 'hover:text-bad max-sm:h-10')}
             disabled={saving}
@@ -310,6 +310,7 @@ export function ApplyPreferencesPanel({
             Discard and switch
           </button>
           <button
+            tabIndex={saving ? -1 : 0}
             type="button"
             className={cn(APPLY_BTN_SECONDARY, 'max-sm:h-10')}
             disabled={saving}
@@ -329,7 +330,7 @@ export function ApplyPreferencesPanel({
       {saveError && <ApplyErrorNotice title="Save failed" description={saveError} />}
 
       <ApplyFormSection
-        icon={Crosshair}
+        icon={CrosshairIcon}
         title="Targeting"
         actions={<HelpTip text="Which roles the queue looks for." />}
       >
@@ -363,7 +364,7 @@ export function ApplyPreferencesPanel({
       </ApplyFormSection>
 
       <ApplyFormSection
-        icon={Briefcase}
+        icon={BriefcaseIcon}
         title="Role and experience"
         actions={<HelpTip text="None picked means any. Jobs that do not say still show." />}
       >
@@ -403,7 +404,7 @@ export function ApplyPreferencesPanel({
       </ApplyFormSection>
 
       <ApplyFormSection
-        icon={MapPin}
+        icon={MapPinIcon}
         title="Where"
         actions={<HelpTip text="Up to ten places, each with the work modes you want there." />}
       >
@@ -415,245 +416,32 @@ export function ApplyPreferencesPanel({
         />
       </ApplyFormSection>
 
-      <ApplyFormSection
-        icon={Wallet}
-        title="Pay"
-        actions={
-          <HelpTip text="Jobs whose posted top of range is lower, in the same currency, are skipped. Jobs with no pay listed still show." />
-        }
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_8rem]">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-minsalary" className={APPLY_LABEL}>
-              Minimum yearly salary
-            </label>
-            <input
-              id="apply-prefs-minsalary"
-              type="number"
-              min={0}
-              step={1000}
-              inputMode="numeric"
-              placeholder="No minimum"
-              className={cn(INPUT_CLASS, 'tabular-nums')}
-              value={minSalaryDraft ?? (prefs.minSalary == null ? '' : String(prefs.minSalary))}
-              onChange={(e) => {
-                setMinSalaryDraft(e.target.value);
-                const raw = e.target.value.trim();
-                set('minSalary', raw === '' ? null : clampInt(raw, 0, 10_000_000, 0));
-              }}
-              onBlur={() => setMinSalaryDraft(null)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-minhourly" className={APPLY_LABEL}>
-              Minimum hourly rate (/hr)
-            </label>
-            <input
-              id="apply-prefs-minhourly"
-              type="number"
-              min={0}
-              step={5}
-              inputMode="numeric"
-              placeholder="e.g. 75"
-              className={cn(INPUT_CLASS, 'tabular-nums')}
-              value={
-                minHourlyDraft ?? (prefs.minHourlyRate == null ? '' : String(prefs.minHourlyRate))
-              }
-              onChange={(e) => {
-                setMinHourlyDraft(e.target.value);
-                const raw = e.target.value.trim();
-                set('minHourlyRate', raw === '' ? null : clampInt(raw, 0, 5000, 0));
-              }}
-              onBlur={() => setMinHourlyDraft(null)}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-currency" className={APPLY_LABEL}>
-              Currency
-            </label>
-            <select
-              id="apply-prefs-currency"
-              className={INPUT_CLASS}
-              value={prefs.salaryCurrency}
-              onChange={(e) => set('salaryCurrency', e.target.value)}
-            >
-              {PAY_CURRENCIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </ApplyFormSection>
+      <ApplyPreferencesPaySection
+        prefs={prefs}
+        minSalaryDraft={minSalaryDraft}
+        minHourlyDraft={minHourlyDraft}
+        setMinSalaryDraft={setMinSalaryDraft}
+        setMinHourlyDraft={setMinHourlyDraft}
+        set={set}
+      />
 
-      <ApplyFormSection
-        icon={Gauge}
-        title="Queue rules"
-        actions={<HelpTip text="How strict and how busy the queue is." />}
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-remote" className={APPLY_LABEL}>
-              Remote preference
-            </label>
-            <select
-              id="apply-prefs-remote"
-              className={INPUT_CLASS}
-              value={prefs.remotePref}
-              onChange={(e) => set('remotePref', e.target.value as RemotePref)}
-            >
-              <option value="any">Any</option>
-              <option value="remote">Remote only</option>
-              <option value="hybrid">Hybrid only</option>
-              <option value="onsite">On-site only</option>
-            </select>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label
-              htmlFor="apply-prefs-matchfloor"
-              className={cn(APPLY_LABEL, 'flex items-center justify-between gap-2')}
-            >
-              <span>Match floor: {prefs.matchFloor}%</span>
-            </label>
-            <div className="flex h-9 items-center rounded-lg border border-edge bg-panel px-3">
-              <input
-                id="apply-prefs-matchfloor"
-                type="range"
-                min={0}
-                max={100}
-                step={5}
-                value={prefs.matchFloor}
-                aria-valuetext={`${prefs.matchFloor}% match or better`}
-                onChange={(e) =>
-                  set('matchFloor', clampInt(e.target.value, 0, 100, DEFAULT_PREFS.matchFloor))
-                }
-                className="w-full accent-[var(--accent)]"
-              />
-            </div>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-dailycap" className={APPLY_LABEL}>
-              Daily review cap
-            </label>
-            <input
-              id="apply-prefs-dailycap"
-              type="number"
-              min={0}
-              max={50}
-              aria-describedby="apply-prefs-dailycap-hint"
-              className={cn(INPUT_CLASS, 'tabular-nums')}
-              // Held as raw text while focused: coercing an emptied field straight to
-              // the fallback re-renders a digit under the caret, so the next keystroke
-              // appends to it ("" -> "5" -> "58") instead of replacing it.
-              value={dailyCapDraft ?? String(prefs.dailyCap)}
-              onChange={(e) => {
-                setDailyCapDraft(e.target.value);
-                if (e.target.value.trim() !== '') {
-                  set('dailyCap', clampInt(e.target.value, 0, 50, DEFAULT_PREFS.dailyCap));
-                }
-              }}
-              onBlur={() => {
-                set(
-                  'dailyCap',
-                  clampInt(dailyCapDraft ?? prefs.dailyCap, 0, 50, DEFAULT_PREFS.dailyCap),
-                );
-                setDailyCapDraft(null);
-              }}
-            />
-            <span id="apply-prefs-dailycap-hint" className="text-[length:var(--fs-2xs)] text-ink3">
-              Between 0 and 50 per day.
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="apply-prefs-weeklygoal" className={APPLY_LABEL}>
-              Weekly application goal (synced)
-            </label>
-            <input
-              id="apply-prefs-weeklygoal"
-              type="number"
-              min={1}
-              max={200}
-              aria-describedby="apply-prefs-weeklygoal-hint"
-              className={cn(INPUT_CLASS, 'tabular-nums')}
-              value={weeklyGoalDraft ?? String(prefs.weeklyGoal ?? 10)}
-              onChange={(e) => {
-                setWeeklyGoalDraft(e.target.value);
-                if (e.target.value.trim() !== '') {
-                  set('weeklyGoal', clampInt(e.target.value, 1, 200, 10));
-                }
-              }}
-              onBlur={() => {
-                set('weeklyGoal', clampInt(weeklyGoalDraft ?? prefs.weeklyGoal ?? 10, 1, 200, 10));
-                setWeeklyGoalDraft(null);
-              }}
-            />
-            <span
-              id="apply-prefs-weeklygoal-hint"
-              className="text-[length:var(--fs-2xs)] text-ink3"
-            >
-              Shared between Home Battle Plan &amp; Job Companion.
-            </span>
-          </div>
-        </div>
-      </ApplyFormSection>
+      <ApplyPreferencesQueueSection
+        prefs={prefs}
+        dailyCapDraft={dailyCapDraft}
+        weeklyGoalDraft={weeklyGoalDraft}
+        setDailyCapDraft={setDailyCapDraft}
+        setWeeklyGoalDraft={setWeeklyGoalDraft}
+        set={set}
+      />
 
-      <ApplyFormSection
-        icon={ShieldCheck}
-        title="Trusted sources"
-        actions={
-          <HelpTip text="Scope recommendations to these job sources. Leave all unchecked to include every source." />
-        }
-      >
-        <details className="group">
-          <summary className="cursor-pointer list-none text-[12px] font-medium text-ink2 hover:text-ink [&::-webkit-details-marker]:hidden">
-            {prefs.sources.length === 0
-              ? 'Every source · choose sources'
-              : `${prefs.sources.length} source${prefs.sources.length === 1 ? '' : 's'} · change`}
-          </summary>
-          <span id="apply-prefs-sources-label" className="sr-only">
-            Trusted sources
-          </span>
-          <div
-            role="group"
-            aria-labelledby="apply-prefs-sources-label"
-            className="mt-2 flex flex-wrap gap-1"
-          >
-            {/* A saved source no job can carry (an old LinkedIn chip) stays listed so it can be cleared. */}
-            {[
-              ...APPLY_SOURCE_KEYS,
-              ...prefs.sources.filter((key) => !APPLY_SOURCE_KEYS.includes(key)),
-            ].map((key) => {
-              const active = prefs.sources.includes(key);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() =>
-                    set(
-                      'sources',
-                      active ? prefs.sources.filter((s) => s !== key) : [...prefs.sources, key],
-                    )
-                  }
-                  className={cn(
-                    'inline-flex h-7 items-center gap-1 rounded-md px-2 text-[12px] font-medium ring-1 ring-inset ring-[var(--jobs-hairline)] max-sm:h-10 max-sm:px-3 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                    active
-                      ? 'bg-[var(--jobs-muted-fill)] text-ink'
-                      : 'text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-                  )}
-                >
-                  {active ? <Check className="size-3" aria-hidden /> : null}
-                  {SOURCE_LABELS[key] ?? key}
-                </button>
-              );
-            })}
-          </div>
-        </details>
-      </ApplyFormSection>
+      <ApplyPreferencesSourcesSection
+        sources={prefs.sources}
+        onChange={(next) => set('sources', next)}
+      />
 
       <div className="flex items-center gap-3 border-t border-[var(--jobs-hairline)] pt-3">
         <button
+          tabIndex={0}
           type="button"
           onClick={() => void handleSave()}
           disabled={saving || Boolean(loadError)}
@@ -661,9 +449,9 @@ export function ApplyPreferencesPanel({
           className={APPLY_BTN_PRIMARY}
         >
           {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" />
           ) : (
-            <Save className="h-3.5 w-3.5" />
+            <SaveIcon className="h-3.5 w-3.5" />
           )}
           Save preferences
         </button>
@@ -672,7 +460,7 @@ export function ApplyPreferencesPanel({
             role="status"
             className="inline-flex items-center gap-1 text-[length:var(--fs-2xs)] font-medium text-good"
           >
-            <Check className="h-3.5 w-3.5" aria-hidden />
+            <CheckIcon className="h-3.5 w-3.5" aria-hidden />
             Saved
           </span>
         ) : dirty && !saving ? (

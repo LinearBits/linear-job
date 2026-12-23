@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Loader2, MapPin } from 'lucide-react';
+import { Loader2Icon, MapPinIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { searchLocations, type LocationSuggestion, type NearbyPlace } from './nearbyLocation';
 
@@ -166,7 +166,7 @@ export function LocationAutocomplete({
   return (
     <div ref={rootRef} className={cn('relative min-w-0', className)}>
       {!hideIcon && (
-        <MapPin className="pointer-events-none absolute left-3.5 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-ink3" />
+        <MapPinIcon className="pointer-events-none absolute left-3.5 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-ink3" />
       )}
       <input
         id={id}
@@ -200,7 +200,7 @@ export function LocationAutocomplete({
         className={inputClassName}
       />
       {loading && (
-        <Loader2
+        <Loader2Icon
           className={cn(
             'pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-ink3 motion-reduce:animate-none',
             hideIcon ? 'right-2.5' : 'right-3.5',
@@ -244,7 +244,7 @@ export function LocationAutocomplete({
                       pick(suggestion);
                     }}
                   >
-                    <MapPin
+                    <MapPinIcon
                       className={cn(
                         'mt-0.5 h-3.5 w-3.5 shrink-0',
                         active ? 'text-accent' : 'text-ink3',

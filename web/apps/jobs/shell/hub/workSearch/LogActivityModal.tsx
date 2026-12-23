@@ -1,12 +1,12 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import {
-  ClipboardList,
-  FileCheck2,
-  FolderGit2,
-  HelpCircle,
-  Sparkles,
-  Users,
-  Video,
+  ClipboardListIcon,
+  FileCheck2Icon,
+  FolderGit2Icon,
+  HelpCircleIcon,
+  SparklesIcon,
+  UsersIcon,
+  VideoIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
@@ -31,14 +31,15 @@ interface LogActivityModalProps {
   onClose: () => void;
 }
 
-const CATEGORY_LIST: Array<{ id: ManualActivityCategory; label: string; icon: typeof Users }> = [
-  { id: 'application', label: 'Application', icon: FileCheck2 },
-  { id: 'interview', label: 'Interview', icon: Video },
-  { id: 'networking', label: 'Networking', icon: Users },
-  { id: 'job_fair', label: 'Job fair', icon: Sparkles },
-  { id: 'workshop', label: 'Workshop', icon: FolderGit2 },
-  { id: 'other', label: 'Other', icon: HelpCircle },
-];
+const CATEGORY_LIST: Array<{ id: ManualActivityCategory; label: string; icon: typeof UsersIcon }> =
+  [
+    { id: 'application', label: 'Application', icon: FileCheck2Icon },
+    { id: 'interview', label: 'Interview', icon: VideoIcon },
+    { id: 'networking', label: 'Networking', icon: UsersIcon },
+    { id: 'job_fair', label: 'Job fair', icon: SparklesIcon },
+    { id: 'workshop', label: 'Workshop', icon: FolderGit2Icon },
+    { id: 'other', label: 'Other', icon: HelpCircleIcon },
+  ];
 
 const METHOD_OPTIONS: Array<{ value: ManualActivityMethod; label: string }> = [
   { value: 'Online', label: 'Online or job board' },
@@ -183,7 +184,7 @@ export function LogActivityModal({
           titleId={titleId}
           title={editing ? 'Edit activity' : 'Log a work-search activity'}
           description="Counts toward your weekly requirement and goes into your exported record."
-          icon={ClipboardList}
+          icon={ClipboardListIcon}
           onClose={onClose}
         />
 

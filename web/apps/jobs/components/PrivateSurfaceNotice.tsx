@@ -1,4 +1,4 @@
-import { LockKeyhole } from 'lucide-react';
+import { LockKeyholeIcon } from 'lucide-react';
 import { EmptyStatePresentational } from '@linearbits/sdk/ui';
 
 const CORRESPONDENCE_HINT =
@@ -22,7 +22,7 @@ export function PrivateSurfaceNotice({ surface }: { surface: PrivateSurface }) {
   return (
     <div className="grid flex-1 place-items-center p-6" role="status">
       <EmptyStatePresentational
-        icon={<LockKeyhole aria-hidden="true" />}
+        icon={<LockKeyholeIcon aria-hidden="true" />}
         title={title}
         description={hint}
         className="w-full max-w-lg"

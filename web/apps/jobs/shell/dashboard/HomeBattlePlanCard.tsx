@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarCheck2, ChevronDown, ExternalLink, Target } from 'lucide-react';
+import {
+  ArrowRightIcon,
+  CalendarCheck2Icon,
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  TargetIcon,
+} from 'lucide-react';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
@@ -24,7 +30,7 @@ function PlanAction({
     return (
       <a href={externalUrl} target="_blank" rel="noopener noreferrer" className={className}>
         {label}
-        <ExternalLink className="size-3" aria-hidden />
+        <ExternalLinkIcon className="size-3" aria-hidden />
       </a>
     );
   }
@@ -32,7 +38,7 @@ function PlanAction({
   return (
     <Link to={path} className={className}>
       {label}
-      <ArrowRight className="size-3" aria-hidden />
+      <ArrowRightIcon className="size-3" aria-hidden />
     </Link>
   );
 }
@@ -97,7 +103,7 @@ export function HomeBattlePlanCard({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <CalendarCheck2 className="size-4 text-foreground-lighter" aria-hidden />
+          <CalendarCheck2Icon className="size-4 text-foreground-lighter" aria-hidden />
           <h3 id="jobs-battle-plan-title" className="heading-default text-foreground">
             Next steps
           </h3>
@@ -113,7 +119,7 @@ export function HomeBattlePlanCard({
           )}
           {goal > 0 && (
             <span className="inline-flex items-center gap-1.5">
-              <Target className="size-3.5 text-ink3" aria-hidden />
+              <TargetIcon className="size-3.5 text-ink3" aria-hidden />
               {plan.appliedThisWeek}/{goal} this week ({pct}%)
             </span>
           )}
@@ -153,7 +159,7 @@ export function HomeBattlePlanCard({
         <details className="group border-t border-border-default">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-2 pt-3 font-medium text-foreground-light hover:text-foreground [&::-webkit-details-marker]:hidden">
             Search strategies ({playbooks.length})
-            <ChevronDown
+            <ChevronDownIcon
               className="size-3.5 text-foreground-lighter group-open:rotate-180"
               aria-hidden
             />

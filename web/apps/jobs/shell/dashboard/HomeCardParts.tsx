@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRightIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { Skeleton } from '@linearbits/design/components';
@@ -71,7 +71,7 @@ export function HomeCard({
         {action ? (
           <Link to={action.to} className="jobs-card__link ms-auto shrink-0">
             {action.label}
-            <ArrowRight className="h-3 w-3" aria-hidden />
+            <ArrowRightIcon className="h-3 w-3" aria-hidden />
           </Link>
         ) : null}
       </header>
@@ -84,12 +84,13 @@ export function HomeCard({
 function SignInButton() {
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => openAuthDialog({ source: 'jobs-home-card' })}
       className={cardLinkClass}
     >
       Sign in
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+      <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden />
     </button>
   );
 }
@@ -117,14 +118,14 @@ export function ActionLink({ to, children }: { to: string; children: ReactNode }
   return (
     <Link to={to} className={cardLinkClass}>
       {children}
-      <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+      <ArrowRightIcon className="h-3.5 w-3.5" aria-hidden />
     </Link>
   );
 }
 
 function RetryButton({ onRetry }: { onRetry: () => void }) {
   return (
-    <button type="button" onClick={onRetry} className={cardLinkClass}>
+    <button tabIndex={0} type="button" onClick={onRetry} className={cardLinkClass}>
       Try again
     </button>
   );

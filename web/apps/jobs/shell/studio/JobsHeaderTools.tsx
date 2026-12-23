@@ -1,10 +1,10 @@
 import {
-  Command,
-  Keyboard,
-  PanelRight,
-  Settings,
-  Settings2,
-  SlidersHorizontal,
+  CommandIcon,
+  KeyboardIcon,
+  PanelRightIcon,
+  SettingsIcon,
+  Settings2Icon,
+  SlidersHorizontalIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -58,6 +58,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <button
+        tabIndex={0}
         type="button"
         onClick={requestOpenPalette}
         title={`Search Jobs pages and actions (${JOBS_PALETTE_KEY_LABEL})`}
@@ -66,7 +67,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         aria-haspopup="dialog"
         className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
       >
-        <Command className="jobs-nav-icon" aria-hidden />
+        <CommandIcon className="jobs-nav-icon" aria-hidden />
         <span aria-hidden>Jump</span>
         <kbd className="jobs-kbd" aria-hidden>
           {JOBS_PALETTE_KEY_LABEL}
@@ -88,12 +89,12 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
         title={companionAlert ? `Settings and layout · ${companion.label}` : 'Settings and layout'}
         {...tourAnchor(TOUR_ANCHORS.jobsPrefs)}
       >
-        <MoreMenu label={menuLabel} iconOnly icon={Settings} hue="indigo" width={304}>
+        <MoreMenu label={menuLabel} iconOnly icon={SettingsIcon} hue="indigo" width={304}>
           {(close) => (
             <>
               <MenuLabel>Jobs</MenuLabel>
               <MenuItem
-                icon={Settings2}
+                icon={Settings2Icon}
                 label="Jobs settings"
                 hint={
                   signedIn
@@ -114,7 +115,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
 
               <MenuLabel>Layout</MenuLabel>
               <MenuItem
-                icon={PanelRight}
+                icon={PanelRightIcon}
                 label={
                   roomy
                     ? prefs.rightOpen
@@ -130,7 +131,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
                 onClick={handleRightToggle}
               />
               <MenuItem
-                icon={SlidersHorizontal}
+                icon={SlidersHorizontalIcon}
                 label={`Density: ${uiPrefs.density === 'compact' ? 'Compact' : 'Comfortable'}`}
                 hint={`Switch to ${uiPrefs.density === 'compact' ? 'comfortable' : 'compact'}`}
                 onClick={toggleDensity}
@@ -138,7 +139,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
 
               <MenuLabel>Help</MenuLabel>
               <MenuItem
-                icon={Keyboard}
+                icon={KeyboardIcon}
                 label="Keyboard shortcuts"
                 hint="Or press ? anywhere in Jobs"
                 close={close}

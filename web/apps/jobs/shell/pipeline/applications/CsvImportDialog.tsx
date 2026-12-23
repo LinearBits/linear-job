@@ -1,5 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { CheckCircle2, CircleSlash, FileUp, TriangleAlert, Upload } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  CircleSlashIcon,
+  FileUpIcon,
+  TriangleAlertIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { clearDailyJobLimit, dailyJobLimit } from '@jobs/platform/api/dailyJobLimitSignal';
@@ -231,7 +237,7 @@ export function CsvImportDialog({
     if (!row.ok) {
       return (
         <span className="inline-flex items-center gap-1 text-ink3">
-          <CircleSlash className="h-3 w-3 shrink-0" aria-hidden />
+          <CircleSlashIcon className="h-3 w-3 shrink-0" aria-hidden />
           Skipped: {row.reason}
         </span>
       );
@@ -240,7 +246,7 @@ export function CsvImportDialog({
     if (outcome?.state === 'added') {
       return (
         <span className="inline-flex items-center gap-1 text-good">
-          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden />
+          <CheckCircle2Icon className="h-3 w-3 shrink-0" aria-hidden />
           Imported
         </span>
       );
@@ -248,7 +254,7 @@ export function CsvImportDialog({
     if (outcome?.state === 'failed') {
       return (
         <span className="inline-flex items-center gap-1 text-bad">
-          <TriangleAlert className="h-3 w-3 shrink-0" aria-hidden />
+          <TriangleAlertIcon className="h-3 w-3 shrink-0" aria-hidden />
           Not added: {outcome.error}
         </span>
       );
@@ -265,7 +271,7 @@ export function CsvImportDialog({
     <PipelineDialog
       title="Import from CSV"
       description="Add many roles at once from a .csv or Excel (.xlsx) workbook, or paste the rows below. Supports URL, Title, Company, Status, Applied date, Follow-up date, Next action, Priority, Rate, Source, and Notes."
-      icon={FileUp}
+      icon={FileUpIcon}
       onClose={running ? stop : done ? finish : onClose}
       className="max-w-2xl"
     >
@@ -283,7 +289,7 @@ export function CsvImportDialog({
                 onChange={(event) => void onFile(event)}
               />
               <Button size="sm" onClick={() => fileRef.current?.click()}>
-                <Upload className="h-3.5 w-3.5" aria-hidden />
+                <UploadIcon className="h-3.5 w-3.5" aria-hidden />
                 Choose .csv or .xlsx file
               </Button>
               <span className="min-w-0 truncate text-[length:var(--fs-xs)] text-ink3">
@@ -430,7 +436,7 @@ export function CsvImportDialog({
               disabled={ready.length === 0}
               onClick={() => void runImport()}
             >
-              <FileUp className="h-3.5 w-3.5" aria-hidden />
+              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
               {ready.length === 1 ? 'Import 1 application' : `Import ${ready.length} applications`}
             </Button>
           </>

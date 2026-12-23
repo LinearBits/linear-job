@@ -1,4 +1,11 @@
-import { Check, ExternalLink, ListOrdered, RotateCcw, ShieldCheck, XCircle } from 'lucide-react';
+import {
+  CheckIcon,
+  ExternalLinkIcon,
+  ListOrderedIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon,
+  XCircleIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { CompanyAvatar, sourceLabel } from '@jobs/shell/hub/shared/hubUi';
@@ -183,6 +190,7 @@ export function AIApplyRunRow({
             {onSelect ? (
               // The title stretches over the row, so the whole row picks it.
               <button
+                tabIndex={0}
                 type="button"
                 aria-pressed={selected}
                 aria-label={label}
@@ -276,6 +284,7 @@ export function AIApplyRunRow({
         <div className="relative z-[1] flex shrink-0 items-center gap-1">
           {primary === 'review' ? (
             <button
+              tabIndex={pending ? -1 : 0}
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={pending}
@@ -287,11 +296,17 @@ export function AIApplyRunRow({
               Review outcome
             </button>
           ) : primary === 'answer' ? (
-            <button type="button" className={APPLY_BTN_SOFT} onClick={() => onSelect?.(run)}>
+            <button
+              tabIndex={0}
+              type="button"
+              className={APPLY_BTN_SOFT}
+              onClick={() => onSelect?.(run)}
+            >
               Answer
             </button>
           ) : primary === 'finish' ? (
             <button
+              tabIndex={pending ? -1 : 0}
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={pending}
@@ -305,7 +320,7 @@ export function AIApplyRunRow({
               <>
                 {finishable && primary !== 'finish' ? (
                   <MenuItem
-                    icon={Check}
+                    icon={CheckIcon}
                     label="I finished it"
                     close={close}
                     disabled={pending}
@@ -314,7 +329,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {reviewable && primary !== 'review' ? (
                   <MenuItem
-                    icon={Check}
+                    icon={CheckIcon}
                     label="Review outcome"
                     close={close}
                     disabled={pending}
@@ -323,7 +338,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {canRetry && !reviewRequired ? (
                   <MenuItem
-                    icon={RotateCcw}
+                    icon={RotateCcwIcon}
                     label="Retry"
                     close={close}
                     disabled={pending}
@@ -332,7 +347,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {run.status === 'submitted' && onViewProof ? (
                   <MenuItem
-                    icon={ShieldCheck}
+                    icon={ShieldCheckIcon}
                     label="View proof"
                     close={close}
                     opensDialog
@@ -341,7 +356,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {!onSelect && run.steps.length > 0 ? (
                   <MenuItem
-                    icon={ListOrdered}
+                    icon={ListOrderedIcon}
                     label={ui.open ? 'Hide steps' : `Steps (${run.steps.length})`}
                     close={close}
                     onClick={() => onUIChange({ open: !ui.open })}
@@ -349,7 +364,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {externalUrl ? (
                   <MenuItem
-                    icon={ExternalLink}
+                    icon={ExternalLinkIcon}
                     label="Employer site"
                     hint={host || undefined}
                     close={close}
@@ -358,7 +373,7 @@ export function AIApplyRunRow({
                 ) : null}
                 {open ? (
                   <MenuItem
-                    icon={XCircle}
+                    icon={XCircleIcon}
                     label="Cancel"
                     close={close}
                     disabled={pending}
@@ -387,6 +402,7 @@ export function AIApplyRunRow({
           </label>
           <div className="flex flex-wrap gap-1.5">
             <button
+              tabIndex={pending ? -1 : 0}
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={pending}
@@ -395,6 +411,7 @@ export function AIApplyRunRow({
               Close
             </button>
             <button
+              tabIndex={pending ? -1 : 0}
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={pending}
@@ -403,6 +420,7 @@ export function AIApplyRunRow({
               It was submitted
             </button>
             <button
+              tabIndex={pending || !ui.confirmNotSubmitted ? -1 : 0}
               type="button"
               className={APPLY_BTN_SECONDARY}
               disabled={pending || !ui.confirmNotSubmitted}

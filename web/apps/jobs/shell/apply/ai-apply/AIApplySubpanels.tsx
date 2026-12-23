@@ -1,7 +1,7 @@
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArchiveX, Check, FileText } from 'lucide-react';
+import { ArchiveXIcon, CheckIcon, FileTextIcon } from 'lucide-react';
 import { AIApplyProofModal } from './AIApplyProofModal';
 import { AIApplyUpsell } from './AIApplyUpsell';
 import { cn } from '@/lib/utils/cn';
@@ -346,6 +346,7 @@ export function AIApplyGatedWorkspace({
                       <div className="flex items-center gap-1.5">
                         {run.status === 'submitted' ? (
                           <button
+                            tabIndex={0}
                             type="button"
                             className={APPLY_BTN_SOFT}
                             onClick={() => setProofRunId(run.id)}
@@ -355,6 +356,7 @@ export function AIApplyGatedWorkspace({
                         ) : null}
                         {run.status === 'needs_user' && run.reason === 'uncertain-submit' ? (
                           <button
+                            tabIndex={0}
                             type="button"
                             className={APPLY_BTN_SOFT}
                             disabled={busy !== null}
@@ -365,6 +367,7 @@ export function AIApplyGatedWorkspace({
                         ) : null}
                         {open ? (
                           <button
+                            tabIndex={0}
                             type="button"
                             className={APPLY_BTN_SOFT}
                             disabled={busy !== null}
@@ -381,6 +384,7 @@ export function AIApplyGatedWorkspace({
               {savedRuns.length > runLimit ? (
                 <div className="px-3.5 py-2">
                   <button
+                    tabIndex={0}
                     type="button"
                     className={APPLY_BTN_SOFT}
                     onClick={() => setRunLimit((limit) => limit + 15)}
@@ -467,6 +471,7 @@ export function MatchDeckPanel({
           <>
             {!engineOn ? (
               <button
+                tabIndex={0}
                 type="button"
                 data-hue="amber"
                 className="jobs-stat jobs-stat--action"
@@ -483,7 +488,7 @@ export function MatchDeckPanel({
         toolbarMore={(close) => (
           <>
             <MenuItem
-              icon={ArchiveX}
+              icon={ArchiveXIcon}
               label="Declined jobs"
               hint="Undo a decline to deal it back in"
               close={close}
@@ -497,6 +502,7 @@ export function MatchDeckPanel({
                   const selected = resume.id === resumeId;
                   return (
                     <button
+                      tabIndex={0}
                       key={resume.id}
                       type="button"
                       data-option
@@ -512,10 +518,10 @@ export function MatchDeckPanel({
                           : 'text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
                       )}
                     >
-                      <FileText className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                      <FileTextIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
                       <span className="min-w-0 flex-1 truncate">{resumeLabel(resume)}</span>
                       {selected ? (
-                        <Check className="size-3.5 shrink-0 text-ink2" aria-hidden />
+                        <CheckIcon className="size-3.5 shrink-0 text-ink2" aria-hidden />
                       ) : null}
                     </button>
                   );
@@ -529,7 +535,7 @@ export function MatchDeckPanel({
         <SideSheet
           title="Declined jobs"
           subtitle="Undo a decline to put the job back in your deck"
-          icon={ArchiveX}
+          icon={ArchiveXIcon}
           onClose={() => {
             setDeclinedOpen(false);
             if (undoneInSheet.current) {

@@ -190,6 +190,7 @@ export function PdfPages({
           {single && pageCount > 1 ? (
             <div className="flex items-center justify-center gap-3 text-xs tabular-nums">
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={current <= 1}
@@ -201,6 +202,7 @@ export function PdfPages({
                 {current} / {pageCount}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={current >= pageCount}

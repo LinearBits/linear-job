@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import {
-  CloudUpload,
-  Copy,
-  Handshake,
-  Loader2,
-  Plus,
-  RotateCcw,
-  Sparkles,
-  Undo2,
-  X,
+  CloudUploadIcon,
+  CopyIcon,
+  HandshakeIcon,
+  Loader2Icon,
+  PlusIcon,
+  RotateCcwIcon,
+  SparklesIcon,
+  Undo2Icon,
+  XIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
@@ -358,7 +358,7 @@ export function OfferComparison({
     <div className="flex flex-wrap items-center gap-1">
       {allBlank ? (
         <Button variant="ghost" size="xs" onClick={loadSampleOffers}>
-          <Sparkles className="size-3.5" aria-hidden />
+          <SparklesIcon className="size-3.5" aria-hidden />
           Try sample
         </Button>
       ) : null}
@@ -368,7 +368,7 @@ export function OfferComparison({
         disabled={offers.length >= MAX_OFFERS}
         onClick={() => setOffers((current) => [...current, blankOffer()])}
       >
-        <Plus className="size-3.5" aria-hidden />
+        <PlusIcon className="size-3.5" aria-hidden />
         Add offer
       </Button>
       <Button
@@ -379,9 +379,9 @@ export function OfferComparison({
         onClick={() => void handleSaveCloud()}
       >
         {syncing ? (
-          <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+          <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
         ) : (
-          <CloudUpload className="size-3.5" aria-hidden />
+          <CloudUploadIcon className="size-3.5" aria-hidden />
         )}
         {syncing ? 'Syncing…' : 'Sync & benchmark'}
       </Button>
@@ -394,7 +394,7 @@ export function OfferComparison({
             setCleared(null);
           }}
         >
-          <Undo2 className="size-3.5" aria-hidden />
+          <Undo2Icon className="size-3.5" aria-hidden />
           Undo clear
         </Button>
       ) : (
@@ -404,7 +404,7 @@ export function OfferComparison({
           disabled={nothingEntered}
           onClick={() => void clearOffers()}
         >
-          <RotateCcw className="size-3.5" aria-hidden />
+          <RotateCcwIcon className="size-3.5" aria-hidden />
           Clear
         </Button>
       )}
@@ -432,23 +432,25 @@ export function OfferComparison({
                     />
                     {offers.length < MAX_OFFERS ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-label={`Duplicate ${names[index]}`}
                         title="Duplicate offer"
                         onClick={() => cloneOffer(offer)}
                         className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                       >
-                        <Copy className="size-3" aria-hidden />
+                        <CopyIcon className="size-3" aria-hidden />
                       </button>
                     ) : null}
                     {offers.length > MIN_OFFERS || offer.serverId ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-label={`Remove ${names[index]}`}
                         onClick={() => void removeOffer(offer)}
                         className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                       >
-                        <X className="size-3.5" aria-hidden />
+                        <XIcon className="size-3.5" aria-hidden />
                       </button>
                     ) : null}
                   </span>
@@ -537,7 +539,7 @@ export function OfferComparison({
               Negotiation Anchors & Counter Scripts
             </span>
             <Button size="xs" variant="quiet" onClick={() => setNegotiationOpen((v) => !v)}>
-              <Handshake className="h-3.5 w-3.5" aria-hidden />
+              <HandshakeIcon className="h-3.5 w-3.5" aria-hidden />
               {negotiationOpen ? 'Hide playbook' : 'Open counter-offer playbook'}
             </Button>
           </div>

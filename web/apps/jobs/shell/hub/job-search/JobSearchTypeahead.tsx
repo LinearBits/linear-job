@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
-import { Building2, Loader2, Search, Sparkles, X } from 'lucide-react';
+import { Building2Icon, Loader2Icon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { filterRadarCompanies, loadCompanyRadar } from '@jobs/lib/radar/radarIndex';
@@ -14,7 +14,7 @@ const KIND_LABEL: Readonly<Record<JobSearchSuggestion['kind'], string>> = {
   skill: 'Skill',
 };
 
-const KIND_ICON = { company: Building2, title: Search, skill: Sparkles } as const;
+const KIND_ICON = { company: Building2Icon, title: SearchIcon, skill: SparklesIcon } as const;
 
 /** Stable per-row key: the API can return the same label under two kinds. */
 function suggestionKey(suggestion: JobSearchSuggestion): string {
@@ -152,7 +152,7 @@ export function JobSearchTypeahead({
 
   return (
     <div ref={rootRef} className="relative min-w-0 flex-1">
-      <Search
+      <SearchIcon
         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
         aria-hidden
       />
@@ -187,18 +187,19 @@ export function JobSearchTypeahead({
         )}
       />
       {loading ? (
-        <Loader2
+        <Loader2Icon
           className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-ink3 motion-reduce:animate-none"
           aria-hidden
         />
       ) : value && onClear ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onClear}
           aria-label="Clear search"
           className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
         >
-          <X className="h-3.5 w-3.5" aria-hidden />
+          <XIcon className="h-3.5 w-3.5" aria-hidden />
         </button>
       ) : null}
       <ul

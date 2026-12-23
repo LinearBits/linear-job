@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Banknote, Calculator, Kanban, Scale, Sparkles } from 'lucide-react';
+import { BanknoteIcon, CalculatorIcon, KanbanIcon, ScaleIcon, SparklesIcon } from 'lucide-react';
 import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -25,21 +25,21 @@ const VIEWS: readonly (JobsSegment<LabView> & { to: string })[] = [
   {
     id: 'calculator',
     label: 'Offer Calculator',
-    icon: Calculator,
+    icon: CalculatorIcon,
     hue: 'sky',
     to: JOBS_PATHS.market,
   },
   {
     id: 'benchmarks',
     label: 'Reference Bands',
-    icon: Banknote,
+    icon: BanknoteIcon,
     hue: 'emerald',
     to: JOBS_PATHS.salaries,
   },
   {
     id: 'offers',
     label: 'Compare Offers',
-    icon: Scale,
+    icon: ScaleIcon,
     hue: 'violet',
     to: `${JOBS_PATHS.market}?view=offers`,
   },
@@ -144,7 +144,7 @@ export function MarketHubPage() {
             to={`${JOBS_PATHS.pipeline}?stage=offer`}
             className="jobs-btn-soft inline-flex items-center gap-1.5 text-xs"
           >
-            <Kanban className="size-3.5" aria-hidden />
+            <KanbanIcon className="size-3.5" aria-hidden />
             Tracked offers
           </Link>
         </div>
@@ -289,7 +289,7 @@ export function MarketHubPage() {
 
             <div className="space-y-2 rounded-xl border border-edge bg-bg p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Sparkles className="size-3.5 text-accent" aria-hidden />
+                <SparklesIcon className="size-3.5 text-accent" aria-hidden />
                 Compare against static reference band
               </p>
               <div className="grid gap-2 sm:grid-cols-3">
@@ -386,6 +386,7 @@ export function MarketHubPage() {
             <div className="flex flex-wrap items-center gap-1.5">
               {(Object.keys(COMP_REGION_LABELS) as CompRegion[]).map((reg) => (
                 <button
+                  tabIndex={0}
                   key={reg}
                   type="button"
                   onClick={() => setRegion(reg)}

@@ -1,6 +1,6 @@
 import { useCallback, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertTriangle, ListChecks, Loader2, X } from 'lucide-react';
+import { AlertTriangleIcon, ListChecksIcon, Loader2Icon, XIcon } from 'lucide-react';
 import {
   acceptParseProposal,
   dismissParseProposal,
@@ -51,8 +51,13 @@ export function ParseProposalBanner({
         {reason ? ` ${reason}` : ''}
       </p>
       <div className="resume-parse-strip__actions">
-        <button type="button" className="resume-parse-strip__button" onClick={onReview}>
-          <ListChecks className="h-3.5 w-3.5" aria-hidden />
+        <button
+          tabIndex={0}
+          type="button"
+          className="resume-parse-strip__button"
+          onClick={onReview}
+        >
+          <ListChecksIcon className="h-3.5 w-3.5" aria-hidden />
           Review
         </button>
       </div>
@@ -190,13 +195,14 @@ export function ParseProposalDialog({
           </p>
         </div>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           data-icon-only
           onClick={onClose}
           aria-label="Close"
         >
-          <X className="h-3.5 w-3.5" aria-hidden />
+          <XIcon className="h-3.5 w-3.5" aria-hidden />
         </button>
       </header>
 
@@ -204,7 +210,7 @@ export function ParseProposalDialog({
         {reason ? <p className="rreading__note">{reason}</p> : null}
         {flagged.size > 0 ? (
           <div className="rreading__flagged" role="note">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
             <p>
               <strong>
                 {flagged.size} {flagged.size === 1 ? 'line wasn’t' : 'lines weren’t'} found
@@ -214,6 +220,7 @@ export function ParseProposalDialog({
               text.
             </p>
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               onClick={() => setRemoved(allRemoved ? new Set() : new Set(flagged))}
@@ -263,22 +270,28 @@ export function ParseProposalDialog({
               : 'Your current version stays in History.')}
         </p>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           onClick={onDismiss}
           disabled={busy !== null}
         >
-          {busy === 'dismiss' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+          {busy === 'dismiss' ? (
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : null}
           Keep my current version
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-hue"
           onClick={() => onAccept(removeProposalPaths(proposal.mapping, removed))}
           disabled={busy !== null || Boolean(blockedReason)}
           title={blockedReason}
         >
-          {busy === 'accept' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+          {busy === 'accept' ? (
+            <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          ) : null}
           Use this reading
         </button>
       </footer>

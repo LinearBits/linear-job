@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangleIcon } from 'lucide-react';
 
 const BUTTON = 'resume-editor-alert__button';
 
@@ -35,24 +35,42 @@ export function ResumeEditorAlert({
   const saveAction = saveError && !copyError;
   return (
     <div className="resume-editor-alert" role="alert">
-      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+      <AlertTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
       <p className="min-w-0 flex-1">{message}</p>
       {saveAction && saveConflict ? (
         <>
-          <button type="button" onClick={onReload} disabled={busy} className={BUTTON}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            onClick={onReload}
+            disabled={busy}
+            className={BUTTON}
+          >
             Reload
           </button>
-          <button type="button" onClick={onKeepMine} disabled={busy} className={BUTTON}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            onClick={onKeepMine}
+            disabled={busy}
+            className={BUTTON}
+          >
             Keep mine
           </button>
         </>
       ) : saveAction && dirty ? (
-        <button type="button" onClick={onRetrySave} disabled={busy} className={BUTTON}>
+        <button
+          tabIndex={busy ? -1 : 0}
+          type="button"
+          onClick={onRetrySave}
+          disabled={busy}
+          className={BUTTON}
+        >
           Try again
         </button>
       ) : null}
       {exportError.toLowerCase().includes('storage') ? (
-        <button type="button" onClick={onOpenStorageSettings} className={BUTTON}>
+        <button tabIndex={0} type="button" onClick={onOpenStorageSettings} className={BUTTON}>
           Open storage settings
         </button>
       ) : null}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, CheckCheck } from 'lucide-react';
+import { BellIcon, CheckCheckIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
@@ -74,7 +74,7 @@ export function EmployerActivityCenter({
         onClick={() => setOpen((current) => !current)}
       >
         <span className="relative">
-          <Bell className="size-4" aria-hidden />
+          <BellIcon className="size-4" aria-hidden />
           {unread ? (
             <span className="absolute -right-1.5 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-bad px-0.5 text-[11px] font-semibold leading-none text-bad-foreground ring-2 ring-panel">
               {unread > 9 ? '9+' : unread}
@@ -95,7 +95,7 @@ export function EmployerActivityCenter({
             title="Activity"
             description={unread ? `${unread} unread` : undefined}
 
-            icon={Bell}
+            icon={BellIcon}
             onClose={() => {
               setOpen(false);
               triggerRef.current?.focus();
@@ -109,7 +109,7 @@ export function EmployerActivityCenter({
                   aria-label="Mark all activity read"
                   onClick={() => onRead()}
                 >
-                  <CheckCheck className="size-4" aria-hidden />
+                  <CheckCheckIcon className="size-4" aria-hidden />
                 </Button>
               ) : null
             }
@@ -122,6 +122,7 @@ export function EmployerActivityCenter({
                 return (
                   <li key={key}>
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => {
                         if (isUnread) onRead(key);

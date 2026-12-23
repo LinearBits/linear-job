@@ -1,4 +1,4 @@
-import { FilePlus2 } from 'lucide-react';
+import { FilePlus2Icon } from 'lucide-react';
 import { EMPLOYER_JOB_TEMPLATES } from './employerIntelligence';
 
 /**
@@ -16,13 +16,14 @@ export function EmployerJobTemplateBar({ onSelect }: { onSelect: (templateId: st
       </span>
       {EMPLOYER_JOB_TEMPLATES.map((template) => (
         <button
+          tabIndex={0}
           key={template.id}
           type="button"
           onClick={() => onSelect(template.id)}
           title={template.summary}
           className="inline-flex items-center gap-1 rounded-md border border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-2 py-1 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
-          <FilePlus2 className="size-3 shrink-0 text-ink3" aria-hidden />
+          <FilePlus2Icon className="size-3 shrink-0 text-ink3" aria-hidden />
           {template.name}
         </button>
       ))}

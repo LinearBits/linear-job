@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { Eye, EyeOff, Loader2, Sparkles, Trash2 } from 'lucide-react';
+import { EyeIcon, EyeOffIcon, Loader2Icon, SparklesIcon, Trash2Icon } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import type {
   AIProviderDefinition,
@@ -74,6 +74,7 @@ export function AISavedProviderBanner({
       <div className="flex flex-wrap items-center gap-1.5">
         {!selectedSaved.active ? (
           <button
+            tabIndex={readOnly || saving ? -1 : 0}
             type="button"
             disabled={readOnly || saving}
             className="jobs-btn-soft"
@@ -83,22 +84,24 @@ export function AISavedProviderBanner({
           </button>
         ) : null}
         <button
+          tabIndex={readOnly || verifying ? -1 : 0}
           type="button"
           disabled={readOnly || verifying}
           className="jobs-btn-soft"
           onClick={onVerify}
         >
-          {verifying ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+          {verifying ? <Loader2Icon className="size-3 animate-spin" aria-hidden /> : null}
           Verify
         </button>
         <button
+          tabIndex={readOnly || saving ? -1 : 0}
           type="button"
           disabled={readOnly || saving}
           className="jobs-btn-soft"
           aria-label={`Remove ${selected.label}`}
           onClick={onRequestDelete}
         >
-          <Trash2 className="size-3" aria-hidden />
+          <Trash2Icon className="size-3" aria-hidden />
           Remove
         </button>
         <ConfirmDialog
@@ -188,24 +191,26 @@ export function AICustomEndpointForm({
           className="min-w-0 flex-1 rounded-lg border border-edge bg-panel px-2.5 py-1.5 font-mono text-[length:var(--fs-xs)] text-ink"
         />
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft"
           onClick={() => setShowKey((v) => !v)}
           aria-label={showKey ? 'Hide key' : 'Show key'}
         >
           {showKey ? (
-            <EyeOff className="size-3.5" aria-hidden />
+            <EyeOffIcon className="size-3.5" aria-hidden />
           ) : (
-            <Eye className="size-3.5" aria-hidden />
+            <EyeIcon className="size-3.5" aria-hidden />
           )}
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-hue"
           disabled={readOnly || saving || (!keyOptional && !apiKey.trim())}
           onClick={onConnect}
         >
-          {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {saving ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           {saving ? 'Verifying…' : 'Connect'}
         </button>
       </div>
@@ -251,6 +256,7 @@ export function AIEndpointFields({
         <div className="flex flex-wrap gap-1.5">
           {customPresets.map((preset) => (
             <button
+              tabIndex={readOnly || saving ? -1 : 0}
               key={preset.id}
               type="button"
               disabled={readOnly || saving}
@@ -343,6 +349,7 @@ export function AIModelOverrideRow({
         />
         {changed ? (
           <button
+            tabIndex={readOnly || saving ? -1 : 0}
             type="button"
             disabled={readOnly || saving}
             onClick={onSaveModel}
@@ -356,6 +363,7 @@ export function AIModelOverrideRow({
         <div className="flex flex-wrap gap-1">
           {suggestions.map((candidate) => (
             <button
+              tabIndex={readOnly || saving ? -1 : 0}
               key={candidate}
               type="button"
               disabled={readOnly || saving}
@@ -401,7 +409,7 @@ export function AIFeatureRoutesCard({
   return (
     <div className="rounded-md border border-edge bg-panel2/40 p-2.5">
       <p className="mb-1.5 flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-        <Sparkles className="size-3.5 text-ink2" aria-hidden />
+        <SparklesIcon className="size-3.5 text-ink2" aria-hidden />
         Which key each tool uses
       </p>
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(11rem,100%),1fr))] gap-2">

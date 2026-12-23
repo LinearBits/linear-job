@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { Briefcase, CircleSlash, PenSquare, ShieldCheck } from 'lucide-react';
+import { BriefcaseIcon, CircleSlashIcon, PenSquareIcon, ShieldCheckIcon } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import {
@@ -257,13 +257,13 @@ function ComposeForm({
           ? `About ${app.jobTitle || 'a role'}${app.jobCompany ? ` at ${app.jobCompany}` : ''}`
           : undefined
       }
-      icon={PenSquare}
+      icon={PenSquareIcon}
       onClose={requestClose}
       className="max-w-2xl"
     >
       <div className="flex items-center justify-between gap-3 border-y border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-1.5 text-[12px] text-ink2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
+          <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
           <span className="truncate">
             From {name ? <strong className="font-semibold text-ink">{name} </strong> : null}
             <span className="font-mono text-ink">
@@ -275,7 +275,7 @@ function ComposeForm({
       </div>
       {sendingOff ? (
         <p role="status" className="mx-composer__notice mx-4 mt-2">
-          <CircleSlash className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <CircleSlashIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
             Sending mail isn’t available right now, so this message can’t go out yet. Copy anything
             you want to keep before you close it.
@@ -325,7 +325,7 @@ function ComposeForm({
         <div className={FIELD_ROW}>
           <label htmlFor={`${ids}-role`} className={FIELD_LABEL}>
             <span className="inline-flex items-center gap-1">
-              <Briefcase className="h-3 w-3" aria-hidden />
+              <BriefcaseIcon className="h-3 w-3" aria-hidden />
               Role
             </span>
           </label>
@@ -388,10 +388,11 @@ function ComposeForm({
               <span className="mx-kbd">{MOD_KEY_LABEL}</span>
               <span className="mx-kbd">↵</span>
             </span>
-            <button type="button" onClick={requestClose} className="jobs-btn-soft">
+            <button tabIndex={0} type="button" onClick={requestClose} className="jobs-btn-soft">
               Cancel
             </button>
             <button
+              tabIndex={sendingOff ? -1 : 0}
               type="submit"
               className={cn('jobs-btn-hue', sendingOff && 'opacity-50')}
               disabled={sendingOff}

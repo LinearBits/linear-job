@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ImagePlus, Loader2, Trash2, UserRound } from 'lucide-react';
+import { ImagePlusIcon, Loader2Icon, Trash2Icon, UserRoundIcon } from 'lucide-react';
 import {
   deleteApplicantPhoto,
   fetchApplicantPhotoUrl,
@@ -96,7 +96,7 @@ export function ApplicantPhotoField({
         {url ? (
           <img src={url} alt="Your profile photo" className="size-full object-cover" />
         ) : (
-          <UserRound className="size-6 text-ink3" aria-hidden />
+          <UserRoundIcon className="size-6 text-ink3" aria-hidden />
         )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -110,9 +110,9 @@ export function ApplicantPhotoField({
             className="jobs-btn-soft cursor-pointer has-[:disabled]:opacity-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--jh-glow)]"
           >
             {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <ImagePlus className="size-3.5" aria-hidden />
+              <ImagePlusIcon className="size-3.5" aria-hidden />
             )}
             {hasPhoto ? 'Replace photo' : 'Upload photo'}
             <input
@@ -128,12 +128,13 @@ export function ApplicantPhotoField({
           </label>
           {hasPhoto && !confirmRemove ? (
             <button
+              tabIndex={busy ? -1 : 0}
               type="button"
               className="jobs-btn-soft"
               disabled={busy}
               onClick={() => setConfirmRemove(true)}
             >
-              <Trash2 className="size-3.5" aria-hidden />
+              <Trash2Icon className="size-3.5" aria-hidden />
               Remove
             </button>
           ) : null}
@@ -141,6 +142,7 @@ export function ApplicantPhotoField({
             <span role="group" aria-label="Remove your photo?" className="flex items-center gap-1">
               <span className="text-[length:var(--fs-2xs)] text-bad">Remove your photo?</span>
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft text-bad"
                 disabled={busy}
@@ -149,6 +151,7 @@ export function ApplicantPhotoField({
                 Remove
               </button>
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={busy}

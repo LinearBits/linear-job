@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { NetworkContacts } from './useNetworkContacts';
 
@@ -15,7 +15,7 @@ export function NetworkPager({ network }: { network: NetworkContacts }) {
       </span>
       {hasMore ? (
         <Button size="xs" variant="quiet" disabled={loadingMore || resetting} onClick={loadMore}>
-          {loadingMore ? <Loader2 className="size-3 animate-spin" aria-hidden /> : null}
+          {loadingMore ? <Loader2Icon className="size-3 animate-spin" aria-hidden /> : null}
           Load more
         </Button>
       ) : null}

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { companionConnectionIssue } from '@jobs/shell/hub/shared/companionConnectionIssue';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -49,8 +49,8 @@ export function CompanionStep({ onRecheck }: { onRecheck: () => void }) {
             {action}
           </Link>
         )}
-        <button type="button" className="jobs-btn-soft" onClick={onRecheck}>
-          <RefreshCw className="size-3.5" aria-hidden />
+        <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onRecheck}>
+          <RefreshCwIcon className="size-3.5" aria-hidden />
           Check again
         </button>
       </div>

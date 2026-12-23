@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
 import { ResumeTemplate } from '../ResumeTemplate';
@@ -57,7 +57,7 @@ function PublicResumeContent({ slug, preview }: PublicResumeViewProps) {
     return (
       <div className="grid min-h-[60vh] place-items-center">
         <p role="status" className="flex items-center gap-2 text-[length:var(--fs-sm)] text-ink3">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon className="size-4 animate-spin" aria-hidden />
           Loading résumé…
         </p>
       </div>

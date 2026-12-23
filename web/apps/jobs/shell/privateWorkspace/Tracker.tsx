@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { BellRing, Download, LockKeyhole } from 'lucide-react';
+import { BellRingIcon, DownloadIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -283,12 +283,12 @@ function Workbook({
           </button>
         ))}
         <Link className="jobs-btn-soft jt-queue" to={JOBS_PATHS.pipeline + '?followups=1'}>
-          <BellRing size={14} aria-hidden /> Follow-up queue
+          <BellRingIcon size={14} aria-hidden /> Follow-up queue
         </Link>
       </div>
       <div className="jt-tools">
         <span className="jt-hint" role="status">
-          <LockKeyhole size={14} aria-hidden />
+          <LockKeyholeIcon size={14} aria-hidden />
           {status === 'downloaded' && 'XLSX snapshot downloaded. '}
           {status === 'reset'
             ? 'Resetting tracker…'
@@ -314,7 +314,7 @@ function Workbook({
           disabled={busy || invalid}
           onClick={() => save('download')}
         >
-          <Download size={14} aria-hidden />
+          <DownloadIcon size={14} aria-hidden />
           {status === 'download' ? 'Preparing…' : 'Download XLSX'}
         </button>
         {payDraft && (

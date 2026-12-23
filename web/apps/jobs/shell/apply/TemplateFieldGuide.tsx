@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { ListChecks } from 'lucide-react';
+import { ListChecksIcon } from 'lucide-react';
 import { fillTemplateField, hasTemplateFields, templateFields } from './starterTemplates';
 import { APPLY_BTN_SECONDARY, APPLY_INPUT } from './applyUi';
 
@@ -19,7 +19,7 @@ export function TemplateFieldGuide({
   return (
     <div className="rounded-lg border border-[var(--jobs-hairline)] p-3">
       <div className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-        <ListChecks className="size-3.5 text-ink3" aria-hidden />
+        <ListChecksIcon className="size-3.5 text-ink3" aria-hidden />
         Complete your sample
         {fields.length > 0 ? (
           <span
@@ -95,6 +95,7 @@ function TemplateFieldPrompt({
         />
       </label>
       <button
+        tabIndex={0}
         type="submit"
         className={APPLY_BTN_SECONDARY}
         disabled={!detail.trim() || hasTemplateFields(detail)}

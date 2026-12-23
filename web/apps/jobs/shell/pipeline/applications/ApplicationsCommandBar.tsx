@@ -1,18 +1,18 @@
 import type { ReactNode } from 'react';
 import {
-  Activity,
-  BarChart3,
-  BellRing,
-  Bot,
-  Braces,
-  Download,
-  FileDown,
-  FileUp,
-  Kanban,
-  PackagePlus,
-  Plus,
-  Sheet,
-  Table2,
+  ActivityIcon,
+  BarChart3Icon,
+  BellRingIcon,
+  BotIcon,
+  BracesIcon,
+  DownloadIcon,
+  FileDownIcon,
+  FileUpIcon,
+  KanbanIcon,
+  PackagePlusIcon,
+  PlusIcon,
+  SheetIcon,
+  Table2Icon,
 } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -56,8 +56,8 @@ async function exportWorkbook(applications: readonly Application[]): Promise<voi
 const STAGE_PILLS_SHOWN = 3;
 
 const VIEW_OPTIONS: readonly JobsSegment<'table' | 'board'>[] = [
-  { id: 'table', label: 'Table', icon: Table2 },
-  { id: 'board', label: 'Board', icon: Kanban },
+  { id: 'table', label: 'Table', icon: Table2Icon },
+  { id: 'board', label: 'Board', icon: KanbanIcon },
 ];
 
 export function ApplicationsCommandBar({
@@ -192,7 +192,7 @@ export function ApplicationsCommandBar({
                     <>
                       <MenuLabel>Add</MenuLabel>
                       <MenuItem
-                        icon={FileUp}
+                        icon={FileUpIcon}
                         label="Import from CSV…"
                         hint="Up to 600 roles from .csv or .xlsx"
                         opensDialog
@@ -201,7 +201,7 @@ export function ApplicationsCommandBar({
                       />
                       {renderTabImportMenuItem(close)}
                       <MenuItem
-                        icon={PackagePlus}
+                        icon={PackagePlusIcon}
                         label="New application kit…"
                         hint="Paste a job description: résumé, cover letter and follow-up"
                         opensDialog
@@ -213,7 +213,7 @@ export function ApplicationsCommandBar({
                   {signedIn && !privateHidden && (
                     <>
                       <MenuItem
-                        icon={BellRing}
+                        icon={BellRingIcon}
                         label="Follow-up queue"
                         hint="Thank-you notes and nudges that are due"
                         opensDialog
@@ -221,7 +221,7 @@ export function ApplicationsCommandBar({
                         onClick={onOpenFollowUps}
                       />
                       <MenuItem
-                        icon={Activity}
+                        icon={ActivityIcon}
                         label="Follow-ups & history"
                         hint="Due, upcoming schedules, and completed outreach"
                         to={JOBS_PATHS.followUps}
@@ -233,7 +233,7 @@ export function ApplicationsCommandBar({
                     <>
                       <MenuLabel>Insights</MenuLabel>
                       <MenuItem
-                        icon={Activity}
+                        icon={ActivityIcon}
                         label="Pipeline velocity"
                         hint="Time in each stage and reply rate by channel"
                         opensDialog
@@ -241,7 +241,7 @@ export function ApplicationsCommandBar({
                         onClick={onOpenVelocity}
                       />
                       <MenuItem
-                        icon={BarChart3}
+                        icon={BarChart3Icon}
                         label="Weekly report"
                         hint="Applications and study, as CSV or Markdown"
                         opensDialog
@@ -254,14 +254,14 @@ export function ApplicationsCommandBar({
                     <>
                       <MenuLabel>Export</MenuLabel>
                       <MenuItem
-                        icon={Sheet}
+                        icon={SheetIcon}
                         label="Excel workbook (.xlsx)"
                         hint="Applications, follow-up queue, and outreach history"
                         close={close}
                         onClick={() => void exportWorkbook(ordered)}
                       />
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label="CSV of this view"
                         hint={
                           filtering
@@ -275,7 +275,7 @@ export function ApplicationsCommandBar({
                       />
                       {pipelineView === 'table' && pageCount > 1 ? (
                         <MenuItem
-                          icon={Download}
+                          icon={DownloadIcon}
                           label="CSV of this page"
                           hint="Only the rows on this page"
                           close={close}
@@ -285,7 +285,7 @@ export function ApplicationsCommandBar({
                       {signedIn ? (
                         <>
                           <MenuItem
-                            icon={Sheet}
+                            icon={SheetIcon}
                             label="All applications · CSV"
                             hint={exportScope}
                             href={applicationsExportPath('csv', exportStatus)}
@@ -293,7 +293,7 @@ export function ApplicationsCommandBar({
                             close={close}
                           />
                           <MenuItem
-                            icon={Braces}
+                            icon={BracesIcon}
                             label="All applications · JSON"
                             hint={`${exportScope}, for scripts and backups`}
                             href={applicationsExportPath('json', exportStatus)}
@@ -301,7 +301,7 @@ export function ApplicationsCommandBar({
                             close={close}
                           />
                           <MenuItem
-                            icon={FileDown}
+                            icon={FileDownIcon}
                             label="Work search log…"
                             hint="Records for an unemployment claim"
                             opensDialog
@@ -316,7 +316,7 @@ export function ApplicationsCommandBar({
                     <>
                       <MenuLabel>Apply</MenuLabel>
                       <MenuItem
-                        icon={Bot}
+                        icon={BotIcon}
                         label={canAutoApply ? 'Open AI Apply' : 'Open AI Apply · Pro'}
                         hint={
                           canAutoApply
@@ -334,13 +334,14 @@ export function ApplicationsCommandBar({
           ) : null}
           {canWrite ? (
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-hue"
               onClick={onOpenAdd}
               aria-haspopup="dialog"
               aria-label="Add application"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden />
+              <PlusIcon className="h-3.5 w-3.5" aria-hidden />
               <span aria-hidden className="sm:hidden">
                 Add
               </span>

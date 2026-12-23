@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode, type RefObject } from 'react';
-import { FileText, LayoutTemplate, Loader2, ScanText } from 'lucide-react';
+import { FileTextIcon, LayoutTemplateIcon, Loader2Icon, ScanTextIcon } from 'lucide-react';
 import { JobsCommandRow, JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { ResumeStatusBanner } from './ResumeLanding';
 
@@ -27,9 +27,9 @@ export function ResumeStudioSectionTabs({
       label="Résumé Studio sections"
       value={activeTab}
       options={[
-        { id: 'hub', label: 'My Résumés', icon: FileText },
-        { id: 'parser', label: 'Parser', icon: ScanText },
-        { id: 'templates', label: 'Templates', icon: LayoutTemplate },
+        { id: 'hub', label: 'My Résumés', icon: FileTextIcon },
+        { id: 'parser', label: 'Parser', icon: ScanTextIcon },
+        { id: 'templates', label: 'Templates', icon: LayoutTemplateIcon },
       ]}
       onChange={(next) => {
         if (next === 'hub') onSelectHub();
@@ -126,16 +126,21 @@ export function ResumeStudioNotices({
       ) : null}
       {openingTitle !== null ? (
         <p role="status" className="resume-banner" data-tone="info">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
           <span className="min-w-0 flex-1 truncate">Opening “{openingTitle}”…</span>
-          <button type="button" onClick={onCancelOpen} className="resume-banner__dismiss">
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onCancelOpen}
+            className="resume-banner__dismiss"
+          >
             Cancel
           </button>
         </p>
       ) : null}
       {creatingBlankBanner ? (
         <p role="status" className="resume-banner" data-tone="info">
-          <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+          <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
           Creating a blank résumé…
         </p>
       ) : null}

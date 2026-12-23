@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import type { ParsedResume } from '../lib/types';
 import { TemplatePreview } from '../templates/TemplatePreview';
@@ -42,7 +42,7 @@ function ActiveBadge({
         className,
       )}
     >
-      {active && <Check aria-hidden="true" className="size-3" />}
+      {active && <CheckIcon aria-hidden="true" className="size-3" />}
       {active ? 'Active' : 'Use template'}
     </span>
   );
@@ -67,6 +67,7 @@ export const TemplateCard = memo(function TemplateCard({
   return (
     <article className={cn(frame(active), 'flex h-full flex-col overflow-hidden')}>
       <button
+        tabIndex={0}
         type="button"
         aria-label={`Use ${template.name} template`}
         aria-pressed={active}
@@ -122,6 +123,7 @@ export function TemplateRow({ template, active, onUse }: TemplateChoiceProps) {
         <TemplateTags tags={template.tags} />
       </div>
       <button
+        tabIndex={0}
         type="button"
         aria-label={`Use ${template.name} template`}
         aria-pressed={active}

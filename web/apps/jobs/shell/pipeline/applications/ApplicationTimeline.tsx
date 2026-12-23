@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  BellRing,
-  Bookmark,
-  CircleDot,
-  Flag,
-  Mail,
-  MessageSquarePlus,
-  NotebookPen,
-  PackageCheck,
-  Phone,
-  Send,
+  BellRingIcon,
+  BookmarkIcon,
+  CircleDotIcon,
+  FlagIcon,
+  MailIcon,
+  MessageSquarePlusIcon,
+  NotebookPenIcon,
+  PackageCheckIcon,
+  PhoneIcon,
+  SendIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -44,16 +44,16 @@ interface TimelineEntry {
 }
 
 const ICONS: Record<EntryKind, LucideIcon> = {
-  saved: Bookmark,
-  applied: Send,
-  stage: CircleDot,
-  note: NotebookPen,
-  call: Phone,
-  outreach: Send,
-  email: Mail,
-  kit: PackageCheck,
-  milestone: Flag,
-  'follow-up': BellRing,
+  saved: BookmarkIcon,
+  applied: SendIcon,
+  stage: CircleDotIcon,
+  note: NotebookPenIcon,
+  call: PhoneIcon,
+  outreach: SendIcon,
+  email: MailIcon,
+  kit: PackageCheckIcon,
+  milestone: FlagIcon,
+  'follow-up': BellRingIcon,
 };
 
 /** Entries shown before "Show all". */
@@ -264,7 +264,7 @@ export function ApplicationTimeline({
             className="h-9 min-w-0 flex-1 rounded-theme border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink placeholder:text-ink3 focus:border-edge2 focus:outline-none focus:ring-2 focus:ring-[var(--jh-glow)]"
           />
           <Button type="submit" size="sm" loading={logging} disabled={!draft.trim()}>
-            <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
+            <MessageSquarePlusIcon className="h-3.5 w-3.5" aria-hidden />
             Log
           </Button>
         </form>

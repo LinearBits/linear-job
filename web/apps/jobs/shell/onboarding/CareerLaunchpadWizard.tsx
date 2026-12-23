@@ -2,7 +2,14 @@ import { useRef, useState, type FormEvent } from 'react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
 import { Link } from 'react-router-dom';
-import { BriefcaseBusiness, CheckCircle2, FileText, Loader2, Rocket, Sparkles } from 'lucide-react';
+import {
+  BriefcaseBusinessIcon,
+  CheckCircle2Icon,
+  FileTextIcon,
+  Loader2Icon,
+  RocketIcon,
+  SparklesIcon,
+} from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
   getApplyPreferences,
@@ -193,7 +200,7 @@ export function CareerLaunchpadWizard({
           </p>
         ) : (
           <div className="flex items-center gap-2">
-            <Rocket className="size-4 text-ink3" aria-hidden />
+            <RocketIcon className="size-4 text-ink3" aria-hidden />
             <h2 className="text-[length:var(--fs-sm)] font-semibold text-ink">
               Plan your first week
             </h2>
@@ -202,11 +209,12 @@ export function CareerLaunchpadWizard({
         <div className="flex items-center gap-2">
           {prefilledFromResume ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-medium text-accent">
-              <Sparkles className="size-3" aria-hidden />
+              <SparklesIcon className="size-3" aria-hidden />
               Pre-filled from résumé
             </span>
           ) : (
             <button
+              tabIndex={prefilling ? -1 : 0}
               type="button"
               onClick={() => void handlePrefillFromResume()}
               disabled={prefilling}
@@ -214,9 +222,9 @@ export function CareerLaunchpadWizard({
               title="Fill roles, track, level and skills from your parsed résumé"
             >
               {prefilling ? (
-                <Loader2 className="size-3 animate-spin" aria-hidden />
+                <Loader2Icon className="size-3 animate-spin" aria-hidden />
               ) : (
-                <FileText className="size-3" aria-hidden />
+                <FileTextIcon className="size-3" aria-hidden />
               )}
               <span>{prefilling ? 'Loading…' : 'Fill from résumé'}</span>
             </button>
@@ -359,14 +367,15 @@ export function CareerLaunchpadWizard({
 
         <div className="flex justify-end">
           <button
+            tabIndex={submitting || !!auth?.impersonating ? -1 : 0}
             type="submit"
             disabled={submitting || !!auth?.impersonating}
             className="jobs-btn-hue bg-primary-solid text-primary-solid-foreground hover:bg-primary-solid-hover"
           >
             {submitting ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="size-3.5" aria-hidden />
+              <SparklesIcon className="size-3.5" aria-hidden />
             )}
             {submitting ? 'Building your plan…' : 'Build my plan'}
           </button>
@@ -380,7 +389,7 @@ export function CareerLaunchpadWizard({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 font-semibold text-good">
-              <CheckCircle2 className="size-4" aria-hidden />
+              <CheckCircle2Icon className="size-4" aria-hidden />
               Targets saved · {result.titles.join(', ')}
             </span>
           </div>
@@ -403,7 +412,7 @@ export function CareerLaunchpadWizard({
           </ol>
           <div className="flex flex-wrap gap-2">
             <Link to={JOBS_PATHS.search} className="jobs-btn-hue">
-              <BriefcaseBusiness className="size-3.5" aria-hidden />
+              <BriefcaseBusinessIcon className="size-3.5" aria-hidden />
               Browse companies
             </Link>
             <Link to={JOBS_PATHS.mockInterviews} className="jobs-btn-soft">

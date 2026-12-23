@@ -86,6 +86,7 @@ export function JobsStatPills({
               type="button"
               aria-pressed={item.active}
               onClick={item.onClick}
+              tabIndex={0}
               {...shared}
             >
               {inner}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, MessagesSquare, Users } from 'lucide-react';
+import { ArrowRightIcon, ArrowUpRightIcon, MessagesSquareIcon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { hueForName } from '@jobs/design/jobsHue';
@@ -59,7 +59,7 @@ export function InterviewStageList() {
     <section aria-labelledby="interview-stage-title" data-hue="amber" className="jobs-play">
       <div className="jobs-play__band">
         <span aria-hidden className="jobs-play-tile">
-          <Users className="h-4 w-4" strokeWidth={2.2} />
+          <UsersIcon className="h-4 w-4" strokeWidth={2.2} />
         </span>
         <h3
           id="interview-stage-title"
@@ -81,7 +81,7 @@ export function InterviewStageList() {
             className="jobs-card__link shrink-0"
           >
             All<span className="sr-only"> {count} interviewing roles</span>
-            <ArrowRight className="h-3 w-3" aria-hidden />
+            <ArrowRightIcon className="h-3 w-3" aria-hidden />
           </Link>
         ) : null}
       </div>
@@ -135,7 +135,7 @@ export function InterviewStageList() {
                   </span>
                   <span className="flex shrink-0 items-center gap-1 text-[length:var(--fs-xs)] font-semibold text-[var(--jh-ink)]">
                     <span className="max-sm:sr-only">Open in tracker</span>
-                    <ArrowUpRight className="size-3.5" aria-hidden />
+                    <ArrowUpRightIcon className="size-3.5" aria-hidden />
                   </span>
                 </Link>
                 <Link
@@ -143,7 +143,7 @@ export function InterviewStageList() {
                   aria-label={`Practice a mock interview for ${title}`}
                   className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-2 text-[length:var(--fs-xs)] font-semibold text-[var(--jh-ink)] transition hover:bg-[var(--jh-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                 >
-                  <MessagesSquare className="size-3.5" aria-hidden />
+                  <MessagesSquareIcon className="size-3.5" aria-hidden />
                   Practice
                 </Link>
               </li>

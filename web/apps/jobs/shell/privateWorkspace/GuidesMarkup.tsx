@@ -1,5 +1,5 @@
 import { createElement, type ReactNode } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRightIcon } from 'lucide-react';
 import type { Guide, GuideDestination } from './GuidesData';
 
 // Input is private document data, including arbitrary markup. Keep tag names,
@@ -89,12 +89,12 @@ export function GuideLink({
         rel="noopener noreferrer"
         referrerPolicy="no-referrer"
       >
-        {children} <ArrowUpRight aria-hidden size={13} />
+        {children} <ArrowUpRightIcon aria-hidden size={13} />
       </a>
     );
   }
   return (
-    <button type="button" className={className} onClick={() => follow(destination)}>
+    <button tabIndex={0} type="button" className={className} onClick={() => follow(destination)}>
       {children}
     </button>
   );

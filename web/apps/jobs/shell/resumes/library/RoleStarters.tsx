@@ -1,13 +1,13 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import {
-  ArrowRight,
-  Braces,
-  ChevronLeft,
-  ChevronRight,
-  Cpu,
-  Eye,
-  Network,
-  Server,
+  ArrowRightIcon,
+  BracesIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CpuIcon,
+  EyeIcon,
+  NetworkIcon,
+  ServerIcon,
 } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { RESUME_TEMPLATES, ResumeTemplate } from '../ResumeTemplate';
@@ -15,7 +15,12 @@ import { ResumeDialog } from '../workspace/ResumeWorkspaceUi';
 import { ROLE_BLUEPRINTS, type RoleBlueprint } from './roleBlueprints';
 import './roleStarters.css';
 
-const icons = { backend: Server, staff: Network, llm: Cpu, 'product-fullstack': Braces };
+const icons = {
+  backend: ServerIcon,
+  staff: NetworkIcon,
+  llm: CpuIcon,
+  'product-fullstack': BracesIcon,
+};
 
 export function RoleStarters({
   onPreview,
@@ -35,6 +40,7 @@ export function RoleStarters({
       <div className="resume-starters resume-starters--shortcuts">
         {ROLE_BLUEPRINTS.map((role, index) => (
           <button
+            tabIndex={0}
             key={role.id}
             type="button"
             className="resume-starter-link"
@@ -44,7 +50,7 @@ export function RoleStarters({
           >
             <img src={role.art} alt="" width="64" height="44" loading="lazy" />
             <span>{role.label}</span>
-            <Eye size={15} aria-hidden />
+            <EyeIcon size={15} aria-hidden />
           </button>
         ))}
       </div>
@@ -57,6 +63,7 @@ export function RoleStarters({
         return (
           <div key={role.id} className="resume-starter" data-role={role.id}>
             <button
+              tabIndex={0}
               type="button"
               className="resume-starter__preview"
               onClick={() => onPreview(index)}
@@ -74,11 +81,12 @@ export function RoleStarters({
                 <span className="resume-starter__blurb">{role.blurb}</span>
               </span>
               <span className="resume-starter__peek">
-                <Eye size={15} aria-hidden />
+                <EyeIcon size={15} aria-hidden />
                 Preview
               </span>
             </button>
             <button
+              tabIndex={disabled ? -1 : 0}
               type="button"
               className="resume-starter__use"
               disabled={disabled}
@@ -86,7 +94,7 @@ export function RoleStarters({
               aria-label={`Use starter for ${role.label}`}
             >
               <span>Use starter</span>
-              <ArrowRight size={15} aria-hidden />
+              <ArrowRightIcon size={15} aria-hidden />
             </button>
           </div>
         );
@@ -145,25 +153,27 @@ export function RolePreview({
           actions={
             <>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 data-icon-only
                 aria-label="Previous starter"
                 onClick={() => step(-1)}
               >
-                <ChevronLeft size={16} aria-hidden />
+                <ChevronLeftIcon size={16} aria-hidden />
               </button>
               <span className="resume-sample__position">
                 {index + 1} / {count}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 data-icon-only
                 aria-label="Next starter"
                 onClick={() => step(1)}
               >
-                <ChevronRight size={16} aria-hidden />
+                <ChevronRightIcon size={16} aria-hidden />
               </button>
             </>
           }
@@ -180,12 +190,13 @@ export function RolePreview({
             Replace the sample details with your own before applying.
           </p>
           <button
+            tabIndex={disabled ? -1 : 0}
             type="button"
             className="jobs-btn-hue"
             disabled={disabled}
             onClick={() => onStart(role)}
           >
-            Use starter <ArrowRight size={15} aria-hidden />
+            Use starter <ArrowRightIcon size={15} aria-hidden />
           </button>
         </div>
       </div>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation } from 'react-router-dom';
-import { Keyboard, X } from 'lucide-react';
+import { KeyboardIcon, XIcon } from 'lucide-react';
 import { ShadowScrollArea } from '@linearbits/sdk/ui';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -217,7 +217,7 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
             aria-hidden
             className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] border border-border-default bg-surface-100 text-foreground-light"
           >
-            <Keyboard className="h-3.5 w-3.5" />
+            <KeyboardIcon className="h-3.5 w-3.5" />
           </span>
           <h2
             id={titleId}
@@ -229,13 +229,14 @@ export function JobsShortcutsSheet({ open, onClose }: { open: boolean; onClose: 
             Press <kbd className="jobs-kbd">?</kbd> anywhere in Jobs
           </span>
           <button
+            tabIndex={0}
             type="button"
             data-autofocus
             onClick={onClose}
             aria-label="Close keyboard shortcuts"
             className="grid size-7 shrink-0 place-items-center rounded-[var(--radius)] text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <X className="h-3.5 w-3.5" aria-hidden />
+            <XIcon className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
         <ShadowScrollArea

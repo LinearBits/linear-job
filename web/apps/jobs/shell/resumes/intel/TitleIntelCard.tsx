@@ -5,14 +5,14 @@
 
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  Banknote,
-  Building2,
-  CalendarPlus,
-  Check,
-  Flame,
-  Plus,
-  Sparkles,
+  ArrowRightIcon,
+  BanknoteIcon,
+  Building2Icon,
+  CalendarPlusIcon,
+  CheckIcon,
+  FlameIcon,
+  PlusIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { isRoleCategory, roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { skillDedupKey, skillLabel } from '@jobs/shell/jobs/data/skillSpans';
@@ -74,22 +74,22 @@ export function TitleIntelCard({
           <>
             <div className="grid grid-cols-2 gap-1.5">
               <IntelStatTile
-                icon={Flame}
+                icon={FlameIcon}
                 label="Open roles"
                 value={entry.data.activeJobs.toLocaleString()}
               />
               <IntelStatTile
-                icon={CalendarPlus}
+                icon={CalendarPlusIcon}
                 label="New this month"
                 value={entry.data.newJobs30d.toLocaleString()}
               />
               <IntelStatTile
-                icon={Building2}
+                icon={Building2Icon}
                 label="Companies"
                 value={entry.data.companyCount.toLocaleString()}
               />
               <IntelStatTile
-                icon={Banknote}
+                icon={BanknoteIcon}
                 label="Typical pay"
                 value={formatCompRange(entry.data.comp) ?? '—'}
               />
@@ -103,7 +103,7 @@ export function TitleIntelCard({
 
             {entry.data.topSkills.length > 0 && (
               <div className="space-y-1.5">
-                <IntelSectionLabel icon={Sparkles} title="Most-wanted skills for this role" />
+                <IntelSectionLabel icon={SparklesIcon} title="Most-wanted skills for this role" />
                 <div className="flex flex-wrap gap-1">
                   {entry.data.topSkills.slice(0, 8).map((s) => {
                     const hasSkill = mapping?.skills?.some(
@@ -113,13 +113,14 @@ export function TitleIntelCard({
                     if (onAddSkill && !hasSkill) {
                       return (
                         <button
+                          tabIndex={0}
                           key={s.skill}
                           type="button"
                           onClick={() => onAddSkill(display)}
                           title={`Add ${display} to your résumé skills`}
                           className="inline-flex items-center gap-1 rounded-md border border-dashed border-edge px-1.5 py-0.5 text-[length:var(--fs-2xs)] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
                         >
-                          <Plus className="h-2.5 w-2.5" aria-hidden />
+                          <PlusIcon className="h-2.5 w-2.5" aria-hidden />
                           <span>{display}</span>
                         </button>
                       );
@@ -128,7 +129,10 @@ export function TitleIntelCard({
                       <span key={s.skill} className="inline-flex items-center gap-0.5">
                         <SkillChip name={s.skill} />
                         {hasSkill ? (
-                          <Check className="h-3 w-3 text-good -ml-0.5" aria-label="In your CV" />
+                          <CheckIcon
+                            className="h-3 w-3 text-good -ml-0.5"
+                            aria-label="In your CV"
+                          />
                         ) : null}
                       </span>
                     );
@@ -139,7 +143,7 @@ export function TitleIntelCard({
 
             {entry.data.sampleJobs.length > 0 && (
               <div className="space-y-1">
-                <IntelSectionLabel icon={ArrowRight} title="Open now" />
+                <IntelSectionLabel icon={ArrowRightIcon} title="Open now" />
                 {entry.data.sampleJobs.slice(0, 3).map((job) => (
                   <IntelSampleJobRow key={job.id} job={job} />
                 ))}
@@ -150,7 +154,7 @@ export function TitleIntelCard({
 
         <Link to={searchPath(`?q=${encodeURIComponent(title)}`)} className={intelCtaClass}>
           Search “{title}” jobs
-          <ArrowRight className="h-3 w-3" aria-hidden />
+          <ArrowRightIcon className="h-3 w-3" aria-hidden />
         </Link>
 
         <AnalysisDebugFooter

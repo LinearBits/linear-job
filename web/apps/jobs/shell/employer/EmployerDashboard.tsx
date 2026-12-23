@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Plus, UserCheck } from 'lucide-react';
+import { ArrowRightIcon, PlusIcon, UserCheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import {
@@ -111,18 +111,24 @@ function PipelineStrip({
       </div>
       {/* Hairlines come from a 1px gap over the edge colour, so wrapped rows keep whole borders. */}
       <div className="grid grid-cols-2 gap-px bg-[var(--jobs-hairline)] sm:grid-cols-4 lg:grid-cols-7">
-        <button type="button" className={cell} onClick={() => onRouteChange('jobs')}>
+        <button tabIndex={0} type="button" className={cell} onClick={() => onRouteChange('jobs')}>
           <span className="text-[length:var(--fs-2xs)] font-medium text-ink3">Live roles</span>
           <span className="text-lg font-semibold leading-6 tabular-nums text-ink">
             {analytics.activeJobs}
           </span>
         </button>
-        <button type="button" className={cell} onClick={() => onRouteChange('candidates')}>
+        <button
+          tabIndex={0}
+          type="button"
+          className={cell}
+          onClick={() => onRouteChange('candidates')}
+        >
           <span className="text-[length:var(--fs-2xs)] font-medium text-ink3">Applicants</span>
           <span className="text-lg font-semibold leading-6 tabular-nums text-ink">{total}</span>
         </button>
         {stages.map(({ stage, count, share }) => (
           <button
+            tabIndex={0}
             key={stage}
             type="button"
             className={cn(cell, 'max-sm:last:col-span-2')}
@@ -181,7 +187,7 @@ function RolesPanel({
       action={
         <Button variant="quiet" size="xs" onClick={onOpenJobs}>
           All roles
-          <ArrowRight className="size-3.5" aria-hidden />
+          <ArrowRightIcon className="size-3.5" aria-hidden />
         </Button>
       }
     >
@@ -194,6 +200,7 @@ function RolesPanel({
           {jobs.slice(0, ROLE_ROWS).map((job) => (
             <li key={job.id} className="jobs-row flex items-center gap-3 px-3.5 py-2">
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onOpenRole(job.id)}
                 aria-label={`Edit ${roleTitle(job.title)}`}
@@ -219,6 +226,7 @@ function RolesPanel({
               {job.applicantCount !== undefined ? (
                 onReviewCandidates && job.applicantCount > 0 ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onReviewCandidates(job.id)}
                     aria-label={`Review ${job.applicantCount} ${
@@ -257,6 +265,7 @@ function RolesPanel({
       )}
       {jobs.length > ROLE_ROWS ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onOpenJobs}
           className="jobs-row w-full border-t border-[var(--jobs-hairline)] px-3.5 py-1.5 text-left text-[length:var(--fs-xs)] font-medium text-ink3 hover:text-ink"
@@ -284,6 +293,7 @@ function NeedsYouPanel({
         <div className="grid divide-y divide-[var(--jobs-hairline)]">
           {items.map((item) => (
             <button
+              tabIndex={0}
               key={item.id}
               type="button"
               onClick={() => onRouteChange(item.route)}
@@ -309,7 +319,7 @@ function NeedsYouPanel({
                   {item.detail}
                 </span>
               </span>
-              <ArrowRight
+              <ArrowRightIcon
                 className="size-3.5 shrink-0 text-ink3 transition-colors group-hover:text-ink"
                 aria-hidden
               />
@@ -318,7 +328,7 @@ function NeedsYouPanel({
         </div>
       ) : (
         <div className="flex items-start gap-2 px-3.5 py-2.5">
-          <UserCheck className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+          <UserCheckIcon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
           <div>
             <p className="text-[13px] font-medium text-ink">You are caught up</p>
             <p className="text-[length:var(--fs-xs)] text-ink3">
@@ -346,7 +356,7 @@ function LatestApplicantsPanel({
       action={
         <Button variant="quiet" size="xs" onClick={onOpenCandidates}>
           All candidates
-          <ArrowRight className="size-3.5" aria-hidden />
+          <ArrowRightIcon className="size-3.5" aria-hidden />
         </Button>
       }
     >
@@ -359,6 +369,7 @@ function LatestApplicantsPanel({
           {applicants.map((applicant) => (
             <li key={applicantId(applicant)}>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onOpenCandidates}
                 className="jobs-row flex w-full items-center gap-2.5 px-3.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
@@ -496,7 +507,7 @@ export function EmployerDashboard({
         title="Hiring overview"
         action={
           <Button variant="primary" onClick={() => openRole(NEW_ROLE)}>
-            <Plus className="size-4" aria-hidden />
+            <PlusIcon className="size-4" aria-hidden />
             Post a role
           </Button>
         }

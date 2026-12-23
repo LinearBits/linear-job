@@ -1,43 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/platform/session/authContext';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
-import { confirmDiscard as askToDiscard } from '@jobs/hooks/confirmDiscard';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { ViewOnlyBanner } from '@jobs/shell/components/ViewOnlyBanner';
 import { useHubActiveResume } from '@jobs/shell/hub/resume-lab/hubActiveResumeStore';
 import { useJobsNavigation } from '@jobs/hooks/useJobsNavigation';
 import { useJobsScrollFrame } from '@jobs/hooks/useJobsScrollFrame';
-import { leaveJustConfirmed } from '@jobs/hooks/useUnsavedEdits';
 import { DirectoryPage } from './DirectoryPage';
 import type { ResumeEditorTab, ResumePanelRequest } from './ResumeEditor';
 import { ResumeEditorPanel, ResumeStudioLoader, useResumeEditorPreload } from './ResumeEditorPanel';
+import { getResumeResult, type Resume, type ResumeSummary } from './data/resumesApi';
 import {
-  createResumeSnapshot,
-  deleteResume,
-  downloadResumeSource,
-  getResumeResult,
-  listResumesResult,
-  restoreResume,
-  updateResume,
-  type Resume,
-  type ResumeMapping,
-  type ResumeSummary,
-} from './data/resumesApi';
-import {
-  deleteGuestResume,
-  deleteGuestResumeFile,
   getGuestResumeAsApi,
   isGuestResumeId,
-  listGuestResumeSummaries,
   localResumeToApi,
   updateGuestResume,
 } from '@jobs/store/guestPersistence';
-import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
-import { ResumeDeleteDialog } from './ResumeDeleteDialog';
-import { blankSource, copySourceOf, createOwnedResume } from './library/createOwnedResume';
-import { ResumeAddDialog } from './library/ResumeAddDialog';
 import { ResumeHub, type LibraryView } from './library/ResumeHub';
 import {
   ResumeStudioNotices,
@@ -45,41 +25,29 @@ import {
   ResumeStudioSectionTabs,
   type ResumeStudioTabId,
 } from './library/ResumeStudioParserView';
-import type { RoleBlueprint } from './library/roleBlueprints';
 import { summaryOf } from './library/resumeSummary';
 import { ResumeSwitcher } from './library/ResumeSwitcher';
-import { ResumeUpdateDialog } from './library/ResumeUpdateDialog';
 import { RecentlyDeleted } from './library/RecentlyDeleted';
-import {
-  restoreErrorCopy,
-  sourceLimitReachedCopy,
-  useResumeSourceLimit,
-} from './library/useResumeSourceLimit';
+import { sourceLimitReachedCopy, useResumeSourceLimit } from './library/useResumeSourceLimit';
 import { useDeletedResumes } from './library/useDeletedResumes';
 import { useResumeCardInsights } from './library/useResumeCardInsights';
 import {
-  buildResumeSearch,
   hubResumeFromSearch,
   matchesResumeFromSearch,
   panelFromSearch,
   resumeIdFromSearch,
-  type ResumeDeleteTarget,
   type ResumeOpenTarget,
   type ResumeStudioView,
   viewFromSearch,
 } from './useResumeStudioRouting';
 import { useResumeStudioUrlSync } from './useResumeStudioUrlSync';
+import { useResumeListState } from './useResumeListState';
+import { useResumeCrudActions } from './useResumeCrudActions';
+import { useResumeAutoOpen, useResumeStudioHandlers } from './useResumeStudioHandlers';
+import { ResumesPageDialogs, buildResumeSummaryPatch } from './ResumesPageDialogs';
 import type { ResumeAddMode } from './workspace/resumeWorkspaceTypes';
-import { addSnapshot, forgetResumeHistory } from './history/resumeHistory';
-import { forgetTargetJob } from './studio/targetJob';
 import './resumes.css';
 import { hasDesignSource } from './source/sourceReport';
-
-const RESUME_PROCESS_POLL_MS = 2000;
-const RESUME_PROCESS_POLL_MAX_MS = 60_000;
-
-const COPY_FAILED = 'Could not create a copy — please try again.';
-const COPY_SOURCE_MISSING = 'Could not open this résumé to copy it — please try again.';
 
 const NO_SUMMARIES: readonly ResumeSummary[] = [];
 
@@ -94,32 +62,16 @@ export function ResumesPage() {
   const storedActiveId = useHubActiveResume();
 
   const [view, setView] = useState<ResumeStudioView>(() => viewFromSearch(searchParams));
-  const [resumes, setResumes] = useState<ResumeSummary[]>([]);
-  const [listLoaded, setListLoaded] = useState(false);
   const [activeResume, setActiveResume] = useState<Resume | null>(null);
-  const [fetching, setFetching] = useState(false);
-  const [listError, setListError] = useState('');
   const [openError, setOpenError] = useState('');
   const [opening, setOpening] = useState<{ id: string; target: ResumeOpenTarget } | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<ResumeDeleteTarget | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
-  const [deleteSuccess, setDeleteSuccess] = useState('');
-  // The résumé the success notice can bring back (account résumés only).
-  const [deleteUndo, setDeleteUndo] = useState<ResumeDeleteTarget | null>(null);
-  const [restoringId, setRestoringId] = useState<string | null>(null);
-  // A failed Restore in Recently deleted is said there, beside its button.
-  const [trashError, setTrashError] = useState('');
-  const [duplicatingId, setDuplicatingId] = useState<string | null>(null);
   const [library, setLibrary] = useState<LibraryView>({
     query: '',
     sortBy: 'recent',
     layout: 'cards',
   });
   const [addMode, setAddMode] = useState<ResumeAddMode | null>(null);
-  const [creatingBlank, setCreatingBlank] = useState(false);
   const [insightsWanted, setInsightsWanted] = useState(false);
-  const [updateTarget, setUpdateTarget] = useState<{ resume: Resume; file?: File } | null>(null);
   // Which dock panel the studio opens on: Practice → Prepare, `?panel=matches` → Matches, Tailor → Tailor.
   const [editorTab, setEditorTab] = useState<ResumeEditorTab>(
     () => panelFromSearch(searchParams) ?? 'edit',
@@ -132,9 +84,7 @@ export function ResumesPage() {
   // The studio last on screen, so switching résumés keeps it up
   // (with the switcher's spinner) instead of flashing a loader.
   const lastShownRef = useRef('');
-  const fetchRequestRef = useRef(0);
   const openRequestRef = useRef(0);
-  const deleteSuccessRef = useRef<HTMLParagraphElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   // Where Back from the studio should land (directory keeps its query).
   const returnTargetRef = useRef<'hub' | 'directory'>('hub');
@@ -143,8 +93,6 @@ export function ResumesPage() {
   const focusedResumeCacheRef = useRef<Resume | null>(null);
   const activeResumeRef = useRef<Resume | null>(null);
   activeResumeRef.current = activeResume;
-  // The résumé last on screen: the bare studio URL (the nav link, Back from the
-  // directory) reopens it instead of jumping to another one.
   const lastOpenIdRef = useRef<string | null>(null);
   if (activeResume) lastOpenIdRef.current = activeResume.id;
   const viewRef = useRef(view);
@@ -156,112 +104,31 @@ export function ResumesPage() {
   const urlResumeId = resumeIdFromSearch(searchParams);
   useResumeEditorPreload(Boolean(urlResumeId || hubResumeId || matchesResumeId || opening));
 
-  // View changes push history so Back steps through the studio; redirects and
-  // in-place refinements (a directory query, the hub opening a résumé) replace.
-  const syncResumeSearch = useCallback(
-    (
-      opts: { view: ResumeStudioView; resumeId?: string; q?: string },
-      nav: { replace?: boolean } = {},
-    ) => {
-      setSearchParams(buildResumeSearch(opts), { replace: nav.replace ?? false });
-    },
-    [setSearchParams],
-  );
+  const {
+    syncResumeSearch,
+    pendingLeaveMessage,
+    discardPendingChanges,
+    confirmDiscard,
+    confirmLeave,
+    handleEditorDirtyChange,
+    refreshHeldResume,
+    openDirectory,
+    openHub,
+    setDirectoryQuery,
+    enterFocusedResume,
+  } = useResumeStudioHandlers({
+    setSearchParams,
+    viewRef,
+    activeResumeRef,
+    editorDirtyRef,
+    focusedResumeCacheRef,
+    returnTargetRef,
+    returnDirectoryQueryRef,
+    setActiveResume,
+    setOpenError,
+    setEditorTab,
+  });
 
-  /** The discard prompt for the open studio, or null when nothing is unsaved. */
-  const pendingLeaveMessage = useCallback((): string | null => {
-    // Links, the palette and Back already asked through the shared guard.
-    if (leaveJustConfirmed()) return null;
-    if (viewRef.current === 'editor' && editorDirtyRef.current) {
-      return 'Discard unsaved changes to this résumé?';
-    }
-    return null;
-  }, []);
-
-  const discardPendingChanges = useCallback(() => {
-    editorDirtyRef.current = false;
-  }, []);
-
-  /** Asks before an in-page action replaces the open studio; false keeps it. */
-  const confirmDiscard = useCallback((): boolean => {
-    const message = pendingLeaveMessage();
-    if (!message) return true;
-    if (!window.confirm(message)) return false;
-    discardPendingChanges();
-    return true;
-  }, [discardPendingChanges, pendingLeaveMessage]);
-
-  /** Back/Forward or a link moving off a résumé with unsaved changes asks first. */
-  const confirmLeave = useCallback(
-    (target: { view: ResumeStudioView; resumeId: string | null }): boolean => {
-      const current = viewRef.current;
-      const active = activeResumeRef.current;
-      if (!active || current !== 'editor') return true;
-      if (target.view === current && target.resumeId === active.id) return true;
-      const message = pendingLeaveMessage();
-      if (!message) return true;
-      if (window.confirm(message)) {
-        discardPendingChanges();
-        return true;
-      }
-      syncResumeSearch({ view: current, resumeId: active.id }, { replace: true });
-      return false;
-    },
-    [discardPendingChanges, pendingLeaveMessage, syncResumeSearch],
-  );
-
-  const handleEditorDirtyChange = useCallback((dirty: boolean) => {
-    editorDirtyRef.current = dirty;
-  }, []);
-
-  /** A newer copy of a résumé: on screen, and in the cache the studio reopens it from. */
-  const refreshHeldResume = useCallback((next: Resume) => {
-    if (activeResumeRef.current?.id === next.id) setActiveResume(next);
-    if (focusedResumeCacheRef.current?.id === next.id) focusedResumeCacheRef.current = next;
-  }, []);
-
-  const openDirectory = useCallback(
-    (q = '') => {
-      setOpenError('');
-      editorDirtyRef.current = false;
-      focusedResumeCacheRef.current = null;
-      syncResumeSearch({ view: 'directory', q });
-    },
-    [syncResumeSearch],
-  );
-
-  const openHub = useCallback(() => {
-    setOpenError('');
-    editorDirtyRef.current = false;
-    focusedResumeCacheRef.current = null;
-    syncResumeSearch({ view: 'hub' });
-  }, [syncResumeSearch]);
-
-  const setDirectoryQuery = useCallback(
-    (q: string) => {
-      syncResumeSearch({ view: 'directory', q }, { replace: true });
-    },
-    [syncResumeSearch],
-  );
-
-  const enterFocusedResume = useCallback(
-    (
-      resume: Resume,
-      target: ResumeOpenTarget,
-      from: 'hub' | 'directory' = 'hub',
-      returnQuery = '',
-    ) => {
-      returnTargetRef.current = from;
-      returnDirectoryQueryRef.current = returnQuery;
-      focusedResumeCacheRef.current = resume;
-      if (target === 'tailor') setEditorTab('tailor');
-      syncResumeSearch({ view: 'editor', resumeId: resume.id });
-    },
-    [syncResumeSearch],
-  );
-
-  // Guests always use on-device persistence (matches Hub). Free entitlements can
-  // include `resumes`, but cloud list/upload still need a real signed-in account.
   const canWrite = can('resumes');
   const useLocalResumes = isAnonymous;
   const canCreate = useLocalResumes || canWrite;
@@ -269,120 +136,23 @@ export function ResumesPage() {
     !useLocalResumes && profile?.admin_role === 'owner' ? profile.id : null,
   );
   const limitReachedCopy = sourceLimitReachedCopy(sourceLimit);
-  const atResumeLimit = resumes.length >= sourceLimit;
   const isViewOnly = !canCreate && !loading;
   const deletedResumes = useDeletedResumes(!loading && !useLocalResumes && canWrite);
 
-  const fetchResumes = useCallback(async () => {
-    const requestId = ++fetchRequestRef.current;
-    setFetching(true);
-    setListError('');
-    try {
-      if (useLocalResumes) {
-        const nextResumes = listGuestResumeSummaries();
-        if (requestId === fetchRequestRef.current) setResumes(nextResumes);
-      } else {
-        const res = await listResumesResult();
-        if (requestId !== fetchRequestRef.current) return;
-        if (res.ok) setResumes(res.data);
-        else setListError(res.error);
-      }
-    } catch {
-      if (requestId === fetchRequestRef.current) {
-        setListError('Could not load your résumés — please try again.');
-      }
-    } finally {
-      if (requestId === fetchRequestRef.current) {
-        setFetching(false);
-        setListLoaded(true);
-      }
-    }
-  }, [useLocalResumes]);
-
-  useEffect(() => {
-    if (!loading) void fetchResumes();
-  }, [loading, fetchResumes]);
-
-  // Starting the anonymous preview session can remount the library before the
-  // import finishes. Reconcile the on-device list once that draft opens.
-  const localEditorId =
-    useLocalResumes && activeResume && isGuestResumeId(activeResume.id) ? activeResume.id : null;
-  useEffect(() => {
-    if (!localEditorId) return;
-    const stored = listGuestResumeSummaries();
-    if (stored.some((entry) => entry.id === localEditorId)) setResumes(stored);
-  }, [localEditorId]);
+  const { resumes, setResumes, sortedResumes, listLoaded, fetching, listError, fetchResumes } =
+    useResumeListState({ loading, useLocalResumes, activeResume });
+  const atResumeLimit = resumes.length >= sourceLimit;
 
   useEffect(
     () => () => {
-      fetchRequestRef.current += 1;
       openRequestRef.current += 1;
     },
     [],
   );
 
-  useEffect(() => {
-    if (deleteTarget || !deleteSuccess) return;
-    deleteSuccessRef.current?.focus();
-    const frame = window.requestAnimationFrame(() => {
-      deleteSuccessRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [deleteSuccess, deleteTarget]);
-
-  // Keep the switcher in sync while a saved file is reprocessed in the background.
-  const processingIds = useMemo(
-    () =>
-      resumes
-        .filter((r) => r.parseStatus === 'processing')
-        .map((r) => r.id)
-        .join(','),
-    [resumes],
-  );
-
-  useEffect(() => {
-    if (useLocalResumes || !processingIds) return;
-    const ids = processingIds.split(',');
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const startedAt = Date.now();
-
-    const poll = async () => {
-      if (Date.now() - startedAt > RESUME_PROCESS_POLL_MAX_MS) return;
-      const results = await Promise.all(
-        ids.map(async (id) => {
-          const res = await getResumeResult(id);
-          return res.ok ? res.data : null;
-        }),
-      );
-      if (!alive) return;
-      const settled = results.filter(
-        (r): r is Resume => r !== null && r.parseStatus !== 'processing',
-      );
-      if (settled.length > 0) {
-        // Patching a settled row shrinks `processingIds`, which re-runs this
-        // effect with the smaller set and naturally stops once none remain.
-        setResumes((prev) =>
-          prev.map((s) => {
-            const done = settled.find((r) => r.id === s.id);
-            return done ? summaryOf(done) : s;
-          }),
-        );
-      }
-      if (alive) timer = setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-    };
-
-    timer = setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [processingIds, useLocalResumes]);
-
-  const refreshAfterMigration = useCallback(() => {
-    void fetchResumes();
-  }, [fetchResumes]);
-  useGuestMigrationRefresh(refreshAfterMigration);
+  const failedOpenIdsRef = useRef(new Set<string>());
+  const searchParamsRef = useRef(searchParams);
+  searchParamsRef.current = searchParams;
 
   const handleUploaded = (resume: Resume, tab: ResumeEditorTab = 'edit') => {
     failedOpenIdsRef.current.delete(resume.id);
@@ -392,18 +162,47 @@ export function ResumesPage() {
     setEditorTab(tab);
     enterFocusedResume(resume, 'editor', 'hub');
   };
-  // A fresh PDF or Word upload opens on the File panel: how it was read, and its look kept.
   const handleFileUploaded = (resume: Resume) =>
     handleUploaded(resume, hasDesignSource(resume) ? 'source' : 'edit');
+
+  const crud = useResumeCrudActions({
+    useLocalResumes,
+    atResumeLimit,
+    limitReachedCopy,
+    sourceLimit,
+    setResumes,
+    activeResume,
+    activeResumeRef,
+    editorDirtyRef,
+    focusedResumeCacheRef,
+    failedOpenIdsRef,
+    pendingLeaveMessage,
+    discardPendingChanges,
+    refreshHeldResume,
+    handleUploaded,
+    setOpenError,
+    syncResumeSearch,
+    deletedResumes,
+    toast,
+  });
+
+  const cancelOpen = () => {
+    openRequestRef.current += 1;
+    setOpening(null);
+    const active = activeResumeRef.current;
+    if (active && focusedView) {
+      syncResumeSearch({ view, resumeId: active.id }, { replace: true });
+    } else {
+      openHub();
+    }
+  };
 
   const openResume = (
     summary: ResumeSummary,
     target: ResumeOpenTarget,
     panel?: ResumeEditorTab,
   ) => {
-    // Tailor is a panel of the one studio, not a page of its own.
     const tab: ResumeEditorTab = panel ?? (target === 'tailor' ? 'tailor' : 'edit');
-    // The résumé already on screen stays mounted: only a dock panel is asked of it.
     if (activeResumeRef.current?.id === summary.id && viewRef.current === 'editor') {
       if (opening) cancelOpen();
       if (tab !== 'edit') {
@@ -421,115 +220,6 @@ export function ResumesPage() {
     syncResumeSearch({ view: 'editor', resumeId: summary.id });
   };
 
-  const startBlankResume = async (blueprint?: RoleBlueprint) => {
-    if (creatingBlank || atResumeLimit) return;
-    // Ask before the new résumé takes a slot, not after; discard only once it exists.
-    const leaveMessage = pendingLeaveMessage();
-    if (leaveMessage && !(await askToDiscard(leaveMessage))) {
-      return;
-    }
-    setOpenError('');
-    setCreatingBlank(true);
-    const source = blueprint
-      ? {
-          title: blueprint.title,
-          originalFilename: '',
-          contentType: 'text/plain',
-          mapping: blueprint.mapping,
-        }
-      : blankSource();
-    const res = await createOwnedResume(
-      source,
-      useLocalResumes,
-      'Could not create your résumé — please try again.',
-    );
-    setCreatingBlank(false);
-    if (res.ok) {
-      if (leaveMessage) discardPendingChanges();
-      handleUploaded(res.resume);
-    } else setOpenError(res.error);
-  };
-
-  const branchSnapshotToSlot = async (snapshot: { title: string; mapping: ResumeMapping }) => {
-    if (atResumeLimit) {
-      setOpenError(limitReachedCopy);
-      return;
-    }
-    const res = await createOwnedResume(
-      {
-        title: snapshot.title.slice(0, 120),
-        originalFilename: '',
-        contentType: 'text/plain',
-        mapping: snapshot.mapping,
-      },
-      useLocalResumes,
-      COPY_FAILED,
-    );
-    if (res.ok) handleUploaded(res.resume);
-    else setOpenError(res.error);
-  };
-
-  const openUpdateFromFile = async (summary: ResumeSummary, file?: File) => {
-    setOpenError('');
-    let full: Resume | null = null;
-    if (useLocalResumes && isGuestResumeId(summary.id)) {
-      full = getGuestResumeAsApi(summary.id);
-    } else {
-      const res = await getResumeResult(summary.id);
-      if (res.ok) full = res.data;
-      else setOpenError(res.error || COPY_SOURCE_MISSING);
-    }
-    if (full) setUpdateTarget({ resume: full, ...(file ? { file } : {}) });
-  };
-
-  const applyHubUpdateMerge = async (nextMapping: ResumeMapping, sourceName: string) => {
-    if (!updateTarget) return;
-    const targetResume = updateTarget.resume;
-    addSnapshot(targetResume.id, {
-      kind: 'import',
-      label: `Before importing ${sourceName}`,
-      title: targetResume.title,
-      mapping: targetResume.mapping,
-    });
-    if (useLocalResumes && isGuestResumeId(targetResume.id)) {
-      const updated = updateGuestResume(targetResume.id, {
-        title: targetResume.title,
-        mapping: nextMapping,
-        isPublic: targetResume.isPublic,
-      });
-      if (updated) {
-        const api = localResumeToApi(updated);
-        setResumes((prev) => prev.map((s) => (s.id === api.id ? summaryOf(api) : s)));
-        refreshHeldResume(api);
-        toast(`Merged sections from ${sourceName}. Previous version saved in History.`, 'good');
-      }
-      return;
-    }
-    void createResumeSnapshot(targetResume.id, {
-      title: targetResume.title,
-      label: `Before importing ${sourceName}`,
-      kind: 'import',
-      mapping: targetResume.mapping,
-    });
-    const saved = await updateResume(targetResume.id, {
-      title: targetResume.title,
-      mapping: nextMapping,
-      isPublic: targetResume.isPublic,
-    });
-    if (saved) {
-      setResumes((prev) => prev.map((s) => (s.id === saved.id ? summaryOf(saved) : s)));
-      refreshHeldResume(saved);
-      toast(`Merged sections from ${sourceName}. Previous version saved in History.`, 'good');
-    } else {
-      toast('Could not save merged résumé — please try again.', 'bad');
-    }
-  };
-
-  // A résumé the URL named but that failed to open: the hub must not pick it
-  // again, or a broken row would bounce the studio between hub and editor.
-  const failedOpenIdsRef = useRef(new Set<string>());
-  const searchParamsRef = useRef(searchParams);
-  searchParamsRef.current = searchParams;
   const syncFromUrl = useCallback(
     (
       opts: { view: ResumeStudioView; resumeId?: string; q?: string },
@@ -544,8 +234,6 @@ export function ResumesPage() {
     [syncResumeSearch],
   );
 
-  // The hub opening a résumé on its own must not wipe the error that sent it
-  // back to the hub (a link to a résumé that failed to load).
   const autoOpeningRef = useRef(false);
   const setOpenErrorFromUrl = useCallback((message: string) => {
     if (!message && autoOpeningRef.current) {
@@ -555,8 +243,6 @@ export function ResumesPage() {
     setOpenError(message);
   }, []);
 
-  // The open studio panel rides in the URL (replace, not push), so a reload or a
-  // shared link reopens it; any move to another résumé or view drops it.
   const handleDockChange = useCallback(
     (tab: ResumeEditorTab | null, resumeId: string) => {
       const params = new URLSearchParams(searchParamsRef.current);
@@ -585,46 +271,25 @@ export function ResumesPage() {
     confirmLeave,
   });
 
-  const sortedResumes = useMemo(
-    () => [...resumes].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')),
-    [resumes],
-  );
   const openable = sortedResumes.filter((r) => !failedOpenIdsRef.current.has(r.id));
 
-  // Selection-first: bare `/jobs/resumes` lands on the 4-slot Hub so the user
-  // chooses which résumé to open. Only explicit deep links (`?resume=`,
-  // `?panel=matches`) jump straight into the editor.
-  useEffect(() => {
-    if (loading || !listLoaded || fetching || listError) return;
-    const urlView = viewFromSearch(searchParams);
-    if (urlView !== 'hub' && urlView !== 'matches') return;
-    const wanted = urlView === 'matches' ? matchesResumeId : hubResumeId;
-    if (!wanted && urlView === 'hub') return;
-    const candidates = sortedResumes.filter((r) => !failedOpenIdsRef.current.has(r.id));
-    if (candidates.length === 0) return;
-    const target =
-      candidates.find((r) => r.id === wanted) ??
-      (urlView === 'matches'
-        ? (candidates.find((r) => r.id === storedActiveId) ?? candidates[0])
-        : undefined);
-    if (!target) return;
-    if (urlView === 'matches') setEditorTab('matches');
-    autoOpeningRef.current = true;
-    returnTargetRef.current = 'hub';
-    returnDirectoryQueryRef.current = '';
-    syncResumeSearch({ view: 'editor', resumeId: target.id }, { replace: true });
-  }, [
-    fetching,
-    hubResumeId,
-    listError,
-    listLoaded,
+  useResumeAutoOpen({
     loading,
-    matchesResumeId,
+    listLoaded,
+    fetching,
+    listError,
     searchParams,
+    matchesResumeId,
+    hubResumeId,
     sortedResumes,
     storedActiveId,
+    failedOpenIdsRef,
+    autoOpeningRef,
+    returnTargetRef,
+    returnDirectoryQueryRef,
+    setEditorTab,
     syncResumeSearch,
-  ]);
+  });
 
   const persistLocalResume = useCallback(
     async (patch: { title: string; mapping: Resume['mapping']; isPublic: boolean }) => {
@@ -634,166 +299,6 @@ export function ResumesPage() {
     },
     [activeResume],
   );
-
-  const saveAsMyCopy = async (): Promise<{ ok: boolean; error?: string }> => {
-    if (!activeResume) return { ok: false, error: 'No résumé selected.' };
-    if (atResumeLimit) return { ok: false, error: limitReachedCopy };
-    const res = await createOwnedResume(copySourceOf(activeResume), useLocalResumes, COPY_FAILED);
-    if (!res.ok) return res;
-    handleUploaded(res.resume);
-    return { ok: true };
-  };
-
-  const renameResume = useCallback(
-    async (summary: ResumeSummary, nextTitle: string): Promise<boolean> => {
-      const trimmed = nextTitle.trim();
-      if (!trimmed || trimmed === summary.title) return true;
-      try {
-        if (useLocalResumes && isGuestResumeId(summary.id)) {
-          const updated = updateGuestResume(summary.id, { title: trimmed });
-          if (!updated) return false;
-          const api = localResumeToApi(updated);
-          setResumes((prev) => prev.map((s) => (s.id === api.id ? summaryOf(api) : s)));
-          refreshHeldResume(api);
-          return true;
-        }
-        const updated = await updateResume(summary.id, { title: trimmed });
-        if (!updated) return false;
-        setResumes((prev) => prev.map((s) => (s.id === updated.id ? summaryOf(updated) : s)));
-        refreshHeldResume(updated);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-    [refreshHeldResume, useLocalResumes],
-  );
-
-  const duplicateResume = async (summary: ResumeSummary) => {
-    if (duplicatingId) return;
-    setOpenError('');
-    if (atResumeLimit) {
-      setOpenError(limitReachedCopy);
-      return;
-    }
-    setDuplicatingId(summary.id);
-    try {
-      let source: Resume | null;
-      if (useLocalResumes) {
-        source = getGuestResumeAsApi(summary.id);
-      } else {
-        const full = await getResumeResult(summary.id);
-        if (!full.ok) {
-          setOpenError(full.error || COPY_SOURCE_MISSING);
-          return;
-        }
-        source = full.data;
-      }
-      if (!source) {
-        setOpenError(COPY_SOURCE_MISSING);
-        return;
-      }
-      const res = await createOwnedResume(copySourceOf(source), useLocalResumes, COPY_FAILED);
-      if (res.ok) handleUploaded(res.resume);
-      else setOpenError(res.error);
-    } finally {
-      setDuplicatingId(null);
-    }
-  };
-
-  /** After deleting the open résumé, return to the library. */
-  const leaveDeletedResume = (id: string) => {
-    if (activeResumeRef.current?.id !== id) return;
-    editorDirtyRef.current = false;
-    focusedResumeCacheRef.current = null;
-    syncResumeSearch({ view: 'hub' }, { replace: true });
-  };
-
-  const confirmDelete = async () => {
-    if (!deleteTarget || deleting) return;
-    setDeleting(true);
-    setDeleteError('');
-    try {
-      const deletingLocal = useLocalResumes && isGuestResumeId(deleteTarget.id);
-      if (deletingLocal) {
-        // Drop the record first: a leftover metadata row renders as a broken card,
-        // while a leftover on-device file is only unreferenced bytes we clean up
-        // best-effort afterwards.
-        const recordDeleted = deleteGuestResume(deleteTarget.id);
-        if (!recordDeleted) {
-          setDeleteError('Could not delete — please try again.');
-          return;
-        }
-        const fileDeleted = await deleteGuestResumeFile(deleteTarget.id);
-        forgetResumeHistory(deleteTarget.id);
-        forgetTargetJob(deleteTarget.id);
-        setResumes((prev) => prev.filter((r) => r.id !== deleteTarget.id));
-        setDeleteSuccess(
-          fileDeleted
-            ? `${deleteTarget.title} deleted.`
-            : `${deleteTarget.title} deleted. Some stored file data may remain on this device.`,
-        );
-        leaveDeletedResume(deleteTarget.id);
-        setDeleteTarget(null);
-        return;
-      }
-      const ok = await deleteResume(deleteTarget.id);
-      if (!ok) {
-        setDeleteError('Could not delete — please try again.');
-        return;
-      }
-      // The account keeps it (and its history) for the restore window, so its
-      // on-device draft and target job stay too, for Undo to bring back whole.
-      setResumes((prev) => prev.filter((r) => r.id !== deleteTarget.id));
-      setDeleteSuccess(`${deleteTarget.title} deleted.`);
-      setDeleteUndo(deleteTarget);
-      leaveDeletedResume(deleteTarget.id);
-      setDeleteTarget(null);
-      void deletedResumes.refresh();
-    } catch {
-      setDeleteError('Could not delete — please try again.');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  /** Undo on the deletion notice, or Restore in Recently deleted (`fromTrash`). */
-  const restoreDeleted = async (target: ResumeDeleteTarget, fromTrash = false) => {
-    if (restoringId) return;
-    setRestoringId(target.id);
-    setOpenError('');
-    setTrashError('');
-    try {
-      const res = await restoreResume(target.id);
-      if (res.ok) {
-        failedOpenIdsRef.current.delete(target.id);
-        setResumes((prev) => [summaryOf(res.data), ...prev.filter((r) => r.id !== target.id)]);
-        deletedResumes.remove(target.id);
-        setDeleteUndo(null);
-        setDeleteSuccess(`${target.title} restored.`);
-        return;
-      }
-      setDeleteUndo(null);
-      setDeleteSuccess('');
-      if (fromTrash) setTrashError(restoreErrorCopy(res, target.title, sourceLimit));
-      else setOpenError(restoreErrorCopy(res, target.title, sourceLimit));
-      if (res.status === 404) void deletedResumes.refresh();
-    } finally {
-      setRestoringId(null);
-    }
-  };
-
-  const dismissDeleteNotice = () => {
-    setDeleteSuccess('');
-    setDeleteUndo(null);
-    setTrashError('');
-  };
-
-  const handleDownloadSource = async (summary: ResumeSummary) => {
-    setOpenError('');
-    const result = await downloadResumeSource(summary.id, summary.originalFilename);
-    if (!result.ok) setOpenError(result.error);
-  };
 
   const isLocalResume = activeResume ? isGuestResumeId(activeResume.id) : false;
   const ownsActiveResume =
@@ -812,8 +317,6 @@ export function ResumesPage() {
 
   const focusedView = view === 'editor';
   const switching = Boolean(activeResume && urlResumeId && activeResume.id !== urlResumeId);
-  // Keep the editor that is on screen while the next résumé loads; any other
-  // change of view (or a cold open) waits behind the loader.
   const keepShowing =
     switching && Boolean(activeResume) && lastShownRef.current === `${view}:${activeResume?.id}`;
   const showFocused = focusedView && Boolean(activeResume) && (!switching || keepShowing);
@@ -868,19 +371,12 @@ export function ResumesPage() {
     goHome();
   };
 
-  /** Back out of a résumé still loading: the open one stays. */
-  const cancelOpen = () => {
-    openRequestRef.current += 1;
-    setOpening(null);
-    const active = activeResumeRef.current;
-    if (active && focusedView) {
-      syncResumeSearch({ view, resumeId: active.id }, { replace: true });
-    } else {
-      openHub();
-    }
-  };
-
   const fromDirectory = returnTargetRef.current === 'directory';
+  const requestDelete = (summary: ResumeSummary) => {
+    crud.setDeleteError('');
+    crud.dismissDeleteNotice();
+    crud.setDeleteTarget({ id: summary.id, title: summary.title });
+  };
 
   const switcher = canCreate ? (
     <ResumeSwitcher
@@ -889,7 +385,7 @@ export function ResumesPage() {
       onRequestInsights={() => setInsightsWanted(true)}
       currentId={activeResume?.id ?? null}
       opening={opening}
-      duplicatingId={duplicatingId}
+      duplicatingId={crud.duplicatingId}
       canCreate={canCreate}
       canDownloadSource={!useLocalResumes && !isAnonymous}
       canBrowseDirectory={configured && !loading}
@@ -897,21 +393,16 @@ export function ResumesPage() {
       aiApplyProLocked={aiApplyPlan === 'locked'}
       atLimit={atResumeLimit}
       sourceLimit={sourceLimit}
-      creatingBlank={creatingBlank}
+      creatingBlank={crud.creatingBlank}
       onOpen={(summary, target) => openResume(summary, target)}
       onPractice={(summary) => openResume(summary, 'editor', 'prepare')}
-      onRename={renameResume}
-      onDuplicate={(summary) => void duplicateResume(summary)}
-      onDelete={(summary) => {
-        setDeleteError('');
-        dismissDeleteNotice();
-        setDeleteTarget({ id: summary.id, title: summary.title });
-      }}
-      onDownloadSource={(summary) => void handleDownloadSource(summary)}
+      onRename={crud.renameResume}
+      onDuplicate={(summary) => void crud.duplicateResume(summary)}
+      onDelete={requestDelete}
+      onDownloadSource={(summary) => void crud.handleDownloadSource(summary)}
       onAdd={setAddMode}
-      onStartBlank={() => void startBlankResume()}
+      onStartBlank={() => void crud.startBlankResume()}
       onBrowseDirectory={() => {
-        // openDirectory clears the dirty guard, so the URL sync would not ask.
         if (confirmDiscard()) openDirectory();
       }}
       onLoadResume={loadResumeForCompare}
@@ -920,14 +411,14 @@ export function ResumesPage() {
 
   const notices = (
     <ResumeStudioNotices
-      deleteSuccess={deleteSuccess}
-      deleteSuccessRef={deleteSuccessRef}
-      canUndoDelete={Boolean(deleteUndo)}
-      undoBusy={Boolean(deleteUndo && restoringId === deleteUndo.id)}
+      deleteSuccess={crud.deleteSuccess}
+      deleteSuccessRef={crud.deleteSuccessRef}
+      canUndoDelete={Boolean(crud.deleteUndo)}
+      undoBusy={Boolean(crud.deleteUndo && crud.restoringId === crud.deleteUndo.id)}
       onUndoDelete={() => {
-        if (deleteUndo) void restoreDeleted(deleteUndo);
+        if (crud.deleteUndo) void crud.restoreDeleted(crud.deleteUndo);
       }}
-      onDismissDeleteNotice={dismissDeleteNotice}
+      onDismissDeleteNotice={crud.dismissDeleteNotice}
       openError={openError}
       onDismissOpenError={() => setOpenError('')}
       openingTitle={
@@ -936,11 +427,11 @@ export function ResumesPage() {
           : null
       }
       onCancelOpen={cancelOpen}
-      creatingBlankBanner={creatingBlank && !showLanding}
+      creatingBlankBanner={crud.creatingBlank && !showLanding}
     />
   );
   const hasNotices = Boolean(
-    deleteSuccess || openError || (opening && !showOpeningLoader) || creatingBlank,
+    crud.deleteSuccess || openError || (opening && !showOpeningLoader) || crud.creatingBlank,
   );
 
   return (
@@ -959,9 +450,6 @@ export function ResumesPage() {
             ? 'relative z-10 flex min-h-0 flex-1 flex-col overflow-hidden'
             : 'jobs-scroll-frame relative z-10 flex min-h-0 flex-1 flex-col overflow-auto'
         }
-        // The résumé being left stays on screen while the next one loads, but is
-        // already let go of: edits typed into it now would vanish unasked when the
-        // next one lands.
         {...(keepShowing ? { inert: true, 'aria-busy': true } : {})}
       >
         {showLanding || isParserView ? null : <h1 className="sr-only">{headerTitle}</h1>}
@@ -1001,21 +489,18 @@ export function ResumesPage() {
             onBack={handleBack}
             backLabel={fromDirectory ? 'Public résumés' : 'All résumés'}
             {...(isLocalResume ? { persistResume: persistLocalResume } : {})}
-            {...(!canEditResume && canCreate ? { onSaveAsCopy: saveAsMyCopy } : {})}
+            {...(!canEditResume && canCreate ? { onSaveAsCopy: crud.saveAsMyCopy } : {})}
             onBranchSnapshot={
               canCreate && !atResumeLimit
-                ? (snapshot) => void branchSnapshotToSlot(snapshot)
+                ? (snapshot) => void crud.branchSnapshotToSlot(snapshot)
                 : undefined
             }
             onDirtyChange={handleEditorDirtyChange}
             onDockChange={handleDockChange}
             leaving={keepShowing}
             onSaved={(r) => {
-              // The editor reports its own dirty state: edits typed while the save was
-              // in flight are still unsaved, and a late save of the résumé switched
-              // away from must not clear the one now open.
               refreshHeldResume(r);
-              setResumes((prev) => prev.map((s) => (s.id === r.id ? summaryOf(r) : s)));
+              setResumes((prev) => buildResumeSummaryPatch(prev, r, summaryOf));
             }}
           />
         ) : isParserView ? (
@@ -1035,9 +520,11 @@ export function ResumesPage() {
                 retentionDays={deletedResumes.retentionDays}
                 atLimit={atResumeLimit}
                 sourceLimit={sourceLimit}
-                restoringId={restoringId}
-                error={trashError}
-                onRestore={(item) => void restoreDeleted({ id: item.id, title: item.title }, true)}
+                restoringId={crud.restoringId}
+                error={crud.trashError}
+                onRestore={(item) =>
+                  void crud.restoreDeleted({ id: item.id, title: item.title }, true)
+                }
               />
             }
             fetching={fetching}
@@ -1050,24 +537,20 @@ export function ResumesPage() {
             useLocal={useLocalResumes}
             atLimit={atResumeLimit}
             sourceLimit={sourceLimit}
-            creatingBlank={creatingBlank}
+            creatingBlank={crud.creatingBlank}
             opening={opening}
-            duplicatingId={duplicatingId}
+            duplicatingId={crud.duplicatingId}
             library={library}
             onLibraryChange={setLibrary}
             onUploaded={handleFileUploaded}
-            onStartBlank={(bp) => void startBlankResume(bp)}
+            onStartBlank={(bp) => void crud.startBlankResume(bp)}
             onAdd={setAddMode}
             onOpen={(summary, target, panel) => openResume(summary, target, panel)}
-            onRename={renameResume}
-            onDuplicate={(summary) => void duplicateResume(summary)}
-            onDelete={(summary) => {
-              setDeleteError('');
-              dismissDeleteNotice();
-              setDeleteTarget({ id: summary.id, title: summary.title });
-            }}
-            onDownloadSource={(summary) => void handleDownloadSource(summary)}
-            onUpdateFromFile={(summary, file) => void openUpdateFromFile(summary, file)}
+            onRename={crud.renameResume}
+            onDuplicate={(summary) => void crud.duplicateResume(summary)}
+            onDelete={requestDelete}
+            onDownloadSource={(summary) => void crud.handleDownloadSource(summary)}
+            onUpdateFromFile={(summary, file) => void crud.openUpdateFromFile(summary, file)}
             onLoadResume={loadResumeForCompare}
             onOpenSettings={() => openSettings()}
             onBrowseDirectory={() => openDirectory()}
@@ -1077,46 +560,31 @@ export function ResumesPage() {
 
       {hasNotices && !showLanding ? <div className="resume-page-notices">{notices}</div> : null}
 
-      <ResumeDeleteDialog
-        target={deleteTarget}
-        deleting={deleting}
-        error={deleteError}
-        recoverable={!(deleteTarget && useLocalResumes && isGuestResumeId(deleteTarget.id))}
-        onCancel={() => {
-          setDeleteTarget(null);
-          setDeleteError('');
+      <ResumesPageDialogs
+        deleteTarget={crud.deleteTarget}
+        deleting={crud.deleting}
+        deleteError={crud.deleteError}
+        useLocalResumes={useLocalResumes}
+        onCancelDelete={() => {
+          crud.setDeleteTarget(null);
+          crud.setDeleteError('');
         }}
-        onConfirm={() => void confirmDelete()}
+        onConfirmDelete={() => void crud.confirmDelete()}
+        canCreate={canCreate}
+        addMode={addMode}
+        onAddModeChange={setAddMode}
+        onAdded={handleFileUploaded}
+        onStartBlank={(bp) => void crud.startBlankResume(bp)}
+        creatingBlank={crud.creatingBlank}
+        onOpenSettings={() => openSettings()}
+        atResumeLimit={atResumeLimit}
+        sourceLimit={sourceLimit}
+        updateTarget={crud.updateTarget}
+        onCloseUpdate={() => crud.setUpdateTarget(null)}
+        onApplyMerge={(nextMapping, sourceName) =>
+          void crud.applyHubUpdateMerge(nextMapping, sourceName)
+        }
       />
-      {canCreate ? (
-        <ResumeAddDialog
-          mode={addMode}
-          onModeChange={setAddMode}
-          onClose={() => setAddMode(null)}
-          onAdded={handleFileUploaded}
-          onStartBlank={(bp) => {
-            setAddMode(null);
-            void startBlankResume(bp);
-          }}
-          creatingBlank={creatingBlank}
-          onOpenSettings={() => openSettings()}
-          atLimit={atResumeLimit}
-          sourceLimit={sourceLimit}
-        />
-      ) : null}
-      {updateTarget ? (
-        <ResumeUpdateDialog
-          open
-          onClose={() => setUpdateTarget(null)}
-          onOpenSettings={openSettings}
-          currentTitle={updateTarget.resume.title}
-          currentMapping={updateTarget.resume.mapping}
-          initialFile={updateTarget.file ?? null}
-          onApplyMerge={(nextMapping, sourceName) =>
-            void applyHubUpdateMerge(nextMapping, sourceName)
-          }
-        />
-      ) : null}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LockKeyhole } from 'lucide-react';
+import { LockKeyholeIcon } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MenuItem } from '@jobs/shell/hub/shared/JobsCondense';
@@ -62,7 +62,7 @@ export function WorkspaceLink({ close }: { close: () => void }) {
   return (
     <MenuItem
       label="Private workspace"
-      icon={LockKeyhole}
+      icon={LockKeyholeIcon}
       to={JOBS_PATHS.privateWorkspace}
       close={close}
     />

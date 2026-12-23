@@ -1,4 +1,4 @@
-import { Bot } from 'lucide-react';
+import { BotIcon } from 'lucide-react';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyPreflightModal } from './AIApplyPreflightModal';
@@ -73,7 +73,7 @@ export function AIApplyOverlays({
         <SideSheet
           title={mobileSheetRun.jobTitle || 'Application run'}
           subtitle={mobileSheetRun.jobCompany || 'Run details'}
-          icon={Bot}
+          icon={BotIcon}
           onClose={onCloseMobileInspector}
         >
           <AIApplyRunInspector

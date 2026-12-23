@@ -1,6 +1,6 @@
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
 import { useEffect, useId, useState } from 'react';
-import { FileText, Loader2 } from 'lucide-react';
+import { FileTextIcon, Loader2Icon } from 'lucide-react';
 import {
   importApplicantProfileWithEnrichment,
   type ApplicantProfile,
@@ -118,7 +118,7 @@ export function ResumeImportBar({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <FileText className="size-3.5 shrink-0 text-ink3" aria-hidden />
+        <FileTextIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
         <label htmlFor={selectId} className="text-[length:var(--fs-xs)] font-semibold text-ink">
           Import from résumé
         </label>
@@ -139,13 +139,14 @@ export function ResumeImportBar({
           ))}
         </select>
         <button
+          tabIndex={importing || dirty || saving || !resumeId ? -1 : 0}
           type="button"
           onClick={() => void handleImport()}
           disabled={importing || dirty || saving || !resumeId}
           title={dirty ? 'Save your edits first' : 'Only blank fields are filled'}
           className={cn(APPLY_BTN_SECONDARY, 'max-sm:h-10 max-sm:w-full')}
         >
-          {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+          {importing ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
           Fill blanks from résumé
         </button>
       </div>

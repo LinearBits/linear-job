@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Briefcase,
-  Download,
-  ExternalLink,
-  FileText,
-  Mail,
-  PackagePlus,
-  Search,
-  Send,
+  BriefcaseIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  MailIcon,
+  PackagePlusIcon,
+  SearchIcon,
+  SendIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -82,9 +82,9 @@ function kitMeta(kit: Kit): string {
 }
 
 const KIT_PARTS: readonly { icon: LucideIcon; title: string; hint: string }[] = [
-  { icon: FileText, title: 'Tailored résumé', hint: 'Your résumé, tuned to the posting' },
-  { icon: Mail, title: 'Cover letter', hint: 'Written for the job, in your tone' },
-  { icon: Send, title: 'Follow-up email', hint: 'Ready to send a week after you apply' },
+  { icon: FileTextIcon, title: 'Tailored résumé', hint: 'Your résumé, tuned to the posting' },
+  { icon: MailIcon, title: 'Cover letter', hint: 'Written for the job, in your tone' },
+  { icon: SendIcon, title: 'Follow-up email', hint: 'Ready to send a week after you apply' },
 ];
 
 /** The open-kit pane before a kit is picked: what each kit holds. */
@@ -210,12 +210,13 @@ export function KitsPage() {
 
   const newButton = (
     <button
+      tabIndex={!signedIn ? -1 : 0}
       type="button"
       className="jobs-btn-hue"
       onClick={() => setCreating(true)}
       disabled={!signedIn}
     >
-      <PackagePlus className="size-3.5" aria-hidden />
+      <PackagePlusIcon className="size-3.5" aria-hidden />
       New kit
     </button>
   );
@@ -244,7 +245,7 @@ export function KitsPage() {
               <span className="text-[12px] tabular-nums text-ink3">{kits.length}</span>
               {kits.length > 1 ? (
                 <label className="relative ml-auto block w-full max-w-[12rem]">
-                  <Search
+                  <SearchIcon
                     className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
                     aria-hidden
                   />
@@ -275,6 +276,7 @@ export function KitsPage() {
               >
                 No kits match “{kitSearch.trim()}”.{' '}
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setKitSearch('')}
                   className="font-medium text-ink2 underline hover:text-ink"
@@ -292,6 +294,7 @@ export function KitsPage() {
                   return (
                     <li key={kit.applicationId}>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-current={active ? 'true' : undefined}
                         onClick={() => openKit(kit.applicationId)}
@@ -302,7 +305,7 @@ export function KitsPage() {
                             : 'hover:bg-[var(--jobs-muted-fill)]',
                         )}
                       >
-                        <Briefcase
+                        <BriefcaseIcon
                           className={cn(
                             'mt-0.5 size-3.5 shrink-0',
                             active ? 'text-ink' : 'text-ink3',
@@ -365,7 +368,7 @@ export function KitsPage() {
                           className="inline-flex min-w-0 max-w-full items-center gap-1 text-[var(--jh-ink)] hover:underline"
                         >
                           <span className="truncate">Posting</span>
-                          <ExternalLink className="size-3 shrink-0" aria-hidden />
+                          <ExternalLinkIcon className="size-3 shrink-0" aria-hidden />
                           <span className="sr-only">(opens in a new tab)</span>
                         </a>
                       ) : null}
@@ -373,13 +376,14 @@ export function KitsPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <button
+                      tabIndex={0}
                       type="button"
                       data-testid="download-complete-kit-md"
                       onClick={() => downloadKitPacketMd(detail)}
                       className={APPLY_BTN_SOFT}
                       title="Letter, follow-up and the posting in one Markdown file"
                     >
-                      <Download className="size-3.5" aria-hidden />
+                      <DownloadIcon className="size-3.5" aria-hidden />
                       Download .md
                     </button>
                     <Link to={applicationPath(detail.applicationId)} className="jobs-btn-soft">

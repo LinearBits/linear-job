@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { KeyRound, X } from 'lucide-react';
+import { KeyRoundIcon, XIcon } from 'lucide-react';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   useLatestRequest,
@@ -183,6 +183,7 @@ export function JobsExtensionPanel({
         cell: (row) =>
           tokenStatus(row) === 'active' ? (
             <button
+              tabIndex={0}
               type="button"
               className={cn(btnCls, 'hover:text-bad')}
               onClick={(event) => {
@@ -190,7 +191,7 @@ export function JobsExtensionPanel({
                 setRevoking(row);
               }}
             >
-              <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+              <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Revoke
               <span className="sr-only"> {row.name || row.tokenPrefix}</span>
             </button>
@@ -253,6 +254,7 @@ export function JobsExtensionPanel({
         ) : null}
         {profileId || draftProfile || query || draftQuery ? (
           <button
+            tabIndex={0}
             type="button"
             className={btnCls}
             onClick={() => {
@@ -261,7 +263,7 @@ export function JobsExtensionPanel({
               updateParams({ profile: null, q: null });
             }}
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <XIcon className="h-3.5 w-3.5" aria-hidden="true" />
             Clear
           </button>
         ) : null}

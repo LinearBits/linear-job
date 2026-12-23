@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Check,
-  ChevronDown,
-  ClipboardCheck,
-  FileText,
-  Loader2,
-  PackagePlus,
-  Puzzle,
-  Rocket,
-  Sparkles,
-  Target,
+  CheckIcon,
+  ChevronDownIcon,
+  ClipboardCheckIcon,
+  FileTextIcon,
+  Loader2Icon,
+  PackagePlusIcon,
+  PuzzleIcon,
+  RocketIcon,
+  SparklesIcon,
+  TargetIcon,
 } from 'lucide-react';
 import { useAuth } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
@@ -194,8 +194,8 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
         </p>
       ) : null}
       <div className="md:col-span-2">
-        <button type="submit" className="jobs-btn-hue" disabled={busy}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+        <button tabIndex={busy ? -1 : 0} type="submit" className="jobs-btn-hue" disabled={busy}>
+          {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           Save targets
         </button>
       </div>
@@ -230,8 +230,8 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
         </p>
         <div className="flex flex-wrap items-center gap-2">
           {upgradeAvailable ? (
-            <button type="button" className="jobs-btn-hue" onClick={startUpgrade}>
-              <Sparkles className="size-3.5" aria-hidden />
+            <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={startUpgrade}>
+              <SparklesIcon className="size-3.5" aria-hidden />
               Unlock AI Apply with Pro
             </button>
           ) : (
@@ -240,6 +240,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
             </a>
           )}
           <button
+            tabIndex={0}
             type="button"
             data-testid="career-pro-preview-toggle"
             aria-expanded={previewCareerPro}
@@ -253,7 +254,7 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
           <ul data-testid="career-pro-preview-card" className="grid gap-1.5 text-ink2">
             {PRO_ADDS.map((line) => (
               <li key={line} className="flex items-start gap-2">
-                <Check className="mt-0.5 size-3.5 shrink-0 text-[var(--jh)]" aria-hidden />
+                <CheckIcon className="mt-0.5 size-3.5 shrink-0 text-[var(--jh)]" aria-hidden />
                 <span>{line}</span>
               </li>
             ))}
@@ -303,13 +304,14 @@ function AIApplyStep({ entitled = true, onSaved }: { entitled?: boolean; onSaved
       ) : null}
       <div>
         <button
+          tabIndex={busy || !canWrite ? -1 : 0}
           type="button"
           className="jobs-btn-hue"
           disabled={busy || !canWrite}
           title={canWrite ? undefined : 'Only the member can turn on AI Apply.'}
           onClick={() => void save()}
         >
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           Enable AI Apply
         </button>
       </div>
@@ -400,7 +402,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
           <ol className="jobs-card flex flex-col divide-y divide-border-muted overflow-hidden border-border-default bg-surface-100 p-0">
             <Step
               {...stepProps('resume')}
-              icon={<FileText className="size-3.5" />}
+              icon={<FileTextIcon className="size-3.5" />}
               title="Add your résumé"
               summary={
                 status.resume
@@ -414,7 +416,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             </Step>
             <Step
               {...stepProps('preferences')}
-              icon={<Target className="size-3.5" />}
+              icon={<TargetIcon className="size-3.5" />}
               title="Say what you're looking for"
               summary={
                 status.preferences
@@ -426,7 +428,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             </Step>
             <Step
               {...stepProps('vault')}
-              icon={<ClipboardCheck className="size-3.5" />}
+              icon={<ClipboardCheckIcon className="size-3.5" />}
               title="Answer the form basics"
               summary={
                 status.vault
@@ -440,7 +442,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             </Step>
             <Step
               {...stepProps('matching')}
-              icon={<Sparkles className="size-3.5" />}
+              icon={<SparklesIcon className="size-3.5" />}
               title="Set up AI Apply"
               summary={
                 status.aiApplyEntitled === false
@@ -455,7 +457,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             {companionMode === 'hidden' ? null : (
               <Step
                 {...stepProps('companion')}
-                icon={<Puzzle className="size-3.5" />}
+                icon={<PuzzleIcon className="size-3.5" />}
                 title="Connect Job Companion"
                 summary={companionStepSummary(status.companion === true, companionMode)}
               >
@@ -464,7 +466,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
             )}
             <Step
               {...stepProps('kit')}
-              icon={<PackagePlus className="size-3.5" />}
+              icon={<PackagePlusIcon className="size-3.5" />}
               title="Make your first application kit"
               summary={
                 status.kit
@@ -473,6 +475,7 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
               }
             >
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-hue self-start"
                 onClick={() => setKitOpen(true)}
@@ -491,7 +494,12 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
                 Finish
                 {skippedLeft === 1 ? ' it' : ' them'} whenever you're ready.
               </span>
-              <button type="button" className="jobs-btn-soft" onClick={() => setSkipped(new Set())}>
+              <button
+                tabIndex={0}
+                type="button"
+                className="jobs-btn-soft"
+                onClick={() => setSkipped(new Set())}
+              >
                 Show skipped steps
               </button>
             </div>
@@ -510,12 +518,12 @@ export function GetStartedPage({ embedded = false }: { embedded?: boolean } = {}
           ) : null}
           <details className="jobs-card group overflow-hidden border-border-default bg-surface-100">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[length:var(--fs-sm)] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
-              <Rocket className="size-3.5 text-foreground-lighter" aria-hidden />
+              <RocketIcon className="size-3.5 text-foreground-lighter" aria-hidden />
               <span className="min-w-0 flex-1">Plan your first week</span>
               <span className="text-[length:var(--fs-xs)] font-normal text-foreground-lighter max-sm:hidden">
                 Optional · targets and practice goals
               </span>
-              <ChevronDown
+              <ChevronDownIcon
                 className="size-3.5 shrink-0 text-foreground-lighter transition-transform group-open:rotate-180"
                 aria-hidden
               />

@@ -6,7 +6,7 @@
  * lifecycle dates and the factors behind the score open in a popover.
  */
 
-import { CalendarClock, CalendarDays, Eye, Timer } from 'lucide-react';
+import { CalendarClockIcon, CalendarDaysIcon, EyeIcon, TimerIcon } from 'lucide-react';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
 import type { JobSignalsBreakdown } from '@jobs/shell/jobs/data/featuresApi';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
@@ -101,17 +101,17 @@ export function PostingConfidence({
                 )}
               >
                 <DetailFact
-                  icon={CalendarDays}
+                  icon={CalendarDaysIcon}
                   label="First seen"
                   value={fmtDate(job.firstSeenAt)}
                 />
                 <DetailFact
-                  icon={CalendarClock}
+                  icon={CalendarClockIcon}
                   label="Last changed"
                   value={fmtDate(job.lastChangedAt)}
                 />
-                <DetailFact icon={Timer} label="Posting age" value={age} />
-                <DetailFact icon={Eye} label="Last seen" value={fmtDate(job.lastSeenAt)} />
+                <DetailFact icon={TimerIcon} label="Posting age" value={age} />
+                <DetailFact icon={EyeIcon} label="Last seen" value={fmtDate(job.lastSeenAt)} />
               </dl>
             </DetailPopover>
           </div>

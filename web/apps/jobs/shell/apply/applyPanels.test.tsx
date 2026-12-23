@@ -95,7 +95,9 @@ vi.mock('@jobs/shell/resumes/data/resumesApi', async (importOriginal) => ({
 }));
 vi.mock('@/shell/auth/AuthButton', () => ({
   AuthButton: ({ signInLabel }: { signInLabel?: string }) => (
-    <button type="button">{signInLabel ?? 'Sign in'}</button>
+    <button tabIndex={0} type="button">
+      {signInLabel ?? 'Sign in'}
+    </button>
   ),
 }));
 vi.mock('@jobs/shell/jobs/data/featuresApi', async (importOriginal) => ({

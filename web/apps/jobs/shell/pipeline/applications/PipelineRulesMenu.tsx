@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { Settings2 } from 'lucide-react';
+import { Settings2Icon } from 'lucide-react';
 import { preloadableLazy } from '@/shell/preloadableLazy';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
@@ -12,7 +12,7 @@ const preloadForm = () => void PipelineLifecycleForm.preload();
 export function PipelineRulesMenu() {
   return (
     <span className="contents" onPointerOver={preloadForm} onFocus={preloadForm}>
-      <FilterDropdown label="Rules" icon={Settings2} value={null} active={false} width={340}>
+      <FilterDropdown label="Rules" icon={Settings2Icon} value={null} active={false} width={340}>
         {() => (
           <Suspense
             fallback={

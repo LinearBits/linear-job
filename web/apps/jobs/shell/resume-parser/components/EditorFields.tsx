@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type TextareaHTMLAttributes,
 } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { PlusIcon, Trash2Icon } from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -95,7 +95,7 @@ export function EditorSection({
           )}
         </h3>
         {onAdd && addLabel && (
-          <Btn size="xs" icon={<Plus className="size-3.5" />} onClick={onAdd}>
+          <Btn size="xs" icon={<PlusIcon className="size-3.5" />} onClick={onAdd}>
             {addLabel}
           </Btn>
         )}
@@ -125,7 +125,7 @@ export function Entry({
           size="xs"
           variant="danger"
           aria-label={`Remove ${legend.toLowerCase()}`}
-          icon={<Trash2 className="size-3.5" />}
+          icon={<Trash2Icon className="size-3.5" />}
           onClick={onRemove}
         >
           Remove

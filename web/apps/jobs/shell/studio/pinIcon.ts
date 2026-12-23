@@ -1,20 +1,20 @@
 import {
-  Bot,
-  BriefcaseBusiness,
-  Building2,
-  FileUser,
-  SquareKanban,
+  BotIcon,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  FileUserIcon,
+  SquareKanbanIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import type { StudioPin } from './studioStore';
 
 const PIN_KIND_ICONS: Record<Exclude<StudioPin['kind'], 'page'>, LucideIcon> = {
-  job: BriefcaseBusiness,
-  application: SquareKanban,
-  company: Building2,
-  resume: FileUser,
-  run: Bot,
+  job: BriefcaseBusinessIcon,
+  application: SquareKanbanIcon,
+  company: Building2Icon,
+  resume: FileUserIcon,
+  run: BotIcon,
 };
 
 /** A pinned page wears its page's icon; anything else wears its kind's. */

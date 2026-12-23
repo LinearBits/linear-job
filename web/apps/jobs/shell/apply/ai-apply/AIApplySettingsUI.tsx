@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react';
-import { Info } from 'lucide-react';
+import { InfoIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
 /** Help behind a small info mark: a hover tooltip, and read aloud in full. */
@@ -9,7 +9,7 @@ export function HelpTip({ text, className }: { text: string; className?: string 
       title={text}
       className={cn('inline-flex cursor-help align-[-2px] text-ink3 hover:text-ink2', className)}
     >
-      <Info className="size-3.5" aria-hidden />
+      <InfoIcon className="size-3.5" aria-hidden />
       <span className="sr-only">{text}</span>
     </span>
   );

@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  BookmarkCheck,
-  BookmarkPlus,
-  Briefcase,
-  Loader2,
-  RefreshCw,
-  Target,
-  Wand2,
+  ArrowRightIcon,
+  BookmarkCheckIcon,
+  BookmarkPlusIcon,
+  BriefcaseIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  TargetIcon,
+  Wand2Icon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -146,34 +146,36 @@ function MatchCard({
         ) : null}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
+            tabIndex={0}
             type="button"
             onClick={() => void tailor()}
             disabled={!canWrite || state.busy !== null}
             className="jobs-btn-hue rstudio-mini"
           >
             {state.busy === 'tailor' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <Wand2 className="h-3.5 w-3.5" aria-hidden />
+              <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
             )}
             Tailor
           </button>
           {state.saved ? (
             <span className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-good">
-              <BookmarkCheck className="h-3 w-3" aria-hidden />
+              <BookmarkCheckIcon className="h-3 w-3" aria-hidden />
               In tracker
             </span>
           ) : (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => void save()}
               disabled={!canWrite || state.busy !== null}
               className="jobs-btn-soft rstudio-mini"
             >
               {state.busy === 'save' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden />
+                <BookmarkPlusIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               Save to tracker
             </button>
@@ -189,6 +191,7 @@ function MatchCard({
             {state.note}
             {!state.error && state.note ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onOpenTailored}
                 className="ml-1 font-medium text-ink underline underline-offset-2"
@@ -253,7 +256,7 @@ function MatchSummary({ rows, title }: { rows: ResumeJobMatchRow[]; title: strin
       {gaps.length > 0 ? (
         <div className="resume-matches-summary__gaps">
           <p className="resume-matches-summary__eyebrow">
-            <Target className="h-3.5 w-3.5" aria-hidden />
+            <TargetIcon className="h-3.5 w-3.5" aria-hidden />
             Skills to check
           </p>
           <ul className="flex flex-wrap gap-x-2.5 gap-y-1.5">
@@ -314,11 +317,12 @@ export function ResumeMatchesPanel(props: Props) {
         )}
         <Link to={searchPath(query)} className="jobs-btn-hue">
           {labels.size ? 'Browse jobs with these skills' : 'Browse jobs'}
-          <ArrowRight className="size-4" aria-hidden />
+          <ArrowRightIcon className="size-4" aria-hidden />
         </Link>
         <div className="border-t border-edge pt-3 text-xs leading-relaxed text-ink2">
           <p>Your draft stays on this device. Sign in to rank recent openings with your LLM.</p>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => openAuthDialog({ source: 'jobs-resume-matches' })}
             className="jobs-btn-soft mt-3"
@@ -378,12 +382,13 @@ function MatchesBody({
         hint="Your LLM compares your skills and experience with up to 12 recent openings and explains each match."
         actions={
           <button
+            tabIndex={0}
             type="button"
             disabled={saveStep !== 'idle'}
             onClick={phase === 'dirty' ? saveAndRank : rank}
             className="jobs-btn-hue"
           >
-            <Target className="h-3.5 w-3.5" aria-hidden />
+            <TargetIcon className="h-3.5 w-3.5" aria-hidden />
             {saveStep !== 'idle'
               ? 'Saving…'
               : phase === 'dirty'
@@ -395,8 +400,14 @@ function MatchesBody({
     );
   }
   const retry = (
-    <button type="button" onClick={rank} disabled={phase === 'loading'} className="jobs-btn-soft">
-      <RefreshCw
+    <button
+      tabIndex={0}
+      type="button"
+      onClick={rank}
+      disabled={phase === 'loading'}
+      className="jobs-btn-soft"
+    >
+      <RefreshCwIcon
         className={phase === 'loading' ? 'size-3.5 animate-spin' : 'size-3.5'}
         aria-hidden
       />
@@ -416,7 +427,7 @@ function MatchesBody({
         hint="Choose a provider for your résumé, then try ranking again."
         actions={
           <>
-            <button type="button" onClick={onConnectAi} className="jobs-btn-hue">
+            <button tabIndex={0} type="button" onClick={onConnectAi} className="jobs-btn-hue">
               Connect provider
             </button>
             {retry}
@@ -453,7 +464,7 @@ function MatchesBody({
         <MatchSummary rows={rows} title={title} />
         <div>
           <h3 className="resume-matches-summary__eyebrow">
-            <Briefcase className="h-3.5 w-3.5" aria-hidden />
+            <BriefcaseIcon className="h-3.5 w-3.5" aria-hidden />
             Ranked by fit
           </h3>
           <ol className="resume-match-list">

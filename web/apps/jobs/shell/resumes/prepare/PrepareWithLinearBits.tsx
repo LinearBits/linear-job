@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Gauge, MessagesSquare, Target } from 'lucide-react';
+import { GaugeIcon, MessagesSquareIcon, TargetIcon } from 'lucide-react';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
@@ -161,7 +161,7 @@ export function PrepareWithLinearBits({
       {gapSkills.length > 0 ? (
         <div className="resume-prepare__skills">
           <h3 className="resume-prepare__subtitle">
-            <Target className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <TargetIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Skills to strengthen
           </h3>
           <ul className="resume-prepare__chips" aria-label="Skills to strengthen">
@@ -175,7 +175,7 @@ export function PrepareWithLinearBits({
       {jobMatch.status !== 'idle' ? (
         <div className="resume-prepare__ats" aria-live="polite">
           <h3 className="resume-prepare__subtitle">
-            <Gauge className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <GaugeIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Match with this posting
           </h3>
           {jobMatch.status === 'loading' ? (
@@ -203,7 +203,7 @@ export function PrepareWithLinearBits({
       {mockOn ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Link to={JOBS_PATHS.mockInterviews} className={ACTION_BUTTON}>
-            <MessagesSquare className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <MessagesSquareIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Practice in Mock Interviews
           </Link>
         </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Loader2, Plus, X } from 'lucide-react';
+import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_SOFT, APPLY_CHIP, APPLY_INPUT } from '../applyUi';
 import { SettingsBlock } from './AIApplySettingsUI';
@@ -93,7 +93,7 @@ export function RejectionPatternsCard() {
       {patterns === null ? (
         <SettingsBlock>
           <p className="flex items-center gap-2 text-[length:var(--fs-2xs)] text-ink3">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             Loading…
           </p>
         </SettingsBlock>
@@ -119,13 +119,14 @@ export function RejectionPatternsCard() {
                       <span className="text-ink3">{p.muted ? 'off' : patternNote(p)}</span>
                       {!p.muted ? (
                         <button
+                          tabIndex={0}
                           type="button"
                           className="grid size-4 place-items-center rounded text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
                           aria-label={`Remove ${p.label}`}
                           disabled={busy !== null}
                           onClick={() => void remove(p)}
                         >
-                          <X className="size-3" aria-hidden />
+                          <XIcon className="size-3" aria-hidden />
                         </button>
                       ) : null}
                     </li>
@@ -154,14 +155,15 @@ export function RejectionPatternsCard() {
                   onChange={(e) => setDrafts((d) => ({ ...d, [group.kind]: e.target.value }))}
                 />
                 <button
+                  tabIndex={0}
                   type="submit"
                   className={APPLY_BTN_SOFT}
                   disabled={!drafts[group.kind].trim() || busy !== null}
                 >
                   {busy === `add:${group.kind}` ? (
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                   ) : (
-                    <Plus className="size-3.5" aria-hidden />
+                    <PlusIcon className="size-3.5" aria-hidden />
                   )}
                   Add
                 </button>

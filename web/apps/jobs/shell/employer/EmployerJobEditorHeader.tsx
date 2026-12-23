@@ -1,4 +1,12 @@
-import { Check, ChevronLeft, CircleSlash, Copy, Link2, Pause, Send } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  CircleSlashIcon,
+  CopyIcon,
+  Link2Icon,
+  PauseIcon,
+  SendIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { EmployerJob, EmployerJobInput } from '@jobs/platform/api/employerApi';
@@ -65,7 +73,7 @@ export function EmployerJobEditorHeader({
         disabled={saveState === 'saving' || exiting || Boolean(actioning)}
         onClick={onClose}
       >
-        {exiting ? null : <ChevronLeft className="size-4" aria-hidden />}
+        {exiting ? null : <ChevronLeftIcon className="size-4" aria-hidden />}
       </Button>
       <div className="min-w-0 flex-1 basis-56">
         <h2 className="flex min-w-0 items-center gap-2 text-base font-semibold leading-6 tracking-[-0.015em] text-ink">
@@ -76,7 +84,7 @@ export function EmployerJobEditorHeader({
               role="status"
               className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] font-normal text-ink3"
             >
-              <Check className="size-3.5 text-good" aria-hidden />
+              <CheckIcon className="size-3.5 text-good" aria-hidden />
               Link copied
             </span>
           ) : null}
@@ -93,7 +101,7 @@ export function EmployerJobEditorHeader({
             )
           ) : saveState === 'saved' ? (
             <>
-              <Check className="size-3.5 shrink-0 text-good" aria-hidden />
+              <CheckIcon className="size-3.5 shrink-0 text-good" aria-hidden />
               {editingLiveRole ? 'Saved · live on LinearBits' : 'Saved'}
             </>
           ) : saveState === 'error' ? (
@@ -116,7 +124,7 @@ export function EmployerJobEditorHeader({
               <>
                 {currentJob.status === 'published' ? (
                   <MenuItem
-                    icon={Pause}
+                    icon={PauseIcon}
                     label={actioning === 'pause' ? 'Pausing…' : 'Pause'}
                     hint="Hide it from search; reopen any time"
                     disabled={lifecycleLocked}
@@ -126,14 +134,14 @@ export function EmployerJobEditorHeader({
                 ) : null}
                 {currentJob.status === 'published' && currentJob.catalogJobId ? (
                   <MenuItem
-                    icon={Link2}
+                    icon={Link2Icon}
                     label="Copy public link"
                     close={close}
                     onClick={() => onCopyPublicLink(currentJob)}
                   />
                 ) : null}
                 <MenuItem
-                  icon={Copy}
+                  icon={CopyIcon}
                   label="Duplicate"
                   // The copy is made from the saved role, so unsaved edits would be dropped.
                   hint={dirty ? 'Save your changes first' : 'Start a new draft from this role'}
@@ -142,7 +150,7 @@ export function EmployerJobEditorHeader({
                   onClick={() => onDuplicate(currentJob)}
                 />
                 <MenuItem
-                  icon={CircleSlash}
+                  icon={CircleSlashIcon}
                   label={actioning === 'close' ? 'Closing…' : 'Close role'}
                   hint="Stop hiring; closed roles cannot reopen"
                   disabled={lifecycleLocked}
@@ -179,7 +187,7 @@ export function EmployerJobEditorHeader({
               Boolean(roleError)
             }
           >
-            <Send className="size-4" aria-hidden />
+            <SendIcon className="size-4" aria-hidden />
             Publish
           </Button>
         )}

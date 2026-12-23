@@ -1,28 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  Brain,
-  Check,
-  ChevronDown,
-  ClipboardCopy,
-  Columns2,
-  Eye,
-  FileText,
-  Focus,
-  Glasses,
-  Highlighter,
-  Loader2,
-  Maximize2,
-  Minus,
-  Plus,
-  RefreshCw,
-  Repeat2,
-  Ruler,
-  ScanSearch,
-  Sparkles,
-  Timer,
-  Undo2,
-  X,
-  type LucideIcon,
+  CheckIcon,
+  ClipboardCopyIcon,
+  Columns2Icon,
+  Loader2Icon,
+  RefreshCwIcon,
+  SparklesIcon,
+  Undo2Icon,
+  XIcon,
 } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping, ResumeSectionId } from '../data/resumesApi';
@@ -34,61 +19,18 @@ import { InteractiveResumePreview } from '../intel/InteractiveResumePreview';
 import { resumePlainText } from '../export/resumePlainText';
 import { diffResumes } from '../history/resumeHistory';
 import { analyzeFullResumeMeaning } from '../meaning/semanticMeaning';
-import { ResumePopover } from '../workspace/ResumePopover';
 import { DraftDiffPicker } from './DraftDiffPicker';
 import type { TailorDraft } from './useStudioTailor';
 import { repeatedWords } from './resumeFixers';
-import { pageHighlightsSupported, usePageCount, usePageHighlights } from './usePageHighlights';
+import { usePageCount, usePageHighlights } from './usePageHighlights';
+import type { StageLens, StageZoom } from './StudioStageControls';
 
-export type StageLens = 'meaning' | 'xray' | 'keywords' | 'scan' | 'repeats' | 'spotlight' | 'ats';
-
-/** Zoom asked of the page: fit the column, or a fixed scale. */
-export type StageZoom = number | 'fit';
-
-const LENSES: readonly { id: StageLens; label: string; hint: string; icon: LucideIcon }[] = [
-  {
-    id: 'meaning',
-    label: 'Meaning',
-    hint: 'See the meaning beneath the words: authority proof, inferred seniority, implicit skills & subtext',
-    icon: Brain,
-  },
-  {
-    id: 'keywords',
-    label: 'Keywords',
-    hint: 'Highlight the target job’s keywords on the page',
-    icon: Highlighter,
-  },
-  {
-    id: 'scan',
-    label: '6-second scan',
-    hint: 'What a recruiter sees in six seconds: names, titles, dates, numbers',
-    icon: Timer,
-  },
-  {
-    id: 'xray',
-    label: 'X-Ray',
-    hint: 'Metrics, weak verbs, buzzwords and skills, marked on the page',
-    icon: ScanSearch,
-  },
-  {
-    id: 'repeats',
-    label: 'Repeats',
-    hint: 'Words you lean on three or more times — vary them',
-    icon: Repeat2,
-  },
-  {
-    id: 'spotlight',
-    label: 'Spotlight',
-    hint: 'Dim everything but the section you are working on',
-    icon: Focus,
-  },
-  {
-    id: 'ats',
-    label: 'ATS text',
-    hint: 'The plain text an applicant tracking system reads',
-    icon: FileText,
-  },
-];
+export {
+  StageLensControls,
+  StageZoomControls,
+  type StageLens,
+  type StageZoom,
+} from './StudioStageControls';
 
 /** Read-only preview: fit the 8.5in page to the column (never above 100%). */
 function usePreviewZoom(ref: RefObject<HTMLDivElement | null>, active: boolean): number {
@@ -298,7 +240,7 @@ export function StudioStage({
       {draft ? (
         <div className="rstudio-ribbon" role="region" aria-label="Tailored draft">
           <span className="rstudio-ribbon__badge">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
             {draft.origin === 'variant' ? 'Variant' : draft.origin === 'ai' ? 'AI draft' : 'Draft'}
           </span>
           <p className="rstudio-ribbon__text">
@@ -325,49 +267,56 @@ export function StudioStage({
           <div className="rstudio-ribbon__actions">
             {draft.origin === 'ai' && draft.cached && onRegenerateFresh ? (
               <button
+                tabIndex={draftBusy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 onClick={onRegenerateFresh}
                 disabled={draftBusy}
                 title="Bypass cache / similarity auto-reuse and run a fresh AI tailoring pass"
               >
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
                 Run fresh AI pass
               </button>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               aria-pressed={showDraftDiff}
               onClick={() => setShowDraftDiff((v) => !v)}
               title="Compare tailored draft against your base résumé and pick bullets"
             >
-              <Columns2 className="h-3.5 w-3.5" aria-hidden />
+              <Columns2Icon className="h-3.5 w-3.5" aria-hidden />
               {showDraftDiff ? 'Hide diff' : 'Compare changes'}
             </button>
             {!readOnly ? (
               <button
+                tabIndex={draftBusy ? -1 : 0}
                 type="button"
                 className="jobs-btn-hue"
                 onClick={onApplyDraft}
                 disabled={draftBusy}
               >
-                <Check className="h-3.5 w-3.5" aria-hidden />
+                <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                 Apply to résumé
               </button>
             ) : null}
             {canSaveDraft && (draft.origin !== 'variant' || draft.edited) ? (
               <button
+                tabIndex={draftBusy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 onClick={onSaveDraft}
                 disabled={draftBusy}
               >
-                {draftBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+                {draftBusy ? (
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                ) : null}
                 {draft.origin === 'variant' ? 'Save as new variant' : 'Save as variant'}
               </button>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               data-icon-only
@@ -376,9 +325,9 @@ export function StudioStage({
               title={draft.origin === 'variant' ? 'Back to your résumé' : 'Discard draft'}
             >
               {draft.origin === 'variant' ? (
-                <Undo2 className="h-3.5 w-3.5" aria-hidden />
+                <Undo2Icon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <X className="h-3.5 w-3.5" aria-hidden />
+                <XIcon className="h-3.5 w-3.5" aria-hidden />
               )}
             </button>
           </div>
@@ -413,6 +362,7 @@ export function StudioStage({
           </span>
           {onOpenMeaning ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenMeaning}
               className="jobs-btn-soft rstudio-mini ml-1"
@@ -458,8 +408,8 @@ export function StudioStage({
                 <strong>What an ATS reads.</strong> Plain text, top to bottom — no columns, icons or
                 color. If something is missing here, a parser misses it too.
               </p>
-              <button type="button" className="jobs-btn-soft" onClick={copyAts}>
-                <ClipboardCopy className="h-3.5 w-3.5" aria-hidden />
+              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={copyAts}>
+                <ClipboardCopyIcon className="h-3.5 w-3.5" aria-hidden />
                 Copy
               </button>
             </div>
@@ -501,205 +451,5 @@ export function StudioStage({
         )}
       </div>
     </section>
-  );
-}
-
-const LENS_BY_ID = Object.fromEntries(LENSES.map((entry) => [entry.id, entry])) as Record<
-  StageLens,
-  (typeof LENSES)[number]
->;
-
-/** Lenses one click away on the status bar; the rest sit in the Lenses menu. */
-const EVERYDAY_LENSES: readonly StageLens[] = ['scan', 'ats'];
-const MENU_LENSES: readonly StageLens[] = ['meaning', 'keywords', 'xray', 'repeats', 'spotlight'];
-
-function lensDisabledReason(id: StageLens, keywords: readonly string[]): string | null {
-  const painted = id === 'keywords' || id === 'scan' || id === 'repeats';
-  if (id === 'keywords' && keywords.length === 0) {
-    return 'Set a target job with a description to highlight its keywords';
-  }
-  if (painted && !pageHighlightsSupported()) return 'Your browser can’t paint this lens';
-  return null;
-}
-
-/**
- * The page's view controls for the status bar: page breaks and the everyday
- * lenses as toggles, every other lens (and the margin guides) in one menu.
- */
-export function StageLensControls({
-  lens,
-  onLensChange,
-  pageBreaks,
-  onPageBreaksChange,
-  guides,
-  onGuidesChange,
-  keywords,
-}: {
-  lens: StageLens | null;
-  onLensChange: (lens: StageLens | null) => void;
-  pageBreaks: boolean;
-  onPageBreaksChange: (on: boolean) => void;
-  guides: boolean;
-  onGuidesChange: (on: boolean) => void;
-  keywords: readonly string[];
-}) {
-  const toggle = (id: StageLens) => onLensChange(lens === id ? null : id);
-  const menuLens = lens && MENU_LENSES.includes(lens) ? LENS_BY_ID[lens] : null;
-  return (
-    <div className="rstudio-lenses" role="group" aria-label="Page lenses">
-      <button
-        type="button"
-        className="rstudio-lenses__btn"
-        aria-pressed={pageBreaks}
-        onClick={() => onPageBreaksChange(!pageBreaks)}
-        title="Show where each US Letter page ends"
-      >
-        <Eye className="h-3 w-3" aria-hidden />
-        <span className="rstudio-lenses__label">Page breaks</span>
-      </button>
-      {EVERYDAY_LENSES.map((id) => {
-        const { label, hint, icon: Icon } = LENS_BY_ID[id];
-        const reason = lensDisabledReason(id, keywords);
-        return (
-          <button
-            key={id}
-            type="button"
-            className="rstudio-lenses__btn"
-            aria-pressed={lens === id}
-            disabled={Boolean(reason)}
-            onClick={() => toggle(id)}
-            title={reason ?? hint}
-          >
-            <Icon className="h-3 w-3" aria-hidden />
-            <span className="rstudio-lenses__label">{label}</span>
-          </button>
-        );
-      })}
-      <ResumePopover
-        label="Lenses"
-        width={264}
-        align="right"
-        trigger={(props) => (
-          <button
-            {...props}
-            className="rstudio-lenses__btn"
-            aria-pressed={Boolean(menuLens) || guides}
-            aria-label={menuLens ? `Lenses: ${menuLens.label}` : 'More lenses'}
-            title="More lenses"
-          >
-            {menuLens ? (
-              <menuLens.icon className="h-3 w-3" aria-hidden />
-            ) : (
-              <Glasses className="h-3 w-3" aria-hidden />
-            )}
-            <span className="rstudio-lenses__label rstudio-lenses__label--keep">
-              {menuLens ? menuLens.label : 'Lenses'}
-            </span>
-            <ChevronDown className="h-3 w-3 opacity-70" aria-hidden />
-          </button>
-        )}
-      >
-        {(close) => (
-          <div className="resume-more">
-            {MENU_LENSES.map((id) => {
-              const { label, hint, icon: Icon } = LENS_BY_ID[id];
-              const reason = lensDisabledReason(id, keywords);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  className="resume-more__item"
-                  aria-pressed={lens === id}
-                  disabled={Boolean(reason)}
-                  title={reason ?? hint}
-                  onClick={() => {
-                    close();
-                    toggle(id);
-                  }}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden />
-                  <span className="min-w-0 flex-1 truncate">{label}</span>
-                  {lens === id ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
-                </button>
-              );
-            })}
-            <hr className="resume-more__sep" />
-            <button
-              type="button"
-              className="resume-more__item"
-              aria-pressed={guides}
-              title="Margin and alignment guides on the paper"
-              onClick={() => {
-                close();
-                onGuidesChange(!guides);
-              }}
-            >
-              <Ruler className="h-3.5 w-3.5" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">Guides</span>
-              {guides ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
-            </button>
-          </div>
-        )}
-      </ResumePopover>
-    </div>
-  );
-}
-
-const ZOOM_MIN = 0.55;
-const ZOOM_MAX = 1.35;
-const ZOOM_STEP = 0.1;
-
-/** Zoom for the status bar: out, the scale (click for 100%), in, and fit to width. */
-export function StageZoomControls({
-  zoom,
-  scale,
-  onZoomChange,
-}: {
-  zoom: StageZoom;
-  /** The scale the page is drawn at (fit resolves to one). */
-  scale: number;
-  onZoomChange: (zoom: StageZoom) => void;
-}) {
-  const step = (delta: number) =>
-    onZoomChange(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round((scale + delta) * 100) / 100)));
-  return (
-    <div className="rstudio-zoom" role="group" aria-label="Zoom">
-      <button
-        type="button"
-        onClick={() => step(-ZOOM_STEP)}
-        disabled={scale <= ZOOM_MIN}
-        aria-label="Zoom out"
-        title="Zoom out (⌘−)"
-      >
-        <Minus className="h-3 w-3" aria-hidden />
-      </button>
-      <button
-        type="button"
-        className="rstudio-zoom__value"
-        onClick={() => onZoomChange(1)}
-        aria-label={`Zoom ${Math.round(scale * 100)}% — reset to 100%`}
-        title="Reset to 100% (⌘0)"
-      >
-        {Math.round(scale * 100)}%
-      </button>
-      <button
-        type="button"
-        onClick={() => step(ZOOM_STEP)}
-        disabled={scale >= ZOOM_MAX}
-        aria-label="Zoom in"
-        title="Zoom in (⌘=)"
-      >
-        <Plus className="h-3 w-3" aria-hidden />
-      </button>
-      <button
-        type="button"
-        onClick={() => onZoomChange('fit')}
-        aria-pressed={zoom === 'fit'}
-        aria-label="Fit page to width"
-        title="Fit page to width"
-      >
-        <Maximize2 className="h-3 w-3" aria-hidden />
-      </button>
-    </div>
   );
 }

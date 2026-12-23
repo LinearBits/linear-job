@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { ResumeMapping } from '@/platform/api/resumesApi';
 import { ResumeDocument } from '@/shell/resume-insight/ResumeDocument';
@@ -54,7 +54,7 @@ export function SubmittedResume({
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-2.5 rounded-theme border border-[var(--jobs-hairline)] px-3 py-1.5">
-        <FileText className="size-4 shrink-0 text-ink3" aria-hidden />
+        <FileTextIcon className="size-4 shrink-0 text-ink3" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm text-ink2">
           {file.filename || 'Résumé snapshot'}
         </span>

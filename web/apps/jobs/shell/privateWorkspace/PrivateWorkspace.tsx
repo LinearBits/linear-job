@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FolderLockIcon, LockKeyhole } from 'lucide-react';
+import { FolderLockIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -68,6 +68,7 @@ function Content({ files }: { files: WorkspaceFile[] }) {
   const nav = (target: WorkspaceFile | undefined, label: string, current = target === file) =>
     target && (
       <button
+        tabIndex={0}
         type="button"
         aria-current={current ? 'page' : undefined}
         onClick={() => openFile(target)}
@@ -121,7 +122,7 @@ function Content({ files }: { files: WorkspaceFile[] }) {
         )}
         {nav(records, 'Personal records', showRecords)}
         {notes && (
-          <button type="button" onClick={() => openFile(notes)}>
+          <button tabIndex={0} type="button" onClick={() => openFile(notes)}>
             Profile notes
           </button>
         )}
@@ -224,7 +225,7 @@ function WorkspaceReader() {
   if (!files)
     return (
       <p role="status" className="flex items-center gap-2">
-        <LockKeyhole aria-hidden className="size-4" /> Opening workspace…
+        <LockKeyholeIcon aria-hidden className="size-4" /> Opening workspace…
       </p>
     );
   return (

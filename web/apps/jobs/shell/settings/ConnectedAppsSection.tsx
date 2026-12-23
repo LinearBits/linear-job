@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Bot, Loader2 } from 'lucide-react';
+import { ArrowUpRightIcon, BotIcon, Loader2Icon } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -57,6 +57,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     <>
       {ASSISTANT_CONNECTORS.map((assistant) => (
         <button
+          tabIndex={readOnly ? -1 : 0}
           key={assistant.id}
           type="button"
           className="jobs-btn-soft"
@@ -88,7 +89,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
           }}
         >
           Add to {assistant.label}
-          <ArrowUpRight className="size-3.5" aria-hidden />
+          <ArrowUpRightIcon className="size-3.5" aria-hidden />
         </button>
       ))}
     </>
@@ -98,7 +99,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     <SettingsCard
       id="connected-apps"
       sectionRef={sectionRef}
-      icon={<Bot />}
+      icon={<BotIcon />}
       title="AI assistants"
       lede="Review what each assistant can read and do across LinearBits."
     >
@@ -172,6 +173,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
                 </span>
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={readOnly || disconnecting.has(app.clientId)}
@@ -179,7 +181,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
                 aria-label={`Disconnect ${app.clientName}`}
               >
                 {disconnecting.has(app.clientId) ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                 ) : null}
                 Disconnect
               </button>

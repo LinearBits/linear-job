@@ -160,6 +160,7 @@ export function EmployerCandidatesBoard({
                       onChange={(event) => onToggleSelected(applicant, event.target.checked)}
                     />
                     <button
+                      tabIndex={0}
                       type="button"
                       className="flex min-w-0 flex-1 items-center gap-2 rounded-theme text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
                       onClick={() => onOpenDetail(id)}
@@ -240,6 +241,7 @@ export function EmployerCandidatesList({
                 onChange={(event) => onToggleSelected(applicant, event.target.checked)}
               />
               <button
+                tabIndex={0}
                 type="button"
                 className="flex min-w-0 items-center gap-2.5 rounded-theme text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 onClick={() => onOpenDetail(id)}

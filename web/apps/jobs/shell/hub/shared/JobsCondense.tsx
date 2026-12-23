@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { MoreHorizontal, type LucideIcon } from 'lucide-react';
+import { MoreHorizontalIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { JobsStatPills, type JobsStat } from '@jobs/design/components/JobsCommandRow';
@@ -98,6 +98,7 @@ export function MenuItem({
   }
   return (
     <button
+      tabIndex={disabled ? -1 : 0}
       type="button"
       data-option
       disabled={disabled}
@@ -135,7 +136,7 @@ export function MoreMenu({
   hue = 'amber',
   width = 272,
   iconOnly = false,
-  icon = MoreHorizontal,
+  icon = MoreHorizontalIcon,
   className,
   children,
 }: {

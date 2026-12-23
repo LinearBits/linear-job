@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Check, type LucideIcon } from 'lucide-react';
+import { CheckIcon, type LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { resolveFacetCount } from './facetCounts';
 import { normalizeSalaryBound } from './jobsFilterConstants';
@@ -94,7 +94,7 @@ function OptionMark({ selected, radio = false }: { selected: boolean; radio?: bo
         (radio ? (
           <span className="size-1.5 rounded-full bg-current" />
         ) : (
-          <Check className="size-3" strokeWidth={3} />
+          <CheckIcon className="size-3" strokeWidth={3} />
         ))}
     </span>
   );
@@ -127,6 +127,7 @@ export function OptionPills<T extends string>({
         const count = opt.value ? resolveFacetCount(counts, opt.value) : undefined;
         return (
           <button
+            tabIndex={0}
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
@@ -238,6 +239,7 @@ export function MultiOptionPills({
           const count = resolveFacetCount(counts, option);
           return (
             <button
+              tabIndex={0}
               key={option}
               type="button"
               aria-pressed={selected}
@@ -248,7 +250,7 @@ export function MultiOptionPills({
               }
               className={cn(PILL_OPTION, optionTone(selected, 'pill'))}
             >
-              {selected ? <Check className="h-3 w-3" strokeWidth={3} aria-hidden /> : null}
+              {selected ? <CheckIcon className="h-3 w-3" strokeWidth={3} aria-hidden /> : null}
               {getLabel(option)}
               <FacetCountBadge count={count} selected={selected} />
             </button>
@@ -257,6 +259,7 @@ export function MultiOptionPills({
       </div>
       {canToggle && (
         <button
+          tabIndex={0}
           type="button"
           aria-controls={optionsId}
           aria-expanded={expanded}
@@ -310,6 +313,7 @@ export function SingleFacetList<T extends string>({
           const count = resolveFacetCount(counts, option);
           return (
             <button
+              tabIndex={0}
               key={option}
               type="button"
               aria-pressed={selected}
@@ -331,6 +335,7 @@ export function SingleFacetList<T extends string>({
       </div>
       {canToggle && (
         <button
+          tabIndex={0}
           type="button"
           aria-controls={optionsId}
           aria-expanded={expanded}

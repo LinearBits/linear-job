@@ -1,11 +1,11 @@
 import type { RefObject } from 'react';
 import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  SlidersHorizontal,
-  X,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+  SlidersHorizontalIcon,
+  XIcon,
 } from 'lucide-react';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { LEAD_SOURCE_LABELS, PRIORITY_LABELS } from '@jobs/shell/jobs/data/jobLabels';
@@ -71,6 +71,7 @@ export function PipelineFilterSummary({
       {filters.map(({ name, label }) => (
         <li key={name} className="min-w-0 max-w-full">
           <button
+            tabIndex={0}
             type="button"
             aria-label={`Remove tracker filter ${label}`}
             className="flex min-h-9 items-center gap-1.5 rounded-lg border border-edge bg-panel px-2.5 py-1 text-start text-xs text-ink2 hover:bg-panel2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
@@ -84,7 +85,7 @@ export function PipelineFilterSummary({
             }}
           >
             <span className="wrap-anywhere">{label}</span>
-            <X className="size-3.5 shrink-0" aria-hidden />
+            <XIcon className="size-3.5 shrink-0" aria-hidden />
           </button>
         </li>
       ))}
@@ -107,7 +108,7 @@ export function PipelineFilters({
   return (
     <FilterDropdown
       label="Filters"
-      icon={SlidersHorizontal}
+      icon={SlidersHorizontalIcon}
       value={count ? String(count) : null}
       active={count > 0}
       width={320}
@@ -261,7 +262,12 @@ export function PipelineFilters({
             </label>
           </div>
           <p className="text-ink3">Dates are the day you applied, in your time zone.</p>
-          <button type="button" className="jobs-btn-soft justify-center" onClick={onClear}>
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-soft justify-center"
+            onClick={onClear}
+          >
             Clear all filters
           </button>
         </fieldset>
@@ -290,10 +296,10 @@ export function PipelinePagination({
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const first = (page - 1) * pageSize + 1;
   const controls = [
-    { label: 'First page', icon: ChevronsLeft, target: 1, disabled: page === 1 },
-    { label: 'Previous page', icon: ChevronLeft, target: page - 1, disabled: page === 1 },
-    { label: 'Next page', icon: ChevronRight, target: page + 1, disabled: page >= pages },
-    { label: 'Last page', icon: ChevronsRight, target: pages, disabled: page >= pages },
+    { label: 'First page', icon: ChevronsLeftIcon, target: 1, disabled: page === 1 },
+    { label: 'Previous page', icon: ChevronLeftIcon, target: page - 1, disabled: page === 1 },
+    { label: 'Next page', icon: ChevronRightIcon, target: page + 1, disabled: page >= pages },
+    { label: 'Last page', icon: ChevronsRightIcon, target: pages, disabled: page >= pages },
   ];
   return (
     <nav
@@ -352,7 +358,12 @@ export function PipelinePagination({
               />
               <span className="text-ink3">of {pages}</span>
             </label>
-            <button type="submit" disabled={loading} className="jobs-btn-soft min-h-8">
+            <button
+              tabIndex={loading ? -1 : 0}
+              type="submit"
+              disabled={loading}
+              className="jobs-btn-soft min-h-8"
+            >
               Go
             </button>
           </form>
@@ -360,6 +371,7 @@ export function PipelinePagination({
         {pages > 1
           ? controls.map(({ label, icon: Icon, target, disabled }) => (
               <button
+                tabIndex={disabled || loading ? -1 : 0}
                 key={label}
                 type="button"
                 aria-label={label}

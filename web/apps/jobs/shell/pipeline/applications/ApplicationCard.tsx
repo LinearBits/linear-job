@@ -1,17 +1,17 @@
 import { memo, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import {
-  BellRing,
-  Bot,
-  CalendarClock,
-  Globe,
-  Hourglass,
-  Loader2,
-  MapPin,
-  BriefcaseBusiness,
-  MessagesSquare,
-  Send,
-  Sparkles,
-  Trophy,
+  BellRingIcon,
+  BotIcon,
+  CalendarClockIcon,
+  GlobeIcon,
+  HourglassIcon,
+  Loader2Icon,
+  MapPinIcon,
+  BriefcaseBusinessIcon,
+  MessagesSquareIcon,
+  SendIcon,
+  SparklesIcon,
+  TrophyIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
@@ -57,7 +57,7 @@ interface NextMove {
 function nextMove(app: Application, interview: InterviewEvent | undefined): NextMove | null {
   if (interview) {
     return {
-      icon: CalendarClock,
+      icon: CalendarClockIcon,
       text: <>Interview {interviewWhen(interview.startsAt)}</>,
       tone: 'due',
     };
@@ -69,7 +69,7 @@ function nextMove(app: Application, interview: InterviewEvent | undefined): Next
       : app.nextFollowUpAt.slice(0, 10);
     const isDueSoon = Number.isFinite(dueMs) && dueMs <= Date.now() + 24 * 60 * 60 * 1000;
     return {
-      icon: BellRing,
+      icon: BellRingIcon,
       text: app.nextAction ? `${dueLabel} · ${app.nextAction}` : `Follow up ${dueLabel}`,
       title: app.nextAction || `Scheduled follow-up on ${dueLabel}`,
       ...(isDueSoon ? { tone: 'nudge' as const } : {}),
@@ -77,7 +77,7 @@ function nextMove(app: Application, interview: InterviewEvent | undefined): Next
   }
   if (needsFollowUp(app)) {
     return {
-      icon: BellRing,
+      icon: BellRingIcon,
       text: 'Follow up',
       title: 'No change for a week — a good time to follow up.',
       tone: 'nudge',
@@ -86,14 +86,14 @@ function nextMove(app: Application, interview: InterviewEvent | undefined): Next
   switch (app.status) {
     case 'saved':
       return app.kitReady
-        ? { icon: Sparkles, text: 'Kit ready · apply' }
-        : { icon: Send, text: 'Apply next' };
+        ? { icon: SparklesIcon, text: 'Kit ready · apply' }
+        : { icon: SendIcon, text: 'Apply next' };
     case 'applied':
-      return { icon: Hourglass, text: 'Waiting on a reply' };
+      return { icon: HourglassIcon, text: 'Waiting on a reply' };
     case 'interviewing':
-      return { icon: MessagesSquare, text: 'Line up the next round' };
+      return { icon: MessagesSquareIcon, text: 'Line up the next round' };
     case 'offer':
-      return { icon: Trophy, text: 'Weigh the offer' };
+      return { icon: TrophyIcon, text: 'Weigh the offer' };
     default:
       return null;
   }
@@ -181,6 +181,7 @@ export const ApplicationCard = memo(function ApplicationCard({
       className={cn('jobs-app-card group', canDrag && 'cursor-grab active:cursor-grabbing')}
     >
       <button
+        tabIndex={0}
         type="button"
         data-application-id={app.id}
         onClick={() => onOpen(app.id)}
@@ -222,7 +223,7 @@ export const ApplicationCard = memo(function ApplicationCard({
         <span className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3">
           {place ? (
             <>
-              <MapPin className="h-3 w-3 shrink-0" aria-hidden />
+              <MapPinIcon className="h-3 w-3 shrink-0" aria-hidden />
               <span className="min-w-0 truncate" title={fullPlace}>
                 {place}
               </span>
@@ -248,7 +249,7 @@ export const ApplicationCard = memo(function ApplicationCard({
           if (!line) return null;
           return (
             <span className="flex flex-wrap items-center gap-1.5 text-xs text-ink3">
-              <BriefcaseBusiness className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <BriefcaseBusinessIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               <span className="truncate">{line}</span>
             </span>
           );
@@ -258,7 +259,7 @@ export const ApplicationCard = memo(function ApplicationCard({
             className="flex w-full min-w-0 items-center gap-1.5 text-[11px] text-ink3"
             title={`Found on ${sources.join(', ')}`}
           >
-            <Globe className="h-3 w-3 shrink-0" aria-hidden />
+            <GlobeIcon className="h-3 w-3 shrink-0" aria-hidden />
             <span className="truncate">
               {sources[0]}
               {sources.length > 1 ? ` + ${sources.length - 1} more` : ''}
@@ -310,6 +311,7 @@ export const ApplicationCard = memo(function ApplicationCard({
               </span>
             ) : (
               <button
+                tabIndex={aiApplying ? -1 : 0}
                 type="button"
                 disabled={aiApplying}
                 aria-label={`AI Apply to ${title}`}
@@ -317,9 +319,9 @@ export const ApplicationCard = memo(function ApplicationCard({
                 className="jobs-tag"
               >
                 {aiApplying ? (
-                  <Loader2 className="animate-spin" aria-hidden />
+                  <Loader2Icon className="animate-spin" aria-hidden />
                 ) : (
-                  <Bot aria-hidden />
+                  <BotIcon aria-hidden />
                 )}
                 {aiApplying ? 'Queuing…' : aiApplyProLocked ? 'AI Apply · Pro' : 'AI Apply'}
               </button>

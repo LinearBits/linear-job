@@ -76,6 +76,7 @@ function SidebarSettingsSearch({ onSearch }: { readonly onSearch: (query: string
         onChange={(event) => setQuery(event.target.value)}
       />
       <button
+        tabIndex={0}
         type="submit"
         aria-label="Find settings"
         className={cn(

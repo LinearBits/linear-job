@@ -1,4 +1,4 @@
-import { LayoutGrid } from 'lucide-react';
+import { LayoutGridIcon } from 'lucide-react';
 import { ROLE_VISUALS } from '@jobs/design/roleVisuals';
 import {
   DropdownHeader,
@@ -31,7 +31,7 @@ export function SalaryRoleFilter({
       label="Role"
       value={value ? roleLabel(value) : 'All tech roles'}
       active={value !== null}
-      icon={visual?.icon ?? LayoutGrid}
+      icon={visual?.icon ?? LayoutGridIcon}
       width={260}
       onClear={() => onChange(null)}
     >
@@ -44,7 +44,7 @@ export function SalaryRoleFilter({
                 key={option.id ?? 'all'}
                 selected={option.id === value}
                 label={option.label}
-                icon={option.id ? ROLE_VISUALS[option.id].icon : LayoutGrid}
+                icon={option.id ? ROLE_VISUALS[option.id].icon : LayoutGridIcon}
                 onSelect={() => {
                   if (option.id !== value) onChange(option.id);
                   close();

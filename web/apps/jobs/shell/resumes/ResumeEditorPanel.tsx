@@ -1,5 +1,5 @@
 import { Suspense, useEffect, type ComponentProps } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { afterRoutePaint } from '@/lib/runtime/afterRoutePaint';
 import { preloadableLazy } from '@/shell/preloadableLazy';
 import type { ResumeEditor } from './ResumeEditor';
@@ -30,7 +30,7 @@ export function ResumeStudioLoader({ label }: { label: string }) {
       role="status"
     >
       <div className="resume-loader">
-        <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
+        <Loader2Icon className="h-6 w-6 animate-spin" aria-hidden />
       </div>
       <p className="text-sm font-medium text-ink2">{label}</p>
     </div>

@@ -1,4 +1,4 @@
-import { MessageSquareQuote, UserRound } from 'lucide-react';
+import { MessageSquareQuoteIcon, UserRoundIcon } from 'lucide-react';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { ApplyCard, useScrollToHashCard } from './ApplyCard';
 import { AnswerLibraryPanel } from './answers/AnswerLibraryPanel';
@@ -15,7 +15,7 @@ export function ProfileAnswersPage() {
     <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
       <ApplyCard
         title="Applicant profile"
-        icon={UserRound}
+        icon={UserRoundIcon}
         hint="What autofill puts into application forms."
       >
         <ApplicantProfilePanel />
@@ -23,7 +23,7 @@ export function ProfileAnswersPage() {
       <ApplyCard
         id={APPLY_CARDS.answers.id}
         title="Screening answers"
-        icon={MessageSquareQuote}
+        icon={MessageSquareQuoteIcon}
         hint="Favorites (♥) stay on top; a default (★) goes into every kit."
         className="xl:sticky xl:top-3 xl:max-h-[calc(100dvh-8rem)] xl:overflow-y-auto"
       >

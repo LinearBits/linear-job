@@ -1,5 +1,11 @@
 import { useId, useState } from 'react';
-import { AlertTriangle, ChevronDown, Loader2, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  ChevronDownIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import type { DeletedResumeSummary } from '../data/resumesApi';
 
@@ -39,16 +45,17 @@ export function RecentlyDeleted({
   return (
     <section className="resume-hub__trash" aria-label="Recently deleted résumés">
       <button
+        tabIndex={0}
         type="button"
         className="resume-hub__trash-toggle"
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
       >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
         <span>Recently deleted</span>
         <span className="resume-chip">{items.length}</span>
-        <ChevronDown className="resume-hub__trash-chevron h-3.5 w-3.5" aria-hidden />
+        <ChevronDownIcon className="resume-hub__trash-chevron h-3.5 w-3.5" aria-hidden />
       </button>
       {open ? (
         <div id={listId} className="resume-hub__trash-body">
@@ -70,6 +77,7 @@ export function RecentlyDeleted({
                     ) : null}
                   </div>
                   <button
+                    tabIndex={0}
                     type="button"
                     className="jobs-btn-soft"
                     disabled={restoringId !== null}
@@ -77,9 +85,9 @@ export function RecentlyDeleted({
                     onClick={() => onRestore(item)}
                   >
                     {restoring ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     ) : (
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+                      <RotateCcwIcon className="h-3.5 w-3.5" aria-hidden />
                     )}
                     {restoring ? 'Restoring…' : 'Restore'}
                   </button>
@@ -89,7 +97,7 @@ export function RecentlyDeleted({
           </ul>
           {error ? (
             <p className="resume-hub__trash-error" role="alert">
-              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <AlertTriangleIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {error}
             </p>
           ) : null}

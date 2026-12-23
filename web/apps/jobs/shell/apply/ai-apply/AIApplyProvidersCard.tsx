@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
 import {
@@ -100,6 +100,7 @@ export function AIApplyProvidersCard({
       actions={
         <>
           <button
+            tabIndex={loading ? -1 : 0}
             type="button"
             className={APPLY_ICON_BTN}
             aria-label="Refresh"
@@ -107,9 +108,10 @@ export function AIApplyProvidersCard({
             onClick={() => void refresh()}
             disabled={loading}
           >
-            <RefreshCw className="size-3.5" aria-hidden />
+            <RefreshCwIcon className="size-3.5" aria-hidden />
           </button>
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             aria-expanded={manageOpen}

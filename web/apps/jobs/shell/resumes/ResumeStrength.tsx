@@ -1,5 +1,5 @@
 import { useDeferredValue, useId, useMemo, useState } from 'react';
-import { AlertTriangle, Check, X } from 'lucide-react';
+import { AlertTriangleIcon, CheckIcon as Check, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeMapping } from './data/resumesApi';
 import { checkTone, scoreResume, scoreTone, type ScoreTone } from './resumeScore';
@@ -89,8 +89,9 @@ const CHECK_STATUS_TEXT: Record<ScoreTone, string> = {
 
 function CheckIcon({ tone }: { tone: ScoreTone }) {
   if (tone === 'good') return <Check className="h-3 w-3 shrink-0 text-good" aria-hidden />;
-  if (tone === 'warn') return <AlertTriangle className="h-3 w-3 shrink-0 text-warn" aria-hidden />;
-  return <X className="h-3 w-3 shrink-0 text-bad" aria-hidden />;
+  if (tone === 'warn')
+    return <AlertTriangleIcon className="h-3 w-3 shrink-0 text-warn" aria-hidden />;
+  return <XIcon className="h-3 w-3 shrink-0 text-bad" aria-hidden />;
 }
 
 /** Every strength check with what would raise it, folded until asked for. */
@@ -106,6 +107,7 @@ export function ResumeStrengthCard({ mapping }: { mapping: ResumeMapping }) {
   return (
     <div className="resume-strength" data-inline="">
       <button
+        tabIndex={0}
         type="button"
         className="rstudio-link resume-strength__toggle"
         aria-expanded={open}

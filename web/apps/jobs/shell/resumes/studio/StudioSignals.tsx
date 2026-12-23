@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Layers, Target } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, LayersIcon, TargetIcon } from 'lucide-react';
 import { useDeferredValue, useMemo } from 'react';
 import { StrengthRing } from '../ResumeStrength';
 import { scoreResume } from '../resumeScore';
@@ -18,6 +18,7 @@ export function StudioStrength({
   const score = useMemo(() => scoreResume(deferred).overallScore, [deferred]);
   return (
     <button
+      tabIndex={0}
       type="button"
       className="rstudio-score-pill hidden lg:inline-flex"
       onClick={onOpen}
@@ -44,13 +45,14 @@ export function TargetJobPill({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       className="rstudio-target-pill hidden md:inline-flex"
       aria-pressed={active}
       onClick={onOpen}
       title={`Target: ${label}${matchScore !== null ? ` (${matchScore}% keyword match)` : ''} — open Tailor`}
     >
-      <Target className="h-3 w-3 shrink-0" aria-hidden />
+      <TargetIcon className="h-3 w-3 shrink-0" aria-hidden />
       <span className="rstudio-target-pill__label">{label}</span>
       {matchScore !== null ? (
         <span
@@ -85,15 +87,16 @@ export function VariantSwitcher({
       align="left"
       trigger={(props) => (
         <button
+          tabIndex={0}
           {...props}
           className="rstudio-version"
           data-draft={draft ? '' : undefined}
           aria-label={`Version: ${current}`}
           title="Switch between your résumé and its tailored variants"
         >
-          <Layers className="h-3.5 w-3.5" aria-hidden />
+          <LayersIcon className="h-3.5 w-3.5" aria-hidden />
           <span className="rstudio-version__label">{current}</span>
-          <ChevronDown className="h-3 w-3 opacity-70" aria-hidden />
+          <ChevronDownIcon className="h-3 w-3 opacity-70" aria-hidden />
         </button>
       )}
     >
@@ -101,6 +104,7 @@ export function VariantSwitcher({
         <ul className="rstudio-version__list">
           <li>
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={!draft}
               onClick={() => {
@@ -109,7 +113,7 @@ export function VariantSwitcher({
               }}
             >
               <span className="min-w-0 flex-1 truncate">Base résumé</span>
-              {!draft ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
+              {!draft ? <CheckIcon className="h-3.5 w-3.5" aria-hidden /> : null}
             </button>
           </li>
           {variants.map((variant) => {
@@ -118,6 +122,7 @@ export function VariantSwitcher({
             return (
               <li key={variant.id}>
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-pressed={open}
                   onClick={() => {
@@ -129,7 +134,7 @@ export function VariantSwitcher({
                   <span className="rstudio-variants__mode">
                     {variant.mode === 'ai' ? 'AI' : 'Rules'}
                   </span>
-                  {open ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
+                  {open ? <CheckIcon className="h-3.5 w-3.5" aria-hidden /> : null}
                 </button>
               </li>
             );

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from 'react';
-import { Columns2, Loader2 } from 'lucide-react';
+import { Columns2Icon, Loader2Icon } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { hasImpactMetric } from '@/lib/resume/resumeGrade';
 import type { Resume, ResumeSummary } from '../data/resumesApi';
@@ -149,7 +149,7 @@ export function ResumeCompareDialog({
           titleId={titleId}
           title="Compare résumés"
           description="Compare strengths, experience and skills."
-          icon={Columns2}
+          icon={Columns2Icon}
           hue="indigo"
           onClose={onClose}
         />
@@ -186,7 +186,7 @@ export function ResumeCompareDialog({
         <div className="resume-compare__body">
           {loading ? (
             <p className="flex items-center gap-2 text-xs text-ink3" role="status">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
               Loading résumés…
             </p>
           ) : left.error || right.error || !leftStats || !rightStats ? (

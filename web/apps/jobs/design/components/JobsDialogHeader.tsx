@@ -54,6 +54,7 @@ export function JobsDialogHeader({
       ) : null}
       {onClose ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onClose}
           aria-label={closeLabel}

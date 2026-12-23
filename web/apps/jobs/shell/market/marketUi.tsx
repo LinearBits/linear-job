@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarRange, Info, type LucideIcon } from 'lucide-react';
+import { ArrowRightIcon, CalendarRangeIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { Tooltip } from '@linearbits/design/components';
 import { companyLogoUrl } from '@/components/shared/CompanyAvatar';
 import { CompanyAvatar, companyLogoSrc } from '@jobs/shell/hub/shared/hubUi';
@@ -21,12 +21,13 @@ function InfoTip({ label, children }: { label: string; children: string }) {
   return (
     <Tooltip label={<span className="block max-w-[34ch] text-left">{children}</span>}>
       <button
+        tabIndex={0}
         type="button"
         aria-label={label}
         aria-describedby={descriptionId}
         className="grid size-5 shrink-0 place-items-center rounded-full text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
       >
-        <Info className="size-3.5" aria-hidden />
+        <InfoIcon className="size-3.5" aria-hidden />
         <span id={descriptionId} className="sr-only">
           {children}
         </span>
@@ -40,7 +41,7 @@ export function MarketCardLink({ to, children }: { to: string; children: ReactNo
   return (
     <Link to={to} className="jobs-card__link">
       {children}
-      <ArrowRight className="size-3.5" aria-hidden />
+      <ArrowRightIcon className="size-3.5" aria-hidden />
     </Link>
   );
 }
@@ -168,7 +169,7 @@ export function WindowDropdown<T extends string>({
   value,
   onChange,
   shown,
-  icon = CalendarRange,
+  icon = CalendarRangeIcon,
   width = 220,
   children,
 }: {
@@ -253,7 +254,7 @@ export function NoteLine({
         <FilterDropdown
           label="Why"
           ariaLabel={`Why: ${title}`}
-          icon={Info}
+          icon={InfoIcon}
           variant="quiet"
           align="end"
           width={320}

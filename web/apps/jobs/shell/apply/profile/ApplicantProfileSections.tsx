@@ -1,14 +1,14 @@
 import {
-  BadgeCheck,
-  CalendarClock,
-  ChevronRight,
-  Contact,
-  Copy,
-  EyeOff,
-  GraduationCap,
-  Languages,
-  Link2,
-  MapPin,
+  BadgeCheckIcon,
+  CalendarClockIcon,
+  ChevronRightIcon,
+  ContactIcon,
+  CopyIcon,
+  EyeOffIcon,
+  GraduationCapIcon,
+  LanguagesIcon,
+  Link2Icon,
+  MapPinIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -60,7 +60,7 @@ export function ApplicantProfileSections({
   return (
     <>
       <ProfileSection
-        icon={Contact}
+        icon={ContactIcon}
         title="Contact"
         filled={filledCount(profile, SECTION_KEYS.contact)}
         total={SECTION_KEYS.contact.length}
@@ -72,12 +72,13 @@ export function ApplicantProfileSections({
           : {
               actions: (
                 <button
+                  tabIndex={0}
                   type="button"
                   data-testid="copy-profile-contact-summary"
                   onClick={onCopyContactBlock}
                   className={cn(APPLY_CHIP, 'hover:text-ink')}
                 >
-                  <Copy className="size-3" aria-hidden />
+                  <CopyIcon className="size-3" aria-hidden />
                   Copy
                 </button>
               ),
@@ -100,14 +101,14 @@ export function ApplicantProfileSections({
         </div>
         <details className="group/address rounded-lg border border-[var(--jobs-hairline)]">
           <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 text-[length:var(--fs-xs)] transition-colors hover:bg-[var(--jobs-muted-fill)] [&::-webkit-details-marker]:hidden">
-            <MapPin className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            <MapPinIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0 flex-1 truncate font-medium text-ink">
               Street address, birth date and photo
             </span>
             <span className="shrink-0 text-[12px] tabular-nums text-ink3">
               {filledCount(profile, SECTION_KEYS.address)}/{SECTION_KEYS.address.length}
             </span>
-            <ChevronRight
+            <ChevronRightIcon
               className="size-3.5 shrink-0 text-ink3 transition-transform group-open/address:rotate-90"
               aria-hidden
             />
@@ -174,7 +175,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={Link2}
+        icon={Link2Icon}
         title="Links"
         filled={filledCount(profile, SECTION_KEYS.links)}
         total={SECTION_KEYS.links.length}
@@ -189,7 +190,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={BadgeCheck}
+        icon={BadgeCheckIcon}
         title="Eligibility"
         filled={filledCount(profile, SECTION_KEYS.eligibility)}
         total={SECTION_KEYS.eligibility.length}
@@ -251,7 +252,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={CalendarClock}
+        icon={CalendarClockIcon}
         title="Availability & pay"
         filled={filledCount(profile, SECTION_KEYS.pay)}
         total={SECTION_KEYS.pay.length}
@@ -350,7 +351,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={Languages}
+        icon={LanguagesIcon}
         title="Names, notice, languages & certifications"
         filled={filledCount(profile, SECTION_KEYS.vault)}
         total={SECTION_KEYS.vault.length}
@@ -361,7 +362,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={GraduationCap}
+        icon={GraduationCapIcon}
         title="Education"
         filled={filledCount(profile, SECTION_KEYS.education)}
         total={SECTION_KEYS.education.length}
@@ -399,7 +400,7 @@ export function ApplicantProfileSections({
       </ProfileSection>
 
       <ProfileSection
-        icon={EyeOff}
+        icon={EyeOffIcon}
         title="Voluntary EEO disclosures (optional)"
         filled={filledCount(profile, SECTION_KEYS.eeo)}
         total={SECTION_KEYS.eeo.length}
@@ -407,6 +408,7 @@ export function ApplicantProfileSections({
         hint={`AI Apply fills these only on forms that ask, and only with your words here; “${DECLINE}” is always an answer.`}
         actions={
           <button
+            tabIndex={0}
             type="button"
             data-testid="profile-decline-empty-eeo"
             onClick={onDeclineEmptyEeo}

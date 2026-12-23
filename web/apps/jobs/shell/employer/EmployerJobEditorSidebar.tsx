@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { htmlToPlainText } from '@jobs/shell/jobs/data/jobDigest';
 import type { EmployerJobInput, EmployerOrganization } from '@jobs/platform/api/employerApi';
@@ -96,7 +96,7 @@ export function EmployerJobEditorSidebar({
                       }`}
                     >
                       {check.complete ? (
-                        <Check className="size-2.5" aria-hidden />
+                        <CheckIcon className="size-2.5" aria-hidden />
                       ) : (
                         <span aria-hidden>!</span>
                       )}

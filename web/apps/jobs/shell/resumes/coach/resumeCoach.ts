@@ -1,6 +1,37 @@
-import { escapeRegExp } from '@linearbits/shared/escapeRegExp';
 import type { ResumeMapping } from '../data/resumesApi';
-import { bulletList } from '../resumeEditorHelpers';
+import {
+  bulletTense,
+  clean,
+  collectBullets,
+  excerptOf,
+  firstWord,
+  readability,
+  termPattern,
+  words,
+  type CoachBullet,
+  type CoachFinding,
+  type CoachReadability,
+  type CoachSeverity,
+} from './resumeCoachText';
+import { resumeTimeline, timelineFindings, type CoachTimeline } from './resumeCoachTimeline';
+
+export {
+  COACH_CHECKS,
+  bulletTense,
+  readability,
+  syllables,
+  termPattern,
+  type CoachCheckId,
+  type CoachFinding,
+  type CoachReadability,
+} from './resumeCoachText';
+export {
+  formatMonths,
+  parseResumeDate,
+  resumeTimeline,
+  type CoachTimeline,
+  type ParsedResumeDate,
+} from './resumeCoachTimeline';
 
 /**
  * The Résumé Coach: deterministic writing, timeline, skills and contact checks
@@ -9,140 +40,6 @@ import { bulletList } from '../resumeEditorHelpers';
  * `data-resume-field` the editor form tags its inputs with, so the panel can
  * jump straight to it.
  */
-
-type CoachSeverity = 'critical' | 'warning' | 'info';
-
-export type CoachCheckId =
-  | 'weak-language'
-  | 'repeated-verb'
-  | 'tense'
-  | 'passive'
-  | 'buzzword'
-  | 'pronoun'
-  | 'bullet-length'
-  | 'timeline'
-  | 'dates'
-  | 'skills'
-  | 'contact'
-  | 'summary';
-
-export interface CoachFinding {
-  id: string;
-  check: CoachCheckId;
-  severity: CoachSeverity;
-  title: string;
-  detail: string;
-  fieldPath?: string | undefined;
-  /** The words the finding is about, quoted back in the panel. */
-  excerpt?: string | undefined;
-  suggestion?: string | undefined;
-}
-
-export const COACH_CHECKS: Readonly<Record<CoachCheckId, { label: string; blurb: string }>> = {
-  'weak-language': {
-    label: 'Weak phrasing',
-    blurb: 'Duty language (“responsible for”, “helped”) hides what you did.',
-  },
-  'repeated-verb': {
-    label: 'Repeated verbs',
-    blurb: 'The same opening verb over and over reads as a template.',
-  },
-  tense: { label: 'Tense', blurb: 'Past roles read in past tense; the current one in present.' },
-  passive: { label: 'Passive voice', blurb: 'Lead with who acted: you.' },
-  buzzword: { label: 'Buzzwords', blurb: 'Claims a reader can’t verify. Show it instead.' },
-  pronoun: { label: 'Pronouns', blurb: 'Résumés drop “I”, “my” and “we”.' },
-  'bullet-length': { label: 'Bullet length', blurb: 'One to two lines a bullet scans best.' },
-  timeline: { label: 'Timeline', blurb: 'Gaps and overlaps a reader will ask about.' },
-  dates: { label: 'Dates', blurb: 'Dates a parser or a reader can’t read.' },
-  skills: { label: 'Skill evidence', blurb: 'Skills your bullets prove — and ones they don’t.' },
-  contact: { label: 'Contact', blurb: 'How a recruiter reaches you.' },
-  summary: { label: 'Summary', blurb: 'Two or three lines on what you do.' },
-};
-
-// ── Text helpers ─────────────────────────────────────────────────────────────
-
-function clean(value: string | undefined | null): string {
-  return (value ?? '').replace(/\s+/g, ' ').trim();
-}
-
-function words(value: string): string[] {
-  return clean(value).match(/[\p{L}\p{N}]+(?:['’.+#-][\p{L}\p{N}+#]+)*/gu) ?? [];
-}
-
-function firstWord(value: string): string {
-  const match = clean(value)
-    .replace(/^[-•*·▪◦–—\s]+/, '')
-    .match(/^[\p{L}]+/u);
-  return match ? match[0].toLowerCase() : '';
-}
-
-function excerptOf(value: string, max = 90): string {
-  const text = clean(value);
-  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
-}
-
-const TERM_PATTERN_CACHE = new Map<string, RegExp>();
-
-/** Whole-term match that also works for terms like `C++`, `C#`, `Node.js`. */
-export function termPattern(term: string): RegExp {
-  const key = term.trim().toLowerCase();
-  const cached = TERM_PATTERN_CACHE.get(key);
-  if (cached) return cached;
-  if (TERM_PATTERN_CACHE.size >= 1024) TERM_PATTERN_CACHE.clear();
-  const escaped = escapeRegExp(term.trim());
-  const pattern = new RegExp(`(^|[^\\p{L}\\p{N}+#])${escaped}(?=$|[^\\p{L}\\p{N}+#])`, 'iu');
-  TERM_PATTERN_CACHE.set(key, pattern);
-  return pattern;
-}
-
-// ── Bullets ──────────────────────────────────────────────────────────────────
-
-interface CoachBullet {
-  text: string;
-  path: string;
-  owner: string;
-  /** True for the role you hold now (its bullets read in present tense). */
-  current: boolean;
-  section: 'experience' | 'projects';
-}
-
-const PRESENT_END = /^(present|current|now|today|ongoing)$/i;
-
-function isCurrentRole(entry: { end?: string; current?: boolean }): boolean {
-  return Boolean(entry.current) || PRESENT_END.test(clean(entry.end)) || !clean(entry.end);
-}
-
-function collectBullets(mapping: ResumeMapping): CoachBullet[] {
-  const bullets: CoachBullet[] = [];
-  (mapping.experience ?? []).forEach((entry, ei) => {
-    const owner = clean(entry.role) || clean(entry.company) || `Role ${ei + 1}`;
-    const current = isCurrentRole(entry);
-    bulletList(entry.bullets).forEach((bullet, bi) => {
-      if (!clean(bullet.text)) return;
-      bullets.push({
-        text: bullet.text,
-        path: `experience.${ei}.bullets.${bi}.text`,
-        owner,
-        current,
-        section: 'experience',
-      });
-    });
-  });
-  (mapping.projects ?? []).forEach((project, pi) => {
-    const owner = clean(project.name) || `Project ${pi + 1}`;
-    bulletList(project.bullets).forEach((bullet, bi) => {
-      if (!clean(bullet.text)) return;
-      bullets.push({
-        text: bullet.text,
-        path: `projects.${pi}.bullets.${bi}.text`,
-        owner,
-        current: false,
-        section: 'projects',
-      });
-    });
-  });
-  return bullets;
-}
 
 // ── Writing checks ───────────────────────────────────────────────────────────
 
@@ -200,103 +97,6 @@ const PRONOUN = /(^|[\s(])(i|i'm|i’m|i've|i’ve|my|me|we|our)(?=[\s,.;:)]|$)/
 
 const PASSIVE =
   /\b(was|were|been|being|is|are|got)\s+(\w+ed|built|led|written|made|run|driven|done|given|taken|shown|chosen|grown|known|set|put|kept|brought|sent|sold|won)\b/i;
-
-/** Base-form action verbs a bullet commonly opens with. */
-const PRESENT_VERBS = new Set([
-  'build',
-  'develop',
-  'lead',
-  'manage',
-  'create',
-  'design',
-  'implement',
-  'improve',
-  'drive',
-  'own',
-  'deliver',
-  'write',
-  'maintain',
-  'ship',
-  'migrate',
-  'reduce',
-  'increase',
-  'optimize',
-  'optimise',
-  'architect',
-  'mentor',
-  'launch',
-  'run',
-  'support',
-  'automate',
-  'scale',
-  'define',
-  'partner',
-  'coordinate',
-  'analyze',
-  'analyse',
-  'deploy',
-  'integrate',
-  'establish',
-  'oversee',
-  'collaborate',
-  'work',
-  'help',
-  'handle',
-  'grow',
-  'test',
-  'debug',
-  'refactor',
-  'monitor',
-  'research',
-  'train',
-  'hire',
-  'plan',
-  'operate',
-  'serve',
-]);
-
-const IRREGULAR_PAST = new Set([
-  'built',
-  'led',
-  'wrote',
-  'ran',
-  'drove',
-  'made',
-  'grew',
-  'won',
-  'began',
-  'took',
-  'sold',
-  'brought',
-  'taught',
-  'oversaw',
-  'spearheaded',
-  'kept',
-  'met',
-  'chose',
-  'sent',
-  'held',
-  'found',
-  'became',
-]);
-
-// "Cut", "set", "put" read the same in both tenses, so they stay unknown.
-type BulletTense = 'past' | 'present' | 'unknown';
-
-export function bulletTense(text: string): BulletTense {
-  const verb = firstWord(text);
-  if (!verb) return 'unknown';
-  if (IRREGULAR_PAST.has(verb)) return 'past';
-  if (PRESENT_VERBS.has(verb)) return 'present';
-  if (verb.endsWith('ing') && PRESENT_VERBS.has(verb.slice(0, -3))) return 'present';
-  if (verb.endsWith('ing') && PRESENT_VERBS.has(`${verb.slice(0, -3)}e`)) return 'present';
-  if (verb.length > 3 && verb.endsWith('s') && PRESENT_VERBS.has(verb.slice(0, -1)))
-    return 'present';
-  if (verb.length > 4 && verb.endsWith('es') && PRESENT_VERBS.has(verb.slice(0, -2)))
-    return 'present';
-  if (verb.length > 4 && verb.endsWith('ed')) return 'past';
-  return 'unknown';
-}
 
 const VERB_ALTERNATIVES: Readonly<Record<string, string>> = {
   built: 'Engineered, Shipped, Assembled',
@@ -504,294 +304,6 @@ function writingFindings(mapping: ResumeMapping, bullets: CoachBullet[]): CoachF
     });
   }
 
-  return findings;
-}
-
-// ── Readability ──────────────────────────────────────────────────────────────
-
-export function syllables(word: string): number {
-  const w = word.toLowerCase().replace(/[^a-z]/g, '');
-  if (!w) return 0;
-  if (w.length <= 3) return 1;
-  const trimmed = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
-  const groups = trimmed.match(/[aeiouy]{1,2}/g);
-  return Math.max(1, groups?.length ?? 1);
-}
-
-export interface CoachReadability {
-  /** Flesch reading ease, 0–100 (higher reads easier). */
-  score: number;
-  label: 'Plain' | 'Professional' | 'Dense' | 'Very dense';
-  avgWordsPerBullet: number;
-  avgSyllablesPerWord: number;
-}
-
-export function readability(mapping: ResumeMapping): CoachReadability | null {
-  const bullets = collectBullets(mapping).map((b) => b.text);
-  const sentences = [
-    ...clean(mapping.summary)
-      .split(/(?<=[.!?])\s+/)
-      .filter(Boolean),
-    ...bullets,
-  ];
-  const allWords = sentences.flatMap((s) => words(s));
-  if (allWords.length < 12 || sentences.length === 0) return null;
-  const syllableCount = allWords.reduce((sum, w) => sum + syllables(w), 0);
-  const wordsPerSentence = allWords.length / sentences.length;
-  const syllablesPerWord = syllableCount / allWords.length;
-  const raw = 206.835 - 1.015 * wordsPerSentence - 84.6 * syllablesPerWord;
-  const score = Math.max(0, Math.min(100, Math.round(raw)));
-  const label =
-    score >= 60 ? 'Plain' : score >= 40 ? 'Professional' : score >= 25 ? 'Dense' : 'Very dense';
-  const bulletWords = bullets.map((b) => words(b).length);
-  return {
-    score,
-    label,
-    avgWordsPerBullet: bulletWords.length
-      ? Math.round(bulletWords.reduce((a, b) => a + b, 0) / bulletWords.length)
-      : 0,
-    avgSyllablesPerWord: Math.round(syllablesPerWord * 100) / 100,
-  };
-}
-
-// ── Timeline ─────────────────────────────────────────────────────────────────
-
-const MONTHS: Readonly<Record<string, number>> = {
-  jan: 0,
-  feb: 1,
-  mar: 2,
-  apr: 3,
-  may: 4,
-  jun: 5,
-  jul: 6,
-  aug: 7,
-  sep: 8,
-  sept: 8,
-  oct: 9,
-  nov: 10,
-  dec: 11,
-};
-
-type DateFormatKind = 'year' | 'month-year' | 'numeric' | 'present';
-
-export interface ParsedResumeDate {
-  /** Months since year 0 (year * 12 + month). */
-  month: number;
-  kind: DateFormatKind;
-}
-
-/**
- * Reads the date shapes résumés use: `2021`, `Mar 2021`, `March 2021`,
- * `03/2021`, `2021-03`, `Present`. `edge` decides where a bare year lands:
- * a start year is January, an end year December.
- */
-export function parseResumeDate(
-  value: string | undefined,
-  edge: 'start' | 'end',
-  now: Date = new Date(),
-): ParsedResumeDate | null {
-  const text = clean(value).toLowerCase().replace(/[’']/g, '');
-  if (!text) return null;
-  if (PRESENT_END.test(text)) {
-    return { month: now.getFullYear() * 12 + now.getMonth(), kind: 'present' };
-  }
-  let match = text.match(/^([a-z]{3,9})\.?,?\s+(\d{4})$/);
-  if (match) {
-    const month = MONTHS[match[1]!.slice(0, match[1]!.startsWith('sept') ? 4 : 3)];
-    if (month === undefined) return null;
-    return { month: Number(match[2]) * 12 + month, kind: 'month-year' };
-  }
-  match = text.match(/^(\d{1,2})[/.-](\d{4})$/);
-  if (match) {
-    const month = Number(match[1]) - 1;
-    if (month < 0 || month > 11) return null;
-    return { month: Number(match[2]) * 12 + month, kind: 'numeric' };
-  }
-  match = text.match(/^(\d{4})[/.-](\d{1,2})$/);
-  if (match) {
-    const month = Number(match[2]) - 1;
-    if (month < 0 || month > 11) return null;
-    return { month: Number(match[1]) * 12 + month, kind: 'numeric' };
-  }
-  match = text.match(/^(\d{4})$/);
-  if (match) return { month: Number(match[1]) * 12 + (edge === 'start' ? 0 : 11), kind: 'year' };
-  return null;
-}
-
-interface CoachTimelineEntry {
-  index: number;
-  label: string;
-  company: string;
-  start: number;
-  end: number;
-  current: boolean;
-}
-
-interface CoachTimelineGap {
-  afterIndex: number;
-  beforeIndex: number;
-  months: number;
-}
-
-export interface CoachTimeline {
-  entries: CoachTimelineEntry[];
-  gaps: CoachTimelineGap[];
-  overlaps: { a: number; b: number; months: number }[];
-  first: number | null;
-  last: number | null;
-  /** Total months covered by at least one role (overlaps counted once). */
-  coveredMonths: number;
-}
-
-const GAP_MONTHS = 4;
-
-export function resumeTimeline(mapping: ResumeMapping, now: Date = new Date()): CoachTimeline {
-  const entries: CoachTimelineEntry[] = [];
-  (mapping.experience ?? []).forEach((entry, index) => {
-    const start = parseResumeDate(entry.start, 'start', now);
-    const current = isCurrentRole(entry);
-    const end = current
-      ? { month: now.getFullYear() * 12 + now.getMonth(), kind: 'present' as const }
-      : parseResumeDate(entry.end, 'end', now);
-    if (!start || !end || end.month < start.month) return;
-    entries.push({
-      index,
-      label: clean(entry.role) || `Role ${index + 1}`,
-      company: clean(entry.company),
-      start: start.month,
-      end: end.month,
-      current,
-    });
-  });
-  const sorted = [...entries].sort((a, b) => a.start - b.start || a.end - b.end);
-  const gaps: CoachTimelineGap[] = [];
-  const overlaps: CoachTimeline['overlaps'] = [];
-  let reach: CoachTimelineEntry | null = null;
-  let covered = 0;
-  for (const entry of sorted) {
-    if (!reach) {
-      covered += entry.end - entry.start + 1;
-      reach = entry;
-      continue;
-    }
-    const gap = entry.start - reach.end - 1;
-    if (gap >= GAP_MONTHS) {
-      gaps.push({ afterIndex: reach.index, beforeIndex: entry.index, months: gap });
-    }
-    if (entry.start <= reach.end) {
-      // Months are inclusive here, as in `covered` above.
-      const months = Math.min(entry.end, reach.end) - entry.start + 1;
-      if (months >= 2) overlaps.push({ a: reach.index, b: entry.index, months });
-    }
-    covered += Math.max(0, entry.end - Math.max(entry.start - 1, reach.end));
-    if (entry.end > reach.end) reach = entry;
-  }
-  return {
-    entries: sorted,
-    gaps,
-    overlaps,
-    first: sorted.length ? Math.min(...sorted.map((e) => e.start)) : null,
-    last: sorted.length ? Math.max(...sorted.map((e) => e.end)) : null,
-    coveredMonths: covered,
-  };
-}
-
-export function formatMonths(months: number): string {
-  if (months < 12) return `${months} mo`;
-  const years = Math.floor(months / 12);
-  const rest = months % 12;
-  return rest ? `${years} yr ${rest} mo` : `${years} yr`;
-}
-
-function timelineFindings(mapping: ResumeMapping, now: Date): CoachFinding[] {
-  const findings: CoachFinding[] = [];
-  const kinds = new Set<DateFormatKind>();
-  (mapping.experience ?? []).forEach((entry, index) => {
-    const owner = clean(entry.role) || clean(entry.company) || `Role ${index + 1}`;
-    const startText = clean(entry.start);
-    const endText = clean(entry.end);
-    const start = parseResumeDate(startText, 'start', now);
-    const end = isCurrentRole(entry) ? null : parseResumeDate(endText, 'end', now);
-    if (start) kinds.add(start.kind);
-    if (end) kinds.add(end.kind);
-    if (!startText) {
-      findings.push({
-        id: `dates:start:${index}`,
-        check: 'dates',
-        severity: 'warning',
-        title: `No start date for ${owner}`,
-        detail: 'Readers and ATS parsers both look for when each role began.',
-        fieldPath: `experience.${index}.start`,
-      });
-    } else if (!start) {
-      findings.push({
-        id: `dates:start:${index}`,
-        check: 'dates',
-        severity: 'info',
-        title: `Unusual start date for ${owner}`,
-        detail: `“${startText}” — use “Mar 2021” or “2021”.`,
-        fieldPath: `experience.${index}.start`,
-      });
-    }
-    if (endText && !isCurrentRole(entry) && !end) {
-      findings.push({
-        id: `dates:end:${index}`,
-        check: 'dates',
-        severity: 'info',
-        title: `Unusual end date for ${owner}`,
-        detail: `“${endText}” — use “Jun 2024”, “2024” or “Present”.`,
-        fieldPath: `experience.${index}.end`,
-      });
-    }
-    if (start && end && end.month < start.month) {
-      findings.push({
-        id: `dates:order:${index}`,
-        check: 'dates',
-        severity: 'critical',
-        title: `${owner} ends before it starts`,
-        detail: `${startText} → ${endText}. Swap or fix the dates.`,
-        fieldPath: `experience.${index}.end`,
-      });
-    }
-  });
-  const shapes = [...kinds].filter((kind) => kind !== 'present');
-  if (shapes.length > 1) {
-    findings.push({
-      id: 'dates:mixed',
-      check: 'dates',
-      severity: 'info',
-      title: 'Mixed date formats',
-      detail: 'Pick one style (“Mar 2021” reads best) and use it for every role.',
-      fieldPath: 'experience.0.start',
-    });
-  }
-
-  const timeline = resumeTimeline(mapping, now);
-  const label = (index: number) => {
-    const entry = mapping.experience?.[index];
-    return clean(entry?.company) || clean(entry?.role) || `Role ${index + 1}`;
-  };
-  for (const gap of timeline.gaps) {
-    findings.push({
-      id: `gap:${gap.afterIndex}:${gap.beforeIndex}`,
-      check: 'timeline',
-      severity: gap.months >= 12 ? 'warning' : 'info',
-      title: `${formatMonths(gap.months)} gap after ${label(gap.afterIndex)}`,
-      detail:
-        'A one-line note (study, caregiving, a sabbatical, freelance) answers the question before it’s asked.',
-      fieldPath: `experience.${gap.beforeIndex}.start`,
-    });
-  }
-  for (const overlap of timeline.overlaps) {
-    findings.push({
-      id: `overlap:${overlap.a}:${overlap.b}`,
-      check: 'timeline',
-      severity: 'info',
-      title: `${label(overlap.a)} and ${label(overlap.b)} overlap ${formatMonths(overlap.months)}`,
-      detail: 'Fine for side work or a hand-over — make sure the dates are right.',
-      fieldPath: `experience.${overlap.b}.start`,
-    });
-  }
   return findings;
 }
 

@@ -1,4 +1,4 @@
-import { AlertCircle, RotateCw } from 'lucide-react';
+import { AlertCircleIcon, RotateCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -19,11 +19,16 @@ export function JobsInlineError({
 }) {
   return (
     <div role="alert" className={cn('jobs-inline-error', className)}>
-      <AlertCircle className="jobs-inline-error__icon" aria-hidden />
+      <AlertCircleIcon className="jobs-inline-error__icon" aria-hidden />
       <p className="min-w-0 flex-1">{message}</p>
       {onRetry ? (
-        <button type="button" className="jobs-btn-soft jobs-inline-error__retry" onClick={onRetry}>
-          <RotateCw className="size-3.5" aria-hidden />
+        <button
+          tabIndex={0}
+          type="button"
+          className="jobs-btn-soft jobs-inline-error__retry"
+          onClick={onRetry}
+        >
+          <RotateCwIcon className="size-3.5" aria-hidden />
           {retryLabel}
         </button>
       ) : null}

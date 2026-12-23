@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { CheckIcon, CopyIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { EmailMessage } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
@@ -108,6 +108,7 @@ export function OtpCopyChip({ code }: { code: string }) {
   useEffect(() => () => window.clearTimeout(timer.current), []);
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={(event) => {
         event.stopPropagation();
@@ -125,9 +126,9 @@ export function OtpCopyChip({ code }: { code: string }) {
       data-hue="emerald"
     >
       {copied ? (
-        <Check className="h-3 w-3" aria-hidden />
+        <CheckIcon className="h-3 w-3" aria-hidden />
       ) : (
-        <Copy className="h-3 w-3" aria-hidden />
+        <CopyIcon className="h-3 w-3" aria-hidden />
       )}
       {copied ? `Copied ${code}` : `Copy ${code}`}
     </button>

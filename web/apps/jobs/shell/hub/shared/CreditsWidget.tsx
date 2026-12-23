@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Sparkles } from 'lucide-react';
+import { SparklesIcon } from 'lucide-react';
 import { useAnchoredPopover } from '@linearbits/shared/ui/useAnchoredPopover';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -120,6 +120,7 @@ export function CreditsWidget() {
   return (
     <>
       <button
+        tabIndex={0}
         ref={anchorRef}
         type="button"
         onClick={() => {
@@ -135,7 +136,7 @@ export function CreditsWidget() {
           credits && !credits.unlimited && available === 0 ? 'text-warn' : 'text-ink2',
         )}
       >
-        <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <SparklesIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
         {badge ?? (
           <Skeleton
             className="h-3 w-4"

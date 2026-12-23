@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
-  ArrowDown,
-  ArrowDownUp,
-  ArrowUp,
-  BellRing,
-  Bot,
-  CalendarClock,
-  ChevronDown,
-  Clock3,
-  Loader2,
-  StickyNote,
+  ArrowDownIcon,
+  ArrowDownUpIcon,
+  ArrowUpIcon,
+  BellRingIcon,
+  BotIcon,
+  CalendarClockIcon,
+  ChevronDownIcon,
+  Clock3Icon,
+  Loader2Icon,
+  StickyNoteIcon,
 } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import { StageDot } from './StageDot';
@@ -132,9 +132,10 @@ function SortButton({
   className?: string;
 }) {
   const active = sort.key === sortKey;
-  const Arrow = active ? (sort.dir === 'asc' ? ArrowUp : ArrowDown) : ArrowDownUp;
+  const Arrow = active ? (sort.dir === 'asc' ? ArrowUpIcon : ArrowDownIcon) : ArrowDownUpIcon;
   return (
     <button
+      tabIndex={0}
       type="button"
       onClick={() => onSort(sortKey)}
       className={cn(
@@ -347,6 +348,7 @@ export function PipelineTable({
                     )}
                   >
                     <button
+                      tabIndex={0}
                       type="button"
                       data-application-id={app.id}
                       onClick={() => onOpen(app.id)}
@@ -409,7 +411,7 @@ export function PipelineTable({
                         <span className="relative inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-md pl-1 pr-0.5 text-[length:var(--fs-xs)] text-ink2 transition-colors focus-within:ring-2 focus-within:ring-[var(--jh-glow)] hover:bg-[var(--jh-soft-2)] hover:text-ink max-sm:h-10">
                           <span aria-hidden>{statusLabel(app.status)}</span>
                           {app.status === 'tentative' ? null : (
-                            <ChevronDown className="size-3 text-ink3" aria-hidden />
+                            <ChevronDownIcon className="size-3 text-ink3" aria-hidden />
                           )}
                           <select
                             value={app.status}
@@ -460,6 +462,7 @@ export function PipelineTable({
                           </span>
                         ) : (
                           <button
+                            tabIndex={aiApplying ? -1 : 0}
                             type="button"
                             disabled={aiApplying}
                             aria-label={`AI Apply to ${title}`}
@@ -467,9 +470,9 @@ export function PipelineTable({
                             className="jobs-tag"
                           >
                             {aiApplying ? (
-                              <Loader2 className="animate-spin" aria-hidden />
+                              <Loader2Icon className="animate-spin" aria-hidden />
                             ) : (
-                              <Bot aria-hidden />
+                              <BotIcon aria-hidden />
                             )}
                             {aiApplyProLocked ? 'AI Apply · Pro' : 'AI Apply'}
                           </button>
@@ -477,18 +480,18 @@ export function PipelineTable({
                       ) : null}
                       {interview ? (
                         <span className="jobs-tag">
-                          <CalendarClock aria-hidden />
+                          <CalendarClockIcon aria-hidden />
                           Interview {interviewWhen(interview.startsAt)}
                         </span>
                       ) : null}
                       {stale ? (
                         <span className="jobs-tag">
-                          <Clock3 className="text-warn" aria-hidden />
+                          <Clock3Icon className="text-warn" aria-hidden />
                           Stale &gt;14d
                         </span>
                       ) : followUp ? (
                         <span className="jobs-tag">
-                          <BellRing className="text-warn" aria-hidden />
+                          <BellRingIcon className="text-warn" aria-hidden />
                           Follow up
                         </span>
                       ) : null}
@@ -499,7 +502,7 @@ export function PipelineTable({
                           aria-label="Has notes"
                           className="jobs-tag text-ink3"
                         >
-                          <StickyNote aria-hidden />
+                          <StickyNoteIcon aria-hidden />
                         </span>
                       ) : null}
                     </div>

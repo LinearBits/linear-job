@@ -1,6 +1,6 @@
 import { useEffect, useState, type MutableRefObject, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Bookmark, Layers, Sparkles } from 'lucide-react';
+import { BookOpenIcon, BookmarkIcon, LayersIcon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
@@ -290,10 +290,10 @@ export function AIApplyApplyTab({
     />
   );
 
-  const stageTabs: { id: CockpitStage; label: string; icon: typeof Layers }[] = [
-    { id: 'inspector', label: 'Inspector', icon: Layers },
-    { id: 'discover', label: 'Companies', icon: Sparkles },
-    { id: 'saved', label: 'Saved jobs', icon: Bookmark },
+  const stageTabs: { id: CockpitStage; label: string; icon: typeof LayersIcon }[] = [
+    { id: 'inspector', label: 'Inspector', icon: LayersIcon },
+    { id: 'discover', label: 'Companies', icon: SparklesIcon },
+    { id: 'saved', label: 'Saved jobs', icon: BookmarkIcon },
   ];
 
   return (
@@ -352,6 +352,7 @@ export function AIApplyApplyTab({
             >
               {stageTabs.map(({ id, label, icon: Icon }) => (
                 <button
+                  tabIndex={0}
                   key={id}
                   type="button"
                   aria-pressed={stage === id}
@@ -373,7 +374,7 @@ export function AIApplyApplyTab({
                   to={APPLY_CARDS.answers.to}
                   className="inline-flex items-center gap-1 rounded bg-warnbg px-2 py-0.5 font-medium text-warn hover:underline"
                 >
-                  <BookOpen className="size-3" aria-hidden />
+                  <BookOpenIcon className="size-3" aria-hidden />
                   {unansweredCount} unanswered {unansweredCount === 1 ? 'question' : 'questions'}
                 </Link>
               ) : null}
@@ -436,19 +437,21 @@ export function AIApplyApplyTab({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      tabIndex={0}
                       type="button"
                       className={APPLY_BTN_PRIMARY}
                       onClick={() => onSetStage('discover')}
                     >
-                      <Sparkles className="size-3.5" aria-hidden />
+                      <SparklesIcon className="size-3.5" aria-hidden />
                       Find companies
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       className={APPLY_BTN_SECONDARY}
                       onClick={() => onSetStage('saved')}
                     >
-                      <Bookmark className="size-3.5" aria-hidden />
+                      <BookmarkIcon className="size-3.5" aria-hidden />
                       Add from saved jobs
                     </button>
                   </div>

@@ -1,30 +1,30 @@
 import {
-  Activity,
-  Banknote,
-  Bot,
-  Briefcase,
-  CalendarCheck2,
-  CalendarClock,
-  Compass,
-  FileText,
-  House,
-  Inbox,
-  Kanban,
-  LayoutTemplate,
-  LifeBuoy,
-  Mail,
-  Mic,
-  PackagePlus,
-  PenTool,
-  Plug,
-  Rocket,
-  ScrollText,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  UserRound,
-  Users,
+  ActivityIcon,
+  BanknoteIcon,
+  BotIcon,
+  BriefcaseIcon,
+  CalendarCheck2Icon,
+  CalendarClockIcon,
+  CompassIcon,
+  FileTextIcon,
+  HouseIcon,
+  InboxIcon,
+  KanbanIcon,
+  LayoutTemplateIcon,
+  LifeBuoyIcon,
+  MailIcon,
+  MicIcon,
+  PackagePlusIcon,
+  PenToolIcon,
+  PlugIcon,
+  RocketIcon,
+  ScrollTextIcon,
+  SearchIcon,
+  SettingsIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  UserRoundIcon,
+  UsersIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { JobsHue } from '@jobs/design/jobsHue';
@@ -94,7 +94,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
   {
     id: 'home',
     label: 'Home',
-    icon: House,
+    icon: HouseIcon,
     hue: 'teal',
     pages: [
       {
@@ -103,7 +103,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Follow-ups due and your pipeline',
         keywords: 'dashboard overview today',
         to: JOBS_PATHS.home,
-        icon: House,
+        icon: HouseIcon,
         end: true,
       },
     ],
@@ -111,7 +111,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
   {
     id: 'pipeline',
     label: 'Pipeline',
-    icon: Kanban,
+    icon: KanbanIcon,
     hue: 'amber',
     pages: [
       {
@@ -120,7 +120,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Every job you saved or applied to',
         keywords: 'board table tracker kanban',
         to: JOBS_PATHS.pipeline,
-        icon: Kanban,
+        icon: KanbanIcon,
         end: true,
         badge: 'activeApplications',
       },
@@ -130,7 +130,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Due, upcoming & outreach history',
         keywords: 'followups reminders outreach history overdue',
         to: JOBS_PATHS.followUps,
-        icon: CalendarClock,
+        icon: CalendarClockIcon,
         end: true,
       },
       {
@@ -140,7 +140,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Read and reply to recruiters',
         keywords: 'mail messages threads',
         to: JOBS_PATHS.inbox,
-        icon: Inbox,
+        icon: InboxIcon,
         badge: 'inboxUnread',
         requiresAuth: true,
       },
@@ -151,7 +151,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Review upcoming and past sessions',
         keywords: 'prep requests',
         to: JOBS_PATHS.interviews,
-        icon: CalendarCheck2,
+        icon: CalendarCheck2Icon,
         requiresAuth: true,
         subrouteLabel: 'Interview tools',
         subroutes: [
@@ -159,14 +159,14 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
             path: JOBS_PATHS.scheduler,
             label: 'Scheduler',
             subtitle: 'Set availability and share booking links',
-            icon: CalendarClock,
+            icon: CalendarClockIcon,
             keywords: 'calendar availability booking',
           },
           {
             path: JOBS_PATHS.mockInterviews,
             label: 'Mock interviews',
             subtitle: 'Practice for an interview',
-            icon: Mic,
+            icon: MicIcon,
             keywords: 'practice rehearse questions',
           },
         ],
@@ -178,7 +178,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Find contacts for your open roles',
         keywords: 'contacts recruiters networking follow up',
         to: JOBS_PATHS.network,
-        icon: Users,
+        icon: UsersIcon,
       },
       {
         id: 'work-search',
@@ -187,14 +187,14 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Record your weekly job search',
         keywords: 'unemployment record log pdf',
         to: JOBS_PATHS.workSearch,
-        icon: ScrollText,
+        icon: ScrollTextIcon,
       },
     ],
   },
   {
     id: 'discover',
     label: 'Find jobs',
-    icon: Compass,
+    icon: CompassIcon,
     hue: 'sky',
     pages: [
       {
@@ -204,7 +204,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         keywords:
           'search scout intake url paste capture jobs employers directory radar companies watchlist consulting staffing government',
         to: JOBS_PATHS.search,
-        icon: Search,
+        icon: SearchIcon,
       },
       {
         id: 'market',
@@ -213,7 +213,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Model total comp & compare offers client-side',
         keywords: 'offer calculator total comp equity market',
         to: JOBS_PATHS.market,
-        icon: Activity,
+        icon: ActivityIcon,
         end: true,
       },
       {
@@ -223,7 +223,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Official reference pay bands by role and level',
         keywords: 'compensation pay ranges salaries benchmarks',
         to: JOBS_PATHS.salaries,
-        icon: Banknote,
+        icon: BanknoteIcon,
       },
     ],
   },
@@ -231,7 +231,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
     id: 'apply',
     label: 'Apply Kit',
     short: 'Apply',
-    icon: Sparkles,
+    icon: SparklesIcon,
     hue: 'indigo',
     pages: [
       {
@@ -241,7 +241,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Review matches and queued jobs',
         keywords: 'automation queue matches',
         to: JOBS_PATHS.applyAI,
-        icon: Bot,
+        icon: BotIcon,
         requiresAuth: true,
       },
       {
@@ -251,7 +251,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Edit and tailor your résumés',
         keywords: 'cv studio matches',
         to: JOBS_PATHS.resumes,
-        icon: FileText,
+        icon: FileTextIcon,
       },
       {
         id: 'writing-kit',
@@ -259,7 +259,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         label: 'Writing Kit',
         subtitle: 'Answers, letters, templates & kits',
         to: JOBS_PATHS.applyProfile,
-        icon: PenTool,
+        icon: PenToolIcon,
         requiresAuth: true,
         children: [
           {
@@ -268,7 +268,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
             subtitle: 'Save details for application forms',
             keywords: 'writing screening answers',
             to: JOBS_PATHS.applyProfile,
-            icon: UserRound,
+            icon: UserRoundIcon,
           },
           {
             id: 'cover-letters',
@@ -276,7 +276,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
             subtitle: 'Write a letter for a specific role',
             keywords: 'writing',
             to: JOBS_PATHS.applyCoverLetters,
-            icon: Mail,
+            icon: MailIcon,
           },
           {
             id: 'templates',
@@ -284,7 +284,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
             subtitle: 'Reuse messages and follow-ups',
             keywords: 'emails follow up thank you referral linkedin cover letter answers resume',
             to: JOBS_PATHS.applyTemplates,
-            icon: LayoutTemplate,
+            icon: LayoutTemplateIcon,
           },
           {
             id: 'kits',
@@ -292,7 +292,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
             subtitle: 'Collect your materials for each job',
             keywords: 'writing bundle resume letter answers',
             to: JOBS_PATHS.applyKits,
-            icon: PackagePlus,
+            icon: PackagePlusIcon,
           },
         ],
       },
@@ -301,7 +301,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
   {
     id: 'employer',
     label: 'Hiring',
-    icon: Briefcase,
+    icon: BriefcaseIcon,
     hue: 'orange',
     secondary: true,
     pages: [
@@ -312,7 +312,7 @@ export const JOBS_WORKSPACES: readonly JobsWorkspace[] = [
         subtitle: 'Roles, applicants & employer console',
         keywords: 'employer workspace roles candidates applicants',
         to: JOBS_PATHS.employer,
-        icon: Briefcase,
+        icon: BriefcaseIcon,
         requiresAuth: true,
       },
     ],
@@ -327,7 +327,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
     subtitle: 'Search, matching, pipeline, inbox, AI providers, display & data',
     keywords: 'settings preferences notifications inbox assistants telegram export data account',
     to: JOBS_PATHS.settings,
-    icon: Settings,
+    icon: SettingsIcon,
     subrouteLabel: 'Settings sections',
     subroutes: JOBS_SETTINGS_NAV_SUBROUTES,
   },
@@ -337,7 +337,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
     subtitle: 'Résumé, targets and AI Apply in four steps',
     keywords: 'onboarding guided setup guide first steps',
     to: JOBS_PATHS.getStarted,
-    icon: Rocket,
+    icon: RocketIcon,
     requiresAuth: true,
   },
   {
@@ -347,7 +347,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
     subtitle: 'Approve an AI assistant',
     keywords: 'assistant ai mcp approve',
     to: JOBS_PATHS.connect,
-    icon: Plug,
+    icon: PlugIcon,
     requiresAuth: true,
   },
   {
@@ -357,7 +357,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
     subtitle: 'What the Job Companion reads and stores',
     keywords: 'companion chrome data',
     to: JOBS_PATHS.extensionPrivacy,
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
   {
     id: 'extension-support',
@@ -366,7 +366,7 @@ export const JOBS_UTILITY_PAGES: readonly JobsNavPage[] = [
     subtitle: 'Install, pair and troubleshoot the Job Companion',
     keywords: 'help install pair troubleshoot companion chrome',
     to: JOBS_PATHS.extensionSupport,
-    icon: LifeBuoy,
+    icon: LifeBuoyIcon,
   },
 ];
 
@@ -463,7 +463,7 @@ export function resolveJobsRoute(pathname: string): JobsRoute {
       hue: 'teal',
     };
   }
-  return { workspace: null, page: null, leaf: null, icon: House, hue: 'teal' };
+  return { workspace: null, page: null, leaf: null, icon: HouseIcon, hue: 'teal' };
 }
 
 /**

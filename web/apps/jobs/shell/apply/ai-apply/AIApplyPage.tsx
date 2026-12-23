@@ -2,7 +2,7 @@ import './ai-apply-cockpit.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { useAuthOptional } from '@/platform/session/authContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import { confirmLeaveUnsaved } from '@jobs/hooks/useUnsavedEdits';
 import { useEntitlements } from '@/hooks/useEntitlements';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -345,7 +345,7 @@ function AIApplyWorkspace() {
       </div>
     ) : (
       <div className="flex h-40 items-center justify-center text-ink3">
-        <Loader2 className="h-5 w-5 animate-spin" aria-label="Loading AI Apply" />
+        <Loader2Icon className="h-5 w-5 animate-spin" aria-label="Loading AI Apply" />
       </div>
     );
   }

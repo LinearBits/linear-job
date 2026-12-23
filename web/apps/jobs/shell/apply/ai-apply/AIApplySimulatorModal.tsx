@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, CirclePause, FileText, Loader2, Sparkles } from 'lucide-react';
+import { CheckIcon, CirclePauseIcon, FileTextIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
@@ -179,7 +179,7 @@ export function AIApplySimulatorModal({
     <PipelineDialog
       title="Preview this application"
       description="How AI Apply would fill this form. Nothing is submitted."
-      icon={Sparkles}
+      icon={SparklesIcon}
       onClose={onClose}
       className="max-w-2xl"
     >
@@ -236,7 +236,7 @@ export function AIApplySimulatorModal({
             role="status"
             className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
           >
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
             Preparing preview…
           </div>
         ) : error ? (
@@ -284,6 +284,7 @@ export function AIApplySimulatorModal({
                 const active = activeTab === tab.key;
                 return (
                   <button
+                    tabIndex={0}
                     key={tab.key}
                     type="button"
                     aria-pressed={active}
@@ -339,9 +340,9 @@ export function AIApplySimulatorModal({
                           title={ans.autoFill ? 'Fills automatically' : 'Pauses for you to answer'}
                         >
                           {ans.autoFill ? (
-                            <Check className="size-3" aria-hidden />
+                            <CheckIcon className="size-3" aria-hidden />
                           ) : (
-                            <CirclePause className="size-3" aria-hidden />
+                            <CirclePauseIcon className="size-3" aria-hidden />
                           )}
                           {ANSWER_SOURCE_LABELS[ans.source] ?? ans.source}
                           <span className="sr-only">
@@ -394,7 +395,7 @@ export function AIApplySimulatorModal({
               <div className="grid gap-3">
                 <section className="grid gap-1.5">
                   <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                    <FileText className="size-3.5 text-ink3" aria-hidden />
+                    <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
                     Résumé match
                   </h3>
                   <p className="text-[length:var(--fs-xs)] text-ink2">{data.tailoredResume}</p>
@@ -402,7 +403,7 @@ export function AIApplySimulatorModal({
                     <div className="flex flex-wrap items-center gap-1">
                       {(data.matchedSkills ?? []).slice(0, 8).map((s) => (
                         <span key={`m-${s}`} className={cn(APPLY_CHIP, 'bg-goodbg text-good')}>
-                          <Check className="size-3" aria-hidden />
+                          <CheckIcon className="size-3" aria-hidden />
                           {s}
                         </span>
                       ))}
@@ -421,7 +422,7 @@ export function AIApplySimulatorModal({
                 </section>
                 <section className="grid gap-1.5 border-t border-[var(--jobs-hairline)] pt-3">
                   <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink">
-                    <FileText className="size-3.5 text-ink3" aria-hidden />
+                    <FileTextIcon className="size-3.5 text-ink3" aria-hidden />
                     Cover letter
                   </h3>
                   <div className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-md bg-[var(--jobs-muted-fill)] px-2.5 py-2 text-[length:var(--fs-xs)] leading-relaxed text-ink2">
@@ -435,7 +436,7 @@ export function AIApplySimulatorModal({
       </div>
 
       <div className="jobs-dialog__foot">
-        <button type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
+        <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
           Done
         </button>
       </div>

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BookOpen, Plus, Sparkles } from 'lucide-react';
+import { BookOpenIcon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping } from '../data/resumesApi';
 import type { ResumeEditTarget } from './editorModel';
@@ -116,18 +116,20 @@ export function BulletBoosterStrip({
     <div className="rstudio-micro-booster" aria-label="Encyclopedia bullet booster">
       {primary ? (
         <button
+          tabIndex={0}
           type="button"
           className="rstudio-booster-chip"
           onClick={() => onOpenEncyclopediaSkill?.(primary.skill.id)}
           title={`Inspect ${primary.skill.name} in Tech Encyclopedia (0 tokens)`}
         >
-          <BookOpen className="h-3 w-3 text-accent" aria-hidden />
+          <BookOpenIcon className="h-3 w-3 text-accent" aria-hidden />
           {primary.skill.name}
         </button>
       ) : null}
 
       {terms.map((item) => (
         <button
+          tabIndex={0}
           key={item.term}
           type="button"
           className="rstudio-booster-chip"
@@ -137,13 +139,14 @@ export function BulletBoosterStrip({
             toast(`Inserted “${item.term}” (0 AI tokens).`, 'good');
           }}
         >
-          <Plus className="h-2.5 w-2.5" aria-hidden />
+          <PlusIcon className="h-2.5 w-2.5" aria-hidden />
           {item.term}
         </button>
       ))}
 
       {onAiRewriteBullet ? (
         <button
+          tabIndex={0}
           type="button"
           className="rstudio-booster-chip"
           onClick={() =>
@@ -156,7 +159,7 @@ export function BulletBoosterStrip({
           }
           title="Rewrite or quantify this bullet with AI"
         >
-          <Sparkles className="h-3 w-3 text-accent" aria-hidden />
+          <SparklesIcon className="h-3 w-3 text-accent" aria-hidden />
           AI rewrite
         </button>
       ) : null}

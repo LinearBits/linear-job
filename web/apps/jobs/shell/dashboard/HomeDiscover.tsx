@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, Plus, Star } from 'lucide-react';
+import { ArrowRightIcon, ExternalLinkIcon, PlusIcon, StarIcon } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { companyPath, JOBS_PATHS } from '@jobs/jobsPaths';
 import { radarBoardUrl, radarProviderLabel } from '@jobs/lib/radar/radarIndex';
@@ -19,13 +19,13 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
           </p>
         </div>
         <Link to={JOBS_PATHS.search} className="jobs-card__link">
-          All companies <ArrowRight className="size-3.5" aria-hidden />
+          All companies <ArrowRightIcon className="size-3.5" aria-hidden />
         </Link>
       </header>
       {error ? (
         <p role="alert" className="jobs-home-empty">
           {error}{' '}
-          <button className="jobs-card__link" onClick={retry} type="button">
+          <button tabIndex={0} className="jobs-card__link" onClick={retry} type="button">
             Try again
           </button>
         </p>
@@ -53,7 +53,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
               <li key={company.s} className="flex min-w-0 flex-col gap-2 p-3">
                 <div className="flex items-center gap-1.5">
                   {pinned ? (
-                    <Star
+                    <StarIcon
                       aria-label="Pinned"
                       className="size-3.5 shrink-0 fill-current text-accent"
                     />
@@ -74,7 +74,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
                       aria-label={`Open ${company.n} careers page`}
                       className="jobs-card__link"
                     >
-                      Careers <ExternalLink className="size-3" aria-hidden />
+                      Careers <ExternalLinkIcon className="size-3" aria-hidden />
                     </a>
                   ) : null}
                   <Link
@@ -82,7 +82,7 @@ export function HomeDiscover({ data }: { data: HomeDiscoverData }) {
                     className="jobs-card__link"
                     aria-label={`Save a role at ${company.n}`}
                   >
-                    <Plus className="size-3" aria-hidden />
+                    <PlusIcon className="size-3" aria-hidden />
                     Save role
                   </Link>
                 </div>

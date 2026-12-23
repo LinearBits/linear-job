@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Loader2, Lock } from 'lucide-react';
+import { Loader2Icon, LockIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { AuthButton } from '@/shell/auth/AuthButton';
 import { useAuth } from '@/platform/session/authContext';
@@ -129,7 +129,7 @@ export function ApplicantProfilePanel() {
       <div className="flex flex-col gap-3 text-[length:var(--fs-xs)] text-ink3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 font-semibold text-ink">
-            <Lock className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            <LockIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             Sign in to save your applicant profile
           </p>
           <p className="mt-1 leading-5">
@@ -155,12 +155,13 @@ export function ApplicantProfilePanel() {
         description={loadError}
         actions={
           <button
+            tabIndex={retrying ? -1 : 0}
             type="button"
             onClick={retryLoad}
             disabled={retrying}
             className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-accent hover:underline disabled:opacity-50"
           >
-            {retrying ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+            {retrying ? <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> : null}
             Retry
           </button>
         }

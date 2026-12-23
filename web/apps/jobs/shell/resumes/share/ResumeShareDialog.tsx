@@ -1,5 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, Copy, ExternalLink, Eye, Link2, Loader2 } from 'lucide-react';
+import {
+  CheckIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  EyeIcon,
+  Link2Icon,
+  Loader2Icon,
+} from 'lucide-react';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { getResumeShare, setResumeShare, shareUrl, type ResumeShare } from './resumeShareApi';
 
@@ -99,13 +106,13 @@ export function ResumeShareDialog({
     <PipelineDialog
       title="Share link"
       description="A read-only page for anyone with the link, kept out of search engines."
-      icon={Link2}
+      icon={Link2Icon}
       onClose={onClose}
     >
       <div className="jobs-dialog__body grid gap-3">
         {share === null && !error ? (
           <p className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3">
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             Loading…
           </p>
         ) : null}
@@ -163,14 +170,15 @@ export function ResumeShareDialog({
                     className="h-8 min-w-0 flex-1 rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 font-mono text-[12px] text-ink"
                   />
                   <button
+                    tabIndex={0}
                     type="button"
                     className="jobs-btn-soft shrink-0"
                     onClick={() => void copy()}
                   >
                     {copied ? (
-                      <Check className="size-3.5" aria-hidden />
+                      <CheckIcon className="size-3.5" aria-hidden />
                     ) : (
-                      <Copy className="size-3.5" aria-hidden />
+                      <CopyIcon className="size-3.5" aria-hidden />
                     )}
                     {copied ? 'Copied' : 'Copy'}
                   </button>
@@ -180,12 +188,12 @@ export function ResumeShareDialog({
                     rel="noreferrer"
                     className="jobs-btn-soft shrink-0"
                   >
-                    <ExternalLink className="size-3.5" aria-hidden />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden />
                     Open
                   </a>
                 </div>
                 <p className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
-                  <Eye className="size-3.5" aria-hidden />
+                  <EyeIcon className="size-3.5" aria-hidden />
                   {share.views === 0
                     ? 'Not opened yet'
                     : share.views === 1
@@ -199,16 +207,18 @@ export function ResumeShareDialog({
                       Anyone using the current link will see “not active”.
                     </span>
                     <button
+                      tabIndex={busy ? -1 : 0}
                       type="button"
                       className="jobs-btn-soft"
                       disabled={busy}
                       autoFocus
                       onClick={() => void toggle(true, true)}
                     >
-                      {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                      {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
                       Make the new link
                     </button>
                     <button
+                      tabIndex={busy ? -1 : 0}
                       type="button"
                       className="jobs-btn-soft"
                       disabled={busy}
@@ -219,6 +229,7 @@ export function ResumeShareDialog({
                   </div>
                 ) : (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     className="justify-self-start text-[length:var(--fs-xs)] font-medium text-[var(--jh-ink)] hover:underline disabled:opacity-50"
                     disabled={busy}
@@ -245,6 +256,7 @@ export function ResumeShareDialog({
             <p>{error}</p>
             {share === null ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 onClick={() => {

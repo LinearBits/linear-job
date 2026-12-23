@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FoldedStatPills, MenuItem, MoreMenu } from './JobsCondense';
-import { Download } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 
 afterEach(cleanup);
 
@@ -53,7 +53,9 @@ describe('MoreMenu', () => {
     render(
       <MemoryRouter>
         <MoreMenu label="Job actions" iconOnly>
-          {(close) => <MenuItem icon={Download} label="Export" close={close} onClick={onExport} />}
+          {(close) => (
+            <MenuItem icon={DownloadIcon} label="Export" close={close} onClick={onExport} />
+          )}
         </MoreMenu>
       </MemoryRouter>,
     );

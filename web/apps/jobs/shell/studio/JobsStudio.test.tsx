@@ -309,7 +309,7 @@ describe('Jobs Studio components', () => {
     function GoBack() {
       const navigate = useNavigate();
       return (
-        <button type="button" onClick={() => void navigate('/jobs/pipeline/inbox')}>
+        <button tabIndex={0} type="button" onClick={() => void navigate('/jobs/pipeline/inbox')}>
           Elsewhere
         </button>
       );

@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2Icon, SparklesIcon } from 'lucide-react';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import type { CoachFinding } from './coach/resumeCoach';
 import type {
@@ -150,7 +150,7 @@ export function ResumeEditorDockContent({
     case 'edit':
       return tailor.draft ? (
         <div className="rstudio-dock-note">
-          <Sparkles className="h-4 w-4" aria-hidden />
+          <SparklesIcon className="h-4 w-4" aria-hidden />
           <p>
             You’re previewing <strong>{tailor.draft.label}</strong>. Edit it on the page, or apply
             or close it to edit your résumé’s fields.
@@ -301,7 +301,7 @@ export function ResumeEditorDockContent({
         <Suspense
           fallback={
             <p className="resume-prepare__loading" role="status">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
               Loading practice tools…
             </p>
           }

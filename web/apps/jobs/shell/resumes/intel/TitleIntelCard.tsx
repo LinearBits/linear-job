@@ -66,7 +66,7 @@ export function TitleIntelCard({
 
         {entry.status === 'unavailable' && (
           <p className="text-[length:var(--fs-2xs)] text-ink3">
-            Live market data is unavailable right now.
+            Live job-board market data is disabled in Zero-Crawl mode.
           </p>
         )}
 

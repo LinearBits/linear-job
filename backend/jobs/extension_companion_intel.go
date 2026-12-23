@@ -26,8 +26,9 @@ type extensionContactSearchStore interface {
 	SearchContacts(ctx context.Context, profileID, companyID, applicationID, company, q string, limit int) ([]Contact, error)
 }
 
-// handleExtensionIntel returns live market salary percentiles (P25/Median/P75),
-// employer directory dossier data, and prior tracked applications at the same company.
+// handleExtensionIntel returns prior tracked applications at the same company.
+// In Zero-Crawl mode, crawled market salary percentiles ("salary") and
+// employer directory dossier data ("company") are retired and returned as nil.
 func (h *Handler) handleExtensionIntel(w http.ResponseWriter, r *http.Request) {
 	profileID, ok := h.requireExtensionProfile(w, r)
 	if !ok {

@@ -51,4 +51,27 @@ describe('useResumeMatches (Zero-Crawl)', () => {
       screen.getByRole('link', { name: 'Browse jobs with these skills' }).getAttribute('href'),
     ).toContain('skills=react%2Cgo');
   });
+
+  it('replaces the retired no-op retry button with Zero-Crawl guidance when signed in', () => {
+    render(
+      <MemoryRouter>
+        <ResumeMatchesPanel
+          resumeId="r1"
+          skills={[]}
+          title="Backend résumé"
+          isAnonymous={false}
+          canWrite
+          matches={{ phase: 'ready', rows: [], rank: vi.fn() }}
+          onConnectAi={vi.fn()}
+          onSave={vi.fn()}
+          onOpenTailored={vi.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText('Central ranking is retired')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Check for new jobs' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Find jobs' }).getAttribute('href')).toBe(
+      '/jobs/search',
+    );
+  });
 });

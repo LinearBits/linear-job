@@ -1,4 +1,6 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { BellRingIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
@@ -38,34 +40,29 @@ export function FollowUpQueueDialog({
   onClose: () => void;
   onOpenApplication?: (appId: string) => void;
 }) {
+  const runtime = useAppRuntime();
   const { push } = useToast();
-  const [items, setItems] = useState<FollowUpQueueItem[] | null>(null);
   const [selection, setFilter] = useState<QueueFilter>('all');
   const workspace = usePrivateFollowUps(open);
   const ready = workspace.status === 'ready';
   const filter = selection === 'private' && !ready ? 'all' : selection;
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
   const [compose, setCompose] = useState<{
     item: FollowUpQueueItem;
     initial: ComposeInitial;
   } | null>(null);
 
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setItems(null);
-    setLoadFailed(false);
-    void listFollowUpQueue(controller.signal).then(
-      (rows) => {
-        if (!controller.signal.aborted) setItems(rows);
-      },
-      () => {
-        if (!controller.signal.aborted) setLoadFailed(true);
-      },
-    );
-    return () => controller.abort();
-  }, [open, attempt]);
+  const queueQuery = useQuery(
+    {
+      queryKey: ['jobs', 'follow-up-queue'],
+      queryFn: ({ signal }) => listFollowUpQueue(signal),
+      enabled: open,
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const items = open ? (queueQuery.data ?? null) : null;
+  const loadFailed = open && queueQuery.isError && !queueQuery.isFetching;
 
   const groups = useMemo(() => {
     const list = items ?? [];
@@ -96,7 +93,9 @@ export function FollowUpQueueDialog({
   const filtered = groups[filter];
   const count = (id: QueueFilter) => groups[id].length + personal[id].length;
   const removeLocally = (key: string) => {
-    setItems((prev) => (prev ? prev.filter((it) => itemKey(it) !== key) : prev));
+    runtime.queryClient.setQueryData<FollowUpQueueItem[]>(['jobs', 'follow-up-queue'], (prev) =>
+      prev ? prev.filter((it) => itemKey(it) !== key) : prev,
+    );
   };
 
   const recordSentEmail = async (item: FollowUpQueueItem) => {
@@ -210,7 +209,7 @@ export function FollowUpQueueDialog({
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge p-3"
             >
               Couldn’t load application and contact reminders.
-              <Button size="xs" onClick={() => setAttempt((current) => current + 1)}>
+              <Button size="xs" onClick={() => void queueQuery.refetch()}>
                 Retry
               </Button>
             </div>
@@ -244,10 +243,11 @@ export function FollowUpQueueDialog({
                       : undefined
                   }
                   onChange={(updated) =>
-                    setItems(
+                    runtime.queryClient.setQueryData<FollowUpQueueItem[]>(
+                      ['jobs', 'follow-up-queue'],
                       (prev) =>
                         prev?.map((row) => (itemKey(row) === itemKey(item) ? updated : row)) ??
-                        null,
+                        prev,
                     )
                   }
                   onCompose={() =>

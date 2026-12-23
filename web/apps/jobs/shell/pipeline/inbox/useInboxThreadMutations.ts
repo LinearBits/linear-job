@@ -1,10 +1,11 @@
 import {
-  useEffect,
   useState,
   type Dispatch,
   type MutableRefObject,
   type SetStateAction,
 } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import {
   fetchApplicationsPage,
@@ -70,9 +71,9 @@ export function useInboxThreadMutations({
   refreshCounts,
   toast,
 }: UseInboxThreadMutationsArgs) {
+  const runtime = useAppRuntime();
   const [composerReload, setComposerReload] = useState(0);
   const [stageBusy, setStageBusy] = useState(false);
-  const [suggestApps, setSuggestApps] = useState<Application[] | null>(null);
   const [dismissedSuggest, setDismissedSuggest] = useState<Set<string>>(() => new Set());
   const [linkBusy, setLinkBusy] = useState(false);
 
@@ -95,38 +96,39 @@ export function useInboxThreadMutations({
             globalThis.crypto?.randomUUID?.() ?? Date.now()
           }`
         : '';
-    queueMailSend({
-      label: `Reply to ${who}`,
-      run: async () => {
-        if (replySource === 'first-party') {
-          if (!firstPartyThread) throw new Error('Conversation is unavailable');
-          const response = await replyFirstPartyApplication(
-            firstPartyThread.applicationId,
-            body,
-            idempotencyKey,
-          );
-          return { firstParty: response.message, mail: null as EmailMessage | null };
-        }
-        const msg = await replyMailThread(replyThreadId, body);
-        return { firstParty: null as FirstPartyMessage | null, mail: msg };
-      },
-      onSent: (result) => {
-        if (result.firstParty && firstPartyThread) {
-          const message = result.firstParty;
-          if (replyStillOpen()) {
-            setFirstPartyMessages((previous) =>
-              previous.some((m) => m.id === message.id) ? previous : [...previous, message],
+    queueMailSend(
+      {
+        label: `Reply to ${who}`,
+        run: async () => {
+          if (replySource === 'first-party') {
+            if (!firstPartyThread) throw new Error('Conversation is unavailable');
+            const response = await replyFirstPartyApplication(
+              firstPartyThread.applicationId,
+              body,
+              idempotencyKey,
             );
+            return { firstParty: response.message, mail: null as EmailMessage | null };
           }
-          setFirstPartyThreads((previous) =>
-            previous.map((thread) =>
-              thread.id === firstPartyThread.id
-                ? { ...thread, lastMessage: message.body, lastMessageAt: message.createdAt }
-                : thread,
-            ),
-          );
-          return;
-        }
+          const msg = await replyMailThread(replyThreadId, body);
+          return { firstParty: null as FirstPartyMessage | null, mail: msg };
+        },
+        onSent: (result) => {
+          if (result.firstParty && firstPartyThread) {
+            const message = result.firstParty;
+            if (replyStillOpen()) {
+              setFirstPartyMessages((previous) =>
+                previous.some((m) => m.id === message.id) ? previous : [...previous, message],
+              );
+            }
+            setFirstPartyThreads((previous) =>
+              previous.map((thread) =>
+                thread.id === firstPartyThread.id
+                  ? { ...thread, lastMessage: message.body, lastMessageAt: message.createdAt }
+                  : thread,
+              ),
+            );
+            return;
+          }
         const msg = result.mail;
         if (!msg || msg.id === 0) {
           if (replyStillOpen()) void loadThread(replyThreadId).catch(() => {});
@@ -148,7 +150,9 @@ export function useInboxThreadMutations({
       onError: (err) => {
         if (replyStillOpen()) setReplyError(err.message || 'Could not send reply');
       },
-    });
+      },
+      runtime,
+    );
   };
 
   const onStage = async (status: ApplicationStatus) => {
@@ -172,20 +176,16 @@ export function useInboxThreadMutations({
 
   const wantsSuggestion =
     activeSource === 'mail' && Boolean(active) && !active?.applicationId && !active?.deleted;
-  useEffect(() => {
-    if (!wantsSuggestion || suggestApps !== null) return;
-    let alive = true;
-    fetchApplicationsPage(100)
-      .then((page) => {
-        if (alive) setSuggestApps(page?.applications ?? []);
-      })
-      .catch(() => {
-        if (alive) setSuggestApps([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [wantsSuggestion, suggestApps]);
+  const suggestAppsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applications-page', 100],
+      queryFn: async () => (await fetchApplicationsPage(100))?.applications ?? [],
+      enabled: wantsSuggestion,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const suggestApps: Application[] | null = suggestAppsQuery.data ?? null;
 
   const suggestion =
     wantsSuggestion && active && suggestApps && !dismissedSuggest.has(active.id)

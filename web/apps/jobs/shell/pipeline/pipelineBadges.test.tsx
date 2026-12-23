@@ -3,6 +3,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 
 const state = vi.hoisted(() => ({ signedIn: true, hidden: false, userId: 'account-a' }));
 const api = vi.hoisted(() => ({
@@ -87,12 +89,13 @@ describe('pipeline badges', () => {
   });
 
   it('reads the active count once however many badges show it', async () => {
+    const runtime = createTestRuntime();
     const { rerender } = render(
-      <>
+      <RuntimeProvider runtime={runtime}>
         <Badges />
         <Badges />
         <Badges />
-      </>,
+      </RuntimeProvider>,
     );
     await waitFor(() => expect(screen.getAllByText('active:7 unread:3')).toHaveLength(3));
     expect(api.fetchApplicationCounts).toHaveBeenCalledTimes(1);
@@ -102,7 +105,11 @@ describe('pipeline badges', () => {
     await waitFor(() => expect(api.fetchApplicationCounts).toHaveBeenCalledTimes(2));
 
     // One badge leaving does not stop the others.
-    rerender(<Badges />);
+    rerender(
+      <RuntimeProvider runtime={runtime}>
+        <Badges />
+      </RuntimeProvider>,
+    );
     api.fetchApplicationCounts.mockResolvedValueOnce({
       saved: 9,
       applied: 0,

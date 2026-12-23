@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { usePrivateReminders } from './PrivateReminders';
 import { todayISO } from './TrackerBook';
@@ -16,6 +17,12 @@ type Snapshot = { identity: string; data: SyncedState };
 // Only an open queue fetches the application details. The summary's revision
 // invalidates them across devices without downloading the full tracker on a timer.
 export function usePrivateFollowUps(open: boolean) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+      }),
+  );
   const summary = usePrivateReminders();
   const identity = open && summary.status === 'ready' ? summary.identity : null;
   const { profileId, reminders, revoke } = summary;
@@ -25,7 +32,7 @@ export function usePrivateFollowUps(open: boolean) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const operation = useRef<AbortController | null>(null);
-  const data = identity && snapshot?.identity === identity ? snapshot.data : undefined;
+  const loadedData = identity && snapshot?.identity === identity ? snapshot.data : undefined;
   useEffect(() => {
     setSnapshot(undefined);
     setFailure(undefined);
@@ -37,26 +44,48 @@ export function usePrivateFollowUps(open: boolean) {
     };
   }, [identity]);
 
+  const shouldLoad = Boolean(
+    identity && profileId && revision && !busy && !(loadedData && loadedData.revision >= revision),
+  );
+  const followUpsQuery = useQuery(
+    {
+      queryKey: ['private', 'followUps', identity, profileId, revision],
+      enabled: shouldLoad,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async ({ signal }): Promise<SyncedState> => {
+        const { state, file, revision: latest } = await readPrivateState(profileId!, signal);
+        if (!state || latest < revision!) throw new Error('Missing private tracker');
+        return { state, file, revision: latest };
+      },
+    },
+    queryClient,
+  );
+  const data = loadedData ?? (shouldLoad ? followUpsQuery.data : undefined);
+
   useEffect(() => {
-    if (!identity || !profileId || !revision || busy || (data && data.revision >= revision)) return;
-    const request = new AbortController();
-    const { signal } = request;
-    readPrivateState(profileId, signal)
-      .then(({ state, file, revision: latest }) => {
-        if (signal.aborted) return;
-        if (!state || latest < revision) throw new Error('Missing private tracker');
-        setSnapshot({ identity, data: { state, file, revision: latest } });
-        setFailure(undefined);
-        setError('');
-      })
-      .catch((reason: unknown) => {
-        if (signal.aborted) return;
-        setSnapshot(undefined);
-        if (accessDenied(reason)) revoke();
-        else setFailure('error');
-      });
-    return () => request.abort();
-  }, [identity, profileId, revision, busy, data, revoke]);
+    if (!shouldLoad || !identity) return;
+    if (followUpsQuery.isError) {
+      setSnapshot(undefined);
+      if (accessDenied(followUpsQuery.error)) revoke();
+      else setFailure('error');
+      return;
+    }
+    if (followUpsQuery.data) {
+      setSnapshot({ identity, data: followUpsQuery.data });
+      setFailure(undefined);
+      setError('');
+    }
+  }, [
+    followUpsQuery.data,
+    followUpsQuery.dataUpdatedAt,
+    followUpsQuery.error,
+    followUpsQuery.errorUpdatedAt,
+    followUpsQuery.isError,
+    identity,
+    revoke,
+    shouldLoad,
+  ]);
 
   async function act(row: number, action: PrivateAction) {
     if (!identity || !profileId || !data || operation.current || document.hidden) return false;

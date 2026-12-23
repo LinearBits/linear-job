@@ -1,6 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { RefreshCwIcon, SearchIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Notice } from '@linearbits/design/components';
 import { useVisibleRevalidation } from '@jobs/shell/market/useVisibleRevalidation';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -17,7 +19,7 @@ import {
 } from '../marketUi';
 import { JobsCommandRow, JobsLiveDot } from '@jobs/design/components/JobsCommandRow';
 import { FoldedStatPills } from '@jobs/shell/hub/shared/JobsCondense';
-import { getGlobalMarketTrends, type GlobalMarketTrends } from '@jobs/shell/jobs/data/featuresApi';
+import { getGlobalMarketTrends } from '@jobs/shell/jobs/data/featuresApi';
 import {
   getMarketPulse,
   isPulseWindow,
@@ -59,44 +61,55 @@ export function MarketPulsePage({
   /** The tab panel `views` controls: this page's body below the command row. */
   viewPanel?: MarketViewPanel;
 }) {
+  const { queryClient } = useAppRuntime();
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get('window');
   const pulseWindow: PulseWindow = isPulseWindow(requested) ? requested : DEFAULT_WINDOW;
   const [reload, setReload] = useState(0);
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
-  const [trends, setTrends] = useState<GlobalMarketTrends | null>(null);
   const markRead = useVisibleRevalidation(PULSE_REFRESH_MS, () => setReload((value) => value + 1));
   const watch = useWatchedSkills();
 
-  useEffect(() => {
-    const controller = new AbortController();
-    markRead();
-    setLoad((current) =>
-      current.status === 'ready' ? { ...current, refreshing: true } : { status: 'loading' },
-    );
-    const failed = () => {
-      if (controller.signal.aborted) return;
-      setLoad((current) =>
-        current.status === 'ready'
-          ? { ...current, refreshing: false, stale: true }
-          : { status: 'error' },
-      );
-    };
-    getMarketPulse(pulseWindow, controller.signal, country).then((result) => {
-      if (controller.signal.aborted) return;
-      if (result.ok) {
-        setLoad({ status: 'ready', pulse: result.data, refreshing: false, stale: false });
-      } else {
-        failed();
+  const pulseQuery = useQuery(
+    {
+      queryKey: ['jobs', 'marketPulse', country, pulseWindow, reload],
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async ({ signal }): Promise<MarketPulse> => {
+        markRead();
+        const result = await getMarketPulse(pulseWindow, signal, country);
+        if (!result.ok) throw new Error('Market pulse unavailable');
+        return result.data;
+      },
+    },
+    queryClient,
+  );
+  const trendsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'globalMarketTrends', country, pulseWindow, reload],
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async () => (await getGlobalMarketTrends(WINDOW_DAYS[pulseWindow], country)) ?? null,
+    },
+    queryClient,
+  );
+
+  const lastPulseRef = useRef<MarketPulse | undefined>(undefined);
+  if (pulseQuery.data !== undefined) lastPulseRef.current = pulseQuery.data;
+  const lastTrendsRef = useRef(trendsQuery.data ?? null);
+  if (trendsQuery.data !== undefined) lastTrendsRef.current = trendsQuery.data;
+
+  const displayedPulse = pulseQuery.data ?? lastPulseRef.current;
+  const load: Load = displayedPulse
+    ? {
+        status: 'ready',
+        pulse: displayedPulse,
+        refreshing: pulseQuery.isFetching,
+        stale: pulseQuery.isError,
       }
-    }, failed);
-    void Promise.resolve(getGlobalMarketTrends(WINDOW_DAYS[pulseWindow], country))
-      .then((t) => {
-        if (!controller.signal.aborted) setTrends(t ?? null);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, [country, markRead, pulseWindow, reload]);
+    : pulseQuery.isError
+      ? { status: 'error' }
+      : { status: 'loading' };
+  const trends = trendsQuery.data ?? lastTrendsRef.current;
 
   const changeWindow = (next: PulseWindow) => {
     trackMarket('pulse_window');

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BotIcon, Loader2Icon, PlugIcon, ShieldCheckIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
-import { approveOAuth, getOAuthClient, type OAuthClientInfo } from './settingsApi';
+import { approveOAuth, getOAuthClient } from './settingsApi';
 import { permissionChoices } from './assistantPermissions';
 
 interface ConnectRequest {
@@ -179,8 +181,7 @@ function ConnectionError({ message }: { message: string }) {
 }
 
 function Consent({ request, impersonating }: { request: ConnectRequest; impersonating: boolean }) {
-  const [client, setClient] = useState<OAuthClientInfo | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [approvalError, setApprovalError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'allow' | 'deny' | null>(null);
   const submitting = useRef(false);
@@ -194,30 +195,40 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
     return scopes;
   });
 
-  useEffect(() => {
-    let alive = true;
-    getOAuthClient(request.clientId)
-      .then((info) => {
-        if (!alive) return;
+  useEffect(
+    () => () => {
+      submitting.current = false;
+    },
+    [request.clientId, request.redirectUri],
+  );
+
+  const clientQuery = useQuery(
+    {
+      queryKey: ['jobs', 'oauthClient', request.clientId, request.redirectUri],
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const info = await getOAuthClient(request.clientId);
         if (
           info.client_id !== request.clientId ||
           !redirectUriMatches(info.redirect_uris, request.redirectUri)
         ) {
-          setProblem('This request does not match the app’s registration, so it was stopped.');
-          return;
+          return {
+            ok: false as const,
+            problem: 'This request does not match the app’s registration, so it was stopped.',
+          };
         }
-        setClient(info);
-      })
-      .catch(
-        () =>
-          alive &&
-          setProblem('LinearBits could not verify this app. Start again from your assistant.'),
-      );
-    return () => {
-      alive = false;
-      submitting.current = false;
-    };
-  }, [request.clientId, request.redirectUri]);
+        return { ok: true as const, client: info };
+      },
+    },
+    queryClient,
+  );
+  const problem = clientQuery.isError
+    ? 'LinearBits could not verify this app. Start again from your assistant.'
+    : clientQuery.data && !clientQuery.data.ok
+      ? clientQuery.data.problem
+      : null;
+  const client = clientQuery.data?.ok ? clientQuery.data.client : null;
 
   if (problem) return <ConnectionError message={problem} />;
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { PDFDocumentProxy, TextLayer } from 'pdfjs-dist';
 import { loadPdfJs } from './pdfjsLoader';
 import './pdfTextLayer.css';
@@ -17,32 +19,43 @@ export function PdfTextLayer({
   pageNumber: number;
   width: number;
 }) {
+  const runtime = useAppRuntime();
   const ref = useRef<HTMLDivElement>(null);
+  const layerQuery = useQuery(
+    {
+      queryKey: ['resumes', 'pdf-text-layer', doc.fingerprints?.[0] ?? '', pageNumber, width],
+      enabled: width > 0,
+      queryFn: async ({ signal }) => {
+        const container = ref.current;
+        if (!container || width <= 0) return null;
+        const [pdfjs, page] = await Promise.all([loadPdfJs(), doc.getPage(pageNumber)]);
+        const textContentSource = await page.getTextContent();
+        if (signal.aborted) return null;
+        const scale = width / page.getViewport({ scale: 1 }).width;
+        container.replaceChildren();
+        container.style.setProperty('--total-scale-factor', String(scale));
+        const layer: TextLayer = new pdfjs.TextLayer({
+          textContentSource,
+          container,
+          viewport: page.getViewport({ scale }),
+        });
+        signal.addEventListener('abort', () => layer.cancel(), { once: true });
+        await layer.render().catch(() => undefined);
+        return layer;
+      },
+      staleTime: Infinity,
+      gcTime: 0,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
   useEffect(() => {
     const container = ref.current;
-    if (!container || width <= 0) return;
-    let cancelled = false;
-    let layer: TextLayer | null = null;
-    void (async () => {
-      const [pdfjs, page] = await Promise.all([loadPdfJs(), doc.getPage(pageNumber)]);
-      const textContentSource = await page.getTextContent();
-      if (cancelled) return;
-      const scale = width / page.getViewport({ scale: 1 }).width;
-      container.style.setProperty('--total-scale-factor', String(scale));
-      layer = new pdfjs.TextLayer({
-        textContentSource,
-        container,
-        viewport: page.getViewport({ scale }),
-      });
-      await layer.render();
-    })().catch(() => {
-      // Without it the page is still a readable picture.
-    });
+    const layer = layerQuery.data;
     return () => {
-      cancelled = true;
       layer?.cancel();
-      container.replaceChildren();
+      container?.replaceChildren();
     };
-  }, [doc, pageNumber, width]);
+  }, [layerQuery.data]);
   return <div ref={ref} aria-hidden data-text-runs="" className="rstudio-file__words" />;
 }

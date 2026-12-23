@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, LayersIcon, Loader2Icon, SparklesIcon, ZapIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
@@ -29,10 +31,8 @@ function TailorBatchQueueBody({
   onTokenSavings,
   onConnectAi,
 }: TailorBatchQueueProps) {
+  const runtime = useAppRuntime();
   const { push: toast } = useToast();
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [loadTick, setLoadTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [running, setRunning] = useState(false);
@@ -58,25 +58,28 @@ function TailorBatchQueueBody({
     setProgress(null);
   }, [resumeId]);
 
-  useEffect(() => {
-    let alive = true;
-    setLoadError('');
-    setApps(null);
-    void listApplications({ limit: 30 })
-      .then((page) => {
-        if (alive) setApps(page.applications.filter((a) => Boolean(a.jobId)));
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setApps([]);
-        setLoadError(
-          err instanceof Error && err.message ? err.message : 'Could not load tracked jobs.',
-        );
-      });
-    return () => {
-      alive = false;
-    };
-  }, [resumeId, loadTick]);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['resumes', 'batch-tailor-apps', resumeId],
+      queryFn: async () => {
+        const page = await listApplications({ limit: 30 });
+        return page.applications.filter((a) => Boolean(a.jobId));
+      },
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending
+    ? null
+    : appsQuery.isError
+      ? []
+      : (appsQuery.data ?? []);
+  const loadError = appsQuery.isError
+    ? appsQuery.error instanceof Error && appsQuery.error.message
+      ? appsQuery.error.message
+      : 'Could not load tracked jobs.'
+    : '';
 
   const toggle = (appId: string) => {
     setSelectedIds((prev) =>
@@ -204,7 +207,7 @@ function TailorBatchQueueBody({
         <button
           tabIndex={0}
           type="button"
-          onClick={() => setLoadTick((n) => n + 1)}
+          onClick={() => void appsQuery.refetch()}
           className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
         >
           Retry

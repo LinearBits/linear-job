@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   searchAIApplyRuns,
   type AIApplyRun,
@@ -8,6 +10,11 @@ import {
 } from './aiApplyApi';
 
 const SEARCH_REFRESH_MS = 45_000;
+
+type ActivitySearchPage = {
+  runs: AIApplyRun[];
+  hasMore: boolean;
+};
 
 type ActivitySearchState = {
   key: string;
@@ -28,7 +35,6 @@ function appendActivityPage(previous: AIApplyRun[], page: AIApplyRun[]): AIApply
 }
 
 type ActivitySearchScope = {
-  canceled: boolean;
   pageController: AbortController | null;
   pagePending: boolean;
 };
@@ -48,158 +54,145 @@ export function useActivitySearch(
   origin: AIApplyRunOrigin | 'all',
   newestFirst: boolean,
 ) {
+  const { queryClient } = useAppRuntime();
   const needle = query.trim();
   const active = Boolean(needle || status !== 'all' || origin !== 'all' || !newestFirst);
   const ready = !needle || [...needle].length >= 3;
   const key = JSON.stringify([needle, status, origin, newestFirst]);
+  const [debouncedNeedle, setDebouncedNeedle] = useState(needle);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState('');
+  const scopeRef = useRef<ActivitySearchScope>({ pageController: null, pagePending: false });
+
+  useEffect(() => {
+    scopeRef.current.pageController?.abort();
+    scopeRef.current.pageController = null;
+    scopeRef.current.pagePending = false;
+    setLoadingMore(false);
+    setLoadMoreError('');
+    if (!active || !ready || !needle) {
+      setDebouncedNeedle(needle);
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedNeedle(needle), 250);
+    return () => {
+      window.clearTimeout(timer);
+      scopeRef.current.pageController?.abort();
+    };
+  }, [active, key, needle, ready]);
+
+  const effectiveNeedle = active && ready ? debouncedNeedle : '';
+  const debouncing = active && ready && Boolean(needle) && debouncedNeedle !== needle;
   const filter = useMemo<AIApplySearchFilter>(
     () => ({
-      query: needle,
+      query: effectiveNeedle,
       ...(status === 'all' ? {} : { status }),
       ...(origin === 'all' ? {} : { origin }),
       oldestFirst: !newestFirst,
     }),
-    [needle, status, origin, newestFirst],
+    [effectiveNeedle, status, origin, newestFirst],
   );
-  const [state, setState] = useState<ActivitySearchState>(EMPTY_SEARCH);
-  const [refreshVersion, setRefreshVersion] = useState(0);
-  const scopeRef = useRef<ActivitySearchScope | null>(null);
-  const loadedRef = useRef({ key: state.key, count: state.runs.length });
+  const queryKey = useMemo(
+    () => ['jobs', 'ai-apply', 'activity-search', effectiveNeedle, status, origin, newestFirst] as const,
+    [effectiveNeedle, status, origin, newestFirst],
+  );
 
-  useEffect(() => {
-    loadedRef.current = { key: state.key, count: state.runs.length };
-  }, [state.key, state.runs.length]);
-
-  useEffect(() => {
-    const scope: ActivitySearchScope = {
-      canceled: false,
-      pageController: null,
-      pagePending: false,
-    };
-    scopeRef.current = scope;
-    if (!active) {
-      setState(EMPTY_SEARCH);
-      return;
-    }
-    if (!ready) {
-      setState({ ...EMPTY_SEARCH, key });
-      return;
-    }
-    const controller = new AbortController();
-    setState((current) =>
-      current.key === key
-        ? { ...current, loading: true, loadingMore: false, error: '' }
-        : { ...EMPTY_SEARCH, key, loading: true },
-    );
-    const timer = window.setTimeout(
-      () => {
-        const loaded = loadedRef.current;
-        const loadedCount = loaded.key === key ? loaded.count : 0;
+  const searchQuery = useQuery<ActivitySearchPage>(
+    {
+      queryKey,
+      enabled: active && ready && !debouncing,
+      staleTime: 0,
+      refetchInterval: (q) => {
+        const count = q.state.data?.runs.length ?? 0;
+        if (count > 199 || loadingMore) return false;
+        return SEARCH_REFRESH_MS;
+      },
+      refetchIntervalInBackground: false,
+      queryFn: async ({ signal }) => {
+        const cached = queryClient.getQueryData<ActivitySearchPage>(queryKey);
+        const loadedCount = cached?.runs.length ?? 0;
         const refreshFilter =
           loadedCount > 50 && loadedCount <= 199 ? { ...filter, limit: loadedCount } : filter;
-        void searchAIApplyRuns(refreshFilter, controller.signal)
-          .then((page) => {
-            if (scope.canceled) return;
-            setState({
-              key,
-              runs: page.runs,
-              hasMore: page.hasMore,
-              loading: false,
-              loadingMore: false,
-              error: '',
-            });
-          })
-          .catch(() => {
-            if (scope.canceled || controller.signal.aborted) return;
-            setState((current) =>
-              current.key === key && current.runs.length > 0
-                ? {
-                    ...current,
-                    loading: false,
-                    loadingMore: false,
-                    error: 'Activity search could not load. Try again.',
-                  }
-                : { ...EMPTY_SEARCH, key, error: 'Activity search could not load. Try again.' },
-            );
-          });
+        return searchAIApplyRuns(refreshFilter, signal);
       },
-      needle ? 250 : 0,
-    );
-    return () => {
-      window.clearTimeout(timer);
-      scope.canceled = true;
-      controller.abort();
-      scope.pageController?.abort();
-    };
-  }, [active, filter, key, needle, ready, refreshVersion]);
+    },
+    queryClient,
+  );
+
+  const { refetch: refetchSearch } = searchQuery;
+  const runsCount = searchQuery.data?.runs.length ?? 0;
 
   useEffect(() => {
-    if (!active || !ready || state.key !== key || state.runs.length > 199 || state.loadingMore)
-      return;
+    if (!active || !ready || debouncing || runsCount > 199 || loadingMore) return;
     const onVisible = () => {
-      if (document.visibilityState === 'visible') setRefreshVersion((version) => version + 1);
+      if (document.visibilityState === 'visible') void refetchSearch();
     };
-    const timer = window.setInterval(onVisible, SEARCH_REFRESH_MS);
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [active, ready, key, state.key, state.runs.length, state.loadingMore]);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [active, ready, debouncing, runsCount, loadingMore, refetchSearch]);
+
+  const runs = !active || !ready || debouncing ? [] : (searchQuery.data?.runs ?? []);
+  const hasMore = !active || !ready || debouncing ? false : (searchQuery.data?.hasMore ?? false);
+  const loading =
+    active && ready && (debouncing || (searchQuery.isFetching && !loadingMore));
+  const error =
+    !active || !ready || debouncing
+      ? ''
+      : (loadMoreError || (searchQuery.isError ? 'Activity search could not load. Try again.' : ''));
+
+  const state: ActivitySearchState = !active
+    ? EMPTY_SEARCH
+    : !ready
+      ? { ...EMPTY_SEARCH, key }
+      : { key, runs, hasMore, loading, loadingMore, error };
 
   const loadMore = useCallback(async () => {
-    const last = state.runs.at(-1);
+    const last = runs.at(-1);
     const scope = scopeRef.current;
     if (
       !active ||
-      state.key !== key ||
-      state.loading ||
-      !state.hasMore ||
+      !ready ||
+      debouncing ||
+      loading ||
+      !hasMore ||
       !last ||
-      !scope ||
-      scope.canceled ||
       scope.pagePending
     )
       return;
     const controller = new AbortController();
     scope.pageController = controller;
     scope.pagePending = true;
-    setState((current) => ({ ...current, loadingMore: true, error: '' }));
+    setLoadingMore(true);
+    setLoadMoreError('');
     try {
       const page = await searchAIApplyRuns(
         { ...filter, cursor: { at: last.updatedAt, id: last.id } },
         controller.signal,
       );
-      if (scope.canceled || controller.signal.aborted) return;
-      setState((current) =>
-        current.key === key
-          ? {
-              ...current,
-              runs: appendActivityPage(current.runs, page.runs),
-              hasMore: page.hasMore,
-              loadingMore: false,
-            }
-          : current,
-      );
+      if (controller.signal.aborted) return;
+      queryClient.setQueryData<ActivitySearchPage>(queryKey, (previous) => ({
+        runs: appendActivityPage(previous?.runs ?? [], page.runs),
+        hasMore: page.hasMore,
+      }));
     } catch {
-      if (!scope.canceled && !controller.signal.aborted) {
-        setState((current) => ({
-          ...current,
-          loadingMore: false,
-          error: 'More activity could not load. Try again.',
-        }));
+      if (!controller.signal.aborted) {
+        setLoadMoreError('More activity could not load. Try again.');
       }
     } finally {
       if (scope.pageController === controller) scope.pageController = null;
       scope.pagePending = false;
+      setLoadingMore(false);
     }
-  }, [active, filter, key, state]);
+  }, [active, debouncing, filter, hasMore, loading, queryClient, queryKey, ready, runs]);
 
   return {
     active,
     ready,
-    state: state.key === key ? state : { ...EMPTY_SEARCH, loading: active },
+    state,
     loadMore,
-    refresh: () => setRefreshVersion((version) => version + 1),
+    refresh: () => {
+      setLoadMoreError('');
+      void searchQuery.refetch();
+    },
   };
 }

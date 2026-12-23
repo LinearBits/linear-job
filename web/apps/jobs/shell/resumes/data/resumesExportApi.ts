@@ -173,29 +173,24 @@ export async function getResumeSourceLayout(
 }
 
 // A guest draft lives on this device and its file is never stored, so the
-// reading of that file arrives once, with the upload preview; it is kept for
-// the File panel for the rest of the visit.
-const guestLayouts = new Map<string, ResumeSourceLayout>();
+// reading of that file arrives once, with the upload preview; it is kept in
+// sessionStorage for the File panel for the rest of the visit.
 const guestLayoutKey = (id: string) => `jobs.resume-source-layout.${id}`;
 
 export function rememberGuestSourceLayout(id: string, layout: ResumeSourceLayout): void {
-  guestLayouts.set(id, layout);
   try {
     sessionStorage.setItem(guestLayoutKey(id), JSON.stringify(layout));
   } catch {
-    // Storage full or blocked: this page still has it in memory.
+    // Storage full or blocked: the File panel will report no stored layout.
   }
 }
 
 function guestSourceLayout(id: string): ResumeSourceLayout | null {
-  const kept = guestLayouts.get(id);
-  if (kept) return kept;
   try {
     const raw = sessionStorage.getItem(guestLayoutKey(id));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as ResumeSourceLayout;
     if (!Array.isArray(parsed?.pages)) return null;
-    guestLayouts.set(id, parsed);
     return parsed;
   } catch {
     return null;
@@ -318,17 +313,8 @@ function normalizeStorageExportReceipt(value: unknown): StorageExportReceipt | n
   };
 }
 
-const EXTENSION_STEM_RE_CACHE = new Map<string, RegExp>();
-
 function extensionStemRegex(format: string): RegExp {
-  const key = format.toLowerCase();
-  let re = EXTENSION_STEM_RE_CACHE.get(key);
-  if (!re) {
-    if (EXTENSION_STEM_RE_CACHE.size >= 32) EXTENSION_STEM_RE_CACHE.clear();
-    re = new RegExp(`\\.${escapeRegExp(format)}$`, 'i');
-    EXTENSION_STEM_RE_CACHE.set(key, re);
-  }
-  return re;
+  return new RegExp(`\\.${escapeRegExp(format)}$`, 'i');
 }
 
 /**

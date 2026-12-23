@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   BellRingIcon,
@@ -8,6 +9,7 @@ import {
   ScrollTextIcon,
   WorkflowIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -79,30 +81,30 @@ function InboxSignatureAndSendSection({
   readonly readOnly: boolean;
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const { push: toast } = useToast();
   const ids = useId();
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [savedSignature, setSavedSignature] = useState<string | null>(null);
   const [signature, setSignature] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [undoSeconds, setUndo] = useState(() => String(getUndoSeconds()));
 
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mailSignature'],
+      staleTime: 0,
+      queryFn: ({ signal }) => getMailSignature(signal),
+    },
+    queryClient,
+  );
+  const loadFailed = signatureQuery.isError;
+
   useEffect(() => {
-    const ctrl = new AbortController();
-    setLoadFailed(false);
-    getMailSignature(ctrl.signal)
-      .then((value) => {
-        if (ctrl.signal.aborted) return;
-        setSavedSignature(value);
-        setSignature(value);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setLoadFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
+    if (signatureQuery.data === undefined) return;
+    setSavedSignature(signatureQuery.data);
+    setSignature(signatureQuery.data);
+  }, [signatureQuery.data]);
 
   const dirty = savedSignature !== null && signature !== savedSignature;
 
@@ -176,7 +178,9 @@ function InboxSignatureAndSendSection({
           {loadFailed ? (
             <JobsInlineError
               message="Could not load your signature."
-              onRetry={() => setAttempt((n) => n + 1)}
+              onRetry={() => {
+                void signatureQuery.refetch();
+              }}
             />
           ) : savedSignature === null ? (
             <p role="status" className="inline-flex items-center gap-2 text-xs text-ink3">

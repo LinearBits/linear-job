@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangleIcon,
@@ -60,12 +62,9 @@ export function AIApplyPreflightModal({
   applicationIds = [],
   onProceedToQueue,
 }: AIApplyPreflightModalProps) {
-  const [loading, setLoading] = useState(true);
-  const [serverData, setData] = useState<PreflightResponse | null>(null);
+  const { queryClient } = useAppRuntime();
   const { state: companion } = useCompanionBridge();
-  const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [conflicts, setConflicts] = useState<ReapplyConflict[]>([]);
   const [autofixLoading, setAutofixLoading] = useState(false);
   const [autofixMessage, setAutofixMessage] = useState<string | null>(null);
 
@@ -73,41 +72,48 @@ export function AIApplyPreflightModal({
   const appKey = applicationIds.join(',');
   const stableJobIds = useMemo(() => (jobKey ? jobKey.split(',') : []), [jobKey]);
   const stableAppIds = useMemo(() => (appKey ? appKey.split(',') : []), [appKey]);
+  const hasTargets = stableJobIds.length > 0 || stableAppIds.length > 0;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    // A reopened dialog never acts on the last check while the new one loads.
-    setData(null);
-    setLoading(true);
-    setError(null);
-    setConflicts([]);
-    getAIApplyPreflight(stableJobIds, stableAppIds)
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
+  const preflightQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'preflight', jobKey, appKey, attempt],
+      enabled: isOpen,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: () => getAIApplyPreflight(stableJobIds, stableAppIds),
+    },
+    queryClient,
+  );
+  const conflictsQuery = useQuery<ReapplyConflict[]>(
+    {
+      queryKey: ['jobs', 'ai-apply', 'reapply-conflicts', jobKey, appKey, attempt],
+      enabled: isOpen && hasTargets,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        try {
+          const res = await checkReapplyConflicts({
+            jobIds: stableJobIds,
+            applicationIds: stableAppIds,
+          });
+          return res.ok && res.data?.conflicts ? res.data.conflicts : [];
+        } catch {
+          return [];
         }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(errorText(err, 'Could not run the pre-flight check. Try again.'));
-          setLoading(false);
-        }
-      });
-    if (stableJobIds.length > 0 || stableAppIds.length > 0) {
-      void checkReapplyConflicts({ jobIds: stableJobIds, applicationIds: stableAppIds })
-        .then((res) => {
-          if (!cancelled && res.ok && res.data?.conflicts) {
-            setConflicts(res.data.conflicts);
-          }
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, stableJobIds, stableAppIds, attempt]);
+      },
+    },
+    queryClient,
+  );
+
+  // A reopened dialog never acts on the last check while the new one loads.
+  const loading = isOpen && (preflightQuery.isPending || preflightQuery.isFetching);
+  const serverData = isOpen && !preflightQuery.isFetching ? (preflightQuery.data ?? null) : null;
+  const error =
+    isOpen && !loading && preflightQuery.error
+      ? errorText(preflightQuery.error, 'Could not run the pre-flight check. Try again.')
+      : null;
+  const conflicts =
+    isOpen && hasTargets && !conflictsQuery.isFetching ? (conflictsQuery.data ?? []) : [];
 
   const handleAutofixResumes = async () => {
     if (autofixLoading || stableAppIds.length === 0) return;

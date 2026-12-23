@@ -1,13 +1,23 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /** Scroll offsets by history entry, so Back/Forward land where you left. */
-const positions = new Map<string, number>();
+const SCROLL_POSITIONS_TOKEN = createRuntimeToken<Map<string, number>>('jobs/scroll-positions');
 const MAX_ENTRIES = 60;
 const RESTORE_WINDOW_MS = 2000;
 const RESTORE_STEP_MS = 50;
 
-function remember(key: string, top: number): void {
+function getPositions(runtime: AppRuntime): Map<string, number> {
+  return runtime.get(SCROLL_POSITIONS_TOKEN, (rt) => {
+    const map = new Map<string, number>();
+    rt.onAccountReset(() => map.clear());
+    return map;
+  });
+}
+
+function remember(positions: Map<string, number>, key: string, top: number): void {
   positions.delete(key);
   positions.set(key, top);
   if (positions.size > MAX_ENTRIES) {
@@ -16,9 +26,9 @@ function remember(key: string, top: number): void {
   }
 }
 
-/** Test seam: forget every remembered offset. */
-export function resetJobsScrollMemory(): void {
-  positions.clear();
+/** Test seam: forget every remembered offset on the given runtime. */
+export function resetJobsScrollMemory(runtime?: AppRuntime): void {
+  if (runtime) getPositions(runtime).clear();
 }
 
 /**
@@ -35,6 +45,8 @@ export function resetJobsScrollMemory(): void {
  *   nav and section bar sit above it, so `100dvh` overshoots).
  */
 export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
+  const runtime = useAppRuntime();
+  const positions = getPositions(runtime);
   const location = useLocation();
   const navigationType = useNavigationType();
   const keyRef = useRef(location.key);
@@ -46,7 +58,7 @@ export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
-    const onScroll = () => remember(keyRef.current, frame.scrollTop);
+    const onScroll = () => remember(positions, keyRef.current, frame.scrollTop);
     const stopRestore = () => restoreRef.current?.cancel();
     frame.addEventListener('scroll', onScroll, { passive: true });
     frame.addEventListener('wheel', stopRestore, { passive: true });
@@ -59,7 +71,7 @@ export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
       frame.removeEventListener('keydown', stopRestore);
       restoreRef.current?.cancel();
     };
-  }, [ref]);
+  }, [positions, ref]);
 
   useLayoutEffect(() => {
     const frame = ref.current;
@@ -70,7 +82,7 @@ export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
     if (!frame) return;
     if (navigationType === 'REPLACE' && previousPath === location.pathname) {
       // Same page, refined URL: the entry keeps its place.
-      if (previousKey !== location.key) remember(location.key, frame.scrollTop);
+      if (previousKey !== location.key) remember(positions, location.key, frame.scrollTop);
       return;
     }
     restoreRef.current?.cancel();
@@ -81,7 +93,7 @@ export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
       if (previousPath !== location.pathname) {
         frame.scrollTop = 0;
       }
-      remember(location.key, frame.scrollTop);
+      remember(positions, location.key, frame.scrollTop);
       return;
     }
     if (navigationType !== 'POP') return;
@@ -109,7 +121,7 @@ export function useJobsScrollFrame(ref: RefObject<HTMLElement | null>): void {
       }
     };
     step();
-  }, [location.key, location.pathname, navigationType, ref]);
+  }, [location.key, location.pathname, navigationType, positions, ref]);
 
   useEffect(() => {
     const frame = ref.current;

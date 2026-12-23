@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   JOBS_UI_PREFS_KEY,
   jobsAccountScope,
@@ -60,7 +62,8 @@ export interface JobsUiPrefsState {
 }
 
 /** Each account reads and writes its own copy of the prefs (see jobsAccountScope). */
-const storageKey = () => scopedJobsKey(JOBS_UI_PREFS_KEY);
+const storageKey = (runtime?: AppRuntime) =>
+  scopedJobsKey(JOBS_UI_PREFS_KEY, jobsAccountScope(runtime));
 const VIEWED_LIMIT = 200;
 const CHANGE_EVENT = 'linearbits:jobs-ui-prefs-changed';
 
@@ -123,10 +126,10 @@ const DEFAULT_PREFS: JobsUiPrefsState = {
   favoriteAnswers: [],
 };
 
-function readPrefs(): JobsUiPrefsState {
+function readPrefs(runtime?: AppRuntime): JobsUiPrefsState {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
   try {
-    const raw = window.localStorage.getItem(storageKey());
+    const raw = window.localStorage.getItem(storageKey(runtime));
     if (!raw) return DEFAULT_PREFS;
     const parsed = JSON.parse(raw) as Partial<JobsUiPrefsState>;
     return {
@@ -188,12 +191,12 @@ function readPrefs(): JobsUiPrefsState {
   }
 }
 
-function writePrefs(next: JobsUiPrefsState): void {
+function writePrefs(next: JobsUiPrefsState, runtime?: AppRuntime): void {
   // Auth has not said whose these are yet: the change shows, but is not filed
   // under the signed-out visitor's key.
-  if (typeof window === 'undefined' || !jobsAccountScopeWritable()) return;
+  if (typeof window === 'undefined' || !jobsAccountScopeWritable(runtime)) return;
   try {
-    window.localStorage.setItem(storageKey(), JSON.stringify(next));
+    window.localStorage.setItem(storageKey(runtime), JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
   } catch {
     // Ignore storage quota or private browsing errors.
@@ -202,84 +205,104 @@ function writePrefs(next: JobsUiPrefsState): void {
 
 function updateJobsUiPrefs(
   updater: Partial<JobsUiPrefsState> | ((prev: JobsUiPrefsState) => JobsUiPrefsState),
+  runtime?: AppRuntime,
 ): JobsUiPrefsState {
-  const prev = readPrefs();
+  const prev = readPrefs(runtime);
   const next = typeof updater === 'function' ? updater(prev) : { ...prev, ...updater };
-  writePrefs(next);
+  writePrefs(next, runtime);
   return next;
 }
 
-export function recordRecentJobSearch(entry: Omit<RecentJobSearch, 'savedAt'>): void {
+export function recordRecentJobSearch(
+  entry: Omit<RecentJobSearch, 'savedAt'>,
+  runtime?: AppRuntime,
+): void {
   const q = entry.query.trim();
   const company = entry.company?.trim() ?? '';
   const loc = entry.location.trim();
   if (!q && !company && !loc && !entry.remote) return;
-  updateJobsUiPrefs((prev) => {
-    const deduped = prev.recentSearches.filter(
-      (item) =>
-        !(
-          item.query.toLowerCase() === q.toLowerCase() &&
-          (item.company ?? '') === company &&
-          item.location.toLowerCase() === loc.toLowerCase() &&
-          item.remote === entry.remote
-        ),
-    );
-    return {
-      ...prev,
-      recentSearches: [
-        {
-          query: q,
-          ...(company ? { company } : {}),
-          location: loc,
-          remote: entry.remote,
-          savedAt: new Date().toISOString(),
-        },
-        ...deduped,
-      ].slice(0, 5),
-    };
-  });
+  updateJobsUiPrefs(
+    (prev) => {
+      const deduped = prev.recentSearches.filter(
+        (item) =>
+          !(
+            item.query.toLowerCase() === q.toLowerCase() &&
+            (item.company ?? '') === company &&
+            item.location.toLowerCase() === loc.toLowerCase() &&
+            item.remote === entry.remote
+          ),
+      );
+      return {
+        ...prev,
+        recentSearches: [
+          {
+            query: q,
+            ...(company ? { company } : {}),
+            location: loc,
+            remote: entry.remote,
+            savedAt: new Date().toISOString(),
+          },
+          ...deduped,
+        ].slice(0, 5),
+      };
+    },
+    runtime,
+  );
 }
 
 /** Remembers a role the user opened, most recent first, for the "Viewed" mark on results. */
-export function recordViewedJob(jobId: string): void {
-  if (!jobId || readPrefs().viewedJobIds[0] === jobId) return;
-  updateJobsUiPrefs((prev) => ({
-    ...prev,
-    viewedJobIds: [jobId, ...prev.viewedJobIds.filter((id) => id !== jobId)].slice(0, VIEWED_LIMIT),
-  }));
+export function recordViewedJob(jobId: string, runtime?: AppRuntime): void {
+  if (!jobId || readPrefs(runtime).viewedJobIds[0] === jobId) return;
+  updateJobsUiPrefs(
+    (prev) => ({
+      ...prev,
+      viewedJobIds: [jobId, ...prev.viewedJobIds.filter((id) => id !== jobId)].slice(
+        0,
+        VIEWED_LIMIT,
+      ),
+    }),
+    runtime,
+  );
 }
 
 /** Remembers an opened posting for Find jobs' "Recently viewed" list. */
-export function recordRecentJob(job: Omit<RecentJob, 'viewedAt'>): void {
+export function recordRecentJob(job: Omit<RecentJob, 'viewedAt'>, runtime?: AppRuntime): void {
   if (!job.id) return;
-  updateJobsUiPrefs((prev) => ({
-    ...prev,
-    recentJobs: [
-      { ...job, viewedAt: new Date().toISOString() },
-      ...prev.recentJobs.filter((item) => item.id !== job.id),
-    ].slice(0, RECENT_JOBS_LIMIT),
-  }));
+  updateJobsUiPrefs(
+    (prev) => ({
+      ...prev,
+      recentJobs: [
+        { ...job, viewedAt: new Date().toISOString() },
+        ...prev.recentJobs.filter((item) => item.id !== job.id),
+      ].slice(0, RECENT_JOBS_LIMIT),
+    }),
+    runtime,
+  );
 }
 
 export function useJobsUiPrefs() {
-  const [read, setRead] = useState(() => ({ scope: jobsAccountScope(), prefs: readPrefs() }));
+  const runtime = useAppRuntime();
+  const [read, setRead] = useState(() => ({
+    scope: jobsAccountScope(runtime),
+    prefs: readPrefs(runtime),
+  }));
   // Another account signed in on this device: its own preferences, from this render on.
-  const scope = jobsAccountScope();
+  const scope = jobsAccountScope(runtime);
   let prefs = read.prefs;
   if (read.scope !== scope) {
-    prefs = readPrefs();
+    prefs = readPrefs(runtime);
     setRead({ scope, prefs });
   }
   const setPrefs = useCallback(
-    (next: JobsUiPrefsState) => setRead({ scope: jobsAccountScope(), prefs: next }),
-    [],
+    (next: JobsUiPrefsState) => setRead({ scope: jobsAccountScope(runtime), prefs: next }),
+    [runtime],
   );
 
   useEffect(() => {
-    const sync = () => setPrefs(readPrefs());
+    const sync = () => setPrefs(readPrefs(runtime));
     // Another tab writing any other key (drafts, studio pins…) leaves these alone.
     const onStorage = (event: StorageEvent) => {
-      if (event.key === null || event.key === storageKey()) sync();
+      if (event.key === null || event.key === storageKey(runtime)) sync();
     };
     window.addEventListener(CHANGE_EVENT, sync);
     window.addEventListener('storage', onStorage);
@@ -287,13 +310,13 @@ export function useJobsUiPrefs() {
       window.removeEventListener(CHANGE_EVENT, sync);
       window.removeEventListener('storage', onStorage);
     };
-  }, [setPrefs]);
+  }, [runtime, setPrefs]);
 
   const update = useCallback(
     (updater: Partial<JobsUiPrefsState> | ((prev: JobsUiPrefsState) => JobsUiPrefsState)) => {
-      setPrefs(updateJobsUiPrefs(updater));
+      setPrefs(updateJobsUiPrefs(updater, runtime));
     },
-    [setPrefs],
+    [runtime, setPrefs],
   );
 
   const toggleDensity = useCallback(() => {

@@ -5,7 +5,9 @@
  * the toggles that change them, and dropped when the Jobs account scope moves
  * to someone else.
  */
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   listCompanyWatches,
   listJobBookmarksPage,
@@ -35,28 +37,55 @@ function emptyState(account: string): SavedJobState {
   return { account, bookmarks: null, bookmarksFailed: false, watchedCompanyIds: null, mutes: null };
 }
 
-let state: SavedJobState = emptyState(jobsAccountScope());
-let inflight: Partial<Record<Kind, Promise<void>>> = {};
-const generations: Record<Kind, number> = { bookmarks: 0, watches: 0, mutes: 0 };
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const listener of listeners) listener();
+interface SavedJobStore {
+  state: SavedJobState;
+  inflight: Partial<Record<Kind, Promise<void>>>;
+  generations: Record<Kind, number>;
+  listeners: Set<() => void>;
 }
 
-function current(): SavedJobState {
-  const account = jobsAccountScope();
-  if (state.account !== account) {
-    state = emptyState(account);
-    inflight = {};
+const SAVED_JOB_STATE_TOKEN = createRuntimeToken<SavedJobStore>('jobs/saved-job-state');
+
+function getStore(runtime: AppRuntime): SavedJobStore {
+  return runtime.get(SAVED_JOB_STATE_TOKEN, (rt) => {
+    const store: SavedJobStore = {
+      state: emptyState(jobsAccountScope(rt)),
+      inflight: {},
+      generations: { bookmarks: 0, watches: 0, mutes: 0 },
+      listeners: new Set(),
+    };
+    rt.onAccountReset(() => {
+      store.state = emptyState(jobsAccountScope(rt));
+      store.inflight = {};
+      for (const kind of Object.keys(store.generations) as Kind[]) store.generations[kind] += 1;
+      emit(store);
+    });
+    return store;
+  });
+}
+
+function emit(store: SavedJobStore) {
+  for (const listener of store.listeners) listener();
+}
+
+function current(runtime: AppRuntime, store: SavedJobStore): SavedJobState {
+  const account = jobsAccountScope(runtime);
+  if (store.state.account !== account) {
+    store.state = emptyState(account);
+    store.inflight = {};
   }
-  return state;
+  return store.state;
 }
 
-function patch(account: string, next: Partial<SavedJobState>) {
-  if (current().account !== account) return;
-  state = { ...state, ...next };
-  emit();
+function patch(
+  runtime: AppRuntime,
+  store: SavedJobStore,
+  account: string,
+  next: Partial<SavedJobState>,
+) {
+  if (current(runtime, store).account !== account) return;
+  store.state = { ...store.state, ...next };
+  emit(store);
 }
 
 async function fetchBookmarks(): Promise<JobBookmarkItem[] | null> {
@@ -80,17 +109,17 @@ function loaded(snap: SavedJobState, kind: Kind): boolean {
  * Starts a read of one list. `force` replaces a pending read: a toggle that
  * lands before the first read answers refetches, so the cache never misses it.
  */
-function load(kind: Kind, force = false): void {
-  const snap = current();
-  if (!force && (loaded(snap, kind) || inflight[kind])) return;
+function load(runtime: AppRuntime, store: SavedJobStore, kind: Kind, force = false): void {
+  const snap = current(runtime, store);
+  if (!force && (loaded(snap, kind) || store.inflight[kind])) return;
   const account = snap.account;
-  const generation = (generations[kind] += 1);
+  const generation = (store.generations[kind] += 1);
   const apply = (next: Partial<SavedJobState>) => {
-    if (generations[kind] === generation) patch(account, next);
+    if (store.generations[kind] === generation) patch(runtime, store, account, next);
   };
   let task: Promise<void>;
   if (kind === 'bookmarks') {
-    if (snap.bookmarksFailed) patch(account, { bookmarksFailed: false });
+    if (snap.bookmarksFailed) patch(runtime, store, account, { bookmarksFailed: false });
     task = fetchBookmarks()
       .catch(() => null)
       .then((rows) => {
@@ -112,41 +141,47 @@ function load(kind: Kind, force = false): void {
   const tracked = task
     .catch(() => undefined)
     .finally(() => {
-      if (inflight[kind] === tracked) delete inflight[kind];
+      if (store.inflight[kind] === tracked) delete store.inflight[kind];
     });
-  inflight[kind] = tracked;
+  store.inflight[kind] = tracked;
 }
 
 /** Loads (once per account) every saved-mark list the signed-in seeker has. */
-export function ensureSavedJobState(): void {
-  load('bookmarks');
-  load('watches');
-  load('mutes');
+export function ensureSavedJobState(runtime: AppRuntime): void {
+  const store = getStore(runtime);
+  load(runtime, store, 'bookmarks');
+  load(runtime, store, 'watches');
+  load(runtime, store, 'mutes');
 }
 
 /** Reads the shortlist again after a failed load. */
-export function retryBookmarks(): void {
-  load('bookmarks', true);
+export function retryBookmarks(runtime: AppRuntime): void {
+  load(runtime, getStore(runtime), 'bookmarks', true);
 }
 
 /** The cached saved marks for the current account, outside React. */
-export function readSavedJobState(): SavedJobState {
-  return current();
-}
-
-function subscribe(listener: () => void) {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+export function readSavedJobState(runtime: AppRuntime): SavedJobState {
+  return current(runtime, getStore(runtime));
 }
 
 /** The cached saved marks; loads them while `signedIn` (guests never load any). */
 export function useSavedJobState(signedIn: boolean): SavedJobState {
-  const snap = useSyncExternalStore(subscribe, current, current);
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      return () => {
+        store.listeners.delete(listener);
+      };
+    },
+    [store],
+  );
+  const getSnapshot = useCallback(() => current(runtime, store), [runtime, store]);
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   useEffect(() => {
-    if (signedIn) ensureSavedJobState();
-  }, [signedIn, snap.account]);
+    if (signedIn) ensureSavedJobState(runtime);
+  }, [runtime, signedIn, snap.account]);
   return snap;
 }
 
@@ -179,12 +214,14 @@ export function findMute(
 
 /** Records a new or updated bookmark, filling the listing fields the upsert omits. */
 export function rememberBookmark(
+  runtime: AppRuntime,
   bookmark: JobBookmarkItem,
   job: Pick<JobSummary, 'id' | 'title' | 'companyName' | 'location' | 'remote'>,
 ): void {
-  const snap = current();
+  const store = getStore(runtime);
+  const snap = current(runtime, store);
   if (snap.bookmarks === null) {
-    load('bookmarks', true);
+    load(runtime, store, 'bookmarks', true);
     return;
   }
   const full: JobBookmarkItem = {
@@ -195,52 +232,61 @@ export function rememberBookmark(
     remote: bookmark.remote ?? job.remote,
   };
   const rest = snap.bookmarks.filter((b) => b.jobId !== full.jobId && b.jobId !== job.id);
-  patch(snap.account, { bookmarks: [full, ...rest] });
+  patch(runtime, store, snap.account, { bookmarks: [full, ...rest] });
 }
 
-export function forgetBookmark(job: Pick<JobSummary, 'id' | 'canonicalJobId'>): void {
-  const snap = current();
+export function forgetBookmark(
+  runtime: AppRuntime,
+  job: Pick<JobSummary, 'id' | 'canonicalJobId'>,
+): void {
+  const store = getStore(runtime);
+  const snap = current(runtime, store);
   if (snap.bookmarks === null) {
-    load('bookmarks', true);
+    load(runtime, store, 'bookmarks', true);
     return;
   }
-  patch(snap.account, { bookmarks: snap.bookmarks.filter((b) => !sameJob(b, job)) });
+  patch(runtime, store, snap.account, { bookmarks: snap.bookmarks.filter((b) => !sameJob(b, job)) });
 }
 
-export function setCompanyWatched(companyId: string, watched: boolean): void {
-  const snap = current();
+export function setCompanyWatched(runtime: AppRuntime, companyId: string, watched: boolean): void {
+  const store = getStore(runtime);
+  const snap = current(runtime, store);
   if (snap.watchedCompanyIds === null) {
-    load('watches', true);
+    load(runtime, store, 'watches', true);
     return;
   }
   const next = new Set(snap.watchedCompanyIds);
   if (watched) next.add(companyId);
   else next.delete(companyId);
-  patch(snap.account, { watchedCompanyIds: next });
+  patch(runtime, store, snap.account, { watchedCompanyIds: next });
 }
 
-export function rememberMute(mute: JobMuteItem): void {
-  const snap = current();
+export function rememberMute(runtime: AppRuntime, mute: JobMuteItem): void {
+  const store = getStore(runtime);
+  const snap = current(runtime, store);
   if (snap.mutes === null) {
-    load('mutes', true);
+    load(runtime, store, 'mutes', true);
     return;
   }
-  patch(snap.account, { mutes: [mute, ...snap.mutes.filter((m) => m.id !== mute.id)] });
+  patch(runtime, store, snap.account, { mutes: [mute, ...snap.mutes.filter((m) => m.id !== mute.id)] });
 }
 
-export function forgetMute(id: string): void {
-  const snap = current();
+export function forgetMute(runtime: AppRuntime, id: string): void {
+  const store = getStore(runtime);
+  const snap = current(runtime, store);
   if (snap.mutes === null) {
-    load('mutes', true);
+    load(runtime, store, 'mutes', true);
     return;
   }
-  patch(snap.account, { mutes: snap.mutes.filter((m) => m.id !== id) });
+  patch(runtime, store, snap.account, { mutes: snap.mutes.filter((m) => m.id !== id) });
 }
 
-/** Test helper: drop every cached list and pending load. */
-export function resetSavedJobStateForTests(): void {
-  state = emptyState(jobsAccountScope());
-  inflight = {};
-  for (const kind of Object.keys(generations) as Kind[]) generations[kind] += 1;
-  emit();
+/** Test helper: drop every cached list and pending load on the given runtime. */
+export function resetSavedJobStateForTests(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const store = getStore(runtime);
+  store.state = emptyState(jobsAccountScope(runtime));
+  store.inflight = {};
+  for (const kind of Object.keys(store.generations) as Kind[]) store.generations[kind] += 1;
+  emit(store);
 }

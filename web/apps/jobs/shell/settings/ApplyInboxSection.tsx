@@ -1,13 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { MailIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Admonition } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import {
-  getApplyInboxHealth,
-  type ApplyInboxHealth,
-} from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { MailForwardingMenu } from '@jobs/shell/pipeline/inbox/MailForwardingMenu';
 import { CopyField, LoadingLine, SettingsCard } from './SettingsCard';
 
@@ -17,30 +15,18 @@ import { CopyField, LoadingLine, SettingsCard } from './SettingsCard';
  * member's mail is private.
  */
 export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
-  const [address, setAddress] = useState<string | null>(null);
-  const [health, setHealth] = useState<ApplyInboxHealth | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let alive = true;
-    setFailed(false);
-    setAddress(null);
-    setHealth(null);
-    getApplyInboxHealth()
-      .then((result) => {
-        if (!alive) return;
-        setHealth(result);
-        setAddress(result.address ?? '');
-      })
-      .catch(() => {
-        if (!alive) return;
-        setFailed(true);
-        setAddress('');
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
+  const { queryClient } = useAppRuntime();
+  const inboxQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applyInboxHealth'],
+      staleTime: 0,
+      queryFn: () => getApplyInboxHealth(),
+    },
+    queryClient,
+  );
+  const failed = inboxQuery.isError;
+  const health = inboxQuery.data ?? null;
+  const address = inboxQuery.isFetching ? null : failed ? '' : (health?.address ?? '');
   return (
     <SettingsCard
       id="mailbox"
@@ -65,7 +51,9 @@ export function ApplyInboxSection({ readOnly }: { readOnly: boolean }) {
       ) : failed ? (
         <JobsInlineError
           message="Could not check your apply inbox."
-          onRetry={() => setAttempt((n) => n + 1)}
+          onRetry={() => {
+            void inboxQuery.refetch();
+          }}
         />
       ) : (
         <p className="text-[length:var(--fs-xs)] text-ink3">

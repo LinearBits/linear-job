@@ -19,6 +19,7 @@ import { jobSearchPath } from '@jobs/shell/market/marketPaths';
 import type { CompanyProfile } from '@jobs/lib/types/jobTypes';
 import { HoverCardPanel, useHoverCardController } from '@jobs/components/hover-card';
 import { cn } from '@/lib/utils/cn';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CompanyAvatar } from '@jobs/shell/hub/shared/hubUi';
 import {
   loadCompanyProfile,
@@ -86,13 +87,17 @@ export function CompanyPopoverBody({
   /** Without a filter callback, link to the company's roles (off where the host already is that link). */
   rolesLink?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const [, tick] = useState(0);
-  useEffect(() => subscribeCompanyProfile(boardId, () => tick((n) => n + 1)), [boardId]);
+  useEffect(
+    () => subscribeCompanyProfile(runtime, boardId, () => tick((n) => n + 1)),
+    [runtime, boardId],
+  );
   useEffect(() => {
-    void loadCompanyProfile(boardId);
-  }, [boardId]);
+    void loadCompanyProfile(runtime, boardId);
+  }, [runtime, boardId]);
 
-  const entry = peekCompanyProfile(boardId);
+  const entry = peekCompanyProfile(runtime, boardId);
   const profile = shownCompanyProfile(entry);
   const errored = entry?.status === 'error';
   // No entry yet means the load effect has not run: still pending, not empty.
@@ -118,7 +123,7 @@ export function CompanyPopoverBody({
       id = window.setInterval(() => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
         attempts += 1;
-        void loadCompanyProfile(boardId);
+        void loadCompanyProfile(runtime, boardId);
         if (attempts >= MAX_POLL_ATTEMPTS) stop();
       }, 4_000);
     };
@@ -136,7 +141,7 @@ export function CompanyPopoverBody({
         document.removeEventListener('visibilitychange', onVisibility);
       }
     };
-  }, [boardId, stillEnriching]);
+  }, [runtime, boardId, stillEnriching]);
 
   const name = profile?.name || fallbackName;
   const logoUrl = profile?.logoUrl || fallbackLogoUrl || '';
@@ -244,13 +249,14 @@ export function CompanyHoverTrigger({
   onFilterByCompany?: (slug: string) => void;
   hoverOnly?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const { active, hoverOpen, hoverClose, holdOpen, focusOpen, pinToggle, close } =
     useHoverCardController();
 
   useEffect(() => {
     if (!active) return;
-    void loadCompanyProfile(companyId);
-  }, [active, companyId]);
+    void loadCompanyProfile(runtime, companyId);
+  }, [runtime, active, companyId]);
 
   const onPointerOver = (e: PointerEvent<HTMLSpanElement>) => {
     if (e.pointerType === 'touch') return;

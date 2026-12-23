@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { ArrowUpRightIcon, Loader2Icon, Settings2Icon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -52,38 +54,34 @@ export function MailSettingsMenu({
 }
 
 function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: string) => void }) {
+  const runtime = useAppRuntime();
   const inRouter = useInRouterContext();
   const ids = useId();
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [signature, setSignature] = useState<string | null>(null);
-  const [savedSignature, setSavedSignature] = useState('');
+  const [draftSignature, setDraftSignature] = useState<string | null>(null);
   const [signatureState, setSignatureState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
   const [undoSeconds, setUndo] = useState(getUndoSeconds);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    getMailSignature(ctrl.signal)
-      .then((value) => {
-        if (ctrl.signal.aborted) return;
-        setSignature(value);
-        setSavedSignature(value);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setLoadFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-signature'],
+      queryFn: ({ signal }) => getMailSignature(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const savedSignature = signatureQuery.data ?? '';
+  const loadFailed = signatureQuery.isError && signatureQuery.data === undefined && !signatureQuery.isFetching;
+  const signature = draftSignature ?? signatureQuery.data ?? null;
 
   const saveSignature = async () => {
     if (signature === null) return;
     setSignatureState('saving');
     try {
       const saved = await saveMailSignature(signature);
-      setSignature(saved);
-      setSavedSignature(saved);
+      runtime.queryClient.setQueryData(['jobs', 'mail-signature'], saved);
+      setDraftSignature(null);
       setSignatureState('saved');
       onSignatureSaved?.(saved);
     } catch {
@@ -102,8 +100,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
           <JobsInlineError
             message="Could not load your signature."
             onRetry={() => {
-              setLoadFailed(false);
-              setAttempt((current) => current + 1);
+              void signatureQuery.refetch();
             }}
           />
         ) : signature === null ? (
@@ -123,7 +120,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
               rows={3}
               placeholder={'Priya Shah\nSenior Engineer · linkedin.com/in/priya'}
               onChange={(e) => {
-                setSignature(e.target.value);
+                setDraftSignature(e.target.value);
                 setSignatureState('idle');
               }}
               className="w-full resize-y rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink outline-none focus:border-edge2"

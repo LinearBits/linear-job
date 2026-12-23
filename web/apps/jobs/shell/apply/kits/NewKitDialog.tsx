@@ -1,4 +1,6 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useLocation } from 'react-router-dom';
 import {
   FileTextIcon,
@@ -11,7 +13,7 @@ import {
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
-import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
+import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_INPUT, APPLY_LABEL, APPLY_TEXTAREA, idList } from '../applyUi';
 import { createKit, type NewKitResult } from './kitsApi';
 import { applicationPath, KitDocuments, kitHeading, kitPath } from './KitDocuments';
@@ -58,9 +60,7 @@ export function NewKitDialog({
 }) {
   const ids = useId();
   const { pathname } = useLocation();
-  const [resumes, setResumes] = useState<ResumeSummary[] | null>(null);
-  const [resumesFailed, setResumesFailed] = useState(false);
-  const [resumesAttempt, setResumesAttempt] = useState(0);
+  const { queryClient } = useAppRuntime();
   const [linkTouched, setLinkTouched] = useState(false);
   const [resumeId, setResumeId] = useState('');
   const [posting, setPosting] = useState('');
@@ -73,31 +73,27 @@ export function NewKitDialog({
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<NewKitResult | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    setResumes(null);
-    setResumesFailed(false);
-    // A failed read is not "no résumés": it offers Retry instead of "Add a résumé first".
-    void listResumesResult()
-      .then((res) => {
-        if (!alive) return;
-        if (!res.ok) {
-          setResumesFailed(true);
-          setResumes([]);
-          return;
-        }
-        setResumes(res.data);
-        if (res.data[0]) setResumeId((current) => current || res.data[0]!.id);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setResumesFailed(true);
-        setResumes([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [resumesAttempt]);
+  const resumesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'new-kit-resumes'],
+      staleTime: 0,
+      // A failed read is not "no résumés": it offers Retry instead of "Add a résumé first".
+      queryFn: async () => {
+        const res = await listResumesResult();
+        if (!res.ok) throw new Error(res.error || 'Could not load your résumés.');
+        return res.data;
+      },
+    },
+    queryClient,
+  );
+  const resumes =
+    resumesQuery.isPending || (resumesQuery.isFetching && resumesQuery.isError)
+      ? null
+      : resumesQuery.isError
+        ? []
+        : (resumesQuery.data ?? []);
+  const resumesFailed = resumesQuery.isError && !resumesQuery.isFetching;
+  const activeResumeId = resumeId || resumes?.[0]?.id || '';
 
   const length = posting.trim().length;
   const tooShort = length < MIN_POSTING;
@@ -110,12 +106,12 @@ export function NewKitDialog({
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (jobLink === null) setLinkTouched(true);
-    if (busy || tooShort || !resumeId || jobLink === null) return;
+    if (busy || tooShort || !activeResumeId || jobLink === null) return;
     setBusy(true);
     setError(null);
     try {
       const created = await createKit({
-        resumeId,
+        resumeId: activeResumeId,
         jobDescription: posting.trim(),
         ...(jobTitle.trim() ? { jobTitle: jobTitle.trim() } : {}),
         ...(company.trim() ? { company: company.trim() } : {}),
@@ -280,7 +276,7 @@ export function NewKitDialog({
                     <button
                       tabIndex={0}
                       type="button"
-                      onClick={() => setResumesAttempt((n) => n + 1)}
+                      onClick={() => void resumesQuery.refetch()}
                       className="font-medium text-ink hover:underline"
                     >
                       Retry
@@ -300,7 +296,7 @@ export function NewKitDialog({
                   <select
                     id={`${ids}-resume`}
                     className={APPLY_INPUT}
-                    value={resumeId}
+                    value={activeResumeId}
                     onChange={(e) => setResumeId(e.target.value)}
                   >
                     {resumes.map((r) => (
@@ -356,10 +352,10 @@ export function NewKitDialog({
             Cancel
           </button>
           <button
-            tabIndex={busy || tooShort || !resumeId ? -1 : 0}
+            tabIndex={busy || tooShort || !activeResumeId ? -1 : 0}
             type="submit"
             className="jobs-btn-hue"
-            disabled={busy || tooShort || !resumeId}
+            disabled={busy || tooShort || !activeResumeId}
           >
             {busy ? (
               <Loader2Icon className="size-3.5 animate-spin" aria-hidden />

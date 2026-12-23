@@ -3,6 +3,8 @@
  */
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { PremiumUpgradeContext } from '@/store/billing/premiumUpgradeContext';
 import {
   clearDailyJobLimit,
@@ -23,23 +25,28 @@ function refuse(extra: Record<string, unknown> = {}) {
   );
 }
 
+let runtime = createTestRuntime();
+
 function renderNotice() {
   const open = vi.fn();
   render(
-    <PremiumUpgradeContext.Provider value={{ open, close: vi.fn() }}>
-      <DailyJobLimitNotice />
-    </PremiumUpgradeContext.Provider>,
+    <RuntimeProvider runtime={runtime}>
+      <PremiumUpgradeContext.Provider value={{ open, close: vi.fn() }}>
+        <DailyJobLimitNotice />
+      </PremiumUpgradeContext.Provider>
+    </RuntimeProvider>,
   );
   return open;
 }
 
 beforeEach(() => {
+  runtime = createTestRuntime();
   vi.useFakeTimers({ now: new Date('2026-12-21T23:00:00Z') });
 });
 
 afterEach(() => {
   cleanup();
-  clearDailyJobLimit();
+  clearDailyJobLimit(runtime);
   vi.useRealTimers();
 });
 

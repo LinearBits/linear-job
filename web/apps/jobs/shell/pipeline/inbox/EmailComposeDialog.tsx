@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BriefcaseIcon, CircleSlashIcon, PenSquareIcon, ShieldCheckIcon } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
@@ -78,6 +80,7 @@ function ComposeForm({
   sendDelayMs,
   sendingUnavailable,
 }: EmailComposeDialogProps) {
+  const runtime = useAppRuntime();
   const ids = useId();
   const [seed] = useState<ComposeInitial>(() => initial ?? {});
   const restoredDraft = seed.restored === true;
@@ -85,14 +88,6 @@ function ComposeForm({
   const [subject, setSubject] = useState(seed.subject ?? '');
   const [body, setBody] = useState(seed.body ?? '');
   const [applicationId, setApplicationId] = useState(seed.applicationId ?? '');
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [identity, setIdentity] = useState({
-    address: senderAddress ?? '',
-    name: senderName ?? '',
-  });
-  const [checkedOff, setCheckedOff] = useState(false);
-  // A send here would only come back refused; say so before anything is written.
-  const sendingOff = sendingUnavailable ?? checkedOff;
   const [error, setError] = useState<string | null>(null);
   const placeholders = useMemo(() => unfilledPlaceholders(body), [body]);
   // Placeholders left in the draft hold the first Send; a second sends as is.
@@ -122,51 +117,52 @@ function ComposeForm({
     });
   };
 
-  useEffect(() => {
-    if (senderAddress) return;
-    let alive = true;
-    getApplyInboxHealth()
-      .then((health) => {
-        if (!alive) return;
-        setIdentity({ address: health?.address ?? '', name: health?.name ?? '' });
-        setCheckedOff(health?.checks?.outboundSender === false);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [senderAddress]);
+  const healthQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply-inbox-health'],
+      queryFn: () => getApplyInboxHealth(),
+      enabled: !senderAddress,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const identity = {
+    address: senderAddress ?? healthQuery.data?.address ?? '',
+    name: senderName ?? healthQuery.data?.name ?? '',
+  };
+  const checkedOff = !senderAddress && healthQuery.data?.checks?.outboundSender === false;
+  // A send here would only come back refused; say so before anything is written.
+  const sendingOff = sendingUnavailable ?? checkedOff;
 
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-signature'],
+      queryFn: ({ signal }) => getMailSignature(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const loadedSignature = signatureQuery.data ?? '';
   useEffect(() => {
-    const ctrl = new AbortController();
-    getMailSignature(ctrl.signal)
-      .then((signature) => {
-        if (ctrl.signal.aborted || !signature.trim() || touchedBody.current) return;
-        setBody((prev) => withSignature(prev, signature));
-        // Writing starts above the signature, not under it.
-        requestAnimationFrame(() => {
-          const el = bodyRef.current;
-          if (el && document.activeElement === el && !touchedBody.current)
-            el.setSelectionRange(0, 0);
-        });
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, []);
+    if (!loadedSignature.trim() || touchedBody.current) return;
+    setBody((prev) => withSignature(prev, loadedSignature));
+    // Writing starts above the signature, not under it.
+    requestAnimationFrame(() => {
+      const el = bodyRef.current;
+      if (el && document.activeElement === el && !touchedBody.current)
+        el.setSelectionRange(0, 0);
+    });
+  }, [loadedSignature]);
 
-  useEffect(() => {
-    let alive = true;
-    fetchApplicationsPage(100)
-      .then((page) => {
-        if (alive) setApps(page?.applications ?? []);
-      })
-      .catch(() => {
-        if (alive) setApps([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applications-page', 100],
+      queryFn: async () => (await fetchApplicationsPage(100))?.applications ?? [],
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending ? null : (appsQuery.data ?? []);
 
   const app = apps?.find((item) => item.id === applicationId) ?? null;
   const name = senderName || identity.name;
@@ -229,23 +225,29 @@ function ComposeForm({
         ? { jobId: initial.jobId }
         : {}),
     };
-    queueMailSend({
-      label: `To ${cleanTo}`,
-      run: () => sendMail(payload),
-      onSent: (sent) => onSent?.(sent.thread?.id ? sent.thread : undefined),
-      onUndo: () => {
-        // The outbox bar reopens it (this dialog and its host may be gone by
-        // now), as written and under this application, never another's prefill.
-        restoreComposeDraft({
-          to,
-          subject,
-          body,
-          ...(applicationId ? { applicationId } : {}),
-          ...(payload.jobId ? { jobId: payload.jobId } : {}),
-        });
+    queueMailSend(
+      {
+        label: `To ${cleanTo}`,
+        run: () => sendMail(payload),
+        onSent: (sent) => onSent?.(sent.thread?.id ? sent.thread : undefined),
+        onUndo: () => {
+          // The outbox bar reopens it (this dialog and its host may be gone by
+          // now), as written and under this application, never another's prefill.
+          restoreComposeDraft(
+            {
+              to,
+              subject,
+              body,
+              ...(applicationId ? { applicationId } : {}),
+              ...(payload.jobId ? { jobId: payload.jobId } : {}),
+            },
+            runtime,
+          );
+        },
+        ...(sendDelayMs != null ? { delayMs: sendDelayMs } : {}),
       },
-      ...(sendDelayMs != null ? { delayMs: sendDelayMs } : {}),
-    });
+      runtime,
+    );
     onClose();
   };
 

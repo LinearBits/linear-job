@@ -1,5 +1,7 @@
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
-import { useCallback, useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { KeyRoundIcon, Loader2Icon, PlayIcon, Trash2Icon } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
@@ -90,38 +92,39 @@ function scoreTone(score: number): string {
 
 /** Mock interviews: start one for a role, and pick up or review past ones. */
 export function MockInterviewsList() {
-  const [items, setItems] = useState<MockInterview[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const runtime = useAppRuntime();
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
 
-  const load = useCallback((signal?: AbortSignal) => {
-    listMockInterviews(signal)
-      .then((next) => {
-        if (!signal?.aborted) setItems(next);
-      })
-      .catch((err: unknown) => {
-        if (signal?.aborted) return;
-        setError(err instanceof Error ? err.message : 'Could not load your mock interviews');
-        setItems([]);
-      });
-  }, []);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    load(ctrl.signal);
-    return () => ctrl.abort();
-  }, [load]);
+  const listQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mock-interviews'],
+      queryFn: ({ signal }) => listMockInterviews(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const items: MockInterview[] | null = listQuery.isPending ? null : (listQuery.data ?? []);
+  const error =
+    deleteError ??
+    (listQuery.isError
+      ? listQuery.error instanceof Error
+        ? listQuery.error.message
+        : 'Could not load your mock interviews'
+      : null);
 
   const remove = async (id: string) => {
     if (deleting) return;
     setDeleting(id);
-    setError(null);
+    setDeleteError(null);
     try {
       await deleteMockInterview(id);
-      setItems((prev) => prev?.filter((item) => item.id !== id) ?? prev);
+      runtime.queryClient.setQueryData<MockInterview[]>(['jobs', 'mock-interviews'], (prev) =>
+        prev?.filter((item) => item.id !== id) ?? prev,
+      );
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete that interview');
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete that interview');
     } finally {
       setDeleting(null);
       setConfirming(null);
@@ -238,6 +241,7 @@ export function MockInterviewsList() {
 }
 
 function NewMockInterviewForm() {
+  const runtime = useAppRuntime();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const baseId = useId();
@@ -266,33 +270,39 @@ function NewMockInterviewForm() {
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const sourcesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mock-interview-sources'],
+      queryFn: async () => {
+        const [resumeResult, page] = await Promise.all([
+          listResumesResult().catch(() => null),
+          fetchApplicationsPage(100).catch(() => null),
+        ]);
+        const nextResumes: ResumeSummary[] = resumeResult?.ok ? resumeResult.data : [];
+        const apps = (page?.applications ?? [])
+          .filter((app) => app.status !== 'rejected' && app.status !== 'withdrawn')
+          .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
+        return { resumes: nextResumes, applications: apps };
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
-    let alive = true;
-    void Promise.all([
-      listResumesResult().catch(() => null),
-      fetchApplicationsPage(100).catch(() => null),
-    ]).then(([resumeResult, page]) => {
-      if (!alive) return;
-      if (resumeResult?.ok) {
-        setResumes(resumeResult.data);
-        setResumeId((current) => current || resumeResult.data[0]?.id || '');
-      }
-      const apps = (page?.applications ?? [])
-        .filter((app) => app.status !== 'rejected' && app.status !== 'withdrawn')
-        .sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9));
-      setApplications(apps);
-      // A preset the list does not hold (beyond the first page, or closed)
-      // would start an interview for a role the picker is not showing.
-      setApplicationId((current) =>
-        current && apps.some((a) => a.id === current) ? current : apps[0]?.id || '',
-      );
-      if (apps.length === 0 || (hasPresetRole && !presetApplication)) setMode('paste');
-      setLoading(false);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [hasPresetRole, presetApplication]);
+    if (!sourcesQuery.data) return;
+    const { resumes: nextResumes, applications: apps } = sourcesQuery.data;
+    setResumes(nextResumes);
+    setResumeId((current) => current || nextResumes[0]?.id || '');
+    setApplications(apps);
+    // A preset the list does not hold (beyond the first page, or closed)
+    // would start an interview for a role the picker is not showing.
+    setApplicationId((current) =>
+      current && apps.some((a) => a.id === current) ? current : apps[0]?.id || '',
+    );
+    if (apps.length === 0 || (hasPresetRole && !presetApplication)) setMode('paste');
+    setLoading(false);
+  }, [sourcesQuery.data, hasPresetRole, presetApplication]);
 
   const canStart =
     mode === 'pipeline' ? applicationId !== '' : title.trim() !== '' || description.trim() !== '';

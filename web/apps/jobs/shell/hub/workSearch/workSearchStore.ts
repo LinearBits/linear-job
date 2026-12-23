@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   GUEST_OWNER,
   adoptGuestActivities,
@@ -450,44 +452,71 @@ class GuestLog {
   getSnapshot = (): ManualActivitiesState => this.snapshot;
 }
 
-const accountLogs = new Map<ManualActivityOwner, AccountLog>();
-let guestLog: GuestLog | null = null;
-let listening = false;
-
-function listenForDeviceEvents(): void {
-  if (listening || typeof window === 'undefined') return;
-  listening = true;
-  window.addEventListener('storage', (event) => {
-    if (event.key?.startsWith(OUTBOX_PREFIX)) {
-      accountLogs.get(event.key.slice(OUTBOX_PREFIX.length))?.onOutboxChangedElsewhere();
-    }
-  });
-  window.addEventListener('online', () => {
-    for (const log of accountLogs.values()) if (log.hasQueuedChanges()) void log.flush();
-  });
+interface WorkSearchStoreContainer {
+  accountLogs: Map<ManualActivityOwner, AccountLog>;
+  guestLog: GuestLog | null;
+  listening: boolean;
+  stopListening: (() => void) | null;
+  stopCleared: (() => void) | null;
 }
 
-// A signed-out account's log must not flush on the next 'online' event (or any
-// other trigger) under the cookie of whoever signs in after it.
-onAccountStateCleared(() => {
-  for (const log of accountLogs.values()) log.close();
-  accountLogs.clear();
-});
-
-function accountLog(owner: ManualActivityOwner): AccountLog {
-  listenForDeviceEvents();
-  let log = accountLogs.get(owner);
-  if (!log) {
-    log = new AccountLog(owner);
-    accountLogs.set(owner, log);
-  }
+const WORK_SEARCH_STORE_TOKEN = createRuntimeToken<WorkSearchStoreContainer>(
+  'jobs/work-search-store',
+);
+function clearAccountLogs(c: WorkSearchStoreContainer): void {
+  for (const log of c.accountLogs.values()) log.close();
+  c.accountLogs.clear();
+}
+function getContainer(runtime: AppRuntime): WorkSearchStoreContainer {
+  return runtime.get(WORK_SEARCH_STORE_TOKEN, (rt) => {
+    const c: WorkSearchStoreContainer = {
+      accountLogs: new Map(),
+      guestLog: null,
+      listening: false,
+      stopListening: null,
+      stopCleared: null,
+    };
+    const onCleared = () => clearAccountLogs(c);
+    if (typeof window !== 'undefined') {
+      window.addEventListener('linear:account-state-cleared', onCleared);
+      c.stopCleared = () => window.removeEventListener('linear:account-state-cleared', onCleared);
+    } else onAccountStateCleared(onCleared);
+    rt.onAccountReset(() => {
+      clearAccountLogs(c);
+      c.guestLog = null;
+    });
+    return c;
+  });
+}
+function listenForDeviceEvents(c: WorkSearchStoreContainer): void {
+  if (c.listening || typeof window === 'undefined') return;
+  c.listening = true;
+  const onStorage = (e: StorageEvent) => {
+    if (e.key?.startsWith(OUTBOX_PREFIX))
+      c.accountLogs.get(e.key.slice(OUTBOX_PREFIX.length))?.onOutboxChangedElsewhere();
+  };
+  const onOnline = () => {
+    for (const log of c.accountLogs.values()) if (log.hasQueuedChanges()) void log.flush();
+  };
+  window.addEventListener('storage', onStorage);
+  window.addEventListener('online', onOnline);
+  c.stopListening = () => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('online', onOnline);
+    c.listening = false;
+  };
+}
+function accountLog(runtime: AppRuntime, owner: ManualActivityOwner): AccountLog {
+  const c = getContainer(runtime);
+  listenForDeviceEvents(c);
+  let log = c.accountLogs.get(owner);
+  if (!log) c.accountLogs.set(owner, (log = new AccountLog(owner)));
   return log;
 }
-
-function sourceFor(owner: ManualActivityOwner | null): AccountLog | GuestLog | null {
+function sourceFor(runtime: AppRuntime, owner: ManualActivityOwner | null) {
   if (owner === null) return null;
-  if (owner === GUEST_OWNER) return (guestLog ??= new GuestLog());
-  return accountLog(owner);
+  if (owner === GUEST_OWNER) return (getContainer(runtime).guestLog ??= new GuestLog());
+  return accountLog(runtime, owner);
 }
 
 const noSubscription = () => () => {};
@@ -501,7 +530,8 @@ const loadingSnapshot = () => LOADING_STATE;
 export function useManualActivities(
   owner: ManualActivityOwner | null,
 ): ManualActivitiesState & { retry: () => void } {
-  const source = sourceFor(owner);
+  const runtime = useAppRuntime();
+  const source = sourceFor(runtime, owner);
   const state = useSyncExternalStore(
     source ? source.subscribe : noSubscription,
     source ? source.getSnapshot : loadingSnapshot,
@@ -524,30 +554,38 @@ type ActivityInput = Omit<ManualWorkSearchActivity, 'id' | 'createdAt'> & { id?:
  * full or blocked (null).
  */
 export function saveActivity(
+  runtime: AppRuntime,
   owner: ManualActivityOwner,
   input: ActivityInput,
 ): ManualWorkSearchActivity | null {
   if (owner === GUEST_OWNER) return saveManualActivity(owner, input);
-  return accountLog(owner).save(input);
+  return accountLog(runtime, owner).save(input);
 }
 
 /** Removes one activity and returns it, so the caller can offer Undo. */
 export function removeActivity(
+  runtime: AppRuntime,
   owner: ManualActivityOwner,
   id: string,
 ): ManualWorkSearchActivity | null {
   if (owner === GUEST_OWNER) return deleteManualActivity(owner, id);
-  return accountLog(owner).remove(id);
+  return accountLog(runtime, owner).remove(id);
 }
 
 /** Puts a deleted activity back exactly as it was (Undo). */
-export function restoreActivity(owner: ManualActivityOwner, activity: ManualWorkSearchActivity) {
+export function restoreActivity(
+  runtime: AppRuntime,
+  owner: ManualActivityOwner,
+  activity: ManualWorkSearchActivity,
+) {
   if (owner === GUEST_OWNER) restoreManualActivity(owner, activity);
-  else accountLog(owner).restore(activity);
+  else accountLog(runtime, owner).restore(activity);
 }
 
-/** Forgets every loaded log (tests only; the device copies are untouched). */
-export function resetWorkSearchStoreForTests(): void {
-  accountLogs.clear();
-  guestLog = null;
+/** Forgets every loaded log on the given runtime (tests only; the device copies are untouched). */
+export function resetWorkSearchStoreForTests(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const container = getContainer(runtime);
+  clearAccountLogs(container);
+  container.guestLog = null;
 }

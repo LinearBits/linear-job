@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   ArrowUpRightIcon,
   ChevronDownIcon,
@@ -72,6 +74,7 @@ function useSkillPrepPlan(
   role: string,
   jobDescription: string,
 ) {
+  const runtime = useAppRuntime();
   const mappingKey = useMemo(() => JSON.stringify(mapping), [mapping]);
   const settledMapping = useDebouncedValue(mappingKey, 1200);
   const settledRole = useDebouncedValue(role.trim(), 700);
@@ -80,50 +83,95 @@ function useSkillPrepPlan(
   // Refresh rather than quietly swapping it for the plain questions.
   const [aiOn, setAiOn] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [stale, setStale] = useState(false);
-  const [state, setState] = useState<PlanState>({ status: 'loading', plan: null });
-  const lastRefresh = useRef(0);
-  const shownFor = useRef<string | null>(null);
   const inputs = [resumeId, settledMapping, settledRole, settledJd].join('\n');
+  const [activeRequest, setActiveRequest] = useState(() => ({
+    inputs,
+    settledMapping,
+    settledRole,
+    settledJd,
+    aiOn: false,
+    nonce: 0,
+  }));
 
   useEffect(() => {
-    const requested = refreshNonce !== lastRefresh.current;
-    lastRefresh.current = refreshNonce;
-    if (aiOn && !requested && shownFor.current?.startsWith(`${resumeId}\n`)) {
-      setStale(shownFor.current !== inputs);
-      return;
-    }
-    const controller = new AbortController();
-    setState((prev) => ({ status: 'loading', plan: prev.plan }));
-    void fetchSkillPrep(
-      {
-        resumeId,
-        mapping: JSON.parse(settledMapping) as ResumeMapping,
-        targetRole: settledRole,
-        jobDescription: settledJd,
-        useAi: aiOn,
-      },
-      controller.signal,
-    ).then((res) => {
-      if (controller.signal.aborted) return;
-      if (res.ok) {
-        shownFor.current = inputs;
-        setStale(false);
-      }
-      setState((prev) =>
-        res.ok
-          ? { status: 'ready', plan: res.data }
-          : { status: 'error', plan: prev.plan, error: res.error },
-      );
-    });
-    return () => controller.abort();
-  }, [resumeId, settledMapping, settledRole, settledJd, inputs, aiOn, refreshNonce]);
+    if (aiOn && activeRequest.inputs.startsWith(`${resumeId}\n`)) return;
+    setActiveRequest((prev) =>
+      prev.inputs === inputs && prev.aiOn === aiOn && prev.nonce === refreshNonce
+        ? prev
+        : { inputs, settledMapping, settledRole, settledJd, aiOn, nonce: refreshNonce },
+    );
+  }, [aiOn, activeRequest.inputs, inputs, refreshNonce, resumeId, settledJd, settledMapping, settledRole]);
 
-  const refresh = useCallback(() => setRefreshNonce((n) => n + 1), []);
+  const query = useQuery(
+    {
+      queryKey: [
+        'resumes',
+        'skill-prep',
+        resumeId,
+        activeRequest.settledMapping,
+        activeRequest.settledRole,
+        activeRequest.settledJd,
+        activeRequest.aiOn,
+        activeRequest.nonce,
+      ],
+      queryFn: ({ signal }) =>
+        fetchSkillPrep(
+          {
+            resumeId,
+            mapping: JSON.parse(activeRequest.settledMapping) as ResumeMapping,
+            targetRole: activeRequest.settledRole,
+            jobDescription: activeRequest.settledJd,
+            useAi: activeRequest.aiOn,
+          },
+          signal,
+        ),
+      staleTime: Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+
+  const lastPlanRef = useRef<SkillPrepPlan | null>(null);
+  if (query.data?.ok) {
+    lastPlanRef.current = query.data.data;
+  }
+  const stale =
+    aiOn &&
+    activeRequest.inputs.startsWith(`${resumeId}\n`) &&
+    activeRequest.inputs !== inputs;
+
+  const state: PlanState = query.isFetching
+    ? { status: 'loading', plan: lastPlanRef.current }
+    : query.isError || (query.data && !query.data.ok)
+      ? {
+          status: 'error',
+          plan: lastPlanRef.current,
+          error: query.data && !query.data.ok ? query.data.error : 'Failed to load skill prep',
+        }
+      : query.data?.ok
+        ? { status: 'ready', plan: query.data.data }
+        : { status: 'loading', plan: lastPlanRef.current };
+
+  const refresh = useCallback(() => {
+    const nextNonce = refreshNonce + 1;
+    setRefreshNonce(nextNonce);
+    setActiveRequest({ inputs, settledMapping, settledRole, settledJd, aiOn, nonce: nextNonce });
+  }, [aiOn, inputs, refreshNonce, settledJd, settledMapping, settledRole]);
+
   const sharpenWithAi = useCallback(() => {
+    const nextNonce = refreshNonce + 1;
     setAiOn(true);
-    setRefreshNonce((n) => n + 1);
-  }, []);
+    setRefreshNonce(nextNonce);
+    setActiveRequest({
+      inputs,
+      settledMapping,
+      settledRole,
+      settledJd,
+      aiOn: true,
+      nonce: nextNonce,
+    });
+  }, [inputs, refreshNonce, settledJd, settledMapping, settledRole]);
+
   return { state, stale, refresh, sharpenWithAi };
 }
 
@@ -272,6 +320,7 @@ export function SkillInterviewPrep({
     role,
     jobDescription,
   );
+  const runtime = useAppRuntime();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [practised, setPractised] = useState<Set<string>>(() => readPractised(resumeId));
   const practisedRef = useRef(practised);
@@ -279,26 +328,36 @@ export function SkillInterviewPrep({
   const [postingOnly, setPostingOnly] = useState(false);
   const connectAi = useJobsConnectAIOptional();
 
+  const syncedQuery = useQuery(
+    {
+      queryKey: ['resumes', 'skill-prep-synced', resumeId],
+      queryFn: ({ signal }) => fetchSyncedTechPrepState(signal),
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
     setPractised(readPractised(resumeId));
-    const controller = new AbortController();
-    void fetchSyncedTechPrepState(controller.signal).then((cloudIds) => {
-      if (controller.signal.aborted || !cloudIds || cloudIds.length === 0) return;
-      setPractised((prev) => {
-        const next = new Set(prev);
-        let changed = false;
-        for (const id of cloudIds) {
-          if (!next.has(id)) {
-            next.add(id);
-            changed = true;
-          }
-        }
-        if (changed) writePractised(resumeId, next);
-        return changed ? next : prev;
-      });
-    });
-    return () => controller.abort();
   }, [resumeId]);
+
+  useEffect(() => {
+    const cloudIds = syncedQuery.data;
+    if (!cloudIds || cloudIds.length === 0) return;
+    setPractised((prev) => {
+      const next = new Set(prev);
+      let changed = false;
+      for (const id of cloudIds) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      if (changed) writePractised(resumeId, next);
+      return changed ? next : prev;
+    });
+  }, [resumeId, syncedQuery.data]);
 
   const markPractised = useCallback(
     (skillId: string, questionId: string) => {

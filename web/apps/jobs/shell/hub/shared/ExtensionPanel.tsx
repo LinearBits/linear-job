@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   CheckIcon,
@@ -53,6 +54,7 @@ const STORE_ICONS: Record<ExtensionStoreLabel, React.ReactNode> = {
  * for this Chrome and for a self-hosted AI Apply worker alike.
  */
 export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
+  const runtime = useAppRuntime();
   const signedIn = useSignedIn();
   // A connection key is the member's credential (the runner signs in to employer
   // sites with it): an impersonating admin never mints one.
@@ -191,6 +193,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       pairBrowser: bridge.pairBrowser,
       deviceName,
       aiApply,
+      runtime,
     });
     const listed = out.device;
     if (listed) setDevices((current) => [listed, ...current.filter((d) => d.id !== listed.id)]);
@@ -226,7 +229,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setPairedNotice(null);
     try {
       const revoked = await revokeOtherExtensionDevices(keepId);
-      for (const device of devices) if (device.id !== keepId) forgetHeldKey(device.id);
+      for (const device of devices) if (device.id !== keepId) forgetHeldKey(device.id, runtime);
       setDevices((current) => current.filter((item) => item.id === keepId));
       setPairedNotice(
         revoked === 1 ? 'Revoked 1 other browser.' : `Revoked ${revoked} other browsers.`,
@@ -264,7 +267,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setError(null);
     try {
       await revokeExtensionDevice(device.id);
-      forgetHeldKey(device.id);
+      forgetHeldKey(device.id, runtime);
       setDevices((current) => current.filter((item) => item.id !== device.id));
       if (device.id === newTokenDeviceId) {
         setNewToken(null);

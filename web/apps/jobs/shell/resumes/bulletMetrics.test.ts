@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import {
   dismissMetricNudge,
   isMetricNudgeDismissed,
@@ -10,7 +11,8 @@ import {
 } from './bulletMetrics';
 
 describe('bulletMetrics', () => {
-  afterEach(() => resetMetricNudgeDismissals());
+  const runtime = createTestRuntime();
+  afterEach(() => resetMetricNudgeDismissals(runtime));
 
   it('requires min length before lacking a metric', () => {
     expect(lacksMetric('Short')).toBe(false);
@@ -34,8 +36,8 @@ describe('bulletMetrics', () => {
 
   it('tracks session dismissals by key', () => {
     const key = metricNudgeKey('Led the migration');
-    expect(isMetricNudgeDismissed(key)).toBe(false);
-    dismissMetricNudge(key);
-    expect(isMetricNudgeDismissed(key)).toBe(true);
+    expect(isMetricNudgeDismissed(key, runtime)).toBe(false);
+    dismissMetricNudge(key, runtime);
+    expect(isMetricNudgeDismissed(key, runtime)).toBe(true);
   });
 });

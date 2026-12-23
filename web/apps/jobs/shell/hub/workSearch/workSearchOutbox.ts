@@ -34,7 +34,15 @@ export const OUTBOX_PREFIX = 'linear-pad:jobs:work-search-outbox:';
 export const IMPORT_CHUNK = 100;
 export const REFRESH_EVERY_MS = 5_000;
 
-export const EMPTY_IDS: ReadonlySet<string> = new Set();
+export const EMPTY_IDS: ReadonlySet<string> = {
+  size: 0,
+  has: () => false,
+  forEach: () => {},
+  entries: () => [][Symbol.iterator](),
+  keys: () => [][Symbol.iterator](),
+  values: () => [][Symbol.iterator](),
+  [Symbol.iterator]: () => [][Symbol.iterator](),
+} as ReadonlySet<string>;
 
 export const LOADING_STATE: ManualActivitiesState = {
   status: 'loading',

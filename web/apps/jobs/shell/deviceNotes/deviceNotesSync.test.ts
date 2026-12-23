@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { DEFAULT_PAD, type InterviewPrepPadState } from './interviewPad';
 
 const api = vi.hoisted(() => ({
@@ -153,13 +154,14 @@ describe('syncing a role note', () => {
       return saved(text);
     });
 
+    const runtime = createTestRuntime();
     writeLocalRoleNote(JOB, OWNER, 'First');
     markNote(OWNER, roleNoteKey(JOB), 'pending');
-    const first = syncRoleNote(OWNER, JOB);
+    const first = syncRoleNote(OWNER, JOB, { runtime });
     await vi.waitFor(() => expect(api.saveRoleNote).toHaveBeenCalledTimes(1));
     writeLocalRoleNote(JOB, OWNER, 'Second');
     markEdited(OWNER, roleNoteKey(JOB));
-    const second = syncRoleNote(OWNER, JOB);
+    const second = syncRoleNote(OWNER, JOB, { runtime });
     release();
     await Promise.all([first, second]);
 

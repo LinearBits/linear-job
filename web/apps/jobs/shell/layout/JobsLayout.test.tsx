@@ -5,6 +5,8 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider, useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { setUnifiedRailVisible } from '@/lib/chrome/unifiedRail';
 import { writeSignedInHint } from '@/store/auth/signedInHint';
 import { jobsAccountScope, resetJobsAccountScopeForTests } from '@jobs/store/jobsAccountScope';
@@ -59,28 +61,34 @@ vi.mock('@jobs/shell/roles/rolesDialogStore', () => ({ RolesDialogHost: () => nu
 
 import { JobsLayout } from './JobsLayout';
 
+let runtime = createTestRuntime();
+
 /** A page that reads its account once, on mount, like the Offer Comparison. */
 function Page() {
-  const [account] = useState(jobsAccountScope);
+  const rt = useAppRuntime();
+  const [account] = useState(() => jobsAccountScope(rt));
   return <p data-testid="page-account">{account}</p>;
 }
 
 function tree() {
   return (
-    <MemoryRouter>
-      <Routes>
-        <Route element={<JobsLayout />}>
-          <Route index element={<Page />} />
-        </Route>
-      </Routes>
-    </MemoryRouter>
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <Routes>
+          <Route element={<JobsLayout />}>
+            <Route index element={<Page />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </RuntimeProvider>
   );
 }
 
 afterEach(() => {
   cleanup();
   writeSignedInHint(false);
-  resetJobsAccountScopeForTests();
+  resetJobsAccountScopeForTests(runtime);
+  runtime = createTestRuntime();
   setUnifiedRailVisible(false);
   Object.assign(header, { available: false, phone: false });
   Object.assign(auth, {

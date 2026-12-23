@@ -6,9 +6,14 @@ import {
   TriangleAlertIcon,
   UploadIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
-import { clearDailyJobLimit, dailyJobLimit } from '@jobs/platform/api/dailyJobLimitSignal';
+import {
+  clearDailyJobLimit,
+  dailyJobLimit,
+  useDailyJobLimit,
+} from '@jobs/platform/api/dailyJobLimitSignal';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '../PipelineDialog';
 import type { ApplicationUrlInput } from './applicationsByUrlApi';
@@ -61,6 +66,8 @@ export function CsvImportDialog({
   onClose: () => void;
   onDone: (summary: CsvImportSummary) => void;
 }) {
+  const runtime = useAppRuntime();
+  useDailyJobLimit();
   const id = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef(false);
@@ -169,7 +176,7 @@ export function CsvImportDialog({
   const runImport = async () => {
     if (running || ready.length === 0) return;
     cancelRef.current = false;
-    clearDailyJobLimit();
+    clearDailyJobLimit(runtime);
     setRunning(true);
     setProgress(0);
     const results = new Map<number, Outcome>();
@@ -220,7 +227,7 @@ export function CsvImportDialog({
       setOutcomes(new Map(results));
       setProgress(results.size);
       // Every later row would be refused too. The rest of the sheet can go in another day.
-      if (dailyJobLimit()) break;
+      if (dailyJobLimit(runtime)) break;
     }
     if (aliveRef.current) setRunning(false);
   };

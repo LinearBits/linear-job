@@ -1,6 +1,8 @@
-import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { AlertTriangleIcon, Loader2Icon, SendIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
+  attachMailOutboxRuntime,
   hasPendingMail,
   outboxSnapshot,
   restoredDraftsSnapshot,
@@ -30,6 +32,7 @@ function useNow(active: boolean): number {
 }
 
 function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
+  const runtime = useAppRuntime();
   const left = Math.max(0, Math.ceil((item.dueAt - now) / 1000));
   const progress =
     item.status === 'pending' && item.delayMs > 0
@@ -80,7 +83,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             type="button"
             className="mx-text-btn"
             aria-label={`Undo send: ${item.label}`}
-            onClick={() => undoMailSend(item.id)}
+            onClick={() => undoMailSend(item.id, runtime)}
           >
             Undo
           </button>
@@ -89,7 +92,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             type="button"
             className="mx-text-btn"
             aria-label={`Send now: ${item.label}`}
-            onClick={() => sendMailNow(item.id)}
+            onClick={() => sendMailNow(item.id, runtime)}
           >
             Send now
           </button>
@@ -101,7 +104,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             type="button"
             className="mx-text-btn"
             aria-label={`Retry send: ${item.label}`}
-            onClick={() => sendMailNow(item.id)}
+            onClick={() => sendMailNow(item.id, runtime)}
           >
             Retry
           </button>
@@ -111,7 +114,7 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
             className="mx-text-btn"
             aria-label={`Edit: ${item.label}`}
             title="Back to the draft, to fix it or throw it away"
-            onClick={() => restoreFailedMailSend(item.id)}
+            onClick={() => restoreFailedMailSend(item.id, runtime)}
           >
             Edit
           </button>
@@ -135,12 +138,20 @@ function OutboxRow({ item, now }: { item: OutboxItem; now: number }) {
  * page the reader is on now: the dialog that sent it may be gone.
  */
 export function MailOutboxBar() {
-  const items = useSyncExternalStore(subscribeOutbox, outboxSnapshot, outboxSnapshot);
-  const drafts = useSyncExternalStore(
-    subscribeRestoredDrafts,
-    restoredDraftsSnapshot,
-    restoredDraftsSnapshot,
+  const runtime = useAppRuntime();
+  useEffect(() => attachMailOutboxRuntime(runtime), [runtime]);
+  const subOutbox = useCallback(
+    (listener: () => void) => subscribeOutbox(listener, runtime),
+    [runtime],
   );
+  const getOutbox = useCallback(() => outboxSnapshot(runtime), [runtime]);
+  const subDrafts = useCallback(
+    (listener: () => void) => subscribeRestoredDrafts(listener, runtime),
+    [runtime],
+  );
+  const getDrafts = useCallback(() => restoredDraftsSnapshot(runtime), [runtime]);
+  const items = useSyncExternalStore(subOutbox, getOutbox, getOutbox);
+  const drafts = useSyncExternalStore(subDrafts, getDrafts, getDrafts);
   const now = useNow(items.some((item) => item.status === 'pending'));
   const waiting = items.length + drafts.length;
   const draft = drafts[0];
@@ -149,13 +160,13 @@ export function MailOutboxBar() {
   useEffect(() => {
     if (waiting === 0) return;
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasPendingMail()) return;
+      if (!hasPendingMail(runtime)) return;
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
-  }, [waiting]);
+  }, [runtime, waiting]);
 
   return (
     <>
@@ -172,7 +183,7 @@ export function MailOutboxBar() {
             key={draft.id}
             isOpen
             // Sent again (a new outbox row) or deliberately thrown away.
-            onClose={() => settleRestoredDraft(draft.id)}
+            onClose={() => settleRestoredDraft(draft.id, runtime)}
             initial={{
               to: draft.to,
               subject: draft.subject,

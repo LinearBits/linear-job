@@ -1,6 +1,8 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import {
@@ -15,136 +17,210 @@ import { listGuestApplicationsAsApi } from '@jobs/store/guestPersistence';
 
 /**
  * The two Pipeline badges — active applications on the nav item, unread inbox
- * on the Inbox tab. Module state so the pages that change the numbers (a card
- * moved, a thread read) update the chrome at once, without a refetch.
+ * on the Inbox tab. Broadcast via DOM events so pages that change the numbers
+ * update the chrome at once; all mutable state lives on AppRuntime.
  */
 interface BadgeState {
   active: number | null;
   unread: number;
 }
 
-let state: BadgeState = { active: null, unread: 0 };
-const listeners = new Set<() => void>();
-let activeRefreshVersion = 0;
-let inboxRefreshVersion = 0;
-
-function publish(next: Partial<BadgeState>): void {
-  const merged = { ...state, ...next };
-  if (merged.active === state.active && merged.unread === state.unread) return;
-  state = merged;
-  for (const listener of listeners) listener();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-const read = (): BadgeState => state;
-
-export function publishActiveApplications(count: number): void {
-  activeRefreshVersion += 1;
-  publish({ active: Math.max(0, count) });
-}
-
-export function publishInboxUnread(count: number): void {
-  inboxRefreshVersion += 1;
-  publish({ unread: Math.max(0, count) });
-}
-
+const BADGE_EVENT = 'linear-jobs:pipeline-badges';
 const RECOUNT_DELAY_MS = 400;
+const EVENT_REFRESH_MS = 500;
 /** A guest's pipeline lives on this device, under no account. */
 const GUEST = '';
-let activeWatchers = 0;
-let activeAccountKey: string | null = null;
-let stopActiveWatch: (() => void) | null = null;
 
-function recountActiveApplications(): void {
-  const accountKey = activeAccountKey;
+interface PipelineBadgesStore {
+  state: BadgeState;
+  listeners: Set<() => void>;
+  activeRefreshVersion: number;
+  inboxRefreshVersion: number;
+  activeWatchers: number;
+  activeAccountKey: string | null;
+  stopActiveWatch: (() => void) | null;
+  inboxWatchers: Map<symbol, string>;
+  inboxAccountKey: string | null;
+  stopInboxWatch: (() => void) | null;
+  refreshTimer: ReturnType<typeof setTimeout> | null;
+  countedThroughId: number;
+  pendingEventId: number;
+}
+
+const PIPELINE_BADGES_TOKEN = createRuntimeToken<PipelineBadgesStore>('jobs/pipeline-badges');
+
+function getStore(runtime: AppRuntime): PipelineBadgesStore {
+  return runtime.get(PIPELINE_BADGES_TOKEN, (rt) => {
+    const store: PipelineBadgesStore = {
+      state: { active: null, unread: 0 },
+      listeners: new Set(),
+      activeRefreshVersion: 0,
+      inboxRefreshVersion: 0,
+      activeWatchers: 0,
+      activeAccountKey: null,
+      stopActiveWatch: null,
+      inboxWatchers: new Map(),
+      inboxAccountKey: null,
+      stopInboxWatch: null,
+      refreshTimer: null,
+      countedThroughId: 0,
+      pendingEventId: 0,
+    };
+    rt.onAccountReset(() => {
+      store.activeRefreshVersion += 1;
+      store.inboxRefreshVersion += 1;
+      store.stopActiveWatch?.();
+      store.stopActiveWatch = null;
+      store.stopInboxWatch?.();
+      store.stopInboxWatch = null;
+      if (store.refreshTimer) clearTimeout(store.refreshTimer);
+      store.refreshTimer = null;
+      store.activeAccountKey = null;
+      store.inboxAccountKey = null;
+      store.countedThroughId = 0;
+      store.pendingEventId = 0;
+      publish(store, { active: null, unread: 0 });
+    });
+    return store;
+  });
+}
+
+function publish(store: PipelineBadgesStore, next: Partial<BadgeState>): void {
+  const merged = { ...store.state, ...next };
+  if (merged.active === store.state.active && merged.unread === store.state.unread) return;
+  store.state = merged;
+  for (const listener of store.listeners) listener();
+}
+
+export function publishActiveApplications(count: number, runtime?: AppRuntime): void {
+  const clamped = Math.max(0, count);
+  if (runtime) {
+    const store = getStore(runtime);
+    store.activeRefreshVersion += 1;
+    publish(store, { active: clamped });
+  }
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { active: clamped } }));
+  }
+}
+
+export function publishInboxUnread(count: number, runtime?: AppRuntime): void {
+  const clamped = Math.max(0, count);
+  if (runtime) {
+    const store = getStore(runtime);
+    store.inboxRefreshVersion += 1;
+    publish(store, { unread: clamped });
+  }
+  if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+    window.dispatchEvent(new CustomEvent<Partial<BadgeState>>(BADGE_EVENT, { detail: { unread: clamped } }));
+  }
+}
+
+function recountActiveApplications(store: PipelineBadgesStore): void {
+  const accountKey = store.activeAccountKey;
   if (accountKey === GUEST) {
-    publishActiveApplications(
-      listGuestApplicationsAsApi().filter((app) => isActiveStatus(app.status)).length,
-    );
+    store.activeRefreshVersion += 1;
+    publish(store, {
+      active: listGuestApplicationsAsApi().filter((app) => isActiveStatus(app.status)).length,
+    });
     return;
   }
-  const version = ++activeRefreshVersion;
+  const version = ++store.activeRefreshVersion;
   void fetchApplicationCounts().then((counts) => {
-    if (!counts || version !== activeRefreshVersion || accountKey !== activeAccountKey) return;
+    if (!counts || version !== store.activeRefreshVersion || accountKey !== store.activeAccountKey) return;
     const { tentative = 0, saved, applied, interviewing, offer } = counts;
-    publishActiveApplications(tentative + saved + applied + interviewing + offer);
+    store.activeRefreshVersion += 1;
+    publish(store, { active: Math.max(0, tentative + saved + applied + interviewing + offer) });
   });
 }
 
 /** One count and one listener however many badges are mounted. */
-function watchActiveApplications(accountKey: string): () => void {
-  activeWatchers += 1;
-  if (activeAccountKey !== accountKey) {
-    if (activeAccountKey !== null) publish({ active: null });
-    activeAccountKey = accountKey;
-    stopActiveWatch?.();
-    stopActiveWatch = null;
+function watchActiveApplications(store: PipelineBadgesStore, accountKey: string): () => void {
+  store.activeWatchers += 1;
+  if (store.activeAccountKey !== accountKey) {
+    if (store.activeAccountKey !== null) publish(store, { active: null });
+    store.activeAccountKey = accountKey;
+    store.stopActiveWatch?.();
+    store.stopActiveWatch = null;
   }
-  if (!stopActiveWatch) {
-    recountActiveApplications();
+  if (!store.stopActiveWatch) {
+    recountActiveApplications(store);
     // Saves from search, the match deck, or matches land outside Pipeline;
     // a burst of them (bulk save) costs one re-read.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = onApplicationsChanged(() => {
       clearTimeout(timer);
-      timer = setTimeout(recountActiveApplications, RECOUNT_DELAY_MS);
+      timer = setTimeout(() => recountActiveApplications(store), RECOUNT_DELAY_MS);
     });
-    stopActiveWatch = () => {
+    store.stopActiveWatch = () => {
       clearTimeout(timer);
       stop();
     };
   }
   return () => {
-    activeWatchers -= 1;
-    if (activeWatchers > 0) return;
-    activeRefreshVersion += 1;
-    stopActiveWatch?.();
-    stopActiveWatch = null;
+    store.activeWatchers -= 1;
+    if (store.activeWatchers > 0) return;
+    store.activeRefreshVersion += 1;
+    store.stopActiveWatch?.();
+    store.stopActiveWatch = null;
   };
+}
+
+function useBadgeStore(store: PipelineBadgesStore): BadgeState {
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const detail = (event as CustomEvent<Partial<BadgeState>>).detail;
+      if (!detail) return;
+      if (detail.active !== undefined) store.activeRefreshVersion += 1;
+      if (detail.unread !== undefined) store.inboxRefreshVersion += 1;
+      publish(store, detail);
+    };
+    window.addEventListener(BADGE_EVENT, handler);
+    return () => window.removeEventListener(BADGE_EVENT, handler);
+  }, [store]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      store.listeners.add(listener);
+      return () => {
+        store.listeners.delete(listener);
+      };
+    },
+    [store],
+  );
+  const read = useCallback(() => store.state, [store]);
+  return useSyncExternalStore(subscribe, read, read);
 }
 
 /** Active applications (saved through offer); null until known. */
 export function useActiveApplicationsCount(): number | null {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const signedIn = useSignedIn();
   const { loading, userId } = useAuth();
   const accountKey = signedIn ? userId : GUEST;
   useEffect(() => {
     if (loading || accountKey === null) return;
-    return watchActiveApplications(accountKey);
-  }, [loading, accountKey]);
-  const active = useSyncExternalStore(subscribe, read, read).active;
+    return watchActiveApplications(store, accountKey);
+  }, [store, loading, accountKey]);
+  const active = useBadgeStore(store).active;
   return loading ? null : active;
 }
 
-const EVENT_REFRESH_MS = 500;
-const inboxWatchers = new Map<symbol, string>();
-let inboxAccountKey: string | null = null;
-let stopInboxWatch: (() => void) | null = null;
-let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-/** Every notification up to this ID is already in the published count. */
-let countedThroughId = 0;
-/** Newest event waiting on the timer; Infinity for a tick that carries no ID. */
-let pendingEventId = 0;
-
-function refreshInboxUnread(): void {
-  const accountKey = inboxAccountKey;
+function refreshInboxUnread(store: PipelineBadgesStore): void {
+  const accountKey = store.inboxAccountKey;
   if (!accountKey) return;
-  const version = ++inboxRefreshVersion;
+  const version = ++store.inboxRefreshVersion;
   void getCandidateInboxActivity()
     .then(({ unread, newestNotificationId }) => {
       if (
-        version === inboxRefreshVersion &&
-        inboxAccountKey === accountKey &&
-        [...inboxWatchers.values()].includes(accountKey)
+        version === store.inboxRefreshVersion &&
+        store.inboxAccountKey === accountKey &&
+        [...store.inboxWatchers.values()].includes(accountKey)
       ) {
-        countedThroughId = newestNotificationId;
-        publishInboxUnread(unread);
+        store.countedThroughId = newestNotificationId;
+        store.inboxRefreshVersion += 1;
+        publish(store, { unread: Math.max(0, unread) });
       }
     })
     .catch(() => undefined);
@@ -154,44 +230,47 @@ function refreshInboxUnread(): void {
  * A burst of live events costs one re-read. A new tab's stream replays the
  * whole backlog in batches seconds apart, so events already counted cost none.
  */
-function scheduleInboxRefresh(event: LiveNotificationEvent): void {
+function scheduleInboxRefresh(store: PipelineBadgesStore, event: LiveNotificationEvent): void {
   const eventId = event.scope === 'candidate' ? event.id : undefined;
-  pendingEventId = Math.max(pendingEventId, eventId ?? Infinity);
-  if (refreshTimer) clearTimeout(refreshTimer);
-  refreshTimer = setTimeout(() => {
-    refreshTimer = null;
-    const newest = pendingEventId;
-    pendingEventId = 0;
-    if (newest > countedThroughId) refreshInboxUnread();
+  store.pendingEventId = Math.max(store.pendingEventId, eventId ?? Infinity);
+  if (store.refreshTimer) clearTimeout(store.refreshTimer);
+  store.refreshTimer = setTimeout(() => {
+    store.refreshTimer = null;
+    const newest = store.pendingEventId;
+    store.pendingEventId = 0;
+    if (newest > store.countedThroughId) refreshInboxUnread(store);
   }, EVENT_REFRESH_MS);
 }
 
 /** One live subscription however many badges are mounted. */
-function watchInbox(accountKey: string): () => void {
+function watchInbox(store: PipelineBadgesStore, accountKey: string): () => void {
   const token = Symbol();
-  inboxWatchers.set(token, accountKey);
-  if (inboxAccountKey !== accountKey) {
-    inboxAccountKey = accountKey;
-    countedThroughId = 0;
-    pendingEventId = 0;
-    if (refreshTimer) clearTimeout(refreshTimer);
-    refreshTimer = null;
-    stopInboxWatch?.();
-    stopInboxWatch = null;
-    publishInboxUnread(0);
+  store.inboxWatchers.set(token, accountKey);
+  if (store.inboxAccountKey !== accountKey) {
+    store.inboxAccountKey = accountKey;
+    store.countedThroughId = 0;
+    store.pendingEventId = 0;
+    if (store.refreshTimer) clearTimeout(store.refreshTimer);
+    store.refreshTimer = null;
+    store.stopInboxWatch?.();
+    store.stopInboxWatch = null;
+    store.inboxRefreshVersion += 1;
+    publish(store, { unread: 0 });
   }
-  if (!stopInboxWatch) {
-    refreshInboxUnread();
-    stopInboxWatch = subscribeNotificationEvents({ onEvent: scheduleInboxRefresh });
+  if (!store.stopInboxWatch) {
+    refreshInboxUnread(store);
+    store.stopInboxWatch = subscribeNotificationEvents({
+      onEvent: (event) => scheduleInboxRefresh(store, event),
+    });
   }
   return () => {
-    inboxWatchers.delete(token);
-    if ([...inboxWatchers.values()].includes(inboxAccountKey ?? '')) return;
-    inboxRefreshVersion += 1;
-    if (refreshTimer) clearTimeout(refreshTimer);
-    refreshTimer = null;
-    stopInboxWatch?.();
-    stopInboxWatch = null;
+    store.inboxWatchers.delete(token);
+    if ([...store.inboxWatchers.values()].includes(store.inboxAccountKey ?? '')) return;
+    store.inboxRefreshVersion += 1;
+    if (store.refreshTimer) clearTimeout(store.refreshTimer);
+    store.refreshTimer = null;
+    store.stopInboxWatch?.();
+    store.stopInboxWatch = null;
   };
 }
 
@@ -200,6 +279,8 @@ function watchInbox(accountKey: string): () => void {
  * is private, and even its count is not shown.
  */
 export function useInboxUnread(): number {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const signedIn = useSignedIn();
   const { userId } = useAuth();
   const { hidden } = useJobsPrivateSurface();
@@ -208,11 +289,12 @@ export function useInboxUnread(): number {
   const accountKey = signedIn && !hidden && inboxOn ? userId : null;
   useEffect(() => {
     if (!accountKey) {
-      publishInboxUnread(0);
+      store.inboxRefreshVersion += 1;
+      publish(store, { unread: 0 });
       return;
     }
-    return watchInbox(accountKey);
-  }, [accountKey]);
-  const unread = useSyncExternalStore(subscribe, read, read).unread;
+    return watchInbox(store, accountKey);
+  }, [store, accountKey]);
+  const unread = useBadgeStore(store).unread;
   return accountKey ? unread : 0;
 }

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { BookOpenCheckIcon, RefreshCwIcon, ScaleIcon, SearchIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Notice } from '@linearbits/design/components';
 import { useVisibleRevalidation } from '@jobs/shell/market/useVisibleRevalidation';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -34,7 +36,6 @@ import {
   getSalaryInsights,
   SALARY_CURRENCIES,
   titleSearchKey,
-  type SalaryInsightsResponse,
 } from './salaryInsightsApi';
 import { SalaryRoleFilter } from './SalaryRoleFilter';
 import { SalaryMethodology } from './SalaryMethodology';
@@ -81,6 +82,7 @@ export function SalaryInsightsPage({
   /** The tab panel `views` controls: this page's body below the command row. */
   viewPanel?: MarketViewPanel;
 }) {
+  const { queryClient } = useAppRuntime();
   const [searchParams, setSearchParams] = useSearchParams();
   const windowValue = readWindow(searchParams.get('window'));
   const windowDays = Number(windowValue);
@@ -95,7 +97,6 @@ export function SalaryInsightsPage({
   const [searchInput, setSearchInput] = useState(search);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [preparing, setPreparing] = useState(false);
   const recheckedRef = useRef<string | null>(null);
   const [offersOpen, setOffersOpen] = useState(false);
@@ -111,63 +112,56 @@ export function SalaryInsightsPage({
     },
     [],
   );
+
+  const titleQuery = search.trim();
+  const salaryQuery = useQuery(
+    {
+      queryKey: ['jobs', 'salaryInsights', country, currency, windowDays, role, titleQuery, reloadKey],
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async ({ signal }) => {
+        setPreparing(false);
+        const result = await getSalaryInsights({
+          country,
+          currency,
+          windowDays,
+          role,
+          titleQuery,
+          onPreparing: () => {
+            if (!signal.aborted) setPreparing(true);
+          },
+          signal,
+        });
+        if (!signal.aborted) setPreparing(false);
+        if (!result) throw new Error('Salary insights unavailable');
+        return { data: result, role, search: titleQuery };
+      },
+    },
+    queryClient,
+  );
+  const lastSalaryRef = useRef<typeof salaryQuery.data>(undefined);
+  if (salaryQuery.data !== undefined) lastSalaryRef.current = salaryQuery.data;
+  const displayedSalary = salaryQuery.data ?? lastSalaryRef.current;
+  const load: Load = displayedSalary
+    ? {
+        status: 'ready',
+        data: displayedSalary.data,
+        role: displayedSalary.role,
+        search: displayedSalary.search,
+        refreshing: salaryQuery.isFetching,
+        staleError: salaryQuery.isError,
+      }
+    : salaryQuery.isError
+      ? { status: 'error' }
+      : { status: 'loading' };
   const markRead = useVisibleRevalidation(
     10 * 60_000,
     () => setReloadKey((key) => key + 1),
     load.status !== 'ready' || !load.data.preview,
   );
-
-  const titleQuery = search.trim();
   useEffect(() => {
-    const controller = new AbortController();
-    markRead();
-    setPreparing(false);
-    setLoad((current) =>
-      current.status === 'ready'
-        ? { ...current, refreshing: true, staleError: false }
-        : { status: 'loading' },
-    );
-    getSalaryInsights({
-      country,
-      currency,
-      windowDays,
-      role,
-      titleQuery,
-      onPreparing: () => {
-        if (!controller.signal.aborted) setPreparing(true);
-      },
-      signal: controller.signal,
-    })
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        setPreparing(false);
-        setLoad((current) => {
-          if (data) {
-            return {
-              status: 'ready',
-              data,
-              role,
-              search: titleQuery,
-              refreshing: false,
-              staleError: false,
-            };
-          }
-          return current.status === 'ready'
-            ? { ...current, refreshing: false, staleError: true }
-            : { status: 'error' };
-        });
-      })
-      .catch(() => {
-        if (controller.signal.aborted) return;
-        setPreparing(false);
-        setLoad((current) =>
-          current.status === 'ready'
-            ? { ...current, refreshing: false, staleError: true }
-            : { status: 'error' },
-        );
-      });
-    return () => controller.abort();
-  }, [country, currency, markRead, reloadKey, role, titleQuery, windowDays]);
+    if (salaryQuery.isFetching) markRead();
+  }, [markRead, salaryQuery.isFetching]);
 
   // Older figures come with a newer set already being computed: look once
   // more shortly, so the page catches up without a manual refresh.

@@ -1,4 +1,5 @@
 import { lazy, Suspense, useContext, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   AlertTriangleIcon,
   CalendarRangeIcon,
@@ -144,13 +145,14 @@ export function WorkSearchPage() {
     setLogModalOpen(true);
   };
 
+  const runtime = useAppRuntime();
   const handleDeleteActivity = (id: string) => {
     if (owner === null) return;
-    const removed = removeActivity(owner, id);
+    const removed = removeActivity(runtime, owner, id);
     if (!removed) return;
     toast(`Deleted “${removed.organization || 'the activity'}” from your record.`, 'info', {
       label: 'Undo',
-      onClick: () => restoreActivity(owner, removed),
+      onClick: () => restoreActivity(runtime, owner, removed),
     });
   };
 

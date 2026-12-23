@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
 import {
   acceptEmployerInvitation,
@@ -23,24 +25,20 @@ export function PendingInvitations({
   onAccepted: (organization: EmployerOrganization) => void;
   className?: string;
 }) {
+  const { queryClient } = useAppRuntime();
   const { hidden } = useJobsPrivateSurface();
-  const [invitations, setInvitations] = useState<EmployerInvitation[]>([]);
+  const invitationsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'employerInvitations'],
+      enabled: !hidden,
+      staleTime: 0,
+      queryFn: () => listEmployerInvitations(),
+    },
+    queryClient,
+  );
+  const invitations = hidden ? [] : (invitationsQuery.data ?? []);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (hidden) return;
-    let active = true;
-    listEmployerInvitations().then(
-      (next) => {
-        if (active) setInvitations(next);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [hidden]);
 
   const answer = useCallback(
     async (invitation: EmployerInvitation, accept: boolean) => {
@@ -49,14 +47,16 @@ export function PendingInvitations({
       try {
         if (accept) onAccepted(await acceptEmployerInvitation(invitation.id));
         else await declineEmployerInvitation(invitation.id);
-        setInvitations((current) => current.filter((item) => item.id !== invitation.id));
+        queryClient.setQueryData<EmployerInvitation[]>(['jobs', 'employerInvitations'], (current) =>
+          (current ?? []).filter((item) => item.id !== invitation.id),
+        );
       } catch (nextError) {
         setError(compactError(nextError));
       } finally {
         setBusyId('');
       }
     },
-    [onAccepted],
+    [onAccepted, queryClient],
   );
 
   if (hidden || !invitations.length) return null;

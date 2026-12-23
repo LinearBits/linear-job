@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import { isGuestResumeId, listGuestResumeSummaries } from '@jobs/store/guestPersistence';
 import {
@@ -21,6 +23,7 @@ export function useResumeListState({
   useLocalResumes: boolean;
   activeResume: Resume | null;
 }) {
+  const runtime = useAppRuntime();
   const [resumes, setResumes] = useState<ResumeSummary[]>([]);
   const [listLoaded, setListLoaded] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -84,44 +87,49 @@ export function useResumeListState({
     [resumes],
   );
 
+  const pollStartedAtRef = useRef<number>(0);
   useEffect(() => {
-    if (useLocalResumes || !processingIds) return;
-    const ids = processingIds.split(',');
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const startedAt = Date.now();
+    pollStartedAtRef.current = processingIds ? Date.now() : 0;
+  }, [processingIds]);
 
-    const poll = async () => {
-      if (Date.now() - startedAt > RESUME_PROCESS_POLL_MAX_MS) return;
-      const results = await Promise.all(
-        ids.map(async (id) => {
-          const res = await getResumeResult(id);
-          return res.ok ? res.data : null;
-        }),
-      );
-      if (!alive) return;
-      const settled = results.filter(
-        (r): r is Resume => r !== null && r.parseStatus !== 'processing',
-      );
-      if (settled.length > 0) {
-        // Patching a settled row shrinks `processingIds`, which re-runs this
-        // effect with the smaller set and naturally stops once none remain.
-        setResumes((prev) =>
-          prev.map((s) => {
-            const done = settled.find((r) => r.id === s.id);
-            return done ? summaryOf(done) : s;
+  const pollEnabled = !useLocalResumes && Boolean(processingIds);
+  const pollQuery = useQuery(
+    {
+      queryKey: ['resumes', 'list-process-poll', processingIds],
+      enabled: pollEnabled,
+      queryFn: async () => {
+        const ids = processingIds.split(',');
+        const results = await Promise.all(
+          ids.map(async (id) => {
+            const res = await getResumeResult(id);
+            return res.ok ? res.data : null;
           }),
         );
-      }
-      if (alive) timer = setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-    };
+        return results.filter(
+          (r): r is Resume => r !== null && r.parseStatus !== 'processing',
+        );
+      },
+      staleTime: 0,
+      gcTime: 0,
+      refetchInterval: () => {
+        if (!pollEnabled) return false;
+        if (Date.now() - pollStartedAtRef.current > RESUME_PROCESS_POLL_MAX_MS) return false;
+        return RESUME_PROCESS_POLL_MS;
+      },
+    },
+    runtime.queryClient,
+  );
 
-    timer = setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [processingIds, useLocalResumes]);
+  useEffect(() => {
+    const settled = pollQuery.data;
+    if (!settled || settled.length === 0) return;
+    setResumes((prev) =>
+      prev.map((s) => {
+        const done = settled.find((r) => r.id === s.id);
+        return done ? summaryOf(done) : s;
+      }),
+    );
+  }, [pollQuery.data]);
 
   const refreshAfterMigration = useCallback(() => {
     void fetchResumes();

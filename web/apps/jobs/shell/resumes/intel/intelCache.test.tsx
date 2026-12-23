@@ -1,6 +1,9 @@
 /** @vitest-environment happy-dom */
 import { renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import type { SkillIntel, TitleIntel } from './intelApi';
 
@@ -62,8 +65,19 @@ function mapping(): ResumeMapping {
   };
 }
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+
 beforeEach(() => {
-  resetIntelCache();
+  runtime = createTestRuntime();
+  resetIntelCache(runtime);
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  runtime.dispose();
 });
 
 describe('prefetchResumeIntel', () => {
@@ -76,11 +90,11 @@ describe('prefetchResumeIntel', () => {
       titles: { 'Backend Engineer': titleIntel('backend engineer') },
     });
 
-    prefetchResumeIntel(mapping());
+    prefetchResumeIntel(mapping(), '', runtime);
     expect(mockBatch).toHaveBeenCalledWith(['React', 'Docker'], ['Backend Engineer'], '');
 
-    const skill = renderHook(() => useSkillIntel('React'));
-    const title = renderHook(() => useTitleIntel('Backend Engineer'));
+    const skill = renderHook(() => useSkillIntel('React'), { wrapper });
+    const title = renderHook(() => useTitleIntel('Backend Engineer'), { wrapper });
     await waitFor(() => expect(skill.result.current.status).toBe('ready'));
     await waitFor(() => expect(title.result.current.status).toBe('ready'));
     expect(mockGetSkill).not.toHaveBeenCalled();
@@ -89,8 +103,8 @@ describe('prefetchResumeIntel', () => {
   it('no-ops when the entity set has not changed', () => {
     mockBatch.mockResolvedValue(null);
     const m = mapping();
-    prefetchResumeIntel(m);
-    prefetchResumeIntel(m);
+    prefetchResumeIntel(m, '', runtime);
+    prefetchResumeIntel(m, '', runtime);
     expect(mockBatch).toHaveBeenCalledTimes(1);
   });
 
@@ -99,7 +113,7 @@ describe('prefetchResumeIntel', () => {
     mockBatch.mockReturnValueOnce(new Promise<null>((r) => (resolveBatch = r)));
     const m = mapping();
 
-    prefetchResumeIntel(m);
+    prefetchResumeIntel(m, '', runtime);
     expect(mockBatch).toHaveBeenCalledTimes(1);
 
     resolveBatch(null);
@@ -113,10 +127,10 @@ describe('prefetchResumeIntel', () => {
       skills: { React: skillIntel('react'), Docker: skillIntel('docker') },
       titles: { 'Backend Engineer': titleIntel('backend engineer') },
     });
-    prefetchResumeIntel(m);
+    prefetchResumeIntel(m, '', runtime);
     expect(mockBatch).toHaveBeenCalledTimes(2);
 
-    const skill = renderHook(() => useSkillIntel('React'));
+    const skill = renderHook(() => useSkillIntel('React'), { wrapper });
     await waitFor(() => expect(skill.result.current.status).toBe('ready'));
     expect(mockGetSkill).not.toHaveBeenCalled();
   });
@@ -125,10 +139,10 @@ describe('prefetchResumeIntel', () => {
     mockBatch.mockResolvedValue(null);
     mockGetSkill.mockResolvedValue(skillIntel('react'));
 
-    prefetchResumeIntel(mapping());
+    prefetchResumeIntel(mapping(), '', runtime);
     await waitFor(() => expect(mockBatch).toHaveBeenCalled());
 
-    const { result } = renderHook(() => useSkillIntel('React'));
+    const { result } = renderHook(() => useSkillIntel('React'), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(mockGetSkill).toHaveBeenCalledWith('React', '');
   });
@@ -139,8 +153,8 @@ describe('useSkillIntel', () => {
     let resolve!: (v: SkillIntel) => void;
     mockGetSkill.mockReturnValue(new Promise<SkillIntel>((r) => (resolve = r)));
 
-    const a = renderHook(() => useSkillIntel('Go'));
-    const b = renderHook(() => useSkillIntel('go'));
+    const a = renderHook(() => useSkillIntel('Go'), { wrapper });
+    const b = renderHook(() => useSkillIntel('go'), { wrapper });
     expect(a.result.current.status).toBe('loading');
     resolve(skillIntel('go'));
     await waitFor(() => expect(a.result.current.status).toBe('ready'));
@@ -150,19 +164,19 @@ describe('useSkillIntel', () => {
 
   it('marks a failed single fetch sticky-unavailable', async () => {
     mockGetSkill.mockResolvedValue(null);
-    const first = renderHook(() => useSkillIntel('Rust'));
+    const first = renderHook(() => useSkillIntel('Rust'), { wrapper });
     await waitFor(() => expect(first.result.current.status).toBe('unavailable'));
     first.unmount();
 
-    const second = renderHook(() => useSkillIntel('Rust'));
+    const second = renderHook(() => useSkillIntel('Rust'), { wrapper });
     expect(second.result.current.status).toBe('unavailable');
     expect(mockGetSkill).toHaveBeenCalledTimes(1);
   });
 
   it('partitions the cache by country', async () => {
     mockGetSkill.mockResolvedValue(skillIntel('react'));
-    const global = renderHook(() => useSkillIntel('React', ''));
-    const us = renderHook(() => useSkillIntel('React', 'United States'));
+    const global = renderHook(() => useSkillIntel('React', ''), { wrapper });
+    const us = renderHook(() => useSkillIntel('React', 'United States'), { wrapper });
     await waitFor(() => expect(global.result.current.status).toBe('ready'));
     await waitFor(() => expect(us.result.current.status).toBe('ready'));
     expect(mockGetSkill).toHaveBeenCalledTimes(2);

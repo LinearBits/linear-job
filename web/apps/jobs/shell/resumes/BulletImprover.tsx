@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CheckIcon, Loader2Icon, SparklesIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { chromeText } from '@/shell/chromeUi';
 import {
   QUANT_TIP_TITLE,
@@ -54,15 +55,16 @@ export function BulletImprover({
   // Debounced tip gate: only show after text has been stable briefly.
   const [tipReady, setTipReady] = useState(false);
 
+  const runtime = useAppRuntime();
   const trimmed = text.trim();
   const connectAi = useJobsConnectAIOptional();
   const suggestion = proposal?.for === trimmed ? proposal.text : null;
   const nudgeKey = metricNudgeKey(text);
-  const shouldNudge = lacksMetric(text) && !isMetricNudgeDismissed(nudgeKey) && !dismissed;
+  const shouldNudge = lacksMetric(text) && !isMetricNudgeDismissed(nudgeKey, runtime) && !dismissed;
 
   useEffect(() => {
-    setDismissed(isMetricNudgeDismissed(nudgeKey));
-  }, [nudgeKey]);
+    setDismissed(isMetricNudgeDismissed(nudgeKey, runtime));
+  }, [nudgeKey, runtime]);
 
   useEffect(() => {
     if (!shouldNudge || suggestion) {
@@ -138,7 +140,7 @@ export function BulletImprover({
               aria-label="Dismiss tip"
               title="Dismiss for this session"
               onClick={() => {
-                dismissMetricNudge(nudgeKey);
+                dismissMetricNudge(nudgeKey, runtime);
                 setDismissed(true);
               }}
               className="rounded p-0.5 text-ink3 hover:text-ink2"

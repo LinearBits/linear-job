@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
   AlarmClockIcon,
@@ -20,10 +22,8 @@ import {
   listInterviewPrepNotes,
   updateInterviewPrepNote,
   type ApplicationEventItem,
-  type DueReminderItem,
   type InterviewPrepNoteRecord,
   type SearchFunnelAnalytics,
-  type StaleApplicationNudge,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
@@ -571,28 +571,26 @@ export function usePipelineIntel(signedIn: boolean): {
   funnel: SearchFunnelAnalytics | null;
   nudges: number;
 } {
-  const [funnel, setFunnel] = useState<SearchFunnelAnalytics | null>(null);
-  const [nudges, setNudges] = useState<{
-    reminders: DueReminderItem[];
-    staleApplications: StaleApplicationNudge[];
-  } | null>(null);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    void Promise.allSettled([getAnalyticsFunnel(90), getPipelineNudges()]).then(([fRes, nRes]) => {
-      if (!active) return;
-      if (fRes.status === 'fulfilled' && fRes.value) setFunnel(fRes.value);
-      if (nRes.status === 'fulfilled' && nRes.value) setNudges(nRes.value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [signedIn]);
-
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'pipeline-intel'],
+      queryFn: async () => {
+        const [fRes, nRes] = await Promise.allSettled([
+          getAnalyticsFunnel(90),
+          getPipelineNudges(),
+        ]);
+        const n = nRes.status === 'fulfilled' ? nRes.value : null;
+        return {
+          funnel: fRes.status === 'fulfilled' ? (fRes.value ?? null) : null,
+          nudges: (n?.reminders.length ?? 0) + (n?.staleApplications.length ?? 0),
+        };
+      },
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
   if (!signedIn) return { funnel: null, nudges: 0 };
-  return {
-    funnel,
-    nudges: (nudges?.reminders.length ?? 0) + (nudges?.staleApplications.length ?? 0),
-  };
+  return query.data ?? { funnel: null, nudges: 0 };
 }

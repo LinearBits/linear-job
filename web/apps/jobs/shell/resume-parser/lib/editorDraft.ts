@@ -1,3 +1,4 @@
+import { randomId } from '@linearbits/shared/randomId';
 import type { ParsedEducation, ParsedExperience, ParsedProject, ParsedResume } from './types';
 
 /** Every editable entry carries a `uid` that keys it through edits and removals. */
@@ -39,11 +40,8 @@ export type DraftTextField = Exclude<
   'experience' | 'education' | 'projects' | 'glossary'
 >;
 
-let lastUid = 0;
-
 function entryUid(): string {
-  lastUid += 1;
-  return `entry-${lastUid}`;
+  return `entry-${randomId()}`;
 }
 
 export function blankExperience(): EditorExperience {

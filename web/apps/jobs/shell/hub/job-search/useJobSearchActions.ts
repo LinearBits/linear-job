@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState, type MutableRefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { track } from '@/lib/analytics/track';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -28,6 +30,8 @@ import {
   updateGuestApplication,
 } from '@jobs/store/guestPersistence';
 import { aiApplyEligible } from './JobCardMoreMenu';
+
+const OPEN_RUNS_QUERY_KEY = ['jobs', 'ai-apply-open-applications'] as const;
 
 async function fetchPosting(jobId: string): Promise<JobSummary | null> {
   const fetched = await fetchJob(jobId);
@@ -71,6 +75,7 @@ export function useJobSearchActions({
   setSelectedJobId: (id: string | null, replace?: boolean) => void;
   setScheduleJob: (job: JobSummary | null) => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const navigate = useNavigate();
   const { push: toast } = useToast();
   const companion = useCompanionBridge();
@@ -203,29 +208,38 @@ export function useJobSearchActions({
     [handleDeleteApplication, toast],
   );
 
+  const openRunsQuery = useQuery(
+    {
+      queryKey: OPEN_RUNS_QUERY_KEY,
+      enabled: aiApplyEnabledForUser,
+      queryFn: async () => {
+        const items = await getAIApplyOpenApplications();
+        return new Set(items.map((item) => item.applicationId));
+      },
+      staleTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+
   useEffect(() => {
     if (!aiApplyEnabledForUser) {
       setAiQueuedAppIds(new Set());
       return;
     }
-    let alive = true;
+    if (openRunsQuery.data) {
+      setAiQueuedAppIds(openRunsQuery.data);
+    }
+  }, [aiApplyEnabledForUser, openRunsQuery.data, openRunsQuery.dataUpdatedAt]);
+
+  useEffect(() => {
+    if (!aiApplyEnabledForUser) return;
     const syncOpenRuns = () => {
-      void getAIApplyOpenApplications()
-        .then((items) => {
-          if (!alive) return;
-          setAiQueuedAppIds(new Set(items.map((item) => item.applicationId)));
-        })
-        .catch(() => {
-          // Non-fatal in offline/guest tests; keep current state.
-        });
+      void queryClient.invalidateQueries({ queryKey: OPEN_RUNS_QUERY_KEY });
     };
-    syncOpenRuns();
     window.addEventListener(AI_APPLY_CHANGED_EVENT, syncOpenRuns);
-    return () => {
-      alive = false;
-      window.removeEventListener(AI_APPLY_CHANGED_EVENT, syncOpenRuns);
-    };
-  }, [aiApplyEnabledForUser]);
+    return () => window.removeEventListener(AI_APPLY_CHANGED_EVENT, syncOpenRuns);
+  }, [aiApplyEnabledForUser, queryClient]);
 
   const handleQuickAIApply = useCallback(
     async (job: JobSummary) => {

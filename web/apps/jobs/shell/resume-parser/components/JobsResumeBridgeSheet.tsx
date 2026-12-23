@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   BriefcaseBusinessIcon,
   DownloadIcon,
@@ -6,6 +7,7 @@ import {
   FileTextIcon,
   UploadCloudIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Btn,
   chromeText,
@@ -25,7 +27,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { jobsLink } from '@/lib/navigation/jobsRoute';
-import type { ResumeMapping, ResumeSummary } from '@/platform/api/resumesApi';
+import type { ResumeMapping } from '@/platform/api/resumesApi';
 import { FormError, LoadFailedLine } from './FormError';
 import { errorMessage } from '../lib/errorMessage';
 import {
@@ -58,14 +60,28 @@ export function JobsResumeBridgeSheet({
   readonly onSaved: () => void;
   readonly onClose: () => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const toast = useToast();
   const formId = useId();
   const listHeadingId = useId();
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
-  const [library, setLibrary] = useState<readonly ResumeSummary[] | null>(null);
-  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [libraryRequest, setLibraryRequest] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const libraryQuery = useQuery(
+    {
+      queryKey: ['jobs', 'resumeBridgeLibrary', libraryRequest],
+      enabled: open,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: () => listJobsResumeLibrary(),
+    },
+    queryClient,
+  );
+  const library = open && !libraryQuery.isError ? (libraryQuery.data ?? null) : null;
+  const libraryError =
+    open && libraryQuery.isError
+      ? errorMessage(libraryQuery.error, 'Sign in to connect your Linear Jobs résumé library.')
+      : null;
+  const loading = open && libraryQuery.isPending;
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
@@ -82,28 +98,6 @@ export function JobsResumeBridgeSheet({
     setTitle(currentResume?.name || currentLabel || 'Parsed Résumé');
     setTargetResumeId('');
   }, [open, currentResume?.name, currentLabel]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    let alive = true;
-    setLoading(true);
-    setLibraryError(null);
-    listJobsResumeLibrary()
-      .then((items) => {
-        if (alive) setLibrary(items);
-      })
-      .catch((err: unknown) => {
-        if (!alive) return;
-        setLibraryError(errorMessage(err, 'Sign in to connect your Linear Jobs résumé library.'));
-        setLibrary(null);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [open, libraryRequest]);
 
   useEffect(() => {
     if (!loading) rescueFocus(listHeadingRef);

@@ -38,8 +38,8 @@ describe('InterviewStageList', () => {
         <InterviewStageList />
       </MemoryRouter>,
     );
-    expect(await screen.findByRole('heading', { name: 'In interview stage' })).toBeTruthy();
-    expect(screen.getByText('Backend Engineer')).toBeTruthy();
+    expect(await screen.findByText('Backend Engineer')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'In interview stage' })).toBeTruthy();
     expect(screen.getByText('Platform Engineer')).toBeTruthy();
     expect(screen.queryByText('Frontend Engineer')).toBeNull();
     expect(fetchApplicationsPage).toHaveBeenCalledWith(8, 'interviewing');

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuthOptional } from '@/platform/session/authContext';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getResumeAiRoute,
   getResumeVectorStatus,
@@ -18,32 +20,6 @@ const NO_ROUTE: ResumeAiRoute = {
   staff: false,
 };
 
-// One read per account per tab; `refresh` asks again after the user adds a key.
-const routeByAccount = new Map<string, Promise<ResumeAiRoute | null>>();
-
-/** The account's AI route; null when the read failed (unknown: the server decides). */
-function readRoute(account: string, force = false): Promise<ResumeAiRoute | null> {
-  let pending = force ? undefined : routeByAccount.get(account);
-  if (!pending) {
-    const request: Promise<ResumeAiRoute | null> =
-      account === 'guest'
-        ? Promise.resolve(NO_ROUTE)
-        : getResumeAiRoute()
-            .then((res) => (res.ok && res.data ? { ...NO_ROUTE, ...res.data } : null))
-            .catch(() => null);
-    routeByAccount.set(account, request);
-    // A failed read is not an answer: the next mount or tab return asks again,
-    // instead of showing "Add AI key" to someone who has AI.
-    void request.then((value) => {
-      if (value === null && routeByAccount.get(account) === request) {
-        routeByAccount.delete(account);
-      }
-    });
-    pending = request;
-  }
-  return pending;
-}
-
 /**
  * Which AI runs the studio: the viewer's own key, the platform's (staff only),
  * or none — the chip in the command bar and the "Add your key" prompts.
@@ -53,35 +29,33 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
   route: ResumeAiRoute | null;
   refresh: () => void;
 } {
+  const runtime = useAppRuntime();
   const auth = useAuthOptional();
   const account = auth?.isAnonymous || !auth?.userId ? 'guest' : auth.userId;
-  // Tagged with its account, so another account's route never shows.
-  const [read, setRead] = useState<{ account: string; route: ResumeAiRoute | null }>();
-  const [nonce, setNonce] = useState(0);
 
-  // An informational indicator can keep the last known route during an outage.
-  // File import requires a fresh, successful check.
-  useEffect(() => {
-    let alive = true;
-    if (!enabled) {
-      setRead(undefined);
-      return;
-    }
-    void readRoute(account, fresh || nonce > 0).then((route) => {
-      if (!alive) return;
-      setRead((prev) =>
-        !fresh && route === null && prev?.account === account ? prev : { account, route },
-      );
-    });
-    return () => {
-      alive = false;
-    };
-  }, [account, nonce, enabled, fresh]);
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'ai-route', account],
+      queryFn: async (): Promise<ResumeAiRoute> => {
+        if (account === 'guest') return NO_ROUTE;
+        const res = await getResumeAiRoute();
+        if (!res.ok || !res.data) throw new Error('Could not load AI route');
+        return { ...NO_ROUTE, ...res.data };
+      },
+      enabled,
+      staleTime: fresh ? 0 : Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
 
   const refresh = useCallback(() => {
-    resetAiResumeAccessCache();
-    setNonce((n) => n + 1);
-  }, []);
+    resetAiResumeAccessCache(runtime);
+    void runtime.queryClient.invalidateQueries({
+      queryKey: ['resumes', 'ai-route', account],
+      refetchType: 'active',
+    });
+  }, [account, runtime]);
 
   // A key may be added in Settings, the global connect dialog, or another tab.
   useEffect(() => {
@@ -90,7 +64,6 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
       if (document.visibilityState === 'visible') refresh();
     };
     const onProviderChanged = () => {
-      routeByAccount.delete(account);
       refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
@@ -100,9 +73,10 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
       window.removeEventListener('linearbits:ai-provider-changed', onProviderChanged);
     };
   }, [account, refresh, enabled]);
+
   return {
-    route: read?.account === account ? read.route : null,
-    loading: read?.account !== account,
+    route: enabled ? (fresh && query.isError ? null : (query.data ?? null)) : null,
+    loading: enabled && query.isPending,
     refresh,
   };
 }

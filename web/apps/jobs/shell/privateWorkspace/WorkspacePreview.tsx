@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { DownloadIcon, FileTextIcon } from 'lucide-react';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { PdfPages } from '@jobs/shell/resumes/source/PdfPages';
@@ -55,41 +56,47 @@ export function WorkspacePreview({
   anchor?: string;
   close: () => void;
 }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+      }),
+  );
   const name = file.path.split('/').pop() ?? file.path;
   const kind = previewKind(file);
-  const [data, setData] = useState<Blob | string>();
   const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
   const page = Number(/^page=(\d{1,6})$/.exec(anchor ?? '')?.[1] ?? 1);
-  useEffect(() => {
-    if (!kind) return;
-    const request = new AbortController();
-    let url: string | undefined;
-    void readFile(file, request.signal)
-      .then(async (blob) => {
-        if (request.signal.aborted) return;
+  const previewQuery = useQuery(
+    {
+      queryKey: ['private', 'preview', file.id, file.sha256, kind],
+      enabled: Boolean(kind),
+      queryFn: async ({ signal }): Promise<Blob | string> => {
+        const blob = await readFile(file, signal);
+        signal.throwIfAborted();
         if (kind === 'text' || kind === 'document') {
-          const text =
-            kind === 'document'
-              ? await documentText(blob, name, request.signal)
-              : await blob.text();
-          if (!request.signal.aborted) setData(text);
-        } else if (kind === 'pdf') {
-          setData(blob);
-        } else {
-          url = URL.createObjectURL(blob.slice(0, blob.size, kind));
-          setData(url);
+          return kind === 'document'
+            ? await documentText(blob, name, signal)
+            : await blob.text();
         }
-      })
-      .catch(() => {
-        if (!request.signal.aborted)
-          setError('Unable to preview this file. Use Original to download it.');
-      });
+        if (kind === 'pdf') return blob;
+        return URL.createObjectURL(blob.slice(0, blob.size, kind!));
+      },
+    },
+    queryClient,
+  );
+  const data = previewQuery.isFetching || previewQuery.isError ? undefined : previewQuery.data;
+  const displayError =
+    error ||
+    (previewQuery.isError && !previewQuery.isFetching
+      ? 'Unable to preview this file. Use Original to download it.'
+      : '');
+  useEffect(() => {
+    const value = previewQuery.data;
+    if (typeof value !== 'string' || !value.startsWith('blob:')) return;
     return () => {
-      request.abort();
-      if (url) URL.revokeObjectURL(url);
+      URL.revokeObjectURL(value);
     };
-  }, [file, kind, name, attempt]);
+  }, [previewQuery.data]);
   return (
     <SideSheet
       title={name}
@@ -102,17 +109,16 @@ export function WorkspacePreview({
       <div className="jw-preview">
         {!kind ? (
           <p>Download the original to open this file on your device.</p>
-        ) : error ? (
+        ) : displayError ? (
           <div role="alert">
-            {error}{' '}
+            {displayError}{' '}
             <button
               tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               onClick={() => {
-                setData(undefined);
                 setError('');
-                setAttempt((n) => n + 1);
+                void previewQuery.refetch();
               }}
             >
               Retry

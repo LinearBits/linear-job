@@ -74,12 +74,9 @@ function answerTemplates(): JobTemplate[] {
   });
 }
 
-let cached: readonly JobTemplate[] | null = null;
-
 /** The whole library, written templates first, then the cover-letter and answer samples. */
 export function allJobTemplates(): readonly JobTemplate[] {
-  cached ??= [...WRITTEN_TEMPLATES, ...coverLetterTemplates(), ...answerTemplates()];
-  return cached;
+  return [...WRITTEN_TEMPLATES, ...coverLetterTemplates(), ...answerTemplates()];
 }
 
 export interface TemplateContext {

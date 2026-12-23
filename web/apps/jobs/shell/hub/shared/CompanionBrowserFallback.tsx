@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BookmarkPlusIcon, MailIcon, MonitorSmartphoneIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { getApplicantProfile, type ApplicantProfile } from '../auto-apply/autoApplyApi';
+import { getApplicantProfile } from '../auto-apply/autoApplyApi';
 import { buildAutofillBookmarklet, hasAutofillData } from '../resume-lab/autofillBookmarklet';
 import { unsupportedBrowserName, type CompanionBrowser } from './browserSupport';
 
@@ -20,23 +21,21 @@ export function CompanionBrowserFallback({
 }: {
   browser: Exclude<CompanionBrowser, 'supported'>;
 }) {
+  const { queryClient } = useAppRuntime();
   const signedIn = useSignedIn();
   const profileEnabled = useFeatureFlag('jobs_writing_kit');
   const desktop = browser !== 'mobile';
-  const [profile, setProfile] = useState<ApplicantProfile | null>(null);
 
-  useEffect(() => {
-    if (!signedIn || !desktop || !profileEnabled) return;
-    let live = true;
-    void getApplicantProfile()
-      .then((loaded) => {
-        if (live) setProfile(loaded);
-      })
-      .catch(() => undefined);
-    return () => {
-      live = false;
-    };
-  }, [desktop, signedIn, profileEnabled]);
+  const profileQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applicant-profile'],
+      enabled: signedIn && desktop && profileEnabled,
+      queryFn: () => getApplicantProfile().catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
+  const profile = signedIn && desktop && profileEnabled ? (profileQuery.data ?? null) : null;
 
   return (
     <div

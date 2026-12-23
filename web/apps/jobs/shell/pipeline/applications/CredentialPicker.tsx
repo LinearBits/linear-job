@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { AwardIcon, BadgeCheckIcon } from 'lucide-react';
 import { absoluteVerifyUrl } from '@linearbits/shared/api/appLinks';
 import { listCredentials, type Credential } from '@linearbits/shared/api/credentialsApi';
@@ -46,32 +48,33 @@ export function CredentialPicker({
   disabled: boolean;
   onAttach: (credential: Credential) => Promise<void>;
 }) {
+  const runtime = useAppRuntime();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<
-    { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; credentials: Credential[] }
-  >({ phase: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
   const attached = attachedVerifyUrls(notes);
 
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    setState({ phase: 'loading' });
-    void listCredentials().then((result) => {
-      if (!alive) return;
-      setState(
-        result.ok
-          ? {
-              phase: 'ready',
-              credentials: result.data.filter((credential) => credential.status === 'issued'),
-            }
-          : { phase: 'error' },
-      );
-    });
-    return () => {
-      alive = false;
-    };
-  }, [open]);
+  const credentialsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'credentials'],
+      queryFn: async () => {
+        const result = await listCredentials();
+        if (!result.ok) throw new Error('credentials-load-failed');
+        return result.data.filter((credential) => credential.status === 'issued');
+      },
+      enabled: open,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const state:
+    | { phase: 'loading' }
+    | { phase: 'error' }
+    | { phase: 'ready'; credentials: Credential[] } =
+    credentialsQuery.isFetching || credentialsQuery.isPending
+      ? { phase: 'loading' }
+      : credentialsQuery.isError
+        ? { phase: 'error' }
+        : { phase: 'ready', credentials: credentialsQuery.data };
 
   return (
     <div className="grid gap-2">

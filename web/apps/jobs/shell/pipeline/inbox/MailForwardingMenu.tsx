@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ForwardIcon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -26,38 +28,33 @@ export function MailForwardingMenu() {
 }
 
 export function MailForwardingFields({ focusOnLoad = false }: { focusOnLoad?: boolean }) {
-  const [settings, setSettings] = useState<MailForwarding | null>(null);
-  const [labels, setLabels] = useState<string[]>([]);
+  const runtime = useAppRuntime();
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [saveFailed, setSaveFailed] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+
+  const forwardingQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-forwarding'],
+      queryFn: ({ signal }) => getMailForwarding(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const settings = forwardingQuery.data?.forwarding ?? null;
+  const labels = forwardingQuery.data?.labels ?? [];
+  const failed = saveFailed || (!settings && forwardingQuery.isError && !forwardingQuery.isFetching);
   const loaded = settings !== null;
   useEffect(() => {
     if (focusOnLoad && loaded) first.current?.focus();
   }, [focusOnLoad, loaded]);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    getMailForwarding(ctrl.signal)
-      .then((out) => {
-        if (ctrl.signal.aborted) return;
-        setSettings(out.forwarding);
-        setLabels(out.labels);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
 
   if (!settings) {
     return failed ? (
       <JobsInlineError
         message="Could not load forwarding settings."
         onRetry={() => {
-          setFailed(false);
-          setAttempt((value) => value + 1);
+          void forwardingQuery.refetch();
         }}
       />
     ) : (
@@ -69,14 +66,22 @@ export function MailForwardingFields({ focusOnLoad = false }: { focusOnLoad?: bo
 
   const save = async (next: MailForwarding) => {
     if (saving) return;
-    setSettings(next);
+    const previous = forwardingQuery.data;
+    runtime.queryClient.setQueryData(['jobs', 'mail-forwarding'], {
+      forwarding: next,
+      labels,
+    });
     setSaving(true);
-    setFailed(false);
+    setSaveFailed(false);
     try {
-      setSettings(await saveMailForwarding(next));
+      const saved = await saveMailForwarding(next);
+      runtime.queryClient.setQueryData(['jobs', 'mail-forwarding'], {
+        forwarding: saved,
+        labels,
+      });
     } catch {
-      setSettings(settings);
-      setFailed(true);
+      if (previous) runtime.queryClient.setQueryData(['jobs', 'mail-forwarding'], previous);
+      setSaveFailed(true);
     } finally {
       setSaving(false);
     }

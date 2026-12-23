@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, FileTextIcon, Loader2Icon, PencilIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
@@ -55,8 +57,7 @@ export interface AIApplyRunApplicationProps {
  * answer saves it to the answer library so later forms reuse it.
  */
 export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunApplicationProps) {
-  const [data, setData] = useState<AIApplyRunAnswers | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -64,19 +65,24 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
   /** Why the correction being edited was refused, shown on that answer. */
   const [fieldError, setFieldError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setLoadError(null);
-    getAIApplyRunAnswers(runId, ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) setData(next);
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setLoadError(err instanceof Error ? err.message : 'Could not load what was sent');
-      });
-    return () => ctrl.abort();
-  }, [runId, status]);
+  const queryKey = useMemo(
+    () => ['jobs', 'ai-apply', 'run-answers', runId, status] as const,
+    [runId, status],
+  );
+  const { data: queryData, error: queryError } = useQuery(
+    {
+      queryKey,
+      staleTime: 0,
+      queryFn: ({ signal }) => getAIApplyRunAnswers(runId, signal),
+    },
+    queryClient,
+  );
+  const data = queryData ?? null;
+  const loadError = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : 'Could not load what was sent'
+    : null;
 
   const review = useCallback(
     async (input: { key?: string; answer?: string }) => {
@@ -84,7 +90,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
       setNotice(null);
       try {
         const out = await reviewAIApplyRunAnswers(runId, input);
-        setData((prev) =>
+        queryClient.setQueryData<AIApplyRunAnswers>(queryKey, (prev) =>
           prev?.documents
             ? { answers: out.answers, documents: prev.documents }
             : { answers: out.answers },
@@ -107,7 +113,7 @@ export function AIApplyRunApplication({ runId, status, channel }: AIApplyRunAppl
         setBusy(null);
       }
     },
-    [runId],
+    [queryClient, queryKey, runId],
   );
 
   // The library's rules: length while typing, unfinished [[detail]] slots on save.

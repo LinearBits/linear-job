@@ -10,8 +10,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({
   useSignedIn: () => true,
@@ -123,10 +125,13 @@ const failedInboxReadIds = new Set<number>();
 let countsBody: unknown;
 let applicationsBody: unknown;
 
+let runtime = createTestRuntime();
+
 beforeEach(() => {
+  runtime = createTestRuntime();
   // Undo send would hold every reply for seconds; these tests send at once.
   setUndoSeconds(0);
-  resetOutboxForTests();
+  resetOutboxForTests(runtime);
   window.localStorage.clear();
   setUndoSeconds(0);
   applicationsBody = { applications: [], total: 0 };
@@ -259,9 +264,17 @@ const firstPartyListCalls = () =>
 // spans; filter controls are buttons.
 const chip = (text: string) => screen.queryByText(text, { selector: 'span' });
 
+function Wrapper({ children }: { children: ReactNode }) {
+  return (
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </RuntimeProvider>
+  );
+}
+
 /** Panels link into the Jobs router, so every render needs one. */
 function render(ui: ReactElement) {
-  return testingRender(ui, { wrapper: MemoryRouter });
+  return testingRender(ui, { wrapper: Wrapper });
 }
 
 /** The folder and tag navigation (rail on wide screens, chip strip below). */
@@ -1385,11 +1398,13 @@ describe('MailThreadsPanel', () => {
         unread: 2,
       };
       testingRender(
-        <MemoryRouter>
-          <ToastProvider>
-            <MailThreadsPanel />
-          </ToastProvider>
-        </MemoryRouter>,
+        <RuntimeProvider runtime={runtime}>
+          <MemoryRouter>
+            <ToastProvider>
+              <MailThreadsPanel />
+            </ToastProvider>
+          </MemoryRouter>
+        </RuntimeProvider>,
       );
       await screen.findByText('Frontend Engineer');
       fireEvent.click(screen.getByLabelText(/^Select .*: Backend Engineer/));
@@ -1424,7 +1439,7 @@ describe('MailThreadsPanel', () => {
       expect(box.value).toBe('');
       fireEvent.change(box, { target: { value: 'Also, Friday?' } });
       act(() => {
-        undoMailSend(outboxSnapshot()[0]!.id);
+        undoMailSend(outboxSnapshot(runtime)[0]!.id, runtime);
       });
       await waitFor(() => expect(box.value).toBe('Thursday works.\n\nAlso, Friday?'));
       expect(document.activeElement).toBe(box);

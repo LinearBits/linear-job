@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import type { JobBookmarkItem } from '@jobs/shell/jobs/data/featuresApi';
 
 const api = vi.hoisted(() => ({
@@ -14,7 +15,7 @@ import {
   findBookmark,
   findMute,
   forgetBookmark,
-  readSavedJobState as snap,
+  readSavedJobState,
   rememberBookmark,
   resetSavedJobStateForTests,
   setCompanyWatched,
@@ -34,10 +35,13 @@ function bm(jobId: string, extra: Partial<JobBookmarkItem> = {}): JobBookmarkIte
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+let runtime = createTestRuntime();
+const snap = () => readSavedJobState(runtime);
 
 beforeEach(() => {
-  resetJobsAccountScopeForTests();
-  resetSavedJobStateForTests();
+  runtime = createTestRuntime();
+  resetJobsAccountScopeForTests(runtime);
+  resetSavedJobStateForTests(runtime);
   api.listJobBookmarksPage.mockReset().mockResolvedValue([bm('j1')]);
   api.listCompanyWatches.mockReset().mockResolvedValue([
     { companyId: 'c1', active: true },
@@ -47,14 +51,14 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue([{ id: 'm1', kind: 'company', targetId: 'c9', createdAt: '' }]);
 });
-afterEach(() => resetJobsAccountScopeForTests());
+afterEach(() => resetJobsAccountScopeForTests(runtime));
 
 describe('savedJobState', () => {
   it('loads each list once per account and answers lookups from the cache', async () => {
-    ensureSavedJobState();
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
+    ensureSavedJobState(runtime);
     await flush();
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     expect(api.listJobBookmarksPage).toHaveBeenCalledTimes(1);
     expect(api.listCompanyWatches).toHaveBeenCalledTimes(1);
     expect(api.listJobMutes).toHaveBeenCalledTimes(1);
@@ -73,20 +77,20 @@ describe('savedJobState', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(Array.from({ length: 200 }, (_, i) => bm(`p${i}`)))
       .mockResolvedValueOnce([bm('last')]);
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     await flush();
     expect(snap().bookmarks).toBeNull();
 
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     await flush();
     expect(api.listJobBookmarksPage).toHaveBeenLastCalledWith(200, 200);
     expect(snap().bookmarks).toHaveLength(201);
   });
 
   it('patches the cache on toggles, filling listing fields the upsert omits', async () => {
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     await flush();
-    rememberBookmark(bm('j2'), {
+    rememberBookmark(runtime, bm('j2'), {
       id: 'j2',
       title: 'Staff Engineer',
       companyName: 'Acme',
@@ -94,9 +98,9 @@ describe('savedJobState', () => {
       remote: false,
     });
     expect(snap().bookmarks?.[0]).toMatchObject({ jobId: 'j2', title: 'Staff Engineer' });
-    forgetBookmark({ id: 'j1' });
+    forgetBookmark(runtime, { id: 'j1' });
     expect(snap().bookmarks?.map((b) => b.jobId)).toEqual(['j2']);
-    setCompanyWatched('c3', true);
+    setCompanyWatched(runtime, 'c3', true);
     expect(snap().watchedCompanyIds?.has('c3')).toBe(true);
     expect(api.listJobBookmarksPage).toHaveBeenCalledTimes(1);
   });
@@ -106,8 +110,8 @@ describe('savedJobState', () => {
     api.listJobBookmarksPage
       .mockReturnValueOnce(new Promise((r) => (resolveFirst = r)))
       .mockResolvedValueOnce([bm('j1'), bm('j2')]);
-    ensureSavedJobState();
-    rememberBookmark(bm('j2'), {
+    ensureSavedJobState(runtime);
+    rememberBookmark(runtime, bm('j2'), {
       id: 'j2',
       title: 'T',
       companyName: 'A',
@@ -121,18 +125,21 @@ describe('savedJobState', () => {
   });
 
   it('starts over for another account', async () => {
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     await flush();
-    setJobsAccountScope({
-      configured: true,
-      loading: false,
-      userId: 'u2',
-      isAnonymous: false,
-      impersonating: false,
-    });
+    setJobsAccountScope(
+      {
+        configured: true,
+        loading: false,
+        userId: 'u2',
+        isAnonymous: false,
+        impersonating: false,
+      },
+      runtime,
+    );
     expect(snap().bookmarks).toBeNull();
     api.listJobBookmarksPage.mockResolvedValue([]);
-    ensureSavedJobState();
+    ensureSavedJobState(runtime);
     await flush();
     expect(snap().bookmarks).toEqual([]);
     expect(api.listJobBookmarksPage).toHaveBeenCalledTimes(2);

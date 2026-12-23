@@ -137,6 +137,9 @@ describe('PrepareWithLinearBits', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(700);
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
 
     expect(atsScore).toHaveBeenCalledWith(
       expect.objectContaining({ jobTitle: 'Senior Software Engineer' }),
@@ -163,6 +166,9 @@ describe('PrepareWithLinearBits', () => {
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(700);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
     });
     expect(atsScore).toHaveBeenCalledTimes(1);
 

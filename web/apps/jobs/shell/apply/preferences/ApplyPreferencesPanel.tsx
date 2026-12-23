@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
 import { PanelLoading } from '../PanelLoading';
 import {
@@ -58,13 +60,14 @@ export function ApplyPreferencesPanel({
   onDirtyChange?: (dirty: boolean) => void;
 } = {}) {
   const signedIn = useSignedIn();
+  const { queryClient } = useAppRuntime();
   const [prefs, setPrefs] = useState<ApplyPreferences | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   // Bumped on every edit, so a save that lands after more typing doesn't
   // overwrite those edits with the saved copy and mark the form clean.
   const editRevRef = useRef(0);
+  const lastSyncedRef = useRef('');
   const [saveError, setSaveError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   /** True once the form diverges from the last loaded/saved state. */
@@ -83,22 +86,22 @@ export function ApplyPreferencesPanel({
    */
   const [csvDrafts, setCsvDrafts] = useState<Partial<Record<CsvField, string>>>({});
 
-  const load = () =>
-    getApplyPreferences()
-      .then((p) => {
-        setPrefs(withDefaults(p));
-        setCsvDrafts({});
-        setLoadError(null);
-        setDirty(false);
-      })
-      .catch((err) => {
-        setPrefs(DEFAULT_PREFS);
-        setLoadError(err instanceof Error ? err.message : 'Could not load your preferences');
-      });
-
   const userId = useAuthOptional()?.userId ?? null;
   // Each role search has its own targeting; the panel follows the sidebar.
   const activeRole = useActiveRole();
+  const scopeKey = `${signedIn ? '1' : '0'}:${userId ?? ''}:${activeRole?.id ?? ''}`;
+  const prefsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'preferences', userId, activeRole?.id ?? null],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: () => getApplyPreferences(),
+    },
+    queryClient,
+  );
+  const { refetch: refetchPrefs } = prefsQuery;
+  const load = () => refetchPrefs();
+
   /** A role switch held while the candidate decides what happens to unsaved edits. */
   const [pendingRole, setPendingRole] = useState<{ next: ActiveRole | null } | null>(null);
   const pendingPromptRef = useRef<HTMLButtonElement>(null);
@@ -121,35 +124,52 @@ export function ApplyPreferencesPanel({
 
   useEffect(() => {
     setPendingRole(null);
+  }, [scopeKey]);
+
+  useEffect(() => {
     if (!signedIn) {
+      if (lastSyncedRef.current === scopeKey) return;
+      lastSyncedRef.current = scopeKey;
       setPrefs(DEFAULT_PREFS);
+      setCsvDrafts({});
       setLoadError(null);
       setDirty(false);
-      setLoading(false);
       return;
     }
-    let alive = true;
-    setLoading(true);
-    void getApplyPreferences()
-      .then((p) => {
-        if (!alive) return;
-        setPrefs(withDefaults(p));
-        setCsvDrafts({});
-        setLoadError(null);
-        setDirty(false);
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setPrefs(DEFAULT_PREFS);
-        setLoadError(err instanceof Error ? err.message : 'Could not load your preferences');
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, userId, activeRole?.id]);
+    if (prefsQuery.isFetching) return;
+    if (prefsQuery.isError) {
+      const marker = `${scopeKey}:err:${prefsQuery.errorUpdatedAt}`;
+      if (lastSyncedRef.current === marker) return;
+      lastSyncedRef.current = marker;
+      setPrefs(DEFAULT_PREFS);
+      setLoadError(
+        prefsQuery.error instanceof Error
+          ? prefsQuery.error.message
+          : 'Could not load your preferences',
+      );
+      return;
+    }
+    if (prefsQuery.data) {
+      const marker = `${scopeKey}:ok:${prefsQuery.dataUpdatedAt}`;
+      if (lastSyncedRef.current === marker) return;
+      lastSyncedRef.current = marker;
+      setPrefs(withDefaults(prefsQuery.data));
+      setCsvDrafts({});
+      setLoadError(null);
+      setDirty(false);
+    }
+  }, [
+    signedIn,
+    scopeKey,
+    prefsQuery.isFetching,
+    prefsQuery.isError,
+    prefsQuery.error,
+    prefsQuery.errorUpdatedAt,
+    prefsQuery.data,
+    prefsQuery.dataUpdatedAt,
+  ]);
+
+  const loading = signedIn && (prefsQuery.isPending || prefsQuery.isFetching);
 
   // "Saved" is a transient confirmation, not a lasting state — retire it on a
   // timer so it doesn't keep implying the form still matches what was persisted.

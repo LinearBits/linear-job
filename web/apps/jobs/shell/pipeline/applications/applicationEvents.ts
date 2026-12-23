@@ -1,4 +1,5 @@
 import { apiUrl } from '@linearbits/shared/api/request';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 
 /** One `application.changed` event from `GET /api/jobs/events`. */
 export interface ApplicationChange {
@@ -24,18 +25,56 @@ const MAX_RETRY_MS = 5 * 60_000;
 /** A stream the server ended on schedule (every 70 s) is resumed at once. */
 const RESUME_MS = 250;
 const MIN_HEALTHY_STREAM_MS = 5_000;
+const LOCAL_DELETE_TTL_MS = 15_000;
 
-const listeners = new Set<Listener>();
-let running = false;
-let controller: AbortController | null = null;
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-let lastEventId = '';
-let retryMs = DEFAULT_RETRY_MS;
-let failures = 0;
-/** When the stream was last lost (hidden, failed or ended); 0 while it is open. */
-let lostAt = 0;
-/** The stream answered at least once since the tab became visible. */
-let healthy = false;
+interface ApplicationEventsState {
+  listeners: Set<Listener>;
+  running: boolean;
+  controller: AbortController | null;
+  reconnectTimer: ReturnType<typeof setTimeout> | null;
+  lastEventId: string;
+  retryMs: number;
+  failures: number;
+  lostAt: number;
+  healthy: boolean;
+  recentlyDeletedLocally: Map<string, number>;
+  onVisibility: (() => void) | null;
+  onPageHide: (() => void) | null;
+  onPageShow: (() => void) | null;
+}
+
+const APPLICATION_EVENTS_TOKEN = createRuntimeToken<ApplicationEventsState>(
+  'jobs/application-events',
+);
+
+function getState(runtime: AppRuntime): ApplicationEventsState {
+  return runtime.get(APPLICATION_EVENTS_TOKEN, (rt) => {
+    const state: ApplicationEventsState = {
+      listeners: new Set(),
+      running: false,
+      controller: null,
+      reconnectTimer: null,
+      lastEventId: '',
+      retryMs: DEFAULT_RETRY_MS,
+      failures: 0,
+      lostAt: 0,
+      healthy: false,
+      recentlyDeletedLocally: new Map(),
+      onVisibility: null,
+      onPageHide: null,
+      onPageShow: null,
+    };
+    rt.onAccountReset(() => {
+      disconnect(state);
+      state.lastEventId = '';
+      state.recentlyDeletedLocally.clear();
+      state.lostAt = 0;
+      state.failures = 0;
+      state.healthy = false;
+    });
+    return state;
+  });
+}
 
 /**
  * Browsers without server-sent events (and test DOMs) get no live stream; the
@@ -51,8 +90,8 @@ export function applicationEventsSupported(): boolean {
   );
 }
 
-function emit(message: ApplicationEventsMessage): void {
-  for (const listener of [...listeners]) listener(message);
+function emit(state: ApplicationEventsState, message: ApplicationEventsMessage): void {
+  for (const listener of [...state.listeners]) listener(message);
 }
 
 function parseChange(data: string): ApplicationChange | null {
@@ -71,7 +110,11 @@ function parseChange(data: string): ApplicationChange | null {
 }
 
 /** Reads one server-sent event stream until it ends, dispatching each complete event. */
-async function readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal): Promise<void> {
+async function readStream(
+  state: ApplicationEventsState,
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -80,11 +123,11 @@ async function readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal)
   let id: string | null = null;
   let endedWithCR = false;
   const dispatch = () => {
-    if (id !== null) lastEventId = id;
-    if (event === 'application.resync') emit({ kind: 'resync' });
+    if (id !== null) state.lastEventId = id;
+    if (event === 'application.resync') emit(state, { kind: 'resync' });
     if (event === 'application.changed' && data.length > 0) {
       const change = parseChange(data.join('\n'));
-      if (change) emit({ kind: 'change', change });
+      if (change) emit(state, { kind: 'change', change });
     }
     event = '';
     data = [];
@@ -117,7 +160,7 @@ async function readStream(body: ReadableStream<Uint8Array>, signal: AbortSignal)
         else if (field === 'data') data.push(raw);
         else if (field === 'id' && /^\d+$/.test(raw)) id = raw;
         else if (field === 'retry' && /^\d+$/.test(raw)) {
-          retryMs = Math.min(MAX_RETRY_MS, Math.max(1_000, Number(raw)));
+          state.retryMs = Math.min(MAX_RETRY_MS, Math.max(1_000, Number(raw)));
         }
       }
     }
@@ -131,27 +174,27 @@ function retryAfter(header: string | null): number {
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1_000 : 0;
 }
 
-function schedule(delayMs: number): void {
-  if (!running || reconnectTimer) return;
-  reconnectTimer = setTimeout(() => {
-    reconnectTimer = null;
-    void connect();
+function schedule(state: ApplicationEventsState, delayMs: number): void {
+  if (!state.running || state.reconnectTimer) return;
+  state.reconnectTimer = setTimeout(() => {
+    state.reconnectTimer = null;
+    void connect(state);
   }, delayMs);
 }
 
-function backoff(): number {
-  failures += 1;
-  return Math.min(MAX_RETRY_MS, retryMs * 2 ** Math.min(failures - 1, 6));
+function backoff(state: ApplicationEventsState): number {
+  state.failures += 1;
+  return Math.min(MAX_RETRY_MS, state.retryMs * 2 ** Math.min(state.failures - 1, 6));
 }
 
-async function connect(): Promise<void> {
-  if (!running || controller || document.visibilityState === 'hidden') return;
+async function connect(state: ApplicationEventsState): Promise<void> {
+  if (!state.running || state.controller || document.visibilityState === 'hidden') return;
   const current = new AbortController();
-  controller = current;
+  state.controller = current;
   // The resume point rides in the query: a Last-Event-ID header would need a
   // CORS preflight the API's allowlist does not grant.
-  const path = lastEventId
-    ? `${EVENTS_PATH}?lastEventId=${encodeURIComponent(lastEventId)}`
+  const path = state.lastEventId
+    ? `${EVENTS_PATH}?lastEventId=${encodeURIComponent(state.lastEventId)}`
     : EVENTS_PATH;
   let response: Response;
   try {
@@ -162,86 +205,53 @@ async function connect(): Promise<void> {
       signal: current.signal,
     });
   } catch {
-    if (controller === current) controller = null;
+    if (state.controller === current) state.controller = null;
     if (current.signal.aborted) return;
-    if (!lostAt) lostAt = Date.now();
-    schedule(backoff());
+    if (!state.lostAt) state.lostAt = Date.now();
+    schedule(state, backoff(state));
     return;
   }
   if (current.signal.aborted) return;
   if (!response.ok || !response.body) {
-    controller = null;
-    if (!lostAt) lostAt = Date.now();
+    state.controller = null;
+    if (!state.lostAt) state.lostAt = Date.now();
     // Signed out or not a member: no stream until the tab is shown again.
     if (response.status === 401 || response.status === 403) return;
-    schedule(Math.max(retryAfter(response.headers.get('Retry-After')), backoff()));
+    schedule(state, Math.max(retryAfter(response.headers.get('Retry-After')), backoff(state)));
     return;
   }
-  if (lostAt && (!lastEventId || Date.now() - lostAt > REPLAY_WINDOW_MS)) {
-    emit({ kind: 'resync' });
+  if (state.lostAt && (!state.lastEventId || Date.now() - state.lostAt > REPLAY_WINDOW_MS)) {
+    emit(state, { kind: 'resync' });
   }
-  lostAt = 0;
-  failures = 0;
-  healthy = true;
+  state.lostAt = 0;
+  state.failures = 0;
+  state.healthy = true;
   const openedAt = Date.now();
   let ended = false;
   try {
-    await readStream(response.body, current.signal);
+    await readStream(state, response.body, current.signal);
     ended = true;
   } catch {
     // The stream broke; reconnect below.
   }
-  if (controller !== current) return;
-  controller = null;
+  if (state.controller !== current) return;
+  state.controller = null;
   if (current.signal.aborted) return;
-  lostAt = Date.now();
-  schedule(ended && lostAt - openedAt >= MIN_HEALTHY_STREAM_MS ? RESUME_MS : retryMs);
+  state.lostAt = Date.now();
+  schedule(state, ended && state.lostAt - openedAt >= MIN_HEALTHY_STREAM_MS ? RESUME_MS : state.retryMs);
 }
 
-function disconnect(): void {
-  if (reconnectTimer) clearTimeout(reconnectTimer);
-  reconnectTimer = null;
-  controller?.abort();
-  controller = null;
+function disconnect(state: ApplicationEventsState): void {
+  if (state.reconnectTimer) clearTimeout(state.reconnectTimer);
+  state.reconnectTimer = null;
+  state.controller?.abort();
+  state.controller = null;
 }
-
-function onVisibility(): void {
-  if (document.visibilityState === 'hidden') {
-    if (!lostAt) lostAt = Date.now();
-    disconnect();
-    return;
-  }
-  // Within the replay window a stream resumed from the last event replays what
-  // was missed; beyond it, with no event to resume from, or with no working
-  // stream, read everything again.
-  const gap = lostAt ? Date.now() - lostAt : 0;
-  if (!healthy || !lastEventId || gap > REPLAY_WINDOW_MS) {
-    lastEventId = '';
-    emit({ kind: 'resync' });
-    lostAt = 0;
-  }
-  healthy = false;
-  failures = 0;
-  void connect();
-}
-
-/**
- * Live `application.changed` events for the signed-in member, over one shared
- * stream that is open only while the tab is visible. The stream ends every
- * 70 s; it resumes from the last event id, so nothing in between is lost.
- */
-function onPageShow(): void {
-  if (!running || document.visibilityState === 'hidden') return;
-  healthy = false;
-  failures = 0;
-  void connect();
-}
-
-const recentlyDeletedLocally = new Map<string, number>();
-const LOCAL_DELETE_TTL_MS = 15_000;
 
 /** Remembers a delete initiated in this tab so its echoed SSE event skips a 404 refetch. */
-export function markApplicationDeletedLocally(id: string): void {
+export function markApplicationDeletedLocally(id: string, runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const { recentlyDeletedLocally } = getState(runtime);
   const now = Date.now();
   recentlyDeletedLocally.set(id, now + LOCAL_DELETE_TTL_MS);
   if (recentlyDeletedLocally.size > 50) {
@@ -251,7 +261,9 @@ export function markApplicationDeletedLocally(id: string): void {
   }
 }
 
-export function wasApplicationDeletedLocally(id: string): boolean {
+export function wasApplicationDeletedLocally(id: string, runtime?: AppRuntime): boolean {
+  if (!runtime) return false;
+  const { recentlyDeletedLocally } = getState(runtime);
   const expiresAt = recentlyDeletedLocally.get(id);
   if (expiresAt === undefined) return false;
   if (expiresAt <= Date.now()) {
@@ -261,31 +273,60 @@ export function wasApplicationDeletedLocally(id: string): boolean {
   return true;
 }
 
-export function forgetApplicationDeletedLocally(id: string): void {
-  recentlyDeletedLocally.delete(id);
+export function forgetApplicationDeletedLocally(id: string, runtime?: AppRuntime): void {
+  if (!runtime) return;
+  getState(runtime).recentlyDeletedLocally.delete(id);
 }
 
-export function subscribeApplicationEvents(listener: Listener): () => void {
-  listeners.add(listener);
-  if (!running && applicationEventsSupported()) {
-    running = true;
-    healthy = false;
-    lostAt = 0;
-    failures = 0;
-    retryMs = DEFAULT_RETRY_MS;
-    document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', disconnect);
-    window.addEventListener('pageshow', onPageShow);
-    void connect();
+export function subscribeApplicationEvents(listener: Listener, runtime?: AppRuntime): () => void {
+  if (!runtime) return () => {};
+  const state = getState(runtime);
+  state.listeners.add(listener);
+  if (!state.running && applicationEventsSupported()) {
+    state.running = true;
+    state.healthy = false;
+    state.lostAt = 0;
+    state.failures = 0;
+    state.retryMs = DEFAULT_RETRY_MS;
+    state.onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        if (!state.lostAt) state.lostAt = Date.now();
+        disconnect(state);
+        return;
+      }
+      const gap = state.lostAt ? Date.now() - state.lostAt : 0;
+      if (!state.healthy || !state.lastEventId || gap > REPLAY_WINDOW_MS) {
+        state.lastEventId = '';
+        emit(state, { kind: 'resync' });
+        state.lostAt = 0;
+      }
+      state.healthy = false;
+      state.failures = 0;
+      void connect(state);
+    };
+    state.onPageHide = () => disconnect(state);
+    state.onPageShow = () => {
+      if (!state.running || document.visibilityState === 'hidden') return;
+      state.healthy = false;
+      state.failures = 0;
+      void connect(state);
+    };
+    document.addEventListener('visibilitychange', state.onVisibility);
+    window.addEventListener('pagehide', state.onPageHide);
+    window.addEventListener('pageshow', state.onPageShow);
+    void connect(state);
   }
   return () => {
-    listeners.delete(listener);
-    if (listeners.size > 0 || !running) return;
-    running = false;
-    document.removeEventListener('visibilitychange', onVisibility);
-    window.removeEventListener('pagehide', disconnect);
-    window.removeEventListener('pageshow', onPageShow);
-    disconnect();
-    lastEventId = '';
+    state.listeners.delete(listener);
+    if (state.listeners.size > 0 || !state.running) return;
+    state.running = false;
+    if (state.onVisibility) document.removeEventListener('visibilitychange', state.onVisibility);
+    if (state.onPageHide) window.removeEventListener('pagehide', state.onPageHide);
+    if (state.onPageShow) window.removeEventListener('pageshow', state.onPageShow);
+    state.onVisibility = null;
+    state.onPageHide = null;
+    state.onPageShow = null;
+    disconnect(state);
+    state.lastEventId = '';
   };
 }

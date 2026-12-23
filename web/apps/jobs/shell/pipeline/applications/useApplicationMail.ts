@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   listApplicationMail,
   type ApplicationMailSummary,
@@ -9,10 +12,45 @@ const BATCH = 100;
 const MAX_CONCURRENT_READS = 3;
 /** Coming back to the tab sooner than this keeps the badges it left with. */
 const MIN_AGE_MS = 60_000;
+const QUERY_PREFIX = 'jobs-application-mail';
 
 export type ApplicationMailIndex = ReadonlyMap<string, ApplicationMailSummary>;
 
-const NONE: ApplicationMailIndex = new Map();
+interface BatchSemaphore {
+  active: number;
+  queue: Array<() => void>;
+}
+
+const MAIL_SEMAPHORE_TOKEN = createRuntimeToken<BatchSemaphore>('jobs/application-mail-semaphore');
+
+function runLimited<T>(runtime: AppRuntime, fn: () => Promise<T>): Promise<T> {
+  const sem = runtime.get(MAIL_SEMAPHORE_TOKEN, () => ({ active: 0, queue: [] }));
+  return new Promise<T>((resolve, reject) => {
+    const start = () => {
+      sem.active += 1;
+      void fn().then(
+        (value) => {
+          sem.active -= 1;
+          sem.queue.shift()?.();
+          resolve(value);
+        },
+        (error) => {
+          sem.active -= 1;
+          sem.queue.shift()?.();
+          reject(error);
+        },
+      );
+    };
+    if (sem.active < MAX_CONCURRENT_READS) start();
+    else sem.queue.push(start);
+  });
+}
+
+function chunkIds(ids: readonly string[], size: number): string[][] {
+  const out: string[][] = [];
+  for (let i = 0; i < ids.length; i += size) out.push(ids.slice(i, i + size));
+  return out;
+}
 
 /**
  * Mail activity per tracked application, for the board and table badges.
@@ -25,9 +63,18 @@ export function useApplicationMail(
   enabled: boolean,
   revision = 0,
 ): ApplicationMailIndex {
+  const runtime = useAppRuntime();
+  const emptyMap = useMemo<ApplicationMailIndex>(() => new Map(), []);
   const key = useMemo(() => [...new Set(applicationIds)].sort().join(','), [applicationIds]);
   const [focusVersion, setFocusVersion] = useState(0);
   const readAt = useRef(0);
+  const prevCycleRef = useRef({ revision, focusVersion });
+  const batchStateRef = useRef<{
+    cycleKey: string;
+    known: Set<string>;
+    batches: string[][];
+  }>({ cycleKey: '', known: new Set(), batches: [] });
+
   useEffect(() => {
     if (!enabled) return;
     const refresh = () => {
@@ -36,77 +83,77 @@ export function useApplicationMail(
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, [enabled]);
-  const [mail, setMail] = useState<ApplicationMailIndex>(NONE);
-  const updateIds = useRef<(key: string) => void>(() => {});
+
   const active = enabled && Boolean(key);
 
-  // Keep pending batches through Load more. Rebuilding the controller for
-  // every arriving page cancels and reissues all slower reads.
   useEffect(() => {
     if (!active) {
-      setMail(NONE);
-      return;
+      void runtime.queryClient.cancelQueries({ queryKey: [QUERY_PREFIX] });
+      runtime.queryClient.removeQueries({ queryKey: [QUERY_PREFIX] });
     }
-    readAt.current = Date.now();
-    const ctrl = new AbortController();
-    const fetched = new Set<string>();
-    const pending = new Set<string>();
-    let included = new Set<string>();
-    let queue: string[] = [];
-    let inFlight = 0;
-    const pump = () => {
-      while (!ctrl.signal.aborted && inFlight < MAX_CONCURRENT_READS && queue.length) {
-        const batch = queue.splice(0, BATCH);
-        for (const id of batch) pending.add(id);
-        inFlight++;
-        void listApplicationMail(batch, ctrl.signal)
-          .then((rows) => {
-            if (ctrl.signal.aborted) return;
-            for (const id of batch) {
-              if (included.has(id)) fetched.add(id);
-            }
-            const visible = rows.filter(
-              (row) => included.has(row.applicationId) && row.threads > 0,
-            );
-            setMail((before) => {
-              if (!visible.length && !batch.some((id) => before.has(id))) return before;
-              const next = new Map(before);
-              for (const id of batch) next.delete(id);
-              for (const row of visible) next.set(row.applicationId, row);
-              return next;
-            });
-          })
-          .catch(() => {
-            // Keep previous badges, and let the next focus retry at once.
-            if (!ctrl.signal.aborted) readAt.current = 0;
-          })
-          .finally(() => {
-            inFlight--;
-            for (const id of batch) pending.delete(id);
-            pump();
-          });
-      }
-    };
-    updateIds.current = (nextKey) => {
-      included = new Set(nextKey.split(','));
-      for (const id of fetched) {
-        if (!included.has(id)) fetched.delete(id);
-      }
-      const current = included;
-      setMail((before) => {
-        if ([...before.keys()].every((id) => current.has(id))) return before;
-        return new Map([...before].filter(([id]) => current.has(id)));
-      });
-      queue = [...included].filter((id) => !fetched.has(id) && !pending.has(id));
-      pump();
-    };
-    return () => ctrl.abort();
-  }, [active, revision, focusVersion]);
+  }, [active, runtime]);
 
-  useEffect(() => {
-    if (active) updateIds.current(key);
-  }, [active, key, revision, focusVersion]);
+  const cycleKey = `${revision}:${focusVersion}`;
+  const batches = useMemo(() => {
+    if (!active) {
+      batchStateRef.current = { cycleKey, known: new Set(), batches: [] };
+      return [] as string[][];
+    }
+    const ids = key.split(',').filter(Boolean);
+    const idSet = new Set(ids);
+    const prev = batchStateRef.current;
+    if (prev.cycleKey !== cycleKey || prevCycleRef.current.revision !== revision || prevCycleRef.current.focusVersion !== focusVersion) {
+      prevCycleRef.current = { revision, focusVersion };
+      readAt.current = Date.now();
+      const freshBatches = chunkIds(ids, BATCH);
+      batchStateRef.current = { cycleKey, known: idSet, batches: freshBatches };
+      return freshBatches;
+    }
+    // Keep existing batches stable on Load more so in-flight reads are never cancelled.
+    const added = ids.filter((id) => !prev.known.has(id));
+    if (added.length === 0) return prev.batches;
+    const nextKnown = new Set(prev.known);
+    for (const id of added) nextKnown.add(id);
+    const nextBatches = [...prev.batches, ...chunkIds(added, BATCH)];
+    batchStateRef.current = { cycleKey, known: nextKnown, batches: nextBatches };
+    return nextBatches;
+  }, [active, cycleKey, focusVersion, key, revision]);
 
-  // Until the new set's read lands, keep the last badges (a Load more must not blank them).
-  return enabled && key ? mail : NONE;
+  const results = useQueries(
+    {
+      queries: batches.map((batch) => ({
+        queryKey: [QUERY_PREFIX, cycleKey, batch.join(',')],
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          runLimited(runtime, () =>
+            listApplicationMail(batch, signal).catch((error) => {
+              if (!signal.aborted) readAt.current = 0;
+              throw error;
+            }),
+          ),
+        enabled: active,
+        staleTime: Infinity,
+        retry: false,
+      })),
+    },
+    runtime.queryClient,
+  );
+
+  const visibleSet = useMemo(() => new Set(active ? key.split(',').filter(Boolean) : []), [active, key]);
+
+  // Serialize data updates so the returned Map reference stays stable when nothing changed.
+  const combined = useMemo(() => {
+    if (!active) return emptyMap;
+    const next = new Map<string, ApplicationMailSummary>();
+    for (const result of results) {
+      if (!result.data) continue;
+      for (const row of result.data) {
+        if (visibleSet.has(row.applicationId) && row.threads > 0) {
+          next.set(row.applicationId, row);
+        }
+      }
+    }
+    return next;
+  }, [active, emptyMap, results, visibleSet]);
+
+  return active ? combined : emptyMap;
 }

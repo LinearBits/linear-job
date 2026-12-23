@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ChevronRightIcon, Loader2Icon, XCircleIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { resolveSalary, salaryLabel } from '@jobs/lib/format';
 import { Notice } from '@linearbits/design/components';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
@@ -102,6 +103,7 @@ export function JobDetailDrawer({
   /** Hides the role from results; the page moves on to the next one. */
   onNotInterested?: (job: JobSummary) => void;
 }) {
+  const runtime = useAppRuntime();
   const [copyFlash, setCopyFlash] = useState<'ok' | 'err' | null>(null);
   const copyFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -145,15 +147,18 @@ export function JobDetailDrawer({
   const location = useMemo(() => formatJobLocation(job?.location), [job?.location]);
   useEffect(() => {
     if (!loading && recentId && recentTitle) {
-      recordViewedJob(recentId);
-      recordRecentJob({
-        id: recentId,
-        title: recentTitle,
-        company: recentCompany,
-        location: location.label,
-      });
+      recordViewedJob(recentId, runtime);
+      recordRecentJob(
+        {
+          id: recentId,
+          title: recentTitle,
+          company: recentCompany,
+          location: location.label,
+        },
+        runtime,
+      );
     }
-  }, [loading, location.label, recentCompany, recentId, recentTitle]);
+  }, [loading, location.label, recentCompany, recentId, recentTitle, runtime]);
 
   // The skill vocabulary grows when the Tech Encyclopedia lands; re-resolve then.
   const skillVocabulary = useSkillVocabulary();

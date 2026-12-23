@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -7,11 +7,12 @@ import {
   ExternalLinkIcon,
   TargetIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { cn } from '@/lib/utils/cn';
-import { getDailyBattlePlan, type DailyBattlePlan } from '@jobs/shell/jobs/data/featuresApi';
+import { getDailyBattlePlan } from '@jobs/shell/jobs/data/featuresApi';
 import { employmentTypeLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { useAdoptAccountGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
 
@@ -57,22 +58,19 @@ export function HomeBattlePlanCard({
   /** Changes when Home reads its data again. */
   version?: number;
 }) {
+  const { queryClient } = useAppRuntime();
   const gate = useFeatureGate();
-  const [plan, setPlan] = useState<DailyBattlePlan | null>(null);
+  const planQuery = useQuery(
+    {
+      queryKey: ['jobs', 'dailyBattlePlan', version],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: async () => (await getDailyBattlePlan()) ?? null,
+    },
+    queryClient,
+  );
+  const plan = signedIn ? (planQuery.data ?? null) : null;
   const ui = useAdoptAccountGoal(plan?.weeklyGoal);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    void getDailyBattlePlan()
-      .then((res) => {
-        if (active && res) setPlan(res);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [signedIn, version]);
 
   if (!signedIn || !plan) return null;
   const available = ({ actionPath }: { actionPath?: string }) => {

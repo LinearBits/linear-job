@@ -2,9 +2,11 @@
  * @vitest-environment happy-dom
  */
 import { render as rtlRender, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import type { CompanyProfile } from '@jobs/lib/types/jobTypes';
 
 const getCompanyProfile = vi.hoisted(() => vi.fn());
@@ -15,7 +17,13 @@ vi.mock('./companyProfileApi', () => ({
 
 import { CompanyPopoverBody, employeeLabel } from './CompanyPopover';
 
-const render = (ui: ReactElement) => rtlRender(ui, { wrapper: MemoryRouter });
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>
+    <MemoryRouter>{children}</MemoryRouter>
+  </RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
 import {
   clearCompanyProfileCache,
   loadCompanyProfile,
@@ -69,7 +77,8 @@ describe('employeeLabel', () => {
 
 describe('CompanyPopoverBody', () => {
   beforeEach(() => {
-    clearCompanyProfileCache();
+    runtime = createTestRuntime();
+    clearCompanyProfileCache(runtime);
     getCompanyProfile.mockReset();
   });
 
@@ -152,9 +161,12 @@ describe('CompanyPopoverBody', () => {
 
   it('loadCompanyProfile fetches once per board id while warm', async () => {
     getCompanyProfile.mockResolvedValue({ ok: true, data: enriched });
-    await Promise.all([loadCompanyProfile('board-1'), loadCompanyProfile('board-1')]);
+    await Promise.all([
+      loadCompanyProfile(runtime, 'board-1'),
+      loadCompanyProfile(runtime, 'board-1'),
+    ]);
     expect(getCompanyProfile).toHaveBeenCalledTimes(1);
-    await loadCompanyProfile('board-1');
+    await loadCompanyProfile(runtime, 'board-1');
     expect(getCompanyProfile).toHaveBeenCalledTimes(1);
   });
 
@@ -178,25 +190,25 @@ describe('CompanyPopoverBody', () => {
   it('keeps the last profile when a refresh fails', async () => {
     vi.useFakeTimers();
     getCompanyProfile.mockResolvedValueOnce({ ok: true, data: partial });
-    await loadCompanyProfile('board-1');
+    await loadCompanyProfile(runtime, 'board-1');
     await vi.advanceTimersByTimeAsync(13_000);
     getCompanyProfile.mockRejectedValueOnce(new Error('offline'));
-    expect(await loadCompanyProfile('board-1')).toEqual(partial);
+    expect(await loadCompanyProfile(runtime, 'board-1')).toEqual(partial);
     vi.useRealTimers();
   });
 
   it('refetches unresolved profiles after the pending TTL', async () => {
     vi.useFakeTimers();
     getCompanyProfile.mockResolvedValue({ ok: true, data: partial });
-    await loadCompanyProfile('board-1');
+    await loadCompanyProfile(runtime, 'board-1');
     expect(getCompanyProfile).toHaveBeenCalledTimes(1);
 
     getCompanyProfile.mockResolvedValue({ ok: true, data: enriched });
-    await loadCompanyProfile('board-1');
+    await loadCompanyProfile(runtime, 'board-1');
     expect(getCompanyProfile).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(13_000);
-    await loadCompanyProfile('board-1');
+    await loadCompanyProfile(runtime, 'board-1');
     expect(getCompanyProfile).toHaveBeenCalledTimes(2);
     vi.useRealTimers();
   });
@@ -207,15 +219,15 @@ describe('CompanyPopoverBody', () => {
       data: { ...enriched, id, name: `Co ${id}` },
     }));
     for (let i = 0; i < MAX_COMPANY_PROFILE_CACHE_ENTRIES; i++) {
-      await loadCompanyProfile(`b-${i}`);
+      await loadCompanyProfile(runtime, `b-${i}`);
     }
     // Touch b-0 so b-1 becomes the least recently used entry.
-    expect(peekCompanyProfile('b-0')?.status).toBe('ready');
+    expect(peekCompanyProfile(runtime, 'b-0')?.status).toBe('ready');
 
-    await loadCompanyProfile('b-overflow');
-    expect(peekCompanyProfile('b-0')?.status).toBe('ready');
-    expect(peekCompanyProfile('b-1')).toBeUndefined();
-    expect(peekCompanyProfile('b-overflow')?.status).toBe('ready');
+    await loadCompanyProfile(runtime, 'b-overflow');
+    expect(peekCompanyProfile(runtime, 'b-0')?.status).toBe('ready');
+    expect(peekCompanyProfile(runtime, 'b-1')).toBeUndefined();
+    expect(peekCompanyProfile(runtime, 'b-overflow')?.status).toBe('ready');
   });
 
   it('pauses 4s enrichment polling while hidden and stops after 15 attempts (F070)', async () => {

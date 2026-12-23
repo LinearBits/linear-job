@@ -4,6 +4,8 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { searchJobPath } from '@jobs/jobsPaths';
 
 const api = vi.hoisted(() => ({
@@ -31,8 +33,11 @@ const row = (jobId: string, title: string, extra = {}) => ({
   ...extra,
 });
 
+let runtime = createTestRuntime();
+
 beforeEach(() => {
-  resetSavedJobStateForTests();
+  runtime = createTestRuntime();
+  resetSavedJobStateForTests(runtime);
   api.listJobBookmarksPage
     .mockReset()
     .mockResolvedValue([
@@ -41,13 +46,18 @@ beforeEach(() => {
     ]);
   api.deleteJobBookmark.mockReset();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetSavedJobStateForTests(runtime);
+});
 
 function renderMenu(onOpen = vi.fn()) {
   render(
-    <MemoryRouter>
-      <ShortlistMenu onOpen={onOpen} />
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <ShortlistMenu onOpen={onOpen} />
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
   return onOpen;
 }

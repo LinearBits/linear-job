@@ -1,9 +1,12 @@
 /** @vitest-environment happy-dom */
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
-import { guestSaveFailure, tryWriteGuestJson } from './guestSaveFailure';
+import { tryWriteGuestJson, useGuestSaveFailure } from './guestSaveFailure';
 import { createGuestResume, listGuestResumes, updateGuestResume } from './resumesStore';
 
 function fillStorage() {
@@ -20,12 +23,20 @@ afterEach(() => {
 
 describe('guest saves on a full device (W15)', () => {
   it('reports a refused write and clears it once that key saves again', () => {
+    const runtime = createTestRuntime();
+    const wrapper = ({ children }: { children: ReactNode }) =>
+      createElement(RuntimeProvider, { runtime, children });
+    const { result } = renderHook(() => useGuestSaveFailure(), { wrapper });
     const full = fillStorage();
-    expect(tryWriteGuestJson('jobs:test', { a: 1 })).toBe(false);
-    expect(guestSaveFailure()).toEqual({ key: 'jobs:test', reason: 'quota' });
+    act(() => {
+      expect(tryWriteGuestJson('jobs:test', { a: 1 })).toBe(false);
+    });
+    expect(result.current).toEqual({ key: 'jobs:test', reason: 'quota' });
     full.mockRestore();
-    expect(tryWriteGuestJson('jobs:test', { a: 1 })).toBe(true);
-    expect(guestSaveFailure()).toBeNull();
+    act(() => {
+      expect(tryWriteGuestJson('jobs:test', { a: 1 })).toBe(true);
+    });
+    expect(result.current).toBeNull();
   });
 
   it('warns when a guest résumé edit did not reach storage, until a save lands', () => {

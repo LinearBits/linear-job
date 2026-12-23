@@ -1,4 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -61,6 +63,7 @@ export function QuickAddDialog({
   canAIApply?: boolean;
   signedIn?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const id = useId();
   const linkRef = useRef<HTMLInputElement>(null);
   const companion = useCompanionBridge();
@@ -91,20 +94,25 @@ export function QuickAddDialog({
   const external = jobId && entryMode === 'link' ? null : parseHttpUrl(link);
   const loadResumes =
     signedIn && entryMode === 'link' && Boolean(jobId || external) && !resumes.length;
-  useEffect(() => {
-    if (!loadResumes) return;
-    let live = true;
-    void listResumesResult()
-      .then((result) => {
-        if (live && result.ok) setResumes(result.data);
-      })
-      .catch(() => {
-        // Auto-pick can still populate the list from its recommendations.
-      });
-    return () => {
-      live = false;
-    };
-  }, [loadResumes]);
+  const resumesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'quick-add-resumes'],
+      queryFn: async () => {
+        const result = await listResumesResult();
+        if (!result.ok) throw new Error('resumes-load-failed');
+        return result.data;
+      },
+      enabled: loadResumes,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const availableResumes = useMemo(() => {
+    const fetched = resumesQuery.data ?? [];
+    if (!fetched.length) return resumes;
+    const seen = new Set(resumes.map((r) => r.id));
+    return [...resumes, ...fetched.filter((r) => !seen.has(r.id))];
+  }, [resumes, resumesQuery.data]);
 
   // A recommendation belongs to the posting that was ranked. Never let it
   // replace a later manual choice or carry over to another job.
@@ -305,10 +313,10 @@ export function QuickAddDialog({
   const stagePicker = <StagePicker id={id} stages={visibleStages} mode={mode} onChange={setMode} />;
 
   const resumePicker =
-    signedIn || resumes.length > 0 ? (
+    signedIn || availableResumes.length > 0 ? (
       <ResumePicker
         id={id}
-        resumes={resumes}
+        resumes={availableResumes}
         resumeId={resumeId}
         recommending={recommending}
         canRecommend={Boolean(title.trim() || description.trim() || jobId)}

@@ -1,5 +1,6 @@
 import { PrivateReminderLink } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   ArrowRightIcon,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
@@ -27,7 +29,6 @@ import {
   countedSetupSteps,
   getSetupStatus,
   setupDoneCount,
-  type SetupStatus,
 } from '@jobs/shell/onboarding/onboardingApi';
 import { useCompanionStepMode } from '@jobs/shell/onboarding/companionStepMode';
 import { jobsAccountScope, scopedJobsKey } from '@jobs/store/jobsAccountScope';
@@ -120,11 +121,11 @@ function VisitorCard() {
 /** The same per-account key the onboarding reminder has always been hidden under. */
 const SETUP_DISMISSED_KEY = 'jobs.setupCard.dismissed';
 
-function readSetupDismissed(): boolean {
+function readSetupDismissed(scope: string): boolean {
   try {
     const store = window.localStorage;
-    if (store.getItem(scopedJobsKey(SETUP_DISMISSED_KEY)) === '1') return true;
-    return jobsAccountScope() === 'guest' && store.getItem(SETUP_DISMISSED_KEY) === '1';
+    if (store.getItem(scopedJobsKey(SETUP_DISMISSED_KEY, scope)) === '1') return true;
+    return scope === 'guest' && store.getItem(SETUP_DISMISSED_KEY) === '1';
   } catch {
     return false;
   }
@@ -135,19 +136,20 @@ function readSetupDismissed(): boolean {
  * ("Setup 1/6"), not a full-width strip; hidden once done or dismissed.
  */
 function SetupChip() {
-  const [dismissed, setDismissed] = useState(readSetupDismissed);
-  const [status, setStatus] = useState<SetupStatus | null>(null);
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
+  const scope = jobsAccountScope(runtime);
+  const [dismissed, setDismissed] = useState(() => readSetupDismissed(scope));
   const companionMode = useCompanionStepMode();
-  useEffect(() => {
-    if (dismissed) return;
-    let alive = true;
-    getSetupStatus()
-      .then((next) => alive && setStatus(next))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [dismissed]);
+  const statusQuery = useQuery(
+    {
+      queryKey: ['jobs', 'setupStatus'],
+      enabled: !dismissed,
+      queryFn: () => getSetupStatus(),
+    },
+    queryClient,
+  );
+  const status = !dismissed ? (statusQuery.data ?? null) : null;
   if (dismissed || !status) return null;
   const done = setupDoneCount(status, companionMode);
   const total = countedSetupSteps(companionMode).length;
@@ -175,7 +177,7 @@ function SetupChip() {
         className="jobs-setup-chip__close"
         onClick={() => {
           try {
-            window.localStorage.setItem(scopedJobsKey(SETUP_DISMISSED_KEY), '1');
+            window.localStorage.setItem(scopedJobsKey(SETUP_DISMISSED_KEY, scope), '1');
           } catch {
             // The chip just comes back next visit.
           }

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   BriefcaseIcon,
@@ -120,8 +122,7 @@ function KitAnatomy({ hasKits }: { hasKits: boolean }) {
  */
 export function KitsPage() {
   const signedIn = useSignedIn();
-  const [kits, setKits] = useState<Kit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [params, setParams] = useSearchParams();
   const openId = params.get('kit');
   const setOpenId = useCallback(
@@ -136,31 +137,27 @@ export function KitsPage() {
       ),
     [setParams],
   );
-  const [detail, setDetail] = useState<Kit | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [detailAttempt, setDetailAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
-  const [reload, setReload] = useState(0);
   const [kitSearch, setKitSearch] = useState('');
   const detailRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!signedIn) {
-      setKits([]);
-      return;
-    }
-    const ctrl = new AbortController();
-    listKits(ctrl.signal)
-      .then((list) => {
-        setKits(list);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(err instanceof Error ? err.message : 'Could not load your kits');
-      });
-    return () => ctrl.abort();
-  }, [signedIn, reload]);
+  const kitsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'kits'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: ({ signal }) => listKits(signal),
+    },
+    queryClient,
+  );
+  const kits = !signedIn ? [] : (kitsQuery.data ?? null);
+  const error = !signedIn
+    ? null
+    : kitsQuery.error
+      ? kitsQuery.error instanceof Error
+        ? kitsQuery.error.message
+        : 'Could not load your kits'
+      : null;
 
   // Side by side, an empty pane says nothing: open the newest kit (replacing
   // the entry, so Back leaves the page instead of un-picking it).
@@ -169,22 +166,23 @@ export function KitsPage() {
     if (!openId && firstId && isWide()) setOpenId(firstId, true);
   }, [openId, firstId, setOpenId]);
 
-  useEffect(() => {
-    if (!openId) {
-      setDetail(null);
-      return;
-    }
-    const ctrl = new AbortController();
-    setDetail(null);
-    setDetailError(null);
-    getKit(openId, ctrl.signal)
-      .then(setDetail)
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setDetailError(err instanceof Error ? err.message : 'Could not open the kit');
-      });
-    return () => ctrl.abort();
-  }, [openId, detailAttempt]);
+  const detailQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'kit', openId],
+      enabled: Boolean(openId),
+      staleTime: 0,
+      queryFn: ({ signal }) => getKit(openId!, signal),
+    },
+    queryClient,
+  );
+  const detail = openId ? (detailQuery.data ?? null) : null;
+  const detailError = !openId
+    ? null
+    : detailQuery.error
+      ? detailQuery.error instanceof Error
+        ? detailQuery.error.message
+        : 'Could not open the kit'
+      : null;
 
   /** On a phone the kit opens below the list: bring it into view. */
   const openKit = (id: string) => {
@@ -196,7 +194,10 @@ export function KitsPage() {
     }
   };
 
-  const onCreated = useCallback(() => setReload((n) => n + 1), []);
+  const { refetch: refetchKits } = kitsQuery;
+  const onCreated = useCallback(() => {
+    void refetchKits();
+  }, [refetchKits]);
 
   const filteredKits = useMemo(() => {
     const q = kitSearch.trim().toLowerCase();
@@ -230,7 +231,7 @@ export function KitsPage() {
         <ApplyErrorNotice
           title="Could not load your kits"
           description={error}
-          onRetry={() => setReload((n) => n + 1)}
+          onRetry={() => void kitsQuery.refetch()}
         />
       ) : kits === null ? (
         <PanelLoading label="Loading your kits" />
@@ -347,7 +348,7 @@ export function KitsPage() {
               <ApplyErrorNotice
                 title="Could not open the kit"
                 description={detailError}
-                onRetry={() => setDetailAttempt((n) => n + 1)}
+                onRetry={() => void detailQuery.refetch()}
               />
             ) : !detail ? (
               <PanelLoading label="Opening the kit" />

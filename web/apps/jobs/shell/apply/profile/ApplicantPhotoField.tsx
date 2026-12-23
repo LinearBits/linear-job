@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ImagePlusIcon, Loader2Icon, Trash2Icon, UserRoundIcon } from 'lucide-react';
 import {
   deleteApplicantPhoto,
@@ -24,33 +26,31 @@ export function ApplicantPhotoField({
   const inputId = useId();
   const hintId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   /** Removing deletes the stored photo at once, so it asks first. */
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  const { data: fetchedUrl } = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'applicant-photo', version],
+      enabled: hasPhoto,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: ({ signal }) => fetchApplicantPhotoUrl(signal),
+    },
+    queryClient,
+  );
+  const url = hasPhoto ? (fetchedUrl ?? null) : null;
+
   useEffect(() => {
-    if (!hasPhoto) {
-      setUrl(null);
-      return;
-    }
-    const ctrl = new AbortController();
-    let created: string | null = null;
-    fetchApplicantPhotoUrl(ctrl.signal)
-      .then((next) => {
-        created = next;
-        if (!ctrl.signal.aborted) setUrl(next);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setUrl(null);
-      });
+    if (!url) return;
     return () => {
-      ctrl.abort();
-      if (created) URL.revokeObjectURL(created);
+      URL.revokeObjectURL(url);
     };
-  }, [hasPhoto, version]);
+  }, [url]);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;

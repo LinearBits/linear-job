@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { ArrowLeftIcon } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
@@ -17,41 +19,74 @@ function firstOpenPosition(interview: MockInterview): number {
 
 /** One mock interview: answer each question, check it, and read the summary. */
 export function MockInterviewSession({ id }: { id: string }) {
-  const [interview, setInterview] = useState<MockInterview | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [position, setPosition] = useState(1);
+  const runtime = useAppRuntime();
+  const [navState, setNavState] = useState<{
+    id: string;
+    position: number;
+    showSummary: boolean;
+  } | null>(null);
   // Unchecked answers by "<interview>-<question>", kept while moving around.
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [showSummary, setShowSummary] = useState(false);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    setInterview(null);
-    setLoadError(null);
-    getMockInterview(id, ctrl.signal)
-      .then((next) => {
-        if (ctrl.signal.aborted) return;
-        setInterview(next);
-        setShowSummary(next.status === 'completed');
-        setPosition(firstOpenPosition(next));
-      })
-      .catch((err: unknown) => {
-        if (ctrl.signal.aborted) return;
-        setLoadError(
-          err instanceof ApiRequestError && err.status === 404
-            ? 'This mock interview no longer exists. It may have been deleted.'
-            : err instanceof Error
-              ? err.message
-              : 'Could not load this mock interview.',
-        );
+  const interviewQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mock-interview', id],
+      queryFn: ({ signal }) => getMockInterview(id, signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
+  const interview: MockInterview | null = interviewQuery.data ?? null;
+  const loadError = interviewQuery.isError
+    ? interviewQuery.error instanceof ApiRequestError && interviewQuery.error.status === 404
+      ? 'This mock interview no longer exists. It may have been deleted.'
+      : interviewQuery.error instanceof Error
+        ? interviewQuery.error.message
+        : 'Could not load this mock interview.'
+    : null;
+  const position =
+    navState?.id === id ? navState.position : interview ? firstOpenPosition(interview) : 1;
+  const showSummary =
+    navState?.id === id ? navState.showSummary : interview?.status === 'completed';
+
+  const setPosition = useCallback(
+    (nextPosition: number) =>
+      setNavState((prev) => ({
+        id,
+        position: nextPosition,
+        showSummary: prev?.id === id ? prev.showSummary : false,
+      })),
+    [id],
+  );
+  const setShowSummary = useCallback(
+    (nextShow: boolean) =>
+      setNavState((prev) => ({
+        id,
+        position: prev?.id === id ? prev.position : interview ? firstOpenPosition(interview) : 1,
+        showSummary: nextShow,
+      })),
+    [id, interview],
+  );
+
+  const onAnswered = useCallback(
+    (next: MockInterview) => {
+      const currentPos =
+        navState?.id === id ? navState.position : interview ? firstOpenPosition(interview) : 1;
+      runtime.queryClient.setQueryData(['jobs', 'mock-interview', id], next);
+      setNavState({
+        id,
+        position: currentPos,
+        showSummary:
+          next.status === 'completed'
+            ? true
+            : navState?.id === id
+              ? navState.showSummary
+              : false,
       });
-    return () => ctrl.abort();
-  }, [id]);
-
-  const onAnswered = useCallback((next: MockInterview) => {
-    setInterview(next);
-    if (next.status === 'completed') setShowSummary(true);
-  }, []);
+    },
+    [id, interview, navState, runtime.queryClient],
+  );
 
   if (loadError) {
     return (
@@ -114,8 +149,7 @@ export function MockInterviewSession({ id }: { id: string }) {
                     : 'border-edge text-ink2 hover:bg-panel2',
               )}
               onClick={() => {
-                setPosition(t.position);
-                setShowSummary(false);
+                setNavState({ id, position: t.position, showSummary: false });
               }}
             >
               {t.position}
@@ -138,8 +172,7 @@ export function MockInterviewSession({ id }: { id: string }) {
         <MockInterviewSummary
           interview={interview}
           onReview={(p) => {
-            setPosition(p);
-            setShowSummary(false);
+            setNavState({ id, position: p, showSummary: false });
           }}
         />
       ) : turn ? (

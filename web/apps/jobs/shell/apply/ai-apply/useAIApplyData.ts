@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import {
   getAIApplyActive,
@@ -49,6 +51,8 @@ export function tabFromUrl(view: string | null): AIApplyTab {
 
 /** Manages overview loading, polling, incremental active-queue expansion, and activity history. */
 export function useAIApplyData(tab: AIApplyTab) {
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
   const [overview, setOverview] = useState<AIApplyOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
@@ -81,30 +85,48 @@ export function useAIApplyData(tab: AIApplyTab) {
   const expandedActiveRef = useRef(expandedActive);
   expandedActiveRef.current = expandedActive;
 
-  const load = useCallback(async (signal?: AbortSignal) => {
-    const version = ++requestVersion.current;
-    fullPending.current = true;
-    try {
-      const next = await getAIApplyOverview(signal);
-      if (signal?.aborted || version !== requestVersion.current) return;
-      const previousBalance = overviewRef.current?.credits.balance;
-      setOverview(next);
-      overviewReadAt.current = Date.now();
-      setError(null);
-      setLiveError(false);
-      setLastSyncAt(Date.now());
-      if (previousBalance !== undefined && previousBalance !== next.credits.balance) {
-        notifyCreditsChanged();
-      }
-    } catch (err) {
-      if (signal?.aborted || version !== requestVersion.current) return;
-      overviewReadAt.current = 0;
-      setError(errorText(err, 'Could not load AI Apply'));
-      setLiveError(true);
-    } finally {
-      if (version === requestVersion.current) fullPending.current = false;
-    }
-  }, []);
+  const overviewQuery = useQuery<AIApplyOverview>(
+    {
+      queryKey: ['jobs', 'ai-apply', 'overview'],
+      staleTime: 0,
+      queryFn: async ({ signal }) => {
+        const version = ++requestVersion.current;
+        fullPending.current = true;
+        try {
+          const next = await getAIApplyOverview(signal);
+          if (signal.aborted || version !== requestVersion.current) return next;
+          const previousBalance = overviewRef.current?.credits.balance;
+          setOverview(next);
+          overviewReadAt.current = Date.now();
+          setError(null);
+          setLiveError(false);
+          setLastSyncAt(Date.now());
+          if (previousBalance !== undefined && previousBalance !== next.credits.balance) {
+            notifyCreditsChanged();
+          }
+          return next;
+        } catch (err) {
+          if (!signal.aborted && version === requestVersion.current) {
+            overviewReadAt.current = 0;
+            setError(errorText(err, 'Could not load AI Apply'));
+            setLiveError(true);
+          }
+          throw err;
+        } finally {
+          if (version === requestVersion.current) fullPending.current = false;
+        }
+      },
+    },
+    queryClient,
+  );
+  const { refetch: refetchOverview } = overviewQuery;
+
+  const load = useCallback(
+    async (_signal?: AbortSignal) => {
+      await refetchOverview();
+    },
+    [refetchOverview],
+  );
 
   /**
    * Reads the expanded open queue. `incremental` asks only for runs changed
@@ -211,12 +233,6 @@ export function useAIApplyData(tab: AIApplyTab) {
   }, [activeLimit, load, refreshExpandedActive]);
 
   useEffect(() => {
-    const controller = new AbortController();
-    void load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
-
-  useEffect(() => {
     if (tab === 'setup' && overviewRef.current) void load();
   }, [load, tab]);
 
@@ -245,12 +261,12 @@ export function useAIApplyData(tab: AIApplyTab) {
         timer = null;
         void loadActivity();
       }, LIVE_RUN_BATCH_MS);
-    });
+    }, runtime);
     return () => {
       stop();
       if (timer) clearTimeout(timer);
     };
-  }, [hasOverview, load, loadActivity]);
+  }, [hasOverview, load, loadActivity, runtime]);
   const needsAttention = (overview?.counts.needs_user ?? 0) > 0;
 
   const activityRuns = useMemo(() => {

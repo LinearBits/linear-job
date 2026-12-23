@@ -58,24 +58,10 @@ export const RADAR_PROVIDER_LABELS: Readonly<Record<string, string>> = {
   bullhorn: 'Bullhorn',
 };
 
-let cachedDataset: RadarDataset | null = null;
-let inFlightLoad: Promise<RadarDataset> | null = null;
-
-/** Lazily loads the bundled company directory (~42 KiB gzipped). */
+/** Lazily loads the bundled company directory (~42 KiB gzipped); ESM caches the import. */
 export async function loadCompanyRadar(): Promise<RadarDataset> {
-  if (cachedDataset) return cachedDataset;
-  if (!inFlightLoad) {
-    inFlightLoad = import('./companies-radar.json')
-      .then((mod) => {
-        const data = (mod.default ?? mod) as RadarDataset;
-        cachedDataset = data;
-        return data;
-      })
-      .finally(() => {
-        inFlightLoad = null;
-      });
-  }
-  return inFlightLoad;
+  const mod = await import('./companies-radar.json');
+  return (mod.default ?? mod) as RadarDataset;
 }
 
 /** Platforms whose public boards the server may read (backend/internal/careersite). */

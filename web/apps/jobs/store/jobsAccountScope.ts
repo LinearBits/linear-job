@@ -13,6 +13,7 @@
  * company under the signed-out visitor's key.
  */
 
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { readSignedInOwner } from '@/shell/jobsGuestPersistenceSeam';
 import { setNotificationAccountScopeResolver } from '@jobs/platform/api/notificationApi';
 
@@ -26,27 +27,50 @@ export const OFFER_COMPARE_KEY = 'linearbits:jobs:offer-compare:v1';
 /** The interview prep pad: pitch notes, questions to ask, debrief. */
 export const INTERVIEW_PAD_KEY = 'jobs.interviewPrepPad.v1';
 
-let scope = GUEST;
-/** False while auth has not answered and no account is known: reads only, no writes. */
-let writable = true;
-let verified = false;
-let impersonating = false;
+interface JobsAccountScopeState {
+  scope: string;
+  writable: boolean;
+  verified: boolean;
+  impersonating: boolean;
+}
 
-export function jobsPreferenceAccess() {
-  if (impersonating || !writable) return 'readonly';
-  return verified ? 'account' : 'local';
+const DEFAULT_SCOPE: JobsAccountScopeState = {
+  scope: GUEST,
+  writable: true,
+  verified: false,
+  impersonating: false,
+};
+
+const JOBS_ACCOUNT_SCOPE_TOKEN = createRuntimeToken<JobsAccountScopeState>(
+  'jobs/account-scope',
+);
+
+function getScopeState(runtime: AppRuntime): JobsAccountScopeState {
+  return runtime.get(JOBS_ACCOUNT_SCOPE_TOKEN, (rt) => {
+    const state: JobsAccountScopeState = { ...DEFAULT_SCOPE };
+    setNotificationAccountScopeResolver(() => state.scope, rt);
+    rt.onAccountReset(() => {
+      Object.assign(state, DEFAULT_SCOPE);
+    });
+    return state;
+  });
+}
+
+export function jobsPreferenceAccess(runtime?: AppRuntime) {
+  if (!runtime) return 'local';
+  const state = getScopeState(runtime);
+  if (state.impersonating || !state.writable) return 'readonly';
+  return state.verified ? 'account' : 'local';
 }
 
 /** `userId` for a signed-in account, 'guest' otherwise. */
-export function jobsAccountScope(): string {
-  return scope;
+export function jobsAccountScope(runtime?: AppRuntime): string {
+  return runtime ? getScopeState(runtime).scope : GUEST;
 }
 
-setNotificationAccountScopeResolver(jobsAccountScope);
-
 /** False while the account is still unknown: callers keep changes in memory only. */
-export function jobsAccountScopeWritable(): boolean {
-  return writable;
+export function jobsAccountScopeWritable(runtime?: AppRuntime): boolean {
+  return runtime ? getScopeState(runtime).writable : true;
 }
 
 /**
@@ -54,7 +78,10 @@ export function jobsAccountScopeWritable(): boolean {
  * keeps the base key itself, so guest data (and every test) reads where it
  * always has; an account gets its own key.
  */
-export function scopedJobsKey(base: string, account: string = scope): string {
+export function scopedJobsKey(
+  base: string,
+  account: string = GUEST,
+): string {
   return account === GUEST ? base : `${base}:account:${account}`;
 }
 
@@ -74,26 +101,32 @@ export interface JobsAuthState {
  * anonymous visitor) the scope is the last verified account on this browser,
  * and with none known nothing is written.
  */
-export function setJobsAccountScope(auth: JobsAuthState): string {
-  impersonating = Boolean(auth.impersonating);
-  verified = false;
+export function setJobsAccountScope(auth: JobsAuthState, runtime?: AppRuntime): string {
+  const state = runtime ? getScopeState(runtime) : null;
+  const impersonating = Boolean(auth.impersonating);
+  let scope = GUEST;
+  let writable = true;
+  let verified = false;
   if (auth.configured && (auth.loading || auth.authUnavailable)) {
     const hint = readSignedInOwner()?.trim() || null;
     scope = hint ?? GUEST;
     writable = hint !== null;
-    return scope;
+  } else {
+    const account = auth.configured && !auth.isAnonymous && auth.userId ? auth.userId : null;
+    verified = Boolean(account);
+    scope = account ?? GUEST;
   }
-  const account = auth.configured && !auth.isAnonymous && auth.userId ? auth.userId : null;
-  verified = Boolean(account);
-  scope = account ?? GUEST;
-  writable = true;
+  if (state) {
+    state.scope = scope;
+    state.writable = writable;
+    state.verified = verified;
+    state.impersonating = impersonating;
+  }
   return scope;
 }
 
-/** Test helper: back to the signed-out scope. */
-export function resetJobsAccountScopeForTests(): void {
-  scope = GUEST;
-  writable = true;
-  verified = false;
-  impersonating = false;
+/** Test helper: back to the signed-out scope on the given runtime. */
+export function resetJobsAccountScopeForTests(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  Object.assign(getScopeState(runtime), DEFAULT_SCOPE);
 }

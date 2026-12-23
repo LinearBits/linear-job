@@ -2,7 +2,10 @@
  * @vitest-environment happy-dom
  */
 import { act, renderHook } from '@testing-library/react';
+import { type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { listResumeFormats } from './data/resumesApi';
 import { FALLBACK_RESUME_FORMAT_CATALOG, type ResumeFormatCatalog } from './data/resumeFormats';
 import {
@@ -35,17 +38,26 @@ async function flushCatalog(): Promise<void> {
   await act(async () => {
     await Promise.resolve();
     await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    await Promise.resolve();
   });
 }
 
 describe('useResumeFormats catalog refresh', () => {
+  let runtime = createTestRuntime();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+  );
+
   beforeEach(() => {
-    resetResumeFormatCatalogCacheForTests();
+    runtime = createTestRuntime();
+    resetResumeFormatCatalogCacheForTests(runtime);
     vi.clearAllMocks();
     vi.useFakeTimers();
   });
 
   afterEach(() => {
+    runtime.dispose();
     vi.useRealTimers();
   });
 
@@ -53,7 +65,7 @@ describe('useResumeFormats catalog refresh', () => {
     vi.mocked(listResumeFormats)
       .mockResolvedValueOnce(FALLBACK_RESUME_FORMAT_CATALOG)
       .mockResolvedValueOnce(LIVE_CATALOG);
-    const { result } = renderHook(() => useResumeFormats());
+    const { result } = renderHook(() => useResumeFormats(), { wrapper });
     await flushCatalog();
 
     expect(result.current.degraded).toBe(true);
@@ -67,6 +79,9 @@ describe('useResumeFormats catalog refresh', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(DEGRADED_RESUME_FORMAT_RETRY_MS);
     });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
 
     expect(result.current.degraded).toBe(false);
     expect(result.current.extensionList).toBe('ODT, JSON');
@@ -77,7 +92,7 @@ describe('useResumeFormats catalog refresh', () => {
     vi.mocked(listResumeFormats)
       .mockResolvedValueOnce(LIVE_CATALOG)
       .mockResolvedValueOnce(FALLBACK_RESUME_FORMAT_CATALOG);
-    const { result } = renderHook(() => useResumeFormats());
+    const { result } = renderHook(() => useResumeFormats(), { wrapper });
     await flushCatalog();
 
     expect(result.current.degraded).toBe(false);
@@ -87,7 +102,7 @@ describe('useResumeFormats catalog refresh', () => {
     expect(listResumeFormats).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(2);
     });
 
     expect(result.current.degraded).toBe(true);

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { CalendarClockIcon, CalendarCogIcon, ClockIcon, Share2Icon } from 'lucide-react';
 import {
@@ -54,39 +56,39 @@ export function ScheduleInterviewDrawer({
   application: Application | null;
   onClose: () => void;
 }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const runtime = useAppRuntime();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
   // Keyed on what identifies the posting: the parent hands a fresh job object
   // on every application update, which used to refetch and flash the loader.
   const jobRef = useRef(job);
   jobRef.current = job;
   const jobKey = `${job.source}:${job.id}:${job.title}:${job.companyName}`;
-  useEffect(() => {
-    let alive = true;
-    setPhase({ kind: 'loading' });
-    const failed = () => {
-      if (alive) setPhase({ kind: 'error', message: 'Scheduling could not be loaded.' });
-    };
-    void Promise.all([listEventTypes(), getAvailability()]).then(([eventTypes, availability]) => {
-      if (!alive) return;
-      if (!eventTypes || !availability) {
-        failed();
-        return;
-      }
-      setPhase({
-        kind: 'ready',
-        eventType: findInterviewEventType(eventTypes, jobRef.current) ?? null,
-        hasHours: availability.rules.length > 0,
-      });
-    }, failed);
-    return () => {
-      alive = false;
-    };
-  }, [jobKey, attempt]);
+  const scheduleQuery = useQuery(
+    {
+      queryKey: ['jobs', 'schedule-interview-drawer', jobKey],
+      queryFn: async () => {
+        const [eventTypes, availability] = await Promise.all([listEventTypes(), getAvailability()]);
+        if (!eventTypes || !availability) {
+          throw new Error('Scheduling could not be loaded.');
+        }
+        return {
+          eventType: findInterviewEventType(eventTypes, jobRef.current) ?? null,
+          hasHours: availability.rules.length > 0,
+        };
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const phase: Phase =
+    scheduleQuery.isPending || (scheduleQuery.isFetching && !scheduleQuery.data)
+      ? { kind: 'loading' }
+      : scheduleQuery.isError
+        ? { kind: 'error', message: 'Scheduling could not be loaded.' }
+        : { kind: 'ready', ...scheduleQuery.data };
 
   const create = async () => {
     if (phase.kind !== 'ready') return;
@@ -115,7 +117,10 @@ export function ScheduleInterviewDrawer({
         setNotice('The booking link could not be created. Try again.');
         return;
       }
-      setPhase({ kind: 'ready', eventType, hasHours: true });
+      runtime.queryClient.setQueryData(['jobs', 'schedule-interview-drawer', jobKey], {
+        eventType,
+        hasHours: true,
+      });
       setSharing(true);
     } catch (error) {
       setNotice(
@@ -146,7 +151,7 @@ export function ScheduleInterviewDrawer({
           badgeTone="warning"
           title={phase.message}
           actions={
-            <Button size="xs" onClick={() => setAttempt((value) => value + 1)}>
+            <Button size="xs" onClick={() => void scheduleQuery.refetch()}>
               Retry
             </Button>
           }

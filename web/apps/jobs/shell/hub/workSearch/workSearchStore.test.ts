@@ -1,7 +1,9 @@
 /** @vitest-environment happy-dom */
+import { createElement, type ReactNode } from 'react';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 
 vi.mock(
   './workSearchApi',
@@ -50,9 +52,13 @@ function seed(key: string, entries: ManualWorkSearchActivity[]) {
   localStorage.setItem(key, JSON.stringify(entries));
 }
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(RuntimeProvider, { runtime, children });
+
 /** Mounts the log the way the page does: a fresh tab after a reload. */
 async function openLog(owner: string) {
-  const hook = renderHook(() => useManualActivities(owner));
+  const hook = renderHook(() => useManualActivities(owner), { wrapper });
   await waitFor(() => expect(hook.result.current.status).not.toBe('loading'));
   return hook;
 }
@@ -65,17 +71,18 @@ describe('workSearchStore', () => {
   beforeEach(() => {
     localStorage.clear();
     fakeWorkSearchServer.reset();
-    resetWorkSearchStoreForTests();
+    runtime = createTestRuntime();
+    resetWorkSearchStoreForTests(runtime);
   });
-  afterEach(() => resetWorkSearchStoreForTests());
+  afterEach(() => resetWorkSearchStoreForTests(runtime));
 
   it('keeps a guest’s log in this browser and never calls the server', async () => {
     saveManualActivity(GUEST_OWNER, fair);
-    const { result } = renderHook(() => useManualActivities(GUEST_OWNER));
+    const { result } = renderHook(() => useManualActivities(GUEST_OWNER), { wrapper });
     expect(result.current.status).toBe('ready');
     expect(organizations(result.current.activities)).toEqual(['Tech Expo 2026']);
     act(() => {
-      saveActivity(GUEST_OWNER, { ...fair, organization: 'Rust meetup' });
+      saveActivity(runtime, GUEST_OWNER, { ...fair, organization: 'Rust meetup' });
     });
     await waitFor(() => expect(result.current.activities).toHaveLength(2));
     expect(readManualActivities(GUEST_OWNER)).toHaveLength(2);
@@ -83,7 +90,7 @@ describe('workSearchStore', () => {
   });
 
   it('shows nothing until the session is known', () => {
-    const { result } = renderHook(() => useManualActivities(null));
+    const { result } = renderHook(() => useManualActivities(null), { wrapper });
     expect(result.current.status).toBe('loading');
     expect(result.current.activities).toEqual([]);
   });
@@ -113,7 +120,7 @@ describe('workSearchStore', () => {
     unmount();
 
     // The next visit has nothing left to upload.
-    resetWorkSearchStoreForTests();
+    resetWorkSearchStoreForTests(runtime);
     const again = await openLog(ALICE);
     expect(again.result.current.activities).toHaveLength(3);
     expect(fakeWorkSearchApi.importWorkSearchActivities).toHaveBeenCalledTimes(1);
@@ -133,7 +140,7 @@ describe('workSearchStore', () => {
     fakeWorkSearchServer.rows.set('wsa_a', deviceEntry('wsa_a', 'Workshop A'));
 
     // Tab B starts from the same device copy and the queued upload.
-    resetWorkSearchStoreForTests();
+    resetWorkSearchStoreForTests(runtime);
     const tabB = await openLog(ALICE);
     expect(fakeWorkSearchApi.importWorkSearchActivities).toHaveBeenCalledTimes(2);
     const [first, second] = fakeWorkSearchApi.importWorkSearchActivities.mock.calls.map((call) =>
@@ -166,7 +173,7 @@ describe('workSearchStore', () => {
     const { result, unmount } = await openLog(ALICE);
     fakeWorkSearchServer.failNext(401, 'unauthorized');
     act(() => {
-      saveActivity(ALICE, { ...fair, organization: 'Alice private fair' });
+      saveActivity(runtime, ALICE, { ...fair, organization: 'Alice private fair' });
     });
     await waitFor(() => expect(result.current.syncProblem).toMatch(/session ended/));
     unmount();
@@ -185,7 +192,7 @@ describe('workSearchStore', () => {
     fakeWorkSearchServer.failNext(0);
     let saved: ManualWorkSearchActivity | null = null;
     act(() => {
-      saved = saveActivity(ALICE, { ...fair, organization: 'Offline expo' });
+      saved = saveActivity(runtime, ALICE, { ...fair, organization: 'Offline expo' });
     });
     expect(saved).not.toBeNull();
     await waitFor(() => expect(result.current.syncProblem).toMatch(/offline/));
@@ -195,7 +202,7 @@ describe('workSearchStore', () => {
     unmount();
 
     // A reload: the queued save is still on the device.
-    resetWorkSearchStoreForTests();
+    resetWorkSearchStoreForTests(runtime);
     fakeWorkSearchServer.failNext(0, 'Network error', 2);
     const reloaded = await openLog(ALICE);
     expect(reloaded.result.current.status).toBe('error');
@@ -212,7 +219,7 @@ describe('workSearchStore', () => {
     fakeWorkSearchServer.failNext(409, 'Your work-search record holds up to 2,000 activities.');
     let saved: ManualWorkSearchActivity | null = null;
     act(() => {
-      saved = saveActivity(ALICE, { ...fair, organization: 'One too many' });
+      saved = saveActivity(runtime, ALICE, { ...fair, organization: 'One too many' });
     });
     await waitFor(() =>
       expect(result.current.syncProblem).toBe(
@@ -222,7 +229,7 @@ describe('workSearchStore', () => {
     expect(result.current.unsynced.has(saved!.id)).toBe(true);
 
     act(() => {
-      saveActivity(ALICE, { ...fair, id: saved!.id, organization: 'Fixed it' });
+      saveActivity(runtime, ALICE, { ...fair, id: saved!.id, organization: 'Fixed it' });
     });
     await waitFor(() => expect(result.current.syncProblem).toBe(''));
     expect(fakeWorkSearchServer.rows.get(saved!.id)?.organization).toBe('Fixed it');
@@ -237,12 +244,12 @@ describe('workSearchStore', () => {
     const { result } = await openLog(ALICE);
     let removed: ManualWorkSearchActivity | null = null;
     act(() => {
-      removed = removeActivity(ALICE, 'wsa_1');
+      removed = removeActivity(runtime, ALICE, 'wsa_1');
     });
     expect(result.current.activities).toEqual([]);
     await waitFor(() => expect(fakeWorkSearchServer.rows.size).toBe(0));
 
-    act(() => restoreActivity(ALICE, removed!));
+    act(() => restoreActivity(runtime, ALICE, removed!));
     await waitFor(() => expect(fakeWorkSearchServer.rows.has('wsa_1')).toBe(true));
     expect(fakeWorkSearchServer.rows.get('wsa_1')?.createdAt).toBe('2026-11-01T09:00:00.000Z');
     expect(organizations(result.current.activities)).toEqual(['Rust meetup']);
@@ -272,7 +279,7 @@ describe('workSearchStore', () => {
 
     // Deleting it settles it for good.
     act(() => {
-      removeActivity(ALICE, 'wsa_bad');
+      removeActivity(runtime, ALICE, 'wsa_bad');
     });
     await waitFor(() => expect(result.current.syncProblem).toBe(''));
     expect(organizations(result.current.activities)).toEqual(['Good fair']);

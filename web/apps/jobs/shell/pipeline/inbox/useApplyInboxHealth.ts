@@ -1,45 +1,42 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
 export function useApplyInboxHealth(signedIn: boolean, retryKey: number) {
-  const [applyName, setApplyName] = useState('');
-  const [forwardingActive, setForwardingActive] = useState<boolean | null>(null);
-  const [sendBlock, setSendBlock] = useState<'off' | 'setup' | null>(null);
-  const [applyAddress, setApplyAddress] = useState('');
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'apply-inbox-health', retryKey],
+      queryFn: () => getApplyInboxHealth(),
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
 
-  useEffect(() => {
-    if (!signedIn) {
-      setForwardingActive(null);
-      return;
-    }
-    let alive = true;
-    getApplyInboxHealth()
-      .then((health) => {
-        if (alive) {
-          setForwardingActive(health ? Boolean(health.active && health.checks?.forwarding) : null);
-          setSendBlock(
-            !health || !health.checks
-              ? null
-              : health.checks.outboundSender === false
-                ? 'off'
-                : !health.active && (health.status === 'unavailable' || !health.address)
-                  ? 'setup'
-                  : null,
-          );
-          if (health?.address) setApplyAddress(health.address);
-          setApplyName(health?.name ?? '');
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setForwardingActive(null);
-          setSendBlock(null);
-        }
-      });
-    return () => {
-      alive = false;
+  if (!signedIn || !query.data) {
+    return {
+      applyName: '',
+      forwardingActive: null as boolean | null,
+      sendBlock: null as 'off' | 'setup' | null,
+      applyAddress: '',
     };
-  }, [signedIn, retryKey]);
+  }
 
-  return { applyName, forwardingActive, sendBlock, applyAddress };
+  const health = query.data;
+  const forwardingActive = Boolean(health.active && health.checks?.forwarding);
+  const sendBlock: 'off' | 'setup' | null = !health.checks
+    ? null
+    : health.checks.outboundSender === false
+      ? 'off'
+      : !health.active && (health.status === 'unavailable' || !health.address)
+        ? 'setup'
+        : null;
+
+  return {
+    applyName: health.name ?? '',
+    forwardingActive,
+    sendBlock,
+    applyAddress: health.address ?? '',
+  };
 }

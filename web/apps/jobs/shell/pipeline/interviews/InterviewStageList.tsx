@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { ArrowRightIcon, ArrowUpRightIcon, MessagesSquareIcon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -24,33 +25,27 @@ const MAX_ROWS = 8;
  * email elsewhere would otherwise leave this page empty.
  */
 export function InterviewStageList() {
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [totalInterviewing, setTotalInterviewing] = useState(0);
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const runtime = useAppRuntime();
+  const stageQuery = useQuery(
+    {
+      queryKey: ['jobs', 'interview-stage-list'],
+      queryFn: async () => {
+        const page = await fetchApplicationsPage(MAX_ROWS, 'interviewing');
+        if (!page) throw new Error('interview-stage-load-failed');
+        return {
+          apps: (page.applications ?? []).filter((app) => app.status === 'interviewing'),
+          totalInterviewing: page.counts?.interviewing ?? page.total ?? 0,
+        };
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
 
-  useEffect(() => {
-    let alive = true;
-    void fetchApplicationsPage(MAX_ROWS, 'interviewing')
-      .then((page) => {
-        if (!alive) return;
-        if (!page) {
-          setError(true);
-          return;
-        }
-        setApps((page.applications ?? []).filter((app) => app.status === 'interviewing'));
-        setTotalInterviewing(page.counts?.interviewing ?? page.total ?? 0);
-        setError(false);
-      })
-      .catch(() => {
-        if (alive) setError(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
-
-  const loading = apps === null && !error;
+  const error = stageQuery.isError && !stageQuery.isFetching;
+  const loading = stageQuery.isPending || (stageQuery.isFetching && !stageQuery.data);
+  const apps: Application[] | null = stageQuery.data?.apps ?? null;
+  const totalInterviewing = stageQuery.data?.totalInterviewing ?? 0;
   // Loaded with no interviewing row to list: an empty card with an "All" link helps no one.
   if (!loading && !error && (apps ?? []).length === 0) return null;
   const shown = (apps ?? []).slice(0, MAX_ROWS);
@@ -92,7 +87,7 @@ export function InterviewStageList() {
             className="flex items-center justify-between gap-2 text-[length:var(--fs-xs)] text-bad"
           >
             <span>Couldn’t load your interviewing roles.</span>
-            <Button variant="quiet" size="xs" onClick={() => setAttempt((value) => value + 1)}>
+            <Button variant="quiet" size="xs" onClick={() => void stageQuery.refetch()}>
               Retry
             </Button>
           </div>

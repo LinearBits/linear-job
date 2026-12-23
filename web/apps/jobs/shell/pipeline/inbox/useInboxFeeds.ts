@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import { subscribeNotificationEvents } from '@jobs/platform/api/notificationApi';
 import { getApplication } from '@jobs/shell/jobs/data/jobsApi';
@@ -60,6 +62,7 @@ export function useInboxFeeds({
   onViewChange,
   onUnreadChange,
 }: UseInboxFeedsParams) {
+  const runtime = useAppRuntime();
   const [threads, setThreads] = useState<EmailThread[]>([]);
   const [total, setTotal] = useState(0);
   const [unread, setUnread] = useState(0);
@@ -84,10 +87,8 @@ export function useInboxFeeds({
   const [appFilter, setAppFilter] = useState(initialApplicationId);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
-  const [filterRoleName, setFilterRoleName] = useState('');
 
   const mailLoadedRef = useRef(false);
-  const mailListVersionRef = useRef(0);
   const countsAbortRef = useRef<AbortController | null>(null);
   const countsVersionRef = useRef(0);
   const firstPartyLoadedRef = useRef(false);
@@ -126,21 +127,18 @@ export function useInboxFeeds({
   }, [folder, appFilter, onViewChange]);
 
   const appNamedByList = threads.some((thread) => thread.applicationId === appFilter);
-  useEffect(() => {
-    setFilterRoleName('');
-    if (!signedIn || !appFilter || appNamedByList) return;
-    let alive = true;
-    getApplication(appFilter)
-      .then((app) => {
-        if (alive && app) {
-          setFilterRoleName([app.jobTitle, app.jobCompany].filter(Boolean).join(' · '));
-        }
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, appFilter, appNamedByList]);
+  const filterRoleQuery = useQuery(
+    {
+      queryKey: ['jobs', 'inbox-filter-role', appFilter],
+      queryFn: () => getApplication(appFilter),
+      enabled: signedIn && Boolean(appFilter) && !appNamedByList,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const filterRoleName = filterRoleQuery.data
+    ? [filterRoleQuery.data.jobTitle, filterRoleQuery.data.jobCompany].filter(Boolean).join(' · ')
+    : '';
 
   const refreshCounts = useCallback(() => {
     countsAbortRef.current?.abort();
@@ -166,16 +164,18 @@ export function useInboxFeeds({
     };
   }, [refreshCounts, retryKey]);
 
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-signature'],
+      queryFn: ({ signal }) => getMailSignature(signal),
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
   useEffect(() => {
-    if (!signedIn) return;
-    const ctrl = new AbortController();
-    getMailSignature(ctrl.signal)
-      .then((value) => {
-        if (!ctrl.signal.aborted) setSignature(value);
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, [signedIn]);
+    if (signatureQuery.data !== undefined) setSignature(signatureQuery.data);
+  }, [signatureQuery.data]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -185,75 +185,93 @@ export function useInboxFeeds({
     return () => clearTimeout(t);
   }, [q]);
 
+  const mailQuery = useQuery(
+    {
+      queryKey: [
+        'jobs',
+        'inbox-mail-threads',
+        effectiveFolder,
+        unreadOnly,
+        effectiveLabel,
+        appFilter,
+        parsed.text,
+        parsed.from,
+        offset,
+        retryKey,
+      ],
+      queryFn: ({ signal }) =>
+        listMailThreads({
+          q: parsed.text,
+          label: effectiveLabel,
+          limit: PAGE_SIZE,
+          offset,
+          folder: mailFolderParam(effectiveFolder),
+          ...(unreadOnly ? { unread: true } : {}),
+          ...(appFilter ? { application: appFilter } : {}),
+          ...(parsed.from ? { from: parsed.from } : {}),
+          signal,
+        }),
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
     if (!signedIn) {
-      mailListVersionRef.current += 1;
       setThreads([]);
       setTotal(0);
       setUnread(0);
       setLoading(false);
       return;
     }
-    const ctrl = new AbortController();
-    const version = ++mailListVersionRef.current;
-    if (!mailLoadedRef.current) setLoading(true);
-    listMailThreads({
-      q: parsed.text,
-      label: effectiveLabel,
-      limit: PAGE_SIZE,
-      offset,
-      folder: mailFolderParam(effectiveFolder),
-      ...(unreadOnly ? { unread: true } : {}),
-      ...(appFilter ? { application: appFilter } : {}),
-      ...(parsed.from ? { from: parsed.from } : {}),
-      signal: ctrl.signal,
-    })
-      .then((res) => {
-        if (ctrl.signal.aborted || version !== mailListVersionRef.current) return;
-        setThreads(res.threads);
-        setTotal(res.total);
-        setUnread(res.unread);
-        setError(null);
-        const openId = openRef.current;
-        if (
-          openId &&
-          openSourceRef.current === 'mail' &&
-          res.threads.some((thread) => thread.id === openId && thread.unreadCount > 0)
-        ) {
-          void refreshOpenMailRef.current(openId);
-        }
-      })
-      .catch((err) => {
-        if (!ctrl.signal.aborted && version === mailListVersionRef.current) {
-          setError(err instanceof Error ? err.message : 'Could not load mail');
-        }
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted && version === mailListVersionRef.current) {
-          mailLoadedRef.current = true;
-          setLoading(false);
-        }
-      });
-    return () => {
-      ctrl.abort();
-    };
+    if (!mailLoadedRef.current && mailQuery.isFetching) setLoading(true);
+    if (mailQuery.isSuccess) {
+      const res = mailQuery.data;
+      setThreads(res.threads);
+      setTotal(res.total);
+      setUnread(res.unread);
+      setError(null);
+      const openId = openRef.current;
+      if (
+        openId &&
+        openSourceRef.current === 'mail' &&
+        res.threads.some((thread) => thread.id === openId && thread.unreadCount > 0)
+      ) {
+        void refreshOpenMailRef.current(openId);
+      }
+      mailLoadedRef.current = true;
+      setLoading(false);
+    } else if (mailQuery.isError) {
+      const err = mailQuery.error;
+      setError(err instanceof Error ? err.message : 'Could not load mail');
+      mailLoadedRef.current = true;
+      setLoading(false);
+    }
   }, [
     signedIn,
-    parsed.text,
-    parsed.from,
-    effectiveLabel,
-    effectiveFolder,
-    unreadOnly,
-    appFilter,
-    offset,
-    retryKey,
+    mailQuery.data,
+    mailQuery.error,
+    mailQuery.isError,
+    mailQuery.isFetching,
+    mailQuery.isSuccess,
     openRef,
     openSourceRef,
     refreshOpenMailRef,
   ]);
 
+  const firstPartyQuery = useQuery(
+    {
+      queryKey: ['jobs', 'inbox-first-party-threads', parsed.text, retryKey],
+      queryFn: () => listFirstPartyMessageThreads({ q: parsed.text, limit: PAGE_SIZE, offset: 0 }),
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
-    const version = ++firstPartyListVersionRef.current;
+    firstPartyListVersionRef.current += 1;
     const scope = `${signedIn}:${parsed.text}`;
     const keepOlderPages =
       firstPartyScopeRef.current === scope && firstPartyPagingRef.current > PAGE_SIZE;
@@ -269,42 +287,44 @@ export function useInboxFeeds({
       setFirstPartyLoading(false);
       return;
     }
-    let alive = true;
-    if (!firstPartyLoadedRef.current) setFirstPartyLoading(true);
-    listFirstPartyMessageThreads({ q: parsed.text, limit: PAGE_SIZE, offset: 0 })
-      .then((response) => {
-        if (!alive) return;
-        setFirstPartyThreads((previous) =>
-          keepOlderPages ? mergeFreshFirstPage(response.threads, previous) : response.threads,
-        );
-        setFirstPartyUnread(response.unread);
-        setFirstPartyTotal(response.total);
-        if (!keepOlderPages) setFirstPartyNextOffset(response.offset + response.threads.length);
-        const openId = openRef.current;
-        if (
-          openId &&
-          openSourceRef.current === 'first-party' &&
-          response.threads.some((thread) => thread.id === openId && thread.unreadCount > 0)
-        ) {
-          void refreshOpenFirstPartyRef.current(openId);
-        }
-      })
-      .catch((err) => {
-        if (alive) {
-          setError(err instanceof Error ? err.message : 'Could not load employer conversations');
-        }
-      })
-      .finally(() => {
-        if (alive) {
-          firstPartyLoadedRef.current = true;
-          setFirstPartyLoading(false);
-        }
-      });
-    return () => {
-      alive = false;
-      if (firstPartyListVersionRef.current === version) firstPartyListVersionRef.current += 1;
-    };
-  }, [signedIn, parsed.text, retryKey, openRef, openSourceRef, refreshOpenFirstPartyRef]);
+    if (!firstPartyLoadedRef.current && firstPartyQuery.isFetching) setFirstPartyLoading(true);
+    if (firstPartyQuery.isSuccess) {
+      const response = firstPartyQuery.data;
+      setFirstPartyThreads((previous) =>
+        keepOlderPages ? mergeFreshFirstPage(response.threads, previous) : response.threads,
+      );
+      setFirstPartyUnread(response.unread);
+      setFirstPartyTotal(response.total);
+      if (!keepOlderPages) setFirstPartyNextOffset(response.offset + response.threads.length);
+      const openId = openRef.current;
+      if (
+        openId &&
+        openSourceRef.current === 'first-party' &&
+        response.threads.some((thread) => thread.id === openId && thread.unreadCount > 0)
+      ) {
+        void refreshOpenFirstPartyRef.current(openId);
+      }
+      firstPartyLoadedRef.current = true;
+      setFirstPartyLoading(false);
+    } else if (firstPartyQuery.isError) {
+      const err = firstPartyQuery.error;
+      setError(err instanceof Error ? err.message : 'Could not load employer conversations');
+      firstPartyLoadedRef.current = true;
+      setFirstPartyLoading(false);
+    }
+  }, [
+    signedIn,
+    parsed.text,
+    retryKey,
+    firstPartyQuery.data,
+    firstPartyQuery.error,
+    firstPartyQuery.isError,
+    firstPartyQuery.isFetching,
+    firstPartyQuery.isSuccess,
+    openRef,
+    openSourceRef,
+    refreshOpenFirstPartyRef,
+  ]);
 
   const loadMoreFirstParty = async () => {
     if (firstPartyLoadingMore || firstPartyNextOffset >= firstPartyTotal) return;

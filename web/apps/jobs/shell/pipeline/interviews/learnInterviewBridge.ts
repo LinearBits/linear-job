@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/lib/types/jobTypes';
@@ -86,51 +88,44 @@ export interface NextJobsInterviewState {
  * reactive refresh whenever Jobs applications change.
  */
 export function useNextJobsInterviewState(): NextJobsInterviewState {
+  const runtime = useAppRuntime();
   const { events } = useInterviewEvents();
-  const [companies, setCompanies] = useState<ReadonlyMap<string, string> | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [emptyCompanies] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [refreshTick, setRefreshTick] = useState(0);
   const retry = useCallback(() => setRefreshTick((n) => n + 1), []);
 
   useEffect(() => onApplicationsChanged(() => setRefreshTick((n) => n + 1)), []);
 
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    const loadCompanies = async () => {
-      const map = new Map<string, string>();
-      const pageSize = 100;
-      const first = await fetchApplicationsPage(pageSize, 'interviewing');
-      if (!first) return null;
-      for (const app of first.applications) map.set(app.id, applicationCompany(app));
-      let offset = first.applications.length;
-      while (offset > 0 && offset < first.total && offset < 300) {
-        const nextPage = await fetchApplicationsPage(pageSize, 'interviewing', offset);
-        if (!nextPage || nextPage.applications.length === 0) break;
-        for (const app of nextPage.applications) map.set(app.id, applicationCompany(app));
-        offset += nextPage.applications.length;
-      }
-      return map;
-    };
-    void loadCompanies()
-      .then((map) => {
-        if (!alive) return;
-        if (!map) {
-          setError('Could not load interview details.');
-          setCompanies((prev) => prev ?? new Map());
-          return;
+  const companiesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'interviewing-companies', events?.length ?? 0, refreshTick],
+      queryFn: async () => {
+        const map = new Map<string, string>();
+        const pageSize = 100;
+        const first = await fetchApplicationsPage(pageSize, 'interviewing');
+        if (!first) throw new Error('Could not load interview details.');
+        for (const app of first.applications) map.set(app.id, applicationCompany(app));
+        let offset = first.applications.length;
+        while (offset > 0 && offset < first.total && offset < 300) {
+          const nextPage = await fetchApplicationsPage(pageSize, 'interviewing', offset);
+          if (!nextPage || nextPage.applications.length === 0) break;
+          for (const app of nextPage.applications) map.set(app.id, applicationCompany(app));
+          offset += nextPage.applications.length;
         }
-        setCompanies(map);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setError('Could not load interview details.');
-        setCompanies((prev) => prev ?? new Map());
-      });
-    return () => {
-      alive = false;
-    };
-  }, [events?.length, refreshTick]);
+        return map;
+      },
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+    },
+    runtime.queryClient,
+  );
+
+  const companies: ReadonlyMap<string, string> | null = companiesQuery.data
+    ? companiesQuery.data
+    : companiesQuery.isError
+      ? emptyCompanies
+      : null;
+  const error = companiesQuery.isError ? 'Could not load interview details.' : null;
 
   const [now, setNow] = useState(() => new Date());
   const next = useMemo(

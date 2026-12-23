@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   ClipboardListIcon,
   FileCheck2Icon,
@@ -84,6 +85,7 @@ export function LogActivityModal({
   onSaved,
   onClose,
 }: LogActivityModalProps) {
+  const runtime = useAppRuntime();
   const baseId = useId();
   const titleId = `${baseId}-title`;
   const modalRef = useRef<HTMLDivElement>(null);
@@ -143,7 +145,7 @@ export function LogActivityModal({
       document.getElementById(fieldId(firstBad))?.focus();
       return;
     }
-    const saved = saveActivity(owner, {
+    const saved = saveActivity(runtime, owner, {
       ...(initialActivity ? { id: initialActivity.id } : {}),
       date,
       category,

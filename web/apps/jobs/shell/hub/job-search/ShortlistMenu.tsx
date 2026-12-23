@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BookmarkIcon, BookmarkXIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { searchJobPath } from '@jobs/jobsPaths';
 import { deleteJobBookmark, type JobBookmarkItem } from '@jobs/shell/jobs/data/featuresApi';
 import { MenuLabel } from '../shared/JobsCondense';
@@ -20,6 +21,7 @@ function hint(b: JobBookmarkItem): string {
 
 /** The open dropdown's list; mounting it loads the shortlist (once per session). */
 function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: string) => void }) {
+  const runtime = useAppRuntime();
   const saved = useSavedJobState(true);
   const bookmarks = saved.bookmarks ?? [];
   const [collectionFilter, setCollectionFilter] = useState('All');
@@ -39,7 +41,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
     setBusy(b.jobId);
     const res = await deleteJobBookmark(b.jobId);
     setBusy(null);
-    if (res.ok || res.status === 404) forgetBookmark({ id: b.jobId });
+    if (res.ok || res.status === 404) forgetBookmark(runtime, { id: b.jobId });
   };
 
   return (
@@ -79,7 +81,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
             tabIndex={0}
             type="button"
             data-option
-            onClick={retryBookmarks}
+            onClick={() => retryBookmarks(runtime)}
             className="rounded-md px-2 py-1 font-semibold text-ink hover:bg-[var(--jh-soft)]"
           >
             Retry

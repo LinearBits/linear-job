@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
 import { Link } from 'react-router-dom';
@@ -65,9 +66,10 @@ export function CareerLaunchpadWizard({
   /** Inside a host disclosure that already names it: no card or title of its own. */
   bare?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const auth = useAuthOptional();
   const initialMeta =
-    enrichment ?? getCachedCandidateEnrichment(auth?.profile?.id)?.metadata ?? null;
+    enrichment ?? getCachedCandidateEnrichment(auth?.profile?.id, runtime)?.metadata ?? null;
   // Starts from the parsed résumé when there is one; otherwise empty, never sample values
   // that would be sent as if they were the member's own.
   const [rolesInput, setRolesInput] = useState(() =>

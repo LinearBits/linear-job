@@ -222,6 +222,9 @@ process.exitCode = runSuiteArchGate({
     maxLines: MAX_PRODUCTION_FILE_LINES,
     staleWhenMissing: false,
   },
+  serverState: {
+    baselineFile: path.join(SCRIPTS_DIR, 'serverStateRatchet.json'),
+  },
   frozenImports: [
     {
       name: 'host-internal',

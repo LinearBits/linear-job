@@ -1,4 +1,5 @@
 import { hasImpactMetric } from '@/lib/resume/resumeGrade';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 
 /** Min trimmed length before the quantification nudge appears. */
 const METRIC_NUDGE_MIN_LEN = 12;
@@ -63,20 +64,28 @@ export function quantificationTip(text: string, role?: string): string {
 export const QUANT_TIP_TITLE =
   'Recruiters scan for impact — numbers, %, or $ make this line stick.';
 
-/** Session-only dismiss keys (cleared on full page reload). */
-const dismissedKeys = new Set<string>();
+/** Per-runtime dismiss keys (cleared on account reset or page reload). */
+const DISMISSED_NUDGES_TOKEN = createRuntimeToken<Set<string>>('jobs/dismissed-metric-nudges');
 
-export function isMetricNudgeDismissed(key: string): boolean {
-  return dismissedKeys.has(key);
+function dismissedKeys(runtime: AppRuntime): Set<string> {
+  return runtime.get(DISMISSED_NUDGES_TOKEN, (rt) => {
+    const keys = new Set<string>();
+    rt.onAccountReset(() => keys.clear());
+    return keys;
+  });
 }
 
-export function dismissMetricNudge(key: string): void {
-  dismissedKeys.add(key);
+export function isMetricNudgeDismissed(key: string, runtime?: AppRuntime): boolean {
+  return runtime ? dismissedKeys(runtime).has(key) : false;
 }
 
-/** Test helper — clears session dismissals. */
-export function resetMetricNudgeDismissals(): void {
-  dismissedKeys.clear();
+export function dismissMetricNudge(key: string, runtime?: AppRuntime): void {
+  if (runtime) dismissedKeys(runtime).add(key);
+}
+
+/** Test helper — clears session dismissals on the given runtime. */
+export function resetMetricNudgeDismissals(runtime?: AppRuntime): void {
+  if (runtime) dismissedKeys(runtime).clear();
 }
 
 export function metricNudgeKey(text: string): string {

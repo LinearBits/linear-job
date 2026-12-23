@@ -1,4 +1,6 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, ForwardIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -239,25 +241,21 @@ export function LinkForm({
   thread: EmailThread;
   onDone: (thread: EmailThread) => void;
 }) {
-  const [apps, setApps] = useState<Application[] | null>(null);
+  const runtime = useAppRuntime();
   const [value, setValue] = useState(thread.applicationId ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const selectId = useId();
 
-  useEffect(() => {
-    let alive = true;
-    fetchApplicationsPage(100)
-      .then((page) => {
-        if (alive) setApps(page?.applications ?? []);
-      })
-      .catch(() => {
-        if (alive) setApps([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applications-page', 100],
+      queryFn: async () => (await fetchApplicationsPage(100))?.applications ?? [],
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending ? null : (appsQuery.data ?? []);
 
   return (
     <form

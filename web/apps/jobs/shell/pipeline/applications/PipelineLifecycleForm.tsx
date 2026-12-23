@@ -1,4 +1,6 @@
 import { useEffect, useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { Button, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -22,35 +24,37 @@ export function PipelineLifecycleForm({
   useSaveBar?: boolean;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const runtime = useAppRuntime();
   const { push } = useToast();
   const inbox = useFeatureFlag('jobs_inbox');
   const ids = useId();
-  const [baseline, setBaseline] = useState<Policy | null>(null);
-  const [policy, setPolicy] = useState<Policy | null>(null);
-  const [days, setDays] = useState('');
-  const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const [draft, setDraft] = useState<{ policy: Policy; days: string } | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [saving, setSaving] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    void platformFetchResult<Policy>(POLICY_PATH, {
-      signal: controller.signal,
-    })
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        if (!result.ok || !result.data) {
-          setFailed(true);
-        } else {
-          setBaseline(result.data);
-          setPolicy(result.data);
-          setDays(String(result.data.noResponseDays));
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [attempt]);
+
+  const policyQuery = useQuery(
+    {
+      queryKey: ['jobs', 'pipeline-policy'],
+      queryFn: async ({ signal }) => {
+        const result = await platformFetchResult<Policy>(POLICY_PATH, { signal });
+        if (!result.ok || !result.data) throw new Error('policy-load-failed');
+        return result.data;
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
+  const baseline = policyQuery.data ?? null;
+  const policy = draft?.policy ?? baseline;
+  const days = draft ? draft.days : baseline ? String(baseline.noResponseDays) : '';
+  const failed = saveFailed || (!policy && policyQuery.isError && !policyQuery.isFetching);
+
+  const setPolicy = (next: Policy) => setDraft({ policy: next, days });
+  const setDays = (nextDays: string) => {
+    if (!policy) return;
+    setDraft({ policy, days: nextDays });
+  };
 
   const dirty = Boolean(
     policy &&
@@ -69,8 +73,7 @@ export function PipelineLifecycleForm({
           <JobsInlineError
             message="Could not load your pipeline rules."
             onRetry={() => {
-              setFailed(false);
-              setAttempt((previous) => previous + 1);
+              void policyQuery.refetch();
             }}
           />
         ) : (
@@ -87,7 +90,7 @@ export function PipelineLifecycleForm({
   const save = async () => {
     if (!valid || saving) return;
     setSaving(true);
-    setFailed(false);
+    setSaveFailed(false);
     const nextPolicy: Policy = { ...policy, noResponseDays: validDays };
     const result = await platformFetchResult<Policy>(POLICY_PATH, {
       method: 'PUT',
@@ -95,12 +98,11 @@ export function PipelineLifecycleForm({
     });
     setSaving(false);
     if (!result.ok) {
-      setFailed(true);
+      setSaveFailed(true);
     } else {
       const saved = result.data ?? nextPolicy;
-      setBaseline(saved);
-      setPolicy(saved);
-      setDays(String(saved.noResponseDays));
+      runtime.queryClient.setQueryData(['jobs', 'pipeline-policy'], saved);
+      setDraft(null);
       push('Pipeline rules saved.', 'good');
     }
   };
@@ -166,9 +168,8 @@ export function PipelineLifecycleForm({
           saveLabel="Save rules"
           onDiscard={() => {
             if (!baseline) return;
-            setPolicy(baseline);
-            setDays(String(baseline.noResponseDays));
-            setFailed(false);
+            setDraft(null);
+            setSaveFailed(false);
           }}
         />
       ) : (

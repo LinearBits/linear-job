@@ -320,9 +320,9 @@ describe('AnswerLibraryPanel', () => {
     mockListAnswers.mockResolvedValueOnce([]).mockResolvedValueOnce([created]);
 
     render(<AnswerLibraryPanel />);
-    await waitFor(() => expect(mockListAnswers).toHaveBeenCalled());
+    const questionInput = await screen.findByPlaceholderText(/Why do you want to work here/);
 
-    fireEvent.change(screen.getByPlaceholderText(/Why do you want to work here/), {
+    fireEvent.change(questionInput, {
       target: { value: 'Why us?' },
     });
     fireEvent.change(screen.getByPlaceholderText('Your answer…'), {
@@ -440,9 +440,9 @@ describe('AnswerLibraryPanel', () => {
   it('offers Undo when an AI suggestion replaces a typed answer', async () => {
     mockSuggestAnswer.mockResolvedValue('Suggested answer.');
     render(<AnswerLibraryPanel />);
-    await waitFor(() => expect(mockListAnswers).toHaveBeenCalled());
+    const questionInput = await screen.findByPlaceholderText(/Why do you want to work here/);
 
-    fireEvent.change(screen.getByPlaceholderText(/Why do you want to work here/), {
+    fireEvent.change(questionInput, {
       target: { value: 'Why us?' },
     });
     const answer = screen.getByPlaceholderText('Your answer…') as HTMLTextAreaElement;
@@ -463,9 +463,9 @@ describe('AnswerLibraryPanel', () => {
   it('turns a missing OpenAI key into a setup notice with a link', async () => {
     mockSuggestAnswer.mockRejectedValue(new Error('OpenAI API key not configured'));
     render(<AnswerLibraryPanel />);
-    await waitFor(() => expect(mockListAnswers).toHaveBeenCalled());
+    const questionInput = await screen.findByPlaceholderText(/Why do you want to work here/);
 
-    fireEvent.change(screen.getByPlaceholderText(/Why do you want to work here/), {
+    fireEvent.change(questionInput, {
       target: { value: 'Why us?' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Suggest with AI/ }));

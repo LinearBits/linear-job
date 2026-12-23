@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 
 vi.mock('@linearbits/shared/api/request', () => ({
   apiUrl: (path: string) => `https://api.test${path}`,
@@ -41,9 +42,10 @@ function changed(id: number, applicationId: string, source = 'extension') {
   );
 }
 
+let runtime = createTestRuntime();
 function listen() {
   const got: ApplicationEventsMessage[] = [];
-  stops.push(subscribeApplicationEvents((message) => got.push(message)));
+  stops.push(subscribeApplicationEvents((message) => got.push(message), runtime));
   return got;
 }
 
@@ -58,6 +60,7 @@ const flush = () => vi.advanceTimersByTimeAsync(0);
 
 describe('subscribeApplicationEvents', () => {
   beforeEach(() => {
+    runtime = createTestRuntime();
     vi.useFakeTimers();
     visibility = 'visible';
     Object.defineProperty(document, 'visibilityState', {

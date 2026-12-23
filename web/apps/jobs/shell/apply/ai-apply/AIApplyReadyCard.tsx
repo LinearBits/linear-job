@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { BotIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -43,6 +45,7 @@ export function AIApplyReadyCard({
   }>;
   onApplicationsLoaded?: ((apps: Application[]) => void) | undefined;
 }) {
+  const { queryClient } = useAppRuntime();
   const onLoadedRef = useRef(onApplicationsLoaded);
   onLoadedRef.current = onApplicationsLoaded;
   const [apps, setApps] = useState<Application[] | null>(null);
@@ -74,64 +77,82 @@ export function AIApplyReadyCard({
   const lookupReady = !lookupNeeded || openLookup.key === lookupKey;
   const lookupError = openLookupError?.key === lookupKey ? openLookupError.text : '';
 
+  const [isVisible, setIsVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
+  const openAppsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'open-applications', lookupKey],
+      enabled: lookupNeeded && isVisible,
+      staleTime: 0,
+      refetchInterval: EXPANDED_ACTIVE_POLL_MS,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+      queryFn: () => getAIApplyOpenApplications(),
+    },
+    queryClient,
+  );
+  const { refetch: refetchOpenApps } = openAppsQuery;
+
+  useEffect(() => {
+    if (!lookupNeeded || openAppsQuery.isFetching) return;
+    if (openAppsQuery.isError) {
+      setOpenLookup((previous) =>
+        previous.key === lookupKey ? { ...previous, key: '' } : previous,
+      );
+      setOpenLookupError({
+        key: lookupKey,
+        text: 'Could not check older active applications. Retry before sending saved jobs.',
+      });
+      return;
+    }
+    if (!openAppsQuery.data) return;
+    const applications = openAppsQuery.data;
+    setOpenLookup({
+      key: lookupKey,
+      applications: new Map(applications.map((item) => [item.applicationId, item.runId])),
+    });
+    setOpenLookupError(null);
+    setKnownOpen((previous) => {
+      const confirmed = new Set(applications.map((item) => item.applicationId));
+      const next = new Map(previous);
+      let changed = false;
+      for (const [id, entry] of previous) {
+        if (confirmed.has(id)) {
+          if (entry.misses > 0) {
+            next.set(id, { ...entry, misses: 0 });
+            changed = true;
+          }
+        } else if (entry.misses > 0) {
+          next.delete(id);
+          changed = true;
+        } else {
+          next.set(id, { ...entry, misses: 1 });
+          changed = true;
+        }
+      }
+      return changed ? next : previous;
+    });
+  }, [
+    lookupKey,
+    lookupNeeded,
+    openAppsQuery.isFetching,
+    openAppsQuery.isError,
+    openAppsQuery.data,
+    openAppsQuery.dataUpdatedAt,
+    openAppsQuery.errorUpdatedAt,
+  ]);
+
   useEffect(() => {
     if (!lookupNeeded) return;
-    let stale = false;
-    let pending = false;
-    const check = async () => {
-      if (pending || document.visibilityState !== 'visible') return;
-      pending = true;
-      try {
-        const applications = await getAIApplyOpenApplications();
-        if (stale) return;
-        setOpenLookup({
-          key: lookupKey,
-          applications: new Map(applications.map((item) => [item.applicationId, item.runId])),
-        });
-        setOpenLookupError(null);
-        setKnownOpen((previous) => {
-          const confirmed = new Set(applications.map((item) => item.applicationId));
-          const next = new Map(previous);
-          let changed = false;
-          for (const [id, entry] of previous) {
-            if (confirmed.has(id)) {
-              if (entry.misses > 0) {
-                next.set(id, { ...entry, misses: 0 });
-                changed = true;
-              }
-            } else if (entry.misses > 0) {
-              next.delete(id);
-              changed = true;
-            } else {
-              next.set(id, { ...entry, misses: 1 });
-              changed = true;
-            }
-          }
-          return changed ? next : previous;
-        });
-      } catch {
-        if (stale) return;
-        setOpenLookup((previous) =>
-          previous.key === lookupKey ? { ...previous, key: '' } : previous,
-        );
-        setOpenLookupError({
-          key: lookupKey,
-          text: 'Could not check older active applications. Retry before sending saved jobs.',
-        });
-      } finally {
-        pending = false;
-      }
+    const onVisible = () => {
+      const visible = document.visibilityState === 'visible';
+      setIsVisible(visible);
+      if (visible) void refetchOpenApps();
     };
-    void check();
-    const timer = window.setInterval(() => void check(), EXPANDED_ACTIVE_POLL_MS);
-    const onVisible = () => void check();
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      stale = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [lookupKey, lookupNeeded]);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [lookupNeeded, refetchOpenApps]);
 
   const runningApps = useMemo(
     () =>

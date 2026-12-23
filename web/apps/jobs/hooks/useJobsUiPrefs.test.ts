@@ -1,6 +1,9 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as rtlRenderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { writeSignedInHint } from '@/store/auth/signedInHint';
 import {
   resetJobsAccountScopeForTests,
@@ -16,30 +19,41 @@ import {
 
 const PREFS_KEY = 'linearbits:jobs:ui-prefs:v1';
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(RuntimeProvider, { runtime, children });
+const renderHook = <T,>(callback: () => T) => rtlRenderHook(callback, { wrapper });
+
 /** A definite answer from auth: this account (null: signed out). */
 function settledAs(userId: string | null, extra: Partial<JobsAuthState> = {}) {
-  setJobsAccountScope({
-    configured: true,
-    loading: false,
-    authUnavailable: false,
-    userId,
-    isAnonymous: userId === null,
-    impersonating: false,
-    ...extra,
-  });
+  setJobsAccountScope(
+    {
+      configured: true,
+      loading: false,
+      authUnavailable: false,
+      userId,
+      isAnonymous: userId === null,
+      impersonating: false,
+      ...extra,
+    },
+    runtime,
+  );
 }
 
 /** Auth has not answered yet (cold load), or `/api/auth/me` failed. */
 function unsettled(extra: Partial<JobsAuthState> = {}) {
-  setJobsAccountScope({
-    configured: true,
-    loading: true,
-    authUnavailable: false,
-    userId: null,
-    isAnonymous: true,
-    impersonating: false,
-    ...extra,
-  });
+  setJobsAccountScope(
+    {
+      configured: true,
+      loading: true,
+      authUnavailable: false,
+      userId: null,
+      isAnonymous: true,
+      impersonating: false,
+      ...extra,
+    },
+    runtime,
+  );
 }
 
 function stored(key: string) {
@@ -48,22 +62,23 @@ function stored(key: string) {
 
 describe('useJobsUiPrefs', () => {
   beforeEach(() => {
+    runtime = createTestRuntime();
     window.localStorage.clear();
-    resetJobsAccountScopeForTests();
+    resetJobsAccountScopeForTests(runtime);
   });
 
   it('keeps each account’s hidden companies and recents to itself on a shared browser', () => {
     settledAs(null);
     const { result, rerender } = renderHook(() => useJobsUiPrefs());
     act(() => result.current.update((prev) => ({ ...prev, hiddenCompanies: ['guest-hidden'] })));
-    act(() => recordRecentJobSearch({ query: 'guest search', location: '', remote: false }));
+    act(() => recordRecentJobSearch({ query: 'guest search', location: '', remote: false }, runtime));
 
     settledAs('user-a');
     rerender();
     expect(result.current.prefs.hiddenCompanies).toEqual([]);
     expect(result.current.prefs.recentSearches).toEqual([]);
     act(() => result.current.update((prev) => ({ ...prev, hiddenCompanies: ['a-hidden'] })));
-    act(() => recordRecentJob({ id: 'job-a', title: 'A role', company: 'Acme' }));
+    act(() => recordRecentJob({ id: 'job-a', title: 'A role', company: 'Acme' }, runtime));
 
     settledAs('user-b');
     rerender();
@@ -85,14 +100,14 @@ describe('useJobsUiPrefs', () => {
   it('files a cold load under the remembered account, and nothing under the guest', () => {
     // Auth still loading, no account remembered on this browser: nothing is written.
     unsettled();
-    recordViewedJob('job-cold');
+    recordViewedJob('job-cold', runtime);
     expect(window.localStorage.getItem(PREFS_KEY)).toBeNull();
 
     // A member opening /jobs/search?job=… cold: the last verified account is theirs.
     writeSignedInHint(true, 'user-a');
     unsettled();
     const { result } = renderHook(() => useJobsUiPrefs());
-    recordViewedJob('job-cold');
+    recordViewedJob('job-cold', runtime);
     expect(stored(`${PREFS_KEY}:account:user-a`).viewedJobIds).toEqual(['job-cold']);
     expect(window.localStorage.getItem(PREFS_KEY)).toBeNull();
     expect(result.current.prefs.hiddenCompanies).toEqual([]);
@@ -133,9 +148,9 @@ describe('useJobsUiPrefs', () => {
 
     act(() => {
       for (let i = 1; i <= 6; i += 1) {
-        recordRecentJobSearch({ query: `role-${i}`, location: 'Remote', remote: true });
+        recordRecentJobSearch({ query: `role-${i}`, location: 'Remote', remote: true }, runtime);
       }
-      recordRecentJobSearch({ query: 'ROLE-2', location: 'Remote', remote: true });
+      recordRecentJobSearch({ query: 'ROLE-2', location: 'Remote', remote: true }, runtime);
     });
 
     expect(result.current.prefs.recentSearches).toHaveLength(5);
@@ -147,8 +162,8 @@ describe('useJobsUiPrefs', () => {
     const { result } = renderHook(() => useJobsUiPrefs());
 
     act(() => {
-      for (let i = 1; i <= 205; i += 1) recordViewedJob(`job-${i}`);
-      recordViewedJob('job-10');
+      for (let i = 1; i <= 205; i += 1) recordViewedJob(`job-${i}`, runtime);
+      recordViewedJob('job-10', runtime);
     });
 
     expect(result.current.prefs.viewedJobIds).toHaveLength(200);
@@ -202,9 +217,9 @@ describe('useJobsUiPrefs', () => {
   });
 
   it('keeps recently viewed postings newest first, without repeats', () => {
-    recordRecentJob({ id: 'a', title: 'Backend Engineer', company: 'Acme' });
-    recordRecentJob({ id: 'b', title: 'Data Engineer', company: 'Globex' });
-    recordRecentJob({ id: 'a', title: 'Backend Engineer', company: 'Acme' });
+    recordRecentJob({ id: 'a', title: 'Backend Engineer', company: 'Acme' }, runtime);
+    recordRecentJob({ id: 'b', title: 'Data Engineer', company: 'Globex' }, runtime);
+    recordRecentJob({ id: 'a', title: 'Backend Engineer', company: 'Acme' }, runtime);
     const { result } = renderHook(() => useJobsUiPrefs());
     expect(result.current.prefs.recentJobs.map((job) => job.id)).toEqual(['a', 'b']);
   });
@@ -246,7 +261,7 @@ describe('useJobsUiPrefs', () => {
     expect(result.current.prefs.hiddenJobIds).toEqual(['j1', 'j2']);
     expect(result.current.prefs.starredCompanies).toEqual(['acme']);
     expect(() =>
-      act(() => recordRecentJobSearch({ query: 'rust', location: '', remote: false })),
+      act(() => recordRecentJobSearch({ query: 'rust', location: '', remote: false }, runtime)),
     ).not.toThrow();
     act(() => result.current.toggleInterviewCheckItem('iv1', 'prep'));
     expect(result.current.prefs.interviewChecklists['iv1']).toEqual(['prep']);

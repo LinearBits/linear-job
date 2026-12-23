@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -8,7 +10,6 @@ import {
   matchJobs,
   updateApplication,
   type Application,
-  type JobMatch,
   type JobSummary,
 } from '@jobs/shell/jobs/data/jobsApi';
 import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
@@ -30,59 +31,75 @@ export function LinkedJobDrawer({
   onClose: () => void;
   onSelectJob: (id: string) => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const signedIn = useSignedIn();
   const navigate = useNavigate();
   const chosenResumeId = useHubActiveResume();
-  const [resumeId, setResumeId] = useState<string | null>(null);
-  const [application, setApplication] = useState<Application | null>(null);
-  const [resolvedFor, setResolvedFor] = useState<string | null>(null);
-  const [match, setMatch] = useState<JobMatch | null>(null);
+  const [appOverride, setAppOverride] = useState<{
+    jobId: string;
+    app: Application | null;
+  } | null>(null);
+
+  const resumesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'linked-drawer', 'resumes'],
+      enabled: signedIn,
+      queryFn: async () => {
+        const result = await listResumesResult();
+        return result.ok ? result.data : null;
+      },
+      staleTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const resumeId = useMemo(() => {
+    if (!signedIn || !resumesQuery.data) return null;
+    const chosen = resumesQuery.data.find((resume) => resume.id === chosenResumeId);
+    return (chosen ?? resumesQuery.data[0])?.id ?? null;
+  }, [chosenResumeId, resumesQuery.data, signedIn]);
+
+  const appQuery = useQuery(
+    {
+      queryKey: ['jobs', 'linked-drawer', 'application', jobId],
+      enabled: signedIn,
+      queryFn: () => listApplicationsForJobs([jobId]),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const fetchedRow =
+    signedIn && appQuery.isFetched
+      ? (appQuery.data?.find((candidate) => candidate.jobId === jobId) ?? null)
+      : null;
+  const extensionRow = fetchedRow?.job?.source === 'extension' ? fetchedRow : null;
 
   useEffect(() => {
-    if (!signedIn) return;
-    let alive = true;
-    void listResumesResult().then((result) => {
-      if (!alive || !result.ok) return;
-      const chosen = result.data.find((resume) => resume.id === chosenResumeId);
-      setResumeId((chosen ?? result.data[0])?.id ?? null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [chosenResumeId, signedIn]);
+    if (!extensionRow) return;
+    void navigate(trackerCardPath(extensionRow.id), { replace: true });
+  }, [extensionRow, navigate]);
 
-  useEffect(() => {
-    setApplication(null);
-    if (!signedIn) return;
-    let alive = true;
-    void listApplicationsForJobs([jobId]).then((rows) => {
-      if (!alive) return;
-      const row = rows?.find((candidate) => candidate.jobId === jobId) ?? null;
-      if (row?.job?.source === 'extension') {
-        void navigate(trackerCardPath(row.id), { replace: true });
-        return;
-      }
-      setApplication(row);
-      setResolvedFor(jobId);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [jobId, navigate, signedIn]);
+  const matchQuery = useQuery(
+    {
+      queryKey: ['jobs', 'linked-drawer', 'match', resumeId, jobId],
+      enabled: Boolean(resumeId),
+      queryFn: async () => {
+        const matches = await matchJobs(resumeId!, [jobId]);
+        return matches?.[jobId] ?? null;
+      },
+      staleTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
 
-  useEffect(() => {
-    setMatch(null);
-    if (!resumeId) return;
-    let alive = true;
-    void matchJobs(resumeId, [jobId]).then((matches) => {
-      if (alive) setMatch(matches?.[jobId] ?? null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [jobId, resumeId]);
+  const application = appOverride?.jobId === jobId ? appOverride.app : fetchedRow;
+  const setApplication = (app: Application | null) => setAppOverride({ jobId, app });
+  const match = resumeId ? (matchQuery.data ?? null) : null;
 
-  if (signedIn && resolvedFor !== jobId) return null;
+  if (signedIn && (!appQuery.isFetched || extensionRow)) return null;
   return (
     <JobDetailDrawer
       jobId={jobId}

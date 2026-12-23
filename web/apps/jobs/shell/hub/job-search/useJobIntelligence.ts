@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getCompBenchmark,
   getJobSignals,
@@ -12,6 +13,9 @@ import {
   type SimilarJobItem,
 } from '@jobs/shell/jobs/data/featuresApi';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
+
+const EMPTY_SIGHTINGS: JobSourceSighting[] = [];
+const EMPTY_SIMILAR: SimilarJobItem[] = [];
 
 /** Evidence about one role that the job dialog's rail and posting column share. */
 export interface JobIntelligence {
@@ -64,70 +68,87 @@ export function distinctSimilarRoles(
  * quietly: a missing endpoint just leaves its section out. Pass `null` to skip.
  */
 export function useJobIntelligence(job: JobDetail | null): JobIntelligence {
-  const [sightings, setSightings] = useState<JobSourceSighting[]>([]);
-  const [signals, setSignals] = useState<JobSignalsBreakdown | null>(null);
-  const [sponsorship, setSponsorship] = useState<JobSponsorshipAnalysis | null>(null);
-  const [similar, setSimilar] = useState<SimilarJobItem[]>([]);
-  const [compBenchmark, setCompBenchmark] = useState<CompBenchmarkResult | null>(null);
-
+  const { queryClient } = useAppRuntime();
   const jobId = job?.id ?? null;
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setSightings([]);
-    setSignals(null);
-    setSponsorship(null);
-    setSimilar([]);
-    if (!jobId) return;
+  const enabled = Boolean(jobId);
 
-    function load<T>(request: Promise<T>, apply: (value: T) => void) {
-      void request.then(
-        (value) => {
-          if (!signal.aborted) apply(value);
-        },
-        () => {},
-      );
-    }
-
-    load(listJobSourceSightings(jobId, signal), (result) => setSightings(result?.sources ?? []));
-    load(getJobSignals(jobId, signal), setSignals);
-    load(getJobSponsorship(jobId, signal), setSponsorship);
-    load(listSimilarJobs(jobId, 8, signal), (items) => setSimilar(items ?? []));
-
-    return () => {
-      controller.abort();
-    };
-  }, [jobId]);
+  const sightingsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'intelligence', 'sightings', jobId],
+      enabled,
+      queryFn: ({ signal }) => listJobSourceSightings(jobId!, signal).catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
+  const signalsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'intelligence', 'signals', jobId],
+      enabled,
+      queryFn: ({ signal }) => getJobSignals(jobId!, signal).catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
+  const sponsorshipQuery = useQuery(
+    {
+      queryKey: ['jobs', 'intelligence', 'sponsorship', jobId],
+      enabled,
+      queryFn: ({ signal }) => getJobSponsorship(jobId!, signal).catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
+  const similarQuery = useQuery(
+    {
+      queryKey: ['jobs', 'intelligence', 'similar', jobId],
+      enabled,
+      queryFn: ({ signal }) => listSimilarJobs(jobId!, 8, signal).catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
 
   const roleCategory = job?.roleCategory;
   const country = job?.country;
   const seniority = job?.seniority;
   const currency = job?.salaryCurrency || 'USD';
   const offered = job ? benchmarkedPay(job).offered : undefined;
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    setCompBenchmark(null);
-    if (!jobId) return;
-    void getCompBenchmark(
-      {
-        ...(roleCategory ? { roleCategory } : {}),
-        ...(country ? { country } : {}),
-        ...(seniority ? { seniority } : {}),
+  const compBenchmarkQuery = useQuery(
+    {
+      queryKey: [
+        'jobs',
+        'intelligence',
+        'comp-benchmark',
+        jobId,
+        roleCategory,
+        country,
+        seniority,
         currency,
-        ...(offered != null && offered > 0 ? { offered } : {}),
-      },
-      signal,
-    ).then(
-      (result) => {
-        if (!signal.aborted) setCompBenchmark(result);
-      },
-      () => {},
-    );
-    return () => {
-      controller.abort();
-    };
-  }, [jobId, roleCategory, country, seniority, currency, offered]);
+        offered,
+      ],
+      enabled,
+      queryFn: ({ signal }) =>
+        getCompBenchmark(
+          {
+            ...(roleCategory ? { roleCategory } : {}),
+            ...(country ? { country } : {}),
+            ...(seniority ? { seniority } : {}),
+            currency,
+            ...(offered != null && offered > 0 ? { offered } : {}),
+          },
+          signal,
+        ).catch(() => null),
+      retry: false,
+    },
+    queryClient,
+  );
 
-  return { sightings, signals, sponsorship, compBenchmark, similar };
+  return {
+    sightings: enabled ? (sightingsQuery.data?.sources ?? EMPTY_SIGHTINGS) : EMPTY_SIGHTINGS,
+    signals: enabled ? (signalsQuery.data ?? null) : null,
+    sponsorship: enabled ? (sponsorshipQuery.data ?? null) : null,
+    compBenchmark: enabled ? (compBenchmarkQuery.data ?? null) : null,
+    similar: enabled ? (similarQuery.data ?? EMPTY_SIMILAR) : EMPTY_SIMILAR,
+  };
 }

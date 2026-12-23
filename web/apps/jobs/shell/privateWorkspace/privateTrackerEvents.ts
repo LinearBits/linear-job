@@ -2,42 +2,37 @@ import { useEffect, useState } from 'react';
 import { todayISO } from './TrackerBook';
 
 const changed = 'jobs:private-tracker-changed';
-
-// Use one port so the sender never hears its own broadcast a second time.
-// Only a wake-up signal crosses tabs. Listeners must reauthorize their reads.
-let port: BroadcastChannel | undefined;
-const listeners = new Set<() => void>();
-function notifyHere() {
-  for (const fn of listeners) fn();
-}
+const LOCAL_EVENT = 'linear-jobs:private-tracker-changed';
 
 export function notifyPrivateChanges() {
-  notifyHere();
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(LOCAL_EVENT));
+  }
   try {
-    const sender = port ?? new BroadcastChannel(changed);
+    const sender = new BroadcastChannel(changed);
     sender.postMessage(null);
-    if (sender !== port) sender.close();
+    sender.close();
   } catch {
     // The authenticated count poll also detects new revisions.
   }
 }
 
 export function subscribePrivateChanges(notify: () => void) {
-  listeners.add(notify);
-  if (!port) {
-    try {
-      port = new BroadcastChannel(changed);
-      port.onmessage = notifyHere;
-    } catch {
-      // BroadcastChannel is optional.
-    }
+  let port: BroadcastChannel | undefined;
+  try {
+    port = new BroadcastChannel(changed);
+    port.onmessage = () => notify();
+  } catch {
+    // BroadcastChannel is optional.
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener(LOCAL_EVENT, notify);
   }
   return () => {
-    listeners.delete(notify);
-    if (!listeners.size) {
-      port?.close();
-      port = undefined;
+    if (typeof window !== 'undefined') {
+      window.removeEventListener(LOCAL_EVENT, notify);
     }
+    port?.close();
   };
 }
 

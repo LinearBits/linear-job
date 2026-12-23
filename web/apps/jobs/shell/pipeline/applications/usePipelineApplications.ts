@@ -114,9 +114,8 @@ export function usePipelineApplications(
     // A move still on its way may land after the server answers this read (the
     // write settling first, then the old row arriving): read again once it lands.
     if (pendingWritesRef.current > 0) rereadOwedRef.current = true;
-    let mounted = true;
     void readBoard(accountRowsRef.current ? rowsRef.current : [], (read) => {
-      if (!mounted || id !== requestRef.current) return false;
+      if (id !== requestRef.current) return false;
       if (pendingWritesRef.current > 0) {
         // The read may predate a write still in flight; read again after it lands.
         readingRef.current = false;
@@ -140,7 +139,7 @@ export function usePipelineApplications(
       return false;
     });
     return () => {
-      mounted = false;
+      ++requestRef.current;
     };
   }, [signedIn, updateRows, version]);
 

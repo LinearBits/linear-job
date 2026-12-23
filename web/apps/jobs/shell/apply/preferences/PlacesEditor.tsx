@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { MapPinIcon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { LocationPref, WorkMode } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -36,8 +38,10 @@ export function PlacesEditor({
   const inputId = useId();
   const listId = useId();
   const radiusId = useId();
+  const { queryClient } = useAppRuntime();
   const [draft, setDraft] = useState('');
-  const [suggestions, setSuggestions] = useState<GeoSearchResult[]>([]);
+  const [debouncedDraft, setDebouncedDraft] = useState('');
+  const [closed, setClosed] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [notice, setNotice] = useState('');
   const blurTimer = useRef<number | null>(null);
@@ -49,24 +53,34 @@ export function PlacesEditor({
   useEffect(() => {
     const name = draft.trim();
     if (name.length < 2) {
-      setSuggestions([]);
+      setDebouncedDraft('');
       return;
     }
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => {
-      fetchGeoSearch(name, 5, ctrl.signal)
-        .then((res) => {
-          if (!ctrl.signal.aborted) setSuggestions(res?.results ?? []);
-        })
-        .catch(() => {
-          if (!ctrl.signal.aborted) setSuggestions([]);
-        });
-    }, 250);
-    return () => {
-      ctrl.abort();
-      window.clearTimeout(timer);
-    };
+    const timer = window.setTimeout(() => setDebouncedDraft(name), 250);
+    return () => window.clearTimeout(timer);
   }, [draft]);
+
+  const trimmedDraft = draft.trim();
+  const { data: fetchedSuggestions } = useQuery(
+    {
+      queryKey: ['jobs', 'geo-search', debouncedDraft],
+      enabled: trimmedDraft.length >= 2 && debouncedDraft === trimmedDraft,
+      staleTime: 30_000,
+      queryFn: async ({ signal }) => {
+        try {
+          const res = await fetchGeoSearch(debouncedDraft, 5, signal);
+          return res?.results ?? [];
+        } catch {
+          return [];
+        }
+      },
+    },
+    queryClient,
+  );
+  const suggestions =
+    !closed && trimmedDraft.length >= 2 && debouncedDraft === trimmedDraft
+      ? (fetchedSuggestions ?? [])
+      : [];
 
   useEffect(
     () => () => {
@@ -81,14 +95,14 @@ export function PlacesEditor({
     const existing = places.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       setDraft('');
-      setSuggestions([]);
+      setClosed(true);
       setNotice(`${existing.name} is already in your places.`);
       return;
     }
     onPlacesChange([...places, { ...place, name }]);
     setNotice('');
     setDraft('');
-    setSuggestions([]);
+    setClosed(true);
     setHighlight(-1);
   };
 
@@ -188,11 +202,12 @@ export function PlacesEditor({
           {...(open && highlight >= 0 ? { 'aria-activedescendant': `${listId}-${highlight}` } : {})}
           onChange={(e) => {
             setDraft(e.target.value);
+            setClosed(false);
             setHighlight(-1);
             setNotice('');
           }}
           onBlur={() => {
-            blurTimer.current = window.setTimeout(() => setSuggestions([]), 150);
+            blurTimer.current = window.setTimeout(() => setClosed(true), 150);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && open) {
@@ -207,7 +222,7 @@ export function PlacesEditor({
               if (chosen) pick(chosen);
               else add({ name: draft, modes: [] });
             } else if (e.key === 'Escape') {
-              setSuggestions([]);
+              setClosed(true);
             }
           }}
         />

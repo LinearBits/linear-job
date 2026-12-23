@@ -1,4 +1,6 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   CheckIcon,
   ChevronRightIcon,
@@ -78,34 +80,22 @@ function Field({
 }
 
 export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalProps) {
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<SubmissionProofResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (!isOpen || !runId) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getAIApplySubmissionProof(runId)
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(errorText(err, 'Could not load the receipt. Try again.'));
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, runId, attempt]);
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'submission-proof', runId, attempt],
+      enabled: isOpen && Boolean(runId),
+      staleTime: 0,
+      queryFn: () => getAIApplySubmissionProof(runId),
+    },
+    queryClient,
+  );
+  const data = query.data ?? null;
+  const loading = query.isPending || (query.isFetching && !data);
+  const error = query.error ? errorText(query.error, 'Could not load the receipt. Try again.') : null;
 
   // "Copied" only once the clipboard took it; a blocked clipboard says so.
   const handleCopy = () => {

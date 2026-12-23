@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { CheckIcon, LayersIcon, Loader2Icon, PlusIcon, Settings2Icon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { useJobsStudioOptional } from '@jobs/shell/studio/JobsStudioContext';
 import { requestActiveRole, setActiveRole, useActiveRole } from './activeRole';
-import { listRoles, type SearchRole } from './rolesApi';
+import { listRoles } from './rolesApi';
 import { openRolesDialog } from './rolesDialogStore';
 
 /** The roles, loaded when the menu opens, never on page load. */
@@ -20,25 +22,28 @@ function RoleMenu({
   /** An editor with unsaved edits is asking before the switch. */
   onHeld: () => void;
 }) {
-  const [roles, setRoles] = useState<SearchRole[] | null>(null);
-  const [limit, setLimit] = useState(5);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
+  const rolesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'roles'],
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: ({ signal }) => listRoles(signal),
+    },
+    queryClient,
+  );
+  const roles = rolesQuery.data?.roles ?? null;
+  const limit = rolesQuery.data?.limit ?? 5;
+  const error = rolesQuery.isError
+    ? rolesQuery.error instanceof Error
+      ? rolesQuery.error.message
+      : 'Could not load roles'
+    : null;
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    listRoles(ctrl.signal)
-      .then((res) => {
-        setRoles(res.roles);
-        setLimit(res.limit);
-        // A role removed elsewhere stops being the active one.
-        if (activeId && !res.roles.some((r) => r.id === activeId)) setActiveRole(null);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(err instanceof Error ? err.message : 'Could not load roles');
-      });
-    return () => ctrl.abort();
-  }, [activeId]);
+    // A role removed elsewhere stops being the active one.
+    if (roles && activeId && !roles.some((r) => r.id === activeId)) setActiveRole(null);
+  }, [activeId, roles]);
 
   return (
     <div className="flex flex-col gap-px p-1.5">

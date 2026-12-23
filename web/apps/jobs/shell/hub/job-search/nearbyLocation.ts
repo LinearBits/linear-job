@@ -7,7 +7,12 @@
  */
 
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
-import { jobsAccountScopeWritable, scopedJobsKey } from '@jobs/store/jobsAccountScope';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import {
+  jobsAccountScope,
+  jobsAccountScopeWritable,
+  scopedJobsKey,
+} from '@jobs/store/jobsAccountScope';
 import {
   fetchGeoReverse,
   fetchGeoSearch,
@@ -402,9 +407,11 @@ export async function reverseGeocode(
   return place;
 }
 
-export function loadPersistedNearby(): NearbyPersisted | null {
+export function loadPersistedNearby(runtime?: AppRuntime): NearbyPersisted | null {
   try {
-    const raw = localStorage.getItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION));
+    const raw = localStorage.getItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+    );
     if (!raw) return null;
     const parsed = JSON.parse(raw) as NearbyPersisted;
     if (typeof parsed?.place?.filterQuery !== 'string' || !parsed.place.label) return null;
@@ -436,21 +443,26 @@ export function formatDistanceMi(distanceKm: number): string {
   return `${Math.round(mi)} mi`;
 }
 
-export function persistNearby(place: NearbyPlace): void {
+export function persistNearby(place: NearbyPlace, runtime?: AppRuntime): void {
   // Whose place this is is not known until auth answers: keep it out of the guest key.
-  if (!jobsAccountScopeWritable()) return;
+  if (!jobsAccountScopeWritable(runtime)) return;
   try {
     const payload: NearbyPersisted = { place, savedAt: Date.now() };
-    localStorage.setItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION), JSON.stringify(payload));
+    localStorage.setItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+      JSON.stringify(payload),
+    );
   } catch {
     /* ignore quota / private mode */
   }
 }
 
-export function clearPersistedNearby(): void {
-  if (!jobsAccountScopeWritable()) return;
+export function clearPersistedNearby(runtime?: AppRuntime): void {
+  if (!jobsAccountScopeWritable(runtime)) return;
   try {
-    localStorage.removeItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION));
+    localStorage.removeItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+    );
   } catch {
     /* ignore */
   }

@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   BanIcon,
   BriefcaseBusinessIcon,
@@ -63,16 +65,6 @@ import { chosenSponsorship, effectiveSponsorship } from './boardEligibilityState
 
 export { SingleFacetList };
 
-/** Countries change with the nightly sync, not per sheet open: one fetch per session. */
-let countryFacetsRequest: Promise<CountryFacetItem[]> | null = null;
-function loadCountryFacets(): Promise<CountryFacetItem[]> {
-  countryFacetsRequest ??= listCountryFacets('active').catch((error: unknown) => {
-    countryFacetsRequest = null;
-    throw error;
-  });
-  return countryFacetsRequest;
-}
-
 export function FilterColumn({
   filter,
   eligibility,
@@ -104,18 +96,17 @@ export function FilterColumn({
   onClear: () => void;
   onFilter: (next: JobsFilterState) => void;
 }) {
-  const [countryFacets, setCountryFacets] = useState<CountryFacetItem[]>([]);
-  useEffect(() => {
-    let active = true;
-    loadCountryFacets()
-      .then((rows) => {
-        if (active) setCountryFacets(rows);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const runtime = useAppRuntime();
+  const countryFacetsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'country-facets', 'active'],
+      queryFn: () => listCountryFacets('active'),
+      staleTime: Infinity,
+      gcTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const countryFacets: CountryFacetItem[] = countryFacetsQuery.data ?? [];
   const {
     countryOptions,
     benefits,

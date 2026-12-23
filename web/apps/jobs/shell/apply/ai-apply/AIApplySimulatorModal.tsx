@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { CheckIcon, CirclePauseIcon, FileTextIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
@@ -61,16 +63,37 @@ export function AIApplySimulatorModal({
   candidates = [],
   aiAvailable = true,
 }: AIApplySimulatorModalProps) {
-  const [fetchedCandidates, setFetchedCandidates] = useState<SimulatorCandidate[]>([]);
-  // Until the tracker answers, "save a job first" would be a false empty state.
-  const [fetchingCandidates, setFetchingCandidates] = useState(false);
+  const { queryClient } = useAppRuntime();
   const [selectedKey, setSelectedKey] = useState<string>('');
   const [useAi, setUseAi] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<SimulateResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<SimulatorTab>('stages');
   const [attempt, setAttempt] = useState(0);
+
+  const needCandidates = isOpen && !jobId && !applicationId && candidates.length === 0;
+  const candidatesQuery = useQuery<SimulatorCandidate[]>(
+    {
+      queryKey: ['jobs', 'ai-apply', 'simulator-candidates'],
+      enabled: needCandidates,
+      staleTime: 0,
+      queryFn: async () => {
+        try {
+          const page = await listApplications({ limit: 20 });
+          return (page.applications ?? []).map((app) => ({
+            jobId: app.jobId || undefined,
+            applicationId: app.id,
+            title: app.jobTitle || 'Saved role',
+            company: app.jobCompany || 'Employer',
+          }));
+        } catch {
+          return [];
+        }
+      },
+    },
+    queryClient,
+  );
+  // Until the tracker answers, "save a job first" would be a false empty state.
+  const fetchedCandidates = needCandidates ? (candidatesQuery.data ?? []) : [];
+  const fetchingCandidates = needCandidates && candidatesQuery.isFetching;
 
   const mergedCandidates = useMemo(() => {
     const out: SimulatorCandidate[] = [];
@@ -101,61 +124,25 @@ export function AIApplySimulatorModal({
       : { jobId: '', applicationId: undefined };
   }, [selectedKey, mergedCandidates, jobId, applicationId]);
 
-  useEffect(() => {
-    if (!isOpen || jobId || applicationId || candidates.length > 0) return;
-    let cancelled = false;
-    setFetchingCandidates(true);
-    listApplications({ limit: 20 })
-      .then((page) => {
-        if (cancelled) return;
-        setFetchedCandidates(
-          (page.applications ?? []).map((app) => ({
-            jobId: app.jobId || undefined,
-            applicationId: app.id,
-            title: app.jobTitle || 'Saved role',
-            company: app.jobCompany || 'Employer',
-          })),
-        );
-      })
-      .catch(() => {
-        // Handled cleanly by empty-state message below.
-      })
-      .finally(() => {
-        if (!cancelled) setFetchingCandidates(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, jobId, applicationId, candidates.length]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (!target.jobId && !target.applicationId) {
-      setLoading(false);
-      setData(null);
-      setError(null);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    simulateAIApply(target.jobId, target.applicationId, useAi ? { useAi: true } : undefined)
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(errorText(err, 'Could not load the preview. Try again.'));
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, target.jobId, target.applicationId, useAi, attempt]);
+  const hasTarget = Boolean(target.jobId || target.applicationId);
+  const simulateQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'simulate', target.jobId, target.applicationId, useAi, attempt],
+      enabled: isOpen && hasTarget,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: () =>
+        simulateAIApply(target.jobId, target.applicationId, useAi ? { useAi: true } : undefined),
+    },
+    queryClient,
+  );
+  const loading = isOpen && hasTarget ? simulateQuery.isPending || simulateQuery.isFetching : false;
+  const data =
+    isOpen && hasTarget && !simulateQuery.isFetching ? (simulateQuery.data ?? null) : null;
+  const error =
+    isOpen && hasTarget && !simulateQuery.isFetching && simulateQuery.error
+      ? errorText(simulateQuery.error, 'Could not load the preview. Try again.')
+      : null;
 
   if (!isOpen) return null;
 
@@ -172,8 +159,6 @@ export function AIApplySimulatorModal({
         { key: 'documents', label: 'Documents' },
       ]
     : [];
-
-  const hasTarget = Boolean(target.jobId || target.applicationId);
 
   return (
     <PipelineDialog

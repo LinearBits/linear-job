@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ScanTextIcon } from 'lucide-react';
 import {
   announce,
@@ -55,6 +56,7 @@ interface Reading {
  * URL (`?view=json`), and `e` opens the editor.
  */
 export default function ParserPage({ embedded = false }: { readonly embedded?: boolean } = {}) {
+  const runtime = useAppRuntime();
   const session = useParserSession();
   const { result, originalResult, sourceLabel, corrections } = session;
   const formats = useResumeFormats(result === null);
@@ -93,7 +95,7 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
       request.current?.abort();
       request.current = null;
       focusProfile.current = true;
-      openReading(label, next);
+      openReading(runtime, label, next);
       setReading(null);
       setBusy(false);
       setError(null);
@@ -101,7 +103,7 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
       setEditorOpen(false);
       setView('profile');
     },
-    [setView],
+    [runtime, setView],
   );
 
   const refuse = (message: string) => setError(new ResumeReadError(message, false, false));
@@ -158,7 +160,7 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
 
   const reset = () => {
     request.current?.abort();
-    resetParserSession();
+    resetParserSession(runtime);
     setBusy(false);
     setError(null);
     setReading(null);
@@ -173,13 +175,13 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
   const notices = useMemo(() => (result ? reviewNotices(result.diagnostics) : []), [result]);
 
   const saveEdits = (resume: ParsedResume) => {
-    saveCorrections(resume);
+    saveCorrections(runtime, resume);
     setEditorOpen(false);
     setView('profile');
   };
 
   const undoEdits = () => {
-    undoCorrections();
+    undoCorrections(runtime);
     announce('Corrections undone. Showing the résumé as it was read.');
   };
 
@@ -275,7 +277,7 @@ export default function ParserPage({ embedded = false }: { readonly embedded?: b
         currentResume={result?.resume ?? null}
         currentLabel={fileName}
         onLoadIntoParser={({ mapping, label }) => show(label, libraryReading(mapping))}
-        onSaved={markCorrectionsKept}
+        onSaved={() => markCorrectionsKept(runtime)}
         onClose={() => setJobsLibraryOpen(false)}
       />
     </PageStack>

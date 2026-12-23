@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { BarChart3Icon, CheckCircle2Icon, DownloadIcon, FileTextIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { countLabel } from '@/lib/utils/plural';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -8,7 +10,6 @@ import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import {
   getWeeklyCareerReport,
   weeklyCareerReportExportPath,
-  type WeeklyCareerReport,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { PipelineDialog } from '../pipeline/PipelineDialog';
 
@@ -19,27 +20,20 @@ export function WeeklyCareerReportDialog({
   open: boolean;
   onClose: () => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const [days, setDays] = useState(7);
-  const [report, setReport] = useState<WeeklyCareerReport | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [attempt, setAttempt] = useState(0);
   const signedIn = useSignedIn();
-
-  useEffect(() => {
-    if (!open || !signedIn) return;
-    let active = true;
-    setLoading(true);
-    void getWeeklyCareerReport(days)
-      .catch(() => null)
-      .then((res) => {
-        if (!active) return;
-        setReport(res);
-        setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt, days, open, signedIn]);
+  const reportQuery = useQuery(
+    {
+      queryKey: ['jobs', 'weeklyCareerReport', days],
+      enabled: open && signedIn,
+      staleTime: 0,
+      queryFn: () => getWeeklyCareerReport(days),
+    },
+    queryClient,
+  );
+  const report = open && signedIn && !reportQuery.isError ? (reportQuery.data ?? null) : null;
+  const loading = open && signedIn && reportQuery.isFetching;
 
   if (!open) return null;
 
@@ -107,7 +101,9 @@ export function WeeklyCareerReportDialog({
         ) : !report ? (
           <JobsInlineError
             message="Could not load the weekly report."
-            onRetry={() => setAttempt((count) => count + 1)}
+            onRetry={() => {
+              void reportQuery.refetch();
+            }}
           />
         ) : (
           <>

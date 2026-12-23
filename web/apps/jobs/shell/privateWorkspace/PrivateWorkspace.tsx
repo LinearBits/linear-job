@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { FolderLockIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { WorkspacePageHeader } from '@linearbits/sdk/ui';
@@ -146,79 +147,110 @@ function Content({ files }: { files: WorkspaceFile[] }) {
 }
 
 function WorkspaceReader() {
-  const [attempt, setAttempt] = useState(0);
-  const [files, setFiles] = useState<WorkspaceFile[]>();
-  const [status, setStatus] = useState<'denied' | 'failed'>();
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+      }),
+  );
+  const [revoked, setRevoked] = useState(false);
   const [lock, setLock] = useState<'checking' | 'offline'>();
   const [check, retryCheck] = useState(0);
-  useEffect(() => {
-    const request = new AbortController();
-    loadWorkspace(request.signal)
-      .then((list) => {
-        if (!request.signal.aborted) setFiles(list);
-      })
-      .catch((error: unknown) => {
-        if (!request.signal.aborted)
-          setStatus(
-            error instanceof ApiRequestError && [401, 403, 404].includes(error.status)
-              ? 'denied'
-              : 'failed',
-          );
-      });
-    return () => request.abort();
-  }, [attempt]);
+  const workspaceQuery = useQuery(
+    {
+      queryKey: ['private', 'workspace'],
+      staleTime: Infinity,
+      gcTime: 0,
+      queryFn: ({ signal }) => loadWorkspace(signal),
+    },
+    queryClient,
+  );
+  const files = revoked ? undefined : workspaceQuery.data;
+  const status: 'denied' | 'failed' | undefined = revoked
+    ? 'denied'
+    : workspaceQuery.isError
+      ? workspaceQuery.error instanceof ApiRequestError &&
+        [401, 403, 404].includes(workspaceQuery.error.status)
+        ? 'denied'
+        : 'failed'
+      : undefined;
 
   // A tab may outlive the session that opened it. Hide the private surface
   // while returning from the background, and drop it on revocation. A
   // temporary network failure should not discard unsaved tracker edits.
+  const accessQuery = useQuery(
+    {
+      queryKey: ['private', 'workspaceAccess', check],
+      enabled: Boolean(files) && check > 0,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async ({ signal }) => {
+        if (document.visibilityState === 'hidden') return { skipped: true as const };
+        const data = await checkAccess(signal);
+        return { skipped: false as const, available: data?.available === true };
+      },
+    },
+    queryClient,
+  );
+
+  useEffect(() => {
+    if (!files || check === 0) return;
+    if (accessQuery.isError) {
+      const error = accessQuery.error;
+      if (error instanceof ApiRequestError && [401, 403, 404].includes(error.status)) {
+        setRevoked(true);
+      } else {
+        setLock('offline');
+      }
+      return;
+    }
+    if (accessQuery.data && !accessQuery.data.skipped) {
+      if (accessQuery.data.available) setLock(undefined);
+      else setRevoked(true);
+    }
+  }, [
+    accessQuery.data,
+    accessQuery.dataUpdatedAt,
+    accessQuery.error,
+    accessQuery.errorUpdatedAt,
+    accessQuery.isError,
+    check,
+    files,
+  ]);
+
   useEffect(() => {
     if (!files) return;
-    let request: AbortController | undefined;
-    function refresh(hide: boolean) {
-      request?.abort();
+    const refresh = (hide: boolean) => {
       if (hide) setLock('checking');
-      if (document.visibilityState === 'hidden') return;
-      request = new AbortController();
-      const { signal } = request;
-      const deny = () => {
-        setFiles(undefined);
-        setStatus('denied');
-      };
-      checkAccess(signal)
-        .then((data) => {
-          if (signal.aborted) return;
-          if (data?.available === true) setLock(undefined);
-          else deny();
-        })
-        .catch((error: unknown) => {
-          if (signal.aborted) return;
-          if (error instanceof ApiRequestError && [401, 403, 404].includes(error.status)) deny();
-          else setLock('offline');
-        });
-    }
+      if (document.visibilityState === 'hidden') {
+        void queryClient.cancelQueries({ queryKey: ['private', 'workspaceAccess'] });
+        return;
+      }
+      retryCheck((n) => n + 1);
+    };
     const returned = () => refresh(true);
     const restore = (event: PageTransitionEvent) => {
       if (event.persisted) returned();
     };
-    if (check || document.visibilityState === 'hidden') returned();
+    if (document.visibilityState === 'hidden') returned();
     document.addEventListener('visibilitychange', returned);
     window.addEventListener('pageshow', restore);
     const poll = window.setInterval(() => refresh(false), 60_000);
     return () => {
-      request?.abort();
       document.removeEventListener('visibilitychange', returned);
       window.removeEventListener('pageshow', restore);
       window.clearInterval(poll);
     };
-  }, [files, check]);
+  }, [files, queryClient]);
+
   if (status === 'denied') return <Unavailable />;
   if (status === 'failed')
     return (
       <JobsInlineError
         message="Couldn’t open your private workspace."
         onRetry={() => {
-          setStatus(undefined);
-          setAttempt((n) => n + 1);
+          setRevoked(false);
+          void workspaceQuery.refetch();
         }}
       />
     );
@@ -234,7 +266,10 @@ function WorkspaceReader() {
       {lock === 'offline' && (
         <JobsInlineError
           message="Couldn’t verify access. Reconnect to reopen your workspace."
-          onRetry={() => retryCheck((n) => n + 1)}
+          onRetry={() => {
+            setLock('checking');
+            retryCheck((n) => n + 1);
+          }}
         />
       )}
       <div className="jw-content" hidden={!!lock} inert={!!lock}>

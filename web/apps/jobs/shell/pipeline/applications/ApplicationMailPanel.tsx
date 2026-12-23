@@ -1,4 +1,6 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import { InboxIcon, MailIcon, PenSquareIcon, RefreshCwIcon } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
@@ -107,32 +109,37 @@ export function ApplicationMailPanel({
   signedIn: boolean;
   canWrite: boolean;
 }) {
+  const runtime = useAppRuntime();
   const { hidden } = useJobsPrivateSurface();
   const enabled = signedIn && !hidden;
-  const [state, setState] = useState<MailState>({ status: 'loading' });
-  const [version, setVersion] = useState(0);
   const [composing, setComposing] = useState(false);
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
 
-  useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    setState({ status: 'loading' });
-    listMailThreads({ folder: 'all', application: app.id, limit: THREAD_LIMIT })
-      .then((page) => {
-        if (alive) setState({ status: 'ready', threads: page.threads, total: page.total });
-      })
-      .catch((err: unknown) => {
-        if (!alive) return;
-        setState({
-          status: 'error',
-          message: err instanceof Error && err.message ? err.message : 'Try again.',
-        });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [app.id, enabled, version]);
+  const mailQuery = useQuery(
+    {
+      queryKey: ['jobs', 'application-mail', app.id],
+      queryFn: () => listMailThreads({ folder: 'all', application: app.id, limit: THREAD_LIMIT }),
+      enabled,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const refetchMail = mailQuery.refetch;
+  const reload = useCallback(() => {
+    void refetchMail();
+  }, [refetchMail]);
+
+  const state: MailState =
+    mailQuery.isPending || mailQuery.isFetching
+      ? { status: 'loading' }
+      : mailQuery.isError
+        ? {
+            status: 'error',
+            message:
+              mailQuery.error instanceof Error && mailQuery.error.message
+                ? mailQuery.error.message
+                : 'Try again.',
+          }
+        : { status: 'ready', threads: mailQuery.data.threads, total: mailQuery.data.total };
 
   if (!enabled) return null;
 

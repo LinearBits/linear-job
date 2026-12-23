@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useAuth } from '@/platform/session/authContext';
 import type { ResumeSummary } from '@/platform/api/resumesApi';
@@ -81,10 +83,6 @@ const SIGNED_OUT = { status: 'signed-out' } as const;
 const PRIVATE = { status: 'private' } as const;
 const ERROR = { status: 'error' } as const;
 
-function refreshFailure<T>(current: Tile<T>): Tile<T> {
-  return current.status === 'ready' ? { ...current, stale: true } : ERROR;
-}
-
 async function loadResume(activeResumeId: string | null): Promise<ResumeTile | null> {
   const listed = await listResumesResult();
   if (!listed.ok) throw new Error(listed.error);
@@ -100,6 +98,25 @@ function sentDates(applications: readonly Application[]): string[] {
   );
 }
 
+function useStickyValue<T>(value: T | undefined, resetKey: unknown): T | undefined {
+  const ref = useRef<{ key: unknown; value: T } | undefined>(undefined);
+  if (ref.current && ref.current.key !== resetKey) ref.current = undefined;
+  if (value !== undefined) ref.current = { key: resetKey, value };
+  return ref.current?.value;
+}
+
+function tileFromQuery<T>(
+  data: T | undefined,
+  isError: boolean,
+  enabled: boolean,
+  disabledTile: Tile<T>,
+): Tile<T> {
+  if (!enabled) return disabledTile;
+  if (isError) return data !== undefined ? { status: 'ready', data, stale: true } : ERROR;
+  if (data !== undefined) return { status: 'ready', data };
+  return LOADING;
+}
+
 /**
  * Everything Home shows, loaded in parallel. Each card settles on its own, so
  * one failing endpoint never blanks the others; a guest still sees their
@@ -107,6 +124,7 @@ function sentDates(applications: readonly Application[]): string[] {
  * impersonates the member.
  */
 export function useJobsHomeData(): JobsHomeData {
+  const { queryClient } = useAppRuntime();
   const gate = useFeatureGate();
   const hasInterviews = gate(['jobs_interviews']);
   const hasResumes = gate(['jobs_resumes']);
@@ -116,15 +134,8 @@ export function useJobsHomeData(): JobsHomeData {
   const { hidden: privateHidden } = useJobsPrivateSurface();
   const activeResumeId = useHubActiveResume();
   const lastReloadAt = useRef(Date.now());
-  const previousResumeId = useRef(activeResumeId);
   const [version, setVersion] = useState(0);
-  const [followUps, setFollowUps] = useState<Tile<FollowUpsTile>>(LOADING);
   const [followUpsVersion, setFollowUpsVersion] = useState(0);
-  const [pipeline, setPipeline] = useState<Tile<PipelineTile>>(LOADING);
-  const [interviews, setInterviews] = useState<Tile<InterviewEvent[]>>(LOADING);
-  const [resume, setResume] = useState<Tile<ResumeTile | null>>(LOADING);
-  const [activity, setActivity] = useState<Tile<readonly string[]>>(LOADING);
-  const [mail, setMail] = useState<Tile<number>>(LOADING);
   const retry = useCallback(() => {
     lastReloadAt.current = Date.now();
     setVersion((value) => value + 1);
@@ -163,33 +174,105 @@ export function useJobsHomeData(): JobsHomeData {
   }, [retry]);
 
   useEffect(() => {
-    if (authLoading) return;
-    // Names of the member's contacts: hidden, like mail, from an impersonating admin.
-    if (!signedIn || privateHidden) {
-      setFollowUps(signedIn ? PRIVATE : SIGNED_OUT);
-      return;
-    }
-    let alive = true;
-    setFollowUps((current) => (current.status === 'ready' ? current : LOADING));
-    void getOpenFollowUps(UPCOMING_FOLLOW_UPS)
-      .then(({ due, upcoming }) => {
-        if (alive) setFollowUps({ status: 'ready', data: { due, upcoming } });
-      })
-      .catch(() => {
-        if (alive) setFollowUps(refreshFailure);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [authLoading, signedIn, privateHidden, version, followUpsVersion]);
+    if (!authLoading) lastReloadAt.current = Date.now();
+  }, [authLoading, signedIn, version]);
 
-  useEffect(() => {
-    if (authLoading) return;
-    lastReloadAt.current = Date.now();
-    if (!signedIn) {
-      const local = listGuestApplicationsAsApi();
-      setPipeline({
-        status: 'ready',
+  const canLoadSignedIn = !authLoading && signedIn;
+  const followUpsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'followUps', version, followUpsVersion],
+      enabled: canLoadSignedIn && !privateHidden,
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async (): Promise<FollowUpsTile> => {
+        const { due, upcoming } = await getOpenFollowUps(UPCOMING_FOLLOW_UPS);
+        return { due, upcoming };
+      },
+    },
+    queryClient,
+  );
+  const pipelineQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'pipeline', version],
+      enabled: canLoadSignedIn,
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async (): Promise<PipelineTile> => {
+        const page = await fetchApplicationsPage(RECENT_APPLICATIONS);
+        if (!page) throw new Error('Pipeline unavailable');
+        const applications = page.applications ?? [];
+        return {
+          stages: page.counts
+            ? stagesFromCounts(page.counts)
+            : stagesFromApplications(applications),
+          recent: applications.slice(0, RECENT_APPLICATIONS),
+          local: false,
+        };
+      },
+    },
+    queryClient,
+  );
+  const mailQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'mail', version],
+      enabled: canLoadSignedIn && !privateHidden && hasInbox,
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async () => (await getMailCounts()).awaiting,
+    },
+    queryClient,
+  );
+  const interviewsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'interviews', version],
+      enabled: canLoadSignedIn && !privateHidden && hasInterviews,
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: () => listInterviewEvents(),
+    },
+    queryClient,
+  );
+  const activityQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'activity', version],
+      enabled: canLoadSignedIn,
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: () => listSentDates(new Date(Date.now() - ACTIVITY_WEEKS * 7 * DAY_MS)),
+    },
+    queryClient,
+  );
+  const resumeQuery = useQuery(
+    {
+      queryKey: ['jobs', 'home', 'resume', activeResumeId, version],
+      enabled: canLoadSignedIn && hasResumes,
+      staleTime: 0,
+      placeholderData: (previous, previousQuery) =>
+        previousQuery?.queryKey[3] === activeResumeId ? previous : undefined,
+      queryFn: () => loadResume(activeResumeId),
+    },
+    queryClient,
+  );
+
+  const stickyFollowUps = useStickyValue(followUpsQuery.data, `${canLoadSignedIn}:${privateHidden}`);
+  const stickyPipeline = useStickyValue(pipelineQuery.data, canLoadSignedIn);
+  const stickyMail = useStickyValue(mailQuery.data, `${canLoadSignedIn}:${privateHidden}:${hasInbox}`);
+  const stickyInterviews = useStickyValue(
+    interviewsQuery.data,
+    `${canLoadSignedIn}:${privateHidden}:${hasInterviews}`,
+  );
+  const stickyActivity = useStickyValue(activityQuery.data, canLoadSignedIn);
+  const stickyResume = useStickyValue(
+    resumeQuery.data,
+    `${canLoadSignedIn}:${hasResumes}:${activeResumeId ?? ''}`,
+  );
+
+  const guestLocal = useMemo(() => {
+    if (authLoading || signedIn) return null;
+    const local = listGuestApplicationsAsApi();
+    return {
+      pipeline: {
+        status: 'ready' as const,
         data: {
           stages: stagesFromApplications(local),
           recent: [...local]
@@ -197,102 +280,51 @@ export function useJobsHomeData(): JobsHomeData {
             .slice(0, RECENT_APPLICATIONS),
           local: true,
         },
-      });
-      setActivity({ status: 'ready', data: sentDates(local) });
-      setInterviews(SIGNED_OUT);
-      setResume(SIGNED_OUT);
-      setMail(SIGNED_OUT);
-      return;
-    }
-    let alive = true;
-    const resumeChanged = previousResumeId.current !== activeResumeId;
-    previousResumeId.current = activeResumeId;
-    setPipeline((current) => (current.status === 'ready' ? current : LOADING));
-    setInterviews((current) =>
-      !hasInterviews || privateHidden ? PRIVATE : current.status === 'ready' ? current : LOADING,
-    );
-    setResume((current) =>
-      !hasResumes ? PRIVATE : !resumeChanged && current.status === 'ready' ? current : LOADING,
-    );
-    setActivity((current) => (current.status === 'ready' ? current : LOADING));
-    void fetchApplicationsPage(RECENT_APPLICATIONS)
-      .then((page) => {
-        if (!alive) return;
-        const applications = page?.applications ?? [];
-        setPipeline((current) =>
-          page
-            ? {
-                status: 'ready',
-                data: {
-                  stages: page.counts
-                    ? stagesFromCounts(page.counts)
-                    : stagesFromApplications(applications),
-                  recent: applications.slice(0, RECENT_APPLICATIONS),
-                  local: false,
-                },
-              }
-            : refreshFailure(current),
-        );
-      })
-      .catch(() => {
-        if (alive) setPipeline(refreshFailure);
-      });
-    if (privateHidden || !hasInbox) setMail(PRIVATE);
-    else {
-      setMail((current) => (current.status === 'ready' ? current : LOADING));
-      void getMailCounts()
-        .then((counts) => {
-          if (alive) setMail({ status: 'ready', data: counts.awaiting });
-        })
-        .catch(() => {
-          if (alive) setMail(refreshFailure);
-        });
-    }
-    if (!privateHidden && hasInterviews) {
-      void listInterviewEvents()
-        .then((events) => {
-          if (alive) setInterviews({ status: 'ready', data: events });
-        })
-        .catch(() => {
-          if (alive) setInterviews(refreshFailure);
-        });
-    }
-    void listSentDates(new Date(Date.now() - ACTIVITY_WEEKS * 7 * DAY_MS))
-      .then((dates) => {
-        if (alive) setActivity({ status: 'ready', data: dates });
-      })
-      .catch(() => {
-        if (alive) setActivity(refreshFailure);
-      });
-    if (hasResumes)
-      void loadResume(activeResumeId)
-        .then((nextResume) => {
-          if (alive) setResume({ status: 'ready', data: nextResume });
-        })
-        .catch(() => {
-          if (alive) setResume(refreshFailure);
-        });
-    return () => {
-      alive = false;
+      },
+      activity: { status: 'ready' as const, data: sentDates(local) },
     };
-  }, [
-    activeResumeId,
-    authLoading,
-    privateHidden,
-    signedIn,
-    version,
-    hasInterviews,
-    hasResumes,
-    hasInbox,
-  ]);
+  }, [authLoading, signedIn]);
+
+  if (authLoading) {
+    return {
+      followUps: LOADING,
+      pipeline: LOADING,
+      interviews: hasInterviews ? LOADING : PRIVATE,
+      resume: hasResumes ? LOADING : PRIVATE,
+      activity: LOADING,
+      mail: hasInbox ? LOADING : PRIVATE,
+      version,
+      retry,
+      refreshFollowUps,
+    };
+  }
+
+  if (!signedIn && guestLocal) {
+    return {
+      followUps: SIGNED_OUT,
+      pipeline: guestLocal.pipeline,
+      interviews: hasInterviews ? SIGNED_OUT : PRIVATE,
+      resume: hasResumes ? SIGNED_OUT : PRIVATE,
+      activity: guestLocal.activity,
+      mail: hasInbox ? SIGNED_OUT : PRIVATE,
+      version,
+      retry,
+      refreshFollowUps,
+    };
+  }
 
   return {
-    followUps,
-    pipeline,
-    interviews: hasInterviews ? interviews : PRIVATE,
-    resume: hasResumes ? resume : PRIVATE,
-    activity,
-    mail: hasInbox ? mail : PRIVATE,
+    followUps: tileFromQuery(stickyFollowUps, followUpsQuery.isError, !privateHidden, PRIVATE),
+    pipeline: tileFromQuery(stickyPipeline, pipelineQuery.isError, true, LOADING),
+    interviews: tileFromQuery(
+      stickyInterviews,
+      interviewsQuery.isError,
+      hasInterviews && !privateHidden,
+      PRIVATE,
+    ),
+    resume: tileFromQuery(stickyResume, resumeQuery.isError, hasResumes, PRIVATE),
+    activity: tileFromQuery(stickyActivity, activityQuery.isError, true, LOADING),
+    mail: tileFromQuery(stickyMail, mailQuery.isError, hasInbox && !privateHidden, PRIVATE),
     version,
     retry,
     refreshFollowUps,

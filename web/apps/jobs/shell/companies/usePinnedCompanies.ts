@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
 import {
   DIRECTORY_KEYS_LIMIT,
@@ -24,8 +26,7 @@ export type PinnedLoad =
 interface Fetched {
   scope: string;
   keys: readonly string[];
-  companies: DirectoryCompany[] | null;
-  failed: boolean;
+  companies: DirectoryCompany[];
 }
 
 function sortCompanies(companies: DirectoryCompany[], sort: DirectorySort): DirectoryCompany[] {
@@ -87,43 +88,32 @@ export function usePinnedCompanies({
   query: string;
   reload: number;
 }): PinnedLoad {
+  const { queryClient } = useAppRuntime();
   const keys = useMemo(() => [...new Set(pins.slice(-PINNED_LIMIT))].reverse(), [pins]);
   const keyList = keys.join('\n');
   const scope = JSON.stringify([role, country, reload, keyList]);
-  const [fetched, setFetched] = useState<Fetched>({
-    scope: '',
-    keys: [],
-    companies: null,
-    failed: false,
-  });
-
-  useEffect(() => {
-    if (!enabled || keyList === '') return;
-    const controller = new AbortController();
-    const requested = keyList.split('\n');
-    setFetched((current) => ({ ...current, failed: false }));
-    loadKeyed(requested, role, country, controller.signal).then(
-      (companies) => {
-        if (controller.signal.aborted) return;
-        setFetched(
-          companies
-            ? { scope, keys: requested, companies, failed: false }
-            : (current) => ({ ...current, scope, failed: true }),
-        );
+  const queryResult = useQuery(
+    {
+      queryKey: ['jobs', 'pinnedCompanies', role, country, reload, keyList],
+      enabled: enabled && keyList !== '',
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: async ({ signal }): Promise<Fetched> => {
+        const requested = keyList.split('\n');
+        const companies = await loadKeyed(requested, role, country, signal);
+        if (!companies) throw new Error('Directory request failed');
+        return { scope, keys: requested, companies };
       },
-      () => {
-        if (controller.signal.aborted) return;
-        setFetched((current) => ({ ...current, scope, failed: true }));
-      },
-    );
-    return () => controller.abort();
-  }, [country, enabled, keyList, role, scope]);
+    },
+    queryClient,
+  );
+  const fetched = queryResult.data ?? null;
 
   return useMemo<PinnedLoad>(() => {
     if (!enabled) return { status: 'idle' };
     if (keys.length === 0) return { status: 'ready', companies: [], notHiring: 0 };
-    if (fetched.scope === scope && fetched.failed) return { status: 'error' };
-    if (fetched.companies === null) return { status: 'loading' };
+    if (queryResult.isError) return { status: 'error' };
+    if (fetched === null) return { status: 'loading' };
     const loaded = new Set(fetched.keys);
     // A whole new set (starred ⇄ watching) has nothing on screen to keep yet.
     if (fetched.scope !== scope && !keys.some((key) => loaded.has(key))) {
@@ -153,5 +143,5 @@ export function usePinnedCompanies({
       ),
       notHiring,
     };
-  }, [enabled, fetched, keys, query, scope, sort]);
+  }, [enabled, fetched, keys, query, queryResult.isError, scope, sort]);
 }

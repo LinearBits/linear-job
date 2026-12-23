@@ -1,10 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangleIcon, XIcon } from 'lucide-react';
 import { Admonition, focusRing } from '@linearbits/sdk/ui';
-import {
-  guestSaveFailure,
-  subscribeGuestSaveFailure,
-} from '@jobs/store/guestPersistence/guestSaveFailure';
+import { useGuestSaveFailure } from '@jobs/store/guestPersistence/guestSaveFailure';
 
 const MESSAGES = {
   quota:
@@ -15,7 +12,7 @@ const MESSAGES = {
 
 /** Tells a guest when this device refused their latest save (W15). */
 export function GuestSaveFailureNotice() {
-  const failure = useSyncExternalStore(subscribeGuestSaveFailure, guestSaveFailure, () => null);
+  const failure = useGuestSaveFailure();
   const reason = failure?.reason ?? null;
   const [dismissed, setDismissed] = useState<string | null>(null);
 

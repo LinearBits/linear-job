@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
   BellIcon,
@@ -132,6 +133,7 @@ export function JobIntelligenceSections({
   const bookmarked = activeBookmark !== null;
   const [pendingCollection, setPendingCollection] = useState('Shortlist');
   const activeCollection = activeBookmark?.collection || pendingCollection || 'Shortlist';
+  const runtime = useAppRuntime();
   const watchingCompany =
     signedIn && !!job.companyId && !!saved.watchedCompanyIds?.has(job.companyId);
   const mute = signedIn ? findMute(saved, job) : null;
@@ -143,7 +145,7 @@ export function JobIntelligenceSections({
     if (bookmarked) {
       const res = await deleteJobBookmark(job.id);
       // Already gone (another tab or the shortlist menu) still means unshortlisted.
-      if (res.ok || res.status === 404) forgetBookmark(job);
+      if (res.ok || res.status === 404) forgetBookmark(runtime, job);
       return;
     }
     const res = await upsertJobBookmark({
@@ -151,17 +153,17 @@ export function JobIntelligenceSections({
       collection: activeCollection || 'Shortlist',
       priority: 3,
     });
-    if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
-  }, [activeCollection, bookmarked, job, signedIn]);
+    if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
+  }, [activeCollection, bookmarked, job, runtime, signedIn]);
 
   const handleShortlistInto = useCallback(
     async (collection: string) => {
       if (!signedIn) return;
       setPendingCollection(collection);
       const res = await upsertJobBookmark({ jobId: job.id, collection, priority: 3 });
-      if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
+      if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
     },
-    [job, signedIn],
+    [job, runtime, signedIn],
   );
 
   const handleChangeCollection = useCallback(
@@ -173,21 +175,21 @@ export function JobIntelligenceSections({
         collection: nextCollection,
         priority: activeBookmark?.priority || 3,
       });
-      if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
+      if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
     },
-    [activeBookmark?.priority, bookmarked, job, signedIn],
+    [activeBookmark?.priority, bookmarked, job, runtime, signedIn],
   );
 
   const handleToggleWatch = useCallback(async () => {
     if (!signedIn || !job.companyId) return;
     if (watchingCompany) {
       const res = await deleteCompanyWatch(job.companyId);
-      if (res.ok || res.status === 404) setCompanyWatched(job.companyId, false);
+      if (res.ok || res.status === 404) setCompanyWatched(runtime, job.companyId, false);
       return;
     }
     const res = await upsertCompanyWatch({ companyId: job.companyId });
-    if (res.ok) setCompanyWatched(job.companyId, true);
-  }, [job.companyId, signedIn, watchingCompany]);
+    if (res.ok) setCompanyWatched(runtime, job.companyId, true);
+  }, [job.companyId, runtime, signedIn, watchingCompany]);
 
   const handleMuteJob = useCallback(
     async (reasonCode: DismissReasonCode) => {
@@ -199,9 +201,9 @@ export function JobIntelligenceSections({
         reason: 'Hidden from role detail',
         reasonCode,
       });
-      if (res.ok && res.data?.mute) rememberMute(res.data.mute);
+      if (res.ok && res.data?.mute) rememberMute(runtime, res.data.mute);
     },
-    [job.companyName, job.id, job.title, signedIn],
+    [job.companyName, job.id, job.title, runtime, signedIn],
   );
 
   const handleMuteCompany = useCallback(async () => {
@@ -213,10 +215,10 @@ export function JobIntelligenceSections({
       reason: 'Company muted',
     });
     if (res.ok) {
-      if (res.data?.mute) rememberMute(res.data.mute);
+      if (res.data?.mute) rememberMute(runtime, res.data.mute);
       onMuteCompany?.(job.companyName);
     }
-  }, [job.companyId, job.companyName, onMuteCompany, signedIn]);
+  }, [job.companyId, job.companyName, onMuteCompany, runtime, signedIn]);
 
   const handleRunSkillGap = useCallback(async () => {
     const forJob = job.id;
@@ -310,7 +312,7 @@ export function JobIntelligenceSections({
                   type="button"
                   onClick={() => {
                     void deleteJobMute(muteId).then((res) => {
-                      if (res.ok || res.status === 404) forgetMute(muteId);
+                      if (res.ok || res.status === 404) forgetMute(runtime, muteId);
                     });
                   }}
                   className={GHOST_BTN}

@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { BriefcaseIcon, Loader2Icon, SearchIcon } from 'lucide-react';
 import { listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -35,21 +37,24 @@ export function MatchRing({ score, size = 64 }: { score: number; size?: number }
 
 /** Picks the target from a job you already track in the pipeline. */
 export function TrackerPicker({ onPick }: { onPick: (app: Application) => Promise<void> }) {
-  const [apps, setApps] = useState<Application[] | null>(null);
+  const runtime = useAppRuntime();
   const [query, setQuery] = useState('');
   const [picking, setPicking] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    void listApplications({ limit: 60 })
-      .then((page) => {
-        if (alive) setApps(page.applications);
-      })
-      .catch(() => alive && setApps([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['resumes', 'tracker-picker-apps'],
+      queryFn: async () => (await listApplications({ limit: 60 })).applications,
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending
+    ? null
+    : appsQuery.isError
+      ? []
+      : (appsQuery.data ?? []);
 
   const q = query.trim().toLowerCase();
   const shown = (apps ?? []).filter(

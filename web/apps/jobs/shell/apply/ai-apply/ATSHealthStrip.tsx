@@ -1,10 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
-import {
-  getAIApplyATSHealth,
-  type ATSProviderHealth,
-  type SiteCooldownHealth,
-} from '@jobs/shell/jobs/data/featuresApi';
+import { getAIApplyATSHealth } from '@jobs/shell/jobs/data/featuresApi';
 import { atsProviderLabel } from './aiApplyHelpers';
 import { SettingsBlock, SettingsSection } from './AIApplySettingsUI';
 
@@ -14,22 +11,23 @@ import { SettingsBlock, SettingsSection } from './AIApplySettingsUI';
  * down. Renders nothing until there is history.
  */
 export function ATSHealthStrip({ className }: { className?: string }) {
-  const [providers, setProviders] = useState<ATSProviderHealth[]>([]);
-  const [cooldowns, setCooldowns] = useState<SiteCooldownHealth[]>([]);
-
-  useEffect(() => {
-    let active = true;
-    void getAIApplyATSHealth()
-      .then((res) => {
-        if (!active || !res) return;
-        setProviders(res.providers ?? []);
-        setCooldowns(res.cooldowns ?? []);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const { queryClient } = useAppRuntime();
+  const { data } = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'ats-health'],
+      staleTime: 0,
+      queryFn: async () => {
+        try {
+          return (await getAIApplyATSHealth()) ?? null;
+        } catch {
+          return null;
+        }
+      },
+    },
+    queryClient,
+  );
+  const providers = data?.providers ?? [];
+  const cooldowns = data?.cooldowns ?? [];
 
   if (providers.length === 0 && cooldowns.length === 0) return null;
 

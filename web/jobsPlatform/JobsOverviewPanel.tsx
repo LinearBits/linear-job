@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangleIcon,
@@ -30,9 +31,10 @@ import {
   InfoButton,
   StatCard,
 } from './host';
-import { fetchAutoApplyStats, type AutoApplyStats } from './jobsAdminApi';
+import { fetchAutoApplyStats } from './jobsAdminApi';
 import { attentionItems, tabHref, type AttentionItem } from './jobsHealth';
 import type { JobsHealth } from './useJobsHealth';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { countLabel } from '@/lib/utils/plural';
 
 const ATTENTION_STYLE: Record<AttentionItem['tone'], { icon: typeof InfoIcon; className: string }> =
@@ -126,19 +128,21 @@ function AttentionList({ items }: { items: readonly AttentionItem[] }) {
 }
 
 export function JobsOverviewPanel({ health, reload }: { health: JobsHealth; reload: number }) {
+  const { queryClient } = useAppRuntime();
   const { profile } = useAuth();
   const canOpenRevenue = profileCanAccessModule(profile, 'billing', 'view');
-  const [autoApply, setAutoApply] = useState<AutoApplyStats | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    void fetchAutoApplyStats().then((res) => {
-      if (alive) setAutoApply(res.ok ? res.data : null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [reload]);
+  const autoApplyQuery = useQuery(
+    {
+      queryKey: ['jobsPlatform', 'autoApplyStats', reload],
+      staleTime: 0,
+      queryFn: async () => {
+        const res = await fetchAutoApplyStats();
+        return res.ok ? res.data : null;
+      },
+    },
+    queryClient,
+  );
+  const autoApply = autoApplyQuery.data ?? null;
 
   const { kpis } = health;
   const items = useMemo(() => (kpis ? attentionItems(kpis) : []), [kpis]);

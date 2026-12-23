@@ -1,8 +1,11 @@
 /**
  * @vitest-environment happy-dom
  */
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook as rtlRenderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { resetJobsAccountScopeForTests, setJobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { DEFAULT_PAD, type InterviewPrepPadState } from './interviewPad';
 
@@ -41,9 +44,15 @@ const JOB = 'f4000000-0000-4000-8000-0000000000a1';
 const AT = '2026-12-15T10:00:00Z';
 const failed = { ok: false, error: 'Network error' };
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const renderHook = <T,>(callback: () => T) => rtlRenderHook(callback, { wrapper });
+
 function signIn(userId: string | null, extra: Partial<typeof auth> = {}) {
   Object.assign(auth, { userId, isAnonymous: false, impersonating: false, ...extra });
-  setJobsAccountScope(auth);
+  setJobsAccountScope(auth, runtime);
 }
 
 async function settle() {
@@ -55,9 +64,10 @@ async function settle() {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  runtime = createTestRuntime();
   localStorage.clear();
   vi.clearAllMocks();
-  resetJobsAccountScopeForTests();
+  resetJobsAccountScopeForTests(runtime);
   signIn('profile-a');
   api.fetchRoleNote.mockResolvedValue({ ok: true, note: null });
   api.saveRoleNote.mockImplementation(async (_job: string, text: string) => ({
@@ -73,7 +83,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  resetJobsAccountScopeForTests();
+  resetJobsAccountScopeForTests(runtime);
 });
 
 describe('useSyncedRoleNote', () => {

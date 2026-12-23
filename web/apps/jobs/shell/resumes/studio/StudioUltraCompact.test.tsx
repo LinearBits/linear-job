@@ -130,8 +130,8 @@ describe('Ultra-compact Résumé Studio redesign, Encyclopedia & Token Saver', (
     );
 
     const booster = await screen.findByLabelText('Encyclopedia bullet booster');
+    await waitFor(() => expect(booster.querySelectorAll('button').length).toBeGreaterThanOrEqual(2));
     const buttons = booster.querySelectorAll('button');
-    expect(buttons.length).toBeGreaterThanOrEqual(2);
 
     // Click first vocab chip (second button after skill badge) to append term at 0 AI tokens.
     fireEvent.click(buttons[1]!);

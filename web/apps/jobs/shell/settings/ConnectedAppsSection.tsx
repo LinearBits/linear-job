@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowUpRightIcon, BotIcon, Loader2Icon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -9,27 +11,24 @@ import { ASSISTANT_CONNECTORS, permissionSummary } from './assistantPermissions'
 import { disconnectApp, listConnectedApps, type ConnectedApp } from './settingsApi';
 
 export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
+  const { queryClient } = useAppRuntime();
   const { push: toast } = useToast();
   const sectionRef = useRef<HTMLElement>(null);
-  const [state, setState] = useState<{ apps: ConnectedApp[]; mcpUrl: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'connectedApps'],
+      staleTime: 0,
+      queryFn: () => listConnectedApps(),
+    },
+    queryClient,
+  );
+  const state = appsQuery.data ?? null;
+  const error = appsQuery.isError ? 'Could not load your connected assistants.' : null;
   const [selected, setSelected] = useState<ConnectedApp | null>(null);
   const [disconnecting, setDisconnecting] = useState<ReadonlySet<string>>(() => new Set());
   const [blockedAssistant, setBlockedAssistant] = useState<
     (typeof ASSISTANT_CONNECTORS)[number] | null
   >(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    listConnectedApps()
-      .then((res) => alive && setState(res))
-      .catch(() => alive && setError('Could not load your connected assistants.'));
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
 
   const disconnect = (app: ConnectedApp) => {
     setSelected(null);
@@ -37,8 +36,9 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     setDisconnecting((pending) => new Set(pending).add(app.clientId));
     disconnectApp(app.clientId)
       .then(() => {
-        setState((s) =>
-          s ? { ...s, apps: s.apps.filter((a) => a.clientId !== app.clientId) } : s,
+        queryClient.setQueryData<{ apps: ConnectedApp[]; mcpUrl: string }>(
+          ['jobs', 'connectedApps'],
+          (s) => (s ? { ...s, apps: s.apps.filter((a) => a.clientId !== app.clientId) } : s),
         );
         toast(`${app.clientName} is disconnected.`, 'info');
       })
@@ -134,7 +134,12 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
         </div>
       ) : null}
       {error ? (
-        <JobsInlineError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+        <JobsInlineError
+          message={error}
+          onRetry={() => {
+            void appsQuery.refetch();
+          }}
+        />
       ) : state === null ? (
         <LoadingLine>Loading connected assistants…</LoadingLine>
       ) : state.apps.length === 0 ? (

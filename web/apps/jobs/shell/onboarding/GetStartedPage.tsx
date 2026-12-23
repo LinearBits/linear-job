@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import {
   CheckIcon,
@@ -12,6 +13,7 @@ import {
   SparklesIcon,
   TargetIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { cn } from '@/lib/utils/cn';
 import { profilePathForMode } from '@/lib/navigation/productMode';
@@ -52,6 +54,7 @@ const MODES: ReadonlyArray<{ id: WorkMode; label: string }> = [
 ];
 
 function TargetsForm({ onSaved }: { onSaved: () => void }) {
+  const { queryClient } = useAppRuntime();
   const ids = useId();
   const [titles, setTitles] = useState('');
   const [place, setPlace] = useState('');
@@ -60,25 +63,27 @@ function TargetsForm({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const prefsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applyPreferences'],
+      staleTime: 0,
+      queryFn: () => getApplyPreferences(),
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    let alive = true;
-    getApplyPreferences()
-      .then((prefs) => {
-        if (!alive) return;
-        if (!edited.current.titles) setTitles(prefs.titles.join(', '));
-        const first = prefs.locationPrefs[0];
-        if (first && !edited.current.place) setPlace(first.name);
-        if (!edited.current.modes) {
-          if (first) setModes(first.modes);
-          else if (prefs.remotePref === 'any') setModes([]);
-          else setModes([prefs.remotePref === 'onsite' ? 'on_site' : prefs.remotePref]);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
+    const prefs = prefsQuery.data;
+    if (!prefs) return;
+    if (!edited.current.titles) setTitles(prefs.titles.join(', '));
+    const first = prefs.locationPrefs[0];
+    if (first && !edited.current.place) setPlace(first.name);
+    if (!edited.current.modes) {
+      if (first) setModes(first.modes);
+      else if (prefs.remotePref === 'any') setModes([]);
+      else setModes([prefs.remotePref === 'onsite' ? 'on_site' : prefs.remotePref]);
+    }
+  }, [prefsQuery.data]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

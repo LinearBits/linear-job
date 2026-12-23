@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useOptionalEntitlements } from '@linearbits/shared/billing/EntitlementsProvider';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { useOptionalPremiumUpgrade } from '@/shell/jobsHostSeam';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { platformFetch } from '@jobs/platform/api/platformClient';
 
 /**
@@ -27,28 +30,15 @@ interface JobsAccessResponse {
 const FEATURE = 'ai_resume';
 const LABEL = 'AI résumé tools';
 const RECHECK_MS = [5_000, 30_000] as const;
+const AI_RESUME_ACCESS_QUERY_KEY = ['jobs', 'access', FEATURE] as const;
 
-// One answer per account per tab; signing in/out or updating a BYOK key asks
-// again. A failed read is no answer, so it is not kept.
-const byAccount = new Map<string, Promise<FeatureGate | null>>();
-const listeners = new Set<() => void>();
-
-function readGate(account: string, force = false): Promise<FeatureGate | null> {
-  let pending = force ? undefined : byAccount.get(account);
-  if (!pending) {
-    pending = platformFetch<JobsAccessResponse>('/api/jobs/access')
-      .then((res) => {
-        const gate = res?.features?.[FEATURE];
-        return gate && gate.state !== 'unknown' ? gate : null;
-      })
-      .catch(() => null);
-    const read = pending;
-    byAccount.set(account, read);
-    void read.then((gate) => {
-      if (gate === null && byAccount.get(account) === read) byAccount.delete(account);
-    });
+async function fetchGate(): Promise<FeatureGate> {
+  const res = await platformFetch<JobsAccessResponse>('/api/jobs/access');
+  const gate = res?.features?.[FEATURE];
+  if (!gate || gate.state === 'unknown') {
+    throw new Error('Could not check AI résumé access');
   }
-  return pending;
+  return gate;
 }
 
 export interface AiResumeAccess {
@@ -80,39 +70,30 @@ function fallbackMessage(state: AiResumeAccessState): string {
  * `unknown`, and the check runs again.
  */
 export function useAiResumeAccess(source: string): AiResumeAccess {
+  const runtime = useAppRuntime();
   const auth = useAuthOptional();
   const entitlements = useOptionalEntitlements();
   const premiumUpgrade = useOptionalPremiumUpgrade();
   const account = auth?.isAnonymous || !auth?.userId ? 'guest' : auth.userId;
-  // Tagged with its account, so another account's answer never shows.
-  const [read, setRead] = useState<{ account: string; gate: FeatureGate | null }>();
-  const [nonce, setNonce] = useState(0);
 
-  useEffect(() => {
-    const bump = () => setNonce((n) => n + 1);
-    listeners.add(bump);
-    return () => {
-      listeners.delete(bump);
-    };
+  const query = useQuery(
+    {
+      queryKey: [...AI_RESUME_ACCESS_QUERY_KEY, account],
+      queryFn: fetchGate,
+      staleTime: Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+
+  const refetchRef = useRef(query.refetch);
+  refetchRef.current = query.refetch;
+  const retry = useCallback(() => {
+    void refetchRef.current();
   }, []);
 
-  // A re-check (tab return, a new key) keeps the last answer on screen until
-  // the new one lands; a re-check that fails is no answer, so the last one stands.
-  useEffect(() => {
-    let alive = true;
-    void readGate(account, nonce > 0).then((gate) => {
-      if (!alive) return;
-      setRead((prev) =>
-        gate === null && prev?.account === account && prev.gate ? prev : { account, gate },
-      );
-    });
-    return () => {
-      alive = false;
-    };
-  }, [account, nonce]);
-
-  const retry = useCallback(() => setNonce((n) => n + 1), []);
-  const unanswered = read?.account === account && read.gate === null;
+  // A failed check with no previous answer re-checks on a short backoff.
+  const unanswered = query.isError && query.data === undefined;
   const rechecks = useRef(0);
   useEffect(() => {
     if (!unanswered) {
@@ -123,11 +104,10 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
     if (delay === undefined) return;
     const timer = window.setTimeout(() => {
       rechecks.current += 1;
-      retry();
+      void refetchRef.current();
     }, delay);
     return () => window.clearTimeout(timer);
-    // `read` is a new object per answer, so each failed check arms the next one.
-  }, [read, unanswered, retry]);
+  }, [query.errorUpdateCount, unanswered]);
 
   const startUpgrade = useCallback(() => {
     premiumUpgrade?.open({
@@ -137,13 +117,18 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
     });
   }, [premiumUpgrade, source]);
 
-  const gate = read?.account === account ? read.gate : undefined;
+  const gate = query.data;
   const fallbackAllowed = entitlements?.can(FEATURE) ?? false;
-  const state: AiResumeAccessState =
-    gate === undefined ? 'loading' : gate ? gate.state : fallbackAllowed ? 'granted' : 'unknown';
+  const state: AiResumeAccessState = query.isPending
+    ? 'loading'
+    : gate
+      ? gate.state
+      : fallbackAllowed
+        ? 'granted'
+        : 'unknown';
   return {
     state,
-    allowed: gate ? gate.allowed : gate === null && fallbackAllowed,
+    allowed: gate ? gate.allowed : query.isError && fallbackAllowed,
     message: gate?.message?.trim() || fallbackMessage(state),
     startUpgrade,
     canUpgrade: premiumUpgrade !== null,
@@ -151,8 +136,11 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
   };
 }
 
-/** Clear cached reads and notify active hooks (e.g. after connecting a BYOK key). */
-export function resetAiResumeAccessCache(): void {
-  byAccount.clear();
-  for (const listener of listeners) listener();
+/** Invalidate cached reads on this runtime (e.g. after connecting a BYOK key). */
+export function resetAiResumeAccessCache(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  void runtime.queryClient.invalidateQueries({
+    queryKey: AI_RESUME_ACCESS_QUERY_KEY,
+    refetchType: 'active',
+  });
 }

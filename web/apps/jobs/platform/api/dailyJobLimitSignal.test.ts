@@ -1,8 +1,16 @@
+/**
+ * @vitest-environment happy-dom
+ */
+import { createElement, type ReactNode } from 'react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import {
   clearDailyJobLimit,
   dailyJobLimit,
   noteDailyJobLimitResponse,
+  useDailyJobLimit,
 } from './dailyJobLimitSignal';
 
 const REFUSAL = {
@@ -13,26 +21,43 @@ const REFUSAL = {
   resets_at: '2026-12-22T00:00:00Z',
 };
 
-afterEach(clearDailyJobLimit);
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) =>
+  createElement(RuntimeProvider, { runtime, children });
+
+afterEach(() => {
+  clearDailyJobLimit(runtime);
+  runtime = createTestRuntime();
+});
 
 describe('daily job limit signal', () => {
   it('records only the daily job limit refusal', () => {
-    noteDailyJobLimitResponse(402, { error: 'not enough apply credits' });
-    noteDailyJobLimitResponse(402, { ...REFUSAL, key: 'job_applies' });
-    noteDailyJobLimitResponse(429, REFUSAL);
-    noteDailyJobLimitResponse(402, null);
-    expect(dailyJobLimit()).toBeNull();
+    const { result } = renderHook(() => useDailyJobLimit(), { wrapper });
+    act(() => {
+      noteDailyJobLimitResponse(402, { error: 'not enough apply credits' });
+      noteDailyJobLimitResponse(402, { ...REFUSAL, key: 'job_applies' });
+      noteDailyJobLimitResponse(429, REFUSAL);
+      noteDailyJobLimitResponse(402, null);
+    });
+    expect(result.current).toBeNull();
+    expect(dailyJobLimit(runtime)).toBeNull();
 
-    noteDailyJobLimitResponse(402, REFUSAL);
-    expect(dailyJobLimit()).toEqual({
+    act(() => {
+      noteDailyJobLimitResponse(402, REFUSAL);
+    });
+    expect(result.current).toEqual({
       message: REFUSAL.error,
       upgradable: true,
       resetsAt: REFUSAL.resets_at,
     });
+    expect(dailyJobLimit(runtime)).toEqual(result.current);
   });
 
   it('offers no upgrade when no plan allows more', () => {
-    noteDailyJobLimitResponse(402, { ...REFUSAL, min_plan: undefined });
-    expect(dailyJobLimit()?.upgradable).toBe(false);
+    const { result } = renderHook(() => useDailyJobLimit(), { wrapper });
+    act(() => {
+      noteDailyJobLimitResponse(402, { ...REFUSAL, min_plan: undefined });
+    });
+    expect(result.current?.upgradable).toBe(false);
   });
 });

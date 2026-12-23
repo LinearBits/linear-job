@@ -1,41 +1,104 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { pageCoverLetters, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { LETTER_PAGE_SIZE } from './coverLetterHelpers';
 
+interface CoverLettersQueryData {
+  coverLetters: CoverLetter[];
+  hasMore: boolean;
+  nextOffset: number;
+  loadedSearch: string;
+}
+
 /** Paginated, debounced saved cover letters list state. */
 export function useCoverLetterLibrary(signedIn: boolean) {
-  const [letters, setLetters] = useState<CoverLetter[]>([]);
+  const { queryClient } = useAppRuntime();
   const [savedSearch, setSavedSearch] = useState('');
-  const [loadedSearch, setLoadedSearch] = useState('');
-  const [hasMoreLetters, setHasMoreLetters] = useState(false);
-  const [nextOffset, setNextOffset] = useState(0);
-  const [searching, setSearching] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loadingMore, setLoadingMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const requestVersion = useRef(0);
 
-  const resultsCurrent = savedSearch.trim() === loadedSearch;
+  const trimmedSearch = savedSearch.trim();
+  const effectiveSearch = trimmedSearch ? debouncedSearch : '';
 
-  const loadFirstPage = useCallback(async (search: string) => {
-    const version = ++requestVersion.current;
-    try {
-      const page = await pageCoverLetters({ search, limit: LETTER_PAGE_SIZE });
-      if (version === requestVersion.current) {
-        setLetters(page.coverLetters);
-        setHasMoreLetters(page.hasMore);
-        setNextOffset(page.coverLetters.length);
-        setLoadedSearch(search);
-        setListError(null);
-      }
-    } catch (err) {
-      if (version === requestVersion.current) {
-        setListError(err instanceof Error ? err.message : 'Could not load cover letters');
-      }
+  useEffect(() => {
+    if (!trimmedSearch) {
+      setDebouncedSearch('');
+      return;
     }
-  }, []);
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmedSearch), 200);
+    return () => window.clearTimeout(timer);
+  }, [trimmedSearch]);
 
-  const refresh = () => loadFirstPage(savedSearch.trim());
+  const queryKey = useMemo(
+    () => ['jobs', 'apply', 'cover-letters', effectiveSearch] as const,
+    [effectiveSearch],
+  );
+
+  const query = useQuery<CoverLettersQueryData>(
+    {
+      queryKey,
+      enabled: signedIn,
+      staleTime: 30_000,
+      placeholderData: keepPreviousData,
+      queryFn: async () => {
+        const version = ++requestVersion.current;
+        const page = await pageCoverLetters({ search: effectiveSearch, limit: LETTER_PAGE_SIZE });
+        if (version !== requestVersion.current) {
+          throw new Error('Superseded cover letter request');
+        }
+        return {
+          coverLetters: page.coverLetters,
+          hasMore: page.hasMore,
+          nextOffset: page.coverLetters.length,
+          loadedSearch: effectiveSearch,
+        };
+      },
+    },
+    queryClient,
+  );
+
+  const loadedSearch = signedIn ? (query.data?.loadedSearch ?? '') : '';
+  const resultsCurrent = trimmedSearch === loadedSearch;
+  const letters = signedIn ? (query.data?.coverLetters ?? []) : [];
+  const hasMoreLetters = signedIn ? (query.data?.hasMore ?? false) : false;
+  const nextOffset = signedIn ? (query.data?.nextOffset ?? 0) : 0;
+  const searching =
+    signedIn && (trimmedSearch !== effectiveSearch || (query.isFetching && !resultsCurrent));
+  const loading = signedIn && query.isPending;
+  const listError = !signedIn
+    ? null
+    : (loadMoreError ??
+      (query.error
+        ? query.error instanceof Error
+          ? query.error.message
+          : 'Could not load cover letters'
+        : null));
+
+  const setLetters: Dispatch<SetStateAction<CoverLetter[]>> = useCallback(
+    (updater) => {
+      queryClient.setQueryData<CoverLettersQueryData>(queryKey, (previous) => {
+        const current = previous?.coverLetters ?? [];
+        const next = typeof updater === 'function' ? updater(current) : updater;
+        return previous
+          ? { ...previous, coverLetters: next }
+          : {
+              coverLetters: next,
+              hasMore: false,
+              nextOffset: next.length,
+              loadedSearch: effectiveSearch,
+            };
+      });
+    },
+    [effectiveSearch, queryClient, queryKey],
+  );
+
+  const refresh = () => {
+    setLoadMoreError(null);
+    return query.refetch();
+  };
 
   const loadMore = async () => {
     if (loadingMore || searching || !hasMoreLetters || !resultsCurrent) return;
@@ -48,52 +111,31 @@ export function useCoverLetterLibrary(signedIn: boolean) {
         offset: nextOffset,
       });
       if (version === requestVersion.current) {
-        setLetters((previous) => {
-          const seen = new Set(previous.map((letter) => letter.id));
-          return [...previous, ...page.coverLetters.filter((letter) => !seen.has(letter.id))];
+        queryClient.setQueryData<CoverLettersQueryData>(queryKey, (previous) => {
+          const prevLetters = previous?.coverLetters ?? [];
+          const seen = new Set(prevLetters.map((letter) => letter.id));
+          return {
+            coverLetters: [
+              ...prevLetters,
+              ...page.coverLetters.filter((letter) => !seen.has(letter.id)),
+            ],
+            nextOffset: (previous?.nextOffset ?? nextOffset) + page.coverLetters.length,
+            hasMore: page.hasMore,
+            loadedSearch,
+          };
         });
-        setNextOffset((offset) => offset + page.coverLetters.length);
-        setHasMoreLetters(page.hasMore);
-        setListError(null);
+        setLoadMoreError(null);
       }
     } catch (err) {
       if (version === requestVersion.current) {
-        setListError(err instanceof Error ? err.message : 'Could not load more cover letters');
+        setLoadMoreError(
+          err instanceof Error ? err.message : 'Could not load more cover letters',
+        );
       }
     } finally {
       setLoadingMore(false);
     }
   };
-
-  useEffect(() => {
-    if (!signedIn) {
-      setLetters([]);
-      setHasMoreLetters(false);
-      setNextOffset(0);
-      setLoadedSearch('');
-      setLoading(false);
-      return;
-    }
-    let alive = true;
-    const requestCounter = requestVersion;
-    setSearching(true);
-    const timer = window.setTimeout(
-      () => {
-        void loadFirstPage(savedSearch.trim()).finally(() => {
-          if (alive) {
-            setLoading(false);
-            setSearching(false);
-          }
-        });
-      },
-      savedSearch ? 200 : 0,
-    );
-    return () => {
-      alive = false;
-      window.clearTimeout(timer);
-      requestCounter.current++;
-    };
-  }, [signedIn, savedSearch, loadFirstPage]);
 
   return {
     letters,

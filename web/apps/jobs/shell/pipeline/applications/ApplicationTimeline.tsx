@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   BellRingIcon,
   BookmarkIcon,
@@ -180,7 +182,8 @@ export function timelineEntries(
   return entries.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
 }
 
-type LoadState = 'loading' | 'ready' | 'error';
+const EMPTY_FOLLOW_UPS: FollowUp[] = [];
+const EMPTY_EVENTS: ApplicationEventItem[] = [];
 
 /** Keyed by the application id where it is rendered, so nothing carries over between roles. */
 export function ApplicationTimeline({
@@ -194,35 +197,64 @@ export function ApplicationTimeline({
   canWrite?: boolean;
   refreshKey: number;
 }) {
-  const [followUps, setFollowUps] = useState<FollowUp[]>([]);
-  const [events, setEvents] = useState<ApplicationEventItem[]>([]);
-  const [state, setState] = useState<LoadState>(signedIn ? 'loading' : 'ready');
-  const [reload, setReload] = useState(0);
+  const runtime = useAppRuntime();
   const [expanded, setExpanded] = useState(false);
   const [draft, setDraft] = useState('');
   const [logging, setLogging] = useState(false);
   const [logError, setLogError] = useState<string | null>(null);
 
   // A stage move writes its history row on the server; reload once it has (updatedAt moves).
-  useEffect(() => {
-    if (!signedIn) return;
-    let alive = true;
-    void Promise.allSettled([listApplicationTimeline(app.id), listFollowUps(app.id)]).then(
-      ([eventsResult, followUpsResult]) => {
-        if (!alive) return;
-        if (followUpsResult.status === 'fulfilled') setFollowUps(followUpsResult.value);
-        if (eventsResult.status === 'fulfilled') {
-          setEvents(eventsResult.value);
-          setState('ready');
-        } else {
-          setState((current) => (current === 'ready' ? current : 'error'));
-        }
-      },
-    );
-    return () => {
-      alive = false;
-    };
-  }, [app.id, app.status, app.updatedAt, signedIn, refreshKey, reload]);
+  const eventsQuery = useQuery(
+    {
+      queryKey: [
+        'jobs',
+        'application-timeline-events',
+        app.id,
+        app.status,
+        app.updatedAt,
+        refreshKey,
+      ],
+      queryFn: () => listApplicationTimeline(app.id),
+      enabled: signedIn,
+      staleTime: 0,
+      placeholderData: (previous, previousQuery) =>
+        previousQuery?.queryKey[2] === app.id ? previous : undefined,
+    },
+    runtime.queryClient,
+  );
+  const followUpsQuery = useQuery(
+    {
+      queryKey: [
+        'jobs',
+        'application-timeline-follow-ups',
+        app.id,
+        app.status,
+        app.updatedAt,
+        refreshKey,
+      ],
+      queryFn: () => listFollowUps(app.id),
+      enabled: signedIn,
+      staleTime: 0,
+      placeholderData: (previous, previousQuery) =>
+        previousQuery?.queryKey[2] === app.id ? previous : undefined,
+    },
+    runtime.queryClient,
+  );
+  const events = signedIn ? (eventsQuery.data ?? EMPTY_EVENTS) : EMPTY_EVENTS;
+  const followUps = signedIn ? (followUpsQuery.data ?? EMPTY_FOLLOW_UPS) : EMPTY_FOLLOW_UPS;
+  const state: LoadState = !signedIn
+    ? 'ready'
+    : eventsQuery.data !== undefined
+      ? 'ready'
+      : eventsQuery.isError
+        ? 'error'
+        : 'loading';
+  const refetchEvents = eventsQuery.refetch;
+  const refetchFollowUps = followUpsQuery.refetch;
+  const reloadTimeline = useCallback(() => {
+    void refetchEvents();
+    void refetchFollowUps();
+  }, [refetchEvents, refetchFollowUps]);
 
   const entries = useMemo(() => timelineEntries(app, followUps, events), [app, followUps, events]);
   const shown = expanded ? entries : entries.slice(0, COLLAPSED);
@@ -240,8 +272,8 @@ export function ApplicationTimeline({
       return;
     }
     setDraft('');
-    setReload((value) => value + 1);
-  }, [app.id, draft, logging]);
+    reloadTimeline();
+  }, [app.id, draft, logging, reloadTimeline]);
 
   return (
     <div className="grid gap-3">
@@ -286,7 +318,7 @@ export function ApplicationTimeline({
               <p className="text-[length:var(--fs-xs)] text-ink3">
                 The full history did not load. Showing what this card records.
               </p>
-              <Button size="xs" onClick={() => setReload((value) => value + 1)}>
+              <Button size="xs" onClick={reloadTimeline}>
                 Retry
               </Button>
             </div>

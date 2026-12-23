@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Building2Icon,
   MessageSquarePlusIcon,
@@ -106,11 +108,11 @@ export function appliedCompanies(
 
 /** `pageSize`: contacts per page (smaller in tests). */
 export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } = {}) {
+  const runtime = useAppRuntime();
   const signedIn = useSignedIn();
   const { loading: authLoading } = useAuth();
   const { push } = useToast();
 
-  const [applications, setApplications] = useState<Application[] | null>(null);
   const [filterMode, setFilterMode] = useState<NetworkFilter>('all');
   const [search, setSearch] = useState('');
   /** The company "Add contact" starts with; null while the sheet is closed. */
@@ -118,8 +120,6 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
   const [editing, setEditing] = useState<NetworkContactOverview | null>(null);
   const [outreachTarget, setOutreachTarget] = useState<NetworkContactOverview | null>(null);
 
-  const [applicationsFailed, setApplicationsFailed] = useState(false);
-  const [applicationsAttempt, setApplicationsAttempt] = useState(0);
   const network = useNetworkContacts(
     signedIn,
     filterMode,
@@ -130,19 +130,21 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
   const { contacts, summary, reload } = network;
 
   // Every application, not the first page, so no company you applied to is missed.
-  useEffect(() => {
-    if (!signedIn) return;
-    let alive = true;
-    setApplicationsFailed(false);
-    void listAllApplicationsStrict().then((result) => {
-      if (!alive) return;
-      if (result.ok) setApplications(result.applications);
-      else setApplicationsFailed(true);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, applicationsAttempt]);
+  const applicationsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'all-applications-strict'],
+      queryFn: async () => {
+        const result = await listAllApplicationsStrict();
+        if (!result.ok) throw new Error('applications-load-failed');
+        return result.applications;
+      },
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const applications: Application[] | null = applicationsQuery.data ?? null;
+  const applicationsFailed = signedIn && applicationsQuery.isError && !applicationsQuery.isFetching;
 
   const companies = useMemo(
     () => (applications && summary ? appliedCompanies(applications, summary.companies) : null),
@@ -314,7 +316,7 @@ export function NetworkCrmPage({ pageSize }: { pageSize?: number | undefined } =
 
         <CompaniesRail
           companies={companies}
-          onRetry={applicationsFailed ? () => setApplicationsAttempt((n) => n + 1) : undefined}
+          onRetry={applicationsFailed ? () => void applicationsQuery.refetch() : undefined}
           onAdd={(company) => setAdding(company)}
           onShow={(company) => {
             setFilterMode('all');

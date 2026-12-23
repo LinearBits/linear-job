@@ -1,8 +1,18 @@
 /**
  * @vitest-environment happy-dom
  */
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 const features = vi.hoisted(() => ({
   createJobOffer: vi.fn(),
@@ -32,8 +42,16 @@ function totalCells(rowName: RegExp) {
   return within(row).getAllByRole('cell');
 }
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
+
 describe('OfferComparison', () => {
   beforeEach(() => {
+    runtime = createTestRuntime();
+    resetJobsAccountScopeForTests(runtime);
     localStorage.clear();
     vi.clearAllMocks();
     auth.signedIn = true;
@@ -42,7 +60,7 @@ describe('OfferComparison', () => {
   });
   afterEach(() => {
     cleanup();
-    resetJobsAccountScopeForTests();
+    resetJobsAccountScopeForTests(runtime);
   });
 
   it('reads typed amounts the way people write them', () => {
@@ -181,13 +199,16 @@ describe('OfferComparison', () => {
 
   it('keeps each account’s offers to itself on a shared browser', () => {
     const signIn = (userId: string) =>
-      setJobsAccountScope({
-        configured: true,
-        loading: false,
-        userId,
-        isAnonymous: false,
-        impersonating: false,
-      });
+      setJobsAccountScope(
+        {
+          configured: true,
+          loading: false,
+          userId,
+          isAnonymous: false,
+          impersonating: false,
+        },
+        runtime,
+      );
     signIn('user-a');
     const first = render(<OfferComparison currency="USD" />);
     type('Offer 1 name', 'Initech');

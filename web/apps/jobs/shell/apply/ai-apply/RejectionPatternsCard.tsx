@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Loader2Icon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_SOFT, APPLY_CHIP, APPLY_INPUT } from '../applyUi';
@@ -33,43 +35,47 @@ function patternNote(p: RejectionPattern): string {
  * yourself is filtered out entirely.
  */
 export function RejectionPatternsCard() {
-  const [patterns, setPatterns] = useState<RejectionPattern[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
+  const [mutationError, setMutationError] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<RejectionPatternKind, string>>({
     title: '',
     skill: '',
   });
   const [busy, setBusy] = useState<string | null>(null);
 
-  const load = useCallback((signal?: AbortSignal) => {
-    listRejectionPatterns(signal)
-      .then((next) => {
-        if (!signal?.aborted) setPatterns(next);
-      })
-      .catch((err: unknown) => {
-        if (signal?.aborted) return;
-        setError(err instanceof Error ? err.message : 'Could not load rejection reasons');
-        setPatterns([]);
-      });
-  }, []);
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    load(ctrl.signal);
-    return () => ctrl.abort();
-  }, [load]);
+  const {
+    data: loadedPatterns,
+    error: queryError,
+    isError,
+    refetch,
+  } = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'rejection-patterns'],
+      staleTime: 0,
+      queryFn: ({ signal }) => listRejectionPatterns(signal),
+    },
+    queryClient,
+  );
+  const patterns = loadedPatterns ?? (isError ? [] : null);
+  const error =
+    mutationError ??
+    (queryError
+      ? queryError instanceof Error
+        ? queryError.message
+        : 'Could not load rejection reasons'
+      : null);
 
   const add = async (kind: RejectionPatternKind) => {
     const label = drafts[kind].trim();
     if (!label) return;
     setBusy(`add:${kind}`);
-    setError(null);
+    setMutationError(null);
     try {
       await addRejectionPattern(kind, label);
       setDrafts((d) => ({ ...d, [kind]: '' }));
-      load();
+      void refetch();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add that');
+      setMutationError(err instanceof Error ? err.message : 'Could not add that');
     } finally {
       setBusy(null);
     }
@@ -77,12 +83,12 @@ export function RejectionPatternsCard() {
 
   const remove = async (p: RejectionPattern) => {
     setBusy(`rm:${p.kind}:${p.key}`);
-    setError(null);
+    setMutationError(null);
     try {
       await removeRejectionPattern(p.kind, p.key);
-      load();
+      void refetch();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not remove that');
+      setMutationError(err instanceof Error ? err.message : 'Could not remove that');
     } finally {
       setBusy(null);
     }

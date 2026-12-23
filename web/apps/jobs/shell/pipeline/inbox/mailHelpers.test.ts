@@ -2,6 +2,7 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import { parseMailSearch, hasMailOperators } from './mailSearch';
 import {
@@ -69,12 +70,14 @@ describe('parseMailSearch', () => {
 });
 
 describe('mail outbox (undo send)', () => {
+  let runtime = createTestRuntime();
   beforeEach(() => {
+    runtime = createTestRuntime();
     vi.useFakeTimers();
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
   });
   afterEach(() => {
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
     vi.useRealTimers();
     window.localStorage.clear();
   });
@@ -82,28 +85,28 @@ describe('mail outbox (undo send)', () => {
   it('holds a send for the delay, then runs it once', async () => {
     const run = vi.fn().mockResolvedValue('sent');
     const onSent = vi.fn();
-    queueMailSend({ label: 'Reply to Priya', run, onSent, delayMs: 5000 });
-    expect(outboxSnapshot()).toHaveLength(1);
-    expect(hasPendingMail()).toBe(true);
+    queueMailSend({ label: 'Reply to Priya', run, onSent, delayMs: 5000 }, runtime);
+    expect(outboxSnapshot(runtime)).toHaveLength(1);
+    expect(hasPendingMail(runtime)).toBe(true);
     await vi.advanceTimersByTimeAsync(4999);
     expect(run).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(run).toHaveBeenCalledTimes(1);
     expect(onSent).toHaveBeenCalledWith('sent');
-    expect(outboxSnapshot()).toHaveLength(0);
+    expect(outboxSnapshot(runtime)).toHaveLength(0);
   });
 
   it('Undo cancels before it sends; Send now skips the wait', async () => {
     const run = vi.fn().mockResolvedValue('ok');
     const onUndo = vi.fn();
-    const id = queueMailSend({ label: 'x', run, onUndo, delayMs: 5000 });
-    expect(undoMailSend(id)).toBe(true);
+    const id = queueMailSend({ label: 'x', run, onUndo, delayMs: 5000 }, runtime);
+    expect(undoMailSend(id, runtime)).toBe(true);
     expect(onUndo).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(6000);
     expect(run).not.toHaveBeenCalled();
 
-    const second = queueMailSend({ label: 'y', run, delayMs: 5000 });
-    sendMailNow(second);
+    const second = queueMailSend({ label: 'y', run, delayMs: 5000 }, runtime);
+    sendMailNow(second, runtime);
     await vi.advanceTimersByTimeAsync(0);
     expect(run).toHaveBeenCalledTimes(1);
   });
@@ -114,47 +117,47 @@ describe('mail outbox (undo send)', () => {
       .mockRejectedValueOnce(new Error('daily email limit reached'))
       .mockResolvedValue('ok');
     const onError = vi.fn();
-    const id = queueMailSend({ label: 'z', run, onError, delayMs: 0 });
+    const id = queueMailSend({ label: 'z', run, onError, delayMs: 0 }, runtime);
     await vi.advanceTimersByTimeAsync(0);
     // The bar says what happened in the reader's words, not the API's.
-    expect(outboxSnapshot()[0]).toMatchObject({
+    expect(outboxSnapshot(runtime)[0]).toMatchObject({
       status: 'failed',
       error: 'You’ve reached today’s sending limit. Try again tomorrow.',
     });
     expect(onError).toHaveBeenCalled();
-    expect(hasPendingMail()).toBe(false);
-    sendMailNow(id);
+    expect(hasPendingMail(runtime)).toBe(false);
+    sendMailNow(id, runtime);
     await vi.advanceTimersByTimeAsync(0);
-    expect(outboxSnapshot()).toHaveLength(0);
+    expect(outboxSnapshot(runtime)).toHaveLength(0);
   });
 
   it('drops every queued, failed and in-flight send when the account changes', async () => {
     const pending = vi.fn().mockResolvedValue('ok');
-    queueMailSend({ label: 'pending', run: pending, delayMs: 5000 });
+    queueMailSend({ label: 'pending', run: pending, delayMs: 5000 }, runtime);
     const failing = vi.fn().mockRejectedValue(new Error('boom'));
-    const failedId = queueMailSend({ label: 'failed', run: failing, delayMs: 0 });
+    const failedId = queueMailSend({ label: 'failed', run: failing, delayMs: 0 }, runtime);
     await vi.advanceTimersByTimeAsync(0);
     let rejectInFlight: (err: Error) => void = () => undefined;
     const inFlight = vi.fn(
       () => new Promise<string>((_resolve, reject) => (rejectInFlight = reject)),
     );
     const onError = vi.fn();
-    queueMailSend({ label: 'in flight', run: inFlight, onError, delayMs: 0 });
-    restoreComposeDraft({ to: 'recruiter@example.com', subject: 'Hi', body: 'Private' });
-    expect(outboxSnapshot()).toHaveLength(3);
+    queueMailSend({ label: 'in flight', run: inFlight, onError, delayMs: 0 }, runtime);
+    restoreComposeDraft({ to: 'recruiter@example.com', subject: 'Hi', body: 'Private' }, runtime);
+    expect(outboxSnapshot(runtime)).toHaveLength(3);
 
     announceAccountStateCleared();
-    expect(outboxSnapshot()).toEqual([]);
-    expect(restoredDraftsSnapshot()).toEqual([]);
-    expect(hasPendingMail()).toBe(false);
+    expect(outboxSnapshot(runtime)).toEqual([]);
+    expect(restoredDraftsSnapshot(runtime)).toEqual([]);
+    expect(hasPendingMail(runtime)).toBe(false);
 
     rejectInFlight(new Error('401'));
-    sendMailNow(failedId);
+    sendMailNow(failedId, runtime);
     await vi.advanceTimersByTimeAsync(6000);
     expect(pending).not.toHaveBeenCalled();
     expect(failing).toHaveBeenCalledTimes(1);
     expect(onError).not.toHaveBeenCalled();
-    expect(outboxSnapshot()).toEqual([]);
+    expect(outboxSnapshot(runtime)).toEqual([]);
   });
 
   it('remembers the undo window per device, with a sane default', () => {

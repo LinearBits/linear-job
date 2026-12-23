@@ -1,5 +1,7 @@
 import { isPlaceholderSource } from '../library/resumeSummary';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   AlertTriangleIcon,
   CheckIcon,
@@ -33,58 +35,37 @@ import {
 import './source.css';
 
 /** Loads the stored original's layout once per résumé and parse. */
-// Readings already fetched this visit: reopening the File panel shows them at
-// once. Keyed by résumé, parse time and file hash, so a new file reads again.
-const layoutCache = new Map<string, ResumeSourceLayout | null>();
-const LAYOUT_CACHE_LIMIT = 12;
-
 export function useSourceLayout(resume: Resume): {
   layout: ResumeSourceLayout | null;
   state: SourceLayoutState;
   retry: () => void;
 } {
-  const [result, setResult] = useState<{
-    key: string;
-    layout: ResumeSourceLayout | null;
-    state: SourceLayoutState;
-  } | null>(null);
-  const [attempt, setAttempt] = useState(0);
+  const runtime = useAppRuntime();
   const key = `${resume.id}:${resume.parsedAt ?? ''}:${resume.fileSha256 ?? ''}`;
   const wanted = hasDesignSource(resume);
-  const cached = layoutCache.get(key);
-
-  useEffect(() => {
-    if (!wanted || layoutCache.has(key)) return;
-    let live = true;
-    void getResumeSourceLayout(resume.id).then((res) => {
-      const state: SourceLayoutState =
-        res.ok && res.data
-          ? 'ready'
-          : res.ok || /not found|404|no layout/i.test(res.error)
-            ? 'none'
-            : 'error';
-      const layout = res.ok ? res.data : null;
-      if (state !== 'error') {
-        if (layoutCache.size >= LAYOUT_CACHE_LIMIT) {
-          layoutCache.delete(layoutCache.keys().next().value as string);
-        }
-        layoutCache.set(key, layout);
-      }
-      if (live) setResult({ key, layout, state });
-    });
-    return () => {
-      live = false;
-    };
-  }, [attempt, key, resume.id, wanted]);
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'source-layout', key],
+      queryFn: async (): Promise<ResumeSourceLayout | null> => {
+        const res = await getResumeSourceLayout(resume.id);
+        if (res.ok && res.data) return res.data;
+        if (res.ok || /not found|404|no layout/i.test(res.error)) return null;
+        throw new Error(res.error);
+      },
+      enabled: wanted,
+      staleTime: Infinity,
+      gcTime: 10 * 60_000,
+    },
+    runtime.queryClient,
+  );
 
   const retry = () => {
-    setResult(null);
-    setAttempt((n) => n + 1);
+    void query.refetch();
   };
   if (!wanted) return { layout: null, state: 'none', retry };
-  if (cached !== undefined) return { layout: cached, state: cached ? 'ready' : 'none', retry };
-  if (!result || result.key !== key) return { layout: null, state: 'loading', retry };
-  return { layout: result.layout, state: result.state, retry };
+  if (query.isError) return { layout: null, state: 'error', retry };
+  if (query.data === undefined) return { layout: null, state: 'loading', retry };
+  return { layout: query.data, state: query.data ? 'ready' : 'none', retry };
 }
 
 /**

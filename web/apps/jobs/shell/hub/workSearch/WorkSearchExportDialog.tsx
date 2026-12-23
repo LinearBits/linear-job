@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   AlertTriangleIcon,
   CheckIcon,
@@ -12,7 +14,6 @@ import { cn } from '@/lib/utils/cn';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
 import { useFocusTrap } from '@/lib/utils/useFocusTrap';
-import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { copiesNeeded, splitClaimantName } from './formAdapter';
 import { FORM_CAPACITY } from './forms';
 import { WORK_SEARCH_STATE_LIST, stateSpec, type StateCode } from './stateRegistry';
@@ -91,10 +92,8 @@ export function WorkSearchExportDialog({
   });
   useBodyScrollLock(true);
 
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [loadError, setLoadError] = useState('');
+  const { queryClient } = useAppRuntime();
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
-  const [loadNonce, setLoadNonce] = useState(0);
 
   const [firstName, setFirstName] = useState('');
   const [middleInitial, setMiddleInitial] = useState('');
@@ -113,40 +112,53 @@ export function WorkSearchExportDialog({
   const [buildError, setBuildError] = useState('');
   const [downloaded, setDownloaded] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    setApps(null);
-    setLoadError('');
-    setProgress(null);
-    void fetchAllApplicationsForExport({
-      signedIn,
-      onProgress: (loaded, total) => {
-        if (!cancelled) setProgress({ loaded, total });
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'work-search', 'export-applications', signedIn],
+      queryFn: async ({ signal }) => {
+        const res = await fetchAllApplicationsForExport({
+          signedIn,
+          onProgress: (loaded, total) => {
+            if (!signal.aborted) setProgress({ loaded, total });
+          },
+        });
+        if (!res.ok) throw new Error(res.error);
+        return res.applications;
       },
-    }).then((res) => {
-      if (cancelled) return;
-      if (res.ok) setApps(res.applications);
-      else setLoadError(res.error);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn, loadNonce]);
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const apps = appsQuery.data ?? null;
+  const loadError =
+    appsQuery.isError && !appsQuery.isFetching
+      ? appsQuery.error instanceof Error
+        ? appsQuery.error.message
+        : String(appsQuery.error)
+      : '';
+
+  const claimantNameQuery = useQuery(
+    {
+      queryKey: ['jobs', 'work-search', 'claimant-name', signedIn],
+      queryFn: () => loadClaimantName(signedIn),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    void loadClaimantName(signedIn).then((name) => {
-      if (cancelled || !name) return;
-      const split = splitClaimantName(name);
-      setFirstName((v) => v || split.firstName);
-      setMiddleInitial((v) => v || split.middleInitial);
-      setLastName((v) => v || split.lastName);
-      setNameLoaded(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn]);
+    const name = claimantNameQuery.data;
+    if (!name) return;
+    const split = splitClaimantName(name);
+    setFirstName((v) => v || split.firstName);
+    setMiddleInitial((v) => v || split.middleInitial);
+    setLastName((v) => v || split.lastName);
+    setNameLoaded(true);
+  }, [claimantNameQuery.data]);
 
   const spec = stateSpec(state);
   const hasOfficial = spec.officialForm !== null;
@@ -317,7 +329,10 @@ export function WorkSearchExportDialog({
               <Button
                 className="self-start"
                 onClick={() => {
-                  if (loadError) setLoadNonce((n) => n + 1);
+                  if (loadError) {
+                    setProgress(null);
+                    void appsQuery.refetch();
+                  }
                   if (manualError) manual.retry();
                 }}
               >

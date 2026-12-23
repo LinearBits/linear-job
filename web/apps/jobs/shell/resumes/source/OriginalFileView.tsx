@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   AlertTriangleIcon,
   DownloadIcon,
@@ -89,28 +91,14 @@ function pdfViewerOff(): boolean {
   return typeof navigator !== 'undefined' && navigator.pdfViewerEnabled === false;
 }
 
-// The uploaded files fetched this visit, by résumé and file hash: switching
-// between Your file and the editable version shows the file again without
-// downloading it again. A new upload (another hash) fetches afresh.
-const sourceBlobs = new Map<string, Blob>();
-const SOURCE_BLOB_LIMIT = 3;
-
-function rememberSourceBlob(key: string, blob: Blob): void {
-  sourceBlobs.delete(key);
-  sourceBlobs.set(key, blob);
-  while (sourceBlobs.size > SOURCE_BLOB_LIMIT) {
-    sourceBlobs.delete(sourceBlobs.keys().next().value as string);
-  }
-}
-
 type SourceBytes =
   | { status: 'loading' }
   | { status: 'error'; error: string }
   | { status: 'ready'; url: string | null; blob: Blob | null; text: string | null };
 
 /**
- * The uploaded bytes, as an object URL (made per view and revoked when it
- * goes) or as text. The bytes themselves are kept for the visit (`sourceBlobs`).
+ * The uploaded bytes, cached per runtime in TanStack Query and exposed as an
+ * object URL (made per view and revoked when it goes) or as text.
  */
 function useSourceBytes(
   resume: Resume,
@@ -119,44 +107,67 @@ function useSourceBytes(
   bytes: SourceBytes;
   retry: () => void;
 } {
-  const [bytes, setBytes] = useState<SourceBytes>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const runtime = useAppRuntime();
+  const key = `${resume.id}:${resume.fileSha256 ?? ''}`;
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'source-blob', key],
+      queryFn: async ({ signal }) => {
+        const res = await fetchResumeSource(resume.id, signal);
+        if (!res.ok) throw new Error(res.error);
+        return res.data;
+      },
+      staleTime: Infinity,
+      gcTime: 10 * 60_000,
+    },
+    runtime.queryClient,
+  );
+  const textQuery = useQuery(
+    {
+      queryKey: ['resumes', 'source-text', key],
+      queryFn: () => query.data!.text().catch(() => ''),
+      enabled: as === 'text' && query.data !== undefined,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const [pdfView, setPdfView] = useState<{ blob: Blob; url: string | null } | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController();
-    const key = `${resume.id}:${resume.fileSha256 ?? ''}`;
-    let url: string | null = null;
-    setBytes({ status: 'loading' });
-    const show = async (data: Blob) => {
-      if (as === 'text') {
-        const text = await data.text().catch(() => '');
-        if (!controller.signal.aborted) setBytes({ status: 'ready', url: null, blob: null, text });
-        return;
-      }
-      const blob =
-        data.type === 'application/pdf' ? data : new Blob([data], { type: 'application/pdf' });
-      url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
-      setBytes({ status: 'ready', url, blob, text: null });
-    };
-    const kept = sourceBlobs.get(key);
-    if (kept) {
-      void show(kept);
-    } else {
-      void fetchResumeSource(resume.id, controller.signal).then(async (res) => {
-        if (controller.signal.aborted) return;
-        if (!res.ok) {
-          setBytes({ status: 'error', error: res.error });
-          return;
-        }
-        rememberSourceBlob(key, res.data);
-        await show(res.data);
-      });
+    if (as !== 'pdf' || !query.data) {
+      setPdfView(null);
+      return;
     }
+    const data = query.data;
+    const blob =
+      data.type === 'application/pdf' ? data : new Blob([data], { type: 'application/pdf' });
+    const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
+    setPdfView({ blob, url });
     return () => {
-      controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [as, attempt, resume.id, resume.fileSha256]);
-  return { bytes, retry: () => setAttempt((n) => n + 1) };
+  }, [as, query.data]);
+
+  const bytes: SourceBytes = query.isError
+    ? {
+        status: 'error',
+        error: query.error instanceof Error ? query.error.message : 'Download failed',
+      }
+    : query.data === undefined
+      ? { status: 'loading' }
+      : as === 'text'
+        ? textQuery.data === undefined
+          ? { status: 'loading' }
+          : { status: 'ready', url: null, blob: null, text: textQuery.data }
+        : pdfView === null
+          ? { status: 'loading' }
+          : { status: 'ready', url: pdfView.url, blob: pdfView.blob, text: null };
+
+  const retry = useCallback(() => {
+    void query.refetch();
+  }, [query]);
+
+  return { bytes, retry };
 }
 
 /**

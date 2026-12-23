@@ -2,6 +2,7 @@
 // what the job market says about each skill and title. Never used on export paths.
 
 import { useEffect, type ReactNode } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import { ResumeTemplate } from '../ResumeTemplate';
@@ -26,10 +27,11 @@ export function ResumeEntityPopoverLayer({
   onAddSkill?: ((skillName: string) => void) | undefined;
   children: ReactNode;
 }) {
+  const runtime = useAppRuntime();
   // One batch roundtrip per distinct entity set; no-ops on unrelated edits.
   useEffect(() => {
-    if (prefetchOnMount) prefetchResumeIntel(mapping, country);
-  }, [mapping, country, prefetchOnMount]);
+    if (prefetchOnMount) prefetchResumeIntel(mapping, country, runtime);
+  }, [mapping, country, prefetchOnMount, runtime]);
 
   return (
     <ResumeInsightLayer
@@ -39,7 +41,7 @@ export function ResumeEntityPopoverLayer({
       eager={prefetchOnMount}
       className={className}
       allowClickThrough={allowClickThrough}
-      onInterest={() => prefetchResumeIntel(mapping, country)}
+      onInterest={() => prefetchResumeIntel(mapping, country, runtime)}
       cardWidth={416}
       renderCard={(term, finder) =>
         term.kind === 'title' ? (

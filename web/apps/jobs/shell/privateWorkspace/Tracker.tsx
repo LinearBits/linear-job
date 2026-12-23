@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { BellRingIcon, DownloadIcon, LockKeyholeIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -43,26 +44,34 @@ export function Tracker(props: Props) {
 }
 
 function LoadTracker(props: Session) {
-  const [attempt, retry] = useState(0);
-  const [data, setData] = useState<SyncedTracker | null>();
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+      }),
+  );
   const { file, profileId } = props;
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    loadSyncedTracker(file, profileId, signal)
-      .then((saved) => {
-        if (!signal.aborted) setData(saved);
-      })
-      .catch(() => {
-        if (!signal.aborted) setData(null);
-      });
-    return () => controller.abort();
-  }, [file, profileId, attempt]);
+  const key = ['private', 'tracker', profileId, file.id, file.sha256] as const;
+  const trackerQuery = useQuery(
+    {
+      queryKey: key,
+      staleTime: Infinity,
+      gcTime: 0,
+      queryFn: ({ signal }) => loadSyncedTracker(file, profileId, signal),
+    },
+    queryClient,
+  );
+  const update = useCallback(
+    (next: SyncedTracker | null) => {
+      queryClient.setQueryData<SyncedTracker | null>(key, next);
+    },
+    [queryClient, file.id, file.sha256, profileId],
+  );
   function reload() {
-    setData(undefined);
-    retry((n) => n + 1);
+    void queryClient.resetQueries({ queryKey: key });
   }
-  if (data === undefined) return <p role="status">Opening tracker…</p>;
+  if (trackerQuery.isPending) return <p role="status">Opening tracker…</p>;
+  const data = trackerQuery.isError ? null : trackerQuery.data;
   if (!data)
     return (
       <JobsEmptyState
@@ -77,7 +86,7 @@ function LoadTracker(props: Session) {
         }
       />
     );
-  return <Workbook {...props} copy={data} update={setData} reload={reload} />;
+  return <Workbook {...props} copy={data} update={update} reload={reload} />;
 }
 
 function Workbook({
@@ -123,6 +132,12 @@ function Workbook({
     if (remoteRevision > copy.revision) setStale(true);
   }, [remoteRevision, copy.revision]);
 
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+      }),
+  );
   // A queue action in another tab must never replace an in-progress edit.
   useEffect(
     () =>
@@ -131,24 +146,39 @@ function Workbook({
       }),
     [],
   );
+  const shouldRefresh = stale && !busy && editing === null && !payDraft;
+  const refreshQuery = useQuery(
+    {
+      queryKey: ['private', 'trackerRefresh', profileId, file.id, copy.revision],
+      enabled: shouldRefresh,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: ({ signal }) => loadSyncedTracker(file, profileId, signal),
+    },
+    queryClient,
+  );
   useEffect(() => {
-    if (!stale || busy || editing !== null || payDraft) return;
-    const request = new AbortController();
-    const { signal } = request;
-    loadSyncedTracker(file, profileId, signal)
-      .then((saved) => {
-        if (signal.aborted) return;
-        update(saved);
-        setStale(false);
-        setError(undefined);
-      })
-      .catch((reason: unknown) => {
-        if (signal.aborted) return;
-        setStale(false);
-        failed(reason, 'refresh');
-      });
-    return () => request.abort();
-  }, [stale, busy, editing, payDraft, file, profileId, update, failed]);
+    if (!shouldRefresh) return;
+    if (refreshQuery.isError) {
+      setStale(false);
+      failed(refreshQuery.error, 'refresh');
+      return;
+    }
+    if (refreshQuery.data) {
+      update(refreshQuery.data);
+      setStale(false);
+      setError(undefined);
+    }
+  }, [
+    failed,
+    refreshQuery.data,
+    refreshQuery.dataUpdatedAt,
+    refreshQuery.error,
+    refreshQuery.errorUpdatedAt,
+    refreshQuery.isError,
+    shouldRefresh,
+    update,
+  ]);
 
   // Keep the calculator draft independent. Applying a record must neither
   // save unrelated pay inputs nor be blocked by an incomplete number.

@@ -3,6 +3,8 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
 
 const api = vi.hoisted(() => ({
@@ -51,12 +53,17 @@ function detail(id: string, companyId = `c-${id}`): JobDetail {
   };
 }
 
+let runtime = createTestRuntime();
+
 const view = (job: JobDetail, signedIn = true) => (
-  <JobIntelligenceSections job={job} activeResumeId={null} signedIn={signedIn} />
+  <RuntimeProvider runtime={runtime}>
+    <JobIntelligenceSections job={job} activeResumeId={null} signedIn={signedIn} />
+  </RuntimeProvider>
 );
 
 beforeEach(() => {
-  resetSavedJobStateForTests();
+  runtime = createTestRuntime();
+  resetSavedJobStateForTests(runtime);
   api.listJobBookmarksPage.mockReset().mockResolvedValue([
     {
       id: 'b1',
@@ -73,7 +80,10 @@ beforeEach(() => {
     .mockReset()
     .mockResolvedValue([{ id: 'm1', kind: 'job', targetId: 'j3', createdAt: '' }]);
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetSavedJobStateForTests(runtime);
+});
 
 describe('JobIntelligenceSections saved marks', () => {
   it('shows the saved shortlist and watch state, and reopening roles reads the cache', async () => {

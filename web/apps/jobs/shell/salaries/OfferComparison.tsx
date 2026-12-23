@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   CloudUploadIcon,
   CopyIcon,
@@ -10,6 +11,7 @@ import {
   Undo2Icon,
   XIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { cn } from '@/lib/utils/cn';
@@ -134,7 +136,9 @@ export function OfferComparison({
   /** Inside a sheet that already names it: a plain region with its own toolbar, no card. */
   bare?: boolean;
 }) {
-  const [offers, setOffers] = useState<OfferDraft[]>(readOffers);
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
+  const [offers, setOffers] = useState<OfferDraft[]>(() => readOffers(runtime));
   const [syncMsg, setSyncMsg] = useState<string | null>(null);
   const [bench, setBench] = useState<{
     offeredPercentile: number;
@@ -148,26 +152,26 @@ export function OfferComparison({
   const signedIn = useSignedIn();
 
   useEffect(() => {
-    writeOffers(offers);
-  }, [offers]);
+    writeOffers(offers, runtime);
+  }, [offers, runtime]);
+
+  const serverOffersQuery = useQuery(
+    {
+      queryKey: ['jobs', 'jobOffers'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: () => listJobOffers(),
+    },
+    queryClient,
+  );
 
   useEffect(() => {
-    if (!signedIn) return;
-    let cancelled = false;
-    void listJobOffers()
-      .then((records) => {
-        // A failed read (null) leaves this device's copy as it is.
-        if (!cancelled && records && records.length > 0) {
-          setOffers((current) => mergeServerOffers(current, records, currency));
-        }
-      })
-      .catch(() => {
-        // The comparison still works from this device's copy.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn, currency]);
+    const records = serverOffersQuery.data;
+    // A failed read (null) leaves this device's copy as it is.
+    if (signedIn && records && records.length > 0) {
+      setOffers((current) => mergeServerOffers(current, records, currency));
+    }
+  }, [signedIn, currency, serverOffersQuery.data]);
 
   const totals = offers.map(offerTotals);
   const names = offers.map((offer, index) => offer.name.trim() || `Offer ${index + 1}`);

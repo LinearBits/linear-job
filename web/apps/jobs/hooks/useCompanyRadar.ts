@@ -1,29 +1,22 @@
-import { useEffect, useState } from 'react';
-import { loadCompanyRadar, type RadarDataset } from '@jobs/lib/radar/radarIndex';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { loadCompanyRadar } from '@jobs/lib/radar/radarIndex';
 
 export function useCompanyRadar() {
-  const [dataset, setDataset] = useState<RadarDataset | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    void loadCompanyRadar()
-      .then((data) => {
-        if (active) setDataset(data);
-      })
-      .catch(() => {
-        if (active) setError('The company list couldn’t load.');
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+  const { queryClient } = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'companyRadar'],
+      queryFn: () => loadCompanyRadar(),
+      staleTime: Infinity,
+    },
+    queryClient,
+  );
   return {
-    dataset,
-    error,
+    dataset: query.data ?? null,
+    error: query.isError ? 'The company list couldn’t load.' : '',
     retry: () => {
-      setError('');
-      setAttempt((n) => n + 1);
+      void query.refetch();
     },
   };
 }

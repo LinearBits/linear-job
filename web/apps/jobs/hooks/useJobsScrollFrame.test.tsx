@@ -5,9 +5,12 @@ import { act, render, screen } from '@testing-library/react';
 import { useRef } from 'react';
 import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { resetJobsScrollMemory, useJobsScrollFrame } from './useJobsScrollFrame';
 
 let navigate: ReturnType<typeof useNavigate>;
+let runtime = createTestRuntime();
 
 function Page({ name }: { name: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -21,13 +24,16 @@ function Page({ name }: { name: string }) {
 }
 
 function renderApp() {
+  runtime = createTestRuntime();
   return render(
-    <MemoryRouter initialEntries={['/a']}>
-      <Routes>
-        <Route path="/a" element={<Page name="a" />} />
-        <Route path="/b" element={<Page name="b" />} />
-      </Routes>
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter initialEntries={['/a']}>
+        <Routes>
+          <Route path="/a" element={<Page name="a" />} />
+          <Route path="/b" element={<Page name="b" />} />
+        </Routes>
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 }
 
@@ -39,7 +45,7 @@ function scrollFrame(name: string, top: number) {
 }
 
 afterEach(() => {
-  resetJobsScrollMemory();
+  resetJobsScrollMemory(runtime);
   vi.useRealTimers();
 });
 

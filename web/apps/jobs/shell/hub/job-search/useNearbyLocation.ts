@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   clearPersistedNearby,
   coordsOnlyPlace,
@@ -30,13 +31,14 @@ export interface UseNearbyLocationResult {
 }
 
 export function useNearbyLocation(): UseNearbyLocationResult {
+  const runtime = useAppRuntime();
   // Lazy initializers: loadPersistedNearby is a synchronous localStorage read +
   // JSON.parse, and this hook renders with JobsBoard on every keystroke/scroll.
   const [status, setStatus] = useState<NearbyStatus>(() =>
-    loadPersistedNearby() ? 'ready' : 'idle',
+    loadPersistedNearby(runtime) ? 'ready' : 'idle',
   );
   const [place, setPlace] = useState<NearbyPlace | null>(
-    () => loadPersistedNearby()?.place ?? null,
+    () => loadPersistedNearby(runtime)?.place ?? null,
   );
   const requestVersion = useRef(0);
   useEffect(
@@ -48,10 +50,10 @@ export function useNearbyLocation(): UseNearbyLocationResult {
 
   const clear = useCallback(() => {
     requestVersion.current += 1;
-    clearPersistedNearby();
+    clearPersistedNearby(runtime);
     setPlace(null);
     setStatus('idle');
-  }, []);
+  }, [runtime]);
 
   const requestNearby = useCallback(async (): Promise<NearbyPlace | null> => {
     const version = ++requestVersion.current;
@@ -74,7 +76,7 @@ export function useNearbyLocation(): UseNearbyLocationResult {
         latitude,
         longitude,
       };
-      persistNearby(withCoords);
+      persistNearby(withCoords, runtime);
       setPlace(withCoords);
       setStatus('ready');
       return withCoords;
@@ -88,7 +90,7 @@ export function useNearbyLocation(): UseNearbyLocationResult {
       setStatus('error');
       return null;
     }
-  }, []);
+  }, [runtime]);
 
   const isNearMeActive = useCallback(
     (filter: NearbyFilterSnapshot) => {

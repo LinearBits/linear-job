@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import {
   ActivityIcon,
@@ -22,23 +24,20 @@ import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '../PipelineDialog';
 
 export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const runtime = useAppRuntime();
   const [days, setDays] = useState(60);
-  const [report, setReport] = useState<PipelineVelocityReport | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    setLoading(true);
-    void getPipelineVelocity(days).then((data) => {
-      if (!active) return;
-      setReport(data);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [days, open]);
+  const velocityQuery = useQuery(
+    {
+      queryKey: ['jobs', 'pipeline-velocity', days],
+      queryFn: () => getPipelineVelocity(days),
+      enabled: open,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const report: PipelineVelocityReport | null = velocityQuery.data ?? null;
+  const loading = velocityQuery.isPending || velocityQuery.isFetching;
 
   if (!open) return null;
 

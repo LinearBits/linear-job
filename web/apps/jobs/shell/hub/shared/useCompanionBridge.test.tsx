@@ -2,7 +2,10 @@
  * @vitest-environment happy-dom
  */
 import { act, renderHook } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import {
   COMMAND_TIMEOUT_MS,
   COMPANION_BRIDGE_CLOSED,
@@ -489,7 +492,12 @@ it('selects a matching installation after a foreign installation replies first',
 it('shares one listener, observer, and 15s ping interval across multiple mounted hooks (F069)', async () => {
   vi.useFakeTimers();
   const post = vi.spyOn(window, 'postMessage').mockImplementation(() => {});
-  const hooks = Array.from({ length: 5 }, () => renderHook(() => useCompanionBridge()));
+  const runtime = createTestRuntime();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(RuntimeProvider, { runtime, children });
+  const hooks = Array.from({ length: 5 }, () =>
+    renderHook(() => useCompanionBridge(), { wrapper }),
+  );
 
   // Only one initial ping was sent across all 5 mounted hooks.
   expect(post).toHaveBeenCalledTimes(1);

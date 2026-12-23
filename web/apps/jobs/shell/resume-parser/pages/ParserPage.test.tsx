@@ -1,7 +1,17 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { PageKitProvider, usePageShortcuts } from '@linearbits/sdk/ui';
 import type { ResumeMapping } from '@/platform/api/resumesApi';
 import { previewResumeFile } from '@jobs/shell/resumes/data/resumesApi';
@@ -77,6 +87,12 @@ function choose(file: File) {
   fireEvent.change(screen.getByLabelText('Choose a résumé file'), { target: { files: [file] } });
 }
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
+
 function renderPage(path = '/') {
   return render(
     <MemoryRouter initialEntries={[path]}>
@@ -94,6 +110,7 @@ async function parseSample() {
 }
 
 beforeEach(() => {
+  runtime = createTestRuntime();
   broken.profile = false;
   crash.mockClear();
   readFile.mockReset();
@@ -103,7 +120,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  resetParserSession();
+  resetParserSession(runtime);
 });
 
 describe('ParserPage', () => {
@@ -286,7 +303,7 @@ describe('ParserPage', () => {
   });
 
   it('keeps the result view in the URL', async () => {
-    openReading('Sample résumé', SAMPLE_READING);
+    openReading(runtime, 'Sample résumé', SAMPLE_READING);
     renderPage('/?view=json');
     expect(screen.getByRole('region', { name: 'Portable résumé data' })).toBeTruthy();
 

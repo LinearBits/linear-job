@@ -1,5 +1,6 @@
 /** @vitest-environment happy-dom */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { announceAccountStateCleared } from '@/lib/session/accountStateCleared';
 
 const createExtensionDevice = vi.fn();
@@ -34,9 +35,13 @@ function clickActive(isActive: boolean) {
   vi.stubGlobal('navigator', { userActivation: { isActive } });
 }
 
+let runtime = createTestRuntime();
+
 afterEach(() => {
   vi.unstubAllGlobals();
   announceAccountStateCleared();
+  runtime.resetAccountState();
+  runtime = createTestRuntime();
 });
 
 describe('quickPairCompanion', () => {
@@ -48,8 +53,8 @@ describe('quickPairCompanion', () => {
   it('mints an AI Apply key only when asked', async () => {
     const pairBrowser = vi.fn().mockResolvedValue({});
 
-    await quickPairCompanion({ pairBrowser });
-    await quickPairCompanion({ pairBrowser, aiApply: true });
+    await quickPairCompanion({ pairBrowser, runtime });
+    await quickPairCompanion({ pairBrowser, aiApply: true, runtime });
 
     expect(createExtensionDevice.mock.calls).toEqual([
       ['This Chrome'],
@@ -67,13 +72,13 @@ describe('quickPairCompanion', () => {
       .mockRejectedValueOnce(new Error('Click the button again to confirm.'))
       .mockResolvedValue({ connected: true });
 
-    await expect(quickPairCompanion({ pairBrowser, aiApply: true })).resolves.toEqual({
+    await expect(quickPairCompanion({ pairBrowser, aiApply: true, runtime })).resolves.toEqual({
       ok: false,
       error: 'Click the button again to confirm.',
       clickAgain: true,
       device,
     });
-    await expect(quickPairCompanion({ pairBrowser, aiApply: true })).resolves.toEqual({
+    await expect(quickPairCompanion({ pairBrowser, aiApply: true, runtime })).resolves.toEqual({
       ok: true,
       device,
       reply: { connected: true },
@@ -90,7 +95,7 @@ describe('quickPairCompanion', () => {
       return { device, token: 'ljx_secret' };
     });
 
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toEqual({
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toEqual({
       ok: false,
       error: CLICK_AGAIN_TO_PAIR,
       clickAgain: true,
@@ -99,7 +104,7 @@ describe('quickPairCompanion', () => {
     expect(pairBrowser).not.toHaveBeenCalled();
 
     clickActive(true);
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toMatchObject({ ok: true });
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toMatchObject({ ok: true });
     expect(createExtensionDevice).toHaveBeenCalledOnce();
     expect(pairBrowser).toHaveBeenCalledWith({ token: 'ljx_secret', deviceName: 'This Chrome' });
   });
@@ -110,11 +115,11 @@ describe('quickPairCompanion', () => {
       .mockRejectedValueOnce(new Error(COMPANION_NO_REPLY))
       .mockRejectedValueOnce(new Error('Companion is already connected to another workspace.'));
 
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toMatchObject({
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toMatchObject({
       ok: false,
       clickAgain: true,
     });
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
     expect(createExtensionDevice).toHaveBeenCalledOnce();
     expect(pairBrowser.mock.calls.map(([arg]) => arg.token)).toEqual(['ljx_secret', 'ljx_secret']);
     expect(revokeExtensionDevice).not.toHaveBeenCalled();
@@ -126,29 +131,29 @@ describe('quickPairCompanion', () => {
       .mockRejectedValueOnce(new Error(COMPANION_BRIDGE_CLOSED))
       .mockRejectedValueOnce(new Error('Unknown command'));
 
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toMatchObject({
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toMatchObject({
       ok: false,
       clickAgain: true,
       device,
     });
     expect(revokeExtensionDevice).not.toHaveBeenCalled();
     // Chrome may have saved it: even a later refusal does not revoke it.
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
     expect(pairBrowser.mock.calls.map(([arg]) => arg.token)).toEqual(['ljx_secret', 'ljx_secret']);
     expect(revokeExtensionDevice).not.toHaveBeenCalled();
   });
 
   it('mints a new key once the held key was revoked', async () => {
     clickActive(false);
-    await expect(quickPairCompanion({ pairBrowser: vi.fn() })).resolves.toMatchObject({
+    await expect(quickPairCompanion({ pairBrowser: vi.fn(), runtime })).resolves.toMatchObject({
       clickAgain: true,
     });
 
-    forgetHeldKey('device-1');
+    forgetHeldKey('device-1', runtime);
     clickActive(true);
     createExtensionDevice.mockResolvedValueOnce({ device, token: 'ljx_fresh' });
     const pairBrowser = vi.fn().mockResolvedValue({});
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
 
     expect(createExtensionDevice).toHaveBeenCalledTimes(2);
     expect(pairBrowser).toHaveBeenCalledWith({ token: 'ljx_fresh', deviceName: 'This Chrome' });
@@ -168,16 +173,16 @@ describe('quickPairCompanion', () => {
     const pairBrowser = vi
       .fn()
       .mockRejectedValueOnce(new Error('Click the button again to confirm.'));
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
     pairBrowser.mockResolvedValue({});
-    await quickPairCompanion({ pairBrowser, aiApply: true });
+    await quickPairCompanion({ pairBrowser, aiApply: true, runtime });
     expect(revokeExtensionDevice).toHaveBeenCalledWith('device-1');
     expect(createExtensionDevice).toHaveBeenCalledTimes(2);
 
     pairBrowser.mockRejectedValueOnce(new Error('Click the button again to confirm.'));
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
     announceAccountStateCleared();
-    await quickPairCompanion({ pairBrowser });
+    await quickPairCompanion({ pairBrowser, runtime });
     expect(createExtensionDevice).toHaveBeenCalledTimes(4);
   });
 });
@@ -226,13 +231,17 @@ describe('allowAiApplyOnThisChrome', () => {
       .mockResolvedValue({});
     const setAiApplyRunner = vi.fn().mockResolvedValue({});
 
-    await expect(allowAiApplyOnThisChrome({ pairBrowser, setAiApplyRunner })).resolves.toEqual({
+    await expect(
+      allowAiApplyOnThisChrome({ pairBrowser, setAiApplyRunner, runtime }),
+    ).resolves.toEqual({
       ok: false,
       paired: false,
       error: 'Chrome did not answer in time. Click again to finish connecting it.',
     });
     expect(setAiApplyRunner).not.toHaveBeenCalled();
-    await expect(allowAiApplyOnThisChrome({ pairBrowser, setAiApplyRunner })).resolves.toEqual({
+    await expect(
+      allowAiApplyOnThisChrome({ pairBrowser, setAiApplyRunner, runtime }),
+    ).resolves.toEqual({
       ok: true,
     });
     expect(createExtensionDevice).toHaveBeenCalledOnce();
@@ -332,7 +341,7 @@ describe('quickPairCompanion with a Companion that takes pairing codes', () => {
     clickActive(false);
     const pairBrowser = vi.fn().mockResolvedValue({ paired: true });
 
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toEqual({
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toEqual({
       ok: false,
       error: CLICK_AGAIN_TO_PAIR,
       clickAgain: true,
@@ -340,7 +349,7 @@ describe('quickPairCompanion with a Companion that takes pairing codes', () => {
     expect(pairBrowser).not.toHaveBeenCalled();
 
     clickActive(true);
-    await expect(quickPairCompanion({ pairBrowser })).resolves.toMatchObject({ ok: true });
+    await expect(quickPairCompanion({ pairBrowser, runtime })).resolves.toMatchObject({ ok: true });
     expect(createPairingCode).toHaveBeenCalledOnce();
     expect(pairBrowser).toHaveBeenCalledWith({
       pairingCode: 'ABCD-EFGH',

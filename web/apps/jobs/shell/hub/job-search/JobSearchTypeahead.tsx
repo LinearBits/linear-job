@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Building2Icon, Loader2Icon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { filterRadarCompanies, loadCompanyRadar } from '@jobs/lib/radar/radarIndex';
@@ -7,6 +9,7 @@ import type { JobSearchSuggestion } from '@jobs/shell/jobs/data/jobsApi';
 
 const MIN_QUERY_LEN = 2;
 const DEBOUNCE_MS = 200;
+const EMPTY_SUGGESTIONS: JobSearchSuggestion[] = [];
 
 const KIND_LABEL: Readonly<Record<JobSearchSuggestion['kind'], string>> = {
   company: 'Company',
@@ -48,11 +51,10 @@ export function JobSearchTypeahead({
   'aria-label'?: string;
   inputClassName?: string;
 }) {
+  const { queryClient } = useAppRuntime();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<JobSearchSuggestion[]>([]);
-  const [settledFor, setSettledFor] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(-1);
   // A pick writes its label back as the value; that echo must not reopen the list.
   const [picked, setPicked] = useState<string | null>(null);
@@ -64,36 +66,36 @@ export function JobSearchTypeahead({
     setSubmitsOnEnter(Boolean(rootRef.current?.closest('form')));
   }, []);
 
+  const shouldFetch = query.length >= MIN_QUERY_LEN && query !== picked;
+  const suggestionsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'typeahead-radar', query],
+      enabled: shouldFetch,
+      queryFn: async () => {
+        try {
+          const dataset = await loadCompanyRadar();
+          return filterRadarCompanies(dataset.companies, { query })
+            .slice(0, 8)
+            .map((c): JobSearchSuggestion => ({
+              kind: 'company',
+              label: c.n,
+              companySlug: c.s,
+            }));
+        } catch {
+          return EMPTY_SUGGESTIONS;
+        }
+      },
+      retry: false,
+    },
+    queryClient,
+  );
+
+  const suggestions = shouldFetch ? (suggestionsQuery.data ?? EMPTY_SUGGESTIONS) : EMPTY_SUGGESTIONS;
+  const settledFor = shouldFetch && suggestionsQuery.isFetched ? query : null;
+
   useEffect(() => {
-    if (query.length < MIN_QUERY_LEN || query === picked) {
-      setSuggestions([]);
-      setSettledFor(null);
-      return;
-    }
-    let live = true;
-    void loadCompanyRadar()
-      .then((dataset) => {
-        if (!live) return;
-        const rows: JobSearchSuggestion[] = filterRadarCompanies(dataset.companies, { query })
-          .slice(0, 8)
-          .map((c) => ({
-            kind: 'company',
-            label: c.n,
-            companySlug: c.s,
-          }));
-        setSuggestions(rows);
-        setHighlight(-1);
-        setSettledFor(query);
-      })
-      .catch(() => {
-        if (!live) return;
-        setSuggestions([]);
-        setSettledFor(query);
-      });
-    return () => {
-      live = false;
-    };
-  }, [picked, query]);
+    setHighlight(-1);
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;

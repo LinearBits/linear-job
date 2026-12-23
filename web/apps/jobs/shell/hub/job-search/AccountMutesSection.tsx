@@ -1,8 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Building2Icon, EyeOffIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { deleteJobMute, listJobMutes, type JobMuteItem } from '@jobs/shell/jobs/data/featuresApi';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { forgetMute } from './savedJobState';
+
+const JOB_MUTES_QUERY_KEY = ['jobs', 'job-mutes'] as const;
 
 function muteLabel(mute: JobMuteItem): string {
   const value = mute.targetValue?.trim();
@@ -17,26 +21,26 @@ function muteLabel(mute: JobMuteItem): string {
  * the one place to bring them back.
  */
 export function AccountMutesSection({ onChanged }: { onChanged?: (() => void) | undefined }) {
-  const [mutes, setMutes] = useState<JobMuteItem[] | null>(null);
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    let alive = true;
-    setLoadFailed(false);
-    void listJobMutes()
-      .catch(() => null)
-      .then((rows) => {
-        if (!alive) return;
-        if (rows) setMutes(rows);
-        else setLoadFailed(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
+  const mutesQuery = useQuery(
+    {
+      queryKey: JOB_MUTES_QUERY_KEY,
+      queryFn: async () => {
+        const rows = await listJobMutes();
+        if (!rows) throw new Error('Could not load your muted roles and companies.');
+        return rows;
+      },
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const mutes = mutesQuery.data ?? null;
 
   const unmute = async (mute: JobMuteItem) => {
     if (busyId) return;
@@ -48,16 +52,18 @@ export function AccountMutesSection({ onChanged }: { onChanged?: (() => void) | 
       setError('Could not unmute. Try again.');
       return;
     }
-    setMutes((current) => (current ?? []).filter((row) => row.id !== mute.id));
-    forgetMute(mute.id);
+    queryClient.setQueryData<JobMuteItem[]>(JOB_MUTES_QUERY_KEY, (current) =>
+      (current ?? []).filter((row) => row.id !== mute.id),
+    );
+    forgetMute(runtime, mute.id);
     onChanged?.();
   };
 
   if (mutes === null) {
-    return loadFailed ? (
+    return mutesQuery.isError && !mutesQuery.isFetching ? (
       <JobsInlineError
         message="Could not load your muted roles and companies."
-        onRetry={() => setAttempt((n) => n + 1)}
+        onRetry={() => void mutesQuery.refetch()}
         className="mx-3.5 mb-2.5"
       />
     ) : null;

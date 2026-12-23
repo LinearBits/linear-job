@@ -1,5 +1,6 @@
 import { useEffect, useState, type MutableRefObject } from 'react';
 import { track } from '@/lib/analytics/track';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { jobEligibility } from '../../../jobs/data/jobEligibility';
 import type { Application, JobDetail } from '@jobs/shell/jobs/data/jobsApi';
@@ -45,6 +46,7 @@ function heldUntil(until: string | null): string {
  * explained whatever it is. Only a sent answer carries the updated application.
  */
 export function useEmailApply(ctx: EmailApplyContext) {
+  const runtime = useAppRuntime();
   const { jobId, job, application } = ctx;
   const [confirming, setConfirming] = useState(false);
 
@@ -114,50 +116,53 @@ export function useEmailApply(ctx: EmailApplyContext) {
     };
     let failure = '';
     const undoable = getUndoSeconds() > 0;
-    const id = queueMailSend({
-      label: `Application to ${company}`,
-      run: () =>
-        applyByEmail(application.id).catch((err: unknown) => {
-          failure = err instanceof Error ? err.message : '';
-          throw err;
-        }),
-      onSent: (outcome) => {
-        release();
-        settle(forJob, outcome);
+    const id = queueMailSend(
+      {
+        label: `Application to ${company}`,
+        run: () =>
+          applyByEmail(application.id).catch((err: unknown) => {
+            failure = err instanceof Error ? err.message : '';
+            throw err;
+          }),
+        onSent: (outcome) => {
+          release();
+          settle(forJob, outcome);
+        },
+        onUndo: () => {
+          release();
+          if (!ctx.leftRole(forJob)) {
+            ctx.setNotice({ kind: 'ok', text: 'Application email not sent.' });
+          }
+        },
+        onError: (error) => {
+          release();
+          if (ctx.leftRole(forJob)) return;
+          ctx.setNotice(
+            isMailNotConfigured(failure)
+              ? { kind: 'mail-setup', text: MAIL_NOT_CONFIGURED_NOTICE }
+              : { kind: 'err', text: error.message },
+          );
+        },
       },
-      onUndo: () => {
-        release();
-        if (!ctx.leftRole(forJob)) {
-          ctx.setNotice({ kind: 'ok', text: 'Application email not sent.' });
-        }
-      },
-      onError: (error) => {
-        release();
-        if (ctx.leftRole(forJob)) return;
-        ctx.setNotice(
-          isMailNotConfigured(failure)
-            ? { kind: 'mail-setup', text: MAIL_NOT_CONFIGURED_NOTICE }
-            : { kind: 'err', text: error.message },
-        );
-      },
-    });
+      runtime,
+    );
     if (undoable) {
       const sending = `Sending your application to ${company}…`;
       ctx.setNotice({
         kind: 'ok',
         text: sending,
         actionButtonLabel: 'Undo',
-        onAction: () => void undoMailSend(id),
+        onAction: () => void undoMailSend(id, runtime),
       });
       // Once it starts sending it can no longer be taken back: the Undo goes.
       const stop = subscribeOutbox(() => {
-        const item = outboxSnapshot().find((entry) => entry.id === id);
+        const item = outboxSnapshot(runtime).find((entry) => entry.id === id);
         if (item?.status === 'pending') return;
         stop();
         if (item?.status === 'sending' && !ctx.leftRole(forJob)) {
           ctx.setNotice({ kind: 'ok', text: sending });
         }
-      });
+      }, runtime);
     }
   };
 

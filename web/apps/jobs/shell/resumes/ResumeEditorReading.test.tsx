@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '@/shell/ToastProvider';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { ResumeEditor, type ResumeEditorTab } from './ResumeEditor';
 import type { Resume, ResumeMapping, ResumeParseProposal } from './data/resumesApi';
 
@@ -162,21 +164,24 @@ function Studio({
   initialTab?: ResumeEditorTab;
 }) {
   const [resume, setResume] = useState(initial);
+  const [runtime] = useState(() => createTestRuntime());
   return (
-    <ToastProvider>
-      <div className="jobs-app">
-        <ResumeEditor
-          resume={resume}
-          readOnly={readOnly}
-          owned
-          {...(initialTab ? { initialTab } : {})}
-          onSaved={(next) => {
-            onSaved?.(next);
-            setResume(next);
-          }}
-        />
-      </div>
-    </ToastProvider>
+    <RuntimeProvider runtime={runtime}>
+      <ToastProvider>
+        <div className="jobs-app">
+          <ResumeEditor
+            resume={resume}
+            readOnly={readOnly}
+            owned
+            {...(initialTab ? { initialTab } : {})}
+            onSaved={(next) => {
+              onSaved?.(next);
+              setResume(next);
+            }}
+          />
+        </div>
+      </ToastProvider>
+    </RuntimeProvider>
   );
 }
 

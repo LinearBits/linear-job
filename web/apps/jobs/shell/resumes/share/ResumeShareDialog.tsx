@@ -1,4 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   CheckIcon,
   CopyIcon,
@@ -21,31 +23,39 @@ export function ResumeShareDialog({
   resumeId: string;
   onClose: () => void;
 }) {
+  const runtime = useAppRuntime();
   const switchId = useId();
   const credentialsSwitchId = useId();
-  const [share, setShare] = useState<ResumeShare | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [confirmRotate, setConfirmRotate] = useState(false);
   const [notice, setNotice] = useState('');
-  const [loadNonce, setLoadNonce] = useState(0);
   const copiedTimerRef = useRef<number | undefined>(undefined);
   const linkRef = useRef<HTMLInputElement>(null);
   useEffect(() => () => window.clearTimeout(copiedTimerRef.current), []);
 
-  useEffect(() => {
-    let alive = true;
-    getResumeShare(resumeId)
-      .then((s) => alive && setShare(s))
-      .catch(
-        (err: unknown) =>
-          alive && setError(err instanceof Error ? err.message : 'Could not load the link'),
-      );
-    return () => {
-      alive = false;
-    };
-  }, [resumeId, loadNonce]);
+  const shareQuery = useQuery(
+    {
+      queryKey: ['resumes', 'share', resumeId],
+      queryFn: () => getResumeShare(resumeId),
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const share: ResumeShare | null = shareQuery.data ?? null;
+  const setShare = (next: ResumeShare) => {
+    runtime.queryClient.setQueryData(['resumes', 'share', resumeId], next);
+  };
+  const error =
+    actionError ??
+    (shareQuery.isError
+      ? shareQuery.error instanceof Error
+        ? shareQuery.error.message
+        : 'Could not load the link'
+      : null);
+  const setError = setActionError;
 
   const toggle = async (enabled: boolean, rotate = false) => {
     setBusy(true);
@@ -261,7 +271,7 @@ export function ResumeShareDialog({
                 className="jobs-btn-soft"
                 onClick={() => {
                   setError(null);
-                  setLoadNonce((n) => n + 1);
+                  void shareQuery.refetch();
                 }}
               >
                 Try again

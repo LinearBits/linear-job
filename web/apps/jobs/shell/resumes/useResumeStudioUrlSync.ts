@@ -99,14 +99,15 @@ export function useResumeStudioUrlSync({
     setOpenError('');
     setOpening({ id: resumeId, target: 'editor' });
 
-    let cancelled = false;
     void (async () => {
       try {
         // Guest ids stay local even after sign-in (URL / active pointer may still
         // hold `local-…` until migration remaps them). Never GET the cloud API.
         if (isGuestResumeId(resumeId)) {
           const local = useLocalResumes ? getGuestResumeAsApi(resumeId) : null;
-          if (cancelled || requestId !== openRequestRef.current) return;
+          if (requestId !== openRequestRef.current || activeResumeRef.current?.id === resumeId) {
+            return;
+          }
           if (!local) {
             setOpenError('Could not open this résumé — it may no longer exist on this device.');
             focusedResumeCacheRef.current = null;
@@ -118,7 +119,9 @@ export function useResumeStudioUrlSync({
           return;
         }
         const res = await getResumeResult(resumeId);
-        if (cancelled || requestId !== openRequestRef.current) return;
+        if (requestId !== openRequestRef.current || activeResumeRef.current?.id === resumeId) {
+          return;
+        }
         if (!res.ok) {
           setOpenError(res.error || 'Could not open this résumé — please try again.');
           focusedResumeCacheRef.current = null;
@@ -128,7 +131,9 @@ export function useResumeStudioUrlSync({
         focusedResumeCacheRef.current = res.data;
         setActiveResume(res.data);
       } catch {
-        if (cancelled || requestId !== openRequestRef.current) return;
+        if (requestId !== openRequestRef.current || activeResumeRef.current?.id === resumeId) {
+          return;
+        }
         setOpenError('Could not open this résumé — please try again.');
         focusedResumeCacheRef.current = null;
         syncResumeSearch({ view: 'hub' }, { replace: true });
@@ -138,10 +143,6 @@ export function useResumeStudioUrlSync({
         if (requestId === openRequestRef.current) setOpening(null);
       }
     })();
-
-    return () => {
-      cancelled = true;
-    };
   }, [
     loading,
     searchParams,

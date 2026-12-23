@@ -66,7 +66,7 @@ function SkillMarket({ skill, country }: { skill: string; country: string }) {
   if (entry.status === 'unavailable') {
     return (
       <p className="text-[length:var(--fs-2xs)] text-ink3">
-        Live demand data is unavailable right now.
+        Live job-board demand data is disabled in Zero-Crawl mode.
       </p>
     );
   }

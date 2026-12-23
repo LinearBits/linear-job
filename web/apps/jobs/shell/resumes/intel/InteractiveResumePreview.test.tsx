@@ -77,7 +77,13 @@ beforeEach(() => {
 
 describe('InteractiveResumePreview', () => {
   it('opens a skill popover on click-pin and shows live intel', async () => {
-    mockGetSkill.mockResolvedValue(skillIntel());
+    mockBatch.mockResolvedValue({
+      generatedAt: '',
+      country: '',
+      currency: 'USD',
+      skills: { React: skillIntel() },
+      titles: {},
+    });
     const { container } = renderPreview();
 
     const span = container.querySelector('[data-entity-key="React"]') as HTMLElement;
@@ -98,7 +104,9 @@ describe('InteractiveResumePreview', () => {
     fireEvent.click(container.querySelector('[data-entity-key="React"]') as HTMLElement);
 
     await screen.findByRole('dialog', { name: 'About React' });
-    await waitFor(() => expect(screen.getByText(/Live demand data is unavailable/)).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByText(/Live job-board demand data is disabled/)).toBeTruthy(),
+    );
     // The résumé's own category still renders; no encyclopedia text while it is off.
     expect(screen.getByText('Frontend')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Open in encyclopedia/ })).toBeNull();

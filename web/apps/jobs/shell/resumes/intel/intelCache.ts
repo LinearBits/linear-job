@@ -135,17 +135,16 @@ export function prefetchResumeIntel(
 
   void batchResumeIntel(missingSkills, missingTitles, country).then((batch) => {
     if (!batch) {
-      // Roll back to unset so the per-entity fallback can retry on hover.
+      // Zero-Crawl mode returns null permanently: mark entries unavailable so
+      // subsequent edits do not repeat no-op batch requests.
       for (const s of missingSkills) {
         if (store.cache.get(skillCacheKey(s, country)) === LOADING)
-          store.cache.delete(skillCacheKey(s, country));
+          store.cache.set(skillCacheKey(s, country), { status: 'unavailable' });
       }
       for (const t of missingTitles) {
         if (store.cache.get(titleCacheKey(t, country)) === LOADING)
-          store.cache.delete(titleCacheKey(t, country));
+          store.cache.set(titleCacheKey(t, country), { status: 'unavailable' });
       }
-      // Allow the same entity set to re-batch after a failed batch.
-      if (store.lastPrefetchKey === prefetchKey) store.lastPrefetchKey = '';
       notify(store);
       return;
     }

@@ -417,12 +417,23 @@ export function ResumeHub(props: ResumeHubProps) {
                       foldActions
                       isDefault={isDefault}
                       onMakeDefault={() => {
+                        const previousDefaultId = defaultId;
                         setHubActiveResume(summary.id);
                         if (!props.useLocal) {
                           void platformFetchResult('/api/jobs/resumes/active', {
                             method: 'PUT',
                             body: JSON.stringify({ resumeId: summary.id }),
-                          }).catch(() => {});
+                          })
+                            .then((res) => {
+                              if (!res.ok) {
+                                setHubActiveResume(previousDefaultId);
+                                console.warn('Could not save default résumé:', res.error);
+                              }
+                            })
+                            .catch((err) => {
+                              setHubActiveResume(previousDefaultId);
+                              console.warn('Could not save default résumé:', err);
+                            });
                         }
                       }}
                       onInsights={

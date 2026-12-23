@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { MapPinIcon, PlusIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { LocationPref, WorkMode } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { fetchGeoSearch, type GeoSearchResult } from '@jobs/shell/hub/shared/geoApi';
+import type { GeoSearchResult } from '@jobs/shell/hub/shared/geoApi';
 import { APPLY_INPUT, APPLY_LABEL } from '../applyUi';
 
 export const MAX_PLACES = 10;
@@ -38,10 +36,7 @@ export function PlacesEditor({
   const inputId = useId();
   const listId = useId();
   const radiusId = useId();
-  const { queryClient } = useAppRuntime();
   const [draft, setDraft] = useState('');
-  const [debouncedDraft, setDebouncedDraft] = useState('');
-  const [closed, setClosed] = useState(false);
   const [highlight, setHighlight] = useState(-1);
   const [notice, setNotice] = useState('');
   const blurTimer = useRef<number | null>(null);
@@ -50,37 +45,8 @@ export function PlacesEditor({
   const full = places.length >= MAX_PLACES;
   const anyPinned = places.some((p) => p.lat != null && p.lng != null);
 
-  useEffect(() => {
-    const name = draft.trim();
-    if (name.length < 2) {
-      setDebouncedDraft('');
-      return;
-    }
-    const timer = window.setTimeout(() => setDebouncedDraft(name), 250);
-    return () => window.clearTimeout(timer);
-  }, [draft]);
-
-  const trimmedDraft = draft.trim();
-  const { data: fetchedSuggestions } = useQuery(
-    {
-      queryKey: ['jobs', 'geo-search', debouncedDraft],
-      enabled: trimmedDraft.length >= 2 && debouncedDraft === trimmedDraft,
-      staleTime: 30_000,
-      queryFn: async ({ signal }) => {
-        try {
-          const res = await fetchGeoSearch(debouncedDraft, 5, signal);
-          return res?.results ?? [];
-        } catch {
-          return [];
-        }
-      },
-    },
-    queryClient,
-  );
-  const suggestions =
-    !closed && trimmedDraft.length >= 2 && debouncedDraft === trimmedDraft
-      ? (fetchedSuggestions ?? [])
-      : [];
+  // Place autocomplete is disabled in Zero-Crawl mode (no geocoder proxy).
+  const suggestions: GeoSearchResult[] = [];
 
   useEffect(
     () => () => {
@@ -95,14 +61,12 @@ export function PlacesEditor({
     const existing = places.find((p) => p.name.toLowerCase() === name.toLowerCase());
     if (existing) {
       setDraft('');
-      setClosed(true);
       setNotice(`${existing.name} is already in your places.`);
       return;
     }
     onPlacesChange([...places, { ...place, name }]);
     setNotice('');
     setDraft('');
-    setClosed(true);
     setHighlight(-1);
   };
 
@@ -202,12 +166,8 @@ export function PlacesEditor({
           {...(open && highlight >= 0 ? { 'aria-activedescendant': `${listId}-${highlight}` } : {})}
           onChange={(e) => {
             setDraft(e.target.value);
-            setClosed(false);
             setHighlight(-1);
             setNotice('');
-          }}
-          onBlur={() => {
-            blurTimer.current = window.setTimeout(() => setClosed(true), 150);
           }}
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown' && open) {
@@ -221,8 +181,6 @@ export function PlacesEditor({
               const chosen = open && highlight >= 0 ? suggestions[highlight] : undefined;
               if (chosen) pick(chosen);
               else add({ name: draft, modes: [] });
-            } else if (e.key === 'Escape') {
-              setClosed(true);
             }
           }}
         />
@@ -294,8 +252,8 @@ export function PlacesEditor({
         </select>
         <span className="text-[length:var(--fs-2xs)] text-ink3">
           {anyPinned
-            ? 'of a place picked from the suggestions.'
-            : 'Pick a place from the suggestions to search around it.'}
+            ? 'of a saved place with coordinates.'
+            : 'Applies to places with coordinates (autocomplete is disabled in Zero-Crawl mode).'}
         </span>
       </div>
       <p className="text-[length:var(--fs-2xs)] text-ink3">

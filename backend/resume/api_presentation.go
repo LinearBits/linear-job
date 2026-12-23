@@ -17,6 +17,8 @@ type resumeVariantTemplateUpdater interface {
 	UpdateResumeVariantTemplate(ctx context.Context, resumeID, variantID, ownerID, templateID string, presentation json.RawMessage) (*ResumeVariant, bool, error)
 }
 
+var _ resumeVariantTemplateUpdater = (*Repository)(nil)
+
 // handleUpdateResumePresentation updates only templateId and presentation on a
 // base résumé without touching content_hash, section_hashes, raw_text, or
 // resume_chunks — so restyling costs 0 tokens and never invalidates tailor cache.

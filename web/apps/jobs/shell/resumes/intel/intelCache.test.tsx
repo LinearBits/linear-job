@@ -108,7 +108,7 @@ describe('prefetchResumeIntel', () => {
     expect(mockBatch).toHaveBeenCalledTimes(1);
   });
 
-  it('re-batches the same entity set after a failed batch', async () => {
+  it('does not re-batch the same entity set after a null batch (Zero-Crawl)', async () => {
     let resolveBatch!: (value: null) => void;
     mockBatch.mockReturnValueOnce(new Promise<null>((r) => (resolveBatch = r)));
     const m = mapping();
@@ -120,22 +120,15 @@ describe('prefetchResumeIntel', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    mockBatch.mockResolvedValue({
-      generatedAt: '',
-      country: '',
-      currency: 'USD',
-      skills: { React: skillIntel('react'), Docker: skillIntel('docker') },
-      titles: { 'Backend Engineer': titleIntel('backend engineer') },
-    });
     prefetchResumeIntel(m, '', runtime);
-    expect(mockBatch).toHaveBeenCalledTimes(2);
+    expect(mockBatch).toHaveBeenCalledTimes(1);
 
     const skill = renderHook(() => useSkillIntel('React'), { wrapper });
-    await waitFor(() => expect(skill.result.current.status).toBe('ready'));
+    await waitFor(() => expect(skill.result.current.status).toBe('unavailable'));
     expect(mockGetSkill).not.toHaveBeenCalled();
   });
 
-  it('falls back to lazy per-entity GETs when the batch fails', async () => {
+  it('marks entities unavailable without lazy per-entity GETs when the batch returns null', async () => {
     mockBatch.mockResolvedValue(null);
     mockGetSkill.mockResolvedValue(skillIntel('react'));
 
@@ -143,8 +136,8 @@ describe('prefetchResumeIntel', () => {
     await waitFor(() => expect(mockBatch).toHaveBeenCalled());
 
     const { result } = renderHook(() => useSkillIntel('React'), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(mockGetSkill).toHaveBeenCalledWith('React', '');
+    await waitFor(() => expect(result.current.status).toBe('unavailable'));
+    expect(mockGetSkill).not.toHaveBeenCalled();
   });
 });
 

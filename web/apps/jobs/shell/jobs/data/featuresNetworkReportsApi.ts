@@ -6,7 +6,6 @@ import {
 import type {
   ATSProviderHealth,
   AnswerAuditReport,
-  CareerLaunchpadResponse,
   ExtractedMailActions,
   InterviewLoopApp,
   JobOfferRecord,
@@ -203,25 +202,6 @@ export function weeklyCareerReportExportPath(days = 7, format: 'csv' | 'markdown
 export async function listInterviewLoops(): Promise<InterviewLoopApp[] | null> {
   const res = await platformFetch<{ loops: InterviewLoopApp[] }>('/api/jobs/interviews/loops');
   return res ? (res.loops ?? []) : null;
-}
-
-export function submitCareerLaunchpad(body: {
-  targetRoles: string[];
-  targetTrack?: string;
-  experienceLevel?: string;
-  workMode?: 'remote' | 'hybrid' | 'onsite' | 'any';
-  country?: string;
-  minSalary?: number;
-  skills?: string[];
-  weeklyStudyGoal?: number;
-  dailyApplyGoal?: number;
-  resumeId?: string;
-}) {
-  return platformFetchResult<CareerLaunchpadResponse>('/api/jobs/launchpad', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
 }
 
 export function createJobPrepPlan(body: { title: string; itemIds: string[] }) {

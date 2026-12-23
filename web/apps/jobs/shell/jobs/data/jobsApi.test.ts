@@ -36,14 +36,11 @@ import {
   fetchJob,
   getApplication,
   getJobStats,
-  getMatchCount,
   listApplicationsStrict,
   listContacts,
   listFollowUps,
   listJobs,
-  listResumeMatches,
   matchJobs,
-  suggestJobSearch,
 } from './jobsApi';
 
 it('lets contact screens distinguish an unavailable list from an empty list', async () => {
@@ -223,81 +220,6 @@ describe('jobsApi resume-scoped browsing', () => {
 
     expect(q.has('resumeId')).toBe(false);
     expect(q.has('matchFloor')).toBe(false);
-  });
-
-  it('reads the board-wide match count for the tile', async () => {
-    mockPlatformFetch.mockResolvedValue({ resumeId: 'r-1', minScore: 70, count: 258 });
-
-    await expect(getMatchCount('r-1', 70)).resolves.toEqual({
-      resumeId: 'r-1',
-      minScore: 70,
-      count: 258,
-    });
-    expect(mockPlatformFetch).toHaveBeenCalledWith(
-      '/api/jobs/match-count?resumeId=r-1&minScore=70',
-    );
-  });
-
-  it('reports a failed count as null so the tile omits rather than showing zero', async () => {
-    mockPlatformFetch.mockResolvedValue(null);
-
-    await expect(getMatchCount('r-1')).resolves.toBeNull();
-  });
-
-  it('reads catalog-ranked matches for ResumeLab', async () => {
-    mockPlatformFetch.mockResolvedValue({
-      resumeId: 'r-1',
-      scoring: 'ready',
-      matches: [],
-    });
-
-    await expect(
-      listResumeMatches('r-1', { limit: 20, minScore: 0, country: 'United States' }),
-    ).resolves.toEqual({
-      resumeId: 'r-1',
-      scoring: 'ready',
-      matches: [],
-    });
-    expect(mockPlatformFetch).toHaveBeenCalledWith(
-      '/api/jobs/matches?resumeId=r-1&limit=20&minScore=0&country=United+States',
-    );
-  });
-
-  // The server 400s outside 1..50 and platformFetch collapses that to null,
-  // which would render as an empty panel — so the client clamps.
-  it('clamps the matches limit into the server-accepted 1..50 range', async () => {
-    mockPlatformFetch.mockResolvedValue({ resumeId: 'r-1', scoring: 'ready', matches: [] });
-
-    await listResumeMatches('r-1', { limit: 200 });
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/matches?resumeId=r-1&limit=50');
-
-    mockPlatformFetch.mockClear();
-    await listResumeMatches('r-1', { limit: 0 });
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/matches?resumeId=r-1&limit=1');
-  });
-});
-
-describe('jobsApi search suggestions', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it('reads typeahead rows for the hero search box', async () => {
-    const suggestions = [{ kind: 'company' as const, label: 'Stripe', companySlug: 'stripe' }];
-    mockPlatformFetch.mockResolvedValue({ suggestions });
-
-    await expect(suggestJobSearch('  stri  ', { limit: 6 })).resolves.toEqual(suggestions);
-    expect(mockPlatformFetch).toHaveBeenCalledWith('/api/jobs/suggest?q=stri&limit=6', {});
-  });
-
-  // The box fires on every keystroke, so a one-character query must not reach
-  // the network and a failed lookup must not break the free-text search.
-  it('skips short queries and degrades to no suggestions on failure', async () => {
-    await expect(suggestJobSearch('s')).resolves.toEqual([]);
-    expect(mockPlatformFetch).not.toHaveBeenCalled();
-
-    mockPlatformFetch.mockResolvedValue(null);
-    await expect(suggestJobSearch('stripe')).resolves.toEqual([]);
   });
 });
 
@@ -540,7 +462,6 @@ describe('jobsApi local-id guards', () => {
       error: 'not found',
     });
     await expect(matchJobs('local-resume-1', ['job-1'])).resolves.toBeNull();
-    await expect(getMatchCount('local-resume-1')).resolves.toBeNull();
     expect(mockPlatformFetch).not.toHaveBeenCalled();
   });
 

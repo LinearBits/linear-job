@@ -64,19 +64,15 @@ describe('PlacesEditor', () => {
     expect(screen.getByRole('status').textContent).toBe('Boston removed.');
   });
 
-  it('picks a suggestion with coordinates, then a radius around it', async () => {
-    render(<Harness />);
+  it('does not call the retired geocoder and keeps radius copy accurate for saved coordinates', async () => {
+    render(<Harness initial={[{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]} />);
     const input = screen.getByRole('combobox', { name: 'Add a place' });
     fireEvent.change(input, { target: { value: 'Aus' } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(300);
     });
-    expect(geo.fetchGeoSearch).toHaveBeenCalledWith('Aus', 5, expect.any(AbortSignal));
-    await act(() => vi.advanceTimersByTimeAsync(0));
-    fireEvent.keyDown(input, { key: 'ArrowDown' });
-    fireEvent.keyDown(input, { key: 'Enter' });
-    expect(latest.places).toEqual([{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]);
-    expect(screen.getByText('of a place picked from the suggestions.')).toBeTruthy();
+    expect(geo.fetchGeoSearch).not.toHaveBeenCalled();
+    expect(screen.getByText('of a saved place with coordinates.')).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText('Also within'), { target: { value: '50' } });
     expect(latest.radius).toBe(50);

@@ -460,7 +460,7 @@ export function ResumeCard({
                       <MenuItem
                         icon={BriefcaseBusinessIcon}
                         label="Matching jobs"
-                        hint="Rank recent openings with your LLM"
+                        hint="Score fit against a job description"
                         close={close}
                         disabled={busy}
                         onClick={onMatches}

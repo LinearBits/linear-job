@@ -3,6 +3,7 @@
  */
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { ApplyPreferencesPanel } from './ApplyPreferencesPanel';
 import { getApplyPreferences, saveApplyPreferences } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import type { ApplyPreferences } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -305,4 +306,17 @@ describe('ApplyPreferencesPanel role switch with unsaved edits', () => {
     expect(getActiveRole()).toBeNull();
     expect(dailyCapInput().value).toBe('9');
   });
+});
+
+it('keeps unsaved edits when the session is refreshed', async () => {
+  vi.mocked(getApplyPreferences).mockResolvedValue(PREFS);
+  render(<ApplyPreferencesPanel />);
+  await waitFor(() => expect(dailyCapInput()).toBeTruthy());
+  fireEvent.change(dailyCapInput(), { target: { value: '7' } });
+  fireEvent.blur(dailyCapInput());
+
+  await act(async () => currentAppRuntime().refreshAccountState());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  expect(dailyCapInput().value).toBe('7');
+  cleanup();
 });

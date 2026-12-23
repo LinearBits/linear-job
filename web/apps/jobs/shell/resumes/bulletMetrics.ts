@@ -1,5 +1,6 @@
 import { hasImpactMetric } from '@/lib/resume/resumeGrade';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 
 /** Min trimmed length before the quantification nudge appears. */
 const METRIC_NUDGE_MIN_LEN = 12;
@@ -75,16 +76,19 @@ function dismissedKeys(runtime: AppRuntime): Set<string> {
   });
 }
 
-export function isMetricNudgeDismissed(key: string, runtime?: AppRuntime): boolean {
-  return runtime ? dismissedKeys(runtime).has(key) : false;
+export function isMetricNudgeDismissed(
+  key: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
+  return dismissedKeys(runtime).has(key);
 }
 
-export function dismissMetricNudge(key: string, runtime?: AppRuntime): void {
+export function dismissMetricNudge(key: string, runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) dismissedKeys(runtime).add(key);
 }
 
 /** Test helper — clears session dismissals on the given runtime. */
-export function resetMetricNudgeDismissals(runtime?: AppRuntime): void {
+export function resetMetricNudgeDismissals(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) dismissedKeys(runtime).clear();
 }
 

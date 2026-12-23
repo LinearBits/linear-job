@@ -117,8 +117,9 @@ function useSourceBytes(
         if (!res.ok) throw new Error(res.error);
         return res.data;
       },
-      staleTime: Infinity,
+      staleTime: 'static',
       gcTime: 10 * 60_000,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
@@ -127,7 +128,8 @@ function useSourceBytes(
       queryKey: ['resumes', 'source-text', key],
       queryFn: () => query.data!.text().catch(() => ''),
       enabled: as === 'text' && query.data !== undefined,
-      staleTime: Infinity,
+      staleTime: 'static',
+      networkMode: 'always',
     },
     runtime.queryClient,
   );

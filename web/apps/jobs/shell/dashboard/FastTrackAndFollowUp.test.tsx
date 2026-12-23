@@ -109,6 +109,28 @@ describe('Fast-Track Battle Plan, Playbook, Follow-Ups & Funnel Diagnostics', ()
     );
   });
 
+  it('keeps the plan on screen when Home reads it again and that read fails', async () => {
+    api.getDailyBattlePlan.mockResolvedValueOnce({
+      weeklyGoal: 12,
+      appliedThisWeek: 6,
+      appliedToday: 2,
+    });
+    const card = (version: number) => (
+      <MemoryRouter>
+        <HomeBattlePlanCard signedIn version={version} />
+      </MemoryRouter>
+    );
+    const { rerender } = render(card(0));
+    await screen.findByText('6/12 this week (50%)');
+
+    api.getDailyBattlePlan.mockResolvedValueOnce(null);
+    rerender(card(1));
+    expect(screen.getByText('6/12 this week (50%)')).toBeTruthy();
+    await waitFor(() => expect(api.getDailyBattlePlan).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(screen.getByText('6/12 this week (50%)')).toBeTruthy();
+  });
+
   it('loads RoleFastTrackPlaybookPanel people links and outreach scripts on expand', async () => {
     api.fetchRoleFastTrackPlaybook.mockResolvedValue({
       ok: true,

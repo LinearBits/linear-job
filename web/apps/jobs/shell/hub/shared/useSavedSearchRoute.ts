@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { updateSavedSearch, type SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
 import type { JobsFilterState } from '../job-search/JobsBoard';
@@ -89,9 +90,7 @@ export function useSavedSearchRoute({
             : 'Could not turn off this alert. Try again from Saved searches.',
         };
       },
-      staleTime: 0,
-      gcTime: 0,
-      retry: false,
+      ...LIVE_READ,
     },
     queryClient,
   );

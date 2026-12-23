@@ -5,6 +5,7 @@
 
 import { useEffect, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { canonicalSkill, findSkillSpans, findTitleSpans } from '@jobs/shell/jobs/data/skillSpans';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
@@ -115,9 +116,8 @@ function collectResumeEntities(mapping: ResumeMapping): {
 export function prefetchResumeIntel(
   mapping: ResumeMapping,
   country = '',
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
-  if (!runtime) return;
   const store = getStore(runtime);
   const { skills, titles } = collectResumeEntities(mapping);
   if (skills.length === 0 && titles.length === 0) return;
@@ -223,8 +223,7 @@ export function useTitleIntel(title: string, country = ''): IntelEntry<TitleInte
 }
 
 /** Test hook: wipe cached intel and prefetch memory on the given runtime. */
-export function resetIntelCache(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetIntelCache(runtime: AppRuntime = currentAppRuntime()): void {
   const store = getStore(runtime);
   store.cache.clear();
   store.inflight.clear();

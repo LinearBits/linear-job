@@ -26,7 +26,9 @@ function LoadGuide({ files, file, readText, anchor, openFile }: GuideProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: Infinity, gcTime: 0 },
+        },
       }),
   );
   const guideQuery = useQuery(

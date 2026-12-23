@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { getApplyInboxHealth } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 
@@ -10,6 +10,7 @@ export function useApplyInboxHealth(signedIn: boolean, retryKey: number) {
       queryFn: () => getApplyInboxHealth(),
       enabled: signedIn,
       staleTime: 0,
+      placeholderData: keepPreviousData,
     },
     runtime.queryClient,
   );

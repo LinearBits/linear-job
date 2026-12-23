@@ -517,7 +517,9 @@ export function Records(props: WorkspaceProps) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: Infinity, gcTime: 0 },
+        },
       }),
   );
   const indexQuery = useQuery(

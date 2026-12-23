@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Loader2Icon, LockIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { AuthButton } from '@/shell/auth/AuthButton';
@@ -84,7 +85,7 @@ export function ApplicantProfilePanel() {
     {
       queryKey: ['jobs', 'apply', 'applicant-profile'],
       enabled: canLoadProfile,
-      staleTime: 0,
+      ...LIVE_READ,
       queryFn: async () => {
         const [p, health] = await Promise.all([
           getApplicantProfile(),

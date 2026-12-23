@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { fetchInterviewPad, fetchRoleNote, saveInterviewPad, saveRoleNote } from './deviceNotesApi';
 import {
   DEFAULT_PAD,
@@ -53,14 +54,11 @@ interface SyncOptions {
 const NOTE_SYNC_TOKEN = createRuntimeToken<Map<string, Promise<unknown>>>('jobs/device-notes-sync');
 
 /** One sync per note at a time, so an older save can never land after a newer one. */
-function oneAtATime<T>(key: string, run: () => Promise<T>, runtime?: AppRuntime): Promise<T> {
-  if (!runtime) {
-    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
-    if (locks && typeof locks.request === 'function') {
-      return locks.request(`linear-jobs:note-sync:${key}`, run) as Promise<T>;
-    }
-    return run();
-  }
+function oneAtATime<T>(
+  key: string,
+  run: () => Promise<T>,
+  runtime: AppRuntime = currentAppRuntime(),
+): Promise<T> {
   const running = runtime.get(NOTE_SYNC_TOKEN, (rt) => {
     const map = new Map<string, Promise<unknown>>();
     rt.onAccountReset(() => map.clear());

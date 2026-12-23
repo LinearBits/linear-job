@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { BellRingIcon, PlusIcon, XIcon } from 'lucide-react';
-import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 import { Chip } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -35,7 +33,6 @@ import { jobsHref, searchPath } from '@jobs/jobsPaths';
  */
 export const JOBS_SAVE_SEARCH_EVENT = 'jobs-board:open-save-search';
 import {
-  claimLocalSavedSearches,
   loadLocalSavedSearches,
   persistLocalSavedSearches,
 } from '@jobs/store/guestPersistence/savedSearchesLocal';
@@ -45,7 +42,6 @@ import {
   describeSavedFilter,
   feedConfigFromSearch,
   GUEST_SAVED_SEARCH_LIMIT,
-  loadAndMigrateSavedSearches,
   localToSavedSearch,
   savedToLocal,
   type PreviewState,
@@ -54,6 +50,7 @@ import {
 import { SavedSearchCreateForm } from './SavedSearchCreateForm';
 import { SavedSearchFeedEditor } from './SavedSearchFeedEditor';
 import { SavedSearchManageRow } from './SavedSearchManageRow';
+import { useSavedSearchesRead } from './useSavedSearchesRead';
 import './jobSearch.css';
 
 export { describeSavedFilter };
@@ -134,40 +131,34 @@ export function SavedSearchesPanel({
   const showPriorityAlerts = signedIn && priorityAlertsAvailable;
   const canCreateWithPriority = cadence === 'instant' && !emailAlerts;
 
-  const { queryClient } = useAppRuntime();
-  const savedSearchesQuery = useQuery(
-    {
-      queryKey: ['jobs', 'saved-searches', userId],
-      enabled: signedIn,
-      queryFn: async ({ signal }) => {
-        const device = loadLocalSavedSearches(userId);
-        // Stamped before the first await, so another account's pass leaves them alone.
-        if (userId) claimLocalSavedSearches(userId, new Set(device.map((s) => s.id)));
-        const local = device.map(localToSavedSearch);
-        try {
-          return { local, outcome: await loadAndMigrateSavedSearches(local, () => signal.aborted), failed: false };
-        } catch {
-          return { local, outcome: null, failed: true };
-        }
-      },
-      staleTime: 0,
-      gcTime: 0,
-      retry: false,
-    },
-    queryClient,
-  );
+  const savedSearchesQuery = useSavedSearchesRead(signedIn, userId);
   useEffect(() => {
     setPriorityAlerts(false);
     setPriorityAlertsAvailable(false);
-    if (!signedIn) { setSearches(loadLocalSavedSearches(null).map(localToSavedSearch)); setLoading(false); return; }
-    if (savedSearchesQuery.isFetching || !savedSearchesQuery.data) { setLoading(true); return; }
+    if (!signedIn) {
+      setSearches(loadLocalSavedSearches(null).map(localToSavedSearch));
+      setLoading(false);
+      return;
+    }
+    if (savedSearchesQuery.isFetching || !savedSearchesQuery.data) {
+      setLoading(true);
+      return;
+    }
     const { local, outcome, failed } = savedSearchesQuery.data;
     setLoading(false);
-    if (failed) { setSearches(local); setError('Could not load saved searches'); return; }
+    if (failed) {
+      setSearches(local);
+      setError('Could not load saved searches');
+      return;
+    }
     if (!outcome) return;
     setSearches(outcome.searches);
     setPriorityAlertsAvailable(outcome.priorityAlertsAvailable);
-    setError(outcome.remaining.length > 0 ? 'Some device searches could not sync yet. They remain saved on this device.' : null);
+    setError(
+      outcome.remaining.length > 0
+        ? 'Some device searches could not sync yet. They remain saved on this device.'
+        : null,
+    );
   }, [signedIn, userId, savedSearchesQuery.data, savedSearchesQuery.isFetching]);
 
   const cleanedFilter: JobSearchQuery = { ...currentFilter };

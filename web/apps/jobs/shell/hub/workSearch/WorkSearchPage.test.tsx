@@ -72,7 +72,9 @@ const renderSignedIn = () =>
     <RuntimeProvider runtime={runtime}>
       <MemoryRouter>
         <AuthContext.Provider
-          value={{ configured: true, loading: false, userId: ACCOUNT, isAnonymous: false } as AuthApi}
+          value={
+            { configured: true, loading: false, userId: ACCOUNT, isAnonymous: false } as AuthApi
+          }
         >
           <ToastProvider>
             <WorkSearchPage />

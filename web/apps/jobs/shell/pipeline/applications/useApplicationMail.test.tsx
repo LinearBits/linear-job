@@ -193,3 +193,39 @@ describe('mailBadgeKind', () => {
     expect(mailBadgeKind(summary({ lastDirection: 'inbound' }), now)).toBe('threads');
   });
 });
+
+describe('useApplicationMail across reads', () => {
+  afterEach(() => cleanup());
+
+  it('keeps the badges while a refresh is read and when it fails', async () => {
+    api.listApplicationMail.mockReset().mockResolvedValueOnce([summary({ threads: 2 })]);
+    const { result, rerender } = renderHook(
+      ({ revision }) => useApplicationMail(['a1'], true, revision),
+      { initialProps: { revision: 0 } },
+    );
+    await waitFor(() => expect(result.current.get('a1')?.threads).toBe(2));
+
+    let fail!: (reason: Error) => void;
+    api.listApplicationMail.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      }),
+    );
+    rerender({ revision: 1 });
+    expect(result.current.get('a1')?.threads).toBe(2);
+    await act(async () => fail(new Error('503')));
+    expect(result.current.get('a1')?.threads).toBe(2);
+  });
+
+  it('reads the badges again when the board is reopened', async () => {
+    api.listApplicationMail.mockReset().mockResolvedValueOnce([summary({ unread: 1 })]);
+    const first = renderHook(() => useApplicationMail(['a1'], true));
+    await waitFor(() => expect(first.result.current.get('a1')?.unread).toBe(1));
+    first.unmount();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    api.listApplicationMail.mockResolvedValueOnce([summary({ unread: 0 })]);
+    const second = renderHook(() => useApplicationMail(['a1'], true));
+    await waitFor(() => expect(second.result.current.get('a1')?.unread).toBe(0));
+  });
+});

@@ -4,6 +4,7 @@ import { useOptionalEntitlements } from '@linearbits/shared/billing/Entitlements
 import { useAuthOptional } from '@/platform/session/authContext';
 import { useOptionalPremiumUpgrade } from '@/shell/jobsHostSeam';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { platformFetch } from '@jobs/platform/api/platformClient';
 
@@ -82,6 +83,7 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
       queryFn: fetchGate,
       staleTime: Infinity,
       retry: false,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
@@ -93,13 +95,16 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
   }, []);
 
   // A failed check with no previous answer re-checks on a short backoff.
-  const unanswered = query.isError && query.data === undefined;
+  // A re-check puts the query back to pending; it is still unanswered.
+  const unanswered = query.errorUpdateCount > 0 && query.data === undefined;
+  const checking = query.isFetching;
   const rechecks = useRef(0);
   useEffect(() => {
     if (!unanswered) {
       rechecks.current = 0;
       return;
     }
+    if (checking) return;
     const delay = RECHECK_MS[rechecks.current];
     if (delay === undefined) return;
     const timer = window.setTimeout(() => {
@@ -107,7 +112,7 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
       void refetchRef.current();
     }, delay);
     return () => window.clearTimeout(timer);
-  }, [query.errorUpdateCount, unanswered]);
+  }, [checking, query.errorUpdateCount, unanswered]);
 
   const startUpgrade = useCallback(() => {
     premiumUpgrade?.open({
@@ -119,16 +124,17 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
 
   const gate = query.data;
   const fallbackAllowed = entitlements?.can(FEATURE) ?? false;
-  const state: AiResumeAccessState = query.isPending
-    ? 'loading'
-    : gate
-      ? gate.state
-      : fallbackAllowed
-        ? 'granted'
-        : 'unknown';
+  const state: AiResumeAccessState =
+    query.isPending && !unanswered
+      ? 'loading'
+      : gate
+        ? gate.state
+        : fallbackAllowed
+          ? 'granted'
+          : 'unknown';
   return {
     state,
-    allowed: gate ? gate.allowed : query.isError && fallbackAllowed,
+    allowed: gate ? gate.allowed : unanswered && fallbackAllowed,
     message: gate?.message?.trim() || fallbackMessage(state),
     startUpgrade,
     canUpgrade: premiumUpgrade !== null,
@@ -137,8 +143,7 @@ export function useAiResumeAccess(source: string): AiResumeAccess {
 }
 
 /** Invalidate cached reads on this runtime (e.g. after connecting a BYOK key). */
-export function resetAiResumeAccessCache(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetAiResumeAccessCache(runtime: AppRuntime = currentAppRuntime()): void {
   void runtime.queryClient.invalidateQueries({
     queryKey: AI_RESUME_ACCESS_QUERY_KEY,
     refetchType: 'active',

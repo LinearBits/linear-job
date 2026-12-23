@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /**
@@ -42,7 +43,7 @@ export function noteJobsAccessResponse(status: number, error: string | undefined
 }
 
 /** Forget a refusal, e.g. when a different account signs in. */
-export function clearJobsAccessDenied(runtime?: AppRuntime): void {
+export function clearJobsAccessDenied(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) {
     const state = getState(runtime);
     if (state.denied) {

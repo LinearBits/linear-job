@@ -1,6 +1,7 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /** Scroll offsets by history entry, so Back/Forward land where you left. */
@@ -27,7 +28,7 @@ function remember(positions: Map<string, number>, key: string, top: number): voi
 }
 
 /** Test seam: forget every remembered offset on the given runtime. */
-export function resetJobsScrollMemory(runtime?: AppRuntime): void {
+export function resetJobsScrollMemory(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) getPositions(runtime).clear();
 }
 

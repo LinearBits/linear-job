@@ -49,6 +49,22 @@ describe('useResumeAiRoute', () => {
     expect(result.current.route).toBeNull();
   });
 
+  it('holds an import until its own check answers, whatever was read before', async () => {
+    auth.userId = 'route-cached';
+    getResumeAiRoute.mockResolvedValueOnce({ ok: true, data: byok });
+    const studio = renderHook(() => useResumeAiRoute());
+    await waitFor(() => expect(studio.result.current.route?.source).toBe('byok'));
+
+    getResumeAiRoute.mockResolvedValueOnce({
+      ok: true,
+      data: { ...byok, available: false, source: 'none' },
+    });
+    const gate = renderHook(() => useResumeAiRoute({ fresh: true }));
+    expect(gate.result.current.loading).toBe(true);
+    expect(gate.result.current.route).toBeNull();
+    await waitFor(() => expect(gate.result.current.route?.source).toBe('none'));
+  });
+
   it('keeps the known route when a re-check on tab return fails', async () => {
     auth.userId = 'route-recheck';
     getResumeAiRoute.mockResolvedValueOnce({ ok: true, status: 200, data: byok });

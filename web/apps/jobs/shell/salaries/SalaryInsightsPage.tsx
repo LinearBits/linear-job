@@ -116,7 +116,16 @@ export function SalaryInsightsPage({
   const titleQuery = search.trim();
   const salaryQuery = useQuery(
     {
-      queryKey: ['jobs', 'salaryInsights', country, currency, windowDays, role, titleQuery, reloadKey],
+      queryKey: [
+        'jobs',
+        'salaryInsights',
+        country,
+        currency,
+        windowDays,
+        role,
+        titleQuery,
+        reloadKey,
+      ],
       staleTime: 0,
       placeholderData: keepPreviousData,
       queryFn: async ({ signal }) => {

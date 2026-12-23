@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import type { ApplicantProfile } from '@jobs/lib/types/jobTypes';
 
 export interface ResumeEnrichmentMetadata {
@@ -92,7 +93,9 @@ function getState(runtime: AppRuntime): EnrichmentState {
 
 function broadcast(profile: ApplicantProfile | null): void {
   if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
-  window.dispatchEvent(new CustomEvent<ApplicantProfile | null>(ENRICHMENT_EVENT, { detail: profile }));
+  window.dispatchEvent(
+    new CustomEvent<ApplicantProfile | null>(ENRICHMENT_EVENT, { detail: profile }),
+  );
 }
 
 function applyProfile(state: EnrichmentState, profile: ApplicantProfile | null | undefined): void {
@@ -119,23 +122,22 @@ function applyProfile(state: EnrichmentState, profile: ApplicantProfile | null |
   for (const listener of state.listeners) listener(next);
 }
 
-export function clearCachedEnrichment(runtime?: AppRuntime): void {
+export function clearCachedEnrichment(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) applyProfile(getState(runtime), null);
   broadcast(null);
 }
 
 export function getCachedCandidateEnrichment(
   profileId: string | null | undefined,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): CachedCandidateEnrichment | null {
-  if (!runtime) return null;
   const { cachedCandidate } = getState(runtime);
   return profileId && cachedCandidate?.profileId === profileId ? cachedCandidate : null;
 }
 
 export function publishInferredAnswerIds(
   profile: ApplicantProfile | null | undefined,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (runtime) applyProfile(getState(runtime), profile);
   broadcast(profile ?? null);
@@ -143,7 +145,7 @@ export function publishInferredAnswerIds(
 
 export function subscribeInferredAnswerIds(
   listener: (ids: ReadonlySet<string>) => void,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): () => void {
   if (runtime) {
     const state = getState(runtime);

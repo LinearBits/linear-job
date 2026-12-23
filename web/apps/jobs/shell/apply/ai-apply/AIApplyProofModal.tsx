@@ -95,7 +95,9 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
   );
   const data = query.data ?? null;
   const loading = query.isPending || (query.isFetching && !data);
-  const error = query.error ? errorText(query.error, 'Could not load the receipt. Try again.') : null;
+  const error = query.error
+    ? errorText(query.error, 'Could not load the receipt. Try again.')
+    : null;
 
   // "Copied" only once the clipboard took it; a blocked clipboard says so.
   const handleCopy = () => {

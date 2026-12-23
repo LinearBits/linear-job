@@ -47,7 +47,9 @@ function LoadTracker(props: Session) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: 0, gcTime: 0 },
+        },
       }),
   );
   const { file, profileId } = props;
@@ -135,7 +137,9 @@ function Workbook({
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: 0, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: 0, gcTime: 0 },
+        },
       }),
   );
   // A queue action in another tab must never replace an in-progress edit.
@@ -158,7 +162,7 @@ function Workbook({
     queryClient,
   );
   useEffect(() => {
-    if (!shouldRefresh) return;
+    if (!shouldRefresh || refreshQuery.isFetching) return;
     if (refreshQuery.isError) {
       setStale(false);
       failed(refreshQuery.error, 'refresh');
@@ -176,6 +180,7 @@ function Workbook({
     refreshQuery.error,
     refreshQuery.errorUpdatedAt,
     refreshQuery.isError,
+    refreshQuery.isFetching,
     shouldRefresh,
     update,
   ]);

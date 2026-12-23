@@ -406,6 +406,27 @@ describe('useJobsCatalog', () => {
     expect(result.current.error).toBe('Network down');
   });
 
+  it('keeps the error on screen after going back to the last good page', async () => {
+    listJobsMock
+      .mockResolvedValueOnce(page([job('one')], 100))
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockResolvedValue(page([job('one')], 100));
+    const { result, rerender } = renderCatalog();
+    await advance(0);
+    await advance(0);
+    act(() => result.current.changePage(2));
+    await advance(0);
+    await advance(0);
+    expect(result.current.error).toBe('Network down');
+
+    rerender();
+    await advance(0);
+    await advance(0);
+    expect(result.current.page).toBe(1);
+    expect(result.current.error).toBe('Network down');
+    expect(listJobsMock).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps the explicit URL order and page on Back even if the new search fails', async () => {
     listJobsMock
       .mockResolvedValueOnce(page([job('old')]))

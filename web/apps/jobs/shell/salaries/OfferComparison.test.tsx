@@ -11,7 +11,7 @@ import {
 } from '@testing-library/react';
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { createAppRuntime, createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 const features = vi.hoisted(() => ({
@@ -426,6 +426,26 @@ describe('OfferComparison', () => {
         await screen.findByText('Couldn’t remove Globex from your account. Try again.'),
       ).toBeTruthy();
       expect(screen.getByDisplayValue('Globex')).toBeTruthy();
+    });
+
+    it('does not bring a removed offer back on the next visit', async () => {
+      runtime = createAppRuntime();
+      features.listJobOffers.mockResolvedValueOnce([
+        record(),
+        record({ id: 'srv-2', companyName: 'Globex' }),
+      ]);
+      features.deleteJobOffer.mockResolvedValueOnce({ ok: true, data: { deleted: true } });
+      const first = render(<OfferComparison currency="USD" />);
+      await screen.findByDisplayValue('Globex');
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Globex' }));
+      await waitFor(() => expect(screen.queryByDisplayValue('Globex')).toBeNull());
+      first.unmount();
+      await new Promise((resolve) => setTimeout(resolve, 5));
+
+      features.listJobOffers.mockResolvedValueOnce([record()]);
+      render(<OfferComparison currency="USD" />);
+      await waitFor(() => expect(features.listJobOffers).toHaveBeenCalledTimes(2));
+      expect(screen.queryByDisplayValue('Globex')).toBeNull();
     });
 
     it('clears saved offers from the account once confirmed, and keeps one it could not delete', async () => {

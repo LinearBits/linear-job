@@ -92,7 +92,14 @@ export function useApplicationsAIApply({
         setAiApplyingAppId((prev) => (prev === app.id ? null : prev));
       }
     },
-    [aiApplyLocked, aiApplyUpgradeAvailable, bridge, push, runtime.queryClient, startAIApplyUpgrade],
+    [
+      aiApplyLocked,
+      aiApplyUpgradeAvailable,
+      bridge,
+      push,
+      runtime.queryClient,
+      startAIApplyUpgrade,
+    ],
   );
 
   const handleQuickAIApplyClick = useCallback(

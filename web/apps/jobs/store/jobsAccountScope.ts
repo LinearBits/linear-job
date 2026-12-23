@@ -14,6 +14,7 @@
  */
 
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { readSignedInOwner } from '@/shell/jobsGuestPersistenceSeam';
 import { setNotificationAccountScopeResolver } from '@jobs/platform/api/notificationApi';
 
@@ -41,9 +42,7 @@ const DEFAULT_SCOPE: JobsAccountScopeState = {
   impersonating: false,
 };
 
-const JOBS_ACCOUNT_SCOPE_TOKEN = createRuntimeToken<JobsAccountScopeState>(
-  'jobs/account-scope',
-);
+const JOBS_ACCOUNT_SCOPE_TOKEN = createRuntimeToken<JobsAccountScopeState>('jobs/account-scope');
 
 function getScopeState(runtime: AppRuntime): JobsAccountScopeState {
   return runtime.get(JOBS_ACCOUNT_SCOPE_TOKEN, (rt) => {
@@ -56,21 +55,20 @@ function getScopeState(runtime: AppRuntime): JobsAccountScopeState {
   });
 }
 
-export function jobsPreferenceAccess(runtime?: AppRuntime) {
-  if (!runtime) return 'local';
+export function jobsPreferenceAccess(runtime: AppRuntime = currentAppRuntime()) {
   const state = getScopeState(runtime);
   if (state.impersonating || !state.writable) return 'readonly';
   return state.verified ? 'account' : 'local';
 }
 
 /** `userId` for a signed-in account, 'guest' otherwise. */
-export function jobsAccountScope(runtime?: AppRuntime): string {
-  return runtime ? getScopeState(runtime).scope : GUEST;
+export function jobsAccountScope(runtime: AppRuntime = currentAppRuntime()): string {
+  return getScopeState(runtime).scope;
 }
 
 /** False while the account is still unknown: callers keep changes in memory only. */
-export function jobsAccountScopeWritable(runtime?: AppRuntime): boolean {
-  return runtime ? getScopeState(runtime).writable : true;
+export function jobsAccountScopeWritable(runtime: AppRuntime = currentAppRuntime()): boolean {
+  return getScopeState(runtime).writable;
 }
 
 /**
@@ -78,10 +76,7 @@ export function jobsAccountScopeWritable(runtime?: AppRuntime): boolean {
  * keeps the base key itself, so guest data (and every test) reads where it
  * always has; an account gets its own key.
  */
-export function scopedJobsKey(
-  base: string,
-  account: string = GUEST,
-): string {
+export function scopedJobsKey(base: string, account: string = GUEST): string {
   return account === GUEST ? base : `${base}:account:${account}`;
 }
 
@@ -101,8 +96,11 @@ export interface JobsAuthState {
  * anonymous visitor) the scope is the last verified account on this browser,
  * and with none known nothing is written.
  */
-export function setJobsAccountScope(auth: JobsAuthState, runtime?: AppRuntime): string {
-  const state = runtime ? getScopeState(runtime) : null;
+export function setJobsAccountScope(
+  auth: JobsAuthState,
+  runtime: AppRuntime = currentAppRuntime(),
+): string {
+  const state = getScopeState(runtime);
   const impersonating = Boolean(auth.impersonating);
   let scope = GUEST;
   let writable = true;
@@ -126,7 +124,6 @@ export function setJobsAccountScope(auth: JobsAuthState, runtime?: AppRuntime): 
 }
 
 /** Test helper: back to the signed-out scope on the given runtime. */
-export function resetJobsAccountScopeForTests(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetJobsAccountScopeForTests(runtime: AppRuntime = currentAppRuntime()): void {
   Object.assign(getScopeState(runtime), DEFAULT_SCOPE);
 }

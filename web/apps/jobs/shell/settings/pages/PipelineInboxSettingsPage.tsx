@@ -10,6 +10,7 @@ import {
   WorkflowIcon,
 } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -93,7 +94,7 @@ function InboxSignatureAndSendSection({
   const signatureQuery = useQuery(
     {
       queryKey: ['jobs', 'mailSignature'],
-      staleTime: 0,
+      ...LIVE_READ,
       queryFn: ({ signal }) => getMailSignature(signal),
     },
     queryClient,

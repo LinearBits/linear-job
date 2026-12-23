@@ -107,10 +107,7 @@ export function useCompanionBridge() {
     [runtime, store],
   );
 
-  const openSidePanel = useCallback(
-    async () => sendBridgeCommand(store, 'openSidePanel'),
-    [store],
-  );
+  const openSidePanel = useCallback(async () => sendBridgeCommand(store, 'openSidePanel'), [store]);
 
   const setAiApplyRunner = useCallback(
     async (enabled: boolean) => {

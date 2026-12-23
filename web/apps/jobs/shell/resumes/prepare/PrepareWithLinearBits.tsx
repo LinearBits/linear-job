@@ -46,22 +46,26 @@ function useJobMatch(
   const query = useQuery(
     {
       queryKey: ['resumes', 'ats-job-match', settledMapping, jd, title],
-      queryFn: () =>
-        scoreResumeAgainstJob({
+      queryFn: async () => {
+        const scored = await scoreResumeAgainstJob({
           mapping: JSON.parse(settledMapping) as ResumeMapping,
           jobDescription: jd,
           ...(title ? { jobTitle: title } : {}),
-        }),
+        });
+        if (!scored.ok) throw new Error('Could not score this résumé');
+        return scored.result;
+      },
       enabled,
       staleTime: 60_000,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
 
   if (!enabled) return { status: 'idle' };
   if (query.isPending) return { status: 'loading' };
-  if (query.isError || !query.data?.ok) return { status: 'error' };
-  return { status: 'ready', result: query.data.result };
+  if (query.isError || !query.data) return { status: 'error' };
+  return { status: 'ready', result: query.data };
 }
 
 /** One missing skill from the posting match, with key review points inside Jobs. */

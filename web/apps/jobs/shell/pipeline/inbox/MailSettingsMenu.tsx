@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Link, useInRouterContext } from 'react-router-dom';
 import { ArrowUpRightIcon, Loader2Icon, Settings2Icon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -67,12 +68,13 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
     {
       queryKey: ['jobs', 'mail-signature'],
       queryFn: ({ signal }) => getMailSignature(signal),
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
   const savedSignature = signatureQuery.data ?? '';
-  const loadFailed = signatureQuery.isError && signatureQuery.data === undefined && !signatureQuery.isFetching;
+  const loadFailed =
+    signatureQuery.isError && signatureQuery.data === undefined && !signatureQuery.isFetching;
   const signature = draftSignature ?? signatureQuery.data ?? null;
 
   const saveSignature = async () => {

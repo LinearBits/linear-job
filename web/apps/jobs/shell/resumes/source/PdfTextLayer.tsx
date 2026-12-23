@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import type { PDFDocumentProxy, TextLayer } from 'pdfjs-dist';
 import { loadPdfJs } from './pdfjsLoader';
 import './pdfTextLayer.css';
@@ -12,10 +13,12 @@ import './pdfTextLayer.css';
  */
 export function PdfTextLayer({
   doc,
+  docKey,
   pageNumber,
   width,
 }: {
   doc: PDFDocumentProxy;
+  docKey: string;
   pageNumber: number;
   width: number;
 }) {
@@ -23,7 +26,7 @@ export function PdfTextLayer({
   const ref = useRef<HTMLDivElement>(null);
   const layerQuery = useQuery(
     {
-      queryKey: ['resumes', 'pdf-text-layer', doc.fingerprints?.[0] ?? '', pageNumber, width],
+      queryKey: ['resumes', 'pdf-text-layer', docKey, pageNumber, width],
       enabled: width > 0,
       queryFn: async ({ signal }) => {
         const container = ref.current;
@@ -43,19 +46,15 @@ export function PdfTextLayer({
         await layer.render().catch(() => undefined);
         return layer;
       },
-      staleTime: Infinity,
-      gcTime: 0,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
   useEffect(() => {
     const container = ref.current;
-    const layer = layerQuery.data;
-    return () => {
-      layer?.cancel();
-      container?.replaceChildren();
-    };
-  }, [layerQuery.data]);
+    return () => container?.replaceChildren();
+  }, [docKey, pageNumber, width]);
+  const layer = layerQuery.data;
+  useEffect(() => () => layer?.cancel(), [layer]);
   return <div ref={ref} aria-hidden data-text-runs="" className="rstudio-file__words" />;
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import {
   listApplicationMail,
   type ApplicationMailSummary,
@@ -102,7 +103,11 @@ export function useApplicationMail(
     const ids = key.split(',').filter(Boolean);
     const idSet = new Set(ids);
     const prev = batchStateRef.current;
-    if (prev.cycleKey !== cycleKey || prevCycleRef.current.revision !== revision || prevCycleRef.current.focusVersion !== focusVersion) {
+    if (
+      prev.cycleKey !== cycleKey ||
+      prevCycleRef.current.revision !== revision ||
+      prevCycleRef.current.focusVersion !== focusVersion
+    ) {
       prevCycleRef.current = { revision, focusVersion };
       readAt.current = Date.now();
       const freshBatches = chunkIds(ids, BATCH);
@@ -131,29 +136,37 @@ export function useApplicationMail(
             }),
           ),
         enabled: active,
-        staleTime: Infinity,
-        retry: false,
+        ...LIVE_READ,
       })),
     },
     runtime.queryClient,
   );
 
-  const visibleSet = useMemo(() => new Set(active ? key.split(',').filter(Boolean) : []), [active, key]);
+  const visibleSet = useMemo(
+    () => new Set(active ? key.split(',').filter(Boolean) : []),
+    [active, key],
+  );
 
+  const shown = useRef(emptyMap);
   // Serialize data updates so the returned Map reference stays stable when nothing changed.
   const combined = useMemo(() => {
     if (!active) return emptyMap;
     const next = new Map<string, ApplicationMailSummary>();
-    for (const result of results) {
-      if (!result.data) continue;
-      for (const row of result.data) {
+    results.forEach((result, index) => {
+      // Until a re-read answers, and when it fails, its roles keep their last badges.
+      const rows =
+        result.data ?? (batches[index] ?? []).flatMap((id) => shown.current.get(id) ?? []);
+      for (const row of rows) {
         if (visibleSet.has(row.applicationId) && row.threads > 0) {
           next.set(row.applicationId, row);
         }
       }
-    }
+    });
     return next;
-  }, [active, emptyMap, results, visibleSet]);
+  }, [active, batches, emptyMap, results, visibleSet]);
+  useEffect(() => {
+    shown.current = combined;
+  }, [combined]);
 
   return active ? combined : emptyMap;
 }

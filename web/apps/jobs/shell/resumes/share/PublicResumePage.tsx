@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Loader2Icon } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { pageTitle, useDocumentTitle } from '@/shell/jobsHostSeam';
 import { ResumeInsightLayer } from '@/shell/resume-insight/ResumeInsightLayer';
 import { ResumeTemplate } from '../ResumeTemplate';
@@ -29,8 +30,7 @@ function PublicResumeContent({ slug, preview }: PublicResumeViewProps) {
     {
       queryKey: ['resumes', 'public-share', slug, preview],
       queryFn: ({ signal }) => fetchSharedResume(slug, preview, signal),
-      staleTime: 30_000,
-      retry: false,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

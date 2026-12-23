@@ -24,9 +24,8 @@ interface GuestSaveFailureState {
   listeners: Set<() => void>;
 }
 
-const GUEST_SAVE_FAILURE_TOKEN = createRuntimeToken<GuestSaveFailureState>(
-  'jobs/guest-save-failure',
-);
+const GUEST_SAVE_FAILURE_TOKEN =
+  createRuntimeToken<GuestSaveFailureState>('jobs/guest-save-failure');
 
 function getState(runtime: AppRuntime): GuestSaveFailureState {
   return runtime.get(GUEST_SAVE_FAILURE_TOKEN, (rt) => {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { BadgeCheckIcon, Link2Icon, PlusIcon, SparklesIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
@@ -103,7 +104,7 @@ export function QuickAddDialog({
         return result.data;
       },
       enabled: loadResumes,
-      staleTime: Infinity,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

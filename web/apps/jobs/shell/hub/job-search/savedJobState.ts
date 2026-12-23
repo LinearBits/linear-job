@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   listCompanyWatches,
@@ -245,7 +246,9 @@ export function forgetBookmark(
     load(runtime, store, 'bookmarks', true);
     return;
   }
-  patch(runtime, store, snap.account, { bookmarks: snap.bookmarks.filter((b) => !sameJob(b, job)) });
+  patch(runtime, store, snap.account, {
+    bookmarks: snap.bookmarks.filter((b) => !sameJob(b, job)),
+  });
 }
 
 export function setCompanyWatched(runtime: AppRuntime, companyId: string, watched: boolean): void {
@@ -268,7 +271,9 @@ export function rememberMute(runtime: AppRuntime, mute: JobMuteItem): void {
     load(runtime, store, 'mutes', true);
     return;
   }
-  patch(runtime, store, snap.account, { mutes: [mute, ...snap.mutes.filter((m) => m.id !== mute.id)] });
+  patch(runtime, store, snap.account, {
+    mutes: [mute, ...snap.mutes.filter((m) => m.id !== mute.id)],
+  });
 }
 
 export function forgetMute(runtime: AppRuntime, id: string): void {
@@ -282,8 +287,7 @@ export function forgetMute(runtime: AppRuntime, id: string): void {
 }
 
 /** Test helper: drop every cached list and pending load on the given runtime. */
-export function resetSavedJobStateForTests(runtime?: AppRuntime): void {
-  if (!runtime) return;
+export function resetSavedJobStateForTests(runtime: AppRuntime = currentAppRuntime()): void {
   const store = getStore(runtime);
   store.state = emptyState(jobsAccountScope(runtime));
   store.inflight = {};

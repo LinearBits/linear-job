@@ -59,7 +59,9 @@ export function WorkspacePreview({
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+        defaultOptions: {
+          queries: { networkMode: 'always', retry: false, staleTime: Infinity, gcTime: 0 },
+        },
       }),
   );
   const name = file.path.split('/').pop() ?? file.path;
@@ -74,9 +76,7 @@ export function WorkspacePreview({
         const blob = await readFile(file, signal);
         signal.throwIfAborted();
         if (kind === 'text' || kind === 'document') {
-          return kind === 'document'
-            ? await documentText(blob, name, signal)
-            : await blob.text();
+          return kind === 'document' ? await documentText(blob, name, signal) : await blob.text();
         }
         if (kind === 'pdf') return blob;
         return URL.createObjectURL(blob.slice(0, blob.size, kind!));

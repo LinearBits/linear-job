@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { listResumeFormats } from './data/resumesApi';
 import {
@@ -24,8 +25,10 @@ export const DEGRADED_RESUME_FORMAT_RETRY_MS = 15_000;
 
 export const RESUME_FORMAT_QUERY_KEY = ['resumes', 'formats'] as const;
 
-export function resetResumeFormatCatalogCacheForTests(runtime?: AppRuntime): void {
-  runtime?.queryClient.removeQueries({ queryKey: RESUME_FORMAT_QUERY_KEY });
+export function resetResumeFormatCatalogCacheForTests(
+  runtime: AppRuntime = currentAppRuntime(),
+): void {
+  runtime.queryClient.removeQueries({ queryKey: RESUME_FORMAT_QUERY_KEY });
 }
 
 function catalogTtl(catalog: ResumeFormatCatalog): number {
@@ -63,6 +66,7 @@ export function useResumeFormats(enabled = true): ResumeFormatsState {
       queryKey: RESUME_FORMAT_QUERY_KEY,
       queryFn: () => listResumeFormats().catch(() => FALLBACK_RESUME_FORMAT_CATALOG),
       enabled,
+      networkMode: 'always',
       staleTime: (q) => catalogTtl(q.state.data ?? FALLBACK_RESUME_FORMAT_CATALOG),
       gcTime: RESUME_FORMAT_CATALOG_TTL_MS * 2,
     },

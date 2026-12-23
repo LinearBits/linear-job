@@ -78,11 +78,7 @@ export function MockInterviewSession({ id }: { id: string }) {
         id,
         position: currentPos,
         showSummary:
-          next.status === 'completed'
-            ? true
-            : navState?.id === id
-              ? navState.showSummary
-              : false,
+          next.status === 'completed' ? true : navState?.id === id ? navState.showSummary : false,
       });
     },
     [id, interview, navState, runtime.queryClient],

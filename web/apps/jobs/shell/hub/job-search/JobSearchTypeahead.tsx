@@ -90,7 +90,9 @@ export function JobSearchTypeahead({
     queryClient,
   );
 
-  const suggestions = shouldFetch ? (suggestionsQuery.data ?? EMPTY_SUGGESTIONS) : EMPTY_SUGGESTIONS;
+  const suggestions = shouldFetch
+    ? (suggestionsQuery.data ?? EMPTY_SUGGESTIONS)
+    : EMPTY_SUGGESTIONS;
   const settledFor = shouldFetch && suggestionsQuery.isFetched ? query : null;
 
   useEffect(() => {

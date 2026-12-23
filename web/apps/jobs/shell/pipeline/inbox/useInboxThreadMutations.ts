@@ -1,11 +1,7 @@
-import {
-  useState,
-  type Dispatch,
-  type MutableRefObject,
-  type SetStateAction,
-} from 'react';
+import { useState, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { statusLabel } from '@jobs/shell/hub/applications/pipelineMeta';
 import {
   fetchApplicationsPage,
@@ -129,27 +125,27 @@ export function useInboxThreadMutations({
             );
             return;
           }
-        const msg = result.mail;
-        if (!msg || msg.id === 0) {
-          if (replyStillOpen()) void loadThread(replyThreadId).catch(() => {});
-        } else if (replyStillOpen()) {
-          setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-        }
-        patchMailThread(replyThreadId, {
-          lastDirection: 'outbound',
-          lastMessageAt: msg?.receivedAt || new Date().toISOString(),
-          preview: `You: ${body.replace(/\s+/g, ' ').slice(0, 140)}`,
-        });
-        refreshCounts();
-      },
-      onUndo: () => {
-        const newer = readDraft(key).trim();
-        writeDraft(key, newer && newer !== body.trim() ? `${body}\n\n${newer}` : body);
-        if (replyStillOpen()) setComposerReload((value) => value + 1);
-      },
-      onError: (err) => {
-        if (replyStillOpen()) setReplyError(err.message || 'Could not send reply');
-      },
+          const msg = result.mail;
+          if (!msg || msg.id === 0) {
+            if (replyStillOpen()) void loadThread(replyThreadId).catch(() => {});
+          } else if (replyStillOpen()) {
+            setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
+          }
+          patchMailThread(replyThreadId, {
+            lastDirection: 'outbound',
+            lastMessageAt: msg?.receivedAt || new Date().toISOString(),
+            preview: `You: ${body.replace(/\s+/g, ' ').slice(0, 140)}`,
+          });
+          refreshCounts();
+        },
+        onUndo: () => {
+          const newer = readDraft(key).trim();
+          writeDraft(key, newer && newer !== body.trim() ? `${body}\n\n${newer}` : body);
+          if (replyStillOpen()) setComposerReload((value) => value + 1);
+        },
+        onError: (err) => {
+          if (replyStillOpen()) setReplyError(err.message || 'Could not send reply');
+        },
       },
       runtime,
     );
@@ -178,10 +174,10 @@ export function useInboxThreadMutations({
     activeSource === 'mail' && Boolean(active) && !active?.applicationId && !active?.deleted;
   const suggestAppsQuery = useQuery(
     {
-      queryKey: ['jobs', 'applications-page', 100],
+      queryKey: ['jobs', 'inbox-suggest-applications'],
       queryFn: async () => (await fetchApplicationsPage(100))?.applications ?? [],
       enabled: wantsSuggestion,
-      staleTime: Infinity,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

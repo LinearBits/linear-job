@@ -152,3 +152,28 @@ describe('useAiResumeAccess', () => {
     }
   });
 });
+
+it('stops asking after two failed re-checks and keeps the entitlement meanwhile', async () => {
+  vi.useFakeTimers();
+  try {
+    ent.ai = true;
+    fetchAccess.mockImplementation(
+      () => new Promise((_, reject) => setTimeout(() => reject(new Error('503')), 50)),
+    );
+    const allowed: boolean[] = [];
+    renderHook(
+      () => {
+        const access = useAiResumeAccess('test');
+        allowed.push(access.allowed);
+      },
+      { wrapper },
+    );
+    for (let elapsed = 0; elapsed < 120_000; elapsed += 1_000) {
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+    }
+    expect(fetchAccess).toHaveBeenCalledTimes(3);
+    expect(allowed.slice(allowed.indexOf(true))).not.toContain(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

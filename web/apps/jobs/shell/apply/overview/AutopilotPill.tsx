@@ -91,7 +91,9 @@ export function AutopilotPill() {
       setActionError(false);
       setAutopilot(kind)
         .then(
-          (next) => {
+          async (next) => {
+            // A poll that started during the request still holds the old status.
+            if (next) await queryClient.cancelQueries({ queryKey: AUTOPILOT_QUERY_KEY });
             if (!mountedRef.current) return;
             if (next) {
               queryClient.setQueryData<AutopilotStatus>(AUTOPILOT_QUERY_KEY, next);

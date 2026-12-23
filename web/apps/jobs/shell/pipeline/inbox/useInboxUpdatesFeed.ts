@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { listInbox, type JobsNotification } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PAGE_SIZE, isMailNotification, mergeFreshFirstPage } from './mailThreadsHelpers';
 
@@ -33,7 +34,7 @@ export function useInboxUpdatesFeed({
       queryKey: ['jobs', 'inbox-updates', searchText, retryKey],
       queryFn: () => listInbox({ q: searchText, limit: PAGE_SIZE, source: 'updates' }),
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );

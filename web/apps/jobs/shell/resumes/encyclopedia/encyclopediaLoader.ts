@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getLiveTechSkillCategories,
@@ -110,9 +111,7 @@ interface EncyclopediaCacheState {
   inflight: Promise<EncyclopediaCatalog> | null;
 }
 
-const ENCYCLOPEDIA_TOKEN = createRuntimeToken<EncyclopediaCacheState>(
-  'jobs/encyclopedia-catalog',
-);
+const ENCYCLOPEDIA_TOKEN = createRuntimeToken<EncyclopediaCacheState>('jobs/encyclopedia-catalog');
 
 function getCache(runtime: AppRuntime): EncyclopediaCacheState {
   return runtime.get(ENCYCLOPEDIA_TOKEN, (rt) => {
@@ -180,8 +179,10 @@ function loadStaticCatalog(cache?: EncyclopediaCacheState): Promise<Encyclopedia
   return task;
 }
 
-export async function loadEncyclopediaCatalog(runtime?: AppRuntime): Promise<EncyclopediaCatalog> {
-  const cache = runtime ? getCache(runtime) : undefined;
+export async function loadEncyclopediaCatalog(
+  runtime: AppRuntime = currentAppRuntime(),
+): Promise<EncyclopediaCatalog> {
+  const cache = getCache(runtime);
   const staticCatalog = await loadStaticCatalog(cache);
   return mergeWithLive(staticCatalog, cache);
 }
@@ -200,10 +201,17 @@ export function useEncyclopediaCatalog(enabled = true): {
   const query = useQuery(
     {
       queryKey: ['jobs', 'encyclopedia', 'static-catalog'],
-      queryFn: () => loadStaticCatalog(getCache(runtime)),
+      queryFn: async () => {
+        const cache = getCache(runtime);
+        await loadStaticCatalog(cache);
+        // Its fallback is not an answer to keep: the next visit downloads again.
+        if (!cache.staticCatalog) throw new Error('Encyclopedia catalog unavailable');
+        return cache.staticCatalog;
+      },
       enabled,
       staleTime: Infinity,
       gcTime: Infinity,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
@@ -222,5 +230,8 @@ export function useEncyclopediaCatalog(enabled = true): {
     return staticCatalog;
   }, [enabled, live, staticCatalog]);
 
-  return { catalog, ready: enabled && (query.isSuccess || live.skills.length > 0) };
+  return {
+    catalog,
+    ready: enabled && (query.isSuccess || query.isError || live.skills.length > 0),
+  };
 }

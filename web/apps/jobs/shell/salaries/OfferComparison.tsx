@@ -12,6 +12,7 @@ import {
   XIcon,
 } from 'lucide-react';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { cn } from '@/lib/utils/cn';
@@ -157,9 +158,9 @@ export function OfferComparison({
 
   const serverOffersQuery = useQuery(
     {
-      queryKey: ['jobs', 'jobOffers'],
+      queryKey: ['jobs', 'jobOffers', currency],
       enabled: signedIn,
-      staleTime: 0,
+      ...LIVE_READ,
       queryFn: () => listJobOffers(),
     },
     queryClient,

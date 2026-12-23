@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /** The billing meter that caps how many jobs a plan adds or applies to a day. */
@@ -56,11 +57,11 @@ export function noteDailyJobLimitResponse(status: number, body: unknown): void {
   });
 }
 
-export function dailyJobLimit(runtime?: AppRuntime): DailyJobLimit | null {
-  return runtime ? getState(runtime).current : null;
+export function dailyJobLimit(runtime: AppRuntime = currentAppRuntime()): DailyJobLimit | null {
+  return getState(runtime).current;
 }
 
-export function clearDailyJobLimit(runtime?: AppRuntime): void {
+export function clearDailyJobLimit(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) setOnRuntime(runtime, null);
   emit(null);
 }

@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { currentAccountSession } from '@/lib/session/accountSession';
 import type { ParsedResume, ParserResult } from './types';
 
 /**
@@ -37,7 +38,12 @@ const PARSER_SESSION_TOKEN = createRuntimeToken<ParserSessionStore>('jobs/resume
 function getStore(runtime: AppRuntime): ParserSessionStore {
   return runtime.get(PARSER_SESSION_TOKEN, (rt) => {
     const store: ParserSessionStore = { session: EMPTY, listeners: new Set() };
+    let departures = currentAccountSession().departureCount;
+    // A visitor who signs in to keep the résumé keeps it; only a departing account's is dropped.
     rt.onAccountReset(() => {
+      const { departureCount } = currentAccountSession();
+      if (departureCount === departures) return;
+      departures = departureCount;
       store.session = EMPTY;
       for (const listener of store.listeners) listener();
     });
@@ -60,11 +66,7 @@ export function resetParserSession(runtime: AppRuntime): void {
 }
 
 /** Puts a fresh reading on screen, in place of whatever was there. */
-export function openReading(
-  runtime: AppRuntime,
-  sourceLabel: string,
-  result: ParserResult,
-): void {
+export function openReading(runtime: AppRuntime, sourceLabel: string, result: ParserResult): void {
   update(runtime, { ...EMPTY, sourceLabel, result, originalResult: result });
 }
 

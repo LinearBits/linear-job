@@ -6,6 +6,7 @@
  * never drops a send.
  */
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { mailSendErrorText } from './mailText';
 
@@ -171,11 +172,7 @@ async function fire(state: MailOutboxState, id: string): Promise<void> {
   }
 }
 
-function queueOnState<T>(
-  state: MailOutboxState,
-  id: string,
-  options: QueueMailOptions<T>,
-): string {
+function queueOnState<T>(state: MailOutboxState, id: string, options: QueueMailOptions<T>): string {
   const delayMs = Math.max(0, options.delayMs ?? getUndoSeconds() * 1000);
   const entry: Entry<T> = {
     item: { id, label: options.label, status: 'pending', dueAt: Date.now() + delayMs, delayMs },
@@ -285,22 +282,27 @@ export function attachMailOutboxRuntime(runtime: AppRuntime): () => void {
   };
 }
 
-export function subscribeOutbox(listener: () => void, runtime?: AppRuntime): () => void {
-  if (!runtime) return () => {};
+export function subscribeOutbox(
+  listener: () => void,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
   const state = getState(runtime);
   state.listeners.add(listener);
   return () => state.listeners.delete(listener);
 }
 
-export function outboxSnapshot(runtime?: AppRuntime): OutboxItem[] {
-  return runtime ? getState(runtime).snapshot : [];
+export function outboxSnapshot(runtime: AppRuntime = currentAppRuntime()): OutboxItem[] {
+  return getState(runtime).snapshot;
 }
 
 /**
  * Queue a send. With a zero delay it goes out at once (still through the
  * outbox, so a failure shows a Retry). Returns the outbox id.
  */
-export function queueMailSend<T>(options: QueueMailOptions<T>, runtime?: AppRuntime): string {
+export function queueMailSend<T>(
+  options: QueueMailOptions<T>,
+  runtime: AppRuntime = currentAppRuntime(),
+): string {
   const id = `outbox-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   if (runtime) return queueOnState(getState(runtime), id, options);
   dispatchCmd({ kind: 'queue', id, options: options as QueueMailOptions<unknown> });
@@ -308,12 +310,12 @@ export function queueMailSend<T>(options: QueueMailOptions<T>, runtime?: AppRunt
 }
 
 /** Take a pending send back; false once it has started sending. */
-export function undoMailSend(id: string, runtime?: AppRuntime): boolean {
+export function undoMailSend(id: string, runtime: AppRuntime = currentAppRuntime()): boolean {
   if (runtime) return undoOnState(getState(runtime), id);
   return dispatchCmd({ kind: 'undo', id });
 }
 
-export function sendMailNow(id: string, runtime?: AppRuntime): void {
+export function sendMailNow(id: string, runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) {
     void fire(getState(runtime), id);
     return;
@@ -321,12 +323,15 @@ export function sendMailNow(id: string, runtime?: AppRuntime): void {
   dispatchCmd({ kind: 'sendNow', id });
 }
 
-export function restoreFailedMailSend(id: string, runtime?: AppRuntime): boolean {
+export function restoreFailedMailSend(
+  id: string,
+  runtime: AppRuntime = currentAppRuntime(),
+): boolean {
   if (runtime) return restoreFailedOnState(getState(runtime), id);
   return dispatchCmd({ kind: 'restoreFailed', id });
 }
 
-export function hasPendingMail(runtime?: AppRuntime): boolean {
+export function hasPendingMail(runtime: AppRuntime = currentAppRuntime()): boolean {
   if (runtime) return hasPendingOnState(getState(runtime));
   if (typeof window === 'undefined' || typeof Event !== 'function') return false;
   const event = new Event(OUTBOX_HAS_PENDING_EVENT, { cancelable: true });
@@ -337,7 +342,7 @@ export function hasPendingMail(runtime?: AppRuntime): boolean {
 /** Queue a draft for the outbox bar to reopen. */
 export function restoreComposeDraft(
   draft: Omit<RestoredComposeDraft, 'id'>,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): void {
   if (runtime) {
     restoreDraftOnState(getState(runtime), draft);
@@ -346,19 +351,23 @@ export function restoreComposeDraft(
   dispatchCmd({ kind: 'restoreDraft', draft });
 }
 
-export function subscribeRestoredDrafts(listener: () => void, runtime?: AppRuntime): () => void {
-  if (!runtime) return () => {};
+export function subscribeRestoredDrafts(
+  listener: () => void,
+  runtime: AppRuntime = currentAppRuntime(),
+): () => void {
   const state = getState(runtime);
   state.draftListeners.add(listener);
   return () => state.draftListeners.delete(listener);
 }
 
-export function restoredDraftsSnapshot(runtime?: AppRuntime): RestoredComposeDraft[] {
-  return runtime ? getState(runtime).restoredDrafts : [];
+export function restoredDraftsSnapshot(
+  runtime: AppRuntime = currentAppRuntime(),
+): RestoredComposeDraft[] {
+  return getState(runtime).restoredDrafts;
 }
 
 /** The reopened draft was sent again or deliberately closed. */
-export function settleRestoredDraft(id: string, runtime?: AppRuntime): void {
+export function settleRestoredDraft(id: string, runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) {
     settleDraftOnState(getState(runtime), id);
     return;
@@ -367,7 +376,7 @@ export function settleRestoredDraft(id: string, runtime?: AppRuntime): void {
 }
 
 /** Test helper: forget every queued send without running it. */
-export function resetOutboxForTests(runtime?: AppRuntime): void {
+export function resetOutboxForTests(runtime: AppRuntime = currentAppRuntime()): void {
   if (runtime) {
     clearOutboxState(getState(runtime));
     return;

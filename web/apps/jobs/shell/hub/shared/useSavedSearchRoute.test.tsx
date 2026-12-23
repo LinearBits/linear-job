@@ -1,6 +1,7 @@
 /**
  * @vitest-environment happy-dom
  */
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SavedSearch } from '@jobs/shell/jobs/data/jobsApi';
@@ -235,4 +236,24 @@ describe('useSavedSearchRoute', () => {
     );
     expect(onUnsubscribed).toHaveBeenCalledTimes(1);
   });
+});
+
+it('turns an alert off once, whatever the session does next', async () => {
+  vi.clearAllMocks();
+  mockPlatformFetchResult.mockResolvedValue(listOk([savedSearch]));
+  mockUpdateSavedSearch.mockResolvedValue({ ok: true, data: savedSearch });
+  renderHook(() =>
+    useSavedSearchRoute({
+      active: true,
+      authLoading: false,
+      isAnonymous: false,
+      savedSearchId: 'saved-1',
+      unsubscribe: true,
+      onUnsubscribed: vi.fn(),
+    }),
+  );
+  await waitFor(() => expect(mockUpdateSavedSearch).toHaveBeenCalledTimes(1));
+  await act(async () => currentAppRuntime().refreshAccountState());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+  expect(mockUpdateSavedSearch).toHaveBeenCalledTimes(1);
 });

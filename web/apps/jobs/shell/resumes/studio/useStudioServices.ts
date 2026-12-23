@@ -45,9 +45,12 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
       enabled,
       staleTime: fresh ? 0 : Infinity,
       retry: false,
+      networkMode: 'always',
     },
     runtime.queryClient,
   );
+
+  const unconfirmed = fresh && !query.isFetchedAfterMount;
 
   const refresh = useCallback(() => {
     resetAiResumeAccessCache(runtime);
@@ -75,8 +78,8 @@ export function useResumeAiRoute({ enabled = true, fresh = false } = {}): {
   }, [account, refresh, enabled]);
 
   return {
-    route: enabled ? (fresh && query.isError ? null : (query.data ?? null)) : null,
-    loading: enabled && query.isPending,
+    route: enabled ? (unconfirmed || (fresh && query.isError) ? null : (query.data ?? null)) : null,
+    loading: enabled && (query.isPending || unconfirmed),
     refresh,
   };
 }

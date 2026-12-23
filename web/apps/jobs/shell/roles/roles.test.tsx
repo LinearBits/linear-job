@@ -188,3 +188,12 @@ describe('role searches', () => {
     expect(within(list).getByRole('button', { name: /Main search\s*4 tracked/ })).toBeTruthy();
   });
 });
+
+it('keeps this tab in its role when another tab switches', () => {
+  setActiveRole({ id: 'd1', name: 'Data engineer' });
+  const other = JSON.stringify({ id: 'm9', name: 'Other tab' });
+  window.localStorage.setItem('jobs.activeRole', other);
+  window.dispatchEvent(new StorageEvent('storage', { key: 'jobs.activeRole', newValue: other }));
+  expect(getActiveRole()?.id).toBe('d1');
+  setActiveRole(null);
+});

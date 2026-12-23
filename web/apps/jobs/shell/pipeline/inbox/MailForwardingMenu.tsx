@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { LIVE_READ } from '@jobs/platform/api/liveRead';
 import { ForwardIcon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -37,13 +38,14 @@ export function MailForwardingFields({ focusOnLoad = false }: { focusOnLoad?: bo
     {
       queryKey: ['jobs', 'mail-forwarding'],
       queryFn: ({ signal }) => getMailForwarding(signal),
-      staleTime: 0,
+      ...LIVE_READ,
     },
     runtime.queryClient,
   );
   const settings = forwardingQuery.data?.forwarding ?? null;
   const labels = forwardingQuery.data?.labels ?? [];
-  const failed = saveFailed || (!settings && forwardingQuery.isError && !forwardingQuery.isFetching);
+  const failed =
+    saveFailed || (!settings && forwardingQuery.isError && !forwardingQuery.isFetching);
   const loaded = settings !== null;
   useEffect(() => {
     if (focusOnLoad && loaded) first.current?.focus();

@@ -1,4 +1,5 @@
 import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { currentAppRuntime } from '@/lib/runtime/currentAppRuntime';
 import { onApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { computeAccountFingerprint } from './accountFingerprint';
 import { resolvedAppTheme } from './companionCapabilities';
@@ -183,31 +184,22 @@ export function updateBridgeState(
   }
 }
 
-export function companionPairsWithCodes(runtime?: AppRuntime): boolean {
-  const state = runtime ? getBridgeSnapshot(getBridgeStore(runtime)) : readInitialSnapshot();
+export function companionPairsWithCodes(runtime: AppRuntime = currentAppRuntime()): boolean {
+  const state = getBridgeSnapshot(getBridgeStore(runtime));
   if (state.capabilities.length > 0) return state.capabilities.includes('pairing-codes');
   const version = state.version ?? readMarker() ?? '';
   return Boolean(version) && versionAtLeast(version, '0.9.0');
 }
 
-export function companionPairingPending(runtime?: AppRuntime): boolean {
-  const state = runtime ? getBridgeSnapshot(getBridgeStore(runtime)) : readInitialSnapshot();
+export function companionPairingPending(runtime: AppRuntime = currentAppRuntime()): boolean {
+  const state = getBridgeSnapshot(getBridgeStore(runtime));
   return state.pairingPending;
 }
 
 export function onCompanionApplicationsChanged(
   listener: (ids: string[]) => void,
-  runtime?: AppRuntime,
+  runtime: AppRuntime = currentAppRuntime(),
 ): () => void {
-  if (!runtime) {
-    if (typeof window === 'undefined') return () => {};
-    const handler = (event: Event) => {
-      const ids = (event as CustomEvent<string[]>).detail;
-      if (Array.isArray(ids) && ids.length > 0) listener(ids);
-    };
-    window.addEventListener(COMPANION_APPS_CHANGED_EVENT, handler);
-    return () => window.removeEventListener(COMPANION_APPS_CHANGED_EVENT, handler);
-  }
   const store = getBridgeStore(runtime);
   store.changeListeners.add(listener);
   const release = subscribeBridge(store, () => undefined);
@@ -391,9 +383,9 @@ function attachBridge(store: CompanionBridgeStore): void {
       return;
     }
     if (!state.capabilities.includes('applicationsChanged')) return;
-    void sendBridgeCommand(store, 'applicationsChanged', { ids: ids.slice(0, MAX_EVENT_IDS) }).catch(
-      () => undefined,
-    );
+    void sendBridgeCommand(store, 'applicationsChanged', {
+      ids: ids.slice(0, MAX_EVENT_IDS),
+    }).catch(() => undefined);
   });
   void refreshBridge(store);
 

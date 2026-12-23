@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getJobStats,
@@ -471,7 +471,8 @@ export function useJobsCatalog({
     {
       queryKey: ['jobs', 'catalog-stats'],
       enabled,
-      queryFn: () => getJobStats().catch(() => null),
+      queryFn: () => getJobStats(),
+      placeholderData: keepPreviousData,
       staleTime: 0,
       retry: false,
     },

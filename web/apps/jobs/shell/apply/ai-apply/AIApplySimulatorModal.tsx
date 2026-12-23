@@ -137,8 +137,10 @@ export function AIApplySimulatorModal({
         attempt,
       ],
       enabled: isOpen && hasTarget,
-      staleTime: 0,
+      staleTime: Infinity,
       gcTime: 0,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
       queryFn: () =>
         simulateAIApply(target.jobId, target.applicationId, useAi ? { useAi: true } : undefined),
     },

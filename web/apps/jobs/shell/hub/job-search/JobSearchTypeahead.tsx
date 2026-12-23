@@ -72,18 +72,14 @@ export function JobSearchTypeahead({
       queryKey: ['jobs', 'typeahead-radar', query],
       enabled: shouldFetch,
       queryFn: async () => {
-        try {
-          const dataset = await loadCompanyRadar();
-          return filterRadarCompanies(dataset.companies, { query })
-            .slice(0, 8)
-            .map((c): JobSearchSuggestion => ({
-              kind: 'company',
-              label: c.n,
-              companySlug: c.s,
-            }));
-        } catch {
-          return EMPTY_SUGGESTIONS;
-        }
+        const dataset = await loadCompanyRadar();
+        return filterRadarCompanies(dataset.companies, { query })
+          .slice(0, 8)
+          .map((c): JobSearchSuggestion => ({
+            kind: 'company',
+            label: c.n,
+            companySlug: c.s,
+          }));
       },
       retry: false,
     },

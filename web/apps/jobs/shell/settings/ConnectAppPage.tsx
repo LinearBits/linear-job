@@ -207,6 +207,7 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
       queryKey: ['jobs', 'oauthClient', request.clientId, request.redirectUri],
       staleTime: 0,
       gcTime: 0,
+      refetchOnWindowFocus: false,
       queryFn: async () => {
         const info = await getOAuthClient(request.clientId);
         if (
@@ -223,11 +224,12 @@ function Consent({ request, impersonating }: { request: ConnectRequest; imperson
     },
     queryClient,
   );
-  const problem = clientQuery.isError
-    ? 'LinearBits could not verify this app. Start again from your assistant.'
-    : clientQuery.data && !clientQuery.data.ok
-      ? clientQuery.data.problem
-      : null;
+  const problem =
+    !clientQuery.data && clientQuery.isError
+      ? 'LinearBits could not verify this app. Start again from your assistant.'
+      : clientQuery.data && !clientQuery.data.ok
+        ? clientQuery.data.problem
+        : null;
   const client = clientQuery.data?.ok ? clientQuery.data.client : null;
 
   if (problem) return <ConnectionError message={problem} />;

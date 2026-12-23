@@ -1,5 +1,6 @@
-import { Suspense, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { registerJobsGuestMigrator } from '@jobs/shell/guestPersistence/jobsGuestMigrator';
 import { useJobsPrivateSurface } from '@jobs/hooks/useJobsPrivateSurface';
@@ -40,10 +41,6 @@ import './styles/jobs-design.css';
 import './styles/jobs-command.css';
 
 export { preloadJobsRoute } from '@jobs/shell/jobsPages';
-
-// Guest pipeline, résumés, letters, and answers move to the account through
-// Learn's app-wide sign-in migration once this module has loaded.
-registerJobsGuestMigrator();
 
 /** A Jobs address with no page: say so, with the way back. */
 function JobsNotFound() {
@@ -232,6 +229,12 @@ export function JobsRoutes() {
  * `MemoryRouter` in unit tests).
  */
 export function JobsAppBody() {
+  const runtime = useAppRuntime();
+  // Guest pipeline, résumés, letters, and answers move to the account through
+  // Learn's app-wide sign-in migration once this module mounts.
+  useEffect(() => {
+    registerJobsGuestMigrator(runtime);
+  }, [runtime]);
   return (
     <JobsConnectAIProvider>
       <Suspense fallback={<JobsPageFallback />}>

@@ -221,6 +221,14 @@ func TestMCPTrackerLifecycleAndResumePII(t *testing.T) {
 		t.Fatalf("log_contact_touch failed: %s", out)
 	}
 
+	// compMin > compMax and invalid companyId return clean user errors
+	if out := call([]string{scopeRead, scopeWrite}, "create_application", `{"title":"Bad Comp","company":"Acme","compMin":200000,"compMax":100000}`); !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("expected compMin > compMax rejection: %s", out)
+	}
+	if out := call([]string{scopeRead, scopeWrite}, "create_contact", `{"fullName":"Bad Co","companyId":"not-a-uuid"}`); !strings.Contains(out, `"isError":true`) {
+		t.Fatalf("expected invalid companyId rejection: %s", out)
+	}
+
 	// get_resume redacts contact PII without profile:read and includes it with profile:read
 	rid := "33333333-3333-3333-3333-333333333333"
 	redacted := call([]string{scopeRead}, "get_resume", `{"resumeId":"`+rid+`"}`)

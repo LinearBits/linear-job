@@ -59,6 +59,9 @@ func mcpCreateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 	}
 	_, compMin := optIntArg(args, "compMin")
 	_, compMax := optIntArg(args, "compMax")
+	if compMin != nil && compMax != nil && *compMin > *compMax {
+		return nil, mcpUserError{"compMin cannot exceed compMax."}
+	}
 	compCurrency := strings.ToUpper(argString(args, "compCurrency"))
 	if compCurrency != "" && !payCurrencies[compCurrency] {
 		return nil, mcpUserError{"Invalid compCurrency."}
@@ -201,6 +204,9 @@ func mcpUpdateApplication(ctx context.Context, h *Handler, p *jobcontract.Profil
 	}
 	if present, val := optIntArg(args, "compMax"); present {
 		upd.SetCompMax, upd.CompMax = true, val
+	}
+	if upd.CompMin != nil && upd.CompMax != nil && *upd.CompMin > *upd.CompMax {
+		return nil, mcpUserError{"compMin cannot exceed compMax."}
 	}
 	if _, ok := args["compCurrency"]; ok {
 		cur := strings.ToUpper(argString(args, "compCurrency"))

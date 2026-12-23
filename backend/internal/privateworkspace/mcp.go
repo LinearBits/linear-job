@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 )
@@ -112,13 +114,13 @@ func (ws *Workspace) SaveTrackerForAdmin(ctx context.Context, p *jobcontract.Pro
 	if !ws.IsAdminProfile(p) {
 		return 0, ErrNotFound
 	}
-	if len(raw) == 0 || len(raw) > MaxTrackerLimit {
+	if len(raw) == 0 || len(raw) > MaxTrackerLimit || !utf8.Valid(raw) {
 		return 0, ErrInvalid
 	}
 	var update trackerUpdate
 	dec := json.NewDecoder(strings.NewReader(string(raw)))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&update); err != nil ||
+	if err := dec.Decode(&update); err != nil || dec.Decode(new(any)) != io.EOF ||
 		!workspaceID.MatchString(update.FileID) || !workspaceDigest.MatchString(update.SHA256) ||
 		update.Revision == nil || *update.Revision < 0 || *update.Revision >= maxTrackerRevision || !update.State.valid() {
 		return 0, ErrInvalid

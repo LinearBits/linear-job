@@ -122,6 +122,11 @@ func TestWorkspaceMCPAdminAndRevisionLocking(t *testing.T) {
 		t.Fatalf("expected ErrConflict on stale revision, got %v", err)
 	}
 
+	// Trailing JSON garbage must be rejected
+	if _, err := ws.SaveTrackerForAdmin(ctx, admin, append(append([]byte(nil), payload...), []byte(` {"extra":true}`)...)); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected ErrInvalid on trailing JSON, got %v", err)
+	}
+
 	// Reminders count overdue properly
 	rem, err := ws.RemindersForAdmin(ctx, admin, "2026-12-22")
 	if err != nil || !rem.Initialized || rem.Due != 1 || rem.Overdue != 1 || rem.Revision != 1 {

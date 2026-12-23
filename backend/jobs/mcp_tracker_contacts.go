@@ -106,10 +106,16 @@ func mcpCreateContact(ctx context.Context, h *Handler, p *jobcontract.Profile, a
 	if leadStatus != "" && !validLeadStatus(leadStatus) {
 		return nil, mcpUserError{"Invalid leadStatus."}
 	}
+	companyID := argString(args, "companyId")
+	if companyID != "" {
+		if _, err := database.ParseUUID(companyID); err != nil {
+			return nil, mcpUserError{"Invalid companyId."}
+		}
+	}
 	presentTags, tags := optStringSlice(args, "tags")
 	contact, err := store.CreateContact(ctx, ContactInput{
 		ProfileID:         p.ID,
-		CompanyID:         argString(args, "companyId"),
+		CompanyID:         companyID,
 		CompanyName:       clampLen(argString(args, "companyName"), maxTitleLen),
 		FullName:          fullName,
 		Role:              clampLen(argString(args, "role"), maxTitleLen),
@@ -162,7 +168,13 @@ func mcpUpdateContact(ctx context.Context, h *Handler, p *jobcontract.Profile, a
 		Notes:        existing.Notes,
 	}
 	if _, ok := args["companyId"]; ok {
-		in.CompanyID = argString(args, "companyId")
+		cid := argString(args, "companyId")
+		if cid != "" {
+			if _, err := database.ParseUUID(cid); err != nil {
+				return nil, mcpUserError{"Invalid companyId."}
+			}
+		}
+		in.CompanyID = cid
 	}
 	if _, ok := args["companyName"]; ok {
 		in.CompanyName = clampLen(argString(args, "companyName"), maxTitleLen)

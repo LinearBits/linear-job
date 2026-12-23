@@ -115,7 +115,7 @@ func (h *Handler) mcpTrackerTools(ctx context.Context, p *jobcontract.Profile, a
 	add(mcp.Tool{
 		Name: "log_follow_up", Title: "Log external follow-up or update cadence", Scope: scopeWrite,
 		Annotations: mcp.Hints{Destructive: false, Idempotent: false, OpenWorld: false},
-		Description: "Record an outside follow-up you already sent (email, LinkedIn, call, meeting, other), mark a follow-up done, or snooze it. Never sends emails. Confirm before calling.",
+		Description: "Record an outside follow-up you already sent (email, LinkedIn, call, meeting, other), mark a follow-up done, or snooze it. Never sends emails. When both applicationId and contactId are passed, targetType chooses which cadence updates (default: application) and the other ID links the touch. Confirm before calling.",
 		InputSchema: mcp.Input(mcp.Fields{
 			"action":        mcp.Choice("log_outreach", "done", "snooze"),
 			"targetType":    mcp.Choice("application", "contact"),

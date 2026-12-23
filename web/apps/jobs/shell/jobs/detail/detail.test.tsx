@@ -8,6 +8,7 @@ vi.mock('@/platform/api/contentApi', async (importOriginal) => ({
 
 import type { JobDetail, JobEvent, JobRequirementVerdict } from '@jobs/lib/types/jobTypes';
 import { setLiveTechSkills } from '@/content/techSkillsLive';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { JobFactsRail, resolveCompensation, resolveCompProvenance } from './JobFactsRail';
 import { JobLifeTimeline } from './JobLifeTimeline';
 import { JobSectionList } from './JobSectionList';
@@ -15,8 +16,9 @@ import { PostingConfidence } from './PostingConfidenceCard';
 import { RequirementChecklist } from './RequirementChecklist';
 import { hasStructuredContent, resolveJobIntel } from './jobIntel';
 
+const runtime = createTestRuntime();
 afterEach(() => {
-  setLiveTechSkills(null);
+  setLiveTechSkills(null, runtime);
 });
 
 const POSTING = `Ashby is hiring a Solutions Engineer to join the Customer Engineering team, working remotely. You'll work primarily with TypeScript, Go, PostgreSQL and AWS on systems used by millions.
@@ -92,26 +94,30 @@ describe('resolveJobIntel', () => {
   });
 
   it('unions encyclopedia-only catalog hits into the stack', () => {
-    setLiveTechSkills({
-      skills: [
-        {
-          id: 'pinecone',
-          name: 'Pinecone',
-          lexiconName: 'Pinecone',
-          kind: 'tool',
-          categoryIds: [],
-          aliases: ['pinecone db'],
-          summary: 'Vector database',
-        },
-      ],
-      categories: [],
-    });
+    setLiveTechSkills(
+      {
+        skills: [
+          {
+            id: 'pinecone',
+            name: 'Pinecone',
+            lexiconName: 'Pinecone',
+            kind: 'tool',
+            categoryIds: [],
+            aliases: ['pinecone db'],
+            summary: 'Vector database',
+          },
+        ],
+        categories: [],
+      },
+      runtime,
+    );
     const intel = resolveJobIntel(
       job({
         title: 'ML Engineer',
         description: `${'x'.repeat(420)} Experience with Pinecone db required.`,
         skills: ['java'],
       }),
+      runtime,
     );
     expect(intel!.skills.map((s) => s.toLowerCase())).toEqual(
       expect.arrayContaining(['java', 'pinecone']),

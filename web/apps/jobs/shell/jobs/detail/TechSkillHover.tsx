@@ -26,6 +26,7 @@ import {
   PlusIcon,
   SparklesIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
 import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
@@ -66,6 +67,7 @@ export function TechSkillHoverBody({
   onAddSkill?: (skillName: string) => void;
   inResume?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const { encyclopediaOn } = useSkillVocabulary();
   const [pivotedKey, setPivotedKey] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<HoverTab>('overview');
@@ -76,8 +78,8 @@ export function TechSkillHoverBody({
   }, [skillKey]);
 
   const effectiveKey = pivotedKey ?? skillKey;
-  const entry = encyclopediaOn ? skillEntryFor(effectiveKey) : null;
-  const label = entry?.name || skillLabel(effectiveKey);
+  const entry = encyclopediaOn ? skillEntryFor(effectiveKey, runtime) : null;
+  const label = entry?.name || skillLabel(effectiveKey, runtime);
   const summary = entry?.summary || `${label} — a technology this mentions.`;
   const signals = entry?.resumeSignals ?? null;
   const reviewPoints = entry?.reviewPoints?.slice(0, 3) ?? [];
@@ -107,7 +109,7 @@ export function TechSkillHoverBody({
         <div className="flex items-center gap-2 min-w-0">
           <span className="tech-skill-hover__icon-badge">
             <TechSkillIcon
-              skillId={skillIdFor(effectiveKey) ?? entry?.id ?? undefined}
+              skillId={skillIdFor(effectiveKey, runtime) ?? entry?.id ?? undefined}
               lucideName={entry?.icon}
               size="sm"
             />
@@ -378,7 +380,8 @@ export function SkillChipMark({
   showInfo?: boolean;
   className?: string;
 }) {
-  const label = skillLabel(name);
+  const runtime = useAppRuntime();
+  const label = skillLabel(name, runtime);
   return (
     <span
       className={cn('tech-skill-chip-mark', missing && 'tech-skill-chip-mark--missing', className)}
@@ -390,8 +393,8 @@ export function SkillChipMark({
     >
       {withIcon ? (
         <TechSkillIcon
-          skillId={skillIdFor(name) ?? undefined}
-          lucideName={skillEntryFor(name)?.icon}
+          skillId={skillIdFor(name, runtime) ?? undefined}
+          lucideName={skillEntryFor(name, runtime)?.icon}
           size="2xs"
         />
       ) : null}
@@ -402,9 +405,12 @@ export function SkillChipMark({
 }
 
 /** Wrap skill mentions in SkillTextMark (longest match wins on overlap). */
-export function highlightJobSkills(text: string): ReactNode {
+export function highlightJobSkills(
+  text: string,
+  runtime?: Parameters<typeof findSkillSpans>[1],
+): ReactNode {
   if (!text) return text;
-  const spans = findSkillSpans(text);
+  const spans = findSkillSpans(text, runtime);
   if (spans.length === 0) return text;
 
   const nodes: ReactNode[] = [];

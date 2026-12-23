@@ -18,6 +18,7 @@
  * catalog hits (when the Tech Skills KB catalog is cached).
  */
 
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { JobDetail } from '@jobs/lib/types/jobTypes';
 import {
   buildJobDigest,
@@ -54,9 +55,9 @@ const MIN_STRUCTURED_CHARS = 400;
 const MAX_STACK_SKILLS = 40;
 
 /** Prefer Title Case / polished labels when merging token shapes. */
-function preferDisplayName(a: string, b: string): string {
-  const aLabel = skillLabel(a);
-  const bLabel = skillLabel(b);
+function preferDisplayName(a: string, b: string, runtime?: AppRuntime): string {
+  const aLabel = skillLabel(a, runtime);
+  const bLabel = skillLabel(b, runtime);
   // Prefer the one that looks less like a raw server token (has uppercase / punctuation).
   const aScore = (a !== a.toLowerCase() ? 2 : 0) + (a.includes('/') || a.includes('.') ? 1 : 0);
   const bScore = (b !== b.toLowerCase() ? 2 : 0) + (b.includes('/') || b.includes('.') ? 1 : 0);
@@ -67,18 +68,22 @@ function preferDisplayName(a: string, b: string): string {
 function unionJobSkills(
   serverSkills: string[] | undefined,
   text: string,
+  runtime?: AppRuntime,
 ): { skills: string[]; skillsSource: SkillsSource } {
   const server = (serverSkills ?? []).map((s) => s.trim()).filter(Boolean);
-  const client = extractSkills(text);
+  const client = extractSkills(text, runtime);
 
   const byKey = new Map<string, string>();
   for (const name of server) {
-    byKey.set(skillDedupKey(name), skillLabel(name) || name);
+    byKey.set(skillDedupKey(name, runtime), skillLabel(name, runtime) || name);
   }
   for (const name of client) {
-    const key = skillDedupKey(name);
+    const key = skillDedupKey(name, runtime);
     const existing = byKey.get(key);
-    byKey.set(key, existing ? preferDisplayName(existing, name) : skillLabel(name) || name);
+    byKey.set(
+      key,
+      existing ? preferDisplayName(existing, name, runtime) : skillLabel(name, runtime) || name,
+    );
   }
 
   const skills = Array.from(byKey.values()).slice(0, MAX_STACK_SKILLS);
@@ -91,14 +96,17 @@ function unionJobSkills(
   return { skills, skillsSource };
 }
 
-export function resolveJobIntel(job: JobDetail | null): ResolvedJobIntel | null {
+export function resolveJobIntel(
+  job: JobDetail | null,
+  runtime?: AppRuntime,
+): ResolvedJobIntel | null {
   if (!job) return null;
 
   const description = htmlToPlainText(job.description ?? '');
   const digest = buildJobDigest(description, job.title);
   const tooThin = description.length < MIN_STRUCTURED_CHARS;
   const haystack = `${job.title ?? ''} ${description}`;
-  const { skills, skillsSource } = unionJobSkills(job.skills, haystack);
+  const { skills, skillsSource } = unionJobSkills(job.skills, haystack, runtime);
 
   return {
     ...digest,

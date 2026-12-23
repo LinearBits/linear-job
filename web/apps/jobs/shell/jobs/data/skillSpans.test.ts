@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { TECH_SKILLS } from '@/content/techSkills.data';
 import { setLiveTechSkills } from '@/content/techSkillsLive';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import {
   canonicalSkill,
   extractSkillNames,
@@ -13,7 +14,8 @@ import {
   skillLabel,
 } from './skillSpans';
 
-afterEach(() => setLiveTechSkills(null));
+const runtime = createTestRuntime();
+afterEach(() => setLiveTechSkills(null, runtime));
 
 describe('findSkillSpans', () => {
   it('returns exact offsets for each mention', () => {
@@ -57,7 +59,7 @@ describe('findSkillSpans', () => {
 
   it('memoizes results for identical strings', () => {
     const text = 'React and Docker everywhere';
-    expect(findSkillSpans(text)).toBe(findSkillSpans(text));
+    expect(findSkillSpans(text, runtime)).toBe(findSkillSpans(text, runtime));
   });
 
   it('returns empty for empty text', () => {
@@ -143,16 +145,16 @@ describe('the vocabulary is the Tech Encyclopedia’s', () => {
   });
 
   it('picks up encyclopedia-only skills and aliases when the encyclopedia loads', () => {
-    expect(extractSkillNames('We serve traffic with Nginx', 10)).toEqual([]);
-    setLiveTechSkills({ skills: [...TECH_SKILLS], categories: [] });
-    expect(extractSkillNames('We serve traffic with Nginx', 10)).toEqual(['Nginx']);
-    expect(skillIdFor('large language models')).toBe('llms');
-    expect(canonicalSkill('nginx')).toBe('Nginx');
+    expect(extractSkillNames('We serve traffic with Nginx', 10, runtime)).toEqual([]);
+    setLiveTechSkills({ skills: [...TECH_SKILLS], categories: [] }, runtime);
+    expect(extractSkillNames('We serve traffic with Nginx', 10, runtime)).toEqual(['Nginx']);
+    expect(skillIdFor('large language models', runtime)).toBe('llms');
+    expect(canonicalSkill('nginx', runtime)).toBe('Nginx');
   });
 
   it('never scans prose for short, ambiguous aliases', () => {
-    setLiveTechSkills({ skills: [...TECH_SKILLS], categories: [] });
-    expect(extractSkillNames('Send your CV and we will be in touch', 10)).toEqual([]);
+    setLiveTechSkills({ skills: [...TECH_SKILLS], categories: [] }, runtime);
+    expect(extractSkillNames('Send your CV and we will be in touch', 10, runtime)).toEqual([]);
   });
 });
 

@@ -66,7 +66,8 @@ function useJobMatch(
 
 /** One missing skill from the posting match, with key review points inside Jobs. */
 function GapSkill({ skill, encyclopediaOn }: { skill: string; encyclopediaOn: boolean }) {
-  const entry = encyclopediaOn ? skillEntryFor(skill) : null;
+  const runtime = useAppRuntime();
+  const entry = encyclopediaOn ? skillEntryFor(skill, runtime) : null;
   const points = entry?.reviewPoints?.slice(0, 2) ?? [];
   return (
     <li className="resume-prepare__chip">

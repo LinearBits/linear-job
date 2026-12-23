@@ -5,6 +5,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setLiveTechSkills } from '@/content/techSkillsLive';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { ResumeMapping } from '../data/resumesApi';
 import { PrepareWithLinearBits, PrepareWithLinearBitsPanel } from './PrepareWithLinearBits';
 
@@ -48,16 +51,21 @@ const mapping: ResumeMapping = {
   certifications: [],
 };
 
+let runtime: AppRuntime;
+
 function renderPrep(props: Partial<Parameters<typeof PrepareWithLinearBits>[0]> = {}) {
   return render(
-    <MemoryRouter>
-      <PrepareWithLinearBits mapping={mapping} {...props} />
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <PrepareWithLinearBits mapping={mapping} {...props} />
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 }
 
 describe('PrepareWithLinearBits', () => {
   beforeEach(() => {
+    runtime = createTestRuntime();
     vi.clearAllMocks();
     gate.off.clear();
     encyclopedia.on = false;
@@ -66,7 +74,7 @@ describe('PrepareWithLinearBits', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
-    setLiveTechSkills(null);
+    setLiveTechSkills(null, runtime);
   });
 
   it('starts from the studio’s saved target job when there is one', () => {
@@ -105,22 +113,25 @@ describe('PrepareWithLinearBits', () => {
   it('scores the résumé against a pasted posting on the server and shows review points', async () => {
     vi.useFakeTimers();
     encyclopedia.on = true;
-    setLiveTechSkills({
-      skills: [
-        {
-          id: 'kubernetes',
-          name: 'Kubernetes',
-          kind: 'platform',
-          categoryIds: [],
-          aliases: ['k8s'],
-          summary: 'Container orchestration.',
-          reviewPoints: [
-            { point: 'Pods vs Deployments', detail: 'Deployments manage ReplicaSets' },
-          ],
-        },
-      ],
-      categories: [],
-    });
+    setLiveTechSkills(
+      {
+        skills: [
+          {
+            id: 'kubernetes',
+            name: 'Kubernetes',
+            kind: 'platform',
+            categoryIds: [],
+            aliases: ['k8s'],
+            summary: 'Container orchestration.',
+            reviewPoints: [
+              { point: 'Pods vs Deployments', detail: 'Deployments manage ReplicaSets' },
+            ],
+          },
+        ],
+        categories: [],
+      },
+      runtime,
+    );
     atsScore.mockResolvedValue({
       ok: true,
       result: {

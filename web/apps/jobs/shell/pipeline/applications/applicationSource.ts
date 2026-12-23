@@ -52,7 +52,7 @@ export function applicationSources(app: Application): ApplicationSource[] {
 
 /** "Go, Kubernetes and 3 more": the skills the résumé shares with the posting; '' without any. */
 export function matchReason(fit: Application['fit'], limit = 3): string {
-  const skills = (fit?.matchedSkills ?? []).map(skillLabel);
+  const skills = (fit?.matchedSkills ?? []).map((name) => skillLabel(name));
   if (skills.length === 0) return '';
   const rest = skills.length - limit;
   if (rest > 0) return `${skills.slice(0, limit).join(', ')} and ${rest} more`;

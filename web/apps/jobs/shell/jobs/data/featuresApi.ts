@@ -58,7 +58,6 @@ export {
   getWeeklyCareerReport,
   listInterviewLoops,
   quickContactOutreach,
-  submitCareerLaunchpad,
   testSavedSearchWebhook,
   weeklyCareerReportExportPath,
 } from './featuresNetworkReportsApi';

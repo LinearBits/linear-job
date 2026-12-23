@@ -13,9 +13,7 @@ import type {
   JobDetail,
   JobSearchQuery,
   JobMatch,
-  JobMatchCount,
   JobSearchSuggestion,
-  JobSearchSuggestions,
   JobScreeningQuestion,
   JobStats,
   JobsPage,
@@ -23,7 +21,6 @@ import type {
   JobsResult,
   MatchMap,
   ResumeJobMatchRow,
-  ResumeMatchesPage,
 } from '@jobs/lib/types/jobTypes';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { localJobDetail, localJobsPage, LOCAL_JOB_STATS } from './jobsLocal';
@@ -78,7 +75,6 @@ export type {
   JobDetail,
   JobSearchQuery,
   JobMatch,
-  JobMatchCount,
   JobSearchSuggestion,
   JobScreeningQuestion,
   JobStats,
@@ -87,7 +83,6 @@ export type {
   JobsResult,
   MatchMap,
   ResumeJobMatchRow,
-  ResumeMatchesPage,
 };
 
 function demoJobsEnabled(): boolean {
@@ -133,27 +128,6 @@ export async function listJobs(
   };
 }
 
-/** Below this the server answers empty anyway, so the request is skipped. */
-const MIN_SUGGEST_QUERY_LEN = 2;
-
-/**
- * Typeahead rows for the hero search box. Returns an empty list on any failure
- * so a flaky suggest never blocks the free-text search the user can still run.
- */
-export async function suggestJobSearch(
-  query: string,
-  opts: { limit?: number; signal?: AbortSignal } = {},
-): Promise<JobSearchSuggestion[]> {
-  const q = query.trim();
-  if (q.length < MIN_SUGGEST_QUERY_LEN) return [];
-  const params = new URLSearchParams({ q });
-  if (opts.limit !== undefined) params.set('limit', String(opts.limit));
-  const result = await platformFetch<JobSearchSuggestions>(`/api/jobs/suggest?${params}`, {
-    ...(opts.signal ? { signal: opts.signal } : {}),
-  });
-  return result?.suggestions ?? [];
-}
-
 export function jobSummaryAsDetail(summary: JobSummary): JobDetail {
   return { ...summary, description: '', contentHash: '', events: [] };
 }
@@ -176,42 +150,6 @@ export async function getJobStats(): Promise<JobStats | null> {
   const result = await platformFetch<JobStats>(JOB_STATS_PATH);
   if (!demoJobsEnabled() || (result && result.activeTotal > 0)) return result;
   return LOCAL_JOB_STATS;
-}
-
-/**
- * How many jobs on the whole board the résumé already scores at or above
- * `minScore` — it counts stored scores and never re-scores, so a résumé that has
- * never been matched counts 0. Null when the read failed or the résumé is not
- * the caller's, so callers can omit rather than render a zero as a finding.
- */
-export async function getMatchCount(
-  resumeId: string,
-  minScore?: number,
-): Promise<JobMatchCount | null> {
-  if (isLocalId(resumeId)) return null;
-  const params = new URLSearchParams({ resumeId });
-  if (minScore !== undefined) params.set('minScore', String(minScore));
-  return platformFetch<JobMatchCount>(`/api/jobs/match-count?${params}`);
-}
-
-/**
- * Catalog-ranked hybrid matches for the Matching Lab. Independent of the board
- * page; polls with `scoring: "pending"` until board scoring has persisted rows.
- */
-export async function listResumeMatches(
-  resumeId: string,
-  opts?: { limit?: number; minScore?: number; country?: string },
-): Promise<ResumeMatchesPage | null> {
-  if (isLocalId(resumeId)) return null;
-  const params = new URLSearchParams({ resumeId });
-  if (opts?.limit !== undefined) {
-    // The server 400s outside 1..50, and platformFetch collapses non-2xx to
-    // null — an out-of-range limit would render as an empty panel. Clamp here.
-    params.set('limit', String(Math.min(50, Math.max(1, Math.floor(opts.limit)))));
-  }
-  if (opts?.minScore !== undefined) params.set('minScore', String(opts.minScore));
-  if (opts?.country) params.set('country', opts.country);
-  return platformFetch<ResumeMatchesPage>(`/api/jobs/matches?${params}`);
 }
 
 export async function listApplications(opts?: {

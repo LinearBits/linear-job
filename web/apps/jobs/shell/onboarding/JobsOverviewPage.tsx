@@ -1,15 +1,15 @@
 import { type MouseEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight,
-  BriefcaseBusiness,
-  CalendarCheck2,
-  FileText,
-  KanbanSquare,
-  Mail,
-  Search,
-  UserPlus,
-  WandSparkles,
+  ArrowRightIcon,
+  BriefcaseBusinessIcon,
+  CalendarCheck2Icon,
+  FileTextIcon,
+  KanbanSquareIcon,
+  MailIcon,
+  SearchIcon,
+  UserPlusIcon,
+  WandSparklesIcon,
 } from 'lucide-react';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -31,14 +31,14 @@ const CAPABILITIES = [
     summary:
       'See which employers are hiring, watch the ones you want, and save roles from any careers page.',
     href: JOBS_PATHS.search,
-    icon: Search,
+    icon: SearchIcon,
   },
   {
     id: 'resumes',
     title: 'Résumé Studio & Parser',
     summary: 'Parse an existing PDF/DOCX résumé and tailor targeted versions cleanly per role.',
     href: JOBS_PATHS.resumes,
-    icon: FileText,
+    icon: FileTextIcon,
   },
   {
     id: 'kits',
@@ -46,7 +46,7 @@ const CAPABILITIES = [
     summary:
       'Keep reusable form answers, tailored cover letters, and role-specific follow-up drafts.',
     href: JOBS_PATHS.applyCoverLetters,
-    icon: Mail,
+    icon: MailIcon,
   },
   {
     id: 'pipeline',
@@ -54,14 +54,14 @@ const CAPABILITIES = [
     summary:
       'Track every stage, follow-up due date, recruiter thread, and hiring contact in one place.',
     href: JOBS_PATHS.pipeline,
-    icon: KanbanSquare,
+    icon: KanbanSquareIcon,
   },
   {
     id: 'interviews',
     title: 'Interviews & Mock Practice',
     summary: 'Schedule upcoming rounds, log round checklists, and practice inside Jobs.',
     href: JOBS_PATHS.interviews,
-    icon: CalendarCheck2,
+    icon: CalendarCheck2Icon,
   },
   {
     id: 'ai-apply',
@@ -69,7 +69,7 @@ const CAPABILITIES = [
     summary:
       'Review strong role matches before submitting or queue applications within your controls.',
     href: JOBS_PATHS.applyAI,
-    icon: WandSparkles,
+    icon: WandSparklesIcon,
     proBadge: true,
   },
 ] as const;
@@ -127,7 +127,7 @@ export function JobsOverviewPage() {
             <div className="lb-landing__container lb-hero-grid">
               <div>
                 <p className="lb-eyebrow">
-                  <BriefcaseBusiness className="size-3.5" aria-hidden="true" />
+                  <BriefcaseBusinessIcon className="size-3.5" aria-hidden="true" />
                   <span>Linear Jobs · Career OS</span>
                 </p>
                 <h1 id="jobs-hero-title" className="lb-hero-title">
@@ -150,7 +150,7 @@ export function JobsOverviewPage() {
                         className="lb-btn lb-btn--primary"
                       >
                         <span>Open Jobs Cockpit</span>
-                        <ArrowRight className="size-4" aria-hidden="true" />
+                        <ArrowRightIcon className="size-4" aria-hidden="true" />
                       </LandingLink>
                       <LandingLink
                         href={JOBS_PATHS.search}
@@ -163,6 +163,7 @@ export function JobsOverviewPage() {
                   ) : (
                     <>
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() =>
                           openAuthDialog({
@@ -172,7 +173,7 @@ export function JobsOverviewPage() {
                         }
                         className="lb-btn lb-btn--primary"
                       >
-                        <UserPlus className="size-4" aria-hidden="true" />
+                        <UserPlusIcon className="size-4" aria-hidden="true" />
                         <span>Create a free account</span>
                       </button>
                       <LandingLink
@@ -236,7 +237,7 @@ export function JobsOverviewPage() {
                           {cap.summary}
                         </p>
                       </div>
-                      <ArrowRight
+                      <ArrowRightIcon
                         className="mt-0.5 size-3.5 shrink-0 text-foreground-lighter transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
                         aria-hidden="true"
                       />

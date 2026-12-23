@@ -1,18 +1,18 @@
 import { useState } from 'react';
 import {
-  ArrowRight,
-  BookmarkCheck,
-  Check,
-  Chrome,
-  ExternalLink,
-  FileCheck2,
-  Globe2,
-  PanelRightOpen,
-  RotateCcw,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  Zap,
+  ArrowRightIcon,
+  BookmarkCheckIcon,
+  CheckIcon,
+  ChromeIcon,
+  ExternalLinkIcon,
+  FileCheck2Icon,
+  Globe2Icon,
+  PanelRightOpenIcon,
+  RotateCcwIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
+  TargetIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import {
@@ -46,28 +46,28 @@ const EXTENSION_HIGHLIGHTS = [
     title: '26+ ATS platforms & LinkedIn',
     detail:
       'Capture postings from Greenhouse, Lever, Ashby, Workday, SmartRecruiters, and LinkedIn in one click.',
-    icon: BookmarkCheck,
+    icon: BookmarkCheckIcon,
   },
   {
     id: 'credibility',
     title: 'ATS fit & posting credibility',
     detail:
       'Inspect keyword gaps, visa and workplace signals, and independent catalog corroboration before applying.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
   {
     id: 'autofill',
     title: 'Explicit autofill with preview & undo',
     detail:
       'Fill forms from your applicant vault with a dry-run diff preview and 1-click undo. Never submits without you.',
-    icon: FileCheck2,
+    icon: FileCheck2Icon,
   },
   {
     id: 'sidepanel',
     title: 'Docked Side Panel & opt-in AI Apply',
     detail:
       'Switch résumé versions, copy apply inbox OTP codes, track follow-ups, or opt in to queued AI Apply.',
-    icon: PanelRightOpen,
+    icon: PanelRightOpenIcon,
   },
 ] as const;
 
@@ -93,7 +93,7 @@ function CompanionSidePanelPreview({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-muted bg-surface-75 px-3.5 py-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
           <span className="lb-tint-icon--sky grid size-6 place-items-center rounded-md border">
-            <Chrome className="size-3.5" aria-hidden="true" />
+            <ChromeIcon className="size-3.5" aria-hidden="true" />
           </span>
           <span>Job Companion</span>
           <span className="rounded border border-border-default bg-surface-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-foreground-light">
@@ -125,14 +125,14 @@ function CompanionSidePanelPreview({
                   </h3>
                 </div>
                 <span className="inline-flex items-center gap-1 rounded-full border border-border-brand bg-surface-100 px-2 py-0.5 text-xs font-semibold tabular-nums text-accent">
-                  <Target className="size-3" aria-hidden="true" />
+                  <TargetIcon className="size-3" aria-hidden="true" />
                   91% ATS fit
                 </span>
               </div>
 
               <div className="flex flex-wrap gap-1.5">
                 <span className="lb-tint-pill lb-tint-pill--emerald">
-                  <ShieldCheck className="size-3" aria-hidden="true" />
+                  <ShieldCheckIcon className="size-3" aria-hidden="true" />
                   Supported by records
                 </span>
                 <span className="lb-tint-pill">Remote · US</span>
@@ -141,23 +141,25 @@ function CompanionSidePanelPreview({
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setSaved((curr) => !curr)}
                   className="lb-btn lb-btn--primary lb-btn--sm"
                 >
                   {saved ? (
                     <>
-                      <Check className="size-3.5" aria-hidden="true" />
+                      <CheckIcon className="size-3.5" aria-hidden="true" />
                       Saved to pipeline
                     </>
                   ) : (
                     <>
-                      <BookmarkCheck className="size-3.5" aria-hidden="true" />
+                      <BookmarkCheckIcon className="size-3.5" aria-hidden="true" />
                       Save to pipeline
                     </>
                   )}
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setTab('apply')}
                   className="lb-btn lb-btn--ghost lb-btn--sm"
@@ -190,18 +192,19 @@ function CompanionSidePanelPreview({
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setFilled((curr) => !curr)}
                   className="lb-btn lb-btn--primary lb-btn--sm"
                 >
                   {filled ? (
                     <>
-                      <RotateCcw className="size-3.5" aria-hidden="true" />
+                      <RotateCcwIcon className="size-3.5" aria-hidden="true" />
                       Undo autofill
                     </>
                   ) : (
                     <>
-                      <Zap className="size-3.5" aria-hidden="true" />
+                      <ZapIcon className="size-3.5" aria-hidden="true" />
                       Smart Fill &amp; Attach
                     </>
                   )}
@@ -261,7 +264,7 @@ function CompanionSidePanelPreview({
             className="inline-flex items-center gap-1 font-semibold text-accent hover:underline"
           >
             <span>{signedIn ? 'Manage browser pairing' : 'Extension setup & support'}</span>
-            <ArrowRight className="size-3.5" aria-hidden="true" />
+            <ArrowRightIcon className="size-3.5" aria-hidden="true" />
           </LandingLink>
         </div>
       </div>
@@ -303,7 +306,7 @@ export function JobsCompanionSection({
         <div className="space-y-5">
           <div>
             <p className="lb-eyebrow">
-              <Chrome className="size-3.5" aria-hidden="true" />
+              <ChromeIcon className="size-3.5" aria-hidden="true" />
               <span>Job Companion · Chrome Extension</span>
             </p>
             <h2 id="jobs-companion-title" className="lb-sechead__title">
@@ -342,9 +345,9 @@ export function JobsCompanionSection({
                 onNavigate={onNavigate}
                 className="lb-btn lb-btn--primary"
               >
-                <Check className="size-4" aria-hidden="true" />
+                <CheckIcon className="size-4" aria-hidden="true" />
                 <span>Connected in this browser</span>
-                <ArrowRight className="size-4" aria-hidden="true" />
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
               </LandingLink>
             ) : installedUnpaired ? (
               signedIn ? (
@@ -353,12 +356,13 @@ export function JobsCompanionSection({
                   onNavigate={onNavigate}
                   className="lb-btn lb-btn--primary"
                 >
-                  <Sparkles className="size-4" aria-hidden="true" />
+                  <SparklesIcon className="size-4" aria-hidden="true" />
                   <span>{issue ? 'Reconnect Job Companion' : 'Connect Job Companion'}</span>
-                  <ArrowRight className="size-4" aria-hidden="true" />
+                  <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </LandingLink>
               ) : (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() =>
                     openAuthDialog({
@@ -368,7 +372,7 @@ export function JobsCompanionSection({
                   }
                   className="lb-btn lb-btn--primary"
                 >
-                  <Sparkles className="size-4" aria-hidden="true" />
+                  <SparklesIcon className="size-4" aria-hidden="true" />
                   <span>Sign in to connect extension</span>
                 </button>
               )
@@ -380,12 +384,12 @@ export function JobsCompanionSection({
                 className="lb-btn lb-btn--primary"
               >
                 {primaryStore.label === 'Chrome' ? (
-                  <Chrome className="size-4" aria-hidden="true" />
+                  <ChromeIcon className="size-4" aria-hidden="true" />
                 ) : (
-                  <Globe2 className="size-4" aria-hidden="true" />
+                  <Globe2Icon className="size-4" aria-hidden="true" />
                 )}
                 <span>{storeButtonLabel(primaryStore)}</span>
-                <ExternalLink className="size-3.5 opacity-80" aria-hidden="true" />
+                <ExternalLinkIcon className="size-3.5 opacity-80" aria-hidden="true" />
               </a>
             ) : null}
 
@@ -399,9 +403,9 @@ export function JobsCompanionSection({
                   rel="noreferrer"
                   className="lb-btn lb-btn--ghost"
                 >
-                  <Globe2 className="size-4" aria-hidden="true" />
+                  <Globe2Icon className="size-4" aria-hidden="true" />
                   <span>{storeButtonLabel(store)}</span>
-                  <ExternalLink className="size-3.5 opacity-75" aria-hidden="true" />
+                  <ExternalLinkIcon className="size-3.5 opacity-75" aria-hidden="true" />
                 </a>
               ))}
 
@@ -416,7 +420,7 @@ export function JobsCompanionSection({
                 }
               >
                 <span>{signedIn ? 'Pair & setup' : 'How pairing works'}</span>
-                <ArrowRight className="size-3.5" aria-hidden="true" />
+                <ArrowRightIcon className="size-3.5" aria-hidden="true" />
               </LandingLink>
             )}
           </div>

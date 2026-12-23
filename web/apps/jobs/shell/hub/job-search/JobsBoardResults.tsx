@@ -1,4 +1,4 @@
-import { EyeOff, Loader2, X } from 'lucide-react';
+import { EyeOffIcon, Loader2Icon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
@@ -193,7 +193,7 @@ export function JobsBoardResults({
                   onClick={onDismissError}
                   aria-label="Dismiss error"
                 >
-                  <X className="h-3.5 w-3.5" aria-hidden />
+                  <XIcon className="h-3.5 w-3.5" aria-hidden />
                 </Button>
               </>
             }
@@ -223,7 +223,7 @@ export function JobsBoardResults({
           title="Couldn’t load jobs"
           hint={error}
           actions={
-            <button type="button" onClick={onRetry} className={EMPTY_PRIMARY}>
+            <button tabIndex={0} type="button" onClick={onRetry} className={EMPTY_PRIMARY}>
               Try again
             </button>
           }
@@ -250,7 +250,7 @@ export function JobsBoardResults({
               role="status"
               className="flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3"
             >
-              <Loader2
+              <Loader2Icon
                 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden
               />
@@ -271,6 +271,7 @@ export function JobsBoardResults({
                   <div className="mb-2 flex flex-wrap items-center gap-2">
                     {newToday > 0 ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => onFilter({ ...filter, postedWithinDays: '1' })}
                         className="inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel px-3 py-1 text-[length:var(--fs-2xs)] font-medium text-ink2 transition-colors hover:border-edge2 hover:text-ink"
@@ -282,6 +283,7 @@ export function JobsBoardResults({
                     ) : null}
                     {onToggleUnseenOnly && (viewedOnPageCount > 0 || unseenOnly) ? (
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-pressed={unseenOnly}
                         onClick={onToggleUnseenOnly}
@@ -293,7 +295,7 @@ export function JobsBoardResults({
                         )}
                         title="Hide roles you have already opened on this page"
                       >
-                        <EyeOff className="h-3 w-3" aria-hidden />
+                        <EyeOffIcon className="h-3 w-3" aria-hidden />
                         <span>
                           {unseenOnly
                             ? `Showing ${displayJobs.length} unseen (${viewedOnPageCount} viewed hidden)`

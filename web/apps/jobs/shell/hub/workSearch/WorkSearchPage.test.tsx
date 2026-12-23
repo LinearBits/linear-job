@@ -10,6 +10,8 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({ useSignedIn: () => false }));
 vi.mock('./workSearchData', async (importOriginal) => {
@@ -53,22 +55,31 @@ import { ToastProvider } from '@/shell/ToastProvider';
 import { fakeWorkSearchServer } from './workSearchServer.testSupport';
 import { resetWorkSearchStoreForTests } from './workSearchStore';
 
+let runtime = createTestRuntime();
+
 // The section bar reads the route for its icon.
-const render = (ui: ReactElement) => rtlRender(<MemoryRouter>{ui}</MemoryRouter>);
+const render = (ui: ReactElement) =>
+  rtlRender(
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </RuntimeProvider>,
+  );
 
 const ACCOUNT = 'aaaaaaaa-0000-0000-0000-000000000001';
 /** Signed in: the log lives on the (fake) server. */
 const renderSignedIn = () =>
   rtlRender(
-    <MemoryRouter>
-      <AuthContext.Provider
-        value={{ configured: true, loading: false, userId: ACCOUNT, isAnonymous: false } as AuthApi}
-      >
-        <ToastProvider>
-          <WorkSearchPage />
-        </ToastProvider>
-      </AuthContext.Provider>
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <AuthContext.Provider
+          value={{ configured: true, loading: false, userId: ACCOUNT, isAnonymous: false } as AuthApi}
+        >
+          <ToastProvider>
+            <WorkSearchPage />
+          </ToastProvider>
+        </AuthContext.Provider>
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 
 async function openThisWeek() {
@@ -79,10 +90,14 @@ async function openThisWeek() {
 }
 
 describe('WorkSearchPage', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    resetWorkSearchStoreForTests(runtime);
+  });
   beforeEach(() => {
+    runtime = createTestRuntime();
     fakeWorkSearchServer.reset();
-    resetWorkSearchStoreForTests();
+    resetWorkSearchStoreForTests(runtime);
   });
 
   it('says which states get their official form filled in, and the counts add up', async () => {

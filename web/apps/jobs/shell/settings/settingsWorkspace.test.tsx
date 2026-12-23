@@ -57,7 +57,7 @@ vi.mock('@/shell/jobsSettingsSeam', async (importOriginal) => {
     }) => (
       <div>
         <span>Notification preferences</span>
-        <button type="button" onClick={() => onDirtyChange?.(true)}>
+        <button tabIndex={0} type="button" onClick={() => onDirtyChange?.(true)}>
           Mark notifications dirty
         </button>
       </div>

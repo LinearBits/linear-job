@@ -3,6 +3,7 @@ package employer
 import (
 	"context"
 	"errors"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -44,6 +45,7 @@ type ResumeSource interface {
 
 type Repository struct {
 	resumeSource               ResumeSource
+	profileLookup              jobcontract.ProfileLookup
 	db                         *database.DB
 	notificationEmailAvailable bool
 	renderResume               ResumeRenderer
@@ -52,6 +54,12 @@ type Repository struct {
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
 
 func (r *Repository) SetResumeSource(source ResumeSource) { r.resumeSource = source }
+
+func (r *Repository) SetProfileLookup(lookup jobcontract.ProfileLookup) {
+	if r != nil {
+		r.profileLookup = lookup
+	}
+}
 
 func (r *Repository) SetNotificationEmailAvailable(available bool) {
 	if r != nil {
@@ -90,10 +98,9 @@ func (r *Repository) ListOrganizations(ctx context.Context, profileID string) ([
 		  o.website_url, o.claimed_domain, o.verification_status,
 		  o.verification_method, o.created_by_profile_id::text, o.created_at, o.updated_at,
 		  m.id::text, coalesce(m.profile_id::text, ''), coalesce(m.invite_email, ''),
-		  coalesce(p.display_name, ''), m.role, m.status, m.invited_at, m.joined_at, m.updated_at
+		  m.role, m.status, m.invited_at, m.joined_at, m.updated_at
 		from linear_job.employer_memberships m
 		join linear_job.employer_organizations o on o.id=m.organization_id
-		left join public.profiles p on p.id=m.profile_id
 		where m.profile_id=$1::uuid and m.status='active'
 		order by o.name, o.created_at`, profileID)
 	if err != nil {
@@ -109,7 +116,7 @@ func (r *Repository) ListOrganizations(ctx context.Context, profileID string) ([
 			&o.WebsiteURL, &o.ClaimedDomain, &o.VerificationStatus,
 			&o.VerificationMethod, &o.CreatedByProfileID, &o.CreatedAt, &o.UpdatedAt,
 			&o.Membership.ID, &o.Membership.ProfileID, &o.Membership.InviteEmail,
-			&o.Membership.DisplayName, &o.Membership.Role, &o.Membership.Status,
+			&o.Membership.Role, &o.Membership.Status,
 			&o.Membership.InvitedAt, &joined, &o.Membership.UpdatedAt,
 		); err != nil {
 			return nil, err
@@ -119,7 +126,21 @@ func (r *Repository) ListOrganizations(ctx context.Context, profileID string) ([
 		o.Membership.JoinedAt = joined
 		out = append(out, o)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(out) > 0 && r.profileLookup != nil {
+		p, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil {
+			for i := range out {
+				out[i].Membership.DisplayName = p.DisplayName
+			}
+		}
+	}
+	return out, nil
 }
 
 func (r *Repository) GetAccess(ctx context.Context, organizationID, profileID string) (Access, error) {

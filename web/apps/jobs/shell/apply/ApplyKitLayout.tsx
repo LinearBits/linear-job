@@ -1,15 +1,15 @@
 import { Suspense } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import {
-  FileText,
-  FolderLock,
-  LayoutTemplate,
-  Mail,
-  PackagePlus,
-  Send,
-  Sparkles,
-  UserCheck,
-  Wand2,
+  FileTextIcon,
+  FolderLockIcon,
+  LayoutTemplateIcon,
+  MailIcon,
+  PackagePlusIcon,
+  SendIcon,
+  SparklesIcon,
+  UserCheckIcon,
+  Wand2Icon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
@@ -22,65 +22,68 @@ import { JobsSectionFrame } from '@jobs/shell/layout/JobsSectionFrame';
 function guestGateCopy(pathname: string) {
   if (pathname.startsWith(JOBS_PATHS.applyProfile)) {
     return {
-      icon: <UserCheck className="h-6 w-6" strokeWidth={1.5} />,
+      icon: <UserCheckIcon className="h-6 w-6" strokeWidth={1.5} />,
       eyebrow: 'Profile & answers',
       title: 'Save your applicant details and screening answers',
       lede: 'Keep contact info, work authorization, links, and reusable answers synced across your account for faster applications.',
       features: [
-        { icon: <UserCheck className="h-4 w-4" />, label: 'Contact & work-auth details' },
-        { icon: <FolderLock className="h-4 w-4" />, label: 'Reusable answer library' },
-        { icon: <Send className="h-4 w-4" />, label: 'One-click copy on portals' },
+        { icon: <UserCheckIcon className="h-4 w-4" />, label: 'Contact & work-auth details' },
+        { icon: <FolderLockIcon className="h-4 w-4" />, label: 'Reusable answer library' },
+        { icon: <SendIcon className="h-4 w-4" />, label: 'One-click copy on portals' },
       ],
     };
   }
   if (pathname.startsWith(JOBS_PATHS.applyCoverLetters)) {
     return {
-      icon: <Mail className="h-6 w-6" strokeWidth={1.5} />,
+      icon: <MailIcon className="h-6 w-6" strokeWidth={1.5} />,
       eyebrow: 'Cover letters',
       title: 'Draft and tailor cover letters for every role',
       lede: 'Write once, reuse your best paragraphs, and save tailored versions tied directly to tracked applications.',
       features: [
-        { icon: <FileText className="h-4 w-4" />, label: 'Saved cover letter drafts' },
-        { icon: <Wand2 className="h-4 w-4" />, label: 'Role-specific tailoring' },
-        { icon: <Mail className="h-4 w-4" />, label: 'Linked to pipeline entries' },
+        { icon: <FileTextIcon className="h-4 w-4" />, label: 'Saved cover letter drafts' },
+        { icon: <Wand2Icon className="h-4 w-4" />, label: 'Role-specific tailoring' },
+        { icon: <MailIcon className="h-4 w-4" />, label: 'Linked to pipeline entries' },
       ],
     };
   }
   if (pathname.startsWith(JOBS_PATHS.applyTemplates)) {
     return {
-      icon: <LayoutTemplate className="h-6 w-6" strokeWidth={1.5} />,
+      icon: <LayoutTemplateIcon className="h-6 w-6" strokeWidth={1.5} />,
       eyebrow: 'Templates',
       title: 'Start from proven hiring and outreach templates',
       lede: 'Save personal templates for cover letters, recruiter outreach, thank-you notes, and follow-ups.',
       features: [
-        { icon: <LayoutTemplate className="h-4 w-4" />, label: 'Outreach & follow-up starters' },
-        { icon: <Mail className="h-4 w-4" />, label: 'Thank-you & offer scripts' },
-        { icon: <FileText className="h-4 w-4" />, label: 'Reusable variable placeholders' },
+        {
+          icon: <LayoutTemplateIcon className="h-4 w-4" />,
+          label: 'Outreach & follow-up starters',
+        },
+        { icon: <MailIcon className="h-4 w-4" />, label: 'Thank-you & offer scripts' },
+        { icon: <FileTextIcon className="h-4 w-4" />, label: 'Reusable variable placeholders' },
       ],
     };
   }
   if (pathname.startsWith(JOBS_PATHS.applyKits)) {
     return {
-      icon: <PackagePlus className="h-6 w-6" strokeWidth={1.5} />,
+      icon: <PackagePlusIcon className="h-6 w-6" strokeWidth={1.5} />,
       eyebrow: 'Application kits',
       title: 'Bundle a tailored résumé and letter per role',
       lede: 'Build role-specific application kits and review every detail before you apply.',
       features: [
-        { icon: <PackagePlus className="h-4 w-4" />, label: 'One kit per job description' },
-        { icon: <FileText className="h-4 w-4" />, label: 'Paired résumé & cover letter' },
-        { icon: <Wand2 className="h-4 w-4" />, label: 'Pre-submit keyword checklist' },
+        { icon: <PackagePlusIcon className="h-4 w-4" />, label: 'One kit per job description' },
+        { icon: <FileTextIcon className="h-4 w-4" />, label: 'Paired résumé & cover letter' },
+        { icon: <Wand2Icon className="h-4 w-4" />, label: 'Pre-submit keyword checklist' },
       ],
     };
   }
   return {
-    icon: <Sparkles className="h-6 w-6" strokeWidth={1.5} />,
+    icon: <SparklesIcon className="h-6 w-6" strokeWidth={1.5} />,
     eyebrow: 'AI Apply',
     title: 'Apply faster without giving up control',
     lede: 'Keep your applicant details, screening answers, and cover letters in one place. Build a kit for each role and review it before anything is sent.',
     features: [
-      { icon: <Wand2 className="h-4 w-4" />, label: 'Queue & review before submit' },
-      { icon: <Send className="h-4 w-4" />, label: 'Assisted and email apply' },
-      { icon: <FolderLock className="h-4 w-4" />, label: 'Saved site accounts & rules' },
+      { icon: <Wand2Icon className="h-4 w-4" />, label: 'Queue & review before submit' },
+      { icon: <SendIcon className="h-4 w-4" />, label: 'Assisted and email apply' },
+      { icon: <FolderLockIcon className="h-4 w-4" />, label: 'Saved site accounts & rules' },
     ],
   };
 }

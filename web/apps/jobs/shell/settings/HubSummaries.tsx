@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Meter, Skeleton } from '@linearbits/sdk/ui';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useAdoptAccountGoal, useWeeklyGoal } from '@jobs/shell/dashboard/useWeeklyGoal';
@@ -48,95 +49,79 @@ interface HubLiveSnapshot {
  * Every call fails softly so one slow or unavailable service never blocks the Hub.
  */
 export function useHubLiveSnapshot(): HubLiveSnapshot {
+  const { queryClient } = useAppRuntime();
   const { signedIn, flags } = useJobsSettingsEnvironment();
-  const [setup, setSetup] = useState<SetupStatus | null>(null);
-  const [setupLoading, setSetupLoading] = useState(signedIn);
-  const [applyPrefs, setApplyPrefs] = useState<ApplyPreferences | null>(null);
-  const [inbox, setInbox] = useState<ApplyInboxHealth | null>(null);
-  const [inboxLoading, setInboxLoading] = useState(signedIn && flags.inbox);
-  const [policy, setPolicy] = useState<{ autoClose: boolean; noResponseDays: number } | null>(null);
-  const [apps, setApps] = useState<ConnectedApp[] | null>(null);
-  const [telegram, setTelegram] = useState<TelegramStatus | null>(null);
+  const setupQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'setup'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: () => getSetupStatus(),
+    },
+    queryClient,
+  );
+  const applyPrefsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'applyPrefs'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: () => getApplyPreferences(),
+    },
+    queryClient,
+  );
+  const policyQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'policy'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: async () => {
+        const res = await platformFetchResult<{ autoClose: boolean; noResponseDays: number }>(
+          '/api/jobs/pipeline/policy',
+        );
+        return res.ok && res.data ? res.data : null;
+      },
+    },
+    queryClient,
+  );
+  const inboxQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'inbox'],
+      enabled: signedIn && flags.inbox,
+      staleTime: 0,
+      queryFn: () => getApplyInboxHealth(),
+    },
+    queryClient,
+  );
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'apps'],
+      enabled: signedIn && flags.connectors,
+      staleTime: 0,
+      queryFn: async () => (await listConnectedApps()).apps,
+    },
+    queryClient,
+  );
+  const telegramQuery = useQuery(
+    {
+      queryKey: ['jobs', 'settingsHub', 'telegram'],
+      enabled: signedIn && flags.connectors,
+      staleTime: 0,
+      queryFn: () => getTelegram(),
+    },
+    queryClient,
+  );
+  const applyPrefs = signedIn ? (applyPrefsQuery.data ?? null) : null;
   useAdoptAccountGoal(applyPrefs?.weeklyGoal);
 
-  useEffect(() => {
-    if (!signedIn) {
-      setSetup(null);
-      setSetupLoading(false);
-      setApplyPrefs(null);
-      setInbox(null);
-      setInboxLoading(false);
-      setPolicy(null);
-      setApps(null);
-      setTelegram(null);
-      return;
-    }
-    let alive = true;
-    setSetupLoading(true);
-    void getSetupStatus()
-      .then((res) => {
-        if (alive) setSetup(res);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (alive) setSetupLoading(false);
-      });
-
-    void getApplyPreferences()
-      .then((res) => {
-        if (alive) setApplyPrefs(res);
-      })
-      .catch(() => {});
-
-    void platformFetchResult<{ autoClose: boolean; noResponseDays: number }>(
-      '/api/jobs/pipeline/policy',
-    )
-      .then((res) => {
-        if (alive && res.ok && res.data) setPolicy(res.data);
-      })
-      .catch(() => {});
-
-    if (flags.inbox) {
-      setInboxLoading(true);
-      void getApplyInboxHealth()
-        .then((res) => {
-          if (alive) setInbox(res);
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (alive) setInboxLoading(false);
-        });
-    } else {
-      setInboxLoading(false);
-    }
-
-    if (flags.connectors) {
-      void listConnectedApps()
-        .then((res) => {
-          if (alive) setApps(res.apps);
-        })
-        .catch(() => {});
-      void getTelegram()
-        .then((res) => {
-          if (alive) setTelegram(res);
-        })
-        .catch(() => {});
-    }
-
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, flags.inbox, flags.connectors]);
-
   return {
-    setup,
-    setupLoading,
+    setup: signedIn ? (setupQuery.data ?? null) : null,
+    setupLoading: signedIn && setupQuery.isFetching,
     applyPrefs,
-    inbox,
-    inboxLoading,
-    policy,
-    apps,
-    telegram,
+    inbox: signedIn && flags.inbox ? (inboxQuery.data ?? null) : null,
+    inboxLoading: signedIn && flags.inbox && inboxQuery.isFetching,
+    policy: signedIn ? (policyQuery.data ?? null) : null,
+    apps: signedIn && flags.connectors ? (appsQuery.data ?? null) : null,
+    telegram: signedIn && flags.connectors ? (telegramQuery.data ?? null) : null,
   };
 }
 

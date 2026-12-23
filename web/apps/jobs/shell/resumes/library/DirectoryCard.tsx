@@ -1,4 +1,4 @@
-import { Eye, Loader2, Sparkles } from 'lucide-react';
+import { EyeIcon, Loader2Icon, SparklesIcon } from 'lucide-react';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { Avatar } from '@jobs/shell/components/Avatar';
 import type { ResumeDirectoryEntry } from '../data/resumesApi';
@@ -27,6 +27,7 @@ export function DirectoryCard({
   return (
     <div className="resume-directory-card jobs-card jobs-card--interactive flex min-w-0 flex-col gap-2.5 overflow-hidden p-3.5">
       <button
+        tabIndex={cardBusy ? -1 : 0}
         type="button"
         onClick={onPeek}
         disabled={cardBusy}
@@ -37,9 +38,9 @@ export function DirectoryCard({
         <img src={resumeCover(entry.id)} alt="" loading="lazy" />
         <span>
           {peeking ? (
-            <Loader2 size={14} className="animate-spin" aria-hidden />
+            <Loader2Icon size={14} className="animate-spin" aria-hidden />
           ) : (
-            <Eye size={14} aria-hidden />
+            <EyeIcon size={14} aria-hidden />
           )}
           Preview
         </span>
@@ -68,6 +69,7 @@ export function DirectoryCard({
       </div>
       <div className="resume-directory-card__actions mt-auto flex gap-1.5">
         <button
+          tabIndex={cardBusy ? -1 : 0}
           type="button"
           onClick={onView}
           disabled={cardBusy}
@@ -79,12 +81,13 @@ export function DirectoryCard({
           className="resume-directory-card__secondary h-8 flex-1 rounded-lg border border-edge bg-panel px-3 text-xs font-medium text-ink2 transition-colors hover:border-[color-mix(in_oklab,var(--text)_18%,var(--border))] hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-50"
         >
           {isOpening && !opening.customize ? (
-            <Loader2 className="h-3 w-3 animate-spin mx-auto" aria-hidden />
+            <Loader2Icon className="h-3 w-3 animate-spin mx-auto" aria-hidden />
           ) : (
             'View'
           )}
         </button>
         <button
+          tabIndex={cardBusy ? -1 : 0}
           type="button"
           onClick={onCustomize}
           disabled={cardBusy}
@@ -96,10 +99,10 @@ export function DirectoryCard({
           className="resume-directory-card__primary inline-flex h-8 flex-1 items-center justify-center gap-1 rounded-lg bg-accent px-3 text-xs font-semibold text-[var(--accent-contrast)] transition hover:brightness-95 disabled:opacity-50"
         >
           {isOpening && opening.customize ? (
-            <Loader2 className="mx-auto h-3 w-3 animate-spin" aria-hidden />
+            <Loader2Icon className="mx-auto h-3 w-3 animate-spin" aria-hidden />
           ) : (
             <>
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               Tailor
             </>
           )}

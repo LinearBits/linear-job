@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, type LucideIcon } from 'lucide-react';
+import { ChevronDownIcon, type LucideIcon } from 'lucide-react';
 import { useAnchoredPopover } from '@linearbits/shared/ui/useAnchoredPopover';
 import { cn } from '@/lib/utils/cn';
 
@@ -119,6 +119,7 @@ export function ActionMenu({
   return (
     <>
       <button
+        tabIndex={disabled ? -1 : 0}
         ref={anchorRef}
         type="button"
         aria-label={ariaLabel ?? label}
@@ -137,7 +138,7 @@ export function ActionMenu({
       >
         <Icon className="h-4 w-4 shrink-0" aria-hidden />
         <span className={labelClassName}>{label}</span>
-        <ChevronDown
+        <ChevronDownIcon
           className={cn('h-3.5 w-3.5 shrink-0 transition-transform', open && 'rotate-180')}
           aria-hidden
         />

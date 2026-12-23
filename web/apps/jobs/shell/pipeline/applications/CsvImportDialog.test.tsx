@@ -1,8 +1,10 @@
 /**
  * @vitest-environment happy-dom
  */
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import {
   clearDailyJobLimit,
   noteDailyJobLimitResponse,
@@ -11,11 +13,15 @@ import { CsvImportDialog } from './CsvImportDialog';
 import type { PipelineMutationResult } from './usePipelineApplications';
 import JSZip from 'jszip';
 
+let runtime = createTestRuntime();
+
 function setup(onAddUrl: (input: { url: string }) => Promise<PipelineMutationResult>) {
   const onAddJob = vi.fn(async (): Promise<PipelineMutationResult> => ({ ok: true }));
   const onDone = vi.fn();
   render(
-    <CsvImportDialog onAddJob={onAddJob} onAddUrl={onAddUrl} onClose={() => {}} onDone={onDone} />,
+    <RuntimeProvider runtime={runtime}>
+      <CsvImportDialog onAddJob={onAddJob} onAddUrl={onAddUrl} onClose={() => {}} onDone={onDone} />
+    </RuntimeProvider>,
   );
   return { onAddJob, onDone, dialog: screen.getByRole('dialog', { name: 'Import from CSV' }) };
 }
@@ -25,9 +31,12 @@ const JOB_B = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4b';
 const JOB_C = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4c';
 
 describe('CsvImportDialog', () => {
+  beforeEach(() => {
+    runtime = createTestRuntime();
+  });
   afterEach(() => {
     cleanup();
-    clearDailyJobLimit();
+    clearDailyJobLimit(runtime);
   });
 
   it('reads a picked .csv file, adds rows one at a time, and reports server refusals', async () => {

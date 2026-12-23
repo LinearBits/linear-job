@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Download, Languages, Loader2 } from 'lucide-react';
+import { DownloadIcon, LanguagesIcon, Loader2Icon } from 'lucide-react';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { downloadResumeVariantExport, type ResumeVariant } from '../data/resumesApi';
 import { notifyResumeVariantSaved } from '../data/resumeVariantSaved';
@@ -76,7 +76,7 @@ export function ResumeTranslateDialog({
     <PipelineDialog
       title="Translate résumé"
       description="Makes a translated copy with AI. Your résumé stays as it is."
-      icon={Languages}
+      icon={LanguagesIcon}
       onClose={onClose}
     >
       <div className="jobs-dialog__body grid gap-3">
@@ -90,6 +90,7 @@ export function ResumeTranslateDialog({
             <div className="flex flex-wrap justify-end gap-2">
               {(['pdf', 'docx'] as const).map((format) => (
                 <button
+                  tabIndex={0}
                   key={format}
                   type="button"
                   className="jobs-btn-soft"
@@ -97,14 +98,14 @@ export function ResumeTranslateDialog({
                   onClick={() => void download(format)}
                 >
                   {downloading === format ? (
-                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                   ) : (
-                    <Download className="size-3.5" aria-hidden />
+                    <DownloadIcon className="size-3.5" aria-hidden />
                   )}
                   {format === 'pdf' ? 'Download PDF' : 'Download Word'}
                 </button>
               ))}
-              <button type="button" className="jobs-btn-hue" onClick={onClose}>
+              <button tabIndex={0} type="button" className="jobs-btn-hue" onClick={onClose}>
                 Done
               </button>
             </div>
@@ -128,19 +129,20 @@ export function ResumeTranslateDialog({
               ))}
             </select>
             <div className="flex justify-end gap-2">
-              <button type="button" className="jobs-btn-soft" onClick={onClose}>
+              <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onClose}>
                 Cancel
               </button>
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="jobs-btn-hue"
                 disabled={busy}
                 onClick={() => void run()}
               >
                 {busy ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <Languages className="size-3.5" aria-hidden />
+                  <LanguagesIcon className="size-3.5" aria-hidden />
                 )}
                 {busy ? 'Translating…' : 'Translate'}
               </button>
@@ -152,6 +154,7 @@ export function ResumeTranslateDialog({
             <p className="text-[length:var(--fs-xs)] text-bad">{error}</p>
             {connectAi && isOpenAIKeyError(error) ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 onClick={() =>

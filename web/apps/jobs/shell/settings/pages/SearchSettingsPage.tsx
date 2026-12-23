@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Banknote, Layers, Search, Target, X } from 'lucide-react';
+import { BanknoteIcon, LayersIcon, SearchIcon, TargetIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, FormItemLayout } from '@linearbits/sdk/ui';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -24,19 +24,19 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: JOBS_PATHS.search,
     label: 'Companies & Jobs',
     description: 'See who is hiring, watch companies, and save roles to your pipeline.',
-    icon: Search,
+    icon: SearchIcon,
   },
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.matching),
     label: 'Match preferences',
     description: 'Configure target titles, places, and pay floor.',
-    icon: Target,
+    icon: TargetIcon,
   },
   {
     to: JOBS_PATHS.salaries,
     label: 'Offer Lab & pay target',
     description: 'Compare compensation ranges and set a target salary.',
-    icon: Banknote,
+    icon: BanknoteIcon,
   },
 ];
 
@@ -69,7 +69,7 @@ export function SearchSettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Search}
+      icon={SearchIcon}
       title="Search & board"
       description="Set your weekly application target and manage role searches and saved lists."
       sections={SECTIONS}
@@ -82,7 +82,7 @@ export function SearchSettingsPage() {
             className="jobs-btn-soft"
             onClick={() => openRolesDialog(false)}
           >
-            <Layers className="size-3.5" aria-hidden />
+            <LayersIcon className="size-3.5" aria-hidden />
             <span>Role searches</span>
           </button>
         ) : (
@@ -143,7 +143,7 @@ export function SearchSettingsPage() {
                 className="jobs-btn-soft"
                 onClick={() => openRolesDialog(false)}
               >
-                <Layers className="size-3.5" aria-hidden />
+                <LayersIcon className="size-3.5" aria-hidden />
                 Manage role searches
               </button>
             </div>
@@ -192,7 +192,7 @@ export function SearchSettingsPage() {
                         onClick={() => removeStarred(company)}
                         className="text-ink3 hover:text-ink disabled:opacity-40"
                       >
-                        <X className="size-3" aria-hidden />
+                        <XIcon className="size-3" aria-hidden />
                       </button>
                     </span>
                   </li>
@@ -237,7 +237,7 @@ export function SearchSettingsPage() {
                         onClick={() => removeSkill(skill)}
                         className="text-ink3 hover:text-ink disabled:opacity-40"
                       >
-                        <X className="size-3" aria-hidden />
+                        <XIcon className="size-3" aria-hidden />
                       </button>
                     </span>
                   </li>
@@ -282,7 +282,7 @@ export function SearchSettingsPage() {
                         onClick={() => unhideCompany(company)}
                         className="text-ink3 hover:text-ink disabled:opacity-40"
                       >
-                        <X className="size-3" aria-hidden />
+                        <XIcon className="size-3" aria-hidden />
                       </button>
                     </span>
                   </li>

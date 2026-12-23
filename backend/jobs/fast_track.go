@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/LinearBits/linear-bits/shared/httputil"
-	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
 // SprintTask is one prioritized action in the candidate's Daily Battle Plan.
@@ -113,50 +112,6 @@ type dailyPlanStats struct {
 	// applied, newest first.
 	AppliedDays []time.Time
 	Streak      int
-}
-
-func (r *Repository) queryDailyPlanStats(ctx context.Context, profileID, tz string) (dailyPlanStats, error) {
-	pid, err := database.ParseUUID(profileID)
-	if err != nil {
-		return dailyPlanStats{}, err
-	}
-	var st dailyPlanStats
-	err = r.db.Pool().QueryRow(ctx, `
-select
-  count(*) filter (where a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response') and coalesce(a.applied_at, a.created_at) >= now() - interval '7 days')::int,
-  count(*) filter (where a.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response') and coalesce(a.applied_at, a.created_at) >= date_trunc('day', now() at time zone $2) at time zone $2)::int,
-  count(*) filter (
-    where a.status = 'applied'
-      and coalesce(a.applied_at, a.created_at) >= now() - interval '21 days'
-      and (a.snoozed_until is null or a.snoozed_until <= now())
-      and not exists (
-        select 1 from linear_job.jobtrace_application_contacts ac where ac.application_id = a.id
-      )
-      and not exists (
-        select 1 from linear_job.jobtrace_application_events e
-        where e.application_id = a.id and e.profile_id = a.profile_id and e.kind = 'outreach'
-      )
-  )::int,
-  count(*) filter (
-    where a.status = 'saved'
-      and a.created_at <= now() - interval '3 days'
-      and (a.snoozed_until is null or a.snoozed_until <= now())
-  )::int,
-  (select count(*)::int from linear_job.jobtrace_interview_events ie
-   where ie.profile_id = $1 and ie.status = 'scheduled' and ie.starts_at >= now() and ie.starts_at <= now() + interval '7 days'),
-  (select coalesce(array_agg(d.day order by d.day desc), '{}'::date[])
-   from (
-     select distinct (coalesce(x.applied_at, x.created_at) at time zone $2)::date as day
-     from linear_job.jobtrace_applications x
-     where x.profile_id = $1
-       and x.status in ('applied', 'interviewing', 'offer', 'accepted', 'rejected', 'no_response')
-       and coalesce(x.applied_at, x.created_at) >= now() - interval '400 days'
-   ) d)
-from linear_job.jobtrace_applications a
-where a.profile_id = $1`, pid, tz).Scan(
-		&st.AppliedThisWeek, &st.AppliedToday, &st.NeedsContactCount, &st.StaleSavedCount, &st.UpcomingInterview, &st.AppliedDays,
-	)
-	return st, err
 }
 
 // applyStreak counts consecutive local days with an application marked
@@ -423,8 +378,8 @@ func (h *Handler) buildDailyPlanForProfile(ctx context.Context, profileID, tz st
 			loaded = defaultApplyPreferences()
 		}
 		prefs = loaded
-		if repo, ok := h.repo.(*Repository); ok && repo.db != nil {
-			if loaded, serr := repo.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
+		if statsStore, ok := h.repo.(dailyPlanStatsStore); ok && (!isDBChecked(h.repo) || storeHasDB(h.repo)) {
+			if loaded, serr := statsStore.queryDailyPlanStats(ctx, profileID, tz); serr == nil {
 				stats = loaded
 			}
 		}

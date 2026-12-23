@@ -1,6 +1,6 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, FileUp, Loader2, RefreshCw } from 'lucide-react';
+import { CheckIcon, FileUpIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { showProviderSettings } from '../data/resumeIntakeErrors';
 import { isOpenAIKeyError } from '../formatResumeAiError';
@@ -323,7 +323,7 @@ export function ResumeUpdateDialog({
             )}
             {parsing ? (
               <span role="status" className="flex items-center gap-1.5 text-ink3">
-                <RefreshCw className="h-3 w-3 animate-spin" aria-hidden />
+                <RefreshCwIcon className="h-3 w-3 animate-spin" aria-hidden />
                 Reading sections…
               </span>
             ) : (
@@ -331,15 +331,16 @@ export function ResumeUpdateDialog({
             )}
           </span>
           <button
+            tabIndex={parsing ? -1 : 0}
             type="button"
             disabled={parsing}
             onClick={() => inputRef.current?.click()}
             className={incomingMapping ? 'jobs-btn-soft' : 'jobs-btn-hue'}
           >
             {parsing ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <FileUp className="h-3.5 w-3.5" aria-hidden />
+              <FileUpIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             {incomingMapping ? 'Choose another file' : 'Choose updated résumé file'}
           </button>
@@ -349,7 +350,7 @@ export function ResumeUpdateDialog({
           <p role="alert" className="text-[length:var(--fs-xs)] text-bad">
             {error.message}
             {(showProviderSettings(error.code) || isOpenAIKeyError(error.message)) && (
-              <button type="button" className="ml-2 underline" onClick={openConnect}>
+              <button tabIndex={0} type="button" className="ml-2 underline" onClick={openConnect}>
                 Connect your LLM
               </button>
             )}
@@ -393,16 +394,17 @@ export function ResumeUpdateDialog({
       </div>
       {incomingMapping ? (
         <div className="jobs-dialog__foot">
-          <button type="button" onClick={onClose} className="jobs-btn-soft">
+          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
             Cancel
           </button>
           <button
+            tabIndex={0}
             type="button"
             onClick={applySelected}
             disabled={!MERGE_SECTIONS.some(({ id }) => selected[id] && inFile(incomingMapping, id))}
             className="jobs-btn-hue"
           >
-            <Check className="h-3.5 w-3.5" aria-hidden />
+            <CheckIcon className="h-3.5 w-3.5" aria-hidden />
             Merge selected sections
           </button>
         </div>
@@ -421,7 +423,7 @@ export function ResumeUpdateDialog({
         titleId={titleId}
         title={`Update “${currentTitle}” from a file`}
         description="Your AI provider reads the file. Choose sections to merge. A snapshot is saved first."
-        icon={FileUp}
+        icon={FileUpIcon}
         hue="indigo"
         onClose={onClose}
         closeLabel="Close update dialog"

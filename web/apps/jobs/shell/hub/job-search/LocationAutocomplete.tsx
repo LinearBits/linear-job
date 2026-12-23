@@ -1,10 +1,28 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Loader2, MapPin } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Loader2Icon, MapPinIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
 import { searchLocations, type LocationSuggestion, type NearbyPlace } from './nearbyLocation';
 
 const DEBOUNCE_MS = 220;
 const MIN_QUERY_LEN = 2;
+const EMPTY_LOCATIONS: LocationSuggestion[] = [];
+
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export interface LocationAutocompleteProps {
   value: string;
@@ -31,72 +49,57 @@ export function LocationAutocomplete({
   hideIcon = false,
   id,
 }: LocationAutocompleteProps) {
+  const { queryClient } = useAppRuntime();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   // Suggestions are fetched only while the field has focus, so a location
   // restored from the URL never pops a list open over the page on load.
   const [focused, setFocused] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [suggestions, setSuggestions] = useState<LocationSuggestion[]>([]);
   const [highlight, setHighlight] = useState(-1);
-  const [error, setError] = useState<string | null>(null);
-  // Picking a suggestion updates `value`, which would re-run the fetch effect and
+  // Picking a suggestion updates `value`, which would re-run the fetch and
   // reopen the list ~220ms after selection. Remember what was picked so that one
   // echo is skipped; any further edit diverges and clears it.
-  const pickedValueRef = useRef<string | null>(null);
+  const [picked, setPicked] = useState<{ from: string; to: string } | null>(null);
+
+  const q = value.trim();
+  const isPickedEcho = picked !== null && (q === picked.from || q === picked.to);
+  const shouldFetch = focused && !isPickedEcho && q.length >= MIN_QUERY_LEN;
 
   useEffect(() => {
-    const q = value.trim();
-    if (!focused) {
-      setLoading(false);
-      return;
+    if (picked !== null && q !== picked.from && q !== picked.to) {
+      setPicked(null);
     }
-    if (pickedValueRef.current !== null) {
-      if (q === pickedValueRef.current) {
-        setLoading(false);
-        return;
-      }
-      pickedValueRef.current = null;
-    }
-    if (q.length < MIN_QUERY_LEN) {
-      setSuggestions([]);
-      setLoading(false);
-      setError(null);
+  }, [picked, q]);
+
+  const locationsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'location-autocomplete', q],
+      enabled: shouldFetch,
+      queryFn: async ({ signal }) => {
+        await sleepWithSignal(DEBOUNCE_MS, signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        return searchLocations(q, { signal });
+      },
+      retry: false,
+    },
+    queryClient,
+  );
+
+  const suggestions = shouldFetch ? (locationsQuery.data ?? EMPTY_LOCATIONS) : EMPTY_LOCATIONS;
+  const loading = shouldFetch && locationsQuery.isFetching;
+  const error =
+    shouldFetch && locationsQuery.isError && !locationsQuery.isFetching
+      ? 'Couldn’t load place suggestions'
+      : null;
+
+  useEffect(() => {
+    if (!shouldFetch || locationsQuery.isFetching) {
       setHighlight(-1);
       return;
     }
-
-    let cancelled = false;
-    const controller = new AbortController();
-    setSuggestions([]);
-    setHighlight(-1);
-    setLoading(true);
-    setError(null);
-
-    const timer = window.setTimeout(() => {
-      void searchLocations(q, { signal: controller.signal })
-        .then((rows) => {
-          if (cancelled) return;
-          setSuggestions(rows);
-          setHighlight(rows.length > 0 ? 0 : -1);
-          setLoading(false);
-        })
-        .catch((err: unknown) => {
-          if (cancelled || (err instanceof DOMException && err.name === 'AbortError')) return;
-          setSuggestions([]);
-          setHighlight(-1);
-          setLoading(false);
-          setError('Couldn’t load place suggestions');
-        });
-    }, DEBOUNCE_MS);
-
-    return () => {
-      cancelled = true;
-      controller.abort();
-      window.clearTimeout(timer);
-    };
-  }, [value, focused]);
+    setHighlight(suggestions.length > 0 ? 0 : -1);
+  }, [locationsQuery.isFetching, shouldFetch, suggestions]);
 
   useEffect(() => {
     if (!open) return;
@@ -112,15 +115,14 @@ export function LocationAutocomplete({
 
   const showList =
     open &&
-    value.trim().length >= MIN_QUERY_LEN &&
+    q.length >= MIN_QUERY_LEN &&
     Boolean(loading || suggestions.length > 0 || error);
 
   const pick = (suggestion: LocationSuggestion) => {
     // Callers set `value` to the place's filterQuery after selection.
-    pickedValueRef.current = suggestion.place.filterQuery.trim();
+    setPicked({ from: q, to: suggestion.place.filterQuery.trim() });
     onSelectPlace(suggestion.place);
     setOpen(false);
-    setSuggestions([]);
     setHighlight(-1);
   };
 
@@ -166,7 +168,7 @@ export function LocationAutocomplete({
   return (
     <div ref={rootRef} className={cn('relative min-w-0', className)}>
       {!hideIcon && (
-        <MapPin className="pointer-events-none absolute left-3.5 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-ink3" />
+        <MapPinIcon className="pointer-events-none absolute left-3.5 top-1/2 z-[1] h-4 w-4 -translate-y-1/2 text-ink3" />
       )}
       <input
         id={id}
@@ -182,7 +184,7 @@ export function LocationAutocomplete({
         aria-controls={showList ? listboxId : undefined}
         aria-activedescendant={showList ? activeOptionId : undefined}
         onChange={(event) => {
-          setSuggestions([]);
+          setPicked(null);
           setHighlight(-1);
           onChange(event.target.value);
           setOpen(true);
@@ -200,7 +202,7 @@ export function LocationAutocomplete({
         className={inputClassName}
       />
       {loading && (
-        <Loader2
+        <Loader2Icon
           className={cn(
             'pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-ink3 motion-reduce:animate-none',
             hideIcon ? 'right-2.5' : 'right-3.5',
@@ -244,7 +246,7 @@ export function LocationAutocomplete({
                       pick(suggestion);
                     }}
                   >
-                    <MapPin
+                    <MapPinIcon
                       className={cn(
                         'mt-0.5 h-3.5 w-3.5 shrink-0',
                         active ? 'text-accent' : 'text-ink3',

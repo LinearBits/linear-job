@@ -114,8 +114,9 @@ type erpSyncSubmission struct {
 
 const erpSyncSubmissionColumns = `
 	s.id::text, s.organization_id::text, s.posting_id::text,
-	coalesce(nullif(s.contact_snapshot->>'fullName', ''), cp.display_name, ''),
-	coalesce(nullif(s.contact_snapshot->>'email', ''), cp.email, ''),
+	s.candidate_profile_id::text,
+	coalesce(nullif(s.contact_snapshot->>'fullName', ''), ''),
+	coalesce(nullif(s.contact_snapshot->>'email', ''), ''),
 	s.stage, s.submitted_at`
 
 // erpSyncWindow is the filter and order of one pass over an organization's

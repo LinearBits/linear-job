@@ -1,4 +1,4 @@
-import { Award, CheckCircle2, ExternalLink } from 'lucide-react';
+import { AwardIcon, CheckCircle2Icon, ExternalLinkIcon } from 'lucide-react';
 import type { SharedResume } from './resumeShareApi';
 
 type Portfolio = NonNullable<SharedResume['verifiedPortfolio']>;
@@ -16,11 +16,11 @@ export function VerifiedPortfolio({ portfolio }: { portfolio: Portfolio }) {
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-[length:var(--fs-sm)] font-semibold text-ink">
-          <Award className="size-4 text-good" aria-hidden />
+          <AwardIcon className="size-4 text-good" aria-hidden />
           Verified LinearBits Practice &amp; Credentials
         </h2>
         <span className="inline-flex items-center gap-1 rounded-full bg-good/10 px-2.5 py-0.5 text-[11px] font-medium text-good">
-          <CheckCircle2 className="size-3" aria-hidden />
+          <CheckCircle2Icon className="size-3" aria-hidden />
           Cryptographically signed
         </span>
       </div>
@@ -57,7 +57,7 @@ export function VerifiedPortfolio({ portfolio }: { portfolio: Portfolio }) {
                   className="inline-flex shrink-0 items-center gap-1 rounded-md border border-edge px-2 py-1 text-[11px] font-medium text-ink2 hover:text-ink"
                 >
                   Verify
-                  <ExternalLink className="size-3" aria-hidden />
+                  <ExternalLinkIcon className="size-3" aria-hidden />
                 </a>
               ) : null}
             </li>

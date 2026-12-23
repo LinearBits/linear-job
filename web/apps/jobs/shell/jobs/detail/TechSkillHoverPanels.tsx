@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon } from 'lucide-react';
 import type { TechSkillDef } from '@jobs/shell/jobs/data/skillSpans';
 
 export function TechSkillSignalsPanel({
@@ -36,7 +36,7 @@ export function TechSkillSignalsPanel({
           <ul className="space-y-1 text-[11px] text-ink2">
             {signals.strongBulletPatterns.slice(0, 2).map((pat) => (
               <li key={pat} className="flex items-start gap-1.5">
-                <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
+                <CheckCircle2Icon className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
                 <span>{pat}</span>
               </li>
             ))}
@@ -49,7 +49,7 @@ export function TechSkillSignalsPanel({
           <ul className="space-y-1 text-[11px] text-ink3">
             {signals.weakBulletFlags.slice(0, 2).map((flag) => (
               <li key={flag} className="flex items-start gap-1.5">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
+                <AlertTriangleIcon className="mt-0.5 h-3 w-3 shrink-0 text-warn" aria-hidden />
                 <span>{flag}</span>
               </li>
             ))}
@@ -117,7 +117,7 @@ export function TechSkillInterviewPanel({
           <div className="space-y-1.5">
             {pitfalls.map((pf) => (
               <div key={pf.title} className="flex items-start gap-1.5 text-[11px]">
-                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
+                <AlertTriangleIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warn" aria-hidden />
                 <div>
                   <span className="font-semibold text-ink">{pf.title}</span>
                   {pf.detail ? <span className="text-ink3"> — {pf.detail}</span> : null}

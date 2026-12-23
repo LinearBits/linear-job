@@ -1,6 +1,6 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useId, useMemo } from 'react';
-import { Braces, Copy, FileCode2, History, RotateCcw } from 'lucide-react';
+import { BracesIcon, CopyIcon, FileCode2Icon, HistoryIcon, RotateCcwIcon } from 'lucide-react';
 import type { ResumeMapping } from '../data/resumesApi';
 import {
   downloadTextFile,
@@ -70,7 +70,7 @@ export function ResumeSnapshotDiffDialog({
         titleId={titleId}
         title={`Compare snapshot: “${snapshot.label}”`}
         description={`Saved ${new Date(snapshot.createdAt).toLocaleString()} · strength ${snapScore} vs ${currentScore} now (${scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta})`}
-        icon={History}
+        icon={HistoryIcon}
         hue="indigo"
         onClose={onClose}
         closeLabel="Close diff dialog"
@@ -124,16 +124,18 @@ export function ResumeSnapshotDiffDialog({
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-edge pt-3">
           <div className="flex flex-wrap items-center gap-1.5">
             <button
+              tabIndex={0}
               type="button"
               onClick={() =>
                 downloadTextFile(`${stem}.md`, resumeMarkdown(snapshot.mapping), 'text/markdown')
               }
               className="jobs-btn-soft"
             >
-              <FileCode2 className="h-3.5 w-3.5" aria-hidden />
+              <FileCode2Icon className="h-3.5 w-3.5" aria-hidden />
               Export MD
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() =>
                 downloadTextFile(
@@ -144,11 +146,12 @@ export function ResumeSnapshotDiffDialog({
               }
               className="jobs-btn-soft"
             >
-              <Braces className="h-3.5 w-3.5" aria-hidden />
+              <BracesIcon className="h-3.5 w-3.5" aria-hidden />
               Export JSON
             </button>
             {canBranch && onBranchToSlot ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => {
                   onBranchToSlot(snapshot);
@@ -156,7 +159,7 @@ export function ResumeSnapshotDiffDialog({
                 }}
                 className="jobs-btn-soft"
               >
-                <Copy className="h-3.5 w-3.5" aria-hidden />
+                <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                 Branch to new slot
               </button>
             ) : null}
@@ -164,6 +167,7 @@ export function ResumeSnapshotDiffDialog({
 
           {!readOnly ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 onRestore(snapshot);
@@ -173,7 +177,7 @@ export function ResumeSnapshotDiffDialog({
               title={restoreBlocked}
               className="jobs-btn-hue"
             >
-              <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+              <RotateCcwIcon className="h-3.5 w-3.5" aria-hidden />
               Restore this version
             </button>
           ) : null}

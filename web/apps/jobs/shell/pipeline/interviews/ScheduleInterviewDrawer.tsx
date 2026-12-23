@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
-import { CalendarClock, CalendarCog, Clock, Share2 } from 'lucide-react';
+import { CalendarClockIcon, CalendarCogIcon, ClockIcon, Share2Icon } from 'lucide-react';
 import {
   createEventType,
   getAvailability,
@@ -10,7 +12,7 @@ import {
 } from '@/platform/api/calendlyApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
-import { ShareEventModal } from '@/surfaces/career/calendly/ShareEventModal';
+import { ShareEventModal } from '@/shell/jobsCalendlyShareSeam';
 import type { Application, JobSummary } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { SideSheet } from '../SideSheet';
@@ -54,39 +56,39 @@ export function ScheduleInterviewDrawer({
   application: Application | null;
   onClose: () => void;
 }) {
-  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const runtime = useAppRuntime();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
-  const [attempt, setAttempt] = useState(0);
 
   // Keyed on what identifies the posting: the parent hands a fresh job object
   // on every application update, which used to refetch and flash the loader.
   const jobRef = useRef(job);
   jobRef.current = job;
   const jobKey = `${job.source}:${job.id}:${job.title}:${job.companyName}`;
-  useEffect(() => {
-    let alive = true;
-    setPhase({ kind: 'loading' });
-    const failed = () => {
-      if (alive) setPhase({ kind: 'error', message: 'Scheduling could not be loaded.' });
-    };
-    void Promise.all([listEventTypes(), getAvailability()]).then(([eventTypes, availability]) => {
-      if (!alive) return;
-      if (!eventTypes || !availability) {
-        failed();
-        return;
-      }
-      setPhase({
-        kind: 'ready',
-        eventType: findInterviewEventType(eventTypes, jobRef.current) ?? null,
-        hasHours: availability.rules.length > 0,
-      });
-    }, failed);
-    return () => {
-      alive = false;
-    };
-  }, [jobKey, attempt]);
+  const scheduleQuery = useQuery(
+    {
+      queryKey: ['jobs', 'schedule-interview-drawer', jobKey],
+      queryFn: async () => {
+        const [eventTypes, availability] = await Promise.all([listEventTypes(), getAvailability()]);
+        if (!eventTypes || !availability) {
+          throw new Error('Scheduling could not be loaded.');
+        }
+        return {
+          eventType: findInterviewEventType(eventTypes, jobRef.current) ?? null,
+          hasHours: availability.rules.length > 0,
+        };
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const phase: Phase =
+    scheduleQuery.isPending || (scheduleQuery.isFetching && !scheduleQuery.data)
+      ? { kind: 'loading' }
+      : scheduleQuery.isError
+        ? { kind: 'error', message: 'Scheduling could not be loaded.' }
+        : { kind: 'ready', ...scheduleQuery.data };
 
   const create = async () => {
     if (phase.kind !== 'ready') return;
@@ -115,7 +117,10 @@ export function ScheduleInterviewDrawer({
         setNotice('The booking link could not be created. Try again.');
         return;
       }
-      setPhase({ kind: 'ready', eventType, hasHours: true });
+      runtime.queryClient.setQueryData(['jobs', 'schedule-interview-drawer', jobKey], {
+        eventType,
+        hasHours: true,
+      });
       setSharing(true);
     } catch (error) {
       setNotice(
@@ -132,7 +137,7 @@ export function ScheduleInterviewDrawer({
     <SideSheet
       title="Interview booking link"
       subtitle={[job.title, job.companyName].filter(Boolean).join(' · ')}
-      icon={CalendarClock}
+      icon={CalendarClockIcon}
       onClose={onClose}
     >
       {phase.kind === 'loading' ? (
@@ -146,7 +151,7 @@ export function ScheduleInterviewDrawer({
           badgeTone="warning"
           title={phase.message}
           actions={
-            <Button size="xs" onClick={() => setAttempt((value) => value + 1)}>
+            <Button size="xs" onClick={() => void scheduleQuery.refetch()}>
               Retry
             </Button>
           }
@@ -165,7 +170,7 @@ export function ScheduleInterviewDrawer({
                   </p>
                   <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3" aria-hidden />
+                      <ClockIcon className="h-3 w-3" aria-hidden />
                       {phase.eventType.durationMinutes} minutes
                     </span>
                     <span className="jobs-tag">
@@ -180,12 +185,12 @@ export function ScheduleInterviewDrawer({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="primary" size="sm" onClick={() => setSharing(true)}>
-                  <Share2 className="h-3.5 w-3.5" aria-hidden />
+                  <Share2Icon className="h-3.5 w-3.5" aria-hidden />
                   Share link
                 </Button>
                 <Button asChild size="sm" variant="quiet">
                   <Link to={JOBS_PATHS.scheduler}>
-                    <CalendarCog className="h-3.5 w-3.5" aria-hidden />
+                    <CalendarCogIcon className="h-3.5 w-3.5" aria-hidden />
                     Manage in Scheduler
                   </Link>
                 </Button>
@@ -201,7 +206,7 @@ export function ScheduleInterviewDrawer({
               ) : null}
               <div>
                 <Button variant="primary" size="sm" loading={busy} onClick={() => void create()}>
-                  {busy ? null : <CalendarClock className="h-3.5 w-3.5" aria-hidden />}
+                  {busy ? null : <CalendarClockIcon className="h-3.5 w-3.5" aria-hidden />}
                   Create booking link
                 </Button>
               </div>

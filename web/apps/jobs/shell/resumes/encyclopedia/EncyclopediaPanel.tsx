@@ -1,5 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, BookOpen, Layers, Search, Sparkles, Wrench } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  BookOpenIcon,
+  LayersIcon,
+  SearchIcon,
+  SparklesIcon,
+  WrenchIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping } from '../data/resumesApi';
@@ -165,11 +172,12 @@ export function EncyclopediaPanel({
 
         {!readOnly && audit.aliasNormalizations.length > 0 && onChangeMapping ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={handleCanonicalize}
             className="jobs-btn-soft rstudio-mini mt-1.5 w-full justify-center"
           >
-            <Wrench className="h-3 w-3" aria-hidden />
+            <WrenchIcon className="h-3 w-3" aria-hidden />
             Canonicalize {audit.aliasNormalizations.length} skill{' '}
             {audit.aliasNormalizations.length === 1 ? 'name/group' : 'names/groups'}
           </button>
@@ -187,6 +195,7 @@ export function EncyclopediaPanel({
                   className="inline-flex items-center gap-1 rounded border border-edge bg-panel px-1.5 py-0.5 text-[11px]"
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => setSelectedId(item.entry.id)}
                     className="font-medium text-ink hover:underline"
@@ -195,6 +204,7 @@ export function EncyclopediaPanel({
                   </button>
                   {!readOnly && onAddSkills ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => onAddSkills([item.entry.lexiconName ?? item.entry.name])}
                       aria-label={`Add ${item.entry.name} to Skills`}
@@ -217,13 +227,14 @@ export function EncyclopediaPanel({
             <div className="flex flex-wrap gap-1">
               {audit.unbackedSkills.slice(0, 8).map((sk) => (
                 <button
+                  tabIndex={0}
                   key={sk.id}
                   type="button"
                   onClick={() => setSelectedId(sk.id)}
                   className="inline-flex items-center gap-1 rounded border border-[color-mix(in_oklab,var(--warn)_40%,var(--border))] bg-panel px-1.5 py-0.5 text-[11px] text-ink2 hover:text-ink"
                   title="Listed in Skills only — open Encyclopedia vocabulary to write concrete bullet proof"
                 >
-                  <AlertTriangle className="h-2.5 w-2.5 text-warn" aria-hidden />
+                  <AlertTriangleIcon className="h-2.5 w-2.5 text-warn" aria-hidden />
                   {sk.name}
                 </button>
               ))}
@@ -244,6 +255,7 @@ export function EncyclopediaPanel({
               <li key={m.missingEntry.id} className="rounded-md border border-edge bg-panel p-2">
                 <div className="flex items-center justify-between gap-1">
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => setSelectedId(m.missingEntry.id)}
                     className="font-semibold text-ink hover:underline"
@@ -282,12 +294,13 @@ export function EncyclopediaPanel({
                       if (!def) return null;
                       return (
                         <button
+                          tabIndex={0}
                           key={id}
                           type="button"
                           onClick={() => setSelectedId(id)}
                           className="rounded border border-edge px-1.5 py-0.5 text-[11px] text-ink3 hover:text-ink"
                         >
-                          <Layers className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
+                          <LayersIcon className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
                           {def.name}
                         </button>
                       );
@@ -302,7 +315,7 @@ export function EncyclopediaPanel({
 
       <StudioCard title={`Browse (${catalog.skills.length})`}>
         <label className="rstudio-picker__search mb-1.5">
-          <Search className="h-3.5 w-3.5" aria-hidden />
+          <SearchIcon className="h-3.5 w-3.5" aria-hidden />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -312,16 +325,27 @@ export function EncyclopediaPanel({
         </label>
         <div className="rstudio-enc-filters mb-2" role="group" aria-label="Encyclopedia filter">
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={filter === 'resume'}
             onClick={() => setFilter('resume')}
           >
             On CV ({audit.detectedSkillIds.size})
           </button>
-          <button type="button" aria-pressed={filter === 'gaps'} onClick={() => setFilter('gaps')}>
+          <button
+            tabIndex={0}
+            type="button"
+            aria-pressed={filter === 'gaps'}
+            onClick={() => setFilter('gaps')}
+          >
             JD Gaps ({missingTargetKeywords.length})
           </button>
-          <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+          <button
+            tabIndex={0}
+            type="button"
+            aria-pressed={filter === 'all'}
+            onClick={() => setFilter('all')}
+          >
             All {catalog.skills.length}
           </button>
         </div>
@@ -343,11 +367,12 @@ export function EncyclopediaPanel({
                   className="flex items-center justify-between gap-1.5 rounded-md border border-edge bg-panel px-2 py-1"
                 >
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => setSelectedId(skill.id)}
                     className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                   >
-                    <BookOpen className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
+                    <BookOpenIcon className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
                     <span className="min-w-0 flex-1">
                       <strong className="block truncate text-[11px] text-ink">{skill.name}</strong>
                       <span className="block truncate text-[11px] text-ink3">{skill.summary}</span>
@@ -355,6 +380,7 @@ export function EncyclopediaPanel({
                   </button>
                   {backed ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => backed.samplePath && onJump?.(backed.samplePath)}
                       className="shrink-0 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-medium text-good"
@@ -366,12 +392,13 @@ export function EncyclopediaPanel({
                     <span className="shrink-0 text-[11px] font-medium text-warn">Unbacked</span>
                   ) : !readOnly && onAddSkills ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => onAddSkills([skill.lexiconName ?? skill.name])}
                       className="jobs-btn-soft rstudio-mini shrink-0"
                       aria-label={`Add ${skill.name} to Skills`}
                     >
-                      <Sparkles className="h-2.5 w-2.5" aria-hidden />+
+                      <SparklesIcon className="h-2.5 w-2.5" aria-hidden />+
                     </button>
                   ) : null}
                 </li>

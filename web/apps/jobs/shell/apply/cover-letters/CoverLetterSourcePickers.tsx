@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Search } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
 import { COVER_LETTER_TONES } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -95,7 +95,7 @@ export function CoverLetterSourcePickers({
           Find tracked job
         </label>
         <span className="relative block">
-          <Search
+          <SearchIcon
             className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
             aria-hidden
           />
@@ -123,6 +123,7 @@ export function CoverLetterSourcePickers({
             </span>
             {jobSearchError || jobSearchOffset < jobSearchTotal ? (
               <button
+                tabIndex={jobSearchLoading || jobSearchLoadingMore ? -1 : 0}
                 type="button"
                 onClick={onLoadMoreOrRetryJobs}
                 disabled={jobSearchLoading || jobSearchLoadingMore}

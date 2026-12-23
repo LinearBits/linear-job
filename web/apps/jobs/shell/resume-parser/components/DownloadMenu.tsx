@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
+import { DownloadIcon, Loader2Icon } from 'lucide-react';
 import {
   announce,
   chromeText,
@@ -88,7 +88,11 @@ export function DownloadMenu({
   };
 
   return (
-    <PopupMenu label="Download the résumé" icon={<Download className="size-3.5" />} text="Download">
+    <PopupMenu
+      label="Download the résumé"
+      icon={<DownloadIcon className="size-3.5" />}
+      text="Download"
+    >
       {(close) => (
         <div className="flex w-64 flex-col gap-1">
           <div className="flex items-baseline justify-between gap-2 px-1 pb-1">
@@ -100,6 +104,7 @@ export function DownloadMenu({
           <div aria-busy={exporting !== null} className="grid grid-cols-2 gap-1">
             {EXPORT_FORMAT_OPTIONS.map((format) => (
               <button
+                tabIndex={formatsDisabled ? -1 : 0}
                 key={format.id}
                 type="button"
                 disabled={formatsDisabled}
@@ -127,7 +132,7 @@ export function DownloadMenu({
                   <small className={cn(chromeText.tight, 'text-ink3')}>.{format.extension}</small>
                 </span>
                 {exporting === format.id && (
-                  <Loader2
+                  <Loader2Icon
                     aria-hidden="true"
                     className="size-3.5 animate-spin motion-reduce:animate-none"
                   />
@@ -146,6 +151,7 @@ export function DownloadMenu({
               </span>
               <span className="flex gap-1">
                 <button
+                  tabIndex={selectedCount === RESUME_WIDGET_IDS.length ? -1 : 0}
                   type="button"
                   disabled={selectedCount === RESUME_WIDGET_IDS.length}
                   onClick={() =>
@@ -161,6 +167,7 @@ export function DownloadMenu({
                   Select all
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() =>
                     setPreferences({

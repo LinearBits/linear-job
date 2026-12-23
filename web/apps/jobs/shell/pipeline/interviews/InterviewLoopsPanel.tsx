@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Circle, ClipboardCheck, MailCheck, MessagesSquare } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  CircleIcon,
+  ClipboardCheckIcon,
+  MailCheckIcon,
+  MessagesSquareIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -137,7 +143,7 @@ export function InterviewLoopsPanel() {
     <section aria-labelledby="interview-loops-title" data-hue="violet" className="jobs-play">
       <div className="jobs-play__band">
         <span aria-hidden className="jobs-play-tile">
-          <ClipboardCheck className="h-4 w-4" strokeWidth={2.2} />
+          <ClipboardCheckIcon className="h-4 w-4" strokeWidth={2.2} />
         </span>
         <div className="min-w-0 flex-1">
           <h3 id="interview-loops-title" className="truncate text-[13px] font-semibold text-ink">
@@ -201,7 +207,7 @@ export function InterviewLoopsPanel() {
                         </span>
                         {note.thankYouSentAt ? (
                           <span className="inline-flex items-center gap-1 text-[11px] text-good">
-                            <MailCheck className="h-3 w-3" aria-hidden />
+                            <MailCheckIcon className="h-3 w-3" aria-hidden />
                             Thank-you sent {formatShortDate(note.thankYouSentAt)}
                           </span>
                         ) : needsThankYou ? (
@@ -211,7 +217,7 @@ export function InterviewLoopsPanel() {
                             disabled={busy.has(`${note.id}:ty`)}
                             onClick={() => void markThankYouSent(note)}
                           >
-                            <MailCheck className="h-3 w-3" aria-hidden />
+                            <MailCheckIcon className="h-3 w-3" aria-hidden />
                             Mark thank-you sent
                           </Button>
                         ) : null}
@@ -220,6 +226,7 @@ export function InterviewLoopsPanel() {
                         {list.map((item) => (
                           <li key={item.id}>
                             <button
+                              tabIndex={0}
                               type="button"
                               disabled={busy.has(note.id)}
                               aria-pressed={item.done}
@@ -230,12 +237,15 @@ export function InterviewLoopsPanel() {
                               )}
                             >
                               {item.done ? (
-                                <CheckCircle2
+                                <CheckCircle2Icon
                                   className="h-3.5 w-3.5 shrink-0 text-good"
                                   aria-hidden
                                 />
                               ) : (
-                                <Circle className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+                                <CircleIcon
+                                  className="h-3.5 w-3.5 shrink-0 text-ink3"
+                                  aria-hidden
+                                />
                               )}
                               <span>{item.label}</span>
                             </button>
@@ -250,7 +260,7 @@ export function InterviewLoopsPanel() {
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--jobs-hairline)] pt-2">
               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink3">
-                <MessagesSquare className="h-3 w-3" aria-hidden />
+                <MessagesSquareIcon className="h-3 w-3" aria-hidden />
                 Practice inside Jobs
               </span>
               <Link

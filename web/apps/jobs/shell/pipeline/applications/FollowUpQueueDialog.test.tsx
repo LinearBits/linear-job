@@ -15,7 +15,9 @@ vi.mock('@jobs/shell/privateWorkspace/usePrivateFollowUps', () => ({
 vi.mock('@linearbits/shared/ui/toast', () => ({ useToast: () => ({ push: api.push }) }));
 vi.mock('../inbox/EmailComposeDialog', () => ({
   EmailComposeDialog: ({ onSent }: { onSent: () => void }) => (
-    <button onClick={onSent}>Simulate sent mail</button>
+    <button tabIndex={0} onClick={onSent}>
+      Simulate sent mail
+    </button>
   ),
 }));
 

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { isGuestResumeId } from '@jobs/store/guestPersistence';
@@ -72,6 +74,7 @@ export function useResumeEditorState({
   onDirtyChange,
   persistResume,
 }: UseResumeEditorStateArgs) {
+  const runtime = useAppRuntime();
   const { openSettings, openStorageSettings } = useJobsNavigation();
   const aiAccess = useAiResumeAccess('resume-editor');
   const canUseAI = aiAccess.allowed;
@@ -171,7 +174,6 @@ export function useResumeEditorState({
     setProcessRefreshPending(false);
     pendingProcessedResumeRef.current = null;
     setIntakeParseMode(resume.parseMode);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resume.id]);
 
   useEffect(() => {
@@ -291,61 +293,61 @@ export function useResumeEditorState({
     if (pending) applyProcessedResume(pending);
   }, [applyProcessedResume, isDirty]);
 
+  const isProcessing = canProcessResume && resume.parseStatus === 'processing';
+  const pollKey = isProcessing ? `${resume.id}:${processPollNonce}` : null;
+  const [pollArmedFor, setPollArmedFor] = useState<string | null>(null);
   useEffect(() => {
-    if (!canProcessResume || resume.parseStatus !== 'processing') return;
-    let cancelled = false;
-    let timer: number | undefined;
-    // A background tab waits for the reader to come back instead of asking every few seconds.
-    let parked = false;
-    const poll = async () => {
-      if (document.visibilityState === 'hidden') {
-        parked = true;
-        return;
-      }
-      const result = await getResumeResult(resume.id);
-      if (cancelled) return;
-      if (!result.ok) {
-        setProcessError('Could not refresh processing status — retrying…');
-        timer = window.setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-        return;
-      }
-      setProcessError('');
-      if (result.data.parseStatus === 'processing') {
-        timer = window.setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-        return;
-      }
-      // The reading waits for review instead of replacing the résumé: nothing
-      // in the editor changes, so unsaved edits need no protecting.
-      if (result.data.parseProposal) {
-        adoptServerMeta(result.data);
-        return;
-      }
-      if (dirtyRef.current) {
-        pendingProcessedResumeRef.current = result.data;
-        setProcessRefreshPending(true);
-        return;
-      }
-      applyProcessedResume(result.data);
-    };
-    const onVisible = () => {
-      if (!parked || document.visibilityState === 'hidden') return;
-      parked = false;
-      void poll();
-    };
-    timer = window.setTimeout(() => void poll(), RESUME_PROCESS_POLL_MS);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      cancelled = true;
-      if (timer !== undefined) window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+    if (!pollKey) {
+      setPollArmedFor(null);
+      return;
+    }
+    const timer = window.setTimeout(() => setPollArmedFor(pollKey), RESUME_PROCESS_POLL_MS);
+    return () => window.clearTimeout(timer);
+  }, [pollKey]);
+  const processPollQuery = useQuery(
+    {
+      queryKey: ['resumes', 'parse-poll', resume.id, processPollNonce],
+      queryFn: () => getResumeResult(resume.id),
+      enabled: isProcessing && pollArmedFor === pollKey,
+      staleTime: 0,
+      gcTime: 0,
+      refetchInterval: (q) => {
+        if (!isProcessing) return false;
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return false;
+        const data = q.state.data;
+        if (data?.ok && data.data.parseStatus !== 'processing') return false;
+        return RESUME_PROCESS_POLL_MS;
+      },
+      refetchOnWindowFocus: true,
+    },
+    runtime.queryClient,
+  );
+
+  useEffect(() => {
+    if (!isProcessing || !processPollQuery.data) return;
+    const result = processPollQuery.data;
+    if (!result.ok) {
+      setProcessError('Could not refresh processing status — retrying…');
+      return;
+    }
+    setProcessError('');
+    if (result.data.parseStatus === 'processing') return;
+    if (result.data.parseProposal) {
+      adoptServerMeta(result.data);
+      return;
+    }
+    if (dirtyRef.current) {
+      pendingProcessedResumeRef.current = result.data;
+      setProcessRefreshPending(true);
+      return;
+    }
+    applyProcessedResume(result.data);
   }, [
     adoptServerMeta,
     applyProcessedResume,
-    canProcessResume,
-    resume.id,
-    resume.parseStatus,
-    processPollNonce,
+    isProcessing,
+    processPollQuery.data,
+    processPollQuery.dataUpdatedAt,
   ]);
 
   useEffect(() => {

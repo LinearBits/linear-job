@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getLiveTechSkillCategories,
   getLiveTechSkills,
@@ -100,39 +103,68 @@ export function resolveEncyclopediaSkill(
   return catalog.byKey.get(norm) ?? catalog.byKey.get(norm.replace(/\s+/g, '')) ?? null;
 }
 
-let cachedStaticCatalog: EncyclopediaCatalog | null = null;
-let cachedLiveGenerationKey = '';
-let cachedLiveCatalog: EncyclopediaCatalog | null = null;
-let inflightCatalog: Promise<EncyclopediaCatalog> | null = null;
+interface EncyclopediaCacheState {
+  staticCatalog: EncyclopediaCatalog | null;
+  liveGenerationKey: string;
+  liveCatalog: EncyclopediaCatalog | null;
+  inflight: Promise<EncyclopediaCatalog> | null;
+}
 
-function mergeWithLive(fallback: EncyclopediaCatalog): EncyclopediaCatalog {
+const ENCYCLOPEDIA_TOKEN = createRuntimeToken<EncyclopediaCacheState>(
+  'jobs/encyclopedia-catalog',
+);
+
+function getCache(runtime: AppRuntime): EncyclopediaCacheState {
+  return runtime.get(ENCYCLOPEDIA_TOKEN, (rt) => {
+    const state: EncyclopediaCacheState = {
+      staticCatalog: null,
+      liveGenerationKey: '',
+      liveCatalog: null,
+      inflight: null,
+    };
+    rt.onAccountReset(() => {
+      state.liveGenerationKey = '';
+      state.liveCatalog = null;
+    });
+    return state;
+  });
+}
+
+function mergeWithLive(
+  fallback: EncyclopediaCatalog,
+  cache?: EncyclopediaCacheState,
+): EncyclopediaCatalog {
   const liveSkills = getLiveTechSkills();
   if (liveSkills.length === 0) return fallback;
   const liveCategories = getLiveTechSkillCategories();
   const key = `${liveSkills.length}:${liveCategories.length}:${liveSkills[0]?.id ?? ''}:${liveSkills.at(-1)?.id ?? ''}`;
-  if (cachedLiveCatalog && cachedLiveGenerationKey === key) return cachedLiveCatalog;
-  cachedLiveCatalog = buildEncyclopediaCatalog(
+  if (cache?.liveCatalog && cache.liveGenerationKey === key) return cache.liveCatalog;
+  const merged = buildEncyclopediaCatalog(
     liveSkills,
     liveCategories.length > 0 ? liveCategories : fallback.categories,
     fallback.comparisons,
     fallback.stacks,
   );
-  cachedLiveGenerationKey = key;
-  return cachedLiveCatalog;
+  if (cache) {
+    cache.liveCatalog = merged;
+    cache.liveGenerationKey = key;
+  }
+  return merged;
 }
 
-export function loadEncyclopediaCatalog(): Promise<EncyclopediaCatalog> {
-  if (cachedStaticCatalog) return Promise.resolve(mergeWithLive(cachedStaticCatalog));
-  if (inflightCatalog) return inflightCatalog;
-  inflightCatalog = loadEncyclopediaModules()
+function loadStaticCatalog(cache?: EncyclopediaCacheState): Promise<EncyclopediaCatalog> {
+  if (cache?.staticCatalog) return Promise.resolve(cache.staticCatalog);
+  if (cache?.inflight) return cache.inflight;
+  const task = loadEncyclopediaModules()
     .then(([core, comp, stacks]) => {
-      cachedStaticCatalog = buildEncyclopediaCatalog(
+      const built = buildEncyclopediaCatalog(
         core.TECH_SKILLS,
         core.TECH_SKILL_CATEGORIES,
         comp.TECH_COMPARISONS,
         stacks.REFERENCE_STACKS,
       );
-      return mergeWithLive(cachedStaticCatalog);
+      if (cache) cache.staticCatalog = built;
+      return built;
     })
     .catch(() => {
       const liveSkills = getLiveTechSkills();
@@ -142,9 +174,16 @@ export function loadEncyclopediaCatalog(): Promise<EncyclopediaCatalog> {
       return EMPTY_CATALOG;
     })
     .finally(() => {
-      inflightCatalog = null;
+      if (cache && cache.inflight === task) cache.inflight = null;
     });
-  return inflightCatalog;
+  if (cache) cache.inflight = task;
+  return task;
+}
+
+export async function loadEncyclopediaCatalog(runtime?: AppRuntime): Promise<EncyclopediaCatalog> {
+  const cache = runtime ? getCache(runtime) : undefined;
+  const staticCatalog = await loadStaticCatalog(cache);
+  return mergeWithLive(staticCatalog, cache);
 }
 
 /**
@@ -156,29 +195,19 @@ export function useEncyclopediaCatalog(enabled = true): {
   catalog: EncyclopediaCatalog;
   ready: boolean;
 } {
+  const runtime = useAppRuntime();
   const live = useLiveTechSkills();
-  const [staticCatalog, setStaticCatalog] = useState<EncyclopediaCatalog>(() =>
-    enabled && cachedStaticCatalog ? cachedStaticCatalog : EMPTY_CATALOG,
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'encyclopedia', 'static-catalog'],
+      queryFn: () => loadStaticCatalog(getCache(runtime)),
+      enabled,
+      staleTime: Infinity,
+      gcTime: Infinity,
+    },
+    runtime.queryClient,
   );
-  const [ready, setReady] = useState(() => Boolean(enabled && cachedStaticCatalog));
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (cachedStaticCatalog) {
-      setStaticCatalog(cachedStaticCatalog);
-      setReady(true);
-      return;
-    }
-    let alive = true;
-    void loadEncyclopediaCatalog().then(() => {
-      if (!alive) return;
-      setStaticCatalog(cachedStaticCatalog ?? EMPTY_CATALOG);
-      setReady(true);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [enabled]);
+  const staticCatalog = enabled ? (query.data ?? EMPTY_CATALOG) : EMPTY_CATALOG;
 
   const catalog = useMemo(() => {
     if (!enabled) return EMPTY_CATALOG;
@@ -193,5 +222,5 @@ export function useEncyclopediaCatalog(enabled = true): {
     return staticCatalog;
   }, [enabled, live, staticCatalog]);
 
-  return { catalog, ready: ready || (enabled && live.skills.length > 0) };
+  return { catalog, ready: enabled && (query.isSuccess || live.skills.length > 0) };
 }

@@ -4,7 +4,7 @@ import type {
   ApplicationStatus,
   JobSummary,
 } from '@jobs/lib/types/jobTypes';
-import { createSyncStore } from '@/store/createSyncStore';
+import { createSyncStore } from '@/shell/jobsGuestPersistenceSeam';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { createGuestStoreLoadSave } from './guestStorePersistence';
 import { createLocalId } from '@jobs/lib/persistence/localId';

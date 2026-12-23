@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Command } from 'lucide-react';
+import { CommandIcon } from 'lucide-react';
 import type { ResumeCanvasCommand } from './canvasCommandHelpers';
 
 interface ResumeCommandPaletteProps {
@@ -59,7 +59,7 @@ export function ResumeCommandPalette({ commands, onClose }: ResumeCommandPalette
         }}
       >
         <label>
-          <Command />
+          <CommandIcon />
           <input
             ref={inputRef}
             type="search"
@@ -87,6 +87,7 @@ export function ResumeCommandPalette({ commands, onClose }: ResumeCommandPalette
         <div>
           {filteredCommands.map((command) => (
             <button
+              tabIndex={!command.enabled ? -1 : 0}
               key={command.id}
               type="button"
               disabled={!command.enabled}

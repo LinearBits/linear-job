@@ -1,28 +1,30 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
-  Ban,
-  BriefcaseBusiness,
-  Boxes,
-  Building2,
-  CalendarDays,
-  CircleDollarSign,
-  CircleSlash,
-  Code2,
-  Factory,
-  FilterX,
-  Ghost,
-  Globe,
-  HeartPulse,
-  Laptop,
-  Layers,
-  RefreshCw,
-  Route,
-  Rss,
-  SlidersHorizontal,
-  Sparkles,
-  Stamp,
-  Users,
-  X,
+  BanIcon,
+  BriefcaseBusinessIcon,
+  BoxesIcon,
+  Building2Icon,
+  CalendarDaysIcon,
+  CircleDollarSignIcon,
+  CircleSlashIcon,
+  Code2Icon,
+  FactoryIcon,
+  FilterXIcon,
+  GhostIcon,
+  GlobeIcon,
+  HeartPulseIcon,
+  LaptopIcon,
+  LayersIcon,
+  RefreshCwIcon,
+  RouteIcon,
+  RssIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
+  StampIcon,
+  UsersIcon,
+  XIcon,
 } from 'lucide-react';
 import { departmentLabel, seniorityLabel } from '@jobs/shell/jobs/data/jobLabels';
 import { listCountryFacets, type CountryFacetItem } from '@jobs/shell/jobs/data/featuresApi';
@@ -63,16 +65,6 @@ import { chosenSponsorship, effectiveSponsorship } from './boardEligibilityState
 
 export { SingleFacetList };
 
-/** Countries change with the nightly sync, not per sheet open: one fetch per session. */
-let countryFacetsRequest: Promise<CountryFacetItem[]> | null = null;
-function loadCountryFacets(): Promise<CountryFacetItem[]> {
-  countryFacetsRequest ??= listCountryFacets('active').catch((error: unknown) => {
-    countryFacetsRequest = null;
-    throw error;
-  });
-  return countryFacetsRequest;
-}
-
 export function FilterColumn({
   filter,
   eligibility,
@@ -104,18 +96,17 @@ export function FilterColumn({
   onClear: () => void;
   onFilter: (next: JobsFilterState) => void;
 }) {
-  const [countryFacets, setCountryFacets] = useState<CountryFacetItem[]>([]);
-  useEffect(() => {
-    let active = true;
-    loadCountryFacets()
-      .then((rows) => {
-        if (active) setCountryFacets(rows);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
+  const runtime = useAppRuntime();
+  const countryFacetsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'country-facets', 'active'],
+      queryFn: () => listCountryFacets('active'),
+      staleTime: Infinity,
+      gcTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const countryFacets: CountryFacetItem[] = countryFacetsQuery.data ?? [];
   const {
     countryOptions,
     benefits,
@@ -139,7 +130,7 @@ export function FilterColumn({
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-edge bg-panel px-3.5 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-edge bg-panel2 text-ink3">
-            <SlidersHorizontal className="size-3.5" aria-hidden />
+            <SlidersHorizontalIcon className="size-3.5" aria-hidden />
           </span>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
@@ -159,29 +150,31 @@ export function FilterColumn({
         <div className="flex shrink-0 items-center gap-1">
           {filtered && (
             <button
+              tabIndex={0}
               type="button"
               onClick={onClear}
               className="flex h-7 items-center gap-1 rounded-md px-2 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             >
-              <FilterX className="h-3.5 w-3.5" aria-hidden />
+              <FilterXIcon className="h-3.5 w-3.5" aria-hidden />
               Clear
             </button>
           )}
           <button
+            tabIndex={0}
             type="button"
             onClick={onClose}
             autoFocus
             aria-label="Close filters"
             className="grid size-8 place-items-center rounded-lg text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <X className="h-4 w-4" aria-hidden />
+            <XIcon className="h-4 w-4" aria-hidden />
           </button>
         </div>
       </div>
 
       <div className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-4 [scrollbar-width:thin]">
         <FilterGroup title="Where & when" />
-        <FilterSection label="Market / Country" icon={Globe}>
+        <FilterSection label="Market / Country" icon={GlobeIcon}>
           <select
             value={filter.country}
             onChange={(event) => onFilter({ ...filter, country: event.target.value })}
@@ -197,7 +190,7 @@ export function FilterColumn({
           </select>
         </FilterSection>
         {workModeOptions.length > 1 && (
-          <FilterSection label="Work mode" icon={Laptop}>
+          <FilterSection label="Work mode" icon={LaptopIcon}>
             <OptionPills
               value={filter.workMode || (filter.remoteOnly ? 'remote' : '')}
               options={workModeOptions}
@@ -208,7 +201,7 @@ export function FilterColumn({
             />
           </FilterSection>
         )}
-        <FilterSection label="Posted" icon={CalendarDays}>
+        <FilterSection label="Posted" icon={CalendarDaysIcon}>
           <select
             value={filter.postedWithinDays}
             onChange={(event) =>
@@ -227,7 +220,7 @@ export function FilterColumn({
             ))}
           </select>
         </FilterSection>
-        <FilterSection label="Recently updated" icon={RefreshCw}>
+        <FilterSection label="Recently updated" icon={RefreshCwIcon}>
           <OptionPills
             value={filter.freshness}
             options={FRESHNESS_OPTIONS}
@@ -241,7 +234,7 @@ export function FilterColumn({
           <FilterGroup title="Role" />
         )}
         {seniorities.length > 0 && (
-          <FilterSection label="Seniority" icon={Layers}>
+          <FilterSection label="Seniority" icon={LayersIcon}>
             <SingleFacetList
               value={filter.seniority}
               options={seniorities}
@@ -253,7 +246,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         {allEmploymentOptions.length > 0 && (
-          <FilterSection label="Employment type" icon={BriefcaseBusiness}>
+          <FilterSection label="Employment type" icon={BriefcaseBusinessIcon}>
             <MultiOptionPills
               values={activeEmploymentTypes}
               options={allEmploymentOptions}
@@ -272,7 +265,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         {contractTypes.length > 0 && (
-          <FilterSection label="Contract & gig subtype" icon={BriefcaseBusiness}>
+          <FilterSection label="Contract & gig subtype" icon={BriefcaseBusinessIcon}>
             <MultiOptionPills
               values={filter.contractTypes ?? []}
               options={contractTypes}
@@ -291,7 +284,7 @@ export function FilterColumn({
         {/* Raw ATS department strings ("AI/ML/Data", "Data-Scientist") duplicate the
             role chips, so the facet only appears to clear a department a link set. */}
         {filter.department && departmentOptions.length > 0 && (
-          <FilterSection label="Department" icon={Boxes}>
+          <FilterSection label="Department" icon={BoxesIcon}>
             <SingleFacetList
               value={filter.department}
               options={departmentOptions}
@@ -303,7 +296,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         <FilterGroup title="Pay & perks" />
-        <FilterSection label="Salary range" icon={CircleDollarSign}>
+        <FilterSection label="Salary range" icon={CircleDollarSignIcon}>
           <div className="mb-1.5 grid grid-cols-2 gap-1 rounded-lg bg-panel2 p-0.5">
             {(
               [
@@ -314,6 +307,7 @@ export function FilterColumn({
               const active = (filter.payPeriod ?? 'year') === opt.value;
               return (
                 <button
+                  tabIndex={0}
                   key={opt.value}
                   type="button"
                   aria-pressed={active}
@@ -380,7 +374,7 @@ export function FilterColumn({
             </select>
           </div>
         </FilterSection>
-        <FilterSection label="Sponsorship" icon={Stamp}>
+        <FilterSection label="Sponsorship" icon={StampIcon}>
           <select
             value={effectiveSponsorship(filter, eligibility)}
             onChange={(event) =>
@@ -403,7 +397,7 @@ export function FilterColumn({
           </select>
         </FilterSection>
         {benefits.length > 0 && (
-          <FilterSection label="Benefits" icon={HeartPulse}>
+          <FilterSection label="Benefits" icon={HeartPulseIcon}>
             <MultiOptionPills
               values={filter.benefits}
               options={benefits}
@@ -414,7 +408,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         <FilterGroup title="Company" />
-        <FilterSection label="Company" icon={Building2}>
+        <FilterSection label="Company" icon={Building2Icon}>
           <input
             type="text"
             value={filter.company}
@@ -424,7 +418,7 @@ export function FilterColumn({
             className={SELECT_CLASS}
           />
         </FilterSection>
-        <FilterSection label="Exclude companies" icon={Ban}>
+        <FilterSection label="Exclude companies" icon={BanIcon}>
           <DelimitedFilterInput
             values={filter.excludedCompanies}
             onChange={(excludedCompanies) => onFilter({ ...filter, excludedCompanies })}
@@ -433,7 +427,7 @@ export function FilterColumn({
           />
         </FilterSection>
         {industries.length > 0 && (
-          <FilterSection label="Industry" icon={Factory}>
+          <FilterSection label="Industry" icon={FactoryIcon}>
             <SingleFacetList
               value={filter.industry}
               options={industries}
@@ -444,7 +438,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         {companySizes.length > 0 && (
-          <FilterSection label="Company size" icon={Users}>
+          <FilterSection label="Company size" icon={UsersIcon}>
             <SingleFacetList
               value={filter.companySize}
               options={companySizes}
@@ -456,7 +450,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         <FilterGroup title="Skills" />
-        <FilterSection label="Required skills" icon={Code2}>
+        <FilterSection label="Required skills" icon={Code2Icon}>
           <DelimitedFilterInput
             values={filter.skills}
             onChange={(skills) => onFilter({ ...filter, skills })}
@@ -464,7 +458,7 @@ export function FilterColumn({
             ariaLabel="Filter by skills"
           />
         </FilterSection>
-        <FilterSection label="Exclude skills" icon={CircleSlash}>
+        <FilterSection label="Exclude skills" icon={CircleSlashIcon}>
           <DelimitedFilterInput
             values={filter.excludedSkills}
             onChange={(excludedSkills) => onFilter({ ...filter, excludedSkills })}
@@ -474,7 +468,7 @@ export function FilterColumn({
         </FilterSection>
         <FilterGroup title="Source & trust" />
         {sources.length > 0 && (
-          <FilterSection label="Source" icon={Rss}>
+          <FilterSection label="Source" icon={RssIcon}>
             <SingleFacetList
               value={filter.source}
               options={sources}
@@ -486,7 +480,7 @@ export function FilterColumn({
           </FilterSection>
         )}
         {applicationChannels.length > 0 && (
-          <FilterSection label="Application route" icon={Route}>
+          <FilterSection label="Application route" icon={RouteIcon}>
             <SingleFacetList
               value={filter.applicationChannel}
               options={applicationChannels}
@@ -501,7 +495,7 @@ export function FilterColumn({
             />
           </FilterSection>
         )}
-        <FilterSection label="Ghost risk" icon={Ghost}>
+        <FilterSection label="Ghost risk" icon={GhostIcon}>
           <OptionPills
             value={filter.ghostRisk}
             options={GHOST_OPTIONS}
@@ -510,7 +504,7 @@ export function FilterColumn({
           />
         </FilterSection>
         {showMatchFloor && (
-          <FilterSection label="Résumé fit" icon={Sparkles}>
+          <FilterSection label="Résumé fit" icon={SparklesIcon}>
             <OptionPills
               value={filter.matchFloor}
               options={MATCH_FLOOR_OPTIONS}
@@ -528,6 +522,7 @@ export function FilterColumn({
       </div>
       <div className="sticky bottom-0 border-t border-edge bg-panel/95 p-3 backdrop-blur">
         <button
+          tabIndex={0}
           type="button"
           onClick={onClose}
           className="jobs-primary-btn flex h-10 w-full items-center justify-center rounded-lg px-4 text-[length:var(--fs-xs)] font-semibold"

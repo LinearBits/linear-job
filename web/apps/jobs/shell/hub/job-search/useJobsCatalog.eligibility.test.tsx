@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { notifyManager } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobsPage } from '@jobs/shell/jobs/data/jobsApi';
@@ -39,12 +40,14 @@ async function flush() {
 describe('useJobsCatalog eligibility and coverage', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    notifyManager.setScheduler((cb) => cb());
     listJobsMock.mockReset();
     getJobStatsMock.mockReset();
     getJobStatsMock.mockResolvedValue(null);
   });
 
   afterEach(() => {
+    notifyManager.setScheduler((cb) => setTimeout(cb, 0));
     vi.useRealTimers();
   });
 

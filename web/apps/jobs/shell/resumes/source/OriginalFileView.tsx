@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, Download, ExternalLink, FileText, Loader2, RotateCcw } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import {
+  AlertTriangleIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+} from 'lucide-react';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { fetchResumeSource, type Resume, type ResumeMapping } from '../data/resumesApi';
 import { ResumeEntityPopoverLayer } from '../intel/InteractiveResumePreview';
@@ -82,28 +91,14 @@ function pdfViewerOff(): boolean {
   return typeof navigator !== 'undefined' && navigator.pdfViewerEnabled === false;
 }
 
-// The uploaded files fetched this visit, by résumé and file hash: switching
-// between Your file and the editable version shows the file again without
-// downloading it again. A new upload (another hash) fetches afresh.
-const sourceBlobs = new Map<string, Blob>();
-const SOURCE_BLOB_LIMIT = 3;
-
-function rememberSourceBlob(key: string, blob: Blob): void {
-  sourceBlobs.delete(key);
-  sourceBlobs.set(key, blob);
-  while (sourceBlobs.size > SOURCE_BLOB_LIMIT) {
-    sourceBlobs.delete(sourceBlobs.keys().next().value as string);
-  }
-}
-
 type SourceBytes =
   | { status: 'loading' }
   | { status: 'error'; error: string }
   | { status: 'ready'; url: string | null; blob: Blob | null; text: string | null };
 
 /**
- * The uploaded bytes, as an object URL (made per view and revoked when it
- * goes) or as text. The bytes themselves are kept for the visit (`sourceBlobs`).
+ * The uploaded bytes, cached per runtime in TanStack Query and exposed as an
+ * object URL (made per view and revoked when it goes) or as text.
  */
 function useSourceBytes(
   resume: Resume,
@@ -112,44 +107,67 @@ function useSourceBytes(
   bytes: SourceBytes;
   retry: () => void;
 } {
-  const [bytes, setBytes] = useState<SourceBytes>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
+  const runtime = useAppRuntime();
+  const key = `${resume.id}:${resume.fileSha256 ?? ''}`;
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'source-blob', key],
+      queryFn: async ({ signal }) => {
+        const res = await fetchResumeSource(resume.id, signal);
+        if (!res.ok) throw new Error(res.error);
+        return res.data;
+      },
+      staleTime: Infinity,
+      gcTime: 10 * 60_000,
+    },
+    runtime.queryClient,
+  );
+  const textQuery = useQuery(
+    {
+      queryKey: ['resumes', 'source-text', key],
+      queryFn: () => query.data!.text().catch(() => ''),
+      enabled: as === 'text' && query.data !== undefined,
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
+  const [pdfView, setPdfView] = useState<{ blob: Blob; url: string | null } | null>(null);
+
   useEffect(() => {
-    const controller = new AbortController();
-    const key = `${resume.id}:${resume.fileSha256 ?? ''}`;
-    let url: string | null = null;
-    setBytes({ status: 'loading' });
-    const show = async (data: Blob) => {
-      if (as === 'text') {
-        const text = await data.text().catch(() => '');
-        if (!controller.signal.aborted) setBytes({ status: 'ready', url: null, blob: null, text });
-        return;
-      }
-      const blob =
-        data.type === 'application/pdf' ? data : new Blob([data], { type: 'application/pdf' });
-      url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
-      setBytes({ status: 'ready', url, blob, text: null });
-    };
-    const kept = sourceBlobs.get(key);
-    if (kept) {
-      void show(kept);
-    } else {
-      void fetchResumeSource(resume.id, controller.signal).then(async (res) => {
-        if (controller.signal.aborted) return;
-        if (!res.ok) {
-          setBytes({ status: 'error', error: res.error });
-          return;
-        }
-        rememberSourceBlob(key, res.data);
-        await show(res.data);
-      });
+    if (as !== 'pdf' || !query.data) {
+      setPdfView(null);
+      return;
     }
+    const data = query.data;
+    const blob =
+      data.type === 'application/pdf' ? data : new Blob([data], { type: 'application/pdf' });
+    const url = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(blob) : null;
+    setPdfView({ blob, url });
     return () => {
-      controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [as, attempt, resume.id, resume.fileSha256]);
-  return { bytes, retry: () => setAttempt((n) => n + 1) };
+  }, [as, query.data]);
+
+  const bytes: SourceBytes = query.isError
+    ? {
+        status: 'error',
+        error: query.error instanceof Error ? query.error.message : 'Download failed',
+      }
+    : query.data === undefined
+      ? { status: 'loading' }
+      : as === 'text'
+        ? textQuery.data === undefined
+          ? { status: 'loading' }
+          : { status: 'ready', url: null, blob: null, text: textQuery.data }
+        : pdfView === null
+          ? { status: 'loading' }
+          : { status: 'ready', url: pdfView.url, blob: pdfView.blob, text: null };
+
+  const retry = useCallback(() => {
+    void query.refetch();
+  }, [query]);
+
+  return { bytes, retry };
 }
 
 /**
@@ -168,6 +186,7 @@ export function ResumeViewSwitch({
   return (
     <div className="rstudio-viewswitch" role="group" aria-label="Page view">
       <button
+        tabIndex={0}
         type="button"
         className="rstudio-viewswitch__btn"
         aria-pressed={view === 'file'}
@@ -177,6 +196,7 @@ export function ResumeViewSwitch({
         Your file
       </button>
       <button
+        tabIndex={0}
         type="button"
         className="rstudio-viewswitch__btn"
         aria-pressed={view === 'edit'}
@@ -197,7 +217,7 @@ export function ResumeViewSwitch({
 function Loading({ label }: { label: string }) {
   return (
     <p className="rstudio-file__status" role="status">
-      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
       {label}
     </p>
   );
@@ -206,10 +226,10 @@ function Loading({ label }: { label: string }) {
 function Failed({ onRetry }: { onRetry: () => void }) {
   return (
     <p className="rstudio-file__status" role="alert">
-      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+      <AlertTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
       Couldn’t load your file.
-      <button type="button" className="jobs-btn-soft rstudio-mini" onClick={onRetry}>
-        <RotateCcw className="h-3 w-3" aria-hidden />
+      <button tabIndex={0} type="button" className="jobs-btn-soft rstudio-mini" onClick={onRetry}>
+        <RotateCcwIcon className="h-3 w-3" aria-hidden />
         Try again
       </button>
     </p>
@@ -229,19 +249,19 @@ function FileCard({
 }) {
   return (
     <div className="rstudio-file__card">
-      <FileText className="h-6 w-6 text-ink3" aria-hidden />
+      <FileTextIcon className="h-6 w-6 text-ink3" aria-hidden />
       <p className="rstudio-file__name">{filename}</p>
       <p className="rstudio-file__message">{message}</p>
       <div className="rstudio-file__actions">
         {openUrl ? (
           <a className="jobs-btn-hue" href={openUrl} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
             Open file
           </a>
         ) : null}
         {onDownload ? (
-          <button type="button" className="jobs-btn-soft" onClick={onDownload}>
-            <Download className="h-3.5 w-3.5" aria-hidden />
+          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onDownload}>
+            <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
             Download
           </button>
         ) : null}
@@ -303,7 +323,7 @@ function PdfFile({
       {bytes.url ? (
         <p className="rstudio-file__note rstudio-file__note--end">
           <a href={bytes.url} target="_blank" rel="noopener noreferrer">
-            <ExternalLink className="h-3 w-3" aria-hidden />
+            <ExternalLinkIcon className="h-3 w-3" aria-hidden />
             Open in a new tab
           </a>{' '}
           to search or print it.

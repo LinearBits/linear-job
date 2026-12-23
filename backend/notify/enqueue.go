@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -50,36 +51,43 @@ type emailPreference struct {
 	QuietHoursEnd   string
 }
 
-func Enqueue(ctx context.Context, db DBTX, params Params) (bool, error) {
+func Enqueue(ctx context.Context, db DBTX, profiles jobcontract.ProfileLookup, params Params) (bool, error) {
 	params, err := normalizeParams(params)
 	if err != nil {
 		return false, err
 	}
-
-	var toAddress string
-	err = db.QueryRow(ctx, `
-		select lower(btrim(p.email))
-		from public.profiles p
-		where p.id=$1::uuid
-		  and not p.is_anonymous
-		  and nullif(btrim(p.email), '') is not null
-		  and (
-		    $2 <> 'employer'
-		    or exists (
-		      select 1
-		      from linear_job.employer_memberships membership
-		      where membership.organization_id=$3::uuid
-		        and membership.profile_id=p.id
-		        and membership.status='active'
-		    )
-		  )`,
-		params.ProfileID, string(params.Workspace), nullableOrganizationID(params),
-	).Scan(&toAddress)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+	if profiles == nil {
+		return false, fmt.Errorf("profile lookup is required")
 	}
+	profile, err := profiles.ProfileSummaryByID(ctx, params.ProfileID)
 	if err != nil {
 		return false, fmt.Errorf("resolve notification email recipient: %w", err)
+	}
+	if profile == nil || profile.IsAnonymous {
+		return false, nil
+	}
+	toAddress := strings.ToLower(strings.TrimSpace(profile.Email))
+	if toAddress == "" {
+		return false, nil
+	}
+	if params.Workspace == WorkspaceEmployer {
+		var member bool
+		err = db.QueryRow(ctx, `
+			select exists (
+			  select 1
+			  from linear_job.employer_memberships membership
+			  where membership.organization_id=$1::uuid
+			    and membership.profile_id=$2::uuid
+			    and membership.status='active'
+			)`,
+			params.OrganizationID, params.ProfileID,
+		).Scan(&member)
+		if err != nil {
+			return false, fmt.Errorf("resolve notification email recipient: %w", err)
+		}
+		if !member {
+			return false, nil
+		}
 	}
 	parsed, err := mail.ParseAddress(toAddress)
 	if err != nil || !strings.EqualFold(parsed.Address, toAddress) {

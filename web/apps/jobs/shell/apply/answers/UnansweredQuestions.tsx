@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { CircleHelp, Loader2 } from 'lucide-react';
+import { CircleHelpIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {
@@ -50,7 +50,7 @@ export function UnansweredQuestions({ onAnswered }: { onAnswered?: () => void })
         />
       ) : null}
       <div className="flex items-start gap-2">
-        <CircleHelp className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+        <CircleHelpIcon className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
         <div className="min-w-0">
           <h3 id={titleId} className="text-[length:var(--fs-xs)] font-semibold text-ink">
             {total === 1
@@ -77,6 +77,7 @@ export function UnansweredQuestions({ onAnswered }: { onAnswered?: () => void })
       </ul>
       {requests.length > COLLAPSED_COUNT ? (
         <button
+          tabIndex={0}
           type="button"
           className={cn(APPLY_BTN_SOFT, 'self-start')}
           onClick={() => setExpanded((v) => !v)}
@@ -196,14 +197,16 @@ function UnansweredRow({ request, onDone }: { request: AnswerRequest; onDone: ()
           />
         )}
         <button
+          tabIndex={0}
           type="submit"
           className={APPLY_BTN_SECONDARY}
           disabled={!value.trim() || busy !== null}
         >
-          {busy === 'save' ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+          {busy === 'save' ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           Save answer
         </button>
         <button
+          tabIndex={0}
           type="button"
           className={APPLY_BTN_SOFT}
           disabled={busy !== null}

@@ -11,6 +11,7 @@ import (
 	"github.com/LinearBits/linear-job/access"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobmail"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	sharedmail "github.com/LinearBits/linear-bits/shared/mail"
 	"github.com/LinearBits/linear-bits/shared/telemetry"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -63,12 +64,12 @@ type Worker struct {
 	sender Sender
 }
 
-func NewWorker(pool *pgxpool.Pool, sender Sender) *Worker {
+func NewWorker(pool *pgxpool.Pool, sender Sender, profiles jobcontract.ProfileLookup) *Worker {
 	if pool == nil || sender == nil {
 		return nil
 	}
 	return &Worker{
-		store:  &postgresStore{pool: pool},
+		store:  &postgresStore{pool: pool, profiles: profiles},
 		sender: sender,
 	}
 }
@@ -235,7 +236,8 @@ func runDeliveryPass(
 }
 
 type postgresStore struct {
-	pool *pgxpool.Pool
+	pool     *pgxpool.Pool
+	profiles jobcontract.ProfileLookup
 }
 
 func (s *postgresStore) Claim(ctx context.Context, now time.Time) (*delivery, error) {
@@ -288,35 +290,39 @@ func (s *postgresStore) Reevaluate(
 	item delivery,
 	now time.Time,
 ) (deliveryDisposition, time.Time, error) {
-	var eligible bool
-	err := s.pool.QueryRow(ctx, `
-		select exists (
-		  select 1
-		  from public.profiles p
-		  where p.id=$1::uuid
-		    and not p.is_anonymous
-		    and p.account_status <> 'suspended'
-		    and nullif(btrim(p.email), '') is not null
-		    and lower(btrim(p.email))=$4
-		    and (
-		      $2 <> 'employer'
-		      or exists (
-		        select 1
-		        from linear_job.employer_memberships membership
-		        where membership.organization_id=$3::uuid
-		          and membership.profile_id=p.id
-		          and membership.status='active'
-		      )
-		    )
-		)`,
-		item.ProfileID, item.Workspace, nullableOrganizationForDelivery(item),
-		strings.ToLower(strings.TrimSpace(item.ToAddress)),
-	).Scan(&eligible)
+	if s.profiles == nil {
+		return suppressDelivery, time.Time{}, fmt.Errorf("profile lookup is required")
+	}
+	profile, err := s.profiles.ProfileSummaryByID(ctx, item.ProfileID)
 	if err != nil {
 		return suppressDelivery, time.Time{}, err
 	}
-	if !eligible {
+	if profile == nil || profile.IsAnonymous || profile.AccountStatus == "suspended" {
 		return suppressDelivery, time.Time{}, nil
+	}
+	targetEmail := strings.ToLower(strings.TrimSpace(item.ToAddress))
+	profileEmail := strings.ToLower(strings.TrimSpace(profile.Email))
+	if profileEmail == "" || profileEmail != targetEmail {
+		return suppressDelivery, time.Time{}, nil
+	}
+	if item.Workspace == string(WorkspaceEmployer) {
+		var member bool
+		err = s.pool.QueryRow(ctx, `
+			select exists (
+			  select 1
+			  from linear_job.employer_memberships membership
+			  where membership.organization_id=$1::uuid
+			    and membership.profile_id=$2::uuid
+			    and membership.status='active'
+			)`,
+			item.OrganizationID, item.ProfileID,
+		).Scan(&member)
+		if err != nil {
+			return suppressDelivery, time.Time{}, err
+		}
+		if !member {
+			return suppressDelivery, time.Time{}, nil
+		}
 	}
 	params := Params{
 		ProfileID:      item.ProfileID,

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { CloudOff } from 'lucide-react';
+import { CloudOffIcon } from 'lucide-react';
 import { Notice } from '@linearbits/design/components';
 import { AuthButton } from '@/shell/auth/AuthButton';
 import {
@@ -73,7 +73,7 @@ export function LocalSaveNotice({
           : {
               media: (
                 <div className="rounded-lg border border-warn/30 bg-surface-2 p-2 text-warn">
-                  <CloudOff className="h-4 w-4" aria-hidden />
+                  <CloudOffIcon className="h-4 w-4" aria-hidden />
                 </div>
               ),
             })}

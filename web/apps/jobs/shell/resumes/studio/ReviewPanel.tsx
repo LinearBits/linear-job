@@ -1,14 +1,14 @@
 import { useDeferredValue, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
-  ArrowRight,
-  BookOpen,
-  CalendarCheck,
-  Check,
-  Copy,
-  Gauge,
-  Info,
-  Layers,
-  Rocket,
+  ArrowRightIcon,
+  BookOpenIcon,
+  CalendarCheckIcon,
+  CheckIcon,
+  CopyIcon,
+  GaugeIcon,
+  InfoIcon,
+  LayersIcon,
+  RocketIcon,
 } from 'lucide-react';
 import type { ResumeMapping } from '../data/resumesApi';
 import { CoachScores, ResumeCoachPanel } from '../coach/ResumeCoachPanel';
@@ -136,7 +136,7 @@ export function ReviewPanel({
         title="Scores"
         aside={
           <span className="inline-flex cursor-help text-ink3 hover:text-ink2" title={SCORES_HELP}>
-            <Info className="h-3.5 w-3.5" aria-hidden />
+            <InfoIcon className="h-3.5 w-3.5" aria-hidden />
             <span className="sr-only">{SCORES_HELP}</span>
           </span>
         }
@@ -168,7 +168,7 @@ export function ReviewPanel({
           encAudit.implicitSkills.length > 0 ||
           encAudit.unbackedSkills.length > 0 ? (
             <div className="rstudio-fix">
-              <BookOpen className="h-4 w-4" aria-hidden />
+              <BookOpenIcon className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
                 <strong>Encyclopedia skill check · {encAudit.bulletProofPercent}% backed</strong>
                 <span>
@@ -182,6 +182,7 @@ export function ReviewPanel({
                 <div className="rstudio-fix__row">
                   {encAudit.aliasNormalizations.length > 0 ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-focus-chip"
                       onClick={() => {
@@ -200,6 +201,7 @@ export function ReviewPanel({
                   ) : null}
                   {encAudit.implicitSkills.length > 0 && onAddSkills ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-focus-chip"
                       onClick={() =>
@@ -214,7 +216,12 @@ export function ReviewPanel({
                     </button>
                   ) : null}
                   {onOpenEncyclopedia ? (
-                    <button type="button" className="rstudio-link" onClick={onOpenEncyclopedia}>
+                    <button
+                      tabIndex={0}
+                      type="button"
+                      className="rstudio-link"
+                      onClick={onOpenEncyclopedia}
+                    >
                       Open Encyclopedia
                     </button>
                   ) : null}
@@ -225,13 +232,14 @@ export function ReviewPanel({
 
           {dates.mixed ? (
             <div className="rstudio-fix">
-              <CalendarCheck className="h-4 w-4" aria-hidden />
+              <CalendarCheckIcon className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
                 <strong>Dates use {Object.keys(dates.counts).length} styles</strong>
                 <span>Recruiters read mixed formats as carelessness. Pick one:</span>
                 <div className="rstudio-fix__row">
                   {DATE_STYLES.map((style) => (
                     <button
+                      tabIndex={0}
                       key={style.id}
                       type="button"
                       className="resume-focus-chip"
@@ -254,7 +262,7 @@ export function ReviewPanel({
 
           {ungrouped >= 6 ? (
             <div className="rstudio-fix">
-              <Layers className="h-4 w-4" aria-hidden />
+              <LayersIcon className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
                 <strong>{ungrouped} skills in one flat list</strong>
                 <span>
@@ -262,6 +270,7 @@ export function ReviewPanel({
                 </span>
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft rstudio-mini"
                 onClick={() => {
@@ -278,7 +287,7 @@ export function ReviewPanel({
           {duplicates.length > 0 ? (
             // Near-duplicates pair up fast on a long résumé: one row, the pairs on demand.
             <div className="rstudio-fix">
-              <Copy className="h-4 w-4" aria-hidden />
+              <CopyIcon className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
                 <strong>
                   {duplicates.length} repeated {duplicates.length === 1 ? 'bullet' : 'bullets'}
@@ -293,6 +302,7 @@ export function ReviewPanel({
                         </span>
                         <span className="rstudio-fix__row">
                           <button
+                            tabIndex={0}
                             type="button"
                             className="rstudio-link truncate"
                             onClick={() => onJump(pair.a.path)}
@@ -300,6 +310,7 @@ export function ReviewPanel({
                             {pair.a.owner}
                           </button>
                           <button
+                            tabIndex={0}
                             type="button"
                             className="rstudio-link truncate"
                             onClick={() => onJump(pair.b.path)}
@@ -319,6 +330,7 @@ export function ReviewPanel({
                 ) : null}
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft rstudio-mini"
                 aria-expanded={showDuplicates}
@@ -331,7 +343,7 @@ export function ReviewPanel({
 
           {openings.length > 0 ? (
             <div className="rstudio-fix">
-              <Rocket className="h-4 w-4" aria-hidden />
+              <RocketIcon className="h-4 w-4" aria-hidden />
               <div className="min-w-0 flex-1">
                 <strong>
                   {openings.length} weak {openings.length === 1 ? 'opening' : 'openings'}
@@ -343,12 +355,13 @@ export function ReviewPanel({
                       <li key={upgrade.path} className="rstudio-fix__swap">
                         <span className="rstudio-fix__after min-w-0 flex-1">
                           <span className="shrink-0 text-ink3">“{upgrade.weak}”</span>
-                          <ArrowRight className="h-3 w-3 shrink-0" aria-hidden />
+                          <ArrowRightIcon className="h-3 w-3 shrink-0" aria-hidden />
                           <span className="truncate" title={upgrade.after}>
                             {upgrade.after}
                           </span>
                         </span>
                         <button
+                          tabIndex={0}
                           type="button"
                           className="rstudio-link shrink-0"
                           onClick={() =>
@@ -364,6 +377,7 @@ export function ReviewPanel({
                 ) : null}
                 <span className="rstudio-fix__row">
                   <button
+                    tabIndex={0}
                     type="button"
                     className="rstudio-link"
                     aria-expanded={showAllOpenings}
@@ -374,6 +388,7 @@ export function ReviewPanel({
                 </span>
               </div>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft rstudio-mini"
                 onClick={() => {
@@ -443,6 +458,7 @@ export function ReviewPanel({
                     {activeQuantBullet.owner}
                   </span>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={() => onJump(activeQuantBullet.path)}
                     className="rstudio-link shrink-0"
@@ -456,6 +472,7 @@ export function ReviewPanel({
               <div className="flex flex-wrap gap-1" role="group" aria-label="Impact metric frame">
                 {METRIC_FRAMES.map((frame) => (
                   <button
+                    tabIndex={0}
                     key={frame.id}
                     type="button"
                     aria-pressed={metricFrame === frame.id}
@@ -469,7 +486,7 @@ export function ReviewPanel({
 
               <div className="grid gap-1.5">
                 <div className="flex items-center gap-1.5">
-                  <Gauge className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+                  <GaugeIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
                   <input
                     type="text"
                     aria-label="Your real metric or figure"
@@ -479,6 +496,7 @@ export function ReviewPanel({
                     className="h-8 min-w-0 flex-1 rounded-lg border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink"
                   />
                   <button
+                    tabIndex={!quantifiedPreview ? -1 : 0}
                     type="button"
                     disabled={!quantifiedPreview}
                     onClick={() => {
@@ -489,7 +507,7 @@ export function ReviewPanel({
                     }}
                     className="jobs-btn-hue rstudio-mini shrink-0"
                   >
-                    <Check className="h-3 w-3" aria-hidden />
+                    <CheckIcon className="h-3 w-3" aria-hidden />
                     Apply metric
                   </button>
                 </div>
@@ -497,6 +515,7 @@ export function ReviewPanel({
                   <span className="text-[length:var(--fs-2xs)] text-ink3">Quick fill:</span>
                   {activeFrameSpec.samples.map((sample) => (
                     <button
+                      tabIndex={0}
                       key={sample}
                       type="button"
                       onClick={() => setMetricValue(sample)}

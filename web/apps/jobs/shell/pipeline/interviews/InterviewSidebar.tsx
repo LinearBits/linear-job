@@ -1,27 +1,27 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
-  CalendarClock,
-  Check,
-  ClipboardList,
-  Clock,
-  Copy,
-  Link2,
-  MessagesSquare,
-  Star,
+  ArrowRightIcon,
+  CalendarClockIcon,
+  CheckIcon,
+  ClipboardListIcon,
+  ClockIcon,
+  CopyIcon,
+  Link2Icon,
+  MessagesSquareIcon,
+  StarIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
+import { useKeyedCopyFeedback } from '@/shell/jobsHostSeam';
 import { calendlyHashBody } from '@/lib/navigation/calendlyRoute';
 import {
   CALENDLY_COPY_FEEDBACK_MS,
   durationLabel,
   publicBookingUrl,
-} from '@/surfaces/career/calendly/calendlyUi';
+} from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { PAD_TEXT_LIMIT } from '@jobs/shell/deviceNotes/interviewPad';
@@ -60,7 +60,7 @@ function UpcomingInterviewCallout({ next }: { next: UpcomingJobsInterview }) {
       </div>
       <Button size="xs" variant="primary" className="justify-self-start" asChild>
         <Link to={JOBS_PATHS.mockInterviews}>
-          <MessagesSquare className="h-3 w-3" aria-hidden />
+          <MessagesSquareIcon className="h-3 w-3" aria-hidden />
           Practice in Mock Interviews
         </Link>
       </Button>
@@ -101,7 +101,7 @@ function MockPracticeSection() {
   const next = useNextJobsInterview();
 
   return (
-    <RailSection id="interview-prep-mock" icon={CalendarClock} title="Mock interviews">
+    <RailSection id="interview-prep-mock" icon={CalendarClockIcon} title="Mock interviews">
       {next ? (
         <UpcomingInterviewCallout next={next} />
       ) : (
@@ -109,7 +109,7 @@ function MockPracticeSection() {
           <span className="min-w-0">Rehearse interview rounds and feedback inside Jobs.</span>
           <Button size="xs" asChild>
             <Link to={JOBS_PATHS.mockInterviews}>
-              <MessagesSquare className="h-3 w-3" aria-hidden />
+              <MessagesSquareIcon className="h-3 w-3" aria-hidden />
               Open Mock Interviews
             </Link>
           </Button>
@@ -139,12 +139,12 @@ function BookingLinksSection() {
   return (
     <RailSection
       id="interview-prep-links"
-      icon={Link2}
+      icon={Link2Icon}
       title="Booking links"
       actions={
         <Link to={JOBS_PATHS.scheduler} className="jobs-card__link">
           Scheduler
-          <ArrowRight className="h-3 w-3" aria-hidden />
+          <ArrowRightIcon className="h-3 w-3" aria-hidden />
         </Link>
       }
     >
@@ -176,7 +176,7 @@ function BookingLinksSection() {
               <span className="min-w-0">
                 <span className="block truncate text-[13px] font-medium text-ink">{et.title}</span>
                 <span className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3">
-                  <Clock className="h-3 w-3" aria-hidden />
+                  <ClockIcon className="h-3 w-3" aria-hidden />
                   {durationLabel(et.durationMinutes)}
                 </span>
               </span>
@@ -191,9 +191,9 @@ function BookingLinksSection() {
                 onClick={() => void copyLink(et.id, publicBookingUrl(et.publicToken))}
               >
                 {copiedKey === et.id ? (
-                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                  <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 {copiedKey === et.id ? 'Copied' : 'Copy'}
               </Button>
@@ -245,7 +245,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
     <SideSheet
       title="Prep notes"
       subtitle={problem ? `Not saved to your account: ${problem}` : PAD_STATUS[status]}
-      icon={ClipboardList}
+      icon={ClipboardListIcon}
       hue="violet"
       onClose={onClose}
       actions={
@@ -261,6 +261,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
             ] as const
           ).map(([id, label]) => (
             <button
+              tabIndex={0}
               key={id}
               type="button"
               aria-pressed={pad.mode === id}
@@ -314,6 +315,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
             >
               {[1, 2, 3, 4, 5].map((rating) => (
                 <button
+                  tabIndex={0}
                   key={rating}
                   type="button"
                   aria-label={`Rate confidence ${rating} of 5`}
@@ -321,7 +323,7 @@ function InterviewPrepSheet({ onClose }: { onClose: () => void }) {
                   onClick={() => updatePad({ confidence: rating })}
                   className="grid size-7 place-items-center rounded text-warn hover:bg-panel2"
                 >
-                  <Star
+                  <StarIcon
                     className="h-3.5 w-3.5"
                     fill={rating <= pad.confidence ? 'currentColor' : 'none'}
                     aria-hidden
@@ -388,13 +390,13 @@ export function InterviewSidebar({ leading }: { leading?: ReactNode } = {}) {
           {setup ? <MockPracticeSection /> : null}
           {scheduling ? <BookingLinksSection /> : null}
           <div className="flex items-center gap-2 px-3 py-2">
-            <ClipboardList className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            <ClipboardListIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0 flex-1 truncate text-[length:var(--fs-xs)] text-ink3">
               Pitch, questions to ask, debrief
             </span>
             <Button size="xs" variant="quiet" onClick={() => setPrepOpen(true)}>
               Prep notes
-              <ArrowRight className="h-3 w-3" aria-hidden />
+              <ArrowRightIcon className="h-3 w-3" aria-hidden />
             </Button>
           </div>
         </div>

@@ -1,4 +1,12 @@
-import { FileScan, KeyRound, ListChecks, Loader2, RefreshCw, Wand2, X } from 'lucide-react';
+import {
+  FileScanIcon,
+  KeyRoundIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  Wand2Icon,
+  XIcon,
+} from 'lucide-react';
 import type { ResumeEditorState } from './useResumeEditorState';
 import { INTERNAL_REASON, READER_DOWN_COPY, READER_DOWN_REASON } from './library/resumeSummary';
 
@@ -177,24 +185,40 @@ export function ResumeParseStrip({
       <p className="resume-parse-strip__text">{copy.text}</p>
       <div className="resume-parse-strip__actions">
         {!isGuest && !resolvedAi && onConnectAi ? (
-          <button type="button" onClick={onConnectAi} className="resume-parse-strip__button">
-            <KeyRound className="h-3.5 w-3.5" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onConnectAi}
+            className="resume-parse-strip__button"
+          >
+            <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden />
             Connect AI key
           </button>
         ) : null}
         {outstandingNotes > 0 ? (
-          <button type="button" onClick={onReviewFields} className="resume-parse-strip__button">
-            <ListChecks className="h-3.5 w-3.5" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onReviewFields}
+            className="resume-parse-strip__button"
+          >
+            <ListChecksIcon className="h-3.5 w-3.5" aria-hidden />
             Review fields ({outstandingNotes})
           </button>
         ) : onOpenCoach && resume.parseStatus !== 'processing' ? (
-          <button type="button" onClick={onOpenCoach} className="resume-parse-strip__button">
-            <Wand2 className="h-3.5 w-3.5" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onOpenCoach}
+            className="resume-parse-strip__button"
+          >
+            <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
             Check with Coach
           </button>
         ) : null}
         {canReparse ? (
           <button
+            tabIndex={processBusy || isDirty ? -1 : 0}
             type="button"
             disabled={processBusy || isDirty}
             title={isDirty ? 'Save or discard your edits before re-parsing' : undefined}
@@ -202,32 +226,39 @@ export function ResumeParseStrip({
             className="resume-parse-strip__button"
           >
             {processBusy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+              <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             {processBusy ? 'Starting…' : resume.parseStatus === 'processing' ? 'Retry' : 'Re-parse'}
           </button>
         ) : null}
         {onOpenFile ? (
-          <button type="button" onClick={onOpenFile} className="resume-parse-strip__link">
-            <FileScan className="h-3.5 w-3.5" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onOpenFile}
+            className="resume-parse-strip__link"
+          >
+            <FileScanIcon className="h-3.5 w-3.5" aria-hidden />
             How we read your file
           </button>
         ) : null}
         {canSyncVault && handleSyncToVault ? (
           <button
+            tabIndex={syncingVault ? -1 : 0}
             type="button"
             disabled={syncingVault}
             onClick={() => void handleSyncToVault()}
             className="resume-parse-strip__button"
           >
-            {syncingVault ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+            {syncingVault ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
             {syncingVault ? 'Syncing…' : 'Sync to Applicant Vault'}
           </button>
         ) : null}
       </div>
       <button
+        tabIndex={0}
         type="button"
         onClick={() => {
           setParseNoticeDismissed(true);
@@ -236,7 +267,7 @@ export function ResumeParseStrip({
         aria-label="Dismiss draft status"
         className="resume-parse-strip__dismiss"
       >
-        <X className="h-3.5 w-3.5" aria-hidden />
+        <XIcon className="h-3.5 w-3.5" aria-hidden />
       </button>
       {processRefreshPending || (isDirty && canReparse) || processError || syncVaultNotice ? (
         <p

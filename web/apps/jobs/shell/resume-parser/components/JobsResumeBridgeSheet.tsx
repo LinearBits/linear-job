@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { BriefcaseBusiness, Download, ExternalLink, FileText, UploadCloud } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  BriefcaseBusinessIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  UploadCloudIcon,
+} from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   Btn,
   chromeText,
@@ -19,7 +27,7 @@ import {
 } from '@linearbits/sdk/ui';
 import { navigateToAppUrl } from '@/lib/navigation/appRoute';
 import { jobsLink } from '@/lib/navigation/jobsRoute';
-import type { ResumeMapping, ResumeSummary } from '@/platform/api/resumesApi';
+import type { ResumeMapping } from '@/platform/api/resumesApi';
 import { FormError, LoadFailedLine } from './FormError';
 import { errorMessage } from '../lib/errorMessage';
 import {
@@ -52,14 +60,28 @@ export function JobsResumeBridgeSheet({
   readonly onSaved: () => void;
   readonly onClose: () => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const toast = useToast();
   const formId = useId();
   const listHeadingId = useId();
   const listHeadingRef = useRef<HTMLHeadingElement>(null);
-  const [library, setLibrary] = useState<readonly ResumeSummary[] | null>(null);
-  const [libraryError, setLibraryError] = useState<string | null>(null);
   const [libraryRequest, setLibraryRequest] = useState(0);
-  const [loading, setLoading] = useState(false);
+  const libraryQuery = useQuery(
+    {
+      queryKey: ['jobs', 'resumeBridgeLibrary', libraryRequest],
+      enabled: open,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: () => listJobsResumeLibrary(),
+    },
+    queryClient,
+  );
+  const library = open && !libraryQuery.isError ? (libraryQuery.data ?? null) : null;
+  const libraryError =
+    open && libraryQuery.isError
+      ? errorMessage(libraryQuery.error, 'Sign in to connect your Linear Jobs résumé library.')
+      : null;
+  const loading = open && libraryQuery.isPending;
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
@@ -76,28 +98,6 @@ export function JobsResumeBridgeSheet({
     setTitle(currentResume?.name || currentLabel || 'Parsed Résumé');
     setTargetResumeId('');
   }, [open, currentResume?.name, currentLabel]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    let alive = true;
-    setLoading(true);
-    setLibraryError(null);
-    listJobsResumeLibrary()
-      .then((items) => {
-        if (alive) setLibrary(items);
-      })
-      .catch((err: unknown) => {
-        if (!alive) return;
-        setLibraryError(errorMessage(err, 'Sign in to connect your Linear Jobs résumé library.'));
-        setLibrary(null);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [open, libraryRequest]);
 
   useEffect(() => {
     if (!loading) rescueFocus(listHeadingRef);
@@ -184,7 +184,7 @@ export function JobsResumeBridgeSheet({
             )}
           >
             Open Jobs Résumés Studio
-            <ExternalLink aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+            <ExternalLinkIcon aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
           </a>
           <Btn variant="quiet" onClick={onClose} disabled={busy}>
             Close
@@ -196,7 +196,7 @@ export function JobsResumeBridgeSheet({
               form={formId}
               loading={saving}
               disabled={loadingId !== null}
-              icon={<UploadCloud className="size-3.5" />}
+              icon={<UploadCloudIcon className="size-3.5" />}
             >
               {existingResumeId ? 'Update in Linear Jobs' : 'Save to Linear Jobs'}
             </Btn>
@@ -270,7 +270,7 @@ export function JobsResumeBridgeSheet({
             />
           ) : !library || library.length === 0 ? (
             <EmptyState
-              icon={<BriefcaseBusiness />}
+              icon={<BriefcaseBusinessIcon />}
               title="No saved Linear Jobs résumés found"
               hint="Parse a résumé here and save it to your cloud library, or upload one in Linear Jobs Résumés Studio."
             />
@@ -286,7 +286,7 @@ export function JobsResumeBridgeSheet({
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-2.5">
                       <span aria-hidden="true" className="erp-chip size-8">
-                        <FileText className="size-4" />
+                        <FileTextIcon className="size-4" />
                       </span>
                       <div className="min-w-0">
                         <p className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>
@@ -303,7 +303,7 @@ export function JobsResumeBridgeSheet({
                       loading={loadingId === item.id}
                       disabled={busy && loadingId !== item.id}
                       aria-label={`${loadLabel}: ${item.title || item.originalFilename}`}
-                      icon={<Download className="size-3.5" />}
+                      icon={<DownloadIcon className="size-3.5" />}
                       onClick={() => void handleLoad(item.id)}
                     >
                       {loadLabel}

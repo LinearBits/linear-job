@@ -1,4 +1,9 @@
-import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 
 interface PaginationControlsProps {
@@ -41,7 +46,7 @@ export function PaginationControls({
           disabled={page === 1}
           aria-label={`First ${label} page`}
         >
-          <ChevronsLeft className="h-3.5 w-3.5" aria-hidden />
+          <ChevronsLeftIcon className="h-3.5 w-3.5" aria-hidden />
           <span className="hidden sm:inline">First</span>
         </Button>
         <Button
@@ -51,7 +56,7 @@ export function PaginationControls({
           disabled={page === 1}
           aria-label={`Previous ${label} page`}
         >
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+          <ChevronLeftIcon className="h-3.5 w-3.5" aria-hidden />
           <span className="hidden sm:inline">Previous</span>
         </Button>
         <Button
@@ -62,7 +67,7 @@ export function PaginationControls({
           aria-label={`Next ${label} page`}
         >
           <span className="hidden sm:inline">Next</span>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+          <ChevronRightIcon className="h-3.5 w-3.5" aria-hidden />
         </Button>
         <Button
           variant="quiet"
@@ -72,7 +77,7 @@ export function PaginationControls({
           aria-label={`Last ${label} page`}
         >
           <span className="hidden sm:inline">Last</span>
-          <ChevronsRight className="h-3.5 w-3.5" aria-hidden />
+          <ChevronsRightIcon className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </div>
     </nav>

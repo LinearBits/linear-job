@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Loader2, Sparkles } from 'lucide-react';
+import { Loader2Icon, SparklesIcon } from 'lucide-react';
 import { draftFollowUp } from '@jobs/shell/apply/kits/kitsApi';
 
 /**
@@ -31,6 +31,7 @@ export function FollowUpDraftButton({
   return (
     <span className="inline-flex items-center gap-2">
       <button
+        tabIndex={busy ? -1 : 0}
         type="button"
         className="jobs-btn-soft"
         disabled={busy}
@@ -50,9 +51,9 @@ export function FollowUpDraftButton({
         }}
       >
         {busy ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+          <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
         ) : (
-          <Sparkles className="h-3.5 w-3.5" aria-hidden />
+          <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
         )}
         Draft follow-up
       </button>

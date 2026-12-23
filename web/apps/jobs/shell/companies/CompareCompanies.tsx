@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, Columns3, Star, X } from 'lucide-react';
+import { ArrowUpRightIcon, Columns3Icon, StarIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { jobSearchPath } from '@jobs/shell/market/marketPaths';
@@ -52,7 +52,7 @@ export function CompareTray({
       className="sticky bottom-16 z-20 flex min-w-0 items-center gap-1.5 rounded-lg border border-edge bg-panel p-2 shadow-sm"
     >
       <span className="hidden shrink-0 items-center gap-1 pl-1 text-[length:var(--fs-xs)] font-medium text-ink2 sm:inline-flex">
-        <Columns3 className="size-3.5" aria-hidden />
+        <Columns3Icon className="size-3.5" aria-hidden />
         Compare
       </span>
       <ul className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto [scrollbar-width:none]">
@@ -74,6 +74,7 @@ export function CompareTray({
               {company.name}
             </span>
             <button
+              tabIndex={0}
               type="button"
               data-remove-company
               onClick={(event) => {
@@ -83,7 +84,7 @@ export function CompareTray({
               aria-label={`Remove ${company.name} from compare`}
               className={ICON_BTN}
             >
-              <X className="size-3" aria-hidden />
+              <XIcon className="size-3" aria-hidden />
             </button>
           </li>
         ))}
@@ -94,6 +95,7 @@ export function CompareTray({
         ) : null}
       </ul>
       <button
+        tabIndex={0}
         type="button"
         onClick={onClear}
         className="h-8 shrink-0 rounded-lg px-2 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
@@ -101,6 +103,7 @@ export function CompareTray({
         Clear
       </button>
       <button
+        tabIndex={!ready ? -1 : 0}
         type="button"
         onClick={onOpen}
         disabled={!ready}
@@ -108,7 +111,7 @@ export function CompareTray({
         aria-haspopup="dialog"
         className="jobs-btn-hue shrink-0 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        <Columns3 className="size-3.5" aria-hidden />
+        <Columns3Icon className="size-3.5" aria-hidden />
         Compare {companies.length}
       </button>
     </section>
@@ -188,7 +191,7 @@ export function CompareCompaniesSheet({
       subtitle={
         role ? `Open ${roleLabel(role)} roles, side by side` : 'Open tech roles, side by side'
       }
-      icon={Columns3}
+      icon={Columns3Icon}
       hue="sky"
       onClose={onClose}
     >
@@ -232,6 +235,7 @@ export function CompareCompaniesSheet({
                           size="sm"
                         />
                         <button
+                          tabIndex={0}
                           type="button"
                           data-remove-company
                           onClick={(event) => {
@@ -241,7 +245,7 @@ export function CompareCompaniesSheet({
                           aria-label={`Remove ${company.name} from compare`}
                           className={ICON_BTN}
                         >
-                          <X className="size-3.5" aria-hidden />
+                          <XIcon className="size-3.5" aria-hidden />
                         </button>
                       </span>
                       <span className="max-w-full text-sm font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] text-ink">
@@ -307,6 +311,7 @@ export function CompareCompaniesSheet({
                   return (
                     <td key={key} className="px-2 py-2 align-top">
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => onToggleStar(key)}
                         aria-pressed={pinned}
@@ -316,7 +321,10 @@ export function CompareCompaniesSheet({
                           pinned ? 'text-ink' : 'text-ink3 hover:text-ink',
                         )}
                       >
-                        <Star className={cn('size-3.5', pinned && 'fill-current')} aria-hidden />
+                        <StarIcon
+                          className={cn('size-3.5', pinned && 'fill-current')}
+                          aria-hidden
+                        />
                         <span aria-hidden>{pinned ? 'Starred' : 'Star'}</span>
                       </button>
                     </td>
@@ -336,7 +344,7 @@ export function CompareCompaniesSheet({
                           className="jobs-card__link"
                         >
                           All
-                          <ArrowUpRight className="size-3.5" aria-hidden />
+                          <ArrowUpRightIcon className="size-3.5" aria-hidden />
                         </Link>
                         {company.remoteShare > 0 ? (
                           <Link
@@ -346,7 +354,7 @@ export function CompareCompaniesSheet({
                             className="jobs-card__link"
                           >
                             Remote
-                            <ArrowUpRight className="size-3.5" aria-hidden />
+                            <ArrowUpRightIcon className="size-3.5" aria-hidden />
                           </Link>
                         ) : null}
                       </span>

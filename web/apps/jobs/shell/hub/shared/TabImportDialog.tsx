@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowLeft, Download, Loader2, PanelTop, RefreshCw, ScanSearch } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  DownloadIcon,
+  Loader2Icon,
+  PanelTopIcon,
+  RefreshCwIcon,
+  ScanSearchIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
@@ -256,7 +263,7 @@ export function TabImportDialog({
             onClick={() => void listTabs(bridgeRef.current.listJobTabs())}
             aria-label="Refresh open tabs"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${busy === 'list' ? 'animate-spin' : ''}`} />
+            <RefreshCwIcon className={`h-3.5 w-3.5 ${busy === 'list' ? 'animate-spin' : ''}`} />
           </Button>
         </div>
         {tabs === null ? (
@@ -265,7 +272,7 @@ export function TabImportDialog({
             aria-label="Loading open tabs"
             className="grid min-h-10 place-items-center"
           >
-            <Loader2 className="h-4 w-4 animate-spin text-accent" aria-hidden />
+            <Loader2Icon className="h-4 w-4 animate-spin text-accent" aria-hidden />
           </div>
         ) : tabs.length === 0 && !error ? (
           <p className="text-[length:var(--fs-xs)] text-ink2">
@@ -288,9 +295,9 @@ export function TabImportDialog({
                   aria-label={`Scan ${tab.title}`}
                 >
                   {busy === 'scan' && scanning?.id === tab.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   ) : (
-                    <ScanSearch className="h-3.5 w-3.5" aria-hidden />
+                    <ScanSearchIcon className="h-3.5 w-3.5" aria-hidden />
                   )}
                   Scan
                 </Button>
@@ -306,7 +313,7 @@ export function TabImportDialog({
     <PipelineDialog
       title="Import from an open tab"
       description="Save jobs listed in another Chrome tab through Job Companion. Postings already in the LinearBits catalog are linked to it."
-      icon={PanelTop}
+      icon={PanelTopIcon}
       onClose={busy === 'import' ? () => undefined : finish}
       className="max-w-2xl"
     >
@@ -322,7 +329,7 @@ export function TabImportDialog({
         ) : scan ? (
           <>
             <Button variant="quiet" size="sm" disabled={busy !== null} onClick={back}>
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+              <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
               Other tabs
             </Button>
             <Button
@@ -332,9 +339,9 @@ export function TabImportDialog({
               onClick={() => void runImport()}
             >
               {busy === 'import' ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Download className="h-3.5 w-3.5" aria-hidden />
+                <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               {picked.size === 1 ? 'Import 1 job' : `Import ${picked.size} jobs`}
             </Button>
@@ -365,7 +372,7 @@ export function useTabImportFlow(
   const menuItem = (close: () => void) =>
     available ? (
       <MenuItem
-        icon={PanelTop}
+        icon={PanelTopIcon}
         label="Import from an open tab…"
         hint="Jobs listed in another Chrome tab, through Job Companion"
         opensDialog

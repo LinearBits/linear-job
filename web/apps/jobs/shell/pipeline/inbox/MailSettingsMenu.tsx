@@ -1,6 +1,8 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useInRouterContext } from 'react-router-dom';
-import { ArrowUpRight, Loader2, Settings2 } from 'lucide-react';
+import { ArrowUpRightIcon, Loader2Icon, Settings2Icon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
@@ -34,13 +36,14 @@ export function MailSettingsMenu({
       trigger={(props) => (
         <button
           type="button"
+          tabIndex={0}
           {...props}
           className="jobs-btn-soft shrink-0"
           aria-label="Inbox settings"
           title="Inbox settings"
           onClick={() => setOpen((value) => !value)}
         >
-          <Settings2 className="h-3.5 w-3.5" aria-hidden />
+          <Settings2Icon className="h-3.5 w-3.5" aria-hidden />
           <span className="max-xl:sr-only">Settings</span>
         </button>
       )}
@@ -51,38 +54,34 @@ export function MailSettingsMenu({
 }
 
 function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: string) => void }) {
+  const runtime = useAppRuntime();
   const inRouter = useInRouterContext();
   const ids = useId();
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [signature, setSignature] = useState<string | null>(null);
-  const [savedSignature, setSavedSignature] = useState('');
+  const [draftSignature, setDraftSignature] = useState<string | null>(null);
   const [signatureState, setSignatureState] = useState<'idle' | 'saving' | 'saved' | 'error'>(
     'idle',
   );
   const [undoSeconds, setUndo] = useState(getUndoSeconds);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    getMailSignature(ctrl.signal)
-      .then((value) => {
-        if (ctrl.signal.aborted) return;
-        setSignature(value);
-        setSavedSignature(value);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setLoadFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-signature'],
+      queryFn: ({ signal }) => getMailSignature(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const savedSignature = signatureQuery.data ?? '';
+  const loadFailed = signatureQuery.isError && signatureQuery.data === undefined && !signatureQuery.isFetching;
+  const signature = draftSignature ?? signatureQuery.data ?? null;
 
   const saveSignature = async () => {
     if (signature === null) return;
     setSignatureState('saving');
     try {
       const saved = await saveMailSignature(signature);
-      setSignature(saved);
-      setSavedSignature(saved);
+      runtime.queryClient.setQueryData(['jobs', 'mail-signature'], saved);
+      setDraftSignature(null);
       setSignatureState('saved');
       onSignatureSaved?.(saved);
     } catch {
@@ -101,13 +100,12 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
           <JobsInlineError
             message="Could not load your signature."
             onRetry={() => {
-              setLoadFailed(false);
-              setAttempt((current) => current + 1);
+              void signatureQuery.refetch();
             }}
           />
         ) : signature === null ? (
           <p className="flex items-center gap-1.5 text-[11.5px] text-ink3">
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> Loading…
+            <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> Loading…
           </p>
         ) : (
           <>
@@ -122,7 +120,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
               rows={3}
               placeholder={'Priya Shah\nSenior Engineer · linkedin.com/in/priya'}
               onChange={(e) => {
-                setSignature(e.target.value);
+                setDraftSignature(e.target.value);
                 setSignatureState('idle');
               }}
               className="w-full resize-y rounded-lg border border-[var(--jobs-hairline)] bg-panel px-2.5 py-1.5 text-[12.5px] leading-snug text-ink outline-none focus:border-edge2"
@@ -142,13 +140,14 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
                 {signatureState === 'saved' ? 'Signature saved' : ''}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={signatureState === 'saving' || signature === savedSignature}
                 onClick={() => void saveSignature()}
               >
                 {signatureState === 'saving' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : null}
                 Save signature
               </button>
@@ -165,6 +164,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
         <div role="radiogroup" aria-labelledby={`${ids}-undo`} className="flex flex-wrap gap-1">
           {UNDO_SECONDS_CHOICES.map((seconds) => (
             <button
+              tabIndex={0}
               key={seconds}
               type="button"
               role="radio"
@@ -197,7 +197,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
           >
             Open full pipeline &amp; inbox settings
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </Link>
         ) : (
           <a
@@ -205,7 +205,7 @@ function SettingsBody({ onSignatureSaved }: { onSignatureSaved?: (signature: str
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-ink2 hover:text-ink hover:underline"
           >
             Open full pipeline &amp; inbox settings
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </a>
         )}
       </div>

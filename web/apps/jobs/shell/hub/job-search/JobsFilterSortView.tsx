@@ -1,4 +1,10 @@
-import { ArrowDownUp, LayoutGrid, PanelRight, Rows3, Sparkles } from 'lucide-react';
+import {
+  ArrowDownUpIcon,
+  LayoutGridIcon,
+  PanelRightIcon,
+  Rows3Icon,
+  SparklesIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { DropdownHeader, DropdownList, DropdownOption, FilterDropdown } from './FilterDropdown';
 import type { JobSort, JobsFilterState } from './jobsFilterConstants';
@@ -44,7 +50,7 @@ export function JobsFilterSortView({
         label="Sort"
         value={sortCurrent?.short ?? 'Freshest'}
         active={false}
-        icon={ArrowDownUp}
+        icon={ArrowDownUpIcon}
         variant="quiet"
         align="end"
         width={240}
@@ -71,7 +77,7 @@ export function JobsFilterSortView({
                     label={option.label}
                     hint={hint}
                     disabled={disabled}
-                    icon={option.value === 'match' ? Sparkles : undefined}
+                    icon={option.value === 'match' ? SparklesIcon : undefined}
                     onSelect={() => {
                       set({ sort: option.value });
                       close();
@@ -87,7 +93,7 @@ export function JobsFilterSortView({
       <FilterDropdown
         label="View"
         value={null}
-        icon={density === 'list' ? Rows3 : LayoutGrid}
+        icon={density === 'list' ? Rows3Icon : LayoutGridIcon}
         variant="quiet"
         align="end"
         width={230}
@@ -102,7 +108,7 @@ export function JobsFilterSortView({
                 selected={density === 'grid'}
                 label="Cards"
                 hint="Big cards, every signal"
-                icon={LayoutGrid}
+                icon={LayoutGridIcon}
                 onSelect={() => {
                   onDensity('grid');
                   close();
@@ -112,7 +118,7 @@ export function JobsFilterSortView({
                 selected={density === 'list'}
                 label="List"
                 hint="One row per role"
-                icon={Rows3}
+                icon={Rows3Icon}
                 onSelect={() => {
                   onDensity('list');
                   close();
@@ -126,7 +132,7 @@ export function JobsFilterSortView({
                   selected={splitPreview}
                   label="Quick preview pane"
                   hint="Shortcut: p"
-                  icon={PanelRight}
+                  icon={PanelRightIcon}
                   onSelect={onToggleSplitPreview}
                 />
               </DropdownList>

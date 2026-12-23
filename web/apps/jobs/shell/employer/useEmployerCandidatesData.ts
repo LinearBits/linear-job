@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
 import { track } from '@/lib/analytics/track';
 import {
@@ -66,6 +68,7 @@ export function useEmployerCandidatesData({
   search: string;
   triageFilter: TriageFilter;
 }) {
+  const { queryClient } = useAppRuntime();
   const [applicants, setApplicants] = useState<ApplicantSummary[]>([]);
   const [totalApplicants, setTotalApplicants] = useState(0);
   const [jobs, setJobs] = useState<EmployerJob[]>([]);
@@ -82,8 +85,6 @@ export function useEmployerCandidatesData({
   const [mutating, setMutating] = useState('');
   const [actionError, setActionError] = useState('');
 
-  const applicantAbortRef = useRef<AbortController | null>(null);
-  const applicantRequestRef = useRef(0);
   const hasLoadedRef = useRef(false);
   // Ids already subtracted from totalApplicants (filtered out of view) so a
   // repeat replaceApplicant for the same id (optimistic move + server echo, and
@@ -132,66 +133,92 @@ export function useEmployerCandidatesData({
     [assigneeId, jobId, search, stageFilter],
   );
 
-  const loadApplicants = useCallback(
-    async (externalSignal?: AbortSignal) => {
-      applicantAbortRef.current?.abort();
-      const ctrl = new AbortController();
-      applicantAbortRef.current = ctrl;
-      if (externalSignal) {
-        if (externalSignal.aborted) ctrl.abort();
-        else externalSignal.addEventListener('abort', () => ctrl.abort(), { once: true });
-      }
-      const requestId = ++applicantRequestRef.current;
-      countedOutRef.current = new Set();
-      if (hasLoadedRef.current) setRefreshing(true);
-      else setLoading(true);
-      setError('');
-      if (!verified) {
-        setApplicants([]);
-        setTotalApplicants(0);
-        setLoading(false);
-        setRefreshing(false);
-        return;
-      }
-      try {
-        const result = await listEmployerApplicants(
+  const applicantsQuery = useQuery(
+    {
+      queryKey: [
+        'jobs',
+        'employerApplicants',
+        organization.id,
+        verified,
+        layout,
+        page,
+        filters,
+        refreshVersion,
+      ],
+      enabled: verified,
+      staleTime: 0,
+      queryFn: ({ signal }) =>
+        listEmployerApplicants(
           organization.id,
           layout === 'board'
-            ? { ...filters, limit: CANDIDATE_BOARD_LIMIT, offset: 0, signal: ctrl.signal }
+            ? { ...filters, limit: CANDIDATE_BOARD_LIMIT, offset: 0, signal }
             : {
                 ...filters,
                 limit: CANDIDATE_PAGE_SIZE,
                 offset: page * CANDIDATE_PAGE_SIZE,
-                signal: ctrl.signal,
+                signal,
               },
-        );
-        if (ctrl.signal.aborted || requestId !== applicantRequestRef.current) return;
-        setApplicants(result.items);
-        setTotalApplicants(result.total);
-        hasLoadedRef.current = true;
-      } catch (nextError) {
-        if (!ctrl.signal.aborted && requestId === applicantRequestRef.current) {
-          setError(compactError(nextError));
-        }
-      } finally {
-        if (!ctrl.signal.aborted && requestId === applicantRequestRef.current) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-      }
+        ),
     },
-    [filters, layout, organization.id, page, verified],
+    queryClient,
   );
+  const refetchApplicants = applicantsQuery.refetch;
+
+  const loadApplicants = useCallback(async () => {
+    if (!verified) {
+      setApplicants([]);
+      setTotalApplicants(0);
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    await refetchApplicants();
+  }, [refetchApplicants, verified]);
 
   useEffect(() => {
     void loadReferenceData();
   }, [loadReferenceData, refreshVersion]);
 
   useEffect(() => {
-    const ctrl = new AbortController();
-    void loadApplicants(ctrl.signal);
-    return () => ctrl.abort();
-  }, [loadApplicants, refreshVersion]);
+    if (!verified) {
+      countedOutRef.current = new Set();
+      setApplicants([]);
+      setTotalApplicants(0);
+      setError('');
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    if (applicantsQuery.isFetching) {
+      setError('');
+      if (hasLoadedRef.current) setRefreshing(true);
+      else setLoading(true);
+      return;
+    }
+    if (applicantsQuery.isError) {
+      setError(compactError(applicantsQuery.error));
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+    if (applicantsQuery.data) {
+      countedOutRef.current = new Set();
+      setApplicants(applicantsQuery.data.items);
+      setTotalApplicants(applicantsQuery.data.total);
+      hasLoadedRef.current = true;
+      setError('');
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [
+    applicantsQuery.data,
+    applicantsQuery.dataUpdatedAt,
+    applicantsQuery.error,
+    applicantsQuery.errorUpdatedAt,
+    applicantsQuery.isError,
+    applicantsQuery.isFetching,
+    verified,
+  ]);
 
   // Clear selections when the filter set actually changes — but not on mere
   // pagination or a board/list layout switch, which must preserve picks.

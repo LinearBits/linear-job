@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { LockKeyhole } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { LockKeyholeIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { MenuItem } from '@jobs/shell/hub/shared/JobsCondense';
@@ -31,26 +32,21 @@ export function useWorkspaceIdentity() {
 }
 
 export function usePrivateWorkspaceAccessState(): 'hidden' | 'loading' | 'available' {
+  const { queryClient } = useAppRuntime();
   const identity = useWorkspaceIdentity();
-  const [state, setState] = useState<{ identity: string; available: boolean } | null>(null);
-  useEffect(() => {
-    setState(null);
-    if (!identity) return;
-    const request = new AbortController();
-    checkAccess(request.signal)
-      .then((data) => {
-        if (!request.signal.aborted) {
-          setState({ identity, available: data?.available === true });
-        }
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setState({ identity, available: false });
-      });
-    return () => request.abort();
-  }, [identity]);
+  const accessQuery = useQuery(
+    {
+      queryKey: ['jobs', 'privateWorkspaceAccess', identity],
+      enabled: Boolean(identity),
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async ({ signal }) => (await checkAccess(signal))?.available === true,
+    },
+    queryClient,
+  );
   if (!identity) return 'hidden';
-  if (state?.identity !== identity) return 'loading';
-  return state.available ? 'available' : 'hidden';
+  if (accessQuery.isPending) return 'loading';
+  return accessQuery.data === true ? 'available' : 'hidden';
 }
 
 export function usePrivateWorkspaceAvailable(): boolean {
@@ -62,7 +58,7 @@ export function WorkspaceLink({ close }: { close: () => void }) {
   return (
     <MenuItem
       label="Private workspace"
-      icon={LockKeyhole}
+      icon={LockKeyholeIcon}
       to={JOBS_PATHS.privateWorkspace}
       close={close}
     />

@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
 import {
   DataInput,
   FormCard,
@@ -73,7 +73,7 @@ export function LoadingLine({ children }: { children: ReactNode }) {
       role="status"
       className="inline-flex items-center gap-2 text-[length:var(--fs-xs)] text-ink3"
     >
-      <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+      <Loader2Icon className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
       {children}
     </p>
   );

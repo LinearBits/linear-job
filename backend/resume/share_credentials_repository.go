@@ -83,64 +83,37 @@ where share_slug = $1 and share_enabled and deleted_at is null`, slug).Scan(&own
 	if !include || ownerID == "" {
 		return nil, nil
 	}
-	oid, err := database.ParseUUID(ownerID)
+	if r.learning == nil {
+		return nil, errors.New("learning evidence reader is required")
+	}
+	progress, err := r.learning.ResumePortfolioProgress(ctx, ownerID)
+	if err != nil {
+		return nil, err
+	}
+	creds, err := r.learning.ListIssuedPublicCredentials(ctx, ownerID, 20)
 	if err != nil {
 		return nil, err
 	}
 	portfolio := &VerifiedResumePortfolio{
-		Credentials: []VerifiedCredentialSummary{},
+		SolvedCount:    progress.SolvedCount,
+		MasteredCount:  progress.MasteredCount,
+		BestStreakDays: progress.BestStreakDays,
+		Credentials:    make([]VerifiedCredentialSummary, 0, len(creds)),
 	}
-	err = r.db.Pool().QueryRow(ctx, `
-select
-  count(*) filter (where correct > 0)::int,
-  count(*) filter (where mastered)::int,
-  coalesce((select max(run_length)::int from (
-    select count(*) as run_length from (
-      select day - row_number() over (order by day)::int as run_key
-      from (select distinct day from public.learning_activity_days
-            where profile_id = $1 and day <= current_date) activity
-    ) grouped_days group by run_key
-  ) runs), 0)
-from public.problem_progress
-where profile_id = $1`, oid).Scan(&portfolio.SolvedCount, &portfolio.MasteredCount, &portfolio.BestStreakDays)
-	if err != nil {
-		return nil, err
-	}
-
-	rows, err := r.db.Pool().Query(ctx, `
-select
-  c.id::text,
-  c.subject_kind,
-  e.subject_id,
-  e.content_version,
-  e.evidence,
-  c.public_slug,
-  c.issued_at
-from public.credentials c
-join public.credential_evidence e on e.id = c.evidence_id
-where c.profile_id = $1
-  and c.status = 'issued'
-  and c.revoked_at is null
-order by c.issued_at desc
-limit 20`, oid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	for rows.Next() {
-		var item VerifiedCredentialSummary
-		var rawEv []byte
-		if err := rows.Scan(&item.ID, &item.SubjectKind, &item.SubjectID, &item.ContentVersion, &rawEv, &item.PublicSlug, &item.IssuedAt); err != nil {
-			return nil, err
+	for _, c := range creds {
+		item := VerifiedCredentialSummary{
+			ID:             c.ID,
+			SubjectKind:    c.SubjectKind,
+			SubjectID:      c.SubjectID,
+			ContentVersion: c.ContentVersion,
+			PublicSlug:     c.PublicSlug,
+			IssuedAt:       c.IssuedAt,
+			Title:          parseCredentialTitle(c.SubjectKind, c.SubjectID, c.Evidence),
 		}
-		item.Title = parseCredentialTitle(item.SubjectKind, item.SubjectID, rawEv)
 		if item.PublicSlug != "" {
 			item.VerifyPath = "/verify/" + item.PublicSlug
 		}
 		portfolio.Credentials = append(portfolio.Credentials, item)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
 	}
 	return portfolio, nil
 }

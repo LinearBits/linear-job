@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Gauge, Mic, MessagesSquare, Sparkles } from 'lucide-react';
+import { GaugeIcon, MicIcon, MessagesSquareIcon, SparklesIcon } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { JobsPageFallback } from '@jobs/shell/layout/JobsPageFallback';
@@ -19,14 +19,14 @@ export function MockInterviewsGate({ children }: { children: ReactNode }) {
   return (
     <ProductAuthGate
       variant="pipeline"
-      icon={<MessagesSquare className="h-6 w-6" strokeWidth={1.5} />}
+      icon={<MessagesSquareIcon className="h-6 w-6" strokeWidth={1.5} />}
       eyebrow="Mock interviews"
       title="Practice for the interview you have coming up"
       lede="Sign in and get questions written for your résumé and the role, then feedback and a stronger version of every answer."
       features={[
-        { icon: <Sparkles className="h-4 w-4" />, label: 'Questions for your role' },
-        { icon: <Mic className="h-4 w-4" />, label: 'Type or speak your answers' },
-        { icon: <Gauge className="h-4 w-4" />, label: 'A score and tips for each answer' },
+        { icon: <SparklesIcon className="h-4 w-4" />, label: 'Questions for your role' },
+        { icon: <MicIcon className="h-4 w-4" />, label: 'Type or speak your answers' },
+        { icon: <GaugeIcon className="h-4 w-4" />, label: 'A score and tips for each answer' },
       ]}
     />
   );

@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import {
-  Bell,
-  BellOff,
-  Bookmark,
-  CheckCircle2,
-  EyeOff,
-  Layers,
-  Sparkles,
+  BellIcon,
+  BellOffIcon,
+  BookmarkIcon,
+  CheckCircle2Icon,
+  EyeOffIcon,
+  LayersIcon,
+  SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -132,6 +133,7 @@ export function JobIntelligenceSections({
   const bookmarked = activeBookmark !== null;
   const [pendingCollection, setPendingCollection] = useState('Shortlist');
   const activeCollection = activeBookmark?.collection || pendingCollection || 'Shortlist';
+  const runtime = useAppRuntime();
   const watchingCompany =
     signedIn && !!job.companyId && !!saved.watchedCompanyIds?.has(job.companyId);
   const mute = signedIn ? findMute(saved, job) : null;
@@ -143,7 +145,7 @@ export function JobIntelligenceSections({
     if (bookmarked) {
       const res = await deleteJobBookmark(job.id);
       // Already gone (another tab or the shortlist menu) still means unshortlisted.
-      if (res.ok || res.status === 404) forgetBookmark(job);
+      if (res.ok || res.status === 404) forgetBookmark(runtime, job);
       return;
     }
     const res = await upsertJobBookmark({
@@ -151,17 +153,17 @@ export function JobIntelligenceSections({
       collection: activeCollection || 'Shortlist',
       priority: 3,
     });
-    if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
-  }, [activeCollection, bookmarked, job, signedIn]);
+    if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
+  }, [activeCollection, bookmarked, job, runtime, signedIn]);
 
   const handleShortlistInto = useCallback(
     async (collection: string) => {
       if (!signedIn) return;
       setPendingCollection(collection);
       const res = await upsertJobBookmark({ jobId: job.id, collection, priority: 3 });
-      if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
+      if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
     },
-    [job, signedIn],
+    [job, runtime, signedIn],
   );
 
   const handleChangeCollection = useCallback(
@@ -173,21 +175,21 @@ export function JobIntelligenceSections({
         collection: nextCollection,
         priority: activeBookmark?.priority || 3,
       });
-      if (res.ok && res.data?.bookmark) rememberBookmark(res.data.bookmark, job);
+      if (res.ok && res.data?.bookmark) rememberBookmark(runtime, res.data.bookmark, job);
     },
-    [activeBookmark?.priority, bookmarked, job, signedIn],
+    [activeBookmark?.priority, bookmarked, job, runtime, signedIn],
   );
 
   const handleToggleWatch = useCallback(async () => {
     if (!signedIn || !job.companyId) return;
     if (watchingCompany) {
       const res = await deleteCompanyWatch(job.companyId);
-      if (res.ok || res.status === 404) setCompanyWatched(job.companyId, false);
+      if (res.ok || res.status === 404) setCompanyWatched(runtime, job.companyId, false);
       return;
     }
     const res = await upsertCompanyWatch({ companyId: job.companyId });
-    if (res.ok) setCompanyWatched(job.companyId, true);
-  }, [job.companyId, signedIn, watchingCompany]);
+    if (res.ok) setCompanyWatched(runtime, job.companyId, true);
+  }, [job.companyId, runtime, signedIn, watchingCompany]);
 
   const handleMuteJob = useCallback(
     async (reasonCode: DismissReasonCode) => {
@@ -199,9 +201,9 @@ export function JobIntelligenceSections({
         reason: 'Hidden from role detail',
         reasonCode,
       });
-      if (res.ok && res.data?.mute) rememberMute(res.data.mute);
+      if (res.ok && res.data?.mute) rememberMute(runtime, res.data.mute);
     },
-    [job.companyName, job.id, job.title, signedIn],
+    [job.companyName, job.id, job.title, runtime, signedIn],
   );
 
   const handleMuteCompany = useCallback(async () => {
@@ -213,10 +215,10 @@ export function JobIntelligenceSections({
       reason: 'Company muted',
     });
     if (res.ok) {
-      if (res.data?.mute) rememberMute(res.data.mute);
+      if (res.data?.mute) rememberMute(runtime, res.data.mute);
       onMuteCompany?.(job.companyName);
     }
-  }, [job.companyId, job.companyName, onMuteCompany, signedIn]);
+  }, [job.companyId, job.companyName, onMuteCompany, runtime, signedIn]);
 
   const handleRunSkillGap = useCallback(async () => {
     const forJob = job.id;
@@ -255,6 +257,7 @@ export function JobIntelligenceSections({
       {signedIn && (
         <div className="flex flex-wrap items-center gap-1.5">
           <button
+            tabIndex={0}
             type="button"
             aria-pressed={bookmarked}
             onClick={() => {
@@ -263,12 +266,13 @@ export function JobIntelligenceSections({
             title={bookmarked ? `In “${activeCollection}”` : 'Add to your shortlist'}
             className={cn(TOOL_BTN, bookmarked ? TOOL_ON : TOOL_OFF)}
           >
-            <Bookmark className={cn('h-3.5 w-3.5', bookmarked && 'fill-current')} aria-hidden />
+            <BookmarkIcon className={cn('h-3.5 w-3.5', bookmarked && 'fill-current')} aria-hidden />
             {bookmarked ? 'Shortlisted' : 'Shortlist'}
           </button>
 
           {job.companyId && (
             <button
+              tabIndex={0}
               type="button"
               aria-pressed={watchingCompany}
               onClick={() => {
@@ -277,15 +281,16 @@ export function JobIntelligenceSections({
               className={cn(TOOL_BTN, watchingCompany ? TOOL_ON : TOOL_OFF)}
             >
               {watchingCompany ? (
-                <BellOff className="h-3.5 w-3.5" aria-hidden />
+                <BellOffIcon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <Bell className="h-3.5 w-3.5" aria-hidden />
+                <BellIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               {watchingCompany ? `Watching ${job.companyName}` : `Watch ${job.companyName}`}
             </button>
           )}
 
           <button
+            tabIndex={skillGapLoading ? -1 : 0}
             type="button"
             onClick={() => {
               void handleRunSkillGap();
@@ -293,20 +298,21 @@ export function JobIntelligenceSections({
             disabled={skillGapLoading}
             className={cn(TOOL_BTN, TOOL_OFF, 'disabled:opacity-60')}
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
             {skillGapLoading ? 'Checking gaps…' : 'Skill gaps'}
           </button>
 
           {muted ? (
             <span className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] text-ink3">
-              <EyeOff className="h-3 w-3" aria-hidden />
+              <EyeOffIcon className="h-3 w-3" aria-hidden />
               Muted in future searches
               {muteId ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     void deleteJobMute(muteId).then((res) => {
-                      if (res.ok || res.status === 404) forgetMute(muteId);
+                      if (res.ok || res.status === 404) forgetMute(runtime, muteId);
                     });
                   }}
                   className={GHOST_BTN}
@@ -327,7 +333,7 @@ export function JobIntelligenceSections({
                   ).map((col) => (
                     <MenuItem
                       key={col}
-                      icon={Bookmark}
+                      icon={BookmarkIcon}
                       label={col}
                       current={bookmarked && col === activeCollection}
                       close={close}
@@ -343,7 +349,7 @@ export function JobIntelligenceSections({
                       {DISMISS_REASONS.map((reason) => (
                         <MenuItem
                           key={reason.code}
-                          icon={EyeOff}
+                          icon={EyeOffIcon}
                           label={reason.label}
                           hint={reason.hint}
                           close={close}
@@ -352,7 +358,7 @@ export function JobIntelligenceSections({
                       ))}
                       {job.companyId ? (
                         <MenuItem
-                          icon={EyeOff}
+                          icon={EyeOffIcon}
                           hue="rose"
                           label={`Mute ${job.companyName}`}
                           hint="Skip all its roles"
@@ -391,7 +397,7 @@ export function JobIntelligenceSections({
 
       {skillGap && (
         <IntelCard
-          icon={CheckCircle2}
+          icon={CheckCircle2Icon}
           title={`Skill-gap audit · ${skillGap.readinessPct}% readiness (${skillGap.verdict})`}
           aside={`${skillGap.confidence} confidence`}
         >
@@ -426,11 +432,12 @@ export function JobIntelligenceSections({
       )}
 
       {similar.length > 0 && (
-        <IntelCard icon={Layers} title="Similar roles">
+        <IntelCard icon={LayersIcon} title="Similar roles">
           <ul className="mt-2 grid gap-x-4 sm:grid-cols-2">
             {similar.map((sim) => (
               <li key={sim.id} className="min-w-0">
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onSelectJob?.(sim.id)}
                   title={`${sim.title} · ${sim.companyName}`}

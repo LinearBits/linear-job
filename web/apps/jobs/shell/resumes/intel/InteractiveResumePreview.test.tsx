@@ -2,6 +2,8 @@
 import { MemoryRouter } from 'react-router-dom';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import type { SkillIntel } from './intelApi';
 
@@ -53,16 +55,21 @@ function mapping(): ResumeMapping {
   };
 }
 
+let runtime = createTestRuntime();
+
 function renderPreview() {
   return render(
-    <MemoryRouter>
-      <InteractiveResumePreview mapping={mapping()} />
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <InteractiveResumePreview mapping={mapping()} />
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 }
 
 beforeEach(() => {
-  resetIntelCache();
+  runtime = createTestRuntime();
+  resetIntelCache(runtime);
   mockBatch.mockResolvedValue(null);
   mockGetSkill.mockResolvedValue(null);
   mockGetTitle.mockResolvedValue(null);

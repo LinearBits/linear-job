@@ -1,23 +1,23 @@
 import {
-  BookmarkPlus,
-  CalendarPlus,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  Flag,
-  Keyboard,
-  Link2,
-  Loader2,
-  MapPin,
-  MessagesSquare,
-  PanelRightOpen,
-  PenLine,
-  ThumbsDown,
-  Wand2,
-  X,
-  XCircle,
+  BookmarkPlusIcon,
+  CalendarPlusIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  CopyIcon,
+  ExternalLinkIcon,
+  FlagIcon,
+  KeyboardIcon,
+  Link2Icon,
+  Loader2Icon,
+  MapPinIcon,
+  MessagesSquareIcon,
+  PanelRightOpenIcon,
+  PenLineIcon,
+  ThumbsDownIcon,
+  Wand2Icon,
+  XIcon,
+  XCircleIcon,
 } from 'lucide-react';
 import { useState } from 'react';
 import { cn } from '@/lib/utils/cn';
@@ -186,6 +186,7 @@ export function JobDetailHeader({
               className="mr-1 flex items-center border-r border-edge pr-1"
             >
               <button
+                tabIndex={!canStepPrev ? -1 : 0}
                 type="button"
                 onClick={() => onStep(-1)}
                 disabled={!canStepPrev}
@@ -194,12 +195,13 @@ export function JobDetailHeader({
                 title="Previous role (← or k)"
                 className={STEP_BTN}
               >
-                <ChevronLeft className="h-4 w-4" aria-hidden />
+                <ChevronLeftIcon className="h-4 w-4" aria-hidden />
               </button>
               <span className="min-w-[3.25rem] whitespace-nowrap text-center text-[length:var(--fs-xs)] tabular-nums text-ink3 max-sm:hidden">
                 {position.index + 1} of {position.total}
               </span>
               <button
+                tabIndex={!canStepNext ? -1 : 0}
                 type="button"
                 onClick={() => onStep(1)}
                 disabled={!canStepNext}
@@ -208,11 +210,12 @@ export function JobDetailHeader({
                 title="Next role (→ or j)"
                 className={STEP_BTN}
               >
-                <ChevronRight className="h-4 w-4" aria-hidden />
+                <ChevronRightIcon className="h-4 w-4" aria-hidden />
               </button>
             </div>
           )}
           <button
+            tabIndex={0}
             type="button"
             onClick={onCopyJobLink}
             aria-label={linkCopied ? 'Link copied' : 'Copy job link'}
@@ -220,13 +223,19 @@ export function JobDetailHeader({
             className={HEAD_ICON_BTN}
           >
             {linkCopied ? (
-              <Check className="h-4 w-4 text-good" aria-hidden />
+              <CheckIcon className="h-4 w-4 text-good" aria-hidden />
             ) : (
-              <Link2 className="h-4 w-4" aria-hidden />
+              <Link2Icon className="h-4 w-4" aria-hidden />
             )}
           </button>
-          <button type="button" onClick={onClose} aria-label="Close" className={HEAD_ICON_BTN}>
-            <X className="h-[18px] w-[18px]" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className={HEAD_ICON_BTN}
+          >
+            <XIcon className="h-[18px] w-[18px]" aria-hidden />
           </button>
         </div>
       </div>
@@ -264,7 +273,7 @@ export function JobDetailHeader({
               className={HEAD_CHIP}
               title={location.places.length > 1 ? location.places.join(' · ') : undefined}
             >
-              <MapPin className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
+              <MapPinIcon className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
               <span className="truncate">
                 {[location.label, country].filter(Boolean).join(' · ')}
               </span>
@@ -317,6 +326,7 @@ export function JobDetailHeader({
             </label>
           ) : (
             <button
+              tabIndex={saving || !canWrite ? -1 : 0}
               type="button"
               onClick={onSave}
               disabled={saving || !canWrite}
@@ -331,17 +341,18 @@ export function JobDetailHeader({
               className={HEAD_BTN}
             >
               {saving ? (
-                <Loader2
+                <Loader2Icon
                   className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                   aria-hidden
                 />
               ) : (
-                <BookmarkPlus className="h-3.5 w-3.5" aria-hidden />
+                <BookmarkPlusIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               Save
             </button>
           )}
           <button
+            tabIndex={tailoring || !activeResumeId || !canWrite ? -1 : 0}
             type="button"
             onClick={onTailor}
             disabled={tailoring || !activeResumeId || !canWrite}
@@ -355,12 +366,12 @@ export function JobDetailHeader({
             className={HEAD_BTN}
           >
             {tailoring ? (
-              <Loader2
+              <Loader2Icon
                 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden
               />
             ) : (
-              <Wand2 className="h-3.5 w-3.5" aria-hidden />
+              <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
             )}
             Tailor
           </button>
@@ -368,7 +379,7 @@ export function JobDetailHeader({
             {(close) => (
               <>
                 <MenuItem
-                  icon={copyFlash === 'ok' ? Check : Copy}
+                  icon={copyFlash === 'ok' ? CheckIcon : CopyIcon}
                   label={
                     copyFlash === 'ok'
                       ? 'Copied'
@@ -380,7 +391,7 @@ export function JobDetailHeader({
                   onClick={onCopyBrief}
                 />
                 <MenuItem
-                  icon={PenLine}
+                  icon={PenLineIcon}
                   label="Draft a message"
                   hint="Follow-ups, referrals, thank-yous"
                   close={close}
@@ -388,14 +399,14 @@ export function JobDetailHeader({
                   onClick={onOpenCompose}
                 />
                 <MenuItem
-                  icon={MessagesSquare}
+                  icon={MessagesSquareIcon}
                   label="Practice interview"
                   close={close}
                   onClick={() => onPrepareInterview(job)}
                 />
                 {onScheduleMeeting ? (
                   <MenuItem
-                    icon={CalendarPlus}
+                    icon={CalendarPlusIcon}
                     label="Schedule an interview"
                     close={close}
                     onClick={() => onScheduleMeeting(job)}
@@ -403,7 +414,7 @@ export function JobDetailHeader({
                 ) : null}
                 {canOpenWithCompanion ? (
                   <MenuItem
-                    icon={PanelRightOpen}
+                    icon={PanelRightOpenIcon}
                     label="Open with Companion"
                     hint="The posting in a new tab with the side panel"
                     close={close}
@@ -412,7 +423,7 @@ export function JobDetailHeader({
                 ) : null}
                 {onNotInterested ? (
                   <MenuItem
-                    icon={ThumbsDown}
+                    icon={ThumbsDownIcon}
                     label="Not interested"
                     hint="Hide it from your results (h)"
                     close={close}
@@ -421,7 +432,7 @@ export function JobDetailHeader({
                 ) : null}
                 {canWrite && !job.isPersonal ? (
                   <MenuItem
-                    icon={Flag}
+                    icon={FlagIcon}
                     label="Report posting"
                     hint="Closed, a ghost job, a scam or wrong"
                     close={close}
@@ -430,7 +441,7 @@ export function JobDetailHeader({
                   />
                 ) : null}
                 <MenuItem
-                  icon={Keyboard}
+                  icon={KeyboardIcon}
                   label={shortcutsOpen ? 'Hide shortcuts' : 'Keyboard shortcuts'}
                   hint="Or press ?"
                   close={close}
@@ -456,14 +467,14 @@ export function JobDetailHeader({
               )}
             >
               {application && application.status !== 'saved' ? 'View posting' : 'Apply'}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
             </a>
           ) : eligibility && !eligibility.canApply ? (
             <span
               className="inline-flex items-center gap-1.5 text-[length:var(--fs-xs)] font-medium text-ink3"
               title={eligibility.reason}
             >
-              <XCircle className="h-3.5 w-3.5 text-bad" aria-hidden />
+              <XCircleIcon className="h-3.5 w-3.5 text-bad" aria-hidden />
               Can’t apply
             </span>
           ) : null}

@@ -4,6 +4,8 @@
 // GET is sticky-'unavailable' so a dead backend never gets hammered.
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { canonicalSkill, findSkillSpans, findTitleSpans } from '@jobs/shell/jobs/data/skillSpans';
 import type { ResumeMapping } from '@jobs/shell/resumes/data/resumesApi';
 import {
@@ -23,18 +25,35 @@ const LOADING: { status: 'loading' } = { status: 'loading' };
 
 type AnyEntry = IntelEntry<SkillIntel> | IntelEntry<TitleIntel>;
 
-const cache = new Map<string, AnyEntry>();
-const inflight = new Set<string>();
-const listeners = new Set<() => void>();
-let lastPrefetchKey = '';
-
-function notify(): void {
-  for (const l of listeners) l();
+interface IntelCacheStore {
+  cache: Map<string, AnyEntry>;
+  inflight: Set<string>;
+  listeners: Set<() => void>;
+  lastPrefetchKey: string;
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+const INTEL_STORE_TOKEN = createRuntimeToken<IntelCacheStore>('jobs/resume-intel-store');
+
+function getStore(runtime: AppRuntime): IntelCacheStore {
+  return runtime.get(INTEL_STORE_TOKEN, (rt) => {
+    const store: IntelCacheStore = {
+      cache: new Map(),
+      inflight: new Set(),
+      listeners: new Set(),
+      lastPrefetchKey: '',
+    };
+    rt.onAccountReset(() => {
+      store.cache.clear();
+      store.inflight.clear();
+      store.lastPrefetchKey = '';
+      for (const l of store.listeners) l();
+    });
+    return store;
+  });
+}
+
+function notify(store: IntelCacheStore): void {
+  for (const l of store.listeners) l();
 }
 
 function skillCacheKey(skill: string, country: string): string {
@@ -93,94 +112,122 @@ function collectResumeEntities(mapping: ResumeMapping): {
  * safe to run on every mapping edit. A failed batch leaves entries unset so
  * per-entity lazy GETs can still try on hover.
  */
-export function prefetchResumeIntel(mapping: ResumeMapping, country = ''): void {
+export function prefetchResumeIntel(
+  mapping: ResumeMapping,
+  country = '',
+  runtime?: AppRuntime,
+): void {
+  if (!runtime) return;
+  const store = getStore(runtime);
   const { skills, titles } = collectResumeEntities(mapping);
   if (skills.length === 0 && titles.length === 0) return;
   const prefetchKey = `${country}::${skills.join(',')}::${titles.join(',')}`;
-  if (prefetchKey === lastPrefetchKey) return;
-  lastPrefetchKey = prefetchKey;
+  if (prefetchKey === store.lastPrefetchKey) return;
+  store.lastPrefetchKey = prefetchKey;
 
-  const missingSkills = skills.filter((s) => !cache.has(skillCacheKey(s, country)));
-  const missingTitles = titles.filter((t) => !cache.has(titleCacheKey(t, country)));
+  const missingSkills = skills.filter((s) => !store.cache.has(skillCacheKey(s, country)));
+  const missingTitles = titles.filter((t) => !store.cache.has(titleCacheKey(t, country)));
   if (missingSkills.length === 0 && missingTitles.length === 0) return;
 
-  for (const s of missingSkills) cache.set(skillCacheKey(s, country), LOADING);
-  for (const t of missingTitles) cache.set(titleCacheKey(t, country), LOADING);
-  notify();
+  for (const s of missingSkills) store.cache.set(skillCacheKey(s, country), LOADING);
+  for (const t of missingTitles) store.cache.set(titleCacheKey(t, country), LOADING);
+  notify(store);
 
   void batchResumeIntel(missingSkills, missingTitles, country).then((batch) => {
     if (!batch) {
       // Roll back to unset so the per-entity fallback can retry on hover.
       for (const s of missingSkills) {
-        if (cache.get(skillCacheKey(s, country)) === LOADING)
-          cache.delete(skillCacheKey(s, country));
+        if (store.cache.get(skillCacheKey(s, country)) === LOADING)
+          store.cache.delete(skillCacheKey(s, country));
       }
       for (const t of missingTitles) {
-        if (cache.get(titleCacheKey(t, country)) === LOADING)
-          cache.delete(titleCacheKey(t, country));
+        if (store.cache.get(titleCacheKey(t, country)) === LOADING)
+          store.cache.delete(titleCacheKey(t, country));
       }
       // Allow the same entity set to re-batch after a failed batch.
-      if (lastPrefetchKey === prefetchKey) lastPrefetchKey = '';
-      notify();
+      if (store.lastPrefetchKey === prefetchKey) store.lastPrefetchKey = '';
+      notify(store);
       return;
     }
     for (const s of missingSkills) {
       const intel = batch.skills[s];
-      cache.set(
+      store.cache.set(
         skillCacheKey(s, country),
         intel ? { status: 'ready', data: intel } : { status: 'unavailable' },
       );
     }
     for (const t of missingTitles) {
       const intel = batch.titles[t];
-      cache.set(
+      store.cache.set(
         titleCacheKey(t, country),
         intel ? { status: 'ready', data: intel } : { status: 'unavailable' },
       );
     }
-    notify();
+    notify(store);
   });
 }
 
-function lazyFetch(key: string, fetcher: () => Promise<SkillIntel | TitleIntel | null>): void {
-  if (cache.has(key) || inflight.has(key)) return;
-  inflight.add(key);
-  cache.set(key, LOADING);
-  notify();
+function lazyFetch(
+  store: IntelCacheStore,
+  key: string,
+  fetcher: () => Promise<SkillIntel | TitleIntel | null>,
+): void {
+  if (store.cache.has(key) || store.inflight.has(key)) return;
+  store.inflight.add(key);
+  store.cache.set(key, LOADING);
+  notify(store);
   void fetcher().then((intel) => {
-    inflight.delete(key);
-    cache.set(
+    store.inflight.delete(key);
+    store.cache.set(
       key,
       intel ? ({ status: 'ready', data: intel } as AnyEntry) : { status: 'unavailable' },
     );
-    notify();
+    notify(store);
   });
 }
 
 /** Intel for one skill; kicks off a lazy GET when the batch didn't cover it. */
 export function useSkillIntel(skill: string, country = ''): IntelEntry<SkillIntel> {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const key = skillCacheKey(skill, country);
-  const entry = useSyncExternalStore(subscribe, () => cache.get(key));
+  const entry = useSyncExternalStore(
+    (listener) => {
+      store.listeners.add(listener);
+      return () => store.listeners.delete(listener);
+    },
+    () => store.cache.get(key),
+  );
   useEffect(() => {
-    if (entry === undefined) lazyFetch(key, () => getSkillIntel(skill, country));
-  }, [entry, key, skill, country]);
+    if (entry === undefined) lazyFetch(store, key, () => getSkillIntel(skill, country));
+  }, [store, entry, key, skill, country]);
   return (entry as IntelEntry<SkillIntel> | undefined) ?? LOADING;
 }
 
 /** Intel for one job title; kicks off a lazy GET when the batch didn't cover it. */
 export function useTitleIntel(title: string, country = ''): IntelEntry<TitleIntel> {
+  const runtime = useAppRuntime();
+  const store = getStore(runtime);
   const key = titleCacheKey(title, country);
-  const entry = useSyncExternalStore(subscribe, () => cache.get(key));
+  const entry = useSyncExternalStore(
+    (listener) => {
+      store.listeners.add(listener);
+      return () => store.listeners.delete(listener);
+    },
+    () => store.cache.get(key),
+  );
   useEffect(() => {
-    if (entry === undefined) lazyFetch(key, () => getTitleIntel(title, country));
-  }, [entry, key, title, country]);
+    if (entry === undefined) lazyFetch(store, key, () => getTitleIntel(title, country));
+  }, [store, entry, key, title, country]);
   return (entry as IntelEntry<TitleIntel> | undefined) ?? LOADING;
 }
 
-/** Test hook: wipe cached intel and prefetch memory. */
-export function resetIntelCache(): void {
-  cache.clear();
-  inflight.clear();
-  lastPrefetchKey = '';
-  notify();
+/** Test hook: wipe cached intel and prefetch memory on the given runtime. */
+export function resetIntelCache(runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const store = getStore(runtime);
+  store.cache.clear();
+  store.inflight.clear();
+  store.lastPrefetchKey = '';
+  notify(store);
 }

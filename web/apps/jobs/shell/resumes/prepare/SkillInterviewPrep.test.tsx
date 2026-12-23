@@ -76,6 +76,9 @@ async function settle() {
   await act(async () => {
     await vi.runAllTimersAsync();
   });
+  await act(async () => {
+    await vi.runAllTimersAsync();
+  });
 }
 
 describe('SkillInterviewPrep', () => {

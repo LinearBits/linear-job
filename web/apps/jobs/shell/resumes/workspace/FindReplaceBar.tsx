@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Replace, Search, X } from 'lucide-react';
+import { ChevronDownIcon, ChevronUpIcon, ReplaceIcon, SearchIcon, XIcon } from 'lucide-react';
 import type { ResumeMapping } from '../data/resumesApi';
 import { findInResume, replaceInResume, type FindOptions } from './findReplace';
 
@@ -94,7 +94,7 @@ export function FindReplaceBar({
       }}
     >
       <label className="resume-find__field">
-        <Search className="h-3.5 w-3.5 shrink-0" aria-hidden />
+        <SearchIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
         <input
           ref={findRef}
           value={query}
@@ -113,6 +113,7 @@ export function FindReplaceBar({
         </span>
       </label>
       <button
+        tabIndex={0}
         type="button"
         className="resume-find__toggle"
         aria-pressed={!!options.caseSensitive}
@@ -122,6 +123,7 @@ export function FindReplaceBar({
         Aa
       </button>
       <button
+        tabIndex={0}
         type="button"
         className="resume-find__toggle"
         aria-pressed={!!options.wholeWord}
@@ -131,27 +133,29 @@ export function FindReplaceBar({
         <span className="underline decoration-dotted underline-offset-2">ab</span>
       </button>
       <button
+        tabIndex={!hits.length ? -1 : 0}
         type="button"
         className="resume-find__button"
         onClick={() => step(-1)}
         disabled={!hits.length}
         aria-label="Previous match"
       >
-        <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+        <ChevronUpIcon className="h-3.5 w-3.5" aria-hidden />
       </button>
       <button
+        tabIndex={!hits.length ? -1 : 0}
         type="button"
         className="resume-find__button"
         onClick={() => step(1)}
         disabled={!hits.length}
         aria-label="Next match"
       >
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+        <ChevronDownIcon className="h-3.5 w-3.5" aria-hidden />
       </button>
       {readOnly ? null : (
         <>
           <label className="resume-find__field">
-            <Replace className="h-3.5 w-3.5 shrink-0" aria-hidden />
+            <ReplaceIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
             <input
               value={replacement}
               onChange={(event) => setReplacement(event.target.value)}
@@ -168,6 +172,7 @@ export function FindReplaceBar({
             />
           </label>
           <button
+            tabIndex={!hits.length ? -1 : 0}
             type="button"
             className="resume-find__button"
             onClick={replaceOne}
@@ -176,6 +181,7 @@ export function FindReplaceBar({
             Replace
           </button>
           <button
+            tabIndex={!hits.length ? -1 : 0}
             type="button"
             className="resume-find__button resume-find__button--primary"
             onClick={replaceAll}
@@ -186,12 +192,13 @@ export function FindReplaceBar({
         </>
       )}
       <button
+        tabIndex={0}
         type="button"
         className="resume-find__button"
         onClick={onClose}
         aria-label="Close find and replace"
       >
-        <X className="h-3.5 w-3.5" aria-hidden />
+        <XIcon className="h-3.5 w-3.5" aria-hidden />
       </button>
     </div>
   );

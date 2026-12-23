@@ -4,6 +4,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 const { auth, probe } = vi.hoisted(() => {
   const state = { impersonating: false, isAnonymous: false, userId: 'u1', identityEpoch: 1 };
@@ -165,14 +167,18 @@ function RouterSyncBridge() {
   return null;
 }
 
+let runtime = createTestRuntime();
+
 function renderAt(path: string) {
   return render(
-    <MemoryRouter initialEntries={[jobsUrl(path)]}>
-      <RouterSyncBridge />
-      <Routes>
-        <Route path="*" element={<JobsAppBody />} />
-      </Routes>
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter initialEntries={[jobsUrl(path)]}>
+        <RouterSyncBridge />
+        <Routes>
+          <Route path="*" element={<JobsAppBody />} />
+        </Routes>
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
 }
 
@@ -182,6 +188,7 @@ async function pageAt(path: string): Promise<string> {
 }
 
 beforeEach(() => {
+  runtime = createTestRuntime();
   auth.impersonating = false;
   auth.isAnonymous = false;
   auth.userId = 'u1';
@@ -190,16 +197,18 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  clearJobsAccessDenied();
+  clearJobsAccessDenied(runtime);
   vi.restoreAllMocks();
 });
 
 describe('Jobs routes', () => {
   it('remounts account data when switching between signed-in accounts', async () => {
     const tree = () => (
-      <MemoryRouter initialEntries={['/jobs/apply/cover-letters']}>
-        <JobsAppBody />
-      </MemoryRouter>
+      <RuntimeProvider runtime={runtime}>
+        <MemoryRouter initialEntries={['/jobs/apply/cover-letters']}>
+          <JobsAppBody />
+        </MemoryRouter>
+      </RuntimeProvider>
     );
     const { rerender } = render(tree());
     expect((await screen.findByTestId('loaded-for')).textContent).toBe('u1');
@@ -281,12 +290,12 @@ describe('Jobs routes', () => {
 
   it('points this device’s Jobs preferences at the signed-in account and serves Level 2 Jobs landing to guests', async () => {
     await pageAt('/');
-    expect(jobsAccountScope()).toBe('u1');
+    expect(jobsAccountScope(runtime)).toBe('u1');
     cleanup();
     auth.isAnonymous = true;
     renderAt('/');
     expect(await screen.findByTestId('jobs-overview-page')).toBeTruthy();
-    expect(jobsAccountScope()).toBe('guest');
+    expect(jobsAccountScope(runtime)).toBe('guest');
   });
 
   it('names the scheduler, not interview requests, when it is private', async () => {

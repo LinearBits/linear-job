@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
-  AlertTriangle,
-  Bot,
-  Key,
-  Loader2,
-  RefreshCw,
-  Save,
-  ShieldAlert,
-  Sparkles,
+  ActivityIcon,
+  AlertTriangleIcon,
+  BotIcon,
+  KeyIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  SaveIcon,
+  ShieldAlertIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
@@ -88,17 +88,17 @@ export function JobsAiProvidersPanel() {
     if (loading) {
       return (
         <div className="flex h-64 items-center justify-center gap-2 text-ink3 text-xs">
-          <Loader2 className="size-4 animate-spin" />
+          <Loader2Icon className="size-4 animate-spin" />
           Loading AI provider settings…
         </div>
       );
     }
     return (
       <div className="flex h-64 flex-col items-center justify-center gap-3 text-center text-xs text-ink3">
-        <AlertTriangle className="size-6 text-warn" />
+        <AlertTriangleIcon className="size-6 text-warn" />
         <p className="font-medium text-ink">Failed to load AI provider settings</p>
-        <button type="button" className={btnCls} onClick={() => void load()}>
-          <RefreshCw className="size-3.5" />
+        <button tabIndex={0} type="button" className={btnCls} onClick={() => void load()}>
+          <RefreshCwIcon className="size-3.5" />
           Retry
         </button>
       </div>
@@ -120,26 +120,28 @@ export function JobsAiProvidersPanel() {
         </div>
         <div className="flex items-center gap-2">
           <button
+            tabIndex={loading || saving ? -1 : 0}
             type="button"
             className={btnCls}
             onClick={() => guardAction(() => void load())}
             disabled={loading || saving}
             title="Refresh AI stats"
           >
-            <RefreshCw className={cn('size-3.5', loading && 'animate-spin')} />
+            <RefreshCwIcon className={cn('size-3.5', loading && 'animate-spin')} />
             Refresh
           </button>
           {canManage ? (
             <button
+              tabIndex={!isDirty || saving ? -1 : 0}
               type="button"
               className={primaryBtnCls}
               onClick={() => void handleSave()}
               disabled={!isDirty || saving}
             >
               {saving ? (
-                <Loader2 className="size-3.5 animate-spin" />
+                <Loader2Icon className="size-3.5 animate-spin" />
               ) : (
-                <Save className="size-3.5" />
+                <SaveIcon className="size-3.5" />
               )}
               Save changes
             </button>
@@ -151,7 +153,7 @@ export function JobsAiProvidersPanel() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
-            <Activity className="size-3.5 text-brand" />
+            <ActivityIcon className="size-3.5 text-brand" />
             24h AI Invocations
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -160,7 +162,7 @@ export function JobsAiProvidersPanel() {
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
-            <ShieldAlert className="size-3.5 text-warn" />
+            <ShieldAlertIcon className="size-3.5 text-warn" />
             24h Error Rate
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -171,7 +173,7 @@ export function JobsAiProvidersPanel() {
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
-            <Bot className="size-3.5 text-accent" />
+            <BotIcon className="size-3.5 text-accent" />
             Members with keys
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -180,7 +182,7 @@ export function JobsAiProvidersPanel() {
         </div>
         <div className="rounded-lg border border-edge bg-panel2/50 p-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-ink3">
-            <Key className="size-3.5 text-good" />
+            <KeyIcon className="size-3.5 text-good" />
             Total Configured Keys
           </div>
           <div className="mt-1 text-2xl font-bold tabular-nums text-ink">
@@ -193,7 +195,7 @@ export function JobsAiProvidersPanel() {
       <div className="rounded-xl border border-edge bg-panel p-5">
         <div className="max-w-2xl">
           <div className="flex items-center gap-2">
-            <Sparkles className="size-4 text-brand" />
+            <SparklesIcon className="size-4 text-brand" />
             <h2 className="text-sm font-semibold text-ink">Platform AI is staff-only</h2>
           </div>
           <p className="mt-1 text-xs leading-relaxed text-ink3">

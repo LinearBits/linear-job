@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { getCompanyProfile } from '@jobs/shell/jobs/company/companyProfileApi';
 import { type CompanyProfile } from '@jobs/lib/types/jobTypes';
 
@@ -11,8 +12,30 @@ type CacheEntry =
   | { status: 'ready'; data: CompanyProfile; fetchedAt: number }
   | { status: 'error'; error: string; fetchedAt: number };
 
-const cache = new Map<string, CacheEntry>();
-const listeners = new Map<string, Set<() => void>>();
+interface CompanyProfileCacheStore {
+  cache: Map<string, CacheEntry>;
+  listeners: Map<string, Set<() => void>>;
+}
+
+const COMPANY_PROFILE_TOKEN = createRuntimeToken<CompanyProfileCacheStore>(
+  'jobs/company-profile-store',
+);
+
+function getStore(runtime: AppRuntime): CompanyProfileCacheStore {
+  return runtime.get(COMPANY_PROFILE_TOKEN, (rt) => {
+    const store: CompanyProfileCacheStore = {
+      cache: new Map(),
+      listeners: new Map(),
+    };
+    rt.onAccountReset(() => {
+      store.cache.clear();
+      for (const set of store.listeners.values()) {
+        for (const fn of set) fn();
+      }
+    });
+    return store;
+  });
+}
 
 /** Maximum number of company profiles retained in the session cache (LRU). */
 export const MAX_COMPANY_PROFILE_CACHE_ENTRIES = 200;
@@ -23,27 +46,27 @@ const PENDING_TTL_MS = 12_000;
 const READY_TTL_MS = 5 * 60_000;
 const ERROR_TTL_MS = 15_000;
 
-function touchEntry(boardId: string, entry: CacheEntry) {
-  cache.delete(boardId);
-  cache.set(boardId, entry);
-  while (cache.size > MAX_COMPANY_PROFILE_CACHE_ENTRIES) {
+function touchEntry(store: CompanyProfileCacheStore, boardId: string, entry: CacheEntry) {
+  store.cache.delete(boardId);
+  store.cache.set(boardId, entry);
+  while (store.cache.size > MAX_COMPANY_PROFILE_CACHE_ENTRIES) {
     let victim: string | undefined;
-    for (const [key, value] of cache) {
+    for (const [key, value] of store.cache) {
       if (value.status !== 'loading') {
         victim = key;
         break;
       }
     }
     if (victim === undefined) {
-      victim = cache.keys().next().value;
+      victim = store.cache.keys().next().value;
     }
     if (victim === undefined) break;
-    cache.delete(victim);
+    store.cache.delete(victim);
   }
 }
 
-function notify(boardId: string) {
-  const set = listeners.get(boardId);
+function notify(store: CompanyProfileCacheStore, boardId: string) {
+  const set = store.listeners.get(boardId);
   if (!set) return;
   for (const fn of set) fn();
 }
@@ -58,25 +81,34 @@ function isStale(entry: CacheEntry): boolean {
   return age >= READY_TTL_MS;
 }
 
-export function peekCompanyProfile(boardId: string): CacheEntry | undefined {
-  const entry = cache.get(boardId);
+export function peekCompanyProfile(
+  runtime: AppRuntime,
+  boardId: string,
+): CacheEntry | undefined {
+  const store = getStore(runtime);
+  const entry = store.cache.get(boardId);
   if (entry) {
-    cache.delete(boardId);
-    cache.set(boardId, entry);
+    store.cache.delete(boardId);
+    store.cache.set(boardId, entry);
   }
   return entry;
 }
 
-export function subscribeCompanyProfile(boardId: string, fn: () => void): () => void {
-  let set = listeners.get(boardId);
+export function subscribeCompanyProfile(
+  runtime: AppRuntime,
+  boardId: string,
+  fn: () => void,
+): () => void {
+  const store = getStore(runtime);
+  let set = store.listeners.get(boardId);
   if (!set) {
     set = new Set();
-    listeners.set(boardId, set);
+    store.listeners.set(boardId, set);
   }
   set.add(fn);
   return () => {
     set!.delete(fn);
-    if (set!.size === 0) listeners.delete(boardId);
+    if (set!.size === 0) store.listeners.delete(boardId);
   };
 }
 
@@ -87,14 +119,18 @@ export function shownCompanyProfile(entry: CacheEntry | undefined): CompanyProfi
 }
 
 /** Fetch (or reuse) a company profile. Safe to call on every hover open. */
-export function loadCompanyProfile(boardId: string): Promise<CompanyProfile | null> {
-  const existing = cache.get(boardId);
+export function loadCompanyProfile(
+  runtime: AppRuntime,
+  boardId: string,
+): Promise<CompanyProfile | null> {
+  const store = getStore(runtime);
+  const existing = store.cache.get(boardId);
   if (existing?.status === 'loading') {
-    touchEntry(boardId, existing);
+    touchEntry(store, boardId, existing);
     return existing.promise;
   }
   if (existing && !isStale(existing)) {
-    touchEntry(boardId, existing);
+    touchEntry(store, boardId, existing);
     if (existing.status === 'ready') return Promise.resolve(existing.data);
     return Promise.resolve(null);
   }
@@ -103,32 +139,34 @@ export function loadCompanyProfile(boardId: string): Promise<CompanyProfile | nu
   const failed = (error: string) => {
     // A failed refresh keeps the profile already on screen; it is retried after its TTL.
     touchEntry(
+      store,
       boardId,
       previous
         ? { status: 'ready', data: previous, fetchedAt: Date.now() }
         : { status: 'error', error, fetchedAt: Date.now() },
     );
-    notify(boardId);
+    notify(store, boardId);
     return previous ?? null;
   };
   // A rejected request must settle the entry too, or the popover says "Loading…" forever.
   const promise = getCompanyProfile(boardId).then(
     (res) => {
       if (!res.ok || !res.data) return failed(res.ok ? 'empty' : res.error);
-      touchEntry(boardId, { status: 'ready', data: res.data, fetchedAt: Date.now() });
-      notify(boardId);
+      touchEntry(store, boardId, { status: 'ready', data: res.data, fetchedAt: Date.now() });
+      notify(store, boardId);
       return res.data;
     },
     (error: unknown) => failed(error instanceof Error ? error.message : 'Request failed'),
   );
 
-  touchEntry(boardId, { status: 'loading', promise, ...(previous ? { previous } : {}) });
-  notify(boardId);
+  touchEntry(store, boardId, { status: 'loading', promise, ...(previous ? { previous } : {}) });
+  notify(store, boardId);
   return promise;
 }
 
-/** Test helper — clear session cache. */
-export function clearCompanyProfileCache() {
-  cache.clear();
-  listeners.clear();
+/** Test helper — clear session cache on the given runtime. */
+export function clearCompanyProfileCache(runtime: AppRuntime) {
+  const store = getStore(runtime);
+  store.cache.clear();
+  store.listeners.clear();
 }

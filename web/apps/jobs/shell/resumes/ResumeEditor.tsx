@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Copy, Loader2 } from 'lucide-react';
+import { CopyIcon, Loader2Icon } from 'lucide-react';
 import type { Resume, ResumeMapping } from './data/resumesApi';
 import { setResumeSectionHidden } from './customize/editorModel';
 import { ResumeEditorActionBar } from './ResumeEditorActionBar';
@@ -163,15 +163,16 @@ export function ResumeEditor({
         readOnlyActions={
           readOnly && state.onSaveAsCopy ? (
             <button
+              tabIndex={state.copying ? -1 : 0}
               type="button"
               onClick={() => void state.handleSaveAsCopy()}
               disabled={state.copying}
               className="jobs-btn-hue"
             >
               {state.copying ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Copy className="h-3.5 w-3.5" aria-hidden />
+                <CopyIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               {state.copying ? 'Copying…' : 'Save as my copy'}
             </button>

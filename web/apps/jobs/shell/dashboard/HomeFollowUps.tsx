@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Clock3, ExternalLink, Loader2, Send } from 'lucide-react';
+import { CheckIcon, Clock3Icon, ExternalLinkIcon, Loader2Icon, SendIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -110,7 +110,7 @@ function FollowUpItem({
               aria-label={`Open the posting for ${title}`}
             >
               Open posting
-              <ExternalLink className="size-3" aria-hidden />
+              <ExternalLinkIcon className="size-3" aria-hidden />
             </a>
           ) : (
             <Link
@@ -118,7 +118,7 @@ function FollowUpItem({
               className="jobs-card__link"
               aria-label={`Write to ${item.recipientName || item.company || title}`}
             >
-              <Send className="size-3" aria-hidden />
+              <SendIcon className="size-3" aria-hidden />
               Write
             </Link>
           )}
@@ -130,7 +130,7 @@ function FollowUpItem({
             onClick={() => void act('snooze')}
             aria-label={`Snooze ${title} for ${SNOOZE_DAYS} days`}
           >
-            <Clock3 className="size-3" aria-hidden />
+            <Clock3Icon className="size-3" aria-hidden />
             {SNOOZE_DAYS} days
           </Button>
           <Button
@@ -143,9 +143,9 @@ function FollowUpItem({
             aria-label={`Mark ${title} done`}
           >
             {pending === 'done' ? (
-              <Loader2 className="size-3 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3 animate-spin" aria-hidden />
             ) : (
-              <Check className="size-3" aria-hidden />
+              <CheckIcon className="size-3" aria-hidden />
             )}
             Done
           </Button>

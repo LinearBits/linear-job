@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { CalendarClock, Check, Clock3, LockKeyhole } from 'lucide-react';
+import { CalendarClockIcon, CheckIcon, Clock3Icon, LockKeyholeIcon } from 'lucide-react';
 import { Button, Field, TextArea, TextInput } from '@linearbits/shared/ui/formControls';
 import type { PrivateAction, PrivateItem } from '@jobs/shell/privateWorkspace/privateFollowUps';
 import type { usePrivateFollowUps } from '@jobs/shell/privateWorkspace/usePrivateFollowUps';
@@ -92,7 +92,7 @@ export function PrivateFollowUpRows({
         >
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-ink2">
             <h3 className="inline-flex items-center gap-1 font-medium text-ink">
-              <LockKeyhole className="size-3.5" aria-hidden /> Private
+              <LockKeyholeIcon className="size-3.5" aria-hidden /> Private
             </h3>
             <span>Only you can see these in Jobs.</span>
             {canCollapse && (
@@ -240,7 +240,7 @@ function PrivateRow({
             editing ? cancel() : edit({ base: item, due: item.due, nextStep: item.nextStep })
           }
         >
-          <CalendarClock className="size-3.5" aria-hidden />
+          <CalendarClockIcon className="size-3.5" aria-hidden />
           {item.timing === 'done' ? 'Schedule' : 'Edit reminder'}
         </Button>
         {!editing && (
@@ -261,7 +261,7 @@ function PrivateRow({
                 disabled={busy}
                 onClick={() => void save({ kind: 'snooze' })}
               >
-                <Clock3 className="size-3.5" aria-hidden /> Snooze 3d
+                <Clock3Icon className="size-3.5" aria-hidden /> Snooze 3d
               </Button>
             )}
             {item.timing !== 'done' && (
@@ -271,7 +271,7 @@ function PrivateRow({
                 disabled={busy}
                 onClick={() => void save({ kind: 'done' })}
               >
-                <Check className="size-3.5" aria-hidden /> Done
+                <CheckIcon className="size-3.5" aria-hidden /> Done
               </Button>
             )}
           </>

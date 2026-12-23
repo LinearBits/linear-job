@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeftIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 
 /**
@@ -31,13 +31,14 @@ export function JobsPageBar({
     >
       {onBack ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onBack}
           className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:min-h-9 sm:min-w-9"
           aria-label={backLabel}
           title={backLabel}
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
           <span className="hidden sm:inline">{backLabel}</span>
         </button>
       ) : null}

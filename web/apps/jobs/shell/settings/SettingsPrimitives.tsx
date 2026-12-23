@@ -250,6 +250,7 @@ export function SettingsSwitchRow({
         {hint ? <span className={cn(chromeText.xs, 'block text-ink3')}>{hint}</span> : null}
       </label>
       <button
+        tabIndex={disabled ? -1 : 0}
         id={id}
         type="button"
         role="switch"
@@ -288,6 +289,7 @@ export function ToolbarSwitch({
   return (
     <div className="inline-flex items-center gap-2">
       <button
+        tabIndex={0}
         id={id}
         type="button"
         role="switch"
@@ -343,6 +345,7 @@ export function SettingsSegments<T extends string>({
         const Icon = option.icon;
         return (
           <button
+            tabIndex={disabled ? -1 : 0}
             key={option.value}
             type="button"
             role="radio"

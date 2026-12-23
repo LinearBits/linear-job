@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { FileText, LockKeyhole, Sparkles } from 'lucide-react';
+import { FileTextIcon, LockKeyholeIcon, SparklesIcon } from 'lucide-react';
 import { chromeText, cn, PageStack } from '@linearbits/sdk/ui';
 
 const note = cn(chromeText.xs, 'flex items-center justify-center gap-1.5 text-center text-ink3');
@@ -15,7 +15,7 @@ export function ParserLanding({ children }: { readonly children: ReactNode }) {
             'inline-flex items-center gap-1 rounded-full bg-[var(--eh-soft-2)] px-2 py-0.5 font-semibold text-[var(--eh-ink)]',
           )}
         >
-          <Sparkles aria-hidden="true" className="size-3.5" />
+          <SparklesIcon aria-hidden="true" className="size-3.5" />
           Read by AI
         </span>
         <h2 className="erp-hero__title mt-2 text-[1.5rem] leading-tight font-semibold">
@@ -29,11 +29,11 @@ export function ParserLanding({ children }: { readonly children: ReactNode }) {
       {children}
       <PageStack tight>
         <p className={note}>
-          <LockKeyhole aria-hidden="true" className="size-3.5 shrink-0" />
+          <LockKeyholeIcon aria-hidden="true" className="size-3.5 shrink-0" />
           Your connected AI provider reads the text once. Nothing is saved until you save it.
         </p>
         <p className={note}>
-          <FileText aria-hidden="true" className="size-3.5 shrink-0" />
+          <FileTextIcon aria-hidden="true" className="size-3.5 shrink-0" />
           Use a PDF with selectable text. Convert .doc files to .docx first.
         </p>
       </PageStack>

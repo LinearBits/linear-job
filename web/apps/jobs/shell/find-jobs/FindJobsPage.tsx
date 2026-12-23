@@ -13,6 +13,7 @@ import {
 } from '@jobs/lib/radar/radarIndex';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { AddJobDialog, type JobDraft } from './AddJobDialog';
 import { BoardLinks } from './BoardLinks';
@@ -59,7 +60,8 @@ function sortCompanies(
  * job board. Nothing is crawled: a company is counted when someone looks at it.
  */
 export function FindJobsPage() {
-  return <FindJobs key={jobsAccountScope()} />;
+  const runtime = useAppRuntime();
+  return <FindJobs key={jobsAccountScope(runtime)} />;
 }
 
 function FindJobs() {

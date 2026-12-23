@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react';
-import { Building2, Loader2, Search, Sparkles, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Building2Icon, Loader2Icon, SearchIcon, SparklesIcon, XIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { filterRadarCompanies, loadCompanyRadar } from '@jobs/lib/radar/radarIndex';
@@ -7,6 +9,7 @@ import type { JobSearchSuggestion } from '@jobs/shell/jobs/data/jobsApi';
 
 const MIN_QUERY_LEN = 2;
 const DEBOUNCE_MS = 200;
+const EMPTY_SUGGESTIONS: JobSearchSuggestion[] = [];
 
 const KIND_LABEL: Readonly<Record<JobSearchSuggestion['kind'], string>> = {
   company: 'Company',
@@ -14,7 +17,7 @@ const KIND_LABEL: Readonly<Record<JobSearchSuggestion['kind'], string>> = {
   skill: 'Skill',
 };
 
-const KIND_ICON = { company: Building2, title: Search, skill: Sparkles } as const;
+const KIND_ICON = { company: Building2Icon, title: SearchIcon, skill: SparklesIcon } as const;
 
 /** Stable per-row key: the API can return the same label under two kinds. */
 function suggestionKey(suggestion: JobSearchSuggestion): string {
@@ -48,11 +51,10 @@ export function JobSearchTypeahead({
   'aria-label'?: string;
   inputClassName?: string;
 }) {
+  const { queryClient } = useAppRuntime();
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
-  const [suggestions, setSuggestions] = useState<JobSearchSuggestion[]>([]);
-  const [settledFor, setSettledFor] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(-1);
   // A pick writes its label back as the value; that echo must not reopen the list.
   const [picked, setPicked] = useState<string | null>(null);
@@ -64,36 +66,36 @@ export function JobSearchTypeahead({
     setSubmitsOnEnter(Boolean(rootRef.current?.closest('form')));
   }, []);
 
+  const shouldFetch = query.length >= MIN_QUERY_LEN && query !== picked;
+  const suggestionsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'typeahead-radar', query],
+      enabled: shouldFetch,
+      queryFn: async () => {
+        try {
+          const dataset = await loadCompanyRadar();
+          return filterRadarCompanies(dataset.companies, { query })
+            .slice(0, 8)
+            .map((c): JobSearchSuggestion => ({
+              kind: 'company',
+              label: c.n,
+              companySlug: c.s,
+            }));
+        } catch {
+          return EMPTY_SUGGESTIONS;
+        }
+      },
+      retry: false,
+    },
+    queryClient,
+  );
+
+  const suggestions = shouldFetch ? (suggestionsQuery.data ?? EMPTY_SUGGESTIONS) : EMPTY_SUGGESTIONS;
+  const settledFor = shouldFetch && suggestionsQuery.isFetched ? query : null;
+
   useEffect(() => {
-    if (query.length < MIN_QUERY_LEN || query === picked) {
-      setSuggestions([]);
-      setSettledFor(null);
-      return;
-    }
-    let live = true;
-    void loadCompanyRadar()
-      .then((dataset) => {
-        if (!live) return;
-        const rows: JobSearchSuggestion[] = filterRadarCompanies(dataset.companies, { query })
-          .slice(0, 8)
-          .map((c) => ({
-            kind: 'company',
-            label: c.n,
-            companySlug: c.s,
-          }));
-        setSuggestions(rows);
-        setHighlight(-1);
-        setSettledFor(query);
-      })
-      .catch(() => {
-        if (!live) return;
-        setSuggestions([]);
-        setSettledFor(query);
-      });
-    return () => {
-      live = false;
-    };
-  }, [picked, query]);
+    setHighlight(-1);
+  }, [query]);
 
   useEffect(() => {
     if (!open) return;
@@ -152,7 +154,7 @@ export function JobSearchTypeahead({
 
   return (
     <div ref={rootRef} className="relative min-w-0 flex-1">
-      <Search
+      <SearchIcon
         className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink3"
         aria-hidden
       />
@@ -187,18 +189,19 @@ export function JobSearchTypeahead({
         )}
       />
       {loading ? (
-        <Loader2
+        <Loader2Icon
           className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-ink3 motion-reduce:animate-none"
           aria-hidden
         />
       ) : value && onClear ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onClear}
           aria-label="Clear search"
           className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45"
         >
-          <X className="h-3.5 w-3.5" aria-hidden />
+          <XIcon className="h-3.5 w-3.5" aria-hidden />
         </button>
       ) : null}
       <ul

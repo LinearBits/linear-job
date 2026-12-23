@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
@@ -11,13 +12,20 @@ import (
 // Admin endpoints for AI Apply pacing: the per-mode platform limits, the
 // cross-customer site policy, and the employer sites resting after a CAPTCHA.
 
-func (h *Handler) pacingRepo(w http.ResponseWriter) (*Repository, bool) {
-	repo, ok := h.repo.(*Repository)
-	if !ok || repo.db == nil {
+type aiApplyPacingAdminStore interface {
+	LoadAIApplyPacing(ctx context.Context) (AIApplyPacingConfig, error)
+	SaveAIApplyPacing(ctx context.Context, cfg AIApplyPacingConfig) error
+	ListAIApplySiteCooldowns(ctx context.Context, limit int) ([]AIApplySiteCooldown, error)
+	ClearAIApplySiteCooldown(ctx context.Context, siteKey string) (bool, error)
+}
+
+func (h *Handler) pacingRepo(w http.ResponseWriter) (aiApplyPacingAdminStore, bool) {
+	store, ok := h.repo.(aiApplyPacingAdminStore)
+	if !ok || (isDBChecked(h.repo) && !storeHasDB(h.repo)) {
 		httputil.WriteErr(w, http.StatusServiceUnavailable, "database not available")
 		return nil, false
 	}
-	return repo, true
+	return store, true
 }
 
 func (h *Handler) handleAdminGetAIApplyPacing(w http.ResponseWriter, r *http.Request) {

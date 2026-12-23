@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { FileText, Files, Loader2, Search } from 'lucide-react';
+import { FileTextIcon, FilesIcon, Loader2Icon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { APPLY_BTN_SOFT, APPLY_INPUT as INPUT_CLASS, ApplyErrorNotice } from '../applyUi';
@@ -42,7 +42,7 @@ export function SavedLettersList({
     >
       <header className="flex min-h-11 flex-col gap-2 border-b border-[var(--jobs-hairline)] px-3 py-2.5">
         <div className="flex items-center gap-2">
-          <Files className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          <FilesIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
           <h2
             id={savedHeadingId}
             className="text-[length:var(--fs-xs)] font-semibold text-ink"
@@ -60,7 +60,7 @@ export function SavedLettersList({
         </div>
         {letters.length > 0 || savedSearch ? (
           <label className="relative block min-w-0">
-            <Search
+            <SearchIcon
               className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
               aria-hidden
             />
@@ -106,6 +106,7 @@ export function SavedLettersList({
           {letters.map((letter) => (
             <li key={letter.id}>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onSelectLetter(letter.id)}
                 aria-haspopup="dialog"
@@ -117,7 +118,7 @@ export function SavedLettersList({
                     : 'hover:bg-[var(--jobs-muted-fill)]',
                 )}
               >
-                <FileText className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
+                <FileTextIcon className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[length:var(--fs-xs)] font-medium text-ink">
                     {letterTitle(letter)}
@@ -132,12 +133,13 @@ export function SavedLettersList({
       {resultsCurrent && hasMoreLetters ? (
         <div className="border-t border-[var(--jobs-hairline)] p-2">
           <button
+            tabIndex={loadingMore || searching ? -1 : 0}
             type="button"
             className={cn(APPLY_BTN_SOFT, 'w-full justify-center')}
             disabled={loadingMore || searching}
             onClick={onLoadMore}
           >
-            {loadingMore ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {loadingMore ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             Load more letters
           </button>
         </div>

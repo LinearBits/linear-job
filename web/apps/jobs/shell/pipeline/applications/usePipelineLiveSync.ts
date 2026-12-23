@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { APPLICATION_ROWS } from '@jobs/shell/jobs/data/applicationReads';
 import type { Application, ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
@@ -153,17 +154,19 @@ export function usePipelineLiveSync({
   refreshRows: (ids: readonly string[]) => Promise<boolean>;
   reload: () => void;
 }): void {
+  const runtime = useAppRuntime();
   const latest = useRef({ rows, refreshRows, reload, loading, failed });
   latest.current = { rows, refreshRows, reload, loading, failed };
   const deferred = useRef(new Set<string>());
   const lastReadAt = useRef(Date.now());
   const queueRef = useRef<((ids: readonly string[]) => void) | null>(null);
+  const runEpochRef = useRef(0);
 
   useEffect(() => {
     if (!signedIn) return;
+    const epoch = ++runEpochRef.current;
     const queued = new Set<string>();
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let live = true;
     let reading = false;
     const flush = () => {
       timer = null;
@@ -174,7 +177,7 @@ export function usePipelineLiveSync({
       reading = true;
       void latest.current.refreshRows(ids).then((applied) => {
         reading = false;
-        if (!live) return;
+        if (epoch !== runEpochRef.current) return;
         if (!applied) {
           for (const id of ids) deferred.current.add(id);
           if (!latest.current.loading) retryDeferred();
@@ -202,13 +205,13 @@ export function usePipelineLiveSync({
         return;
       }
       const { change } = message;
-      if (wasApplicationDeletedLocally(change.applicationId)) return;
+      if (wasApplicationDeletedLocally(change.applicationId, runtime)) return;
       const shown = latest.current.rows.current.find((row) => row.id === change.applicationId);
       if (!alreadyShown(change, shown)) {
         queue([change.applicationId]);
       }
-    });
-    const stopCompanion = onCompanionApplicationsChanged(queue);
+    }, runtime);
+    const stopCompanion = onCompanionApplicationsChanged(queue, runtime);
     const streamed = applicationEventsSupported();
     const onResume = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
@@ -220,7 +223,7 @@ export function usePipelineLiveSync({
     document?.addEventListener?.('visibilitychange', onResume);
     window?.addEventListener?.('focus', onResume);
     return () => {
-      live = false;
+      runEpochRef.current += 1;
       queueRef.current = null;
       deferred.current.clear();
       stopEvents();
@@ -229,7 +232,7 @@ export function usePipelineLiveSync({
       window?.removeEventListener?.('focus', onResume);
       if (timer) clearTimeout(timer);
     };
-  }, [signedIn]);
+  }, [runtime, signedIn]);
 
   // Changes a reload overtook are read again once that reload has settled.
   useEffect(() => {

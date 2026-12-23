@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Copy, Inbox, KeyRound, Loader2, Plus } from 'lucide-react';
+import {
+  CheckCircle2Icon,
+  CopyIcon,
+  InboxIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  PlusIcon,
+} from 'lucide-react';
 import { TextLink } from '@linearbits/sdk/ui';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -126,7 +133,7 @@ export function ApplicationPortalCard({
   if (loading) {
     return (
       <div className="flex items-center gap-2 rounded-xl border border-edge bg-panel2/40 p-3 text-xs text-ink3">
-        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+        <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
         Checking employer portal login…
       </div>
     );
@@ -152,7 +159,7 @@ export function ApplicationPortalCard({
     <div className="grid gap-2.5 rounded-xl border border-edge bg-panel2/40 p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-1.5">
-          <KeyRound className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
+          <KeyRoundIcon className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden />
           <span className="truncate font-semibold text-ink">
             {info.siteLabel || 'Employer portal'}
           </span>
@@ -183,7 +190,7 @@ export function ApplicationPortalCard({
               to={`${JOBS_PATHS.inbox}?app=${encodeURIComponent(applicationId)}`}
               className="inline-flex items-center gap-1 font-medium text-ink2 hover:text-ink hover:underline"
             >
-              <Inbox className="h-3 w-3" aria-hidden />
+              <InboxIcon className="h-3 w-3" aria-hidden />
               Portal emails
             </Link>
           ) : null}
@@ -197,15 +204,16 @@ export function ApplicationPortalCard({
             <span className="flex min-w-0 items-center gap-1.5">
               <code className="truncate font-mono text-[11px] text-ink">{inboxEmail}</code>
               <button
+                tabIndex={0}
                 type="button"
                 className="text-ink3 hover:text-ink"
                 aria-label="Copy apply email"
                 onClick={() => copyValue('email', inboxEmail)}
               >
                 {copiedField === 'email' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-good" aria-hidden />
+                  <CheckCircle2Icon className="h-3.5 w-3.5 text-good" aria-hidden />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                  <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
               </button>
             </span>
@@ -218,15 +226,16 @@ export function ApplicationPortalCard({
             <span className="flex min-w-0 items-center gap-1.5">
               <code className="truncate font-mono text-[11px] text-ink">{activeUsername}</code>
               <button
+                tabIndex={0}
                 type="button"
                 className="text-ink3 hover:text-ink"
                 aria-label="Copy portal username"
                 onClick={() => copyValue('username', activeUsername)}
               >
                 {copiedField === 'username' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 text-good" aria-hidden />
+                  <CheckCircle2Icon className="h-3.5 w-3.5 text-good" aria-hidden />
                 ) : (
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                  <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
               </button>
             </span>
@@ -282,6 +291,7 @@ export function ApplicationPortalCard({
         <div className="flex items-center justify-between gap-2">
           {info.defaultCredentials.secretsReady ? (
             <button
+              tabIndex={0}
               type="button"
               className="inline-flex items-center gap-1 text-[11px] font-medium text-ink2 hover:text-ink hover:underline"
               onClick={() => {
@@ -289,7 +299,7 @@ export function ApplicationPortalCard({
                 setAdding(true);
               }}
             >
-              <Plus className="h-3 w-3" aria-hidden />
+              <PlusIcon className="h-3 w-3" aria-hidden />
               {account ? 'Update portal login' : 'Save portal login'}
             </button>
           ) : (
@@ -369,6 +379,7 @@ export function ApplicationPortalCard({
           ) : null}
           <div className="flex items-center gap-1.5">
             <button
+              tabIndex={0}
               type="submit"
               className={APPLY_BTN_PRIMARY}
               disabled={
@@ -378,10 +389,11 @@ export function ApplicationPortalCard({
                 (!useSharedPassword && password.length < 6)
               }
             >
-              {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+              {saving ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
               Save login
             </button>
             <button
+              tabIndex={saving ? -1 : 0}
               type="button"
               className={APPLY_BTN_SOFT}
               disabled={saving}

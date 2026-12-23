@@ -1,4 +1,4 @@
-import { Loader2, RefreshCw, ShieldOff, Trash2 } from 'lucide-react';
+import { Loader2Icon, RefreshCwIcon, ShieldOffIcon, Trash2Icon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { formatShortDate } from '@jobs/lib/format';
 import type { ExtensionClientBuild, ExtensionDevice } from './extensionApi';
@@ -62,15 +62,16 @@ export function ExtensionDeviceList({
         <div className="flex flex-wrap items-center gap-2">
           {canRevokeOthers && (
             <button
+              tabIndex={busy || revokingOthers ? -1 : 0}
               type="button"
               onClick={onRevokeOthers}
               disabled={busy || revokingOthers}
               className="flex h-7 items-center gap-1.5 rounded-theme border border-edge px-2 text-[length:var(--fs-2xs)] font-semibold text-ink2 transition hover:border-bad/40 hover:text-bad disabled:opacity-50"
             >
               {revokingOthers ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
               ) : (
-                <ShieldOff className="h-3 w-3" aria-hidden />
+                <ShieldOffIcon className="h-3 w-3" aria-hidden />
               )}
               Revoke other browsers
             </button>
@@ -85,7 +86,7 @@ export function ExtensionDeviceList({
               loadFailed ? 'Retry loading connected browsers' : 'Refresh connected browsers'
             }
           >
-            {!loading && <RefreshCw className="size-3.5" aria-hidden />}
+            {!loading && <RefreshCwIcon className="size-3.5" aria-hidden />}
             {loadFailed ? 'Retry' : 'Refresh'}
           </Button>
         </div>
@@ -124,6 +125,7 @@ export function ExtensionDeviceList({
                   </p>
                 </div>
                 <button
+                  tabIndex={busy || revokingOthers ? -1 : 0}
                   type="button"
                   onClick={() => onRevoke(device)}
                   disabled={busy || revokingOthers}
@@ -131,9 +133,9 @@ export function ExtensionDeviceList({
                   className="grid h-8 w-8 shrink-0 place-items-center rounded-theme text-ink3 transition hover:border hover:border-bad/40 hover:bg-panel2 hover:text-bad disabled:opacity-50"
                 >
                   {revoking === device.id ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                    <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                   ) : (
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
                   )}
                 </button>
               </div>

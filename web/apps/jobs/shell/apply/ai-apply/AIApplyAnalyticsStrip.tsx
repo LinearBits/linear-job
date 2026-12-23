@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { BarChart3, Clock, Loader2 } from 'lucide-react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { BarChart3Icon, ClockIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { errorText } from './aiApplyHelpers';
 import {
@@ -71,33 +73,33 @@ export function AIApplyAnalyticsStrip({
   hasActivity = false,
   refreshKey = 0,
 }: AIApplyAnalyticsStripProps = {}) {
+  const { queryClient } = useAppRuntime();
   const [windowId, setWindowId] = useState<AIApplyAnalyticsWindow>('30d');
-  const [data, setData] = useState<AIApplyAnalytics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [retryCount, setRetryCount] = useState(0);
   const [hasLoadedRuns, setHasLoadedRuns] = useState(false);
 
+  const {
+    data: queryData,
+    isFetching: loading,
+    error: queryError,
+    refetch,
+  } = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'analytics', windowId, refreshKey],
+      staleTime: 0,
+      placeholderData: keepPreviousData,
+      queryFn: ({ signal }) => getAIApplyAnalytics(windowId, signal),
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError('');
-    void getAIApplyAnalytics(windowId, controller.signal)
-      .then((res) => {
-        if (controller.signal.aborted) return;
-        setData(res);
-        if (res.funnel.totalRuns > 0) setHasLoadedRuns(true);
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        setData(null);
-        setError(errorText(err, 'Could not load AI Apply analytics.'));
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [windowId, retryCount, refreshKey]);
+    if (queryData && queryData.funnel.totalRuns > 0) {
+      setHasLoadedRuns(true);
+    }
+  }, [queryData]);
+
+  const error = queryError ? errorText(queryError, 'Could not load AI Apply analytics.') : '';
+  const data = error ? null : (queryData ?? null);
 
   const isEmpty = !loading && !error && data !== null && data.funnel.totalRuns === 0;
   // Hide the strip only on an untouched default 30d window with no known activity anywhere;
@@ -115,17 +117,20 @@ export function AIApplyAnalyticsStrip({
     <section aria-label="AI Apply funnel analytics" className="ai-analytics">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BarChart3 className="size-3.5 text-ink3" aria-hidden />
+          <BarChart3Icon className="size-3.5 text-ink3" aria-hidden />
           <h2 className="text-[12px] font-semibold tracking-[-0.01em] text-ink">
             Conversion &amp; velocity
           </h2>
           {loading && data ? (
-            <Loader2 className="size-3 animate-spin text-ink3" aria-label="Refreshing analytics" />
+            <Loader2Icon
+              className="size-3 animate-spin text-ink3"
+              aria-label="Refreshing analytics"
+            />
           ) : null}
           {data && data.estimatedMinutesSaved > 0 ? (
             <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-ink3">
-              <Clock className="size-3" aria-hidden />~{formatSavedTime(data.estimatedMinutesSaved)}{' '}
-              saved
+              <ClockIcon className="size-3" aria-hidden />~
+              {formatSavedTime(data.estimatedMinutesSaved)} saved
               {data.avgSubmitSeconds ? ` · ${formatDuration(data.avgSubmitSeconds)} avg` : ''}
             </span>
           ) : null}
@@ -137,6 +142,7 @@ export function AIApplyAnalyticsStrip({
         >
           {WINDOWS.map((w) => (
             <button
+              tabIndex={0}
               key={w.id}
               type="button"
               aria-pressed={windowId === w.id}
@@ -154,7 +160,7 @@ export function AIApplyAnalyticsStrip({
 
       {loading && !data ? (
         <div className="flex h-12 items-center justify-center text-ink3">
-          <Loader2 className="size-4 animate-spin" aria-label="Loading analytics" />
+          <Loader2Icon className="size-4 animate-spin" aria-label="Loading analytics" />
         </div>
       ) : error ? (
         <div
@@ -163,8 +169,9 @@ export function AIApplyAnalyticsStrip({
         >
           <span>{error}</span>
           <button
+            tabIndex={0}
             type="button"
-            onClick={() => setRetryCount((n) => n + 1)}
+            onClick={() => void refetch()}
             className="rounded border border-bad/30 bg-panel px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
           >
             Retry

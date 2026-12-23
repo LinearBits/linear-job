@@ -38,7 +38,9 @@ function Picker({ onClear }: { onClear?: () => void }) {
           </DropdownList>
         )}
       </FilterDropdown>
-      <button type="button">Outside</button>
+      <button tabIndex={0} type="button">
+        Outside
+      </button>
     </>
   );
 }

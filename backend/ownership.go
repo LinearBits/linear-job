@@ -20,13 +20,7 @@ func (o LinkOwnership) OwnsApplication(ctx context.Context, ownerID, application
 	if !ok {
 		return false, nil
 	}
-	var owns bool
-	err := o.DB.Pool().QueryRow(ctx, `
-select exists (
-  select 1 from linear_job.jobtrace_applications
-  where id = $1::uuid and profile_id = $2::uuid
-)`, id, owner).Scan(&owns)
-	return owns, err
+	return queryOwnsApplication(ctx, o.DB, id, owner)
 }
 
 // OwnsJob reports whether ownerID may link jobID: the caller tracks the job in
@@ -40,16 +34,5 @@ func (o LinkOwnership) OwnsJob(ctx context.Context, ownerID, jobID string) (bool
 	if !ok {
 		return false, nil
 	}
-	var owns bool
-	err := o.DB.Pool().QueryRow(ctx, `
-select exists (
-  select 1 from linear_job.jobtrace_applications
-  where job_id = $1::uuid and profile_id = $2::uuid
-) or exists (
-  select 1
-  from linear_job.employer_job_postings p
-  join linear_job.employer_memberships m on m.organization_id = p.organization_id
-  where p.catalog_job_id = $1::uuid and m.profile_id = $2::uuid and m.status = 'active'
-)`, id, owner).Scan(&owns)
-	return owns, err
+	return queryOwnsJob(ctx, o.DB, id, owner)
 }

@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Bug } from 'lucide-react';
+import { BugIcon } from 'lucide-react';
 import { useAnchoredPopover } from '@linearbits/shared/ui/useAnchoredPopover';
 import { cn } from '@/lib/utils/cn';
 import { isAnalysisDebug } from '@jobs/lib/analysisDebug';
@@ -87,6 +87,7 @@ function AnalysisDebugFooterActive({
       className={cn('mt-2.5 border-t border-dashed border-warn/35 pt-2', className)}
     >
       <button
+        tabIndex={0}
         ref={anchorRef}
         type="button"
         aria-expanded={open}
@@ -102,7 +103,7 @@ function AnalysisDebugFooterActive({
           open && 'bg-warn/10',
         )}
       >
-        <Bug className="size-3 shrink-0" aria-hidden />
+        <BugIcon className="size-3 shrink-0" aria-hidden />
         <span>Debug</span>
         <span className="truncate font-medium normal-case tracking-normal text-warn/80">
           · {method}
@@ -123,7 +124,7 @@ function AnalysisDebugFooterActive({
             className="fixed z-[200] rounded-lg border border-warn/35 bg-panel px-2.5 py-2 shadow-theme-xl ring-1 ring-warn/15 animate-auth-popover-in"
           >
             <p className="mb-1 flex items-center gap-1 text-[length:var(--fs-2xs)] font-semibold uppercase tracking-wide text-warn">
-              <Bug className="size-3 shrink-0" aria-hidden />
+              <BugIcon className="size-3 shrink-0" aria-hidden />
               {method}
             </p>
             <p className="text-[length:var(--fs-2xs)] leading-relaxed text-ink3">{detail}</p>

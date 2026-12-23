@@ -1,5 +1,10 @@
 import { useRef } from 'react';
-import { ArrowUpRight, CalendarDays, GitCompareArrows, UserRound } from 'lucide-react';
+import {
+  ArrowUpRightIcon,
+  CalendarDaysIcon,
+  GitCompareArrowsIcon,
+  UserRoundIcon,
+} from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { cn } from '@/lib/utils/cn';
 import { useBodyScrollLock } from '@/lib/utils/useBodyScrollLock';
@@ -50,7 +55,7 @@ export function CandidateCompareDialog({
         <JobsDialogHeader
           titleId="candidate-compare-title"
           title={`Compare ${applicants.length} candidates`}
-          icon={GitCompareArrows}
+          icon={GitCompareArrowsIcon}
           onClose={onClose}
           closeLabel="Close comparison"
         />
@@ -80,7 +85,7 @@ export function CandidateCompareDialog({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="flex items-center gap-1.5 text-ink3">
-                    <UserRound className="size-3.5" aria-hidden />
+                    <UserRoundIcon className="size-3.5" aria-hidden />
                     Owner
                   </dt>
                   <dd className="truncate font-medium text-ink2">
@@ -89,7 +94,7 @@ export function CandidateCompareDialog({
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <dt className="flex items-center gap-1.5 text-ink3">
-                    <CalendarDays className="size-3.5" aria-hidden />
+                    <CalendarDaysIcon className="size-3.5" aria-hidden />
                     Applied
                   </dt>
                   <dd className="font-medium tabular-nums text-ink2">
@@ -103,7 +108,7 @@ export function CandidateCompareDialog({
                 onClick={() => onOpen(applicantId(applicant))}
               >
                 Open application
-                <ArrowUpRight className="size-3.5" aria-hidden />
+                <ArrowUpRightIcon className="size-3.5" aria-hidden />
               </Button>
             </article>
           ))}

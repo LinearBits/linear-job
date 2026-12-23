@@ -12,6 +12,7 @@ import (
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -503,32 +504,62 @@ func TestExtensionCaptureRejectsNonObjectDetection(t *testing.T) {
 	}
 }
 
-func TestAuthenticateExtensionTokenIsOneThrottledStatement(t *testing.T) {
+type stubProfileLookup struct {
+	summary *jobcontract.ProfileSummary
+}
+
+func (s stubProfileLookup) ProfileSummaryByID(context.Context, string) (*jobcontract.ProfileSummary, error) {
+	return s.summary, nil
+}
+func (s stubProfileLookup) ProfileSummariesByIDs(context.Context, []string) (map[string]jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ProfileSummaryByVerifiedEmail(context.Context, string) (*jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) LockProfileSummaryTx(context.Context, pgx.Tx, string) (*jobcontract.ProfileSummary, error) {
+	return s.summary, nil
+}
+func (s stubProfileLookup) ListProfileSummariesWithEmail(context.Context, string, int) ([]jobcontract.ProfileSummary, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ListProfileIDsMatchingNameOrEmail(context.Context, string, int) ([]string, error) {
+	return nil, nil
+}
+func (s stubProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, int) ([]string, error) {
+	return nil, nil
+}
+
+func TestAuthenticateExtensionTokenChecksSuspensionAndThrottles(t *testing.T) {
 	t.Parallel()
 	stub := &extensionQueryRowStub{scan: func(dest ...any) error {
-		*(dest[0].(*string)) = proProfile().ID
-		*(dest[1].(*[]string)) = []string{scopeApplicationsRead, scopeApplyRun}
+		*(dest[0].(*string)) = "tok-1"
+		*(dest[1].(*string)) = proProfile().ID
+		*(dest[2].(*[]string)) = []string{scopeApplicationsRead, scopeApplyRun}
+		*(dest[3].(*bool)) = false
 		return nil
 	}}
-	profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), stub, "hash")
+	activeLookup := stubProfileLookup{summary: &jobcontract.ProfileSummary{ID: proProfile().ID, AccountStatus: "active"}}
+	profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), stub, activeLookup, "hash")
 	if err != nil || !authenticated || profileID != proProfile().ID || len(scopes) != 2 || scopes[1] != scopeApplyRun {
 		t.Fatalf("authentication = %q, %v, %v, %v", profileID, scopes, authenticated, err)
 	}
 	lower := strings.Join(strings.Fields(strings.ToLower(stub.query)), " ")
 	for _, part := range []string{
-		"where t.token_hash = $1 and t.revoked_at is null and t.expires_at > now()",
-		"and p.account_status <> 'suspended'",
-		"update linear_job.jobtrace_extension_tokens",
-		"t.last_used_at is null or t.last_used_at < now() - interval '5 minutes'",
-		"select t.id, t.profile_id, t.scopes",
-		"select profile_id::text, scopes from active",
+		"from linear_job.jobtrace_extension_tokens",
+		"where token_hash = $1 and revoked_at is null and expires_at > now()",
+		"last_used_at is null or last_used_at < now() - interval '5 minutes'",
 	} {
 		if !strings.Contains(lower, part) {
-			t.Fatalf("authentication is not one statement that checks the token and throttles its last-use write (missing %q): %s", part, stub.query)
+			t.Fatalf("authentication query missing %q: %s", part, stub.query)
 		}
 	}
+	suspendedLookup := stubProfileLookup{summary: &jobcontract.ProfileSummary{ID: proProfile().ID, AccountStatus: "suspended"}}
+	if profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), stub, suspendedLookup, "hash"); err != nil || authenticated || profileID != "" || scopes != nil {
+		t.Fatalf("suspended token authenticated: %q, %v, %v, %v", profileID, scopes, authenticated, err)
+	}
 	missing := &extensionQueryRowStub{scan: func(...any) error { return pgx.ErrNoRows }}
-	if profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), missing, "revoked-hash"); err != nil || authenticated || profileID != "" || scopes != nil {
+	if profileID, scopes, authenticated, err := authenticateExtensionToken(context.Background(), missing, activeLookup, "revoked-hash"); err != nil || authenticated || profileID != "" || scopes != nil {
 		t.Fatalf("inactive token authenticated: %q, %v, %v, %v", profileID, scopes, authenticated, err)
 	}
 }

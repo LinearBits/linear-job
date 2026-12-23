@@ -5,20 +5,14 @@ type PdfJsModule = typeof PdfJs;
 
 const MAX_PDF_PAGES = 60;
 
-let pdfjs: Promise<PdfJsModule> | null = null;
-
-/** pdf.js and its worker, fetched on the first PDF; a failed load is retried next time. */
-function loadPdfJs(): Promise<PdfJsModule> {
-  pdfjs ??= Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
-    .then(([lib, worker]) => {
-      lib.GlobalWorkerOptions.workerSrc = worker.default;
-      return lib;
-    })
-    .catch((error: unknown) => {
-      pdfjs = null;
-      throw error;
-    });
-  return pdfjs;
+/** pdf.js and its worker, fetched on the first PDF; ESM caches the imports. */
+async function loadPdfJs(): Promise<PdfJsModule> {
+  const [lib, worker] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  lib.GlobalWorkerOptions.workerSrc = worker.default;
+  return lib;
 }
 
 export interface PdfTextRun {

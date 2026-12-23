@@ -1,10 +1,11 @@
 /**
- * Undo send: outgoing mail waits a few seconds in a module-level outbox before
+ * Undo send: outgoing mail waits a few seconds in a per-runtime outbox before
  * it reaches the API, so a mail sent from the inbox, the compose dialog, or a
  * role sheet can be taken back from one bar, even after the reader navigates
- * within the app. Timers live here, not in a component, so an unmount never
- * drops a send.
+ * within the app. Timers live on AppRuntime, not in a component, so an unmount
+ * never drops a send.
  */
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import { mailSendErrorText } from './mailText';
 
@@ -30,9 +31,26 @@ interface Entry<T> {
   timer: ReturnType<typeof setTimeout> | null;
 }
 
+/**
+ * A new message an Undo (or Edit on a refused send) gave back. The dialog that
+ * sent it may be long gone (its role sheet closed, the page left), so the
+ * outbox bar, mounted on every Jobs page, opens it again itself, filed under
+ * the application it was written for and nothing else.
+ */
+export interface RestoredComposeDraft {
+  id: string;
+  to: string;
+  subject: string;
+  body: string;
+  applicationId?: string;
+  jobId?: string;
+}
+
 const UNDO_KEY = 'jobs.mail.undoSeconds';
 export const UNDO_SECONDS_CHOICES = [0, 5, 10, 20] as const;
 const DEFAULT_UNDO_SECONDS = 5;
+const OUTBOX_CMD_EVENT = 'linear-jobs:mail-outbox-cmd';
+const OUTBOX_HAS_PENDING_EVENT = 'linear-jobs:mail-outbox-has-pending';
 
 export function getUndoSeconds(): number {
   try {
@@ -53,64 +71,111 @@ export function setUndoSeconds(seconds: number): void {
   }
 }
 
-const entries = new Map<string, Entry<unknown>>();
-const listeners = new Set<() => void>();
-let snapshot: OutboxItem[] = [];
-let seq = 0;
-
-function emit() {
-  snapshot = [...entries.values()].map((entry) => entry.item);
-  listeners.forEach((listener) => listener());
-}
-
-export function subscribeOutbox(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function outboxSnapshot(): OutboxItem[] {
-  return snapshot;
-}
-
-async function fire(id: string) {
-  const entry = entries.get(id);
-  if (!entry || entry.item.status === 'sending') return;
-  if (entry.timer) clearTimeout(entry.timer);
-  entry.timer = null;
-  entry.item = { ...entry.item, status: 'sending', dueAt: 0 };
-  delete entry.item.error;
-  emit();
-  try {
-    const result = await entry.run();
-    if (entries.get(id) !== entry) return;
-    entries.delete(id);
-    emit();
-    entry.onSent?.(result);
-  } catch (err) {
-    if (entries.get(id) !== entry) return;
-    // Operator text and the client's generic 5xx line say nothing about the
-    // mail itself; the bar, the composer and Retry all read this sentence.
-    const error = new Error(mailSendErrorText(err));
-    entry.item = { ...entry.item, status: 'failed', error: error.message };
-    emit();
-    entry.onError?.(error);
-  }
-}
-
-/**
- * Queue a send. With a zero delay it goes out at once (still through the
- * outbox, so a failure shows a Retry). Returns the outbox id.
- */
-export function queueMailSend<T>(options: {
+interface QueueMailOptions<T> {
   label: string;
   run: () => Promise<T>;
   onSent?: (result: T) => void;
   onUndo?: () => void;
   onError?: (error: Error) => void;
   delayMs?: number;
-}): string {
-  seq += 1;
-  const id = `outbox-${Date.now()}-${seq}`;
+}
+
+type OutboxCommand =
+  | { kind: 'queue'; id: string; options: QueueMailOptions<unknown> }
+  | { kind: 'undo'; id: string }
+  | { kind: 'sendNow'; id: string }
+  | { kind: 'restoreFailed'; id: string }
+  | { kind: 'restoreDraft'; draft: Omit<RestoredComposeDraft, 'id'> }
+  | { kind: 'settleDraft'; id: string }
+  | { kind: 'reset' };
+
+interface MailOutboxState {
+  entries: Map<string, Entry<unknown>>;
+  listeners: Set<() => void>;
+  snapshot: OutboxItem[];
+  seq: number;
+  restoredDrafts: RestoredComposeDraft[];
+  draftListeners: Set<() => void>;
+}
+
+const MAIL_OUTBOX_TOKEN = createRuntimeToken<MailOutboxState>('jobs/mail-outbox');
+
+function getState(runtime: AppRuntime): MailOutboxState {
+  return runtime.get(MAIL_OUTBOX_TOKEN, (rt) => {
+    const state: MailOutboxState = {
+      entries: new Map(),
+      listeners: new Set(),
+      snapshot: [],
+      seq: 0,
+      restoredDrafts: [],
+      draftListeners: new Set(),
+    };
+    const clear = () => clearOutboxState(state);
+    // The outbox outlives the page's account: a send still in its undo window, or a
+    // failed one's Retry, would go out under whoever holds the cookie next.
+    onAccountStateCleared(clear);
+    rt.onAccountReset(clear);
+    return state;
+  });
+}
+
+function emit(state: MailOutboxState): void {
+  state.snapshot = [...state.entries.values()].map((entry) => entry.item);
+  state.listeners.forEach((listener) => listener());
+}
+
+function emitDrafts(state: MailOutboxState): void {
+  state.draftListeners.forEach((listener) => listener());
+}
+
+function clearOutboxState(state: MailOutboxState): void {
+  state.entries.forEach((entry) => {
+    if (entry.timer) clearTimeout(entry.timer);
+  });
+  state.entries.clear();
+  emit(state);
+  state.restoredDrafts = [];
+  emitDrafts(state);
+}
+
+function dispatchCmd(cmd: OutboxCommand): boolean {
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return false;
+  const event = new CustomEvent<OutboxCommand>(OUTBOX_CMD_EVENT, {
+    detail: cmd,
+    cancelable: true,
+  });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
+async function fire(state: MailOutboxState, id: string): Promise<void> {
+  const entry = state.entries.get(id);
+  if (!entry || entry.item.status === 'sending') return;
+  if (entry.timer) clearTimeout(entry.timer);
+  entry.timer = null;
+  entry.item = { ...entry.item, status: 'sending', dueAt: 0 };
+  delete entry.item.error;
+  emit(state);
+  try {
+    const result = await entry.run();
+    if (state.entries.get(id) !== entry) return;
+    state.entries.delete(id);
+    emit(state);
+    entry.onSent?.(result);
+  } catch (err) {
+    if (state.entries.get(id) !== entry) return;
+    const error = new Error(mailSendErrorText(err));
+    entry.item = { ...entry.item, status: 'failed', error: error.message };
+    emit(state);
+    entry.onError?.(error);
+  }
+}
+
+function queueOnState<T>(
+  state: MailOutboxState,
+  id: string,
+  options: QueueMailOptions<T>,
+): string {
   const delayMs = Math.max(0, options.delayMs ?? getUndoSeconds() * 1000);
   const entry: Entry<T> = {
     item: { id, label: options.label, status: 'pending', dueAt: Date.now() + delayMs, delayMs },
@@ -120,115 +185,192 @@ export function queueMailSend<T>(options: {
     ...(options.onError ? { onError: options.onError } : {}),
     timer: null,
   };
-  entries.set(id, entry as Entry<unknown>);
-  emit();
-  if (delayMs === 0) void fire(id);
-  else entry.timer = setTimeout(() => void fire(id), delayMs);
+  state.entries.set(id, entry as Entry<unknown>);
+  emit(state);
+  if (delayMs === 0) void fire(state, id);
+  else entry.timer = setTimeout(() => void fire(state, id), delayMs);
+  return id;
+}
+
+function undoOnState(state: MailOutboxState, id: string): boolean {
+  const entry = state.entries.get(id);
+  if (!entry || entry.item.status === 'sending') return false;
+  if (entry.timer) clearTimeout(entry.timer);
+  state.entries.delete(id);
+  emit(state);
+  entry.onUndo?.();
+  return true;
+}
+
+function restoreFailedOnState(state: MailOutboxState, id: string): boolean {
+  const entry = state.entries.get(id);
+  if (!entry || entry.item.status !== 'failed') return false;
+  if (entry.timer) clearTimeout(entry.timer);
+  state.entries.delete(id);
+  emit(state);
+  entry.onUndo?.();
+  return true;
+}
+
+function hasPendingOnState(state: MailOutboxState): boolean {
+  return (
+    state.restoredDrafts.length > 0 ||
+    [...state.entries.values()].some((entry) => entry.item.status !== 'failed')
+  );
+}
+
+function restoreDraftOnState(
+  state: MailOutboxState,
+  draft: Omit<RestoredComposeDraft, 'id'>,
+): void {
+  state.seq += 1;
+  state.restoredDrafts = [
+    ...state.restoredDrafts,
+    { ...draft, id: `draft-${Date.now()}-${state.seq}-${Math.random().toString(36).slice(2, 6)}` },
+  ];
+  emitDrafts(state);
+}
+
+function settleDraftOnState(state: MailOutboxState, id: string): void {
+  const next = state.restoredDrafts.filter((draft) => draft.id !== id);
+  if (next.length === state.restoredDrafts.length) return;
+  state.restoredDrafts = next;
+  emitDrafts(state);
+}
+
+/** Attaches the mounted MailOutboxBar's runtime to process outbox commands. */
+export function attachMailOutboxRuntime(runtime: AppRuntime): () => void {
+  const state = getState(runtime);
+  if (typeof window === 'undefined') return () => {};
+  const onCommand = (event: Event) => {
+    const cmd = (event as CustomEvent<OutboxCommand>).detail;
+    if (!cmd) return;
+    switch (cmd.kind) {
+      case 'queue':
+        queueOnState(state, cmd.id, cmd.options);
+        event.preventDefault();
+        break;
+      case 'undo':
+        if (undoOnState(state, cmd.id)) event.preventDefault();
+        break;
+      case 'sendNow':
+        void fire(state, cmd.id);
+        event.preventDefault();
+        break;
+      case 'restoreFailed':
+        if (restoreFailedOnState(state, cmd.id)) event.preventDefault();
+        break;
+      case 'restoreDraft':
+        restoreDraftOnState(state, cmd.draft);
+        event.preventDefault();
+        break;
+      case 'settleDraft':
+        settleDraftOnState(state, cmd.id);
+        event.preventDefault();
+        break;
+      case 'reset':
+        clearOutboxState(state);
+        event.preventDefault();
+        break;
+    }
+  };
+  const onHasPending = (event: Event) => {
+    if (hasPendingOnState(state)) event.preventDefault();
+  };
+  window.addEventListener(OUTBOX_CMD_EVENT, onCommand);
+  window.addEventListener(OUTBOX_HAS_PENDING_EVENT, onHasPending);
+  return () => {
+    window.removeEventListener(OUTBOX_CMD_EVENT, onCommand);
+    window.removeEventListener(OUTBOX_HAS_PENDING_EVENT, onHasPending);
+  };
+}
+
+export function subscribeOutbox(listener: () => void, runtime?: AppRuntime): () => void {
+  if (!runtime) return () => {};
+  const state = getState(runtime);
+  state.listeners.add(listener);
+  return () => state.listeners.delete(listener);
+}
+
+export function outboxSnapshot(runtime?: AppRuntime): OutboxItem[] {
+  return runtime ? getState(runtime).snapshot : [];
+}
+
+/**
+ * Queue a send. With a zero delay it goes out at once (still through the
+ * outbox, so a failure shows a Retry). Returns the outbox id.
+ */
+export function queueMailSend<T>(options: QueueMailOptions<T>, runtime?: AppRuntime): string {
+  const id = `outbox-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  if (runtime) return queueOnState(getState(runtime), id, options);
+  dispatchCmd({ kind: 'queue', id, options: options as QueueMailOptions<unknown> });
   return id;
 }
 
 /** Take a pending send back; false once it has started sending. */
-export function undoMailSend(id: string): boolean {
-  const entry = entries.get(id);
-  if (!entry || entry.item.status === 'sending') return false;
-  if (entry.timer) clearTimeout(entry.timer);
-  entries.delete(id);
-  emit();
-  entry.onUndo?.();
-  return true;
+export function undoMailSend(id: string, runtime?: AppRuntime): boolean {
+  if (runtime) return undoOnState(getState(runtime), id);
+  return dispatchCmd({ kind: 'undo', id });
 }
 
-export function sendMailNow(id: string): void {
-  void fire(id);
+export function sendMailNow(id: string, runtime?: AppRuntime): void {
+  if (runtime) {
+    void fire(getState(runtime), id);
+    return;
+  }
+  dispatchCmd({ kind: 'sendNow', id });
 }
 
-/**
- * Take a failed send off the bar and give its text back, as Undo does: the
- * reply returns to its thread's draft and a new message reopens from the bar.
- * The send closed its composer, so the bar holds the only copy; dropping it
- * outright would lose a message the server refused for a reason Retry cannot
- * fix (a bad address, a quota).
- */
-export function restoreFailedMailSend(id: string): boolean {
-  const entry = entries.get(id);
-  if (!entry || entry.item.status !== 'failed') return false;
-  if (entry.timer) clearTimeout(entry.timer);
-  entries.delete(id);
-  emit();
-  entry.onUndo?.();
-  return true;
+export function restoreFailedMailSend(id: string, runtime?: AppRuntime): boolean {
+  if (runtime) return restoreFailedOnState(getState(runtime), id);
+  return dispatchCmd({ kind: 'restoreFailed', id });
 }
 
-export function hasPendingMail(): boolean {
-  return (
-    restoredDrafts.length > 0 ||
-    [...entries.values()].some((entry) => entry.item.status !== 'failed')
-  );
-}
-
-/**
- * A new message an Undo (or Edit on a refused send) gave back. The dialog that
- * sent it may be long gone (its role sheet closed, the page left), so the
- * outbox bar, mounted on every Jobs page, opens it again itself, filed under
- * the application it was written for and nothing else.
- */
-export interface RestoredComposeDraft {
-  id: string;
-  to: string;
-  subject: string;
-  body: string;
-  applicationId?: string;
-  jobId?: string;
-}
-
-let restoredDrafts: RestoredComposeDraft[] = [];
-const draftListeners = new Set<() => void>();
-
-function emitDrafts() {
-  draftListeners.forEach((listener) => listener());
+export function hasPendingMail(runtime?: AppRuntime): boolean {
+  if (runtime) return hasPendingOnState(getState(runtime));
+  if (typeof window === 'undefined' || typeof Event !== 'function') return false;
+  const event = new Event(OUTBOX_HAS_PENDING_EVENT, { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 /** Queue a draft for the outbox bar to reopen. */
-export function restoreComposeDraft(draft: Omit<RestoredComposeDraft, 'id'>): void {
-  seq += 1;
-  restoredDrafts = [...restoredDrafts, { ...draft, id: `draft-${Date.now()}-${seq}` }];
-  emitDrafts();
+export function restoreComposeDraft(
+  draft: Omit<RestoredComposeDraft, 'id'>,
+  runtime?: AppRuntime,
+): void {
+  if (runtime) {
+    restoreDraftOnState(getState(runtime), draft);
+    return;
+  }
+  dispatchCmd({ kind: 'restoreDraft', draft });
 }
 
-export function subscribeRestoredDrafts(listener: () => void): () => void {
-  draftListeners.add(listener);
-  return () => draftListeners.delete(listener);
+export function subscribeRestoredDrafts(listener: () => void, runtime?: AppRuntime): () => void {
+  if (!runtime) return () => {};
+  const state = getState(runtime);
+  state.draftListeners.add(listener);
+  return () => state.draftListeners.delete(listener);
 }
 
-export function restoredDraftsSnapshot(): RestoredComposeDraft[] {
-  return restoredDrafts;
+export function restoredDraftsSnapshot(runtime?: AppRuntime): RestoredComposeDraft[] {
+  return runtime ? getState(runtime).restoredDrafts : [];
 }
 
 /** The reopened draft was sent again or deliberately closed. */
-export function settleRestoredDraft(id: string): void {
-  const next = restoredDrafts.filter((draft) => draft.id !== id);
-  if (next.length === restoredDrafts.length) return;
-  restoredDrafts = next;
-  emitDrafts();
+export function settleRestoredDraft(id: string, runtime?: AppRuntime): void {
+  if (runtime) {
+    settleDraftOnState(getState(runtime), id);
+    return;
+  }
+  dispatchCmd({ kind: 'settleDraft', id });
 }
-
-/** Forget every queued send and reopened draft without running either. */
-function clearOutbox(): void {
-  entries.forEach((entry) => {
-    if (entry.timer) clearTimeout(entry.timer);
-  });
-  entries.clear();
-  emit();
-  restoredDrafts = [];
-  emitDrafts();
-}
-
-// The outbox outlives the page's account: a send still in its undo window, or a
-// failed one's Retry, would go out under whoever holds the cookie next, and its
-// Edit would hand the departed account's mail to the next person on the device.
-onAccountStateCleared(clearOutbox);
 
 /** Test helper: forget every queued send without running it. */
-export function resetOutboxForTests(): void {
-  clearOutbox();
+export function resetOutboxForTests(runtime?: AppRuntime): void {
+  if (runtime) {
+    clearOutboxState(getState(runtime));
+    return;
+  }
+  dispatchCmd({ kind: 'reset' });
 }

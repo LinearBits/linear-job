@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
@@ -29,33 +31,34 @@ export function useApplicationsAIApply({
   aiApplyLocked: boolean;
   bridge: ReturnType<typeof useCompanionBridge>;
 }) {
+  const runtime = useAppRuntime();
   const { push } = useToast();
-  const [aiQueuedAppIds, setAiQueuedAppIds] = useState<Set<string>>(() => new Set());
+  const [emptyQueuedIds] = useState<ReadonlySet<string>>(() => new Set());
   const [aiApplyingAppId, setAiApplyingAppId] = useState<string | null>(null);
   const { startUpgrade: startAIApplyUpgrade, available: aiApplyUpgradeAvailable } =
     useUpgradeCheckout('auto_apply', 'applications-tracker');
 
+  const aiQueuedQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply-open-applications'],
+      queryFn: async () =>
+        new Set((await getAIApplyOpenApplications()).map((r) => r.applicationId)),
+      enabled: canAutoApply,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const aiQueuedAppIds = canAutoApply ? (aiQueuedQuery.data ?? emptyQueuedIds) : emptyQueuedIds;
+  const refetchQueued = aiQueuedQuery.refetch;
+
   useEffect(() => {
-    if (!canAutoApply) {
-      setAiQueuedAppIds(new Set());
-      return;
-    }
-    let cancelled = false;
-    const refresh = () => {
-      void getAIApplyOpenApplications()
-        .then((rows) => {
-          if (cancelled) return;
-          setAiQueuedAppIds(new Set(rows.map((r) => r.applicationId)));
-        })
-        .catch(() => {});
-    };
-    refresh();
+    if (!canAutoApply) return;
+    const refresh = () => void refetchQueued();
     window.addEventListener(AI_APPLY_CHANGED_EVENT, refresh);
     return () => {
-      cancelled = true;
       window.removeEventListener(AI_APPLY_CHANGED_EVENT, refresh);
     };
-  }, [canAutoApply]);
+  }, [canAutoApply, refetchQueued]);
 
   const handleQuickAIApply = useCallback(
     async (app: Application) => {
@@ -72,7 +75,10 @@ export function useApplicationsAIApply({
           bridge,
         });
         if (result.queued.some((run) => run.applicationId === app.id)) {
-          setAiQueuedAppIds((prev) => new Set(prev).add(app.id));
+          runtime.queryClient.setQueryData<Set<string>>(
+            ['jobs', 'ai-apply-open-applications'],
+            (prev) => new Set(prev).add(app.id),
+          );
         }
         const toast = formatDispatchToast(result);
         push(toast.text, toast.tone);
@@ -86,7 +92,7 @@ export function useApplicationsAIApply({
         setAiApplyingAppId((prev) => (prev === app.id ? null : prev));
       }
     },
-    [aiApplyLocked, aiApplyUpgradeAvailable, bridge, push, startAIApplyUpgrade],
+    [aiApplyLocked, aiApplyUpgradeAvailable, bridge, push, runtime.queryClient, startAIApplyUpgrade],
   );
 
   const handleQuickAIApplyClick = useCallback(

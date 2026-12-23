@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import {
-  Check,
-  Chrome,
-  Clipboard,
-  ExternalLink,
-  Globe2,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  PanelRightOpen,
-  Puzzle,
-  RefreshCw,
-  Zap,
+  CheckIcon,
+  ChromeIcon,
+  ClipboardIcon,
+  ExternalLinkIcon,
+  Globe2Icon,
+  EyeOffIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  PanelRightOpenIcon,
+  PuzzleIcon,
+  RefreshCwIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { useAuthOptional } from '@/platform/session/authContext';
@@ -42,10 +43,10 @@ import { JOBS_PATHS } from '@jobs/jobsPaths';
 export { trustedStoreHref } from './extensionStoreLinks';
 
 const STORE_ICONS: Record<ExtensionStoreLabel, React.ReactNode> = {
-  Chrome: <Chrome className="h-4 w-4" aria-hidden />,
-  Edge: <Globe2 className="h-4 w-4" aria-hidden />,
-  Firefox: <Globe2 className="h-4 w-4" aria-hidden />,
-  Safari: <Globe2 className="h-4 w-4" aria-hidden />,
+  Chrome: <ChromeIcon className="h-4 w-4" aria-hidden />,
+  Edge: <Globe2Icon className="h-4 w-4" aria-hidden />,
+  Firefox: <Globe2Icon className="h-4 w-4" aria-hidden />,
+  Safari: <Globe2Icon className="h-4 w-4" aria-hidden />,
 };
 
 /**
@@ -53,6 +54,7 @@ const STORE_ICONS: Record<ExtensionStoreLabel, React.ReactNode> = {
  * for this Chrome and for a self-hosted AI Apply worker alike.
  */
 export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
+  const runtime = useAppRuntime();
   const signedIn = useSignedIn();
   // A connection key is the member's credential (the runner signs in to employer
   // sites with it): an impersonating admin never mints one.
@@ -191,6 +193,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
       pairBrowser: bridge.pairBrowser,
       deviceName,
       aiApply,
+      runtime,
     });
     const listed = out.device;
     if (listed) setDevices((current) => [listed, ...current.filter((d) => d.id !== listed.id)]);
@@ -226,7 +229,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setPairedNotice(null);
     try {
       const revoked = await revokeOtherExtensionDevices(keepId);
-      for (const device of devices) if (device.id !== keepId) forgetHeldKey(device.id);
+      for (const device of devices) if (device.id !== keepId) forgetHeldKey(device.id, runtime);
       setDevices((current) => current.filter((item) => item.id === keepId));
       setPairedNotice(
         revoked === 1 ? 'Revoked 1 other browser.' : `Revoked ${revoked} other browsers.`,
@@ -264,7 +267,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
     setError(null);
     try {
       await revokeExtensionDevice(device.id);
-      forgetHeldKey(device.id);
+      forgetHeldKey(device.id, runtime);
       setDevices((current) => current.filter((item) => item.id !== device.id));
       if (device.id === newTokenDeviceId) {
         setNewToken(null);
@@ -288,7 +291,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 gap-2.5">
             <span className="grid size-9 shrink-0 place-items-center rounded-xl border border-edge bg-panel2/80 text-ink">
-              <Puzzle className="h-4.5 w-4.5" aria-hidden />
+              <PuzzleIcon className="h-4.5 w-4.5" aria-hidden />
             </span>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
@@ -342,7 +345,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                   {store.icon}
                   Install for {store.label}
                 </span>
-                <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
               </a>
             ))}
           </div>
@@ -374,15 +377,16 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             </div>
             {issue.kind !== 'pending' && (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => void connectThisBrowser()}
                 disabled={impersonating || creating || pairing || revoking !== null}
                 className="flex h-8 shrink-0 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
               >
                 {pairing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                  <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 {issue.action}
               </button>
@@ -391,7 +395,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
         )}
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-edge/70 pt-3">
           <div className="flex min-w-0 items-center gap-2">
-            <KeyRound className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+            <KeyRoundIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             <h3
               className="text-[length:var(--fs-xs)] font-semibold text-ink"
               title="Paste a scoped key into the extension; revoke it here any time."
@@ -423,15 +427,17 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             <div className="flex shrink-0 flex-wrap items-center gap-1.5">
               {bridge.state.connected && !bridge.state.accountMismatch && (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => void handleOpenSidePanel()}
                   className="flex h-8 items-center gap-1.5 rounded-theme border border-edge bg-panel px-2.5 text-[length:var(--fs-2xs)] font-semibold text-ink transition hover:border-accent/40"
                 >
-                  <PanelRightOpen className="h-3.5 w-3.5" aria-hidden />
+                  <PanelRightOpenIcon className="h-3.5 w-3.5" aria-hidden />
                   Open Side Panel
                 </button>
               )}
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => void connectThisBrowser()}
                 disabled={
@@ -444,9 +450,9 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
                 className="flex h-8 items-center gap-1.5 rounded-theme bg-primary px-3 text-[length:var(--fs-2xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
               >
                 {pairing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <Zap className="h-3.5 w-3.5" aria-hidden />
+                  <ZapIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 {bridge.state.connected ? 'Re-pair this browser' : 'Connect this browser'}
               </button>
@@ -483,6 +489,7 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             className="h-9 min-w-0 flex-1 rounded-theme border border-input bg-background px-3 text-[length:var(--fs-xs)] text-ink outline-none placeholder:text-ink3 focus:border-ring focus:ring-1 focus:ring-ring/30"
           />
           <button
+            tabIndex={0}
             type="submit"
             disabled={
               impersonating || loading || creating || revoking !== null || !deviceName.trim()
@@ -490,9 +497,9 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
             className="flex h-9 items-center justify-center gap-2 rounded-theme bg-primary px-4 text-[length:var(--fs-xs)] font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
           >
             {creating ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
             ) : (
-              <KeyRound className="h-4 w-4" aria-hidden />
+              <KeyRoundIcon className="h-4 w-4" aria-hidden />
             )}
             Create connection key
           </button>
@@ -511,23 +518,25 @@ export function ExtensionPanel({ aiApply = false }: { aiApply?: boolean }) {
               </div>
               <div className="flex items-center gap-1.5">
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => void copyToken()}
                   className="flex h-8 items-center gap-1.5 rounded-theme border border-accent/30 bg-panel px-2.5 text-[length:var(--fs-2xs)] font-semibold text-accent"
                 >
                   {copied ? (
-                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                   ) : (
-                    <Clipboard className="h-3.5 w-3.5" aria-hidden />
+                    <ClipboardIcon className="h-3.5 w-3.5" aria-hidden />
                   )}
                   {copied ? 'Copied' : 'Copy key'}
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={hideToken}
                   className="flex h-8 items-center gap-1.5 rounded-theme px-2.5 text-[length:var(--fs-2xs)] font-semibold text-ink3 transition hover:bg-muted hover:text-ink"
                 >
-                  <EyeOff className="h-3.5 w-3.5" aria-hidden />
+                  <EyeOffIcon className="h-3.5 w-3.5" aria-hidden />
                   Hide key
                 </button>
               </div>

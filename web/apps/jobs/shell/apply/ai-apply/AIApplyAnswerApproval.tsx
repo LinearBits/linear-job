@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { Check, Loader2 } from 'lucide-react';
+import { CheckIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_BTN_PRIMARY, APPLY_EYEBROW, APPLY_LABEL, APPLY_TEXTAREA } from '../applyUi';
 import {
@@ -164,15 +164,16 @@ export function AIApplyAnswerApproval({
       ) : null}
       <div className="flex flex-wrap items-center justify-end gap-1.5">
         <button
+          tabIndex={busy || disabled ? -1 : 0}
           type="button"
           className={APPLY_BTN_PRIMARY}
           disabled={busy || disabled}
           onClick={() => void approve()}
         >
           {busy ? (
-            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
           ) : (
-            <Check className="size-3.5" aria-hidden />
+            <CheckIcon className="size-3.5" aria-hidden />
           )}
           {edited.length > 0 ? 'Approve edited answers & submit' : 'Approve answers & submit'}
         </button>

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Building2Icon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import {
@@ -46,6 +48,7 @@ export function SuggestCompanySheet({
   onClose: () => void;
   onPromoted: () => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
   const [notes, setNotes] = useState('');
@@ -54,26 +57,32 @@ export function SuggestCompanySheet({
   const [suggestions, setSuggestions] = useState<CompanySuggestionRecord[] | null>(null);
   const submissionRevision = useRef(0);
 
+  const suggestionsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'companySuggestions'],
+      enabled: open,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const revision = submissionRevision.current;
+        const records = await listCompanySuggestions();
+        return { records, revision };
+      },
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    if (!open) return;
-    let active = true;
-    const revision = submissionRevision.current;
-    void listCompanySuggestions()
-      .then((records) => {
-        if (!active) return;
-        setSuggestions((previous) => {
-          if (revision === submissionRevision.current || !previous) return records;
-          return [
-            ...previous,
-            ...records.filter((record) => !previous.some((item) => item.id === record.id)),
-          ];
-        });
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [open]);
+    const loaded = suggestionsQuery.data;
+    if (!loaded) return;
+    setSuggestions((previous) => {
+      if (loaded.revision === submissionRevision.current || !previous) return loaded.records;
+      return [
+        ...previous,
+        ...loaded.records.filter((record) => !previous.some((item) => item.id === record.id)),
+      ];
+    });
+  }, [suggestionsQuery.data]);
 
   const submit = async () => {
     if (!name.trim() || !url.trim()) return;
@@ -117,7 +126,7 @@ export function SuggestCompanySheet({
     <SideSheet
       title="Suggest a company"
       subtitle="A tech company careers board we should track"
-      icon={Building2}
+      icon={Building2Icon}
       hue="sky"
       onClose={onClose}
     >

@@ -550,6 +550,7 @@ export function EmployerJobEditorView({
                 {!questionsText.trim() ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <button
+                      tabIndex={0}
                       type="button"
                       data-testid="insert-standard-screening-questions"
                       onClick={() => {

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useGuestMigrationRefresh } from '@jobs/hooks/useGuestMigrationRefresh';
 import { platformFetchResult } from '@jobs/platform/api/platformClient';
 import { APPLICATION_ROWS } from '@jobs/shell/jobs/data/applicationReads';
@@ -58,6 +60,7 @@ export function useHubProductData({
   needsApps: boolean;
   needsResumes: boolean;
 }) {
+  const { queryClient } = useAppRuntime();
   const [applications, setApplications] = useState<Application[]>([]);
   const [applicationsTotal, setApplicationsTotal] = useState(0);
   const [applicationCounts, setApplicationCounts] = useState<ApplicationCounts | undefined>();
@@ -75,7 +78,6 @@ export function useHubProductData({
 
   const activeResumeId = useHubActiveResume();
   const applicationsRequestRef = useRef(0);
-  const resumesRequestRef = useRef(0);
 
   // The stored default résumé while it is still in the list, else the newest
   // one. Read-only: only the library's "Make default" stores a choice, so
@@ -88,83 +90,67 @@ export function useHubProductData({
       : null;
   const matchedResumeId = signedIn ? resolvedResumeId : null;
 
+  const applicationsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'hub', 'applications', userId, productDataRefreshVersion],
+      enabled: signedIn && needsApps,
+      queryFn: () => loadApplicationsPage(),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const resumesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'hub', 'resumes', userId, resumeOwnerKey, productDataRefreshVersion],
+      enabled: signedIn && needsResumes,
+      queryFn: () => listResumesResult(),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+
   useEffect(() => {
     if (!needsApps && !needsResumes) return;
     if (signedIn) {
-      let alive = true;
-      if (needsApps) {
-        const applicationsRequestId = ++applicationsRequestRef.current;
+      if (!needsApps) {
+        setApplicationsLoading(false);
+        setApplicationsError(null);
+      } else if (applicationsQuery.isFetching) {
+        applicationsRequestRef.current += 1;
         setApplicationsLoading(true);
         setApplicationsLoadingMore(false);
         setApplicationsError(null);
-        void loadApplicationsPage()
-          .then((result) => {
-            if (!alive || applicationsRequestId !== applicationsRequestRef.current) return;
-            if (!result.ok) {
-              setApplications([]);
-              setApplicationsTotal(0);
-              setApplicationCounts(undefined);
-              setApplicationsError(result.error);
-              setTracker((current) => ({ complete: true, version: current.version + 1 }));
-              return;
-            }
-            setApplications(result.page.applications);
-            setApplicationsTotal(result.page.total);
-            setApplicationCounts(result.page.counts);
-            setTracker((current) => ({
-              complete: result.page.applications.length >= result.page.total,
-              version: current.version + 1,
-            }));
-          })
-          .catch((error: unknown) => {
-            if (!alive || applicationsRequestId !== applicationsRequestRef.current) return;
-            setApplicationsError(
-              error instanceof Error ? error.message : 'Could not load applications.',
-            );
-          })
-          .finally(() => {
-            if (alive && applicationsRequestId === applicationsRequestRef.current) {
-              setApplicationsLoading(false);
-            }
-          });
-      } else {
+      } else if (applicationsQuery.isError) {
+        setApplicationsError(
+          applicationsQuery.error instanceof Error
+            ? applicationsQuery.error.message
+            : 'Could not load applications.',
+        );
         setApplicationsLoading(false);
-        setApplicationsError(null);
+      } else if (applicationsQuery.data) {
+        const result = applicationsQuery.data;
+        if (!result.ok) {
+          setApplications([]);
+          setApplicationsTotal(0);
+          setApplicationCounts(undefined);
+          setApplicationsError(result.error);
+          setTracker((current) => ({ complete: true, version: current.version + 1 }));
+        } else {
+          setApplications(result.page.applications);
+          setApplicationsTotal(result.page.total);
+          setApplicationCounts(result.page.counts);
+          setTracker((current) => ({
+            complete: result.page.applications.length >= result.page.total,
+            version: current.version + 1,
+          }));
+        }
+        setApplicationsLoading(false);
       }
-      if (needsResumes) {
-        const resumesRequestId = ++resumesRequestRef.current;
-        // Keep the loaded list through a refresh: consumers already gate on
-        // loadedResumeOwnerKey, and clearing it would drop the match sort and
-        // re-list the board twice.
-        setResumesError(null);
-        void listResumesResult()
-          .then((result) => {
-            if (!alive || resumesRequestId !== resumesRequestRef.current) return;
-            setLoadedResumeOwnerKey(resumeOwnerKey);
-            if (!result.ok) {
-              setResumes([]);
-              setResumesError(result.error);
-              return;
-            }
-            setResumes(result.data);
-          })
-          .catch((error: unknown) => {
-            if (!alive || resumesRequestId !== resumesRequestRef.current) return;
-            setLoadedResumeOwnerKey(resumeOwnerKey);
-            setResumes([]);
-            setResumesError(error instanceof Error ? error.message : 'Could not load résumés.');
-          })
-          .finally(() => {
-            if (alive && resumesRequestId === resumesRequestRef.current) {
-              setResumesLoaded(true);
-            }
-          });
-      }
-      return () => {
-        alive = false;
-        applicationsRequestRef.current += 1;
-        resumesRequestRef.current += 1;
-      };
+      return;
     }
     ++applicationsRequestRef.current;
     setApplicationsLoadingMore(false);
@@ -183,6 +169,47 @@ export function useHubProductData({
       setApplicationsLoading(false);
       setApplicationsError(null);
     }
+  }, [
+    signedIn,
+    userId,
+    needsApps,
+    needsResumes,
+    productDataRefreshVersion,
+    applicationsQuery.data,
+    applicationsQuery.dataUpdatedAt,
+    applicationsQuery.error,
+    applicationsQuery.isError,
+    applicationsQuery.isFetching,
+  ]);
+
+  useEffect(() => {
+    if (!needsApps && !needsResumes) return;
+    if (signedIn) {
+      if (!needsResumes) return;
+      if (resumesQuery.isFetching) {
+        setResumesError(null);
+      } else if (resumesQuery.isError) {
+        setLoadedResumeOwnerKey(resumeOwnerKey);
+        setResumes([]);
+        setResumesError(
+          resumesQuery.error instanceof Error
+            ? resumesQuery.error.message
+            : 'Could not load résumés.',
+        );
+        setResumesLoaded(true);
+      } else if (resumesQuery.data) {
+        const result = resumesQuery.data;
+        setLoadedResumeOwnerKey(resumeOwnerKey);
+        if (!result.ok) {
+          setResumes([]);
+          setResumesError(result.error);
+        } else {
+          setResumes(result.data);
+        }
+        setResumesLoaded(true);
+      }
+      return;
+    }
     if (needsResumes) {
       setResumes(listGuestResumeSummaries());
       setLoadedResumeOwnerKey(resumeOwnerKey);
@@ -194,8 +221,19 @@ export function useHubProductData({
       setResumesLoaded(false);
       setResumesError(null);
     }
-    return undefined;
-  }, [signedIn, userId, needsApps, needsResumes, resumeOwnerKey, productDataRefreshVersion]);
+  }, [
+    signedIn,
+    userId,
+    needsApps,
+    needsResumes,
+    resumeOwnerKey,
+    productDataRefreshVersion,
+    resumesQuery.data,
+    resumesQuery.dataUpdatedAt,
+    resumesQuery.error,
+    resumesQuery.isError,
+    resumesQuery.isFetching,
+  ]);
 
   const refreshProductData = useCallback(() => {
     if (signedIn) {
@@ -382,16 +420,15 @@ export function useHubJobMatches({
   matchedResumeId: string | null;
   needsMatch: boolean;
 }) {
+  const { queryClient } = useAppRuntime();
   const [fallback, setFallback] = useState<{ resumeId: string | null; scores: MatchMap }>({
     resumeId: null,
     scores: {},
   });
-  const [matchPending, setMatchPending] = useState(false);
-  const [matchError, setMatchError] = useState<string | null>(null);
-  const matchedIdsRef = useRef<{ resumeId: string | null; ids: Set<string> }>({
-    resumeId: null,
-    ids: new Set(),
-  });
+  const [matchedTracker, setMatchedTracker] = useState<{
+    resumeId: string | null;
+    ids: ReadonlySet<string>;
+  }>(() => ({ resumeId: matchedResumeId, ids: new Set() }));
 
   // Inline scores belong to the current listing. Derive them during render
   // so a refresh replaces the old score without caching every viewed page.
@@ -418,45 +455,65 @@ export function useHubJobMatches({
     .filter((job) => job.matchScore == null)
     .map((job) => job.id)
     .join(',');
+
+  const pendingIds = useMemo(() => {
+    if (!needsMatch || !matchedResumeId || !unscored) return [];
+    const seen = matchedTracker.resumeId === matchedResumeId ? matchedTracker.ids : new Set();
+    return unscored.split(',').filter((id) => !seen.has(id));
+  }, [matchedResumeId, matchedTracker, needsMatch, unscored]);
+
+  const pendingKey = pendingIds.join(',');
+  const matchQuery = useQuery(
+    {
+      queryKey: ['jobs', 'hub', 'match-jobs', matchedResumeId, pendingKey],
+      enabled: needsMatch && Boolean(matchedResumeId) && pendingKey.length > 0,
+      queryFn: () => matchJobs(matchedResumeId!, pendingKey.split(',')),
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    if (matchedIdsRef.current.resumeId !== matchedResumeId) {
-      matchedIdsRef.current = { resumeId: matchedResumeId, ids: new Set() };
+    if (matchedTracker.resumeId !== matchedResumeId) {
+      setMatchedTracker({ resumeId: matchedResumeId, ids: new Set() });
       setFallback({ resumeId: matchedResumeId, scores: {} });
     }
-    setMatchError(null);
-    const pendingIds = unscored
-      ? unscored.split(',').filter((id) => !matchedIdsRef.current.ids.has(id))
-      : [];
-    if (!needsMatch || !matchedResumeId || pendingIds.length === 0) {
-      setMatchPending(false);
-      return;
-    }
-    let alive = true;
-    setMatchPending(true);
-    void matchJobs(matchedResumeId, pendingIds)
-      .then((nextMatches) => {
-        if (!alive) return;
-        if (!nextMatches) {
-          setMatchError('Résumé matching is temporarily unavailable.');
-          return;
-        }
-        for (const id of pendingIds) matchedIdsRef.current.ids.add(id);
-        setFallback((prev) => ({
-          resumeId: matchedResumeId,
-          scores: { ...prev.scores, ...nextMatches },
-        }));
-      })
-      .catch((error: unknown) => {
-        if (!alive) return;
-        setMatchError(error instanceof Error ? error.message : 'Could not match this résumé.');
-      })
-      .finally(() => {
-        if (alive) setMatchPending(false);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [needsMatch, matchedResumeId, unscored]);
+  }, [matchedResumeId, matchedTracker.resumeId]);
+
+  useEffect(() => {
+    if (!needsMatch || !matchedResumeId || !pendingKey || matchQuery.isFetching) return;
+    if (!matchQuery.data) return;
+    const requested = pendingKey.split(',');
+    const nextMatches = matchQuery.data;
+    setMatchedTracker((prev) => {
+      const base = prev.resumeId === matchedResumeId ? prev.ids : new Set<string>();
+      const next = new Set(base);
+      for (const id of requested) next.add(id);
+      return { resumeId: matchedResumeId, ids: next };
+    });
+    setFallback((prev) => ({
+      resumeId: matchedResumeId,
+      scores: {
+        ...(prev.resumeId === matchedResumeId ? prev.scores : {}),
+        ...nextMatches,
+      },
+    }));
+  }, [matchQuery.data, matchQuery.isFetching, matchedResumeId, needsMatch, pendingKey]);
+
+  const matchPending =
+    needsMatch && Boolean(matchedResumeId) && pendingKey.length > 0 && matchQuery.isFetching;
+  const matchError =
+    needsMatch && Boolean(matchedResumeId) && pendingKey.length > 0 && !matchQuery.isFetching
+      ? matchQuery.isError
+        ? matchQuery.error instanceof Error
+          ? matchQuery.error.message
+          : 'Could not match this résumé.'
+        : matchQuery.data === null
+          ? 'Résumé matching is temporarily unavailable.'
+          : null
+      : null;
 
   return { matches, matchPending, matchError };
 }

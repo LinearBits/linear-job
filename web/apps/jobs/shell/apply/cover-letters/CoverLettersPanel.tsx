@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { getProfileIntegrations } from '@/platform/api/profileIntegrationsApi';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -14,7 +16,6 @@ import {
   generateCoverLetter,
   getJobsFeatureState,
   refineCoverLetter,
-  type JobsFeatureState,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { coverStarters, fillCoverStarter } from '../starterTemplates';
 import { PanelLoading } from '../PanelLoading';
@@ -51,6 +52,8 @@ export function CoverLettersPanel({
   onRetrySources?: () => void;
 }) {
   const { push: toast } = useToast();
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
   const auth = useAuthOptional();
   const signedIn = useSignedIn();
   const connectAI = useJobsConnectAIOptional();
@@ -60,7 +63,9 @@ export function CoverLettersPanel({
   const sheet = useCoverLetterSheet({
     letters: library.letters,
     setLetters: library.setLetters,
-    refresh: library.refresh,
+    refresh: async () => {
+      await library.refresh();
+    },
   });
 
   const [resumeId, setResumeId] = useState(() => resumes[0]?.id ?? '');
@@ -78,8 +83,6 @@ export function CoverLettersPanel({
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [aiAccess, setAiAccess] = useState<JobsFeatureState | null>(null);
-  const [hasPersonalAI, setHasPersonalAI] = useState<boolean | null>(null);
   const { route: aiRoute } = useResumeAiRoute();
   const [remainingHostedDrafts, setRemainingHostedDrafts] = useState<HostedDraftAllowance | null>(
     null,
@@ -88,6 +91,32 @@ export function CoverLettersPanel({
     ? (remainingHostedDrafts ?? aiRoute.hostedDrafts)
     : null;
   const generatingRef = useRef(false);
+
+  const aiMetaQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'cover-letter-ai-meta'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: async () => {
+        const [featureState, integrations] = await Promise.all([
+          getJobsFeatureState('ai_resume').catch(() => null),
+          getProfileIntegrations().catch(() => null),
+        ]);
+        let personal: boolean | null = null;
+        if (integrations?.ok) {
+          const { ai, openai } = integrations.data;
+          personal =
+            Boolean(ai?.providers.some((provider) => provider.active && provider.configured)) ||
+            (openai.configured && !ai?.providers.length);
+        }
+        return { aiAccess: featureState, hasPersonalAI: personal };
+      },
+    },
+    queryClient,
+  );
+  const aiAccess = signedIn ? (aiMetaQuery.data?.aiAccess ?? null) : null;
+  const hasPersonalAI = signedIn ? (aiMetaQuery.data?.hasPersonalAI ?? null) : null;
+  const { refetch: refetchAiMeta } = aiMetaQuery;
 
   const aiLocked =
     (aiAccess === 'upgrade' || aiAccess === 'unavailable') && hasPersonalAI === false;
@@ -103,27 +132,12 @@ export function CoverLettersPanel({
 
   useEffect(() => {
     if (!signedIn) return;
-    let alive = true;
-    const loadAi = () => {
-      void getJobsFeatureState('ai_resume').then((state) => {
-        if (alive) setAiAccess(state);
-      });
-      void getProfileIntegrations().then((result) => {
-        if (!alive || !result.ok) return;
-        const { ai, openai } = result.data;
-        setHasPersonalAI(
-          Boolean(ai?.providers.some((provider) => provider.active && provider.configured)) ||
-            (openai.configured && !ai?.providers.length),
-        );
-      });
-    };
-    loadAi();
-    window.addEventListener('linearbits:ai-provider-changed', loadAi);
+    const onAiChange = () => void refetchAiMeta();
+    window.addEventListener('linearbits:ai-provider-changed', onAiChange);
     return () => {
-      alive = false;
-      window.removeEventListener('linearbits:ai-provider-changed', loadAi);
+      window.removeEventListener('linearbits:ai-provider-changed', onAiChange);
     };
-  }, [signedIn]);
+  }, [signedIn, refetchAiMeta]);
 
   const changeDraft = (next: string) => {
     formRevision.current += 1;
@@ -153,7 +167,7 @@ export function CoverLettersPanel({
     const starter = coverStarters.find((item) => item.id === id);
     if (!starter) return;
     const job = jobOptions.find((item) => item.id === jobId);
-    const cached = getCachedCandidateEnrichment(auth?.profile?.id);
+    const cached = getCachedCandidateEnrichment(auth?.profile?.id, runtime);
     const candidate = cached
       ? {
           fullName: cached.fullName,

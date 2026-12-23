@@ -1,4 +1,4 @@
-import { Loader2, Target } from 'lucide-react';
+import { Loader2Icon, TargetIcon } from 'lucide-react';
 import type { StudioMatches } from '../matches/useResumeMatches';
 
 /** Every shortcut leads to the same panel. Only its explicit ranking action calls the LLM. */
@@ -23,6 +23,7 @@ export function ResumeMatchesButton({
         : 'Job matches';
   return (
     <button
+      tabIndex={0}
       type="button"
       aria-pressed={active}
       aria-label={label}
@@ -31,9 +32,9 @@ export function ResumeMatchesButton({
       className="jobs-stat jobs-stat--action resume-matches-pill"
     >
       {phase === 'loading' ? (
-        <Loader2 className="jobs-stat__icon animate-spin" aria-hidden />
+        <Loader2Icon className="jobs-stat__icon animate-spin" aria-hidden />
       ) : (
-        <Target className="jobs-stat__icon" aria-hidden />
+        <TargetIcon className="jobs-stat__icon" aria-hidden />
       )}
       <span className="jobs-stat__label">{label}</span>
     </button>

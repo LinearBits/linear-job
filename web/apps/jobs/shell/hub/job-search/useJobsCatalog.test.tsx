@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { notifyManager } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { JobSummary, JobsPage } from '@jobs/shell/jobs/data/jobsApi';
@@ -127,12 +128,14 @@ async function settle<T>(request: ReturnType<typeof deferred<T>>, value: T) {
 describe('useJobsCatalog', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    notifyManager.setScheduler((cb) => cb());
     listJobsMock.mockReset();
     getJobStatsMock.mockReset();
     getJobStatsMock.mockResolvedValue(null);
   });
 
   afterEach(() => {
+    notifyManager.setScheduler((cb) => setTimeout(cb, 0));
     vi.useRealTimers();
   });
 

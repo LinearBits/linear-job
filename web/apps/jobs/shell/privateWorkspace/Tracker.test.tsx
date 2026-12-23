@@ -376,16 +376,19 @@ describe('private tracker', () => {
   it('keeps failed reads private, retries on demand and aborts on unmount', async () => {
     vi.mocked(loadSyncedTracker)
       .mockRejectedValueOnce(new Error('storage trouble at private-path'))
-      .mockResolvedValueOnce({ ...(await synced()), legacyWarning: true });
-    const { unmount } = render(tracker());
+      .mockResolvedValueOnce({ ...(await synced()), legacyWarning: true })
+      .mockReturnValueOnce(new Promise(() => {}));
+    const first = render(tracker());
     const failure = await screen.findByRole('alert');
     expect(failure.textContent).not.toContain('private-path');
     fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
     await screen.findByText('Test engineer');
     expect(screen.getByText(/separate saved copy/)).toBeTruthy();
-    expect(vi.mocked(loadSyncedTracker).mock.calls[0]?.[2].aborted).toBe(true);
-    unmount();
-    expect(vi.mocked(loadSyncedTracker).mock.calls[1]?.[2].aborted).toBe(true);
+    first.unmount();
+    const pending = render(tracker());
+    await waitFor(() => expect(loadSyncedTracker).toHaveBeenCalledTimes(3));
+    pending.unmount();
+    expect(vi.mocked(loadSyncedTracker).mock.calls[2]?.[2].aborted).toBe(true);
   });
 
   it('searches and filters, opens only permitted links and updates the overview after edits', async () => {

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { Loader2Icon, ShieldCheckIcon } from 'lucide-react';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { allowAiApplyOnThisChrome, CONFIRM_IN_COMPANION } from './quickPairCompanion';
 import { useCompanionBridge, type CompanionBridgeState } from './useCompanionBridge';
@@ -59,15 +59,16 @@ export function AllowAiApplyButton({
 
   return (
     <button
+      tabIndex={busy || impersonating ? -1 : 0}
       type="button"
       disabled={busy || impersonating}
       onClick={() => void allow()}
       className={className}
     >
       {busy ? (
-        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
       ) : (
-        <ShieldCheck className="size-3.5" aria-hidden />
+        <ShieldCheckIcon className="size-3.5" aria-hidden />
       )}
       Allow AI Apply on this Chrome
     </button>

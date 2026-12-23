@@ -3,7 +3,7 @@ import { track } from '@/lib/analytics/track';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { customizeResume } from '@jobs/shell/resumes/data/resumesApi';
@@ -15,17 +15,7 @@ import {
   type ApplicationStatus,
   type JobDetail,
 } from '@jobs/shell/jobs/data/jobsApi';
-import {
-  buildApplicationKit,
-  getCredits,
-  listAnswers,
-  listCoverLetters,
-  submitApplication,
-  type Answer,
-  type CoverLetter,
-  type JobsCredits,
-  type KitReadiness,
-} from '../../auto-apply/autoApplyApi';
+import { buildApplicationKit, submitApplication } from '../../auto-apply/autoApplyApi';
 import {
   companionWakeAction,
   dispatchAIApply,
@@ -34,14 +24,13 @@ import {
 } from '@jobs/shell/apply/ai-apply/aiApplyActions';
 import type { ResumeRecommendation } from '@jobs/shell/apply/ai-apply/aiApplyApi';
 import { queueSkipReason } from '@jobs/shell/apply/ai-apply/aiApplyReasonCopy';
-import { outOfCreditsTitle } from '@jobs/shell/hub/shared/creditsRefill';
 import {
   companionCanOpenJob,
   jobCompanionHandoff,
   openJobWithCompanion,
 } from '@jobs/shell/hub/shared/companionCapabilities';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
-import { notifyCreditsChanged, useCreditsVersion } from '@jobs/shell/hub/shared/creditsSignal';
+import { notifyCreditsChanged } from '@jobs/shell/hub/shared/creditsSignal';
 import {
   hasScreeningAnswer,
   screeningQuestionKey,
@@ -50,6 +39,7 @@ import {
 } from '../jobApplyScreening';
 import { kitBuildNotice, type JobDrawerNotice } from './jobDetailHelpers';
 import { useEmailApply } from './useEmailApply';
+import { useJobKitResources } from './useJobKitResources';
 
 export interface UseJobApplicationActionsParams {
   jobId: string;
@@ -94,18 +84,33 @@ export function useJobApplicationActions({
     next: null,
   });
   const applyInFlight = useRef(false);
-  const [credits, setCredits] = useState<JobsCredits | null>(null);
-  const creditsVersion = useCreditsVersion();
-  const creditApplicationId = application?.id;
-  const [coverLetters, setCoverLetters] = useState<CoverLetter[]>([]);
-  const [answers, setAnswers] = useState<Answer[]>([]);
-  const [selectedCoverLetterId, setSelectedCoverLetterId] = useState('');
-  const [selectedAnswerIds, setSelectedAnswerIds] = useState<string[]>([]);
+  const {
+    credits,
+    coverLetters,
+    answers,
+    selectedCoverLetterId,
+    setSelectedCoverLetterId,
+    selectedAnswerIds,
+    toggleAnswerSelection,
+    kitReadiness,
+    setKitReadiness,
+    outOfCredits,
+    creditsHeldByRuns,
+    creditsUnavailableTitle,
+    readinessComplete,
+    creditsLeft,
+  } = useJobKitResources({
+    jobId,
+    applicationId: application?.id,
+    applicationCoverLetterId: application?.coverLetterId,
+    canWrite,
+    guestSave,
+    hasApplication: application != null,
+  });
   const [screeningAnswers, setScreeningAnswers] = useState<Record<string, ScreeningAnswerValue>>(
     {},
   );
   const [firstPartyConsent, setFirstPartyConsent] = useState(false);
-  const [kitReadiness, setKitReadiness] = useState<KitReadiness | null>(null);
   const [notice, setNotice] = useState<JobDrawerNotice | null>(null);
   const [resumeRecs, setResumeRecs] = useState<ResumeRecommendation[] | null>(null);
   const [chosenResumeId, setChosenResumeId] = useState<string>('');
@@ -121,12 +126,6 @@ export function useJobApplicationActions({
   const eligibility = job ? jobEligibility(job) : null;
   const canApply = eligibility?.canApply === true;
   const canOpenPosting = !!job && canApply && !!job.applyUrl && isSafeHttpUrl(job.applyUrl);
-  const creditsUnlimited = credits?.unlimited === true;
-  const outOfCredits = !creditsUnlimited && (credits?.availableBalance ?? credits?.balance) === 0;
-  const creditsHeldByRuns = outOfCredits && (credits?.balance ?? 0) > 0;
-  const creditsUnavailableTitle = outOfCreditsTitle(credits?.monthlyAllowance, creditsHeldByRuns);
-  const readinessComplete =
-    !kitReadiness || (kitReadiness.total > 0 && kitReadiness.ready === kitReadiness.total);
   const canSubmitKit = Boolean(application?.kitReady && readinessComplete);
   const firstPartyJob = job?.applicationChannel === 'internal';
   const jobScreeningQuestions = firstPartyJob ? (job.screeningQuestions ?? []) : [];
@@ -140,8 +139,6 @@ export function useJobApplicationActions({
     return hasScreeningAnswer(screeningAnswers[screeningQuestionKey(question, index)]);
   });
 
-  const hasApplication = application != null;
-
   useEffect(() => {
     setNotice(null);
     setManualApplyOpen(false);
@@ -150,69 +147,11 @@ export function useJobApplicationActions({
   }, [jobId]);
 
   useEffect(() => {
-    if (!canWrite || guestSave || !hasApplication) return;
-    let alive = true;
-    void Promise.all([listCoverLetters(), listAnswers()])
-      .then(([letters, ans]) => {
-        if (!alive) return;
-        setCoverLetters(letters);
-        setAnswers(ans);
-      })
-      .catch(() => {
-        /* kit builder falls back to no cover letter / default answers */
-      });
-    return () => {
-      alive = false;
-    };
-  }, [canWrite, guestSave, hasApplication]);
-
-  useEffect(() => {
-    setKitReadiness(null);
-  }, [application?.id]);
-
-  useEffect(() => {
     moveQueueRef.current = { inFlight: false, next: null };
     setPendingStatus(null);
     setScreeningAnswers({});
     setFirstPartyConsent(false);
-    setSelectedCoverLetterId('');
-    setSelectedAnswerIds([]);
-    setKitReadiness(null);
   }, [jobId]);
-
-  const autoLetterJobRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!jobId || coverLetters.length === 0 || autoLetterJobRef.current === jobId) return;
-    autoLetterJobRef.current = jobId;
-    const pick =
-      coverLetters.find((letter) => letter.id === application?.coverLetterId) ??
-      coverLetters.find((letter) => letter.jobId === jobId);
-    if (pick) setSelectedCoverLetterId(pick.id);
-  }, [application?.coverLetterId, coverLetters, jobId]);
-
-  useEffect(() => setCredits(null), [canWrite, creditApplicationId, guestSave]);
-
-  useEffect(() => {
-    if (!canWrite || guestSave || !creditApplicationId) return;
-    let alive = true;
-    void (async () => {
-      try {
-        const summary = await getCredits(creditApplicationId);
-        if (alive) setCredits(summary);
-      } catch {
-        /* balance stays unknown — apply falls back to enabled */
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [canWrite, creditApplicationId, creditsVersion, guestSave]);
-
-  const toggleAnswerSelection = (id: string) => {
-    setSelectedAnswerIds((prev) =>
-      prev.includes(id) ? prev.filter((a) => a !== id) : [...prev, id],
-    );
-  };
 
   const seedTargetJobInStudio = useCallback(() => {
     if (!job || !activeResumeId) return;
@@ -326,9 +265,6 @@ export function useJobApplicationActions({
       setKitBuilding(false);
     }
   };
-
-  const creditsLeft = (balance: number) =>
-    creditsUnlimited ? '' : ` — ${balance} application credit${balance === 1 ? '' : 's'} left`;
 
   const handleAssistedApply = async () => {
     if (!job || !jobEligibility(job).canApply || application?.status !== 'saved') return;

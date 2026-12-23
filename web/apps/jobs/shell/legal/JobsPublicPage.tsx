@@ -1,4 +1,4 @@
-import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { pageTitle, useDocumentTitle } from '@/shell/jobsHostSeam';
 import { useAppSearch } from '@/lib/navigation/useAppLocation';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { BrowserExtensionPrivacyPage } from './BrowserExtensionPrivacyPage';

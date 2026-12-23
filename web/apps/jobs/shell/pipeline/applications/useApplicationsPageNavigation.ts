@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { SetURLSearchParams } from 'react-router-dom';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { anyJobsPopoverOpen } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -65,27 +67,24 @@ export function countsWithout(
   return next;
 }
 
+const EMPTY_FOLLOW_UPS: FollowUp[] = [];
+
 /** Contact follow-ups that are due now (signed in, not while impersonating). */
 export function useDueFollowUps(enabled: boolean): FollowUp[] {
-  const [rows, setRows] = useState<FollowUp[]>([]);
-  useEffect(() => {
-    if (!enabled) {
-      setRows([]);
-      return;
-    }
-    let alive = true;
-    void listFollowUps()
-      .then((list) => {
-        if (alive) setRows([...list].sort((a, b) => a.followUpAt.localeCompare(b.followUpAt)));
-      })
-      .catch(() => {
-        if (alive) setRows([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [enabled]);
-  return rows;
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'due-follow-ups'],
+      queryFn: async () => {
+        const list = await listFollowUps();
+        return [...list].sort((a, b) => a.followUpAt.localeCompare(b.followUpAt));
+      },
+      enabled,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  return enabled ? (query.data ?? EMPTY_FOLLOW_UPS) : EMPTY_FOLLOW_UPS;
 }
 
 /** A link can name an application past the page the board loaded; fetch it. */
@@ -106,42 +105,73 @@ export function useLinkedApplicationEffect({
   onDropAppParam: () => void;
   setLinked: (app: Application | null) => void;
 }) {
+  const runtime = useAppRuntime();
   const { push } = useToast();
   const dropAppParam = useRef(onDropAppParam);
   dropAppParam.current = onDropAppParam;
+  const handledKeyRef = useRef<string | null>(null);
+
+  const removed = Boolean(selectedId && removedIdsRef?.current.has(selectedId));
+  const shouldFetch = Boolean(selectedId && !listed && signedIn && !loading && !removed);
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'linked-application', selectedId],
+      queryFn: () => getApplication(selectedId!),
+      enabled: shouldFetch,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
 
   useEffect(() => {
     if (!selectedId || listed || !signedIn) {
+      handledKeyRef.current = null;
       setLinked(null);
       return;
     }
-    if (removedIdsRef?.current.has(selectedId)) {
+    if (removed) {
+      handledKeyRef.current = null;
       setLinked(null);
       dropAppParam.current();
       return;
     }
-    if (loading) return;
-    let cancelled = false;
-    void getApplication(selectedId).then(
-      (app) => {
-        if (cancelled) return;
-        if (app) {
-          setLinked(app);
-          return;
-        }
+    if (loading || query.isFetching) return;
+    if (query.isSuccess) {
+      if (query.data) {
+        setLinked(query.data);
+        return;
+      }
+      const key = `missing:${selectedId}`;
+      if (handledKeyRef.current !== key) {
+        handledKeyRef.current = key;
         if (!removedIdsRef?.current.has(selectedId)) {
           push('That application is no longer on your tracker.', 'info');
         }
         dropAppParam.current();
-      },
-      () => {
-        if (!cancelled) push('That application could not be opened. Try again.', 'bad');
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [selectedId, listed, signedIn, loading, removedIdsRef, push, setLinked]);
+      }
+      return;
+    }
+    if (query.isError) {
+      const key = `error:${selectedId}`;
+      if (handledKeyRef.current !== key) {
+        handledKeyRef.current = key;
+        push('That application could not be opened. Try again.', 'bad');
+      }
+    }
+  }, [
+    selectedId,
+    listed,
+    signedIn,
+    loading,
+    removed,
+    removedIdsRef,
+    query.data,
+    query.isError,
+    query.isFetching,
+    query.isSuccess,
+    push,
+    setLinked,
+  ]);
 }
 
 /** Derived snooze partitions, signal sets, filtered/sorted rows, and pagination state. */

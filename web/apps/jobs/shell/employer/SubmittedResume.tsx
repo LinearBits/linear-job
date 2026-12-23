@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { FileText } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { FileTextIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Button } from '@linearbits/shared/ui/formControls';
-import type { ResumeMapping } from '@/platform/api/resumesApi';
 import { ResumeDocument } from '@/shell/resume-insight/ResumeDocument';
 import { getApplicantResumeSections } from '@jobs/platform/api/applicantResumeApi';
 import type { ApplicantDetail } from '@jobs/platform/api/employerApi';
@@ -22,39 +22,39 @@ export function SubmittedResume({
   onAddQuestion: (question: string) => void;
   isAdded: (question: string) => boolean;
 }) {
-  const [resume, setResume] = useState<ResumeMapping | null>(null);
-  const [state, setState] = useState<'loading' | 'ready' | 'file-only'>('loading');
-  const [error, setError] = useState('');
-
-  const load = useCallback(
-    async (isCurrent: () => boolean) => {
-      setState('loading');
-      setError('');
-      try {
-        const sections = await getApplicantResumeSections(organizationId, submissionId);
-        if (!isCurrent()) return;
-        setResume(sections);
-        setState('ready');
-      } catch (err) {
-        if (!isCurrent()) return;
-        setState('file-only');
-        if (!(err instanceof ApiRequestError && err.status === 404)) setError(compactError(err));
-      }
+  const { queryClient } = useAppRuntime();
+  const resumeQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applicantResumeSections', organizationId, submissionId],
+      staleTime: 0,
+      queryFn: async () => {
+        try {
+          return {
+            kind: 'ready' as const,
+            resume: await getApplicantResumeSections(organizationId, submissionId),
+          };
+        } catch (err) {
+          if (err instanceof ApiRequestError && err.status === 404) {
+            return { kind: 'file-only' as const, resume: null };
+          }
+          throw err;
+        }
+      },
     },
-    [organizationId, submissionId],
+    queryClient,
   );
-  useEffect(() => {
-    let current = true;
-    void load(() => current);
-    return () => {
-      current = false;
-    };
-  }, [load]);
+  const state = resumeQuery.isFetching
+    ? 'loading'
+    : resumeQuery.data?.kind === 'ready'
+      ? 'ready'
+      : 'file-only';
+  const resume = resumeQuery.data?.resume ?? null;
+  const error = resumeQuery.isError ? compactError(resumeQuery.error) : '';
 
   return (
     <div className="grid gap-3">
       <div className="flex items-center gap-2.5 rounded-theme border border-[var(--jobs-hairline)] px-3 py-1.5">
-        <FileText className="size-4 shrink-0 text-ink3" aria-hidden />
+        <FileTextIcon className="size-4 shrink-0 text-ink3" aria-hidden />
         <span className="min-w-0 flex-1 truncate text-sm text-ink2">
           {file.filename || 'Résumé snapshot'}
         </span>
@@ -70,7 +70,12 @@ export function SubmittedResume({
       {error ? (
         <InlineAlert
           action={
-            <Button size="xs" onClick={() => void load(() => true)}>
+            <Button
+              size="xs"
+              onClick={() => {
+                void resumeQuery.refetch();
+              }}
+            >
               Try again
             </Button>
           }

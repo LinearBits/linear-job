@@ -7,7 +7,7 @@ import {
   useState,
   type RefObject,
 } from 'react';
-import { Search } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 
 const URL_WRITE_DELAY_MS = 250;
 
@@ -98,7 +98,7 @@ export function PipelineSearchBox({
 
   return (
     <label className="relative block min-w-0 max-sm:basis-full sm:w-56">
-      <Search
+      <SearchIcon
         className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
         aria-hidden
       />

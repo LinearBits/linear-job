@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useActiveRole } from '@jobs/shell/roles/activeRole';
 import { PanelLoading } from '../PanelLoading';
-import { Check, CheckCircle2, Loader2, X } from 'lucide-react';
+import { CheckIcon, CheckCircle2Icon, Loader2Icon, XIcon } from 'lucide-react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { fetchReviewDeck, type ReviewCard } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
@@ -197,7 +197,12 @@ export function ReviewDeck({
           hint="The deck scores open tech roles against your résumé. Upload one in Résumé Studio to start swiping."
           actions={
             onOpenResumeTab ? (
-              <button type="button" onClick={onOpenResumeTab} className={APPLY_BTN_SECONDARY}>
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={onOpenResumeTab}
+                className={APPLY_BTN_SECONDARY}
+              >
                 Open Résumé Studio
               </button>
             ) : undefined
@@ -248,7 +253,7 @@ export function ReviewDeck({
           <>
             {canApproveAll ? (
               <MenuItem
-                icon={CheckCircle2}
+                icon={CheckCircle2Icon}
                 label={`Approve all (${visibleCards.length})…`}
                 hint="Asks first — queues AI Apply for every card"
                 disabled={busyJobId !== null}
@@ -278,6 +283,7 @@ export function ReviewDeck({
         for each one.
       </p>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-btn-soft"
         data-confirm-cancel
@@ -286,12 +292,13 @@ export function ReviewDeck({
         Cancel
       </button>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-btn-hue"
         disabled={busyJobId !== null}
         onClick={() => void approveAll()}
       >
-        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden />
+        <CheckCircle2Icon className="h-3.5 w-3.5" aria-hidden />
         Approve {visibleCards.length} &amp; queue
       </button>
     </div>
@@ -343,7 +350,12 @@ export function ReviewDeck({
             hint="No new matches right now. Lower the match floor, broaden titles or locations, or wait for the next sync."
             actions={
               onOpenPreferences ? (
-                <button type="button" onClick={onOpenPreferences} className={APPLY_BTN_SECONDARY}>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  onClick={onOpenPreferences}
+                  className={APPLY_BTN_SECONDARY}
+                >
                   Adjust preferences
                 </button>
               ) : undefined
@@ -365,6 +377,7 @@ export function ReviewDeck({
             scores).
           </p>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setMinScoreFilter(0)}
             className={APPLY_BTN_SECONDARY}
@@ -415,7 +428,7 @@ export function ReviewDeck({
               kind="decline"
               label="Decline"
               hint="←"
-              icon={pending('left') ? Loader2 : X}
+              icon={pending('left') ? Loader2Icon : XIcon}
               spin={pending('left')}
               disabled={busy}
               onClick={() => play(current.job.id, 'decline')}
@@ -425,7 +438,7 @@ export function ReviewDeck({
               label="Skip for now"
               caption="Skip"
               hint="S"
-              icon={pending('up') ? Loader2 : undefined}
+              icon={pending('up') ? Loader2Icon : undefined}
               spin={pending('up')}
               disabled={busy}
               onClick={() => play(current.job.id, 'skip')}
@@ -442,7 +455,7 @@ export function ReviewDeck({
               label={approveLabel}
               caption={queueAiApply ? 'Apply' : 'Save'}
               hint="→"
-              icon={pending('right') ? Loader2 : Check}
+              icon={pending('right') ? Loader2Icon : CheckIcon}
               spin={pending('right')}
               disabled={busy}
               onClick={() => play(current.job.id, 'apply')}

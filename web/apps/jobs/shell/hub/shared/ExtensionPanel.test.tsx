@@ -3,8 +3,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render as testingRender, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter } from 'react-router-dom';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 vi.mock('@jobs/hooks/useSignedIn', () => ({
   useSignedIn: () => true,
@@ -42,14 +44,25 @@ const device = {
   createdAt: '2026-07-21T00:00:00Z',
 };
 
+let runtime = createTestRuntime();
+
+function Wrapper({ children }: { children: ReactNode }) {
+  return (
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>{children}</MemoryRouter>
+    </RuntimeProvider>
+  );
+}
+
 /** Panels link into the Jobs router, so every render needs one. */
 function render(ui: ReactElement) {
-  return testingRender(ui, { wrapper: MemoryRouter });
+  return testingRender(ui, { wrapper: Wrapper });
 }
 
 describe('ExtensionPanel', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    runtime = createTestRuntime();
     // A key an earlier test kept for its next click must not reach this one.
     announceAccountStateCleared();
     siteConfig.jobs = undefined;

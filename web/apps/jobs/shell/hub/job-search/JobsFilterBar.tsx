@@ -4,15 +4,19 @@ import {
   useLayoutEffect,
   useRef,
   type KeyboardEvent as ReactKeyboardEvent,
-  type ReactNode,
 } from 'react';
-import { Building2, EyeOff, FilterX, LayoutGrid, Search, SlidersHorizontal } from 'lucide-react';
+import {
+  EyeOffIcon,
+  FilterXIcon,
+  LayoutGridIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+} from 'lucide-react';
 import { listFocusables } from '@linearbits/shared/ui/focusable';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { ROLE_VISUALS } from '@jobs/design/roleVisuals';
 import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
-import { seniorityLabel } from '@jobs/shell/jobs/data/jobLabels';
 import type { JobsPage } from '@jobs/shell/jobs/data/jobsApi';
 import { distinctSeniorities, resolveFacetCount } from './facetCounts';
 import { DropdownHeader, DropdownList, DropdownOption, FilterDropdown } from './FilterDropdown';
@@ -23,9 +27,6 @@ import {
   ALL_EMPLOYMENT_TYPES,
   CONTRACT_TYPE_LABELS,
   EMPLOYMENT_TYPE_LABELS,
-  FRESHNESS_OPTIONS,
-  GHOST_OPTIONS,
-  MATCH_FLOOR_OPTIONS,
   POSTED_WITHIN_OPTIONS,
   QUICK_SEARCH_PRESETS,
   WORK_MODE_OPTIONS,
@@ -33,14 +34,12 @@ import {
   selectedEmploymentTypes,
   type JobContractType,
   type JobEmploymentType,
-  type JobSponsorship,
   type JobsFilterState,
 } from './jobsFilterConstants';
-import { AccountMutesSection } from './AccountMutesSection';
 import { JobsFilterPayDropdown, payValueLabel } from './JobsFilterPayDropdown';
 import { JobsFilterSortView } from './JobsFilterSortView';
-import { BoardEligibilityFilters, MatchCoverageNote } from './BoardEligibilityFilters';
-import { chosenSponsorship, effectiveSponsorship } from './boardEligibilityState';
+import { MatchCoverageNote } from './BoardEligibilityFilters';
+import { JobsFilterMorePanel, PanelSection } from './JobsFilterMorePanel';
 import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
 
 type Facets = NonNullable<JobsPage['facets']>;
@@ -90,17 +89,6 @@ function onToolbarKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
   next?.focus();
 }
 
-function PanelSection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col border-t border-edge/70 first:border-t-0">
-      <span className="px-3.5 pt-2.5 text-[length:var(--fs-xs)] font-medium text-ink3">
-        {title}
-      </span>
-      {children}
-    </div>
-  );
-}
-
 export interface JobsFilterBarProps {
   filter: JobsFilterState;
   facets: Facets;
@@ -133,27 +121,6 @@ export interface JobsFilterBarProps {
   onDensity: (next: 'grid' | 'list') => void;
   onToggleSplitPreview: () => void;
 }
-
-/** The More filters set: everything the bar holds outside its four pills. */
-const MORE_FILTERS_CLEARED: Partial<JobsFilterState> = {
-  seniority: '',
-  sponsorship: '',
-  excludeClearance: undefined,
-  payTransparency: '',
-  ghostRisk: 'any',
-  freshness: 'any',
-  matchFloor: 'any',
-  company: '',
-  source: '',
-  department: '',
-  benefits: [],
-  industry: '',
-  companySize: '',
-  applicationChannel: '',
-  skills: [],
-  excludedCompanies: [],
-  excludedSkills: [],
-};
 
 /**
  * The board's one-row filter bar: the four most-used filters (role, work mode,
@@ -337,12 +304,13 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
         </span>
         {hiddenCount > 0 && onRestoreHidden ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onRestoreHidden}
             title="Bring back roles you hid"
             className="mr-1 inline-flex h-7 items-center gap-1 rounded-md px-2 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <EyeOff className="h-3 w-3" aria-hidden />
+            <EyeOffIcon className="h-3 w-3" aria-hidden />
             Show {hiddenCount} hidden
           </button>
         ) : null}
@@ -385,7 +353,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
                     label="All tech roles"
                     count={allRolesCount}
                     countLabel="roles"
-                    icon={LayoutGrid}
+                    icon={LayoutGridIcon}
                     onSelect={() => set({ roles: [] })}
                   />
                   {visibleRoles.map((category) => (
@@ -537,192 +505,30 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
               label="More filters"
               value={moreCount > 0 ? `More filters · ${moreCount}` : null}
               active={moreCount > 0}
-              icon={SlidersHorizontal}
+              icon={SlidersHorizontalIcon}
               width={300}
               ariaLabel={moreCount > 0 ? `More filters, ${moreCount} set` : 'More filters'}
             >
               {(close) => (
-                <>
-                  <DropdownHeader
-                    title="More filters"
-                    onClear={moreCount > 0 ? () => set(MORE_FILTERS_CLEARED) : undefined}
-                  />
-                  {seniorities.length > 0 && (
-                    <PanelSection title="Level">
-                      <DropdownList ariaLabel="Filter by seniority">
-                        <DropdownOption
-                          selected={!filter.seniority}
-                          label="Any level"
-                          onSelect={() => set({ seniority: '' })}
-                        />
-                        {seniorities.map((seniority) => (
-                          <DropdownOption
-                            key={seniority}
-                            selected={filter.seniority === seniority}
-                            label={seniorityLabel(seniority)}
-                            count={resolveFacetCount(facets.counts?.seniorities, seniority)}
-                            onSelect={() =>
-                              set({ seniority: filter.seniority === seniority ? '' : seniority })
-                            }
-                          />
-                        ))}
-                      </DropdownList>
-                    </PanelSection>
-                  )}
-                  {employmentTypes.length > 0 && (
-                    <PanelSection title="Employment">
-                      <DropdownList ariaLabel="Filter by employment type">
-                        <DropdownOption
-                          selected={activeEmploymentTypes.length === 0}
-                          label="Any type"
-                          onSelect={() => set({ employmentType: '', employmentTypes: undefined })}
-                        />
-                        {employmentTypes.map((type) => (
-                          <DropdownOption
-                            key={type}
-                            multi
-                            selected={activeEmploymentTypes.includes(type)}
-                            label={EMPLOYMENT_TYPE_LABELS[type]}
-                            count={resolveFacetCount(facets.counts?.employmentTypes, type)}
-                            onSelect={() => toggleEmploymentType(type)}
-                          />
-                        ))}
-                      </DropdownList>
-                    </PanelSection>
-                  )}
-                  <PanelSection title="Visa sponsorship">
-                    <DropdownList ariaLabel="Filter by visa sponsorship">
-                      {(
-                        [
-                          { value: '', label: 'Any' },
-                          { value: 'true', label: 'Sponsors visas' },
-                          { value: 'not_false', label: "Hide won't-sponsor" },
-                          { value: 'false', label: 'No sponsorship' },
-                        ] as { value: JobSponsorship; label: string }[]
-                      ).map((option) => (
-                        <DropdownOption
-                          key={option.value || 'any'}
-                          selected={effectiveSponsorship(filter, eligibility) === option.value}
-                          label={option.label}
-                          onSelect={() =>
-                            set({
-                              sponsorship: chosenSponsorship(option.value, filter, eligibility),
-                            })
-                          }
-                        />
-                      ))}
-                    </DropdownList>
-                  </PanelSection>
-                  <PanelSection title="Eligibility & pay">
-                    <BoardEligibilityFilters
-                      filter={filter}
-                      eligibility={eligibility}
-                      payPostedCount={facets.counts?.payTransparency?.disclosed}
-                      set={set}
-                    />
-                  </PanelSection>
-                  <PanelSection title="Ghost risk">
-                    <DropdownList ariaLabel="Filter by ghost risk">
-                      {GHOST_OPTIONS.map((option) => (
-                        <DropdownOption
-                          key={option.value}
-                          selected={filter.ghostRisk === option.value}
-                          label={option.label}
-                          onSelect={() => set({ ghostRisk: option.value })}
-                        />
-                      ))}
-                    </DropdownList>
-                  </PanelSection>
-                  <PanelSection title="Recently updated">
-                    <DropdownList
-                      ariaLabel="Filter by freshness"
-                      className="grid grid-cols-2 gap-1"
-                    >
-                      {FRESHNESS_OPTIONS.map((option) => (
-                        <DropdownOption
-                          key={option.value}
-                          selected={filter.freshness === option.value}
-                          label={option.label}
-                          onSelect={() => set({ freshness: option.value })}
-                        />
-                      ))}
-                    </DropdownList>
-                  </PanelSection>
-                  {showMatchFloor && (
-                    <PanelSection title="Résumé fit">
-                      <DropdownList
-                        ariaLabel="Filter by minimum resume match"
-                        className="grid grid-cols-2 gap-1"
-                      >
-                        {MATCH_FLOOR_OPTIONS.map((option) => (
-                          <DropdownOption
-                            key={option.value}
-                            selected={filter.matchFloor === option.value}
-                            label={option.label}
-                            onSelect={() => set({ matchFloor: option.value })}
-                          />
-                        ))}
-                      </DropdownList>
-                    </PanelSection>
-                  )}
-                  {onMutesChanged ? (
-                    <PanelSection title="Muted on your account">
-                      <AccountMutesSection onChanged={onMutesChanged} />
-                    </PanelSection>
-                  ) : null}
-                  <PanelSection title={`Hidden companies (${hiddenCompanies.length})`}>
-                    {hiddenCompanies.length === 0 ? (
-                      <p className="px-3.5 pb-2.5 pt-1 text-[length:var(--fs-xs)] leading-5 text-ink3">
-                        None. Pick “Not interested in …” in a role’s ⋯ menu to hide a company.
-                      </p>
-                    ) : (
-                      <ul aria-label="Hidden companies" className="flex flex-col gap-px p-1.5">
-                        {hiddenCompanies.map((name) => (
-                          <li
-                            key={name}
-                            className="flex min-h-8 items-center gap-2 rounded-lg px-2 text-[length:var(--fs-xs)] text-ink2"
-                          >
-                            <Building2 className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
-                            <span className="min-w-0 flex-1 truncate capitalize">{name}</span>
-                            {onUnhideCompany ? (
-                              <button
-                                type="button"
-                                data-option
-                                onClick={() => onUnhideCompany(name)}
-                                aria-label={`Unhide ${name}`}
-                                className="shrink-0 rounded-md px-1.5 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                              >
-                                Unhide
-                              </button>
-                            ) : null}
-                          </li>
-                        ))}
-                        {onUnhideAllCompanies && hiddenCompanies.length > 1 ? (
-                          <li className="px-2 pt-0.5">
-                            <button
-                              type="button"
-                              data-option
-                              onClick={onUnhideAllCompanies}
-                              className="rounded-md px-1.5 py-0.5 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                            >
-                              Unhide all
-                            </button>
-                          </li>
-                        ) : null}
-                      </ul>
-                    )}
-                  </PanelSection>
-                  <div className="border-t border-edge/70 p-1.5">
-                    <MenuItem
-                      icon={SlidersHorizontal}
-                      label={activeCount > 0 ? `All filters (${activeCount})` : 'All filters'}
-                      hint="Source, skills, company, benefits, exclusions"
-                      close={close}
-                      opensDialog
-                      onClick={onOpenAllFilters}
-                    />
-                  </div>
-                </>
+                <JobsFilterMorePanel
+                  filter={filter}
+                  facets={facets}
+                  seniorities={seniorities}
+                  employmentTypes={employmentTypes}
+                  activeEmploymentTypes={activeEmploymentTypes}
+                  eligibility={eligibility}
+                  showMatchFloor={showMatchFloor}
+                  moreCount={moreCount}
+                  activeCount={activeCount}
+                  hiddenCompanies={hiddenCompanies}
+                  onToggleEmploymentType={toggleEmploymentType}
+                  onMutesChanged={onMutesChanged}
+                  onUnhideCompany={onUnhideCompany}
+                  onUnhideAllCompanies={onUnhideAllCompanies}
+                  onOpenAllFilters={onOpenAllFilters}
+                  set={set}
+                  close={close}
+                />
               )}
             </FilterDropdown>
           </span>
@@ -730,7 +536,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
           <FilterDropdown
             label={phone ? 'Quick' : 'Quick searches'}
             ariaLabel="Quick searches"
-            icon={phone ? undefined : Search}
+            icon={phone ? undefined : SearchIcon}
             width={320}
           >
             {(close) => (
@@ -741,7 +547,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
                 ).map((preset) => (
                   <MenuItem
                     key={preset.id}
-                    icon={Search}
+                    icon={SearchIcon}
                     label={preset.label}
                     hint={preset.hint}
                     onClick={() => set(preset.patch)}
@@ -753,6 +559,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
           </FilterDropdown>
           {activeCount > 0 && (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 onClearAll();
@@ -760,7 +567,7 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
               }}
               className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-2.5 text-[length:var(--fs-xs)] font-semibold text-ink3 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             >
-              <FilterX className="h-3.5 w-3.5" aria-hidden />
+              <FilterXIcon className="h-3.5 w-3.5" aria-hidden />
               Clear all
             </button>
           )}
@@ -771,13 +578,14 @@ export const JobsFilterBar = forwardRef<HTMLButtonElement, JobsFilterBarProps>(
         {phone && (
           <div className="flex flex-wrap items-center justify-end gap-1">
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft mr-auto"
               ref={setAllFiltersButton}
               aria-haspopup="dialog"
               onClick={onOpenAllFilters}
             >
-              <SlidersHorizontal className="size-3.5" aria-hidden />
+              <SlidersHorizontalIcon className="size-3.5" aria-hidden />
               All filters
             </button>
             {results}

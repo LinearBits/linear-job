@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Eye, Sparkles } from 'lucide-react';
+import { EyeIcon, SparklesIcon } from 'lucide-react';
 import { Notice } from '@linearbits/design/components';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { LocalSaveNotice } from './LocalSaveNotice';
 import { useAuth } from '@/platform/session/authContext';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useUpgradeCheckout } from '@jobs/hooks/useUpgradeCheckout';
 import { planDisplayName, type FeatureKey } from '@/platform/api/billingApi';
 
@@ -81,7 +81,7 @@ function SignedInViewOnlyNotice({
           : {
               media: (
                 <div className="rounded-lg border border-warn/30 bg-surface-2 p-2 text-warn">
-                  <Eye className="h-4 w-4" aria-hidden />
+                  <EyeIcon className="h-4 w-4" aria-hidden />
                 </div>
               ),
             })}
@@ -93,7 +93,7 @@ function SignedInViewOnlyNotice({
               onClick={onUpgrade}
               className="w-min border border-border bg-card hover:bg-muted"
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <SparklesIcon className="h-3.5 w-3.5" />
               Upgrade to {planName}
             </Button>
           ) : null

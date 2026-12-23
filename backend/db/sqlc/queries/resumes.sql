@@ -47,11 +47,8 @@ select
   r.title,
   r.original_filename,
   r.updated_at,
-  p.id::text as owner_profile_id,
-  p.display_name as owner_display_name,
-  p.avatar_seed as owner_avatar_seed
+  r.owner_profile_id::text as owner_profile_id
 from linear_job.resumes r
-join public.profiles p on p.id = r.owner_profile_id
 where r.is_public = true
   and r.deleted_at is null
 order by r.updated_at desc

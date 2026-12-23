@@ -4,6 +4,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 
 const hoisted = vi.hoisted(() => ({
@@ -63,21 +65,25 @@ function makeApp(status: Application['status']): Application {
   } as Application;
 }
 
+let runtime = createTestRuntime();
+
 function renderDetail(status: Application['status'], onReviewed = vi.fn()) {
   render(
-    <MemoryRouter>
-      <ApplicationDetail
-        app={makeApp(status)}
-        signedIn
-        canWrite
-        embedded
-        onClose={vi.fn()}
-        onMove={vi.fn()}
-        onReviewed={onReviewed}
-        onSaveNotes={vi.fn().mockResolvedValue({ ok: true })}
-        onRemove={vi.fn().mockResolvedValue({ ok: true })}
-      />
-    </MemoryRouter>,
+    <RuntimeProvider runtime={runtime}>
+      <MemoryRouter>
+        <ApplicationDetail
+          app={makeApp(status)}
+          signedIn
+          canWrite
+          embedded
+          onClose={vi.fn()}
+          onMove={vi.fn()}
+          onReviewed={onReviewed}
+          onSaveNotes={vi.fn().mockResolvedValue({ ok: true })}
+          onRemove={vi.fn().mockResolvedValue({ ok: true })}
+        />
+      </MemoryRouter>
+    </RuntimeProvider>,
   );
   return onReviewed;
 }
@@ -89,11 +95,12 @@ async function openMore() {
 describe('ApplicationDetail › Withdraw by email', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetOutboxForTests();
+    runtime = createTestRuntime();
+    resetOutboxForTests(runtime);
   });
   afterEach(() => {
     cleanup();
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
   });
 
   it('withdraws an applied role from the More menu and refreshes the board', async () => {
@@ -120,7 +127,7 @@ describe('ApplicationDetail › Withdraw by email', () => {
     await within(dialog).findByText('recruiter@acme.test');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send withdrawal' }));
     expect(hoisted.withdrawApplicationByEmail).not.toHaveBeenCalled();
-    await act(async () => sendMailNow(outboxSnapshot()[0]!.id));
+    await act(async () => sendMailNow(outboxSnapshot(runtime)[0]!.id, runtime));
 
     await waitFor(() => expect(onReviewed).toHaveBeenCalled());
     expect(hoisted.withdrawApplicationByEmail).toHaveBeenCalledWith('app-1', '');
@@ -143,25 +150,27 @@ describe('ApplicationDetail › posting state', () => {
 
   it('labels a role whose posting its source can no longer confirm', () => {
     render(
-      <MemoryRouter>
-        <ApplicationDetail
-          app={{
-            ...makeApp('applied'),
-            job: {
-              title: 'Staff Engineer',
-              companyName: 'Acme',
-              status: 'unverified',
-            } as Application['job'],
-          }}
-          signedIn
-          canWrite
-          embedded
-          onClose={vi.fn()}
-          onMove={vi.fn()}
-          onSaveNotes={vi.fn().mockResolvedValue({ ok: true })}
-          onRemove={vi.fn().mockResolvedValue({ ok: true })}
-        />
-      </MemoryRouter>,
+      <RuntimeProvider runtime={runtime}>
+        <MemoryRouter>
+          <ApplicationDetail
+            app={{
+              ...makeApp('applied'),
+              job: {
+                title: 'Staff Engineer',
+                companyName: 'Acme',
+                status: 'unverified',
+              } as Application['job'],
+            }}
+            signedIn
+            canWrite
+            embedded
+            onClose={vi.fn()}
+            onMove={vi.fn()}
+            onSaveNotes={vi.fn().mockResolvedValue({ ok: true })}
+            onRemove={vi.fn().mockResolvedValue({ ok: true })}
+          />
+        </MemoryRouter>
+      </RuntimeProvider>,
     );
     const tag = screen.getByText('Unverified posting');
     expect(tag.getAttribute('title')).toMatch(/can’t be applied to/);

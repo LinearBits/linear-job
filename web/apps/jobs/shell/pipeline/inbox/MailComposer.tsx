@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { BellRing, CircleSlash, PenLine, Send } from 'lucide-react';
+import { BellRingIcon, CircleSlashIcon, PenLineIcon, SendIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { FollowUpDraftButton } from './FollowUpDraftButton';
 import { clearDraft, readDraft, writeDraft } from './mailDrafts';
@@ -160,11 +160,12 @@ export function MailComposer({
           data-hue="orange"
           style={{ background: 'color-mix(in oklab, var(--jh) 10%, var(--surface))' }}
         >
-          <BellRing className="h-3.5 w-3.5 text-[var(--jh)]" aria-hidden />
+          <BellRingIcon className="h-3.5 w-3.5 text-[var(--jh)]" aria-hidden />
           <span className="min-w-0 flex-1 text-ink2">
             No reply in {awaitingDays} days. A short nudge often gets one.
           </span>
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             onClick={() => insert(nudgeBody(recipientName, senderName, awaitingDays ?? 0))}
@@ -189,6 +190,7 @@ export function MailComposer({
         ) : null}
         {hasSignature ? (
           <button
+            tabIndex={0}
             type="button"
             className="mx-chip"
             aria-pressed={useSignature}
@@ -200,7 +202,7 @@ export function MailComposer({
             }
             onClick={() => setUseSignature((value) => !value)}
           >
-            <PenLine className="h-3 w-3" aria-hidden />
+            <PenLineIcon className="h-3 w-3" aria-hidden />
             Signature
           </button>
         ) : null}
@@ -212,6 +214,7 @@ export function MailComposer({
         >
           {SMART_REPLY_CHIPS.map((chip) => (
             <button
+              tabIndex={0}
               key={chip.id}
               type="button"
               onClick={() => insert(chip.build(recipientName, senderName))}
@@ -257,13 +260,14 @@ export function MailComposer({
           is shared with the page's floating feedback button, which covered it. */}
       <div className="flex items-center gap-2">
         <button
+          tabIndex={0}
           type="button"
           className={cn('jobs-btn-hue', (!reply.trim() || blocked) && 'opacity-50')}
           disabled={!reply.trim() || Boolean(blocked)}
           title={`Send (${MOD_KEY_LABEL}+Enter)`}
           onClick={send}
         >
-          <Send className="h-3.5 w-3.5" aria-hidden />
+          <SendIcon className="h-3.5 w-3.5" aria-hidden />
           Send reply
         </button>
         {blocked ? (
@@ -272,7 +276,7 @@ export function MailComposer({
             role="status"
             className="flex min-w-0 flex-1 items-start gap-1.5 text-[11.5px] leading-snug text-ink2 [&_a]:font-semibold [&_a]:text-ink [&_a]:underline"
           >
-            <CircleSlash className="mt-px h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+            <CircleSlashIcon className="mt-px h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0">{blocked}</span>
           </p>
         ) : (

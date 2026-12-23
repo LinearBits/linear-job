@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Loader2, MailCheck } from 'lucide-react';
+import { Loader2Icon, MailCheckIcon } from 'lucide-react';
 import { cn } from '@linearbits/shared/ui/cn';
 import { Dialog, btnCls, Field, inputCls, primaryBtnCls } from './host';
 import type { EmailApplyResolution, OutboxItem } from './jobsAdminApi';
@@ -83,22 +83,29 @@ export function ResolveEmailApplyDialog({
     <Dialog
       open={item !== null}
       onClose={busy ? () => undefined : onClose}
-      icon={MailCheck}
+      icon={MailCheckIcon}
       title="Resolve email application"
       description={item ? `${item.subject || 'Application email'} → ${item.toAddress}` : ''}
       width="max-w-lg"
       footer={
         <>
-          <button type="button" className={btnCls} disabled={busy} onClick={onClose}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            className={btnCls}
+            disabled={busy}
+            onClick={onClose}
+          >
             Cancel
           </button>
           <button
+            tabIndex={busy || !ready ? -1 : 0}
             type="button"
             className={primaryBtnCls}
             disabled={busy || !ready}
             onClick={() => void submit()}
           >
-            {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+            {busy ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" /> : null}
             Record resolution
           </button>
         </>

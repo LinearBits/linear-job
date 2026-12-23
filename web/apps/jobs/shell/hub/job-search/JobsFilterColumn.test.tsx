@@ -2,7 +2,9 @@
  * @vitest-environment happy-dom
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { JobsPage } from '@jobs/shell/jobs/data/jobsApi';
 
 const { listCountryFacetsMock } = vi.hoisted(() => ({
@@ -14,6 +16,12 @@ vi.mock('@jobs/shell/jobs/data/featuresApi', () => ({
 
 import { FilterColumn } from './JobsFilterColumn';
 import { EMPTY_JOBS_FILTER, type JobsFilterState } from './jobsFilterConstants';
+
+let runtime = createTestRuntime();
+
+beforeEach(() => {
+  runtime = createTestRuntime();
+});
 
 afterEach(cleanup);
 
@@ -33,21 +41,23 @@ const FACETS: NonNullable<JobsPage['facets']> = {
 function sheet(filter: JobsFilterState = EMPTY_JOBS_FILTER) {
   const onFilter = vi.fn<(next: JobsFilterState) => void>();
   const view = render(
-    <FilterColumn
-      filter={filter}
-      sources={[]}
-      departments={[]}
-      departmentCounts={{}}
-      facets={FACETS}
-      showMatchFloor={false}
-      activeCount={0}
-      total={12}
-      filtered={false}
-      guestSave={false}
-      onClose={vi.fn()}
-      onClear={vi.fn()}
-      onFilter={onFilter}
-    />,
+    <RuntimeProvider runtime={runtime}>
+      <FilterColumn
+        filter={filter}
+        sources={[]}
+        departments={[]}
+        departmentCounts={{}}
+        facets={FACETS}
+        showMatchFloor={false}
+        activeCount={0}
+        total={12}
+        filtered={false}
+        guestSave={false}
+        onClose={vi.fn()}
+        onClear={vi.fn()}
+        onFilter={onFilter}
+      />
+    </RuntimeProvider>,
   );
   return { ...view, onFilter };
 }

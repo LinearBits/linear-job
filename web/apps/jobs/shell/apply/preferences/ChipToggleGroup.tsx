@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react';
+import { CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_LABEL } from '../applyUi';
 
@@ -25,6 +25,7 @@ export function ChipToggleGroup({
           const active = value.includes(opt.value);
           return (
             <button
+              tabIndex={0}
               key={opt.value}
               type="button"
               aria-pressed={active}
@@ -38,7 +39,7 @@ export function ChipToggleGroup({
                   : 'text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
               )}
             >
-              {active ? <Check className="size-3" aria-hidden /> : null}
+              {active ? <CheckIcon className="size-3" aria-hidden /> : null}
               {opt.label}
             </button>
           );

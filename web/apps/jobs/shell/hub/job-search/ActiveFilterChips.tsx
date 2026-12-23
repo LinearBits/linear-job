@@ -1,4 +1,4 @@
-import { FilterX, X } from 'lucide-react';
+import { FilterXIcon, XIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { sourceLabel } from '../shared/hubUi';
 import { departmentLabel, seniorityLabel } from '@jobs/shell/jobs/data/jobLabels';
@@ -337,6 +337,7 @@ export function ActiveFilterChips({
             {chip.label}
           </span>
           <button
+            tabIndex={0}
             type="button"
             onClick={(event) => {
               const current = event.currentTarget.parentElement;
@@ -355,12 +356,13 @@ export function ActiveFilterChips({
             aria-label={`Remove filter ${chip.label}`}
             className="grid size-5 shrink-0 place-items-center rounded text-ink3 transition-colors hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            <X className="h-3 w-3" aria-hidden />
+            <XIcon className="h-3 w-3" aria-hidden />
           </button>
         </span>
       ))}
       {showClearAll ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={() => {
             onReturnFocus?.();
@@ -368,7 +370,7 @@ export function ActiveFilterChips({
           }}
           className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-[length:var(--fs-xs)] font-medium text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
         >
-          <FilterX className="h-3 w-3" aria-hidden />
+          <FilterXIcon className="h-3 w-3" aria-hidden />
           Clear all
         </button>
       ) : null}

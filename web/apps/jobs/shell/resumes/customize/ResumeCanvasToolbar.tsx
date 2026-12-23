@@ -1,32 +1,32 @@
 import {
-  AlignCenter,
-  AlignLeft,
-  AlignRight,
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronsDown,
-  ChevronsUp,
-  CirclePlus,
-  Command,
-  CopyPlus,
-  Focus,
-  Grid2X2,
-  Loader2,
-  Lock,
-  LockOpen,
-  Maximize2,
-  MousePointer2,
-  PanelRightOpen,
-  Redo2,
-  Save,
-  ScanSearch,
-  Search,
-  Trash2,
-  Undo2,
-  X,
-  ZoomIn,
-  ZoomOut,
+  AlignCenterIcon,
+  AlignLeftIcon,
+  AlignRightIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  CheckIcon,
+  ChevronsDownIcon,
+  ChevronsUpIcon,
+  CirclePlusIcon,
+  CommandIcon,
+  CopyPlusIcon,
+  FocusIcon,
+  Grid2X2Icon,
+  Loader2Icon,
+  LockIcon,
+  LockOpenIcon,
+  Maximize2Icon,
+  MousePointer2Icon,
+  PanelRightOpenIcon,
+  Redo2Icon,
+  SaveIcon,
+  ScanSearchIcon,
+  SearchIcon,
+  Trash2Icon,
+  Undo2Icon,
+  XIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
 } from 'lucide-react';
 import type { ResumeMapping, ResumeTextAlignment } from '../data/resumesApi';
 import type { ResumeEditSelection } from './editorModel';
@@ -85,62 +85,79 @@ export function ResumeCanvasSelectionTools({
   return (
     <>
       <div className="resume-canvas-toolbar__group" aria-label="History">
-        <button type="button" onClick={onUndo} disabled={!canUndo} aria-label="Undo">
-          <Undo2 />
+        <button
+          tabIndex={!canUndo ? -1 : 0}
+          type="button"
+          onClick={onUndo}
+          disabled={!canUndo}
+          aria-label="Undo"
+        >
+          <Undo2Icon />
         </button>
-        <button type="button" onClick={onRedo} disabled={!canRedo} aria-label="Redo">
-          <Redo2 />
+        <button
+          tabIndex={!canRedo ? -1 : 0}
+          type="button"
+          onClick={onRedo}
+          disabled={!canRedo}
+          aria-label="Redo"
+        >
+          <Redo2Icon />
         </button>
       </div>
 
       <div className="resume-canvas-toolbar__group" aria-label="Move selected block">
         <button
+          tabIndex={!canMoveUp ? -1 : 0}
           type="button"
           onClick={() => onMove(-1)}
           disabled={!canMoveUp}
           aria-label="Move selected block up"
           title="Move up (Alt+↑)"
         >
-          <ArrowUp />
+          <ArrowUpIcon />
         </button>
         <button
+          tabIndex={!canMoveDown ? -1 : 0}
           type="button"
           onClick={() => onMove(1)}
           disabled={!canMoveDown}
           aria-label="Move selected block down"
           title="Move down (Alt+↓)"
         >
-          <ArrowDown />
+          <ArrowDownIcon />
         </button>
         <button
+          tabIndex={!selection || selectedLocked ? -1 : 0}
           type="button"
           onClick={() => onMoveToBoundary('top')}
           disabled={!selection || selectedLocked}
           aria-label="Move selected block to top"
           title="Move to top (Alt+Home)"
         >
-          <ChevronsUp />
+          <ChevronsUpIcon />
         </button>
         <button
+          tabIndex={!selection || selectedLocked ? -1 : 0}
           type="button"
           onClick={() => onMoveToBoundary('bottom')}
           disabled={!selection || selectedLocked}
           aria-label="Move selected block to bottom"
           title="Move to bottom (Alt+End)"
         >
-          <ChevronsDown />
+          <ChevronsDownIcon />
         </button>
       </div>
 
       <div className="resume-canvas-toolbar__group" aria-label="Align selected block">
         {(
           [
-            ['left', AlignLeft],
-            ['center', AlignCenter],
-            ['right', AlignRight],
+            ['left', AlignLeftIcon],
+            ['center', AlignCenterIcon],
+            ['right', AlignRightIcon],
           ] as const
         ).map(([alignment, Icon]) => (
           <button
+            tabIndex={!selection || selectedLocked ? -1 : 0}
             key={alignment}
             type="button"
             onClick={() => onAlign(alignment)}
@@ -155,6 +172,7 @@ export function ResumeCanvasSelectionTools({
 
       <div className="resume-canvas-toolbar__group" aria-label="Selected block actions">
         <button
+          tabIndex={0}
           type="button"
           onClick={onDuplicate}
           disabled={
@@ -166,18 +184,20 @@ export function ResumeCanvasSelectionTools({
           aria-label="Duplicate selected block"
           title="Duplicate (Cmd/Ctrl+D)"
         >
-          <CopyPlus />
+          <CopyPlusIcon />
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={onAddBullet}
           disabled={!canAddBullet(selection?.target) || selectedLocked}
           aria-label="Add achievement bullet"
           title="Add bullet (Cmd/Ctrl+Enter)"
         >
-          <CirclePlus />
+          <CirclePlusIcon />
         </button>
         <button
+          tabIndex={!selection || (selectedLocked && !selectedDirectlyLocked) ? -1 : 0}
           type="button"
           onClick={onToggleLock}
           disabled={!selection || (selectedLocked && !selectedDirectlyLocked)}
@@ -191,11 +211,12 @@ export function ResumeCanvasSelectionTools({
                 : 'Lock selected block'
           }
         >
-          {selectedDirectlyLocked ? <LockOpen /> : <Lock />}
+          {selectedDirectlyLocked ? <LockOpenIcon /> : <LockIcon />}
         </button>
       </div>
 
       <button
+        tabIndex={!canRemoveSelected ? -1 : 0}
         type="button"
         className="resume-canvas-toolbar__delete"
         onClick={onRemove}
@@ -203,7 +224,7 @@ export function ResumeCanvasSelectionTools({
         aria-label="Delete selected block"
         title="Delete selected block"
       >
-        <Trash2 />
+        <Trash2Icon />
       </button>
     </>
   );
@@ -235,13 +256,14 @@ export function ResumeCanvasStudioSelbar({
       </span>
       <ResumeCanvasSelectionTools {...selectionToolsProps} />
       <button
+        tabIndex={0}
         type="button"
         className="resume-canvas-selbar__close"
         onClick={onDeselect}
         aria-label="Deselect block"
         title="Deselect (Esc)"
       >
-        <X />
+        <XIcon />
       </button>
       <BulletBoosterStrip
         mapping={mapping}
@@ -306,7 +328,7 @@ export function ResumeCanvasToolbar({
   return (
     <div className="resume-canvas-toolbar" role="toolbar" aria-label="Résumé canvas tools">
       <div className="resume-canvas-toolbar__context">
-        <MousePointer2 className="h-4 w-4" />
+        <MousePointer2Icon className="h-4 w-4" />
         <div>
           <strong>{selection?.label ?? (readOnly ? 'Preview' : 'Select something')}</strong>
           <span>
@@ -318,6 +340,7 @@ export function ResumeCanvasToolbar({
           </span>
         </div>
         <button
+          tabIndex={readOnly ? -1 : 0}
           type="button"
           className="resume-canvas-toolbar__score"
           onClick={() => onOpenInspector('review')}
@@ -333,14 +356,16 @@ export function ResumeCanvasToolbar({
 
       <div className="resume-canvas-toolbar__group" aria-label="Canvas zoom">
         <button
+          tabIndex={0}
           type="button"
           onClick={() => onSetManualZoom(zoom - ZOOM_STEP)}
           disabled={zoom <= ZOOM_MIN}
           aria-label="Zoom out"
         >
-          <ZoomOut />
+          <ZoomOutIcon />
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="resume-canvas-toolbar__zoom-value"
           onClick={() => onSetManualZoom(1)}
@@ -349,23 +374,26 @@ export function ResumeCanvasToolbar({
           {Math.round(zoom * 100)}%
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={() => onSetManualZoom(zoom + ZOOM_STEP)}
           disabled={zoom >= ZOOM_MAX}
           aria-label="Zoom in"
         >
-          <ZoomIn />
+          <ZoomInIcon />
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={onFitToWidth}
           aria-label="Fit résumé page to width"
           aria-pressed={fitWidth}
         >
-          <Maximize2 />
+          <Maximize2Icon />
         </button>
         {[0.75, 1, 1.25].map((preset) => (
           <button
+            tabIndex={0}
             key={preset}
             type="button"
             onClick={() => onSetManualZoom(preset)}
@@ -380,57 +408,63 @@ export function ResumeCanvasToolbar({
 
       <div className="resume-canvas-toolbar__group" aria-label="Canvas view">
         <button
+          tabIndex={0}
           type="button"
           onClick={onToggleGuides}
           aria-label={showGuides ? 'Hide page guides' : 'Show page guides'}
           aria-pressed={showGuides}
         >
-          <Grid2X2 />
+          <Grid2X2Icon />
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={onToggleXray}
           aria-label={xrayMode ? 'Hide X-Ray lens' : 'Show X-Ray lens'}
           aria-pressed={xrayMode}
           title="X-Ray Diagnostic Lens (Metrics, Action Verbs, Buzzwords & Encyclopedia Skills)"
         >
-          <ScanSearch />
+          <ScanSearchIcon />
         </button>
         <button
+          tabIndex={0}
           type="button"
           onClick={onToggleFocus}
           aria-label={focusMode ? 'Exit focus mode' : 'Enter focus mode'}
           aria-pressed={focusMode}
         >
-          <Focus />
+          <FocusIcon />
         </button>
       </div>
       {!readOnly && (
         <>
           <div className="resume-canvas-toolbar__group" aria-label="Studio panels">
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onOpenInspector('design')}
               aria-label="Open design controls"
               aria-pressed={inspectorOpen && inspectorTab === 'design'}
             >
-              <PanelRightOpen />
+              <PanelRightOpenIcon />
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenSearch}
               aria-label="Find résumé text"
               aria-pressed={inspectorOpen && inspectorTab === 'review'}
             >
-              <Search />
+              <SearchIcon />
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={onOpenCommandPalette}
               aria-label="Open command palette"
               title="Command palette (Cmd/Ctrl+K)"
             >
-              <Command />
+              <CommandIcon />
             </button>
           </div>
 
@@ -438,15 +472,16 @@ export function ResumeCanvasToolbar({
             className={`resume-canvas-toolbar__save resume-canvas-toolbar__save--${saveState}`}
             role="status"
           >
-            {saveState === 'saving' ? <Loader2 className="animate-spin" /> : <Check />}
+            {saveState === 'saving' ? <Loader2Icon className="animate-spin" /> : <CheckIcon />}
             <span>{statusCopy(saveState)}</span>
             {onSave && (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onSave}
                 disabled={saveState === 'clean' || saveState === 'saved' || saveState === 'saving'}
               >
-                <Save />
+                <SaveIcon />
                 {saveLabel}
               </button>
             )}

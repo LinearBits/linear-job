@@ -1,5 +1,5 @@
 import type { MutableRefObject } from 'react';
-import { CheckCircle2, TrendingDown, XCircle, type LucideIcon } from 'lucide-react';
+import { CheckCircle2Icon, TrendingDownIcon, XCircleIcon, type LucideIcon } from 'lucide-react';
 import { MlBadge } from '@linearbits/design/components/MlBadge';
 import type { ReviewCard } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { SkillHoverProvider, SkillHoverZone } from '@jobs/shell/jobs/detail';
@@ -68,6 +68,7 @@ export function DeckAction({
     // aria-disabled, not disabled: a focused button that turns disabled drops
     // focus to the page, and a keyboard player would lose their place.
     <button
+      tabIndex={0}
       type="button"
       aria-label={label}
       title={`${label} (${hint})`}
@@ -235,6 +236,7 @@ export function ReviewDeckGameCard({
             />
             <div className="min-w-0 flex-1">
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onOpen}
                 className="line-clamp-2 text-left text-[1.25rem] font-semibold leading-tight tracking-[-0.015em] text-ink hover:underline focus-visible:underline focus-visible:outline-none"
@@ -330,7 +332,7 @@ export function ReviewDeckGameCard({
               data-testid="deck-skip-reason"
               data-reason={card.skipReason}
             >
-              <XCircle className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+              <XCircleIcon className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
               <span>
                 AI Apply will skip this one. {skipReasonText(card.skipReason, job.country)}{' '}
                 Approving saves it to your tracker.
@@ -343,7 +345,7 @@ export function ReviewDeckGameCard({
               className="flex items-start gap-2 text-[length:var(--fs-xs)] leading-relaxed text-ink2"
               data-testid="deck-rejection-note"
             >
-              <TrendingDown className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
+              <TrendingDownIcon className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden />
               <span>
                 Fit lowered {match.rejectionPenalty} points because you declined similar jobs
                 {match.rejectionMatches?.length ? `: ${match.rejectionMatches.join(', ')}` : ''}.
@@ -364,7 +366,7 @@ export function ReviewDeckGameCard({
               <ul className="grid gap-1.5">
                 {keyMatches.map((line) => (
                   <li key={line.key} className="jobs-fit-line">
-                    <CheckCircle2 className="jobs-fit-line__icon text-good" aria-hidden />
+                    <CheckCircle2Icon className="jobs-fit-line__icon text-good" aria-hidden />
                     {line.text}
                   </li>
                 ))}
@@ -378,7 +380,7 @@ export function ReviewDeckGameCard({
               <ul className="grid gap-1.5">
                 {keyGaps.map((line) => (
                   <li key={line.key} className="jobs-fit-line text-ink2">
-                    <XCircle className="jobs-fit-line__icon text-bad" aria-hidden />
+                    <XCircleIcon className="jobs-fit-line__icon text-bad" aria-hidden />
                     {line.text}
                     <span className="sr-only"> (gap)</span>
                   </li>

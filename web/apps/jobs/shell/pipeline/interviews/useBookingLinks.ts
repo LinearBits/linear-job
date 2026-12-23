@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { listEventTypes, type CalendlyEventType } from '@/platform/api/calendlyApi';
 
 type LinksState =
@@ -7,32 +8,31 @@ type LinksState =
   | { status: 'ready'; links: CalendlyEventType[] };
 
 export function useBookingLinks() {
-  const [state, setState] = useState<LinksState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    void listEventTypes()
-      .catch(() => null)
-      .then((types) => {
-        if (!alive) return;
-        if (!types) {
-          setState({ status: 'error' });
-          return;
-        }
-        const links = types.filter(
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'booking-links'],
+      queryFn: async () => {
+        const types = await listEventTypes();
+        if (!types) throw new Error('booking-links-load-failed');
+        return types.filter(
           (type) => type.status === 'active' && type.linkEnabled && type.publicToken?.trim(),
         );
-        setState({ status: 'ready', links });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
+  const state: LinksState =
+    query.isPending || query.isFetching
+      ? { status: 'loading' }
+      : query.isError
+        ? { status: 'error' }
+        : { status: 'ready', links: query.data };
 
   function retry() {
-    setState({ status: 'loading' });
-    setAttempt((current) => current + 1);
+    void query.refetch();
   }
 
   return { state, retry };

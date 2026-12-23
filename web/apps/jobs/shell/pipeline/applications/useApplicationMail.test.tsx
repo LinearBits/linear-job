@@ -77,7 +77,7 @@ describe('useApplicationMail', () => {
     expect(api.listApplicationMail.mock.calls[0]?.[1].aborted).toBe(false);
     expect(finish).toHaveLength(3);
     while (finish.length) await act(async () => finish.shift()!());
-    expect(result.current.size).toBe(625);
+    await waitFor(() => expect(result.current.size).toBe(625));
     expect(api.listApplicationMail).toHaveBeenCalledTimes(7);
     expect(api.listApplicationMail.mock.calls.flatMap(([batch]) => batch)).toHaveLength(625);
   });

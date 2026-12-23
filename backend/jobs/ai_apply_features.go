@@ -93,7 +93,7 @@ func (h *Handler) handleAIApplyPreflight(w http.ResponseWriter, r *http.Request)
 	}
 
 	var vault *ApplicantProfile
-	if _, ok := h.repo.(*Repository); ok {
+	if isDBChecked(h.repo) {
 		if ensured, err := h.ensureApplyInbox(ctx, p.ID); err == nil {
 			vault = &ensured
 		}

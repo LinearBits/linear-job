@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfJs } from './pdfjsLoader';
 import { PdfTextLayer } from './PdfTextLayer';
@@ -44,55 +46,77 @@ function PdfPageCanvas({
   width: number;
   filename: string;
 }) {
+  const runtime = useAppRuntime();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ratio, setRatio] = useState<number | null>(null);
-  const [text, setText] = useState('');
+
+  const pageQuery = useQuery(
+    {
+      queryKey: ['resumes', 'pdf-page-meta', doc.fingerprints?.[0] ?? '', pageNumber],
+      queryFn: async () => {
+        const page = await doc.getPage(pageNumber);
+        const base = page.getViewport({ scale: 1 });
+        return { page, ratio: base.height / base.width };
+      },
+      staleTime: Infinity,
+    },
+    runtime.queryClient,
+  );
 
   useEffect(() => {
-    let cancelled = false;
-    let task: { cancel: () => void; promise: Promise<unknown> } | null = null;
-    void (async () => {
-      const page = await doc.getPage(pageNumber);
-      if (cancelled) return;
-      const base = page.getViewport({ scale: 1 });
-      setRatio(base.height / base.width);
-      const canvas = canvasRef.current;
-      if (!canvas || width <= 0) return;
-      const dpr = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 2);
-      let scale = (width / base.width) * dpr;
-      const pixels = base.width * base.height * scale * scale;
-      if (pixels > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
-      const viewport = page.getViewport({ scale });
-      canvas.width = Math.floor(viewport.width);
-      canvas.height = Math.floor(viewport.height);
-      task = page.render({ canvas, viewport });
-      await task.promise;
-    })().catch(() => {
-      // A cancelled or failed page keeps its blank sheet; the others still draw.
-    });
-    return () => {
-      cancelled = true;
-      task?.cancel();
-    };
-  }, [doc, pageNumber, width]);
+    if (pageQuery.data) setRatio(pageQuery.data.ratio);
+  }, [pageQuery.data]);
+
+  useQuery(
+    {
+      queryKey: [
+        'resumes',
+        'pdf-page-render',
+        doc.fingerprints?.[0] ?? '',
+        pageNumber,
+        width,
+      ],
+      enabled: Boolean(pageQuery.data && width > 0),
+      queryFn: async ({ signal }) => {
+        const canvas = canvasRef.current;
+        const page = pageQuery.data?.page;
+        if (!canvas || !page || width <= 0) return false;
+        const base = page.getViewport({ scale: 1 });
+        const dpr = Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1, 2);
+        let scale = (width / base.width) * dpr;
+        const pixels = base.width * base.height * scale * scale;
+        if (pixels > MAX_CANVAS_PIXELS) scale *= Math.sqrt(MAX_CANVAS_PIXELS / pixels);
+        const viewport = page.getViewport({ scale });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const task = page.render({ canvas, viewport });
+        signal.addEventListener('abort', () => task.cancel(), { once: true });
+        await task.promise.catch(() => undefined);
+        return true;
+      },
+      staleTime: Infinity,
+      gcTime: 0,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
 
   // The canvas is a picture: its words go beside it for screen readers. Read
   // once per page, not per redraw.
-  useEffect(() => {
-    let cancelled = false;
-    setText('');
-    void (async () => {
-      const page = await doc.getPage(pageNumber);
-      const content = await page.getTextContent();
-      if (cancelled) return;
-      setText(pageText(content.items));
-    })().catch(() => {
-      // No text layer (a scanned page): the page label still names it.
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [doc, pageNumber]);
+  const textQuery = useQuery(
+    {
+      queryKey: ['resumes', 'pdf-page-text', doc.fingerprints?.[0] ?? '', pageNumber],
+      queryFn: async () => {
+        const page = await doc.getPage(pageNumber);
+        const content = await page.getTextContent();
+        return pageText(content.items);
+      },
+      staleTime: Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+  const text = textQuery.data ?? '';
 
   return (
     <>
@@ -146,38 +170,54 @@ export function PdfPages({
   /** Browse one page at a time for large source documents and links into them. */
   initialPage?: number;
 }) {
+  const runtime = useAppRuntime();
   const columnRef = useRef<HTMLDivElement>(null);
   const [page, setPage] = useState(initialPage ?? 1);
   const width = useColumnWidth(columnRef);
-  const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
+  const docIdRef = useRef(0);
+  const prevDataRef = useRef<Blob | null>(null);
+  if (prevDataRef.current !== data) {
+    prevDataRef.current = data;
+    docIdRef.current += 1;
+  }
   const failureRef = useRef(onFailure);
   useEffect(() => {
     failureRef.current = onFailure;
   }, [onFailure]);
 
+  const docQuery = useQuery(
+    {
+      queryKey: ['resumes', 'pdf-doc', docIdRef.current],
+      queryFn: async ({ signal }) => {
+        const pdfjs = await loadPdfJs();
+        const bytes = new Uint8Array(await data.arrayBuffer());
+        if (signal.aborted) throw new Error('aborted');
+        const task = pdfjs.getDocument({ data: bytes, enableXfa: false });
+        signal.addEventListener('abort', () => void task.destroy(), { once: true });
+        return task.promise;
+      },
+      staleTime: Infinity,
+      gcTime: 0,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+  const doc = docQuery.data ?? null;
+
   useEffect(() => {
-    let cancelled = false;
-    let destroy: (() => void) | null = null;
-    setDoc(null);
-    void (async () => {
-      const pdfjs = await loadPdfJs();
-      const bytes = new Uint8Array(await data.arrayBuffer());
-      if (cancelled) return;
-      const task = pdfjs.getDocument({ data: bytes, enableXfa: false });
-      destroy = () => void task.destroy();
-      const opened = await task.promise;
-      if (cancelled) return;
-      setDoc(opened);
-    })().catch((error: unknown) => {
-      if (cancelled) return;
-      const name = error instanceof Error ? error.name : '';
-      failureRef.current(name === 'PasswordException' ? 'password' : 'unreadable');
-    });
+    if (!docQuery.isError) return;
+    const error = docQuery.error;
+    const name = error instanceof Error ? error.name : '';
+    failureRef.current(name === 'PasswordException' ? 'password' : 'unreadable');
+  }, [docQuery.isError, docQuery.error]);
+
+  useEffect(() => {
+    if (!doc) return;
     return () => {
-      cancelled = true;
-      destroy?.();
+      const maybeDestroy = (doc as { destroy?: () => Promise<void> }).destroy;
+      if (typeof maybeDestroy === 'function') void maybeDestroy.call(doc);
     };
-  }, [data]);
+  }, [doc]);
 
   const pageCount = doc?.numPages ?? 0;
   const single = initialPage !== undefined;
@@ -190,6 +230,7 @@ export function PdfPages({
           {single && pageCount > 1 ? (
             <div className="flex items-center justify-center gap-3 text-xs tabular-nums">
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={current <= 1}
@@ -201,6 +242,7 @@ export function PdfPages({
                 {current} / {pageCount}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={current >= pageCount}

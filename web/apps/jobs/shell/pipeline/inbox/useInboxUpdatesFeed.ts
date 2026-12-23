@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { listInbox, type JobsNotification } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { PAGE_SIZE, isMailNotification, mergeFreshFirstPage } from './mailThreadsHelpers';
 
@@ -13,6 +15,7 @@ export function useInboxUpdatesFeed({
   retryKey: number;
   setError: React.Dispatch<React.SetStateAction<string | null>>;
 }) {
+  const runtime = useAppRuntime();
   const [updates, setUpdates] = useState<JobsNotification[]>([]);
   const [updatesUnread, setUpdatesUnread] = useState(0);
   const [updatesNextOffset, setUpdatesNextOffset] = useState(0);
@@ -25,8 +28,18 @@ export function useInboxUpdatesFeed({
   const updatesPagingRef = useRef(0);
   updatesPagingRef.current = updatesNextOffset;
 
+  const updatesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'inbox-updates', searchText, retryKey],
+      queryFn: () => listInbox({ q: searchText, limit: PAGE_SIZE, source: 'updates' }),
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
-    const version = ++updatesListVersionRef.current;
+    updatesListVersionRef.current += 1;
     const scope = `${signedIn}:${searchText}`;
     const keepOlderPages =
       updatesScopeRef.current === scope && updatesPagingRef.current > PAGE_SIZE;
@@ -42,41 +55,45 @@ export function useInboxUpdatesFeed({
       setUpdatesLoading(false);
       return;
     }
-    let alive = true;
-    if (!updatesLoadedRef.current) setUpdatesLoading(true);
-    void listInbox({ q: searchText, limit: PAGE_SIZE, source: 'updates' })
-      .then((response) => {
-        if (!alive) return;
-        setUpdates((previous) =>
-          keepOlderPages
-            ? mergeFreshFirstPage(response.notifications, previous)
-            : response.notifications,
-        );
-        setUpdatesUnread(
-          response.unreadUpdates ??
-            response.notifications.filter(
-              (notification) => !isMailNotification(notification) && !notification.readAt,
-            ).length,
-        );
-        if (!keepOlderPages) {
-          setUpdatesNextOffset(response.offset + response.notifications.length);
-          setUpdatesHasMore(response.hasMore);
-        }
-      })
-      .catch((err) => {
-        if (alive) setError(err instanceof Error ? err.message : 'Could not load updates');
-      })
-      .finally(() => {
-        if (alive) {
-          updatesLoadedRef.current = true;
-          setUpdatesLoading(false);
-        }
-      });
-    return () => {
-      alive = false;
-      if (updatesListVersionRef.current === version) updatesListVersionRef.current += 1;
-    };
-  }, [signedIn, searchText, retryKey, setError]);
+    if (!updatesLoadedRef.current && updatesQuery.isFetching) {
+      setUpdatesLoading(true);
+    }
+    if (updatesQuery.isSuccess) {
+      const response = updatesQuery.data;
+      setUpdates((previous) =>
+        keepOlderPages
+          ? mergeFreshFirstPage(response.notifications, previous)
+          : response.notifications,
+      );
+      setUpdatesUnread(
+        response.unreadUpdates ??
+          response.notifications.filter(
+            (notification) => !isMailNotification(notification) && !notification.readAt,
+          ).length,
+      );
+      if (!keepOlderPages) {
+        setUpdatesNextOffset(response.offset + response.notifications.length);
+        setUpdatesHasMore(response.hasMore);
+      }
+      updatesLoadedRef.current = true;
+      setUpdatesLoading(false);
+    } else if (updatesQuery.isError) {
+      const err = updatesQuery.error;
+      setError(err instanceof Error ? err.message : 'Could not load updates');
+      updatesLoadedRef.current = true;
+      setUpdatesLoading(false);
+    }
+  }, [
+    signedIn,
+    searchText,
+    retryKey,
+    setError,
+    updatesQuery.data,
+    updatesQuery.error,
+    updatesQuery.isError,
+    updatesQuery.isFetching,
+    updatesQuery.isSuccess,
+  ]);
 
   const loadMoreUpdates = async () => {
     if (updatesLoadingMore || !updatesHasMore) return;

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, Columns3, Download, List } from 'lucide-react';
+import { CheckSquareIcon, Columns3Icon, DownloadIcon, ListIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
@@ -227,11 +227,12 @@ export function EmployerCandidates({
                 <div className={segmentTrackClass} role="group" aria-label="Layout">
                   {(
                     [
-                      ['board', 'Board layout', Columns3],
-                      ['list', 'List layout', List],
+                      ['board', 'Board layout', Columns3Icon],
+                      ['list', 'List layout', ListIcon],
                     ] as const
                   ).map(([value, label, Icon]) => (
                     <button
+                      tabIndex={0}
                       key={value}
                       type="button"
                       aria-pressed={layout === value}
@@ -250,7 +251,7 @@ export function EmployerCandidates({
                   {(close) => (
                     <>
                       <MenuItem
-                        icon={CheckSquare}
+                        icon={CheckSquareIcon}
                         label="Select shown"
                         hint="Pick everyone on this page"
                         disabled={!data.visibleApplicants.length}
@@ -258,7 +259,7 @@ export function EmployerCandidates({
                         onClick={data.selectShown}
                       />
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label={
                           data.mutating === 'export-all'
                             ? 'Exporting…'

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { getApplication, type Application } from '@jobs/shell/jobs/data/jobsApi';
 
 export interface ApplicationPosting {
@@ -15,12 +17,11 @@ export interface ApplicationPosting {
  * replaces the row with a short one cannot blank it.
  */
 export function useApplicationPosting(row: Application): ApplicationPosting {
+  const runtime = useAppRuntime();
   const [texts, setTexts] = useState<ReadonlyMap<string, string>>(new Map());
-  const [failedId, setFailedId] = useState<string | null>(null);
   const { id, detailOmitted: omitted = false, capturedDescription = '' } = row;
-  const text = omitted ? texts.get(id) : capturedDescription;
-  const failed = failedId === id;
-  const wanted = text === undefined && !failed;
+  const savedText = omitted ? texts.get(id) : capturedDescription;
+  const needsFetch = omitted && savedText === undefined;
 
   const keep = useCallback(
     (of: string, value: string) =>
@@ -31,21 +32,24 @@ export function useApplicationPosting(row: Application): ApplicationPosting {
     if (!omitted) keep(id, capturedDescription);
   }, [omitted, id, capturedDescription, keep]);
 
-  useEffect(() => {
-    if (!wanted) return;
-    let live = true;
-    getApplication(id).then(
-      (full) => live && keep(id, full?.capturedDescription ?? ''),
-      () => live && setFailedId(id),
-    );
-    return () => {
-      live = false;
-    };
-  }, [wanted, id, keep]);
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'application-posting', id],
+      queryFn: async () => (await getApplication(id))?.capturedDescription ?? '',
+      enabled: needsFetch,
+      staleTime: Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+
+  const text = savedText !== undefined ? savedText : query.data;
+  const failed = needsFetch && query.isError && !query.isFetching;
+  const loading = needsFetch && text === undefined && !failed;
 
   const app = useMemo(
     () => (omitted && text ? { ...row, capturedDescription: text } : row),
     [omitted, row, text],
   );
-  return { app, loading: wanted, retry: failed ? () => setFailedId(null) : undefined };
+  return { app, loading, retry: failed ? () => void query.refetch() : undefined };
 }

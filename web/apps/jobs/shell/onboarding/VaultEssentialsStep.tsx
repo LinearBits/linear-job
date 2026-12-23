@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import { Loader2Icon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { cn } from '@/lib/utils/cn';
 import { useAuth } from '@/platform/session/authContext';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -80,6 +82,7 @@ function YesNo({
  * only the answers changed here, so the rest of the profile stays as it is.
  */
 export function VaultEssentialsStep({ onSaved }: { onSaved: () => void }) {
+  const { queryClient } = useAppRuntime();
   const ids = useId();
   const { impersonating } = useAuth();
   const [values, setValues] = useState<Essentials>(BLANK);
@@ -89,25 +92,27 @@ export function VaultEssentialsStep({ onSaved }: { onSaved: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const vaultQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applicantProfile'],
+      enabled: !impersonating,
+      staleTime: 0,
+      queryFn: () => getApplicantProfile(),
+    },
+    queryClient,
+  );
+
   useEffect(() => {
-    if (impersonating) return;
-    let alive = true;
-    getApplicantProfile()
-      .then((vault) => {
-        if (!alive) return;
-        const loaded = fromVault(vault);
-        composedLocation.current = !vault?.location?.trim() && Boolean(loaded.location);
-        setValues((current) => {
-          const next = { ...loaded };
-          for (const key of edited.current) (next as Record<string, unknown>)[key] = current[key];
-          return next;
-        });
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [impersonating]);
+    if (impersonating || vaultQuery.data === undefined) return;
+    const vault = vaultQuery.data;
+    const loaded = fromVault(vault);
+    composedLocation.current = !vault?.location?.trim() && Boolean(loaded.location);
+    setValues((current) => {
+      const next = { ...loaded };
+      for (const key of edited.current) (next as Record<string, unknown>)[key] = current[key];
+      return next;
+    });
+  }, [impersonating, vaultQuery.data]);
 
   const set = <K extends keyof Essentials>(key: K, value: Essentials[K]) => {
     edited.current.add(key);
@@ -197,8 +202,8 @@ export function VaultEssentialsStep({ onSaved }: { onSaved: () => void }) {
         </p>
       ) : null}
       <div className="flex flex-wrap items-center gap-3 md:col-span-2">
-        <button type="submit" className="jobs-btn-hue" disabled={busy}>
-          {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+        <button tabIndex={busy ? -1 : 0} type="submit" className="jobs-btn-hue" disabled={busy}>
+          {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
           Save answers
         </button>
         <Link

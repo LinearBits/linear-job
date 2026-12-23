@@ -1,28 +1,28 @@
 import { useId, type ReactNode } from 'react';
 import {
-  ArrowLeft,
-  Braces,
-  Camera,
-  ClipboardCopy,
-  CloudUpload,
-  Command,
-  Download,
-  Ellipsis,
-  FileCode2,
-  FileDown,
-  FileText,
-  FileType2,
-  Globe,
-  Keyboard,
-  Loader2,
-  Maximize2,
-  Minimize2,
-  Save,
-  Search,
+  ArrowLeftIcon,
+  BracesIcon,
+  CameraIcon,
+  ClipboardCopyIcon,
+  CloudUploadIcon,
+  CommandIcon,
+  DownloadIcon,
+  EllipsisIcon,
+  FileCode2Icon,
+  FileDownIcon,
+  FileTextIcon,
+  FileType2Icon,
+  GlobeIcon,
+  KeyboardIcon,
+  Loader2Icon,
+  Maximize2Icon,
+  Minimize2Icon,
+  SaveIcon,
+  SearchIcon,
 } from 'lucide-react';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import type { DraftExport } from './export/draftExport';
 import { resumePlainText } from './export/resumePlainText';
@@ -40,7 +40,7 @@ import type { ResumeEditorState } from './useResumeEditorState';
 /** An extra row in the More popover. */
 export interface ResumeMoreItem {
   id: string;
-  icon: typeof Search;
+  icon: typeof SearchIcon;
   label: string;
   onSelect: () => void;
   disabled?: boolean | undefined;
@@ -58,7 +58,7 @@ function MoreItem({
   title,
   onSelect,
 }: {
-  icon: typeof Search;
+  icon: typeof SearchIcon;
   label: string;
   keys?: readonly string[];
   pressed?: boolean;
@@ -68,6 +68,7 @@ function MoreItem({
 }) {
   return (
     <button
+      tabIndex={disabled ? -1 : 0}
       type="button"
       onClick={onSelect}
       aria-pressed={pressed}
@@ -183,7 +184,7 @@ export function ResumeEditorActionBar({
             id: 'export-studio',
             label: 'Preview and export…',
             description: 'Live preview, an ATS check and every format',
-            icon: FileText,
+            icon: FileTextIcon,
             onSelect: onOpenExportStudio,
           },
         ]
@@ -192,7 +193,7 @@ export function ResumeEditorActionBar({
       id: 'pdf',
       label: exporting ? 'Exporting PDF…' : 'PDF',
       description: 'Selectable text, ready to send',
-      icon: FileText,
+      icon: FileTextIcon,
       disabled: exporting || Boolean(draftBlocked) || (!isGuest && saveFirst),
       title:
         draftBlocked ??
@@ -207,7 +208,7 @@ export function ResumeEditorActionBar({
       id: 'docx',
       label: exportingDocx ? 'Exporting DOCX…' : 'Word (DOCX)',
       description: 'Best for ATS forms and further editing',
-      icon: FileType2,
+      icon: FileType2Icon,
       disabled: exportingDocx || Boolean(draftBlocked) || saveFirst,
       title:
         draftBlocked ?? (saveFirst ? 'Save your latest changes before exporting DOCX' : undefined),
@@ -221,7 +222,7 @@ export function ResumeEditorActionBar({
       id: 'original-file',
       label: 'Original file (as uploaded)',
       description: 'The exact file you uploaded, unchanged',
-      icon: FileDown,
+      icon: FileDownIcon,
       onSelect: onDownloadOriginal,
     });
   }
@@ -231,21 +232,21 @@ export function ResumeEditorActionBar({
       id: 'markdown',
       label: 'Markdown',
       description: 'For a README, a gist, or your site',
-      icon: FileCode2,
+      icon: FileCode2Icon,
       onSelect: () => downloadTextFile(`${stem}.md`, resumeMarkdown(mapping), 'text/markdown'),
     },
     {
       id: 'latex',
       label: 'LaTeX (.tex)',
       description: 'ATS-clean single-column Overleaf / TeX source',
-      icon: FileCode2,
+      icon: FileCode2Icon,
       onSelect: () => downloadTextFile(`${stem}.tex`, resumeLatex(mapping), 'application/x-tex'),
     },
     {
       id: 'json-resume',
       label: 'JSON Resume',
       description: 'The open format other résumé tools import',
-      icon: Braces,
+      icon: BracesIcon,
       onSelect: () =>
         downloadTextFile(
           `${stem}.resume.json`,
@@ -258,7 +259,7 @@ export function ResumeEditorActionBar({
     id: 'plain-text',
     label: 'Copy as plain text',
     description: 'For paste-only application forms',
-    icon: ClipboardCopy,
+    icon: ClipboardCopyIcon,
     onSelect: () => {
       const failed = () => toast('Clipboard copy unavailable.', 'info');
       if (!navigator.clipboard?.writeText) return failed();
@@ -273,7 +274,7 @@ export function ResumeEditorActionBar({
         id: 'storage',
         label: storageExporting ? 'Saving to storage…' : 'Save DOCX to storage',
         description: 'A Word copy in your connected storage',
-        icon: CloudUpload,
+        icon: CloudUploadIcon,
         disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
         title:
           draftBlocked ??
@@ -286,7 +287,7 @@ export function ResumeEditorActionBar({
         id: 'storage-pdf',
         label: storageExporting ? 'Saving to storage…' : 'Save PDF to storage',
         description: 'A PDF copy in your connected storage',
-        icon: CloudUpload,
+        icon: CloudUploadIcon,
         disabled: storageExporting || Boolean(draftBlocked) || saveFirst,
         title:
           draftBlocked ??
@@ -307,6 +308,7 @@ export function ResumeEditorActionBar({
       <div className="jobs-cmd__lead resume-cmd__lead">
         {onBack ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onBack}
             className="jobs-btn-soft resume-cmd__back"
@@ -314,7 +316,7 @@ export function ResumeEditorActionBar({
             aria-label={`Back to ${backLabel}`}
             title={`Back to ${backLabel}`}
           >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+            <ArrowLeftIcon className="h-3.5 w-3.5" aria-hidden />
           </button>
         ) : null}
         <label htmlFor={titleId} className="sr-only">
@@ -353,7 +355,7 @@ export function ResumeEditorActionBar({
         ) : isPublic ? (
           <span className="resume-cmd__sub">
             <span className="resume-cmd__public" title="Public résumé — listed in public résumés">
-              <Globe className="h-3 w-3" aria-hidden />
+              <GlobeIcon className="h-3 w-3" aria-hidden />
               <span className="resume-cmd__public-label">Public</span>
             </span>
           </span>
@@ -367,7 +369,7 @@ export function ResumeEditorActionBar({
         {aiMenu}
         <ActionMenu
           label={exportBusy ? 'Exporting…' : 'Export'}
-          icon={Download}
+          icon={DownloadIcon}
           items={exportItems}
           size="sm"
           variant={showSave ? 'secondary' : 'primary'}
@@ -380,13 +382,14 @@ export function ResumeEditorActionBar({
           align="right"
           trigger={(props) => (
             <button
+              tabIndex={0}
               {...props}
               className="jobs-btn-soft"
               data-icon-only
               aria-label="More résumé actions"
               title="More"
             >
-              <Ellipsis className="h-4 w-4" aria-hidden />
+              <EllipsisIcon className="h-4 w-4" aria-hidden />
             </button>
           )}
         >
@@ -394,7 +397,7 @@ export function ResumeEditorActionBar({
             <div className="resume-more">
               {onOpenFind ? (
                 <MoreItem
-                  icon={Search}
+                  icon={SearchIcon}
                   label={readOnly ? 'Find in résumé' : 'Find and replace'}
                   keys={['Mod', 'Shift', 'F']}
                   pressed={findOpen}
@@ -407,7 +410,7 @@ export function ResumeEditorActionBar({
               ) : null}
               {!readOnly ? (
                 <label className="resume-more__item resume-more__switch">
-                  <Globe className="h-3.5 w-3.5" aria-hidden />
+                  <GlobeIcon className="h-3.5 w-3.5" aria-hidden />
                   <span className="min-w-0 flex-1">
                     Public
                     <span className="resume-more__hint">
@@ -426,7 +429,7 @@ export function ResumeEditorActionBar({
               ) : null}
               {onToggleFocusMode ? (
                 <MoreItem
-                  icon={focusMode ? Minimize2 : Maximize2}
+                  icon={focusMode ? Minimize2Icon : Maximize2Icon}
                   label={focusMode ? 'Show the rails' : 'Focus mode — just the page'}
                   keys={['Mod', '.']}
                   pressed={focusMode}
@@ -438,7 +441,7 @@ export function ResumeEditorActionBar({
               ) : null}
               {onSnapshot ? (
                 <MoreItem
-                  icon={Camera}
+                  icon={CameraIcon}
                   label="Take a snapshot"
                   keys={['Mod', 'Shift', 'S']}
                   onSelect={() => {
@@ -462,7 +465,7 @@ export function ResumeEditorActionBar({
               ))}
               {onOpenPalette ? (
                 <MoreItem
-                  icon={Command}
+                  icon={CommandIcon}
                   label="All résumé actions"
                   keys={['Mod', '/']}
                   onSelect={() => {
@@ -473,7 +476,7 @@ export function ResumeEditorActionBar({
               ) : null}
               {onOpenShortcuts ? (
                 <MoreItem
-                  icon={Keyboard}
+                  icon={KeyboardIcon}
                   label="Keyboard shortcuts"
                   keys={['?']}
                   onSelect={() => {
@@ -487,6 +490,7 @@ export function ResumeEditorActionBar({
         </ResumePopover>
         {showSave ? (
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             onClick={() => void save()}
             disabled={busy}
@@ -495,9 +499,9 @@ export function ResumeEditorActionBar({
             title="Save (⌘S)"
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <Save className="h-3.5 w-3.5" aria-hidden />
+              <SaveIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             <span className="resume-cmd__save-label">{busy ? 'Saving…' : 'Save'}</span>
           </button>

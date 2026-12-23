@@ -1,17 +1,17 @@
 import { useId, type Ref } from 'react';
 import {
-  Award,
-  BriefcaseBusiness,
-  ExternalLink,
-  FileText,
-  GraduationCap,
-  Languages,
-  Link2,
-  Mail,
-  MapPin,
-  Phone,
-  Sparkles,
-  Wrench,
+  AwardIcon,
+  BriefcaseBusinessIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  GraduationCapIcon,
+  LanguagesIcon,
+  Link2Icon,
+  MailIcon,
+  MapPinIcon,
+  PhoneIcon,
+  SparklesIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { chromeText, cn, focusRing, PageGrid, PageStack, RADIUS_CTRL } from '@linearbits/sdk/ui';
 import { InsightText } from '@/shell/resume-insight/InsightText';
@@ -38,7 +38,7 @@ function ContactDetails({ resume }: { readonly resume: ParsedResume }) {
       <ul className="flex flex-wrap gap-x-4 gap-y-1">
         {resume.email && (
           <li className={item}>
-            <Mail aria-hidden="true" className={icon} />
+            <MailIcon aria-hidden="true" className={icon} />
             {emailHref ? (
               <a className={linkClass} href={emailHref}>
                 {resume.email}
@@ -50,7 +50,7 @@ function ContactDetails({ resume }: { readonly resume: ParsedResume }) {
         )}
         {resume.phone && (
           <li className={item}>
-            <Phone aria-hidden="true" className={icon} />
+            <PhoneIcon aria-hidden="true" className={icon} />
             {phoneHref ? (
               <a className={linkClass} href={phoneHref}>
                 {resume.phone}
@@ -62,7 +62,7 @@ function ContactDetails({ resume }: { readonly resume: ParsedResume }) {
         )}
         {resume.location && (
           <li className={item}>
-            <MapPin aria-hidden="true" className={icon} />
+            <MapPinIcon aria-hidden="true" className={icon} />
             <span>{resume.location}</span>
           </li>
         )}
@@ -70,13 +70,16 @@ function ContactDetails({ resume }: { readonly resume: ParsedResume }) {
           const href = safeWebLink(link);
           return (
             <li className={item} key={`${link}-${index}`}>
-              <Link2 aria-hidden="true" className={icon} />
+              <Link2Icon aria-hidden="true" className={icon} />
               {href ? (
                 <a className={linkClass} href={href} target="_blank" rel="noopener noreferrer">
                   <span className="truncate">
                     {link.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
                   </span>
-                  <ExternalLink aria-hidden="true" className="size-3 shrink-0 rtl:-scale-x-100" />
+                  <ExternalLinkIcon
+                    aria-hidden="true"
+                    className="size-3 shrink-0 rtl:-scale-x-100"
+                  />
                 </a>
               ) : (
                 <span className="truncate">{link}</span>
@@ -128,10 +131,10 @@ export function ResumeDetails({
 }) {
   const headingId = useId();
   const supportingSections = [
-    { title: 'Certifications', icon: Award, items: resume.certifications },
-    { title: 'Awards', icon: Award, items: resume.awards ?? [] },
-    { title: 'Publications', icon: FileText, items: resume.publications ?? [] },
-    { title: 'Languages', icon: Languages, items: resume.languages },
+    { title: 'Certifications', icon: AwardIcon, items: resume.certifications },
+    { title: 'Awards', icon: AwardIcon, items: resume.awards ?? [] },
+    { title: 'Publications', icon: FileTextIcon, items: resume.publications ?? [] },
+    { title: 'Languages', icon: LanguagesIcon, items: resume.languages },
   ].filter(({ items }) => showEmptySections || items.length > 0);
 
   return (
@@ -162,7 +165,7 @@ export function ResumeDetails({
       </header>
 
       <ProfileSection
-        icon={FileText}
+        icon={FileTextIcon}
         title="Summary"
         empty={!resume.summary}
         showEmpty={showEmptySections}
@@ -174,7 +177,7 @@ export function ResumeDetails({
       </ProfileSection>
 
       <ProfileSection
-        icon={Wrench}
+        icon={WrenchIcon}
         title="Skills"
         count={resume.skills.length}
         empty={resume.skills.length === 0}
@@ -197,7 +200,7 @@ export function ResumeDetails({
       </ProfileSection>
 
       <ProfileSection
-        icon={BriefcaseBusiness}
+        icon={BriefcaseBusinessIcon}
         title="Experience"
         count={resume.experience.length}
         empty={resume.experience.length === 0}
@@ -248,7 +251,7 @@ export function ResumeDetails({
       </ProfileSection>
 
       <ProfileSection
-        icon={GraduationCap}
+        icon={GraduationCapIcon}
         title="Education"
         count={resume.education.length}
         empty={resume.education.length === 0}
@@ -271,7 +274,7 @@ export function ResumeDetails({
       </ProfileSection>
 
       <ProfileSection
-        icon={Sparkles}
+        icon={SparklesIcon}
         title="Projects"
         count={resume.projects.length}
         empty={resume.projects.length === 0}
@@ -296,7 +299,10 @@ export function ResumeDetails({
                         rel="noopener noreferrer"
                         aria-label={`Open ${project.name || 'project'} in a new tab`}
                       >
-                        <ExternalLink aria-hidden="true" className="size-3.5 rtl:-scale-x-100" />
+                        <ExternalLinkIcon
+                          aria-hidden="true"
+                          className="size-3.5 rtl:-scale-x-100"
+                        />
                       </a>
                     )}
                   </header>

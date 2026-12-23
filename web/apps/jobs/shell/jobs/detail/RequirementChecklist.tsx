@@ -11,7 +11,7 @@
  * gaps would be a claim the data does not support.
  */
 
-import { Check, ListChecks, Minus, X } from 'lucide-react';
+import { CheckIcon, ListChecksIcon, MinusIcon, XIcon } from 'lucide-react';
 import type { JobRequirementVerdict } from '@jobs/lib/types/jobTypes';
 import { AnalysisDebugFooter } from '@jobs/components/AnalysisDebugFooter';
 import { cn } from '@/lib/utils/cn';
@@ -45,11 +45,11 @@ function RequirementRow({ verdict }: { verdict: JobRequirementVerdict }) {
         )}
       >
         {met ? (
-          <Check className="size-3.5" />
+          <CheckIcon className="size-3.5" />
         ) : unevaluable ? (
-          <Minus className="size-3" />
+          <MinusIcon className="size-3" />
         ) : (
-          <X className="size-3.5" />
+          <XIcon className="size-3.5" />
         )}
       </span>
       <span className="min-w-0 flex-1">
@@ -107,7 +107,7 @@ export function RequirementChecklist({
   return (
     <section className={cn('jobs-card p-4', className)}>
       <div className="mb-1 flex items-center justify-between gap-3">
-        <SectionHeading icon={ListChecks}>Requirements</SectionHeading>
+        <SectionHeading icon={ListChecksIcon}>Requirements</SectionHeading>
         {evaluable.length > 0 && (
           <span className="mb-2 shrink-0 text-[length:var(--fs-xs)] tabular-nums text-ink3">
             {met} of {evaluable.length} evidenced

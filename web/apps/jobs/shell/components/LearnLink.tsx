@@ -1,5 +1,5 @@
 import type { AnchorHTMLAttributes, MouseEvent } from 'react';
-import { useOptionalWorkspaceNavigation } from '@/store/workspace';
+import { useOptionalWorkspaceNavigation } from '@/shell/jobsHostSeam';
 
 type LearnLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string };
 

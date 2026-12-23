@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { AlarmClock, Check, ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  CheckIcon,
+  ClipboardListIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   addApplicationReminder,
@@ -13,10 +22,8 @@ import {
   listInterviewPrepNotes,
   updateInterviewPrepNote,
   type ApplicationEventItem,
-  type DueReminderItem,
   type InterviewPrepNoteRecord,
   type SearchFunnelAnalytics,
-  type StaleApplicationNudge,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { Button } from '@linearbits/shared/ui/formControls';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
@@ -326,7 +333,7 @@ export function ApplicationDetailFeatures({
       <section data-application-section="Reminders" tabIndex={-1} className={SECTION}>
         <div className="ad-section__head">
           <h3 className="ad-section__title">
-            <AlarmClock aria-hidden />
+            <AlarmClockIcon aria-hidden />
             Reminders
           </h3>
         </div>
@@ -354,7 +361,7 @@ export function ApplicationDetailFeatures({
               className="h-8 rounded-theme border border-edge bg-panel px-2 text-[length:var(--fs-xs)] text-ink"
             />
             <Button type="submit" size="xs" disabled={busy || !remNote.trim()}>
-              <Plus className="mr-1 h-3 w-3" aria-hidden />
+              <PlusIcon className="mr-1 h-3 w-3" aria-hidden />
               Remind
             </Button>
           </form>
@@ -388,13 +395,14 @@ export function ApplicationDetailFeatures({
                 </div>
                 {!r.completedAt && canWrite && (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     onClick={() => void handleCompleteReminder(r.id)}
                     disabled={busy}
                     aria-label={`Mark “${r.note}” complete`}
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-good disabled:opacity-50"
                   >
-                    <Check className="h-3.5 w-3.5" aria-hidden />
+                    <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 )}
               </li>
@@ -406,12 +414,12 @@ export function ApplicationDetailFeatures({
       <section data-application-section="Interview prep" tabIndex={-1} className={SECTION}>
         <div className="ad-section__head">
           <h3 className="ad-section__title">
-            <ClipboardList aria-hidden />
+            <ClipboardListIcon aria-hidden />
             Interview prep & debriefs
           </h3>
           {canWrite && !prepOpen ? (
             <Button size="xs" variant="quiet" onClick={() => setAddingPrep(true)}>
-              <Plus className="mr-1 h-3 w-3" aria-hidden />
+              <PlusIcon className="mr-1 h-3 w-3" aria-hidden />
               Add a round
             </Button>
           ) : null}
@@ -524,22 +532,24 @@ export function ApplicationDetailFeatures({
                     {canWrite && (
                       <span className="flex shrink-0">
                         <button
+                          tabIndex={busy ? -1 : 0}
                           type="button"
                           onClick={() => setEditingPrepId(p.id)}
                           disabled={busy}
                           aria-label={`Edit ${p.roundName}`}
                           className="grid h-7 w-7 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink disabled:opacity-50"
                         >
-                          <Pencil className="h-3.5 w-3.5" aria-hidden />
+                          <PencilIcon className="h-3.5 w-3.5" aria-hidden />
                         </button>
                         <button
+                          tabIndex={busy ? -1 : 0}
                           type="button"
                           onClick={() => void handleDeletePrep(p)}
                           disabled={busy}
                           aria-label={`Delete ${p.roundName}`}
                           className="grid h-7 w-7 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-bad disabled:opacity-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                          <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
                         </button>
                       </span>
                     )}
@@ -561,28 +571,26 @@ export function usePipelineIntel(signedIn: boolean): {
   funnel: SearchFunnelAnalytics | null;
   nudges: number;
 } {
-  const [funnel, setFunnel] = useState<SearchFunnelAnalytics | null>(null);
-  const [nudges, setNudges] = useState<{
-    reminders: DueReminderItem[];
-    staleApplications: StaleApplicationNudge[];
-  } | null>(null);
-
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    void Promise.allSettled([getAnalyticsFunnel(90), getPipelineNudges()]).then(([fRes, nRes]) => {
-      if (!active) return;
-      if (fRes.status === 'fulfilled' && fRes.value) setFunnel(fRes.value);
-      if (nRes.status === 'fulfilled' && nRes.value) setNudges(nRes.value);
-    });
-    return () => {
-      active = false;
-    };
-  }, [signedIn]);
-
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'pipeline-intel'],
+      queryFn: async () => {
+        const [fRes, nRes] = await Promise.allSettled([
+          getAnalyticsFunnel(90),
+          getPipelineNudges(),
+        ]);
+        const n = nRes.status === 'fulfilled' ? nRes.value : null;
+        return {
+          funnel: fRes.status === 'fulfilled' ? (fRes.value ?? null) : null,
+          nudges: (n?.reminders.length ?? 0) + (n?.staleApplications.length ?? 0),
+        };
+      },
+      enabled: signedIn,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
   if (!signedIn) return { funnel: null, nudges: 0 };
-  return {
-    funnel,
-    nudges: (nudges?.reminders.length ?? 0) + (nudges?.staleApplications.length ?? 0),
-  };
+  return query.data ?? { funnel: null, nudges: 0 };
 }

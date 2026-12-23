@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import {
-  Check,
-  ChevronDown,
-  Clock3,
-  Copy,
-  ExternalLink,
-  Loader2,
-  Mail,
-  Send,
-  Sparkles,
-  UserRound,
+  CheckIcon,
+  ChevronDownIcon,
+  Clock3Icon,
+  CopyIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  MailIcon,
+  SendIcon,
+  SparklesIcon,
+  UserRoundIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -195,7 +195,7 @@ export function FollowUpRow({
           </div>
           {recipient ? (
             <span className="flex min-w-0 items-center gap-1.5 text-ink2">
-              <UserRound className="h-3 w-3 shrink-0" aria-hidden />
+              <UserRoundIcon className="h-3 w-3 shrink-0" aria-hidden />
               {recipient}
             </span>
           ) : null}
@@ -218,17 +218,21 @@ export function FollowUpRow({
       </p>
       <div className="min-w-0 rounded-md bg-[var(--jobs-muted-fill)]">
         <button
+          tabIndex={0}
           type="button"
           aria-expanded={preview}
           onClick={() => setPreview(!preview)}
           className="flex w-full min-w-0 items-center gap-2 px-2.5 py-2 text-left text-ink2 hover:text-ink"
         >
-          <Mail className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <MailIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span className={preview ? 'min-w-0 flex-1 font-medium' : 'flex-1 truncate'}>
             {item.suggestedSubject || 'Message draft'}
           </span>
           <span className="text-[11px]">{preview ? 'Hide draft' : 'Preview'}</span>
-          <ChevronDown aria-hidden className={preview ? 'h-3.5 w-3.5 rotate-180' : 'h-3.5 w-3.5'} />
+          <ChevronDownIcon
+            aria-hidden
+            className={preview ? 'h-3.5 w-3.5 rotate-180' : 'h-3.5 w-3.5'}
+          />
         </button>
         {preview ? (
           <p className="select-text whitespace-pre-wrap border-t border-edge px-3 py-2 leading-relaxed text-ink">
@@ -261,24 +265,24 @@ export function FollowUpRow({
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
         <Button size="xs" variant="primary" disabled={busy} onClick={onCompose}>
-          <Send className="h-3 w-3" aria-hidden />
+          <SendIcon className="h-3 w-3" aria-hidden />
           Draft email
         </Button>
         <Button size="xs" variant="quiet" disabled={busy} onClick={() => void copyDraft()}>
-          <Copy className="h-3 w-3" aria-hidden />
+          <CopyIcon className="h-3 w-3" aria-hidden />
           Copy
         </Button>
         <Button size="xs" variant="quiet" disabled={busy} onClick={() => void run('polish_ai')}>
           {pending === 'polish_ai' ? (
-            <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+            <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
           ) : (
-            <Sparkles className="h-3 w-3" aria-hidden />
+            <SparklesIcon className="h-3 w-3" aria-hidden />
           )}
           Polish
         </Button>
         {linkedIn ? (
           <Button size="xs" variant="quiet" disabled={busy} onClick={openLinkedIn}>
-            <ExternalLink className="h-3 w-3" aria-hidden />
+            <ExternalLinkIcon className="h-3 w-3" aria-hidden />
             Copy &amp; LinkedIn
           </Button>
         ) : null}
@@ -289,14 +293,14 @@ export function FollowUpRow({
         ) : null}
         <span className="ml-auto flex items-center gap-1">
           <Button size="xs" variant="quiet" disabled={busy} onClick={() => void run('snooze')}>
-            <Clock3 className="h-3 w-3" aria-hidden />
+            <Clock3Icon className="h-3 w-3" aria-hidden />
             Snooze 3d
           </Button>
           <Button size="xs" variant="quiet" disabled={busy} onClick={() => void run('done')}>
             {pending === 'done' ? (
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
             ) : (
-              <Check className="h-3 w-3" aria-hidden />
+              <CheckIcon className="h-3 w-3" aria-hidden />
             )}
             Done
           </Button>

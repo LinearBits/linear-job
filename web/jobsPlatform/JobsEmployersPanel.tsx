@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, ExternalLink, ShieldX } from 'lucide-react';
+import { BadgeCheckIcon, ExternalLinkIcon, ShieldXIcon } from 'lucide-react';
 import { cn } from '@linearbits/shared/ui/cn';
 import {
   useLatestRequest,
@@ -93,7 +93,7 @@ export function JobsEmployersPanel({
               className="inline-flex items-center gap-1 font-mono text-[11px] text-accent hover:underline"
             >
               {row.claimedDomain}
-              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              <ExternalLinkIcon className="h-3 w-3" aria-hidden="true" />
             </a>
           ) : (
             <span className="text-ink3">None claimed</span>
@@ -112,6 +112,7 @@ export function JobsEmployersPanel({
         cell: (row) => (
           <span className="flex justify-end gap-1">
             <button
+              tabIndex={0}
               type="button"
               className={btnCls}
               onClick={(event) => {
@@ -119,11 +120,12 @@ export function JobsEmployersPanel({
                 setDecision({ org: row, approved: true });
               }}
             >
-              <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <BadgeCheckIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Approve
               <span className="sr-only"> {row.name}</span>
             </button>
             <button
+              tabIndex={0}
               type="button"
               className={cn(btnCls, 'hover:text-bad')}
               onClick={(event) => {
@@ -131,7 +133,7 @@ export function JobsEmployersPanel({
                 setDecision({ org: row, approved: false });
               }}
             >
-              <ShieldX className="h-3.5 w-3.5" aria-hidden="true" />
+              <ShieldXIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Reject
               <span className="sr-only"> {row.name}</span>
             </button>

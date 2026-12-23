@@ -6,6 +6,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthApi } from '@/platform/session/authContext';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
 import { computeAccountFingerprint } from './accountFingerprint';
 import {
@@ -254,7 +255,8 @@ describe('useCompanionBridge application changes', () => {
   it('hands the Companion’s changed application ids to subscribers', () => {
     vi.spyOn(window, 'postMessage').mockImplementation(() => {});
     const listener = vi.fn();
-    const stop = onCompanionApplicationsChanged(listener);
+    const runtime = createTestRuntime();
+    const stop = onCompanionApplicationsChanged(listener, runtime);
     fromExtension({ type: 'applicationsChanged', ids: ['app-1', 'app-2', 'app-1', 7, ''] });
     expect(listener).toHaveBeenCalledWith(['app-1', 'app-2']);
     stop();

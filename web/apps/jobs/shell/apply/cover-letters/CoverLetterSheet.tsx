@@ -1,5 +1,13 @@
 import { useId, useRef, type RefObject } from 'react';
-import { Copy, CopyPlus, Download, FileText, Loader2, Pencil, Trash2 } from 'lucide-react';
+import {
+  CopyIcon,
+  CopyPlusIcon,
+  DownloadIcon,
+  FileTextIcon,
+  Loader2Icon,
+  PencilIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { COVER_LETTER_TONES, type CoverLetter } from '@jobs/shell/hub/auto-apply/autoApplyApi';
@@ -77,13 +85,18 @@ export function CoverLetterSheet({
     <SideSheet
       title={editing ? 'Edit letter' : letterTitle(openLetter)}
       subtitle={letterMeta(openLetter)}
-      icon={FileText}
+      icon={FileTextIcon}
       onClose={onClose}
       footer={
         editing ? (
           <>
             <LetterStats text={editBody} className="mr-auto" />
-            <button type="button" onClick={onCancelEdit} className={APPLY_BTN_SECONDARY}>
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={onCancelEdit}
+              className={APPLY_BTN_SECONDARY}
+            >
               Cancel
             </button>
             <button
@@ -95,10 +108,11 @@ export function CoverLetterSheet({
                 Boolean(editTooLong) ||
                 hasLetterPlaceholders(editBody)
               }
+              tabIndex={0}
               {...(hasLetterPlaceholders(editBody) ? { 'aria-describedby': editWarningId } : {})}
               className={APPLY_BTN_PRIMARY}
             >
-              {savingEdit && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
+              {savingEdit && <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />}
               Save
             </button>
           </>
@@ -108,6 +122,7 @@ export function CoverLetterSheet({
               Delete this letter? This can’t be undone.
             </span>
             <button
+              tabIndex={deletingCurrent ? -1 : 0}
               type="button"
               disabled={deletingCurrent}
               onClick={onCancelDelete}
@@ -116,15 +131,16 @@ export function CoverLetterSheet({
               Keep
             </button>
             <button
+              tabIndex={deletingCurrent ? -1 : 0}
               type="button"
               disabled={deletingCurrent}
               onClick={() => onConfirmDelete(openLetter.id)}
               className={cn(APPLY_BTN_SECONDARY, 'border-bad/40 text-bad hover:text-bad')}
             >
               {deletingCurrent ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
               )}
               Delete
             </button>
@@ -136,7 +152,7 @@ export function CoverLetterSheet({
               {(close) => (
                 <>
                   <MenuItem
-                    icon={CopyPlus}
+                    icon={CopyPlusIcon}
                     label="Duplicate"
                     hint="Save a copy to start a variant"
                     disabled={duplicatingAny}
@@ -144,14 +160,14 @@ export function CoverLetterSheet({
                     onClick={() => onDuplicate(openLetter)}
                   />
                   <MenuItem
-                    icon={Download}
+                    icon={DownloadIcon}
                     label="Download .txt"
                     hint="Plain text for any application form"
                     close={close}
                     onClick={() => downloadLetterTxt(letterTitle(openLetter), openLetter.body)}
                   />
                   <MenuItem
-                    icon={Trash2}
+                    icon={Trash2Icon}
                     label="Delete"
                     hint="Remove this letter for good"
                     disabled={deletingAny}
@@ -162,19 +178,21 @@ export function CoverLetterSheet({
               )}
             </MoreMenu>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onCopy(openLetter.body)}
               className={APPLY_BTN_SECONDARY}
             >
-              <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <CopyIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               Copy
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onStartEdit(openLetter)}
               className={APPLY_BTN_PRIMARY}
             >
-              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <PencilIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
               Edit
             </button>
           </>

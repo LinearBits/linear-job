@@ -1,15 +1,15 @@
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Check,
-  Copy,
-  Download,
-  ListChecks,
-  Loader2,
-  PenLine,
-  Save,
-  Sparkles,
-  Wand2,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  PenLineIcon,
+  SaveIcon,
+  SparklesIcon,
+  Wand2Icon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { ProLockBadge } from '@linearbits/design/components/ProLockBadge';
@@ -151,6 +151,7 @@ export function CoverLetterComposer({
 
   const connectAction = connectAi ? (
     <button
+      tabIndex={0}
       type="button"
       onClick={() =>
         connectAi.openConnectAi({
@@ -186,16 +187,17 @@ export function CoverLetterComposer({
   return (
     <ApplyCard
       title="New cover letter"
-      icon={PenLine}
+      icon={PenLineIcon}
       actions={
         <>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => setShowKit((v) => !v)}
             aria-expanded={showKit}
             className={APPLY_BTN_SOFT}
           >
-            <ListChecks className="h-3.5 w-3.5" aria-hidden />
+            <ListChecksIcon className="h-3.5 w-3.5" aria-hidden />
             {showKit ? 'Hide guided sections' : 'Guided sections'}
           </button>
           <StarterPicker
@@ -284,12 +286,13 @@ export function CoverLetterComposer({
           <div className="flex shrink-0 flex-wrap items-center gap-1.5">
             {hostedDrafts ? (
               <button
+                tabIndex={generating || !resumeId || !jobId ? -1 : 0}
                 type="button"
                 onClick={() => onGenerate(true)}
                 disabled={generating || !resumeId || !jobId}
                 className={APPLY_BTN_SECONDARY}
               >
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
                 Generate hosted letter
               </button>
             ) : null}
@@ -297,13 +300,14 @@ export function CoverLetterComposer({
               type="button"
               onClick={() => onGenerate()}
               disabled={generating || !resumeId || !jobId || aiLocked}
+              tabIndex={generating || !resumeId || !jobId || aiLocked ? -1 : 0}
               {...(generateBlocker ? { 'aria-describedby': generateHintId } : {})}
               className={cn(APPLY_BTN_SECONDARY, 'relative')}
             >
               {generating ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               Generate with AI
               {aiLocked && aiAccess === 'upgrade' ? <ProLockBadge /> : null}
@@ -335,6 +339,7 @@ export function CoverLetterComposer({
             <p className="text-[12px] text-ink3">{coverLetterKit.description}</p>
             <SectionKitEditor kit={coverLetterKit} value={kitValue} onChange={setKitValue} />
             <button
+              tabIndex={0}
               type="button"
               onClick={() => {
                 onReplaceDraft(
@@ -369,6 +374,7 @@ export function CoverLetterComposer({
             <div className="flex flex-wrap items-center gap-1">
               {QUICK_REFINE_PROMPTS.map((preset) => (
                 <button
+                  tabIndex={refining ? -1 : 0}
                   key={preset.label}
                   type="button"
                   disabled={refining}
@@ -394,6 +400,7 @@ export function CoverLetterComposer({
                 }}
               />
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onRefine}
                 disabled={refining || !refineInstruction.trim()}
@@ -401,9 +408,9 @@ export function CoverLetterComposer({
                 className={APPLY_BTN_SECONDARY}
               >
                 {refining ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <Wand2 className="h-3.5 w-3.5" aria-hidden />
+                  <Wand2Icon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 Refine
               </button>
@@ -423,7 +430,7 @@ export function CoverLetterComposer({
               </>
             ) : (
               <span className="inline-flex items-center gap-1 text-good">
-                <Check className="size-3.5" aria-hidden />
+                <CheckIcon className="size-3.5" aria-hidden />
                 Cliché check clean — direct, specific phrasing
               </span>
             )}
@@ -443,14 +450,14 @@ export function CoverLetterComposer({
                   {(close) => (
                     <>
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label="Download .txt"
                         hint="Plain text for any application form"
                         close={close}
                         onClick={() => downloadLetterTxt(draftFileTitle, draft)}
                       />
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label="Download .md"
                         hint="Markdown document with title heading"
                         close={close}
@@ -460,11 +467,12 @@ export function CoverLetterComposer({
                   )}
                 </MoreMenu>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onCopyDraft(draft)}
                   className={APPLY_BTN_SECONDARY}
                 >
-                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                  <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                   Copy
                 </button>
               </>
@@ -475,13 +483,14 @@ export function CoverLetterComposer({
               disabled={
                 saving || !draft.trim() || Boolean(draftTooLong) || hasLetterPlaceholders(draft)
               }
+              tabIndex={0}
               {...(hasLetterPlaceholders(draft) ? { 'aria-describedby': draftWarningId } : {})}
               className={APPLY_BTN_PRIMARY}
             >
               {saving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Save className="h-3.5 w-3.5" aria-hidden />
+                <SaveIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               Save cover letter
             </button>

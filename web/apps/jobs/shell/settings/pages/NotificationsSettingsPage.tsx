@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BellRing, Briefcase, Inbox, UserCircle } from 'lucide-react';
+import { BellRingIcon, BriefcaseIcon, InboxIcon, UserCircleIcon } from 'lucide-react';
 import { profilePathForMode } from '@/lib/navigation/productMode';
 import { JobsNotificationPreferencesSection } from '@/shell/jobsSettingsSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -19,13 +19,13 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: `${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.pipeline)}#inbox-forwarding`,
     label: 'Apply inbox forwarding',
     description: 'Forward employer replies directly to your personal email.',
-    icon: Inbox,
+    icon: InboxIcon,
   },
   {
     to: `${JOBS_PATHS.employer}/settings#personal-settings`,
     label: 'Employer hiring notifications',
     description: 'Configure per-organization applicant and interview alerts.',
-    icon: Briefcase,
+    icon: BriefcaseIcon,
   },
 ];
 
@@ -51,21 +51,21 @@ export function NotificationsSettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={BellRing}
+      icon={BellRingIcon}
       title="Notifications"
       description="Choose how quickly employer replies, interview requests, stage changes, and new job matches reach you."
       sections={signedIn ? sections : undefined}
       relatedLinks={RELATED}
       actions={
         <LearnLink href={`${profilePathForMode('jobs')}#notifications`} className="jobs-btn-soft">
-          <UserCircle className="size-3.5" aria-hidden />
+          <UserCircleIcon className="size-3.5" aria-hidden />
           <span>Account emails</span>
         </LearnLink>
       }
     >
       {!signedIn ? (
         <GuestAccountNotice
-          icon={<BellRing className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<BellRingIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to manage notifications"
           lede="Delivery cadences, quiet hours, and Telegram summaries are saved to your LinearBits account."
         />

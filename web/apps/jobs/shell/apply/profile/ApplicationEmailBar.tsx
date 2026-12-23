@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Copy, Mail, Puzzle } from 'lucide-react';
+import { CopyIcon, MailIcon, PuzzleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
@@ -24,7 +24,7 @@ export function ApplicationEmailBar({
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-[var(--jobs-hairline)] pb-3">
       <div className="flex min-w-0 flex-[1_1_16rem] items-start gap-2.5">
-        <Mail className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
+        <MailIcon className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-[length:var(--fs-xs)] font-semibold text-ink">Application email</p>
           {inboxAddress ? (
@@ -42,13 +42,14 @@ export function ApplicationEmailBar({
                 )}
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onCopyAddress(inboxAddress)}
                 aria-label="Copy application email"
                 title="Copy application email"
                 className="grid size-7 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] max-sm:size-10"
               >
-                <Copy className="size-3.5" aria-hidden />
+                <CopyIcon className="size-3.5" aria-hidden />
               </button>
             </p>
           ) : (
@@ -83,7 +84,7 @@ export function ApplicationEmailBar({
           onClick={guardUnsavedLinkClick}
           className="inline-flex shrink-0 items-center gap-1 text-[12px] font-medium text-ink2 hover:text-ink hover:underline max-sm:min-h-10"
         >
-          <Puzzle className="size-3" aria-hidden />
+          <PuzzleIcon className="size-3" aria-hidden />
           Use in the extension
         </Link>
       </div>

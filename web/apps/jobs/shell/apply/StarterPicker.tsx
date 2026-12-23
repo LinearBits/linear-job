@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Search } from 'lucide-react';
+import { BookOpenIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
@@ -35,7 +35,7 @@ export function StarterPicker({
     <FilterDropdown
       label={`Samples · ${items.length}`}
       ariaLabel={`Samples · ${items.length} — ${label}`}
-      icon={BookOpen}
+      icon={BookOpenIcon}
       align="end"
       width={560}
     >
@@ -103,7 +103,7 @@ function StarterPanel({
         ) : null}
       </p>
       <div className="relative">
-        <Search
+        <SearchIcon
           className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
           aria-hidden
         />
@@ -119,6 +119,7 @@ function StarterPanel({
       <div className="flex flex-wrap gap-1" role="group" aria-label="Sample categories">
         {[{ id: 'all', label: 'All' }, ...categories].map((item) => (
           <button
+            tabIndex={0}
             key={item.id}
             type="button"
             aria-pressed={category === item.id}
@@ -140,6 +141,7 @@ function StarterPanel({
             {visible.map((item) => (
               <li key={item.id} className="border-b border-[var(--jobs-hairline)] last:border-b-0">
                 <button
+                  tabIndex={0}
                   type="button"
                   aria-current={picked.id === item.id ? 'true' : undefined}
                   className={cn(
@@ -165,7 +167,12 @@ function StarterPanel({
               <strong className="text-[length:var(--fs-xs)] font-semibold text-ink">
                 {picked.title}
               </strong>
-              <button type="button" className={APPLY_BTN_PRIMARY} onClick={() => onUse(picked.id)}>
+              <button
+                tabIndex={0}
+                type="button"
+                className={APPLY_BTN_PRIMARY}
+                onClick={() => onUse(picked.id)}
+              >
                 Use sample
               </button>
             </div>
@@ -180,6 +187,7 @@ function StarterPanel({
             {query.trim() ? `No samples match “${query.trim()}”.` : 'No samples in this category.'}
           </p>
           <button
+            tabIndex={0}
             type="button"
             className="rounded-sm font-medium text-ink2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             onClick={() => {

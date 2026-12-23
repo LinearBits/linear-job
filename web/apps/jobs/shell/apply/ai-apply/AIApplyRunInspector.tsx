@@ -1,8 +1,13 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, Check, CheckCircle2, Clock, ExternalLink, KeyRound,
-  Loader2, Mail, ShieldAlert, ShieldCheck, Sparkles,
+  AlertTriangleIcon,
+  CheckCircle2Icon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  MailIcon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS, searchJobPath } from '@jobs/jobsPaths';
@@ -13,22 +18,17 @@ import {
   suggestAnswer,
   type AnswerCategory,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import {
-  APPLY_BTN_PRIMARY, APPLY_BTN_SECONDARY, APPLY_BTN_SOFT, APPLY_EYEBROW, APPLY_INPUT, APPLY_TEXTAREA,
-} from '../applyUi';
+import { APPLY_BTN_SECONDARY, APPLY_BTN_SOFT } from '../applyUi';
 import { ANSWER_MAX_CHARS, overLimitMessage, unfinishedTemplateMessage } from '../applyLimits';
 import {
   canceledReason,
-  revealSiteAccountPassword,
   updateSiteAccountPassword,
   type AIApplyRun,
   type SiteAccount,
 } from './aiApplyApi';
 import { formatRunDiagnosticBundle } from './aiApplyDiagnostic';
 import {
-  ANSWER_CATEGORIES,
   APPLY_STAGES,
-  STEP_COPY,
   applyHost,
   blockerGuidance,
   canRetryRun,
@@ -38,23 +38,22 @@ import {
   matchingSiteAccount,
   needsReviewBeforeRetry,
   NO_AI_DRAFT,
-  queuedRunDetail,
   runProgress,
   runRootCause,
-  siteAccountStatusLabel,
-  stepTime,
   timeAgo,
-  unmentionedProviders,
 } from './aiApplyHelpers';
 import { safeExternalUrl } from '@jobs/lib/utils/url';
-import { AIApplySecretValue } from './AIApplySecretValue';
 import { AIApplyRunApplication } from './AIApplyRunApplication';
 import { runStatusWord } from './AIApplyRunRow';
 import { AIApplyAnswerApproval } from './AIApplyAnswerApproval';
 import { AIApplyRunScreenshots } from './AIApplyRunScreenshots';
 import { awaitingAnswerApproval } from './aiApplyReviewApi';
-
-const BLOCK = 'flex flex-col gap-2 border-t border-[var(--jobs-hairline)] pt-3';
+import {
+  AIApplyRunAccountBlocker,
+  AIApplyRunAnswerBlocker,
+  AIApplyRunFooterActions,
+  AIApplyRunSteps,
+} from './AIApplyRunInspectorParts';
 
 export interface AIApplyRunInspectorProps {
   run: AIApplyRun | null;
@@ -279,7 +278,10 @@ export function AIApplyRunInspector({
             <p className="mt-0.5 text-[12px] leading-4 text-ink3">
               <span className={cn('font-medium', status.tone)}>
                 {run.status === 'running' ? (
-                  <Loader2 className="mr-1 inline size-3 animate-spin align-[-2px]" aria-hidden />
+                  <Loader2Icon
+                    className="mr-1 inline size-3 animate-spin align-[-2px]"
+                    aria-hidden
+                  />
                 ) : null}
                 {status.label}
               </span>
@@ -301,15 +303,16 @@ export function AIApplyRunInspector({
         </div>
         {externalUrl && run.channel === 'browser' ? (
           <button
+            tabIndex={openingTab ? -1 : 0}
             type="button"
             className={cn(APPLY_BTN_SECONDARY, 'self-start')}
             disabled={openingTab}
             onClick={() => void handleOpenTab()}
           >
             {openingTab ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <ExternalLink className="size-3.5" aria-hidden />
+              <ExternalLinkIcon className="size-3.5" aria-hidden />
             )}
             Open employer tab
           </button>
@@ -358,7 +361,7 @@ export function AIApplyRunInspector({
 
       {run.status === 'submitted' ? (
         <div className="flex items-start gap-2">
-          <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />
+          <CheckCircle2Icon className="mt-0.5 size-4 shrink-0 text-good" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-[length:var(--fs-xs)] font-medium text-ink">Application confirmed</p>
             <p className="mt-0.5 text-[12px] leading-4 text-ink2">
@@ -369,8 +372,13 @@ export function AIApplyRunInspector({
             </p>
           </div>
           {onViewProof ? (
-            <button type="button" className={APPLY_BTN_SOFT} onClick={() => onViewProof(run)}>
-              <ShieldCheck className="size-3.5" aria-hidden />
+            <button
+              tabIndex={0}
+              type="button"
+              className={APPLY_BTN_SOFT}
+              onClick={() => onViewProof(run)}
+            >
+              <ShieldCheckIcon className="size-3.5" aria-hidden />
               Proof
             </button>
           ) : null}
@@ -385,9 +393,9 @@ export function AIApplyRunInspector({
         <div className="flex flex-col gap-2">
           <div className="flex items-start gap-2">
             {run.status === 'needs_user' ? (
-              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
+              <AlertTriangleIcon className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
             ) : (
-              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />
+              <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />
             )}
             <div className="min-w-0 flex-1">
               <p className="text-[length:var(--fs-xs)] font-medium text-ink">{guidance.title}</p>
@@ -403,6 +411,7 @@ export function AIApplyRunInspector({
             </span>
             <span aria-hidden>·</span>
             <button
+              tabIndex={0}
               type="button"
               data-testid="copy-run-diagnostic"
               className="font-medium text-ink2 underline-offset-2 hover:text-ink hover:underline"
@@ -417,7 +426,7 @@ export function AIApplyRunInspector({
           </div>
           {run.reason === 'verification' ? (
             <Link to={JOBS_PATHS.inbox} className={cn(APPLY_BTN_SOFT, 'self-start')}>
-              <Mail className="size-3.5" aria-hidden />
+              <MailIcon className="size-3.5" aria-hidden />
               Open Jobs inbox
             </Link>
           ) : null}
@@ -433,310 +442,59 @@ export function AIApplyRunInspector({
       />
 
       {blocked && unknownQuestion ? (
-        <div className={BLOCK}>
-          <div className="flex items-start justify-between gap-2">
-            <p className="min-w-0 text-[12px] font-medium leading-4 text-ink">
-              “{unknownQuestion}”
-            </p>
-            <button
-              type="button"
-              className={APPLY_BTN_SOFT}
-              disabled={suggesting || pending}
-              onClick={() => void handleSuggestAnswer()}
-            >
-              {suggesting ? (
-                <Loader2 className="size-3 animate-spin" aria-hidden />
-              ) : (
-                <Sparkles className="size-3" aria-hidden />
-              )}
-              Draft with AI
-            </button>
-          </div>
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2">
-              <label htmlFor={answerFieldId} className="text-[length:var(--fs-2xs)] text-ink3">
-                Your reusable answer
-              </label>
-              <select
-                aria-label="Answer category"
-                className="h-6 rounded-md border-0 bg-transparent pr-1 text-right text-[length:var(--fs-2xs)] text-ink2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                value={answerCategory}
-                disabled={pending}
-                onChange={(event) => setAnswerCategory(event.target.value as AnswerCategory)}
-              >
-                {ANSWER_CATEGORIES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <textarea
-              id={answerFieldId}
-              rows={2}
-              className={APPLY_TEXTAREA}
-              placeholder="Type the answer AI Apply should use…"
-              value={answerText}
-              disabled={pending}
-              onChange={(event) => {
-                setAnswerText(event.target.value);
-                if (answerNotice?.kind === 'err') setAnswerNotice(null);
-              }}
-              {...(answerNotice?.kind === 'err' || answerTooLong
-                ? { 'aria-invalid': true, 'aria-describedby': answerNoticeId }
-                : {})}
-            />
-          </div>
-          {answerNotice ? (
-            <p
-              id={answerNoticeId}
-              role={answerNotice.kind === 'err' ? 'alert' : 'status'}
-              className={cn(
-                'text-[length:var(--fs-2xs)]',
-                answerNotice.kind === 'err' ? 'text-bad' : 'text-good',
-              )}
-            >
-              {answerNotice.text}
-            </p>
-          ) : answerTooLong ? (
-            <p id={answerNoticeId} className="text-[length:var(--fs-2xs)] text-bad">
-              {answerTooLong}
-            </p>
-          ) : null}
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
-            <button
-              type="button"
-              className={APPLY_BTN_SECONDARY}
-              disabled={!answerText.trim() || pending}
-              onClick={() => void handleSaveAnswer(false)}
-            >
-              Save to Answer Library
-            </button>
-            {answerRetryOffered ? (
-              <button
-                type="button"
-                className={APPLY_BTN_PRIMARY}
-                disabled={!answerText.trim() || pending}
-                onClick={() => void handleSaveAnswer(true)}
-              >
-                {savingAnswer ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                ) : (
-                  <Check className="size-3.5" aria-hidden />
-                )}
-                Save answer &amp; Retry
-              </button>
-            ) : null}
-          </div>
-        </div>
+        <AIApplyRunAnswerBlocker
+          unknownQuestion={unknownQuestion}
+          answerFieldId={answerFieldId}
+          answerNoticeId={answerNoticeId}
+          answerCategory={answerCategory}
+          answerText={answerText}
+          answerNotice={answerNotice}
+          answerTooLong={answerTooLong}
+          suggesting={suggesting}
+          savingAnswer={savingAnswer}
+          pending={pending}
+          answerRetryOffered={answerRetryOffered}
+          onSuggest={() => void handleSuggestAnswer()}
+          onCategoryChange={setAnswerCategory}
+          onTextChange={(next) => {
+            setAnswerText(next);
+            if (answerNotice?.kind === 'err') setAnswerNotice(null);
+          }}
+          onSave={(andRetry) => void handleSaveAnswer(andRetry)}
+        />
       ) : null}
 
       {blocked && accountBlocker ? (
-        <div className={BLOCK}>
-          <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px] font-medium text-ink">
-              <KeyRound className="size-3.5 shrink-0 text-ink3" aria-hidden />
-              <span className="truncate">
-                {siteAccount
-                  ? siteAccount.siteLabel || siteAccount.siteKey
-                  : 'No saved employer account matched'}
-              </span>
-            </span>
-            <button
-              type="button"
-              className="shrink-0 text-[12px] font-medium text-ink2 hover:text-ink hover:underline"
-              onClick={onOpenSetup}
-            >
-              Site accounts
-            </button>
-          </div>
-          {siteAccount ? (
-            <>
-              <p className="text-[length:var(--fs-2xs)] text-ink3">
-                {siteAccount.username} · {siteAccountStatusLabel(siteAccount)}
-              </p>
-              <AIApplySecretValue
-                key={`${siteAccount.id}:${siteAccount.updatedAt}`}
-                label={`inspector password for ${siteAccount.siteLabel || siteAccount.siteKey}`}
-                load={() => revealSiteAccountPassword(siteAccount.id)}
-              />
-              {passwordNotice ? (
-                <p
-                  role={passwordNotice.kind === 'err' ? 'alert' : 'status'}
-                  className={cn(
-                    'text-[length:var(--fs-2xs)]',
-                    passwordNotice.kind === 'err' ? 'text-bad' : 'text-good',
-                  )}
-                >
-                  {passwordNotice.text}
-                </p>
-              ) : null}
-              {editingPassword ? (
-                <form
-                  className="flex flex-wrap items-end gap-1.5"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void handleSaveSitePassword();
-                  }}
-                >
-                  <label className="min-w-40 flex-1 text-[length:var(--fs-2xs)] text-ink2">
-                    Updated site password
-                    <input
-                      type="password"
-                      className={APPLY_INPUT}
-                      minLength={6}
-                      maxLength={200}
-                      value={newPassword}
-                      disabled={savingPassword}
-                      onChange={(event) => setNewPassword(event.target.value)}
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    className={APPLY_BTN_SOFT}
-                    onClick={() => {
-                      setEditingPassword(false);
-                      setNewPassword('');
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className={APPLY_BTN_PRIMARY}
-                    disabled={savingPassword || newPassword.length < 6 || newPassword.length > 200}
-                  >
-                    Save password
-                  </button>
-                </form>
-              ) : (
-                <button
-                  type="button"
-                  className="self-start text-[12px] font-medium text-ink2 hover:text-ink hover:underline"
-                  onClick={() => setEditingPassword(true)}
-                >
-                  Update saved password
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="text-[length:var(--fs-2xs)] text-ink3">
-              Sign in inside the employer tab, then mark it finished or retry.
-            </p>
-          )}
-        </div>
+        <AIApplyRunAccountBlocker
+          siteAccount={siteAccount}
+          passwordNotice={passwordNotice}
+          editingPassword={editingPassword}
+          newPassword={newPassword}
+          savingPassword={savingPassword}
+          onOpenSetup={onOpenSetup}
+          onStartEdit={() => setEditingPassword(true)}
+          onCancelEdit={() => {
+            setEditingPassword(false);
+            setNewPassword('');
+          }}
+          onPasswordChange={setNewPassword}
+          onSavePassword={() => void handleSaveSitePassword()}
+        />
       ) : null}
 
-      {reviewOffered ? (
-        <div className={BLOCK}>
-          <label className="flex items-start gap-2 text-[12px] leading-4 text-ink2">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={confirmNotSubmitted}
-              onChange={(event) => setConfirmNotSubmitted(event.target.checked)}
-            />
-            I checked the employer portal and confirmation email, and this application was not
-            submitted.
-          </label>
-          <div className="flex flex-wrap justify-end gap-1.5">
-            <button
-              type="button"
-              className={APPLY_BTN_SOFT}
-              disabled={pending}
-              onClick={() => onAction(run, 'complete')}
-            >
-              It was submitted
-            </button>
-            <button
-              type="button"
-              className={APPLY_BTN_SECONDARY}
-              disabled={pending || !confirmNotSubmitted || run.channel !== 'browser' || !canRetry}
-              onClick={() => onAction(run, 'retry', true)}
-            >
-              Confirm &amp; Retry
-            </button>
-          </div>
-        </div>
-      ) : blocked ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {run.reason === 'consent' && onAllowConsents && canRetry && run.channel === 'browser' ? (
-            <button
-              type="button"
-              className={APPLY_BTN_SECONDARY}
-              disabled={pending}
-              title="Lets AI Apply accept standard privacy and data notices from now on"
-              onClick={() => onAllowConsents(run)}
-            >
-              Allow notices &amp; retry
-            </button>
-          ) : null}
-          {run.status === 'needs_user' ? (
-            <button
-              type="button"
-              // One filled button: "Save answer & Retry" leads when it is offered.
-              className={answerRetryOffered ? APPLY_BTN_SECONDARY : APPLY_BTN_PRIMARY}
-              disabled={pending}
-              onClick={() => onAction(run, 'complete')}
-            >
-              I finished it
-            </button>
-          ) : null}
-          {canRetry && run.channel === 'browser' ? (
-            <button
-              type="button"
-              className={APPLY_BTN_SECONDARY}
-              disabled={pending}
-              onClick={() => onAction(run, 'retry')}
-            >
-              Retry run
-            </button>
-          ) : null}
-          {run.status === 'needs_user' ? (
-            <button
-              type="button"
-              className="ml-auto text-[12px] font-medium text-ink3 hover:text-bad"
-              disabled={pending}
-              onClick={() => onAction(run, 'cancel')}
-            >
-              Cancel run
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-
-      {run.status === 'queued' || run.status === 'running' ? (
-        <div className="flex items-center justify-between gap-2 text-[12px] text-ink2">
-          <span className="flex min-w-0 items-center gap-2">
-            {run.status === 'running' ? (
-              <Loader2 className="size-3.5 shrink-0 animate-spin text-ink2" aria-hidden />
-            ) : (
-              <Clock className="size-3.5 shrink-0 text-ink3" aria-hidden />
-            )}
-            {run.status === 'running' ? 'The extension is applying now.' : queuedRunDetail(run)}
-          </span>
-          <div className="flex shrink-0 items-center gap-2">
-            {run.status === 'queued' && onPrioritize ? (
-              <button
-                type="button"
-                className={APPLY_BTN_SOFT}
-                disabled={pending}
-                onClick={() => onPrioritize(run)}
-              >
-                Move to top
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="shrink-0 text-[12px] font-medium text-ink3 hover:text-bad"
-              disabled={pending}
-              onClick={() => onAction(run, 'cancel')}
-            >
-              Cancel run
-            </button>
-          </div>
-        </div>
-      ) : null}
+      <AIApplyRunFooterActions
+        run={run}
+        reviewOffered={reviewOffered}
+        blocked={blocked}
+        pending={pending}
+        canRetry={canRetry}
+        answerRetryOffered={answerRetryOffered}
+        confirmNotSubmitted={confirmNotSubmitted}
+        onConfirmNotSubmittedChange={setConfirmNotSubmitted}
+        onAction={onAction}
+        onAllowConsents={onAllowConsents}
+        onPrioritize={onPrioritize}
+      />
 
       <AIApplyRunScreenshots shots={run.proofScreenshots} />
 
@@ -749,50 +507,7 @@ export function AIApplyRunInspector({
         />
       ) : null}
 
-      <section aria-label="Steps" className="flex flex-col gap-2">
-        <h4 className={APPLY_EYEBROW}>
-          Steps <span className="tabular-nums">· {run.steps.length}</span>
-        </h4>
-        {run.steps.length === 0 ? (
-          <p className="text-[12px] text-ink3">Steps appear as AI Apply works through the form.</p>
-        ) : (
-          <ol className="relative flex flex-col gap-1.5 pl-4 before:absolute before:bottom-2 before:left-1.5 before:top-2 before:w-px before:bg-[var(--jobs-hairline)]">
-            {run.steps.map((step, index) => {
-              const isLast = index === run.steps.length - 1;
-              const isErrorStep = step.step === 'error' || step.step === 'captcha';
-              return (
-                <li
-                  key={`${step.at}-${index}`}
-                  className="relative flex items-start justify-between gap-3 text-[12px] leading-4"
-                >
-                  <span
-                    aria-hidden
-                    className={cn(
-                      'absolute -left-[13px] top-1 size-2 rounded-full ring-2 ring-panel',
-                      isErrorStep
-                        ? 'bg-warn'
-                        : isLast && run.status === 'running'
-                          ? 'bg-[var(--accent)]'
-                          : 'bg-ink3/60',
-                    )}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-ink2">{step.detail || STEP_COPY[step.step] || step.step}</p>
-                    {unmentionedProviders(step).length ? (
-                      <p className="mt-0.5 text-[11px] text-ink3">
-                        AI: {unmentionedProviders(step).join(', ')}
-                      </p>
-                    ) : null}
-                  </div>
-                  <time dateTime={step.at} className="shrink-0 text-[11px] tabular-nums text-ink3">
-                    {stepTime(step.at)}
-                  </time>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
+      <AIApplyRunSteps run={run} />
     </aside>
   );
 }

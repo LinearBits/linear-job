@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import {
-  CreditCard,
-  Database,
-  Download,
-  FolderLock,
-  ScrollText,
-  ShieldCheck,
-  UserCircle,
+  CreditCardIcon,
+  DatabaseIcon,
+  DownloadIcon,
+  FolderLockIcon,
+  ScrollTextIcon,
+  ShieldCheckIcon,
+  UserCircleIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { apiUrl } from '@linearbits/shared/api/request';
@@ -30,13 +30,13 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: JOBS_PATHS.workSearch,
     label: 'Work search log',
     description: 'Export weekly unemployment or job search compliance PDFs.',
-    icon: ScrollText,
+    icon: ScrollTextIcon,
   },
   {
     to: JOBS_PATHS.extensionPrivacy,
     label: 'Extension privacy policy',
     description: 'See what the Job Companion reads and stores.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
 ];
 
@@ -84,7 +84,7 @@ export function DataPrivacySettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Database}
+      icon={DatabaseIcon}
       title="Privacy & data"
       description={
         privateWorkspaceAvailable
@@ -95,7 +95,7 @@ export function DataPrivacySettingsPage() {
       relatedLinks={RELATED}
       actions={
         <LearnLink href={profilePathForMode('jobs')} className="jobs-btn-soft">
-          <UserCircle className="size-3.5" aria-hidden />
+          <UserCircleIcon className="size-3.5" aria-hidden />
           <span>Account profile</span>
         </LearnLink>
       }
@@ -104,7 +104,7 @@ export function DataPrivacySettingsPage() {
 
       {!signedIn ? (
         <GuestAccountNotice
-          icon={<Download className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<DownloadIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to export account data"
           lede="Download your tracked applications, inbox history, and manage your subscription once signed in."
         />
@@ -131,7 +131,7 @@ export function DataPrivacySettingsPage() {
                     download={file.name}
                     className="jobs-btn-soft shrink-0"
                   >
-                    <Download className="size-3.5" aria-hidden />
+                    <DownloadIcon className="size-3.5" aria-hidden />
                     Download
                   </a>
                 </li>
@@ -152,7 +152,7 @@ export function DataPrivacySettingsPage() {
                   account page.
                 </p>
                 <LearnLink href={`${profilePathForMode('jobs')}#billing`} className="jobs-btn-soft">
-                  <CreditCard className="size-3.5" aria-hidden />
+                  <CreditCardIcon className="size-3.5" aria-hidden />
                   Manage plan and credits
                 </LearnLink>
               </div>
@@ -172,7 +172,7 @@ export function DataPrivacySettingsPage() {
                   visibility protection.
                 </p>
                 <Link to={JOBS_PATHS.privateWorkspace} className="jobs-btn-soft">
-                  <FolderLock className="size-3.5" aria-hidden />
+                  <FolderLockIcon className="size-3.5" aria-hidden />
                   Open private workspace
                 </Link>
               </div>

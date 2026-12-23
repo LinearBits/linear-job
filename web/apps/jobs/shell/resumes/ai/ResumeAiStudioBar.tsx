@@ -1,5 +1,13 @@
 import { useState, type KeyboardEvent } from 'react';
-import { KeyRound, Loader2, Palette, Send, Settings2, Sparkles, Wand2 } from 'lucide-react';
+import {
+  KeyRoundIcon,
+  Loader2Icon,
+  PaletteIcon,
+  SendIcon,
+  Settings2Icon,
+  SparklesIcon,
+  Wand2Icon,
+} from 'lucide-react';
 import {
   editResume,
   polishResume,
@@ -39,10 +47,10 @@ export type ResumeAiDiffResult = PolishResumeResponse | EditResumeResponse | Red
 
 type AiMode = 'polish' | 'edit' | 'redesign';
 
-const MODES: readonly { id: AiMode; label: string; icon: typeof Sparkles }[] = [
-  { id: 'polish', label: 'Polish', icon: Sparkles },
-  { id: 'edit', label: 'Ask', icon: Wand2 },
-  { id: 'redesign', label: 'Redesign', icon: Palette },
+const MODES: readonly { id: AiMode; label: string; icon: typeof SparklesIcon }[] = [
+  { id: 'polish', label: 'Polish', icon: SparklesIcon },
+  { id: 'edit', label: 'Ask', icon: Wand2Icon },
+  { id: 'redesign', label: 'Redesign', icon: PaletteIcon },
 ];
 
 const FIELD =
@@ -170,12 +178,12 @@ export function ResumeAiStudioBar({
       >
         {blockedReason ? <p className="rstudio-ai__blocked">{blockedReason}</p> : null}
         <div className="rstudio-ai--nokey">
-          <KeyRound className="size-4 shrink-0 text-ink3" aria-hidden />
+          <KeyRoundIcon className="size-4 shrink-0 text-ink3" aria-hidden />
           <p className="min-w-0 flex-1">
             Add your own AI key to polish, rewrite on request, or redesign — the quick fixes and
             coach below work without one.
           </p>
-          <button type="button" className="jobs-btn-soft" onClick={onAiNotConfigured}>
+          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={onAiNotConfigured}>
             Add AI key
           </button>
         </div>
@@ -193,7 +201,7 @@ export function ResumeAiStudioBar({
       {blockedReason ? <p className="rstudio-ai__blocked">{blockedReason}</p> : null}
       {busy ? (
         <div className="rstudio-ai__busy" role="status">
-          <Loader2 className="size-5 animate-spin text-ink3" aria-hidden />
+          <Loader2Icon className="size-5 animate-spin text-ink3" aria-hidden />
           <p>Sending the matching chunks from your vector index…</p>
         </div>
       ) : (
@@ -202,6 +210,7 @@ export function ResumeAiStudioBar({
             <div className="rstudio-ai__modes" role="tablist" aria-label="AI action">
               {MODES.map(({ id, label, icon: Icon }) => (
                 <button
+                  tabIndex={0}
                   key={id}
                   type="button"
                   role="tab"
@@ -239,11 +248,12 @@ export function ResumeAiStudioBar({
                   </select>
                 </label>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => void handlePolish()}
                   className="rstudio-ai__go"
                 >
-                  <Sparkles className="size-3.5" aria-hidden />
+                  <SparklesIcon className="size-3.5" aria-hidden />
                   Polish with AI
                 </button>
               </div>
@@ -261,18 +271,20 @@ export function ResumeAiStudioBar({
                     autoFocus
                   />
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={handleEdit}
                     disabled={!instruction.trim()}
                     className="rstudio-ai__send"
                     aria-label="Send instruction"
                   >
-                    <Send className="size-3.5" aria-hidden />
+                    <SendIcon className="size-3.5" aria-hidden />
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {QUICK_INSTRUCTIONS.map((q) => (
                     <button
+                      tabIndex={0}
                       key={q}
                       type="button"
                       onClick={() => setInstruction(q)}
@@ -301,23 +313,25 @@ export function ResumeAiStudioBar({
                   </select>
                 </label>
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => void handleRedesign()}
                   className="rstudio-ai__go"
                 >
-                  <Palette className="size-3.5" aria-hidden />
+                  <PaletteIcon className="size-3.5" aria-hidden />
                   Redesign content & layout
                 </button>
               </div>
             )}
 
             <button
+              tabIndex={0}
               type="button"
               className="rstudio-ai__adv-toggle"
               aria-expanded={advanced}
               onClick={() => setAdvanced((v) => !v)}
             >
-              <Settings2 className="size-3" aria-hidden />
+              <Settings2Icon className="size-3" aria-hidden />
               Advanced
             </button>
             {advanced ? (

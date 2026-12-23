@@ -1,16 +1,16 @@
 import { useId, useState, type ReactNode } from 'react';
 import {
-  ArrowUpRight,
-  BadgeCheck,
-  Briefcase,
-  Check,
-  Copy,
-  FileText,
-  Globe,
-  Mail,
-  Paperclip,
-  UserRound,
-  Video,
+  ArrowUpRightIcon,
+  BadgeCheckIcon,
+  BriefcaseIcon,
+  CheckIcon,
+  CopyIcon,
+  FileTextIcon,
+  GlobeIcon,
+  MailIcon,
+  PaperclipIcon,
+  UserRoundIcon,
+  VideoIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -23,12 +23,12 @@ import {
 } from './applicationNotes';
 
 const KIND_ICON: Record<NoteLinkKind, LucideIcon> = {
-  posting: Briefcase,
-  meeting: Video,
-  credential: BadgeCheck,
-  document: FileText,
-  profile: UserRound,
-  link: Globe,
+  posting: BriefcaseIcon,
+  meeting: VideoIcon,
+  credential: BadgeCheckIcon,
+  document: FileTextIcon,
+  profile: UserRoundIcon,
+  link: GlobeIcon,
 };
 
 function readablePath(path: string): string {
@@ -82,17 +82,18 @@ export function ApplicationLinkList({ links }: { links: readonly NoteLink[] }) {
                   {readablePath(link.path)}
                 </span>
               </span>
-              <ArrowUpRight className="ml-auto size-3.5 shrink-0 text-ink3" aria-hidden />
+              <ArrowUpRightIcon className="ml-auto size-3.5 shrink-0 text-ink3" aria-hidden />
               <span className="sr-only">(opens in a new tab)</span>
             </a>
             <button
+              tabIndex={0}
               type="button"
               className="ad-link__action"
               aria-label={`Copy link: ${link.label}`}
               title="Copy link"
               onClick={() => void copy(link)}
             >
-              {copied === link.href ? <Check aria-hidden /> : <Copy aria-hidden />}
+              {copied === link.href ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
             </button>
           </li>
         );
@@ -137,14 +138,14 @@ function renderToken(token: NoteToken, index: number): ReactNode {
     case 'email':
       return (
         <a key={index} className="ad-chip" href={`mailto:${token.address}`}>
-          <Mail aria-hidden />
+          <MailIcon aria-hidden />
           <span>{token.address}</span>
         </a>
       );
     case 'file':
       return (
         <span key={index} className="ad-chip" data-kind="file" title="File named in your notes">
-          <Paperclip aria-hidden />
+          <PaperclipIcon aria-hidden />
           <span>{token.name}</span>
         </span>
       );
@@ -195,6 +196,7 @@ export function NotesReader({ blocks }: { blocks: readonly NoteBlock[] }) {
       </div>
       {long ? (
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-soft justify-self-start text-xs"
           aria-expanded={expanded}

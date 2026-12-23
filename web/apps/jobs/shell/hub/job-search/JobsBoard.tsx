@@ -29,7 +29,9 @@ import {
   resolveJobSearchView,
   updateJobSearchPrefs,
   useJobSearchPrefs,
-} from '@/store/user-prefs/jobSearchPrefs';
+  TOUR_ANCHORS,
+  tourAnchor,
+} from '@/shell/jobsHostSeam';
 import { useJobsSiteConfig } from '@jobs/hooks/useJobsSiteConfig';
 import { useJobComparison } from './useJobComparison';
 import { SingleFacetList } from './JobsFilterColumn';
@@ -39,7 +41,6 @@ import './jobSearchBoard.css';
 import type { RoleCounts } from './useJobsCatalog';
 import { clearedEligibility } from './boardEligibilityState';
 import { countActiveFilters, EMPTY_JOBS_FILTER, type JobsFilterState } from './jobsFilterConstants';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
 import { JobsBoardDeckContent } from './JobSearchBarShell';
 import {
   useJobsBoardFocusAndPreview,

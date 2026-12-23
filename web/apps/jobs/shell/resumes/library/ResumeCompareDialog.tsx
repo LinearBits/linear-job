@@ -1,5 +1,7 @@
-import { useEffect, useId, useMemo, useState } from 'react';
-import { Columns2, Loader2 } from 'lucide-react';
+import { useId, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { Columns2Icon, Loader2Icon } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { hasImpactMetric } from '@/lib/resume/resumeGrade';
 import type { Resume, ResumeSummary } from '../data/resumesApi';
@@ -71,27 +73,23 @@ function useLoadedResume(
   id: string,
   load: (id: string) => Promise<Resume | null>,
 ): { resume: Resume | null; loading: boolean; error: boolean } {
-  const [state, setState] = useState<{ id: string; resume: Resume | null; error: boolean }>({
-    id: '',
-    resume: null,
-    error: false,
-  });
-  useEffect(() => {
-    if (!id) return;
-    let alive = true;
-    void load(id).then(
-      (resume) => alive && setState({ id, resume, error: !resume }),
-      () => alive && setState({ id, resume: null, error: true }),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [id, load]);
-  const current = state.id === id;
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'compare-item', id],
+      queryFn: () => load(id),
+      enabled: Boolean(id),
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  if (!id) return { resume: null, loading: false, error: false };
+  if (query.isPending) return { resume: null, loading: true, error: false };
   return {
-    resume: current ? state.resume : null,
-    loading: Boolean(id) && !current,
-    error: current && state.error,
+    resume: query.data ?? null,
+    loading: false,
+    error: query.isError || !query.data,
   };
 }
 
@@ -149,7 +147,7 @@ export function ResumeCompareDialog({
           titleId={titleId}
           title="Compare résumés"
           description="Compare strengths, experience and skills."
-          icon={Columns2}
+          icon={Columns2Icon}
           hue="indigo"
           onClose={onClose}
         />
@@ -186,7 +184,7 @@ export function ResumeCompareDialog({
         <div className="resume-compare__body">
           {loading ? (
             <p className="flex items-center gap-2 text-xs text-ink3" role="status">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              <Loader2Icon className="h-4 w-4 animate-spin" aria-hidden />
               Loading résumés…
             </p>
           ) : left.error || right.error || !leftStats || !rightStats ? (

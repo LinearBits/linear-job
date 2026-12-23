@@ -1,4 +1,4 @@
-import { ArrowRight, Puzzle } from 'lucide-react';
+import { ArrowRightIcon, PuzzleIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { ExtensionPanel } from '@jobs/shell/hub/shared/ExtensionPanel';
@@ -21,7 +21,7 @@ function CompanionSetupLink() {
   return (
     <SettingsCard
       id={APPLY_CARDS.extension.id}
-      icon={<Puzzle />}
+      icon={<PuzzleIcon />}
       title="Job Companion"
       lede="Save jobs from employer sites and fill applications in your browser."
     >
@@ -34,7 +34,7 @@ function CompanionSetupLink() {
         </p>
         <Link to={APPLY_CARDS.extension.to} className="jobs-btn-soft">
           Companion setup
-          <ArrowRight className="size-3.5" aria-hidden />
+          <ArrowRightIcon className="size-3.5" aria-hidden />
         </Link>
       </div>
     </SettingsCard>

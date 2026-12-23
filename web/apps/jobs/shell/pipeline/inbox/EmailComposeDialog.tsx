@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
-import { Briefcase, CircleSlash, PenSquare, ShieldCheck } from 'lucide-react';
+import { BriefcaseIcon, CircleSlashIcon, PenSquareIcon, ShieldCheckIcon } from 'lucide-react';
 import { fetchApplicationsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import {
@@ -78,6 +80,7 @@ function ComposeForm({
   sendDelayMs,
   sendingUnavailable,
 }: EmailComposeDialogProps) {
+  const runtime = useAppRuntime();
   const ids = useId();
   const [seed] = useState<ComposeInitial>(() => initial ?? {});
   const restoredDraft = seed.restored === true;
@@ -85,14 +88,6 @@ function ComposeForm({
   const [subject, setSubject] = useState(seed.subject ?? '');
   const [body, setBody] = useState(seed.body ?? '');
   const [applicationId, setApplicationId] = useState(seed.applicationId ?? '');
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [identity, setIdentity] = useState({
-    address: senderAddress ?? '',
-    name: senderName ?? '',
-  });
-  const [checkedOff, setCheckedOff] = useState(false);
-  // A send here would only come back refused; say so before anything is written.
-  const sendingOff = sendingUnavailable ?? checkedOff;
   const [error, setError] = useState<string | null>(null);
   const placeholders = useMemo(() => unfilledPlaceholders(body), [body]);
   // Placeholders left in the draft hold the first Send; a second sends as is.
@@ -122,51 +117,52 @@ function ComposeForm({
     });
   };
 
-  useEffect(() => {
-    if (senderAddress) return;
-    let alive = true;
-    getApplyInboxHealth()
-      .then((health) => {
-        if (!alive) return;
-        setIdentity({ address: health?.address ?? '', name: health?.name ?? '' });
-        setCheckedOff(health?.checks?.outboundSender === false);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [senderAddress]);
+  const healthQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply-inbox-health'],
+      queryFn: () => getApplyInboxHealth(),
+      enabled: !senderAddress,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const identity = {
+    address: senderAddress ?? healthQuery.data?.address ?? '',
+    name: senderName ?? healthQuery.data?.name ?? '',
+  };
+  const checkedOff = !senderAddress && healthQuery.data?.checks?.outboundSender === false;
+  // A send here would only come back refused; say so before anything is written.
+  const sendingOff = sendingUnavailable ?? checkedOff;
 
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mail-signature'],
+      queryFn: ({ signal }) => getMailSignature(signal),
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const loadedSignature = signatureQuery.data ?? '';
   useEffect(() => {
-    const ctrl = new AbortController();
-    getMailSignature(ctrl.signal)
-      .then((signature) => {
-        if (ctrl.signal.aborted || !signature.trim() || touchedBody.current) return;
-        setBody((prev) => withSignature(prev, signature));
-        // Writing starts above the signature, not under it.
-        requestAnimationFrame(() => {
-          const el = bodyRef.current;
-          if (el && document.activeElement === el && !touchedBody.current)
-            el.setSelectionRange(0, 0);
-        });
-      })
-      .catch(() => {});
-    return () => ctrl.abort();
-  }, []);
+    if (!loadedSignature.trim() || touchedBody.current) return;
+    setBody((prev) => withSignature(prev, loadedSignature));
+    // Writing starts above the signature, not under it.
+    requestAnimationFrame(() => {
+      const el = bodyRef.current;
+      if (el && document.activeElement === el && !touchedBody.current)
+        el.setSelectionRange(0, 0);
+    });
+  }, [loadedSignature]);
 
-  useEffect(() => {
-    let alive = true;
-    fetchApplicationsPage(100)
-      .then((page) => {
-        if (alive) setApps(page?.applications ?? []);
-      })
-      .catch(() => {
-        if (alive) setApps([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'applications-page', 100],
+      queryFn: async () => (await fetchApplicationsPage(100))?.applications ?? [],
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending ? null : (appsQuery.data ?? []);
 
   const app = apps?.find((item) => item.id === applicationId) ?? null;
   const name = senderName || identity.name;
@@ -229,23 +225,29 @@ function ComposeForm({
         ? { jobId: initial.jobId }
         : {}),
     };
-    queueMailSend({
-      label: `To ${cleanTo}`,
-      run: () => sendMail(payload),
-      onSent: (sent) => onSent?.(sent.thread?.id ? sent.thread : undefined),
-      onUndo: () => {
-        // The outbox bar reopens it (this dialog and its host may be gone by
-        // now), as written and under this application, never another's prefill.
-        restoreComposeDraft({
-          to,
-          subject,
-          body,
-          ...(applicationId ? { applicationId } : {}),
-          ...(payload.jobId ? { jobId: payload.jobId } : {}),
-        });
+    queueMailSend(
+      {
+        label: `To ${cleanTo}`,
+        run: () => sendMail(payload),
+        onSent: (sent) => onSent?.(sent.thread?.id ? sent.thread : undefined),
+        onUndo: () => {
+          // The outbox bar reopens it (this dialog and its host may be gone by
+          // now), as written and under this application, never another's prefill.
+          restoreComposeDraft(
+            {
+              to,
+              subject,
+              body,
+              ...(applicationId ? { applicationId } : {}),
+              ...(payload.jobId ? { jobId: payload.jobId } : {}),
+            },
+            runtime,
+          );
+        },
+        ...(sendDelayMs != null ? { delayMs: sendDelayMs } : {}),
       },
-      ...(sendDelayMs != null ? { delayMs: sendDelayMs } : {}),
-    });
+      runtime,
+    );
     onClose();
   };
 
@@ -257,13 +259,13 @@ function ComposeForm({
           ? `About ${app.jobTitle || 'a role'}${app.jobCompany ? ` at ${app.jobCompany}` : ''}`
           : undefined
       }
-      icon={PenSquare}
+      icon={PenSquareIcon}
       onClose={requestClose}
       className="max-w-2xl"
     >
       <div className="flex items-center justify-between gap-3 border-y border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] px-4 py-1.5 text-[12px] text-ink2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
+          <ShieldCheckIcon className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
           <span className="truncate">
             From {name ? <strong className="font-semibold text-ink">{name} </strong> : null}
             <span className="font-mono text-ink">
@@ -275,7 +277,7 @@ function ComposeForm({
       </div>
       {sendingOff ? (
         <p role="status" className="mx-composer__notice mx-4 mt-2">
-          <CircleSlash className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <CircleSlashIcon className="h-3.5 w-3.5 shrink-0" aria-hidden />
           <span>
             Sending mail isn’t available right now, so this message can’t go out yet. Copy anything
             you want to keep before you close it.
@@ -325,7 +327,7 @@ function ComposeForm({
         <div className={FIELD_ROW}>
           <label htmlFor={`${ids}-role`} className={FIELD_LABEL}>
             <span className="inline-flex items-center gap-1">
-              <Briefcase className="h-3 w-3" aria-hidden />
+              <BriefcaseIcon className="h-3 w-3" aria-hidden />
               Role
             </span>
           </label>
@@ -388,10 +390,11 @@ function ComposeForm({
               <span className="mx-kbd">{MOD_KEY_LABEL}</span>
               <span className="mx-kbd">↵</span>
             </span>
-            <button type="button" onClick={requestClose} className="jobs-btn-soft">
+            <button tabIndex={0} type="button" onClick={requestClose} className="jobs-btn-soft">
               Cancel
             </button>
             <button
+              tabIndex={sendingOff ? -1 : 0}
               type="submit"
               className={cn('jobs-btn-hue', sendingOff && 'opacity-50')}
               disabled={sendingOff}

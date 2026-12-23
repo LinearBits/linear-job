@@ -2,7 +2,10 @@
  * @vitest-environment happy-dom
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type ReactNode } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 const fetchAccess = vi.hoisted(() => vi.fn());
 const ent = vi.hoisted(() => ({ ai: false }));
@@ -21,8 +24,17 @@ vi.mock('@/store/billing/premiumUpgradeContext', () => ({
 
 import { resetAiResumeAccessCache, useAiResumeAccess } from './useAiResumeAccess';
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+
+beforeEach(() => {
+  runtime = createTestRuntime();
+});
+
 afterEach(() => {
-  resetAiResumeAccessCache();
+  runtime.dispose();
   vi.clearAllMocks();
   ent.ai = false;
 });
@@ -32,7 +44,7 @@ describe('useAiResumeAccess', () => {
     fetchAccess.mockResolvedValue({
       features: { ai_resume: { allowed: false, state: 'upgrade', message: 'Pro includes it' } },
     });
-    const { result } = renderHook(() => useAiResumeAccess('test'));
+    const { result } = renderHook(() => useAiResumeAccess('test'), { wrapper });
     expect(result.current.state).toBe('loading');
     await waitFor(() => expect(result.current.state).toBe('upgrade'));
     expect(result.current.allowed).toBe(false);
@@ -49,7 +61,7 @@ describe('useAiResumeAccess', () => {
     fetchAccess.mockResolvedValue({
       features: { ai_resume: { allowed: false, state: 'unavailable' } },
     });
-    const { result } = renderHook(() => useAiResumeAccess('test'));
+    const { result } = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(result.current.state).toBe('unavailable'));
     expect(result.current.message).toMatch(/aren’t part of any plan yet/);
   });
@@ -57,13 +69,13 @@ describe('useAiResumeAccess', () => {
   it('keeps the last answer through a re-check, and hides only when the new one says no', async () => {
     const granted = { features: { ai_resume: { allowed: true, state: 'granted' } } };
     fetchAccess.mockResolvedValue(granted);
-    const { result } = renderHook(() => useAiResumeAccess('test'));
+    const { result } = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(result.current.state).toBe('granted'));
 
     // Back on the tab: the re-check is still in flight, and the tools stay.
     let answer: (value: unknown) => void = () => {};
     fetchAccess.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
-    act(() => resetAiResumeAccessCache());
+    act(() => resetAiResumeAccessCache(runtime));
     expect(fetchAccess).toHaveBeenCalledTimes(2);
     expect(result.current.allowed).toBe(true);
 
@@ -74,15 +86,15 @@ describe('useAiResumeAccess', () => {
     fetchAccess.mockResolvedValueOnce({
       features: { ai_resume: { allowed: false, state: 'upgrade' } },
     });
-    await act(async () => resetAiResumeAccessCache());
-    expect(result.current.state).toBe('upgrade');
+    await act(async () => resetAiResumeAccessCache(runtime));
+    await waitFor(() => expect(result.current.state).toBe('upgrade'));
     expect(result.current.allowed).toBe(false);
   });
 
   it('falls back to the entitlement flag, without an upgrade pitch, when the gate is unreadable', async () => {
     fetchAccess.mockResolvedValue(null);
     ent.ai = true;
-    const { result } = renderHook(() => useAiResumeAccess('test'));
+    const { result } = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(result.current.state).toBe('granted'));
     expect(result.current.allowed).toBe(true);
   });
@@ -91,7 +103,7 @@ describe('useAiResumeAccess', () => {
     fetchAccess.mockResolvedValueOnce({
       features: { ai_resume: { allowed: false, state: 'unknown' } },
     });
-    const { result, unmount } = renderHook(() => useAiResumeAccess('test'));
+    const { result, unmount } = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(result.current.state).toBe('unknown'));
     expect(result.current.message).not.toMatch(/plan/);
 
@@ -101,13 +113,14 @@ describe('useAiResumeAccess', () => {
     await waitFor(() => expect(result.current.state).toBe('granted'));
     unmount();
 
-    resetAiResumeAccessCache();
+    runtime.queryClient.clear();
     fetchAccess.mockRejectedValueOnce(new Error('503'));
-    const failed = renderHook(() => useAiResumeAccess('test'));
+    const failed = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(failed.result.current.state).toBe('unknown'));
     failed.unmount();
+    runtime.queryClient.clear();
     fetchAccess.mockResolvedValueOnce(granted);
-    const reopened = renderHook(() => useAiResumeAccess('test'));
+    const reopened = renderHook(() => useAiResumeAccess('test'), { wrapper });
     await waitFor(() => expect(reopened.result.current.state).toBe('granted'));
   });
 
@@ -118,12 +131,21 @@ describe('useAiResumeAccess', () => {
       fetchAccess.mockResolvedValueOnce({
         features: { ai_resume: { allowed: true, state: 'granted' } },
       });
-      const { result } = renderHook(() => useAiResumeAccess('test'));
-      await act(async () => vi.advanceTimersByTimeAsync(0));
+      const { result } = renderHook(() => useAiResumeAccess('test'), { wrapper });
+      await act(async () => {
+        await Promise.resolve();
+        await vi.advanceTimersByTimeAsync(1);
+      });
       expect(result.current.state).toBe('unknown');
-      await act(async () => vi.advanceTimersByTimeAsync(5_000));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+        await vi.advanceTimersByTimeAsync(1);
+      });
       expect(result.current.state).toBe('unknown');
-      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+        await vi.advanceTimersByTimeAsync(1);
+      });
       expect(result.current.state).toBe('granted');
     } finally {
       vi.useRealTimers();

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUp, CornerDownRight, Search } from 'lucide-react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
+import { ArrowUpIcon, CornerDownRightIcon, SearchIcon } from 'lucide-react';
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import {
@@ -22,22 +23,21 @@ export function Guides(props: GuideProps) {
 }
 
 function LoadGuide({ files, file, readText, anchor, openFile }: GuideProps) {
-  const [attempt, setAttempt] = useState(0);
-  const [guide, setGuide] = useState<Guide | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    if (guide) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    readText(file, signal)
-      .then((text) => {
-        if (!signal.aborted) setGuide(readGuide(text, files, file));
-      })
-      .catch(() => {
-        if (!signal.aborted) setFailed(true);
-      });
-    return () => controller.abort();
-  }, [files, file, readText, attempt, guide]);
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+      }),
+  );
+  const guideQuery = useQuery(
+    {
+      queryKey: ['private', 'guide', file.id, file.sha256],
+      queryFn: async ({ signal }) => readGuide(await readText(file, signal), files, file),
+    },
+    queryClient,
+  );
+  const guide = guideQuery.data ?? null;
+  const failed = guideQuery.isError;
 
   if (failed) {
     return (
@@ -52,8 +52,7 @@ function LoadGuide({ files, file, readText, anchor, openFile }: GuideProps) {
             type="button"
             className="jobs-btn-soft"
             onClick={() => {
-              setFailed(false);
-              setAttempt(attempt + 1);
+              void guideQuery.refetch();
             }}
           >
             Retry
@@ -209,14 +208,14 @@ function Reader({
             aria-keyshortcuts="Control+K Meta+K"
             title="Jump to a page (Ctrl or Command + K)"
           >
-            <CornerDownRight size={14} aria-hidden /> Jump to…
+            <CornerDownRightIcon size={14} aria-hidden /> Jump to…
           </button>
         )}
       </div>
       {index.items.length > 0 && (
         <div className="jg-tools">
           <label className="jg-find">
-            <Search size={15} aria-hidden />
+            <SearchIcon size={15} aria-hidden />
             <input
               ref={input}
               type="search"
@@ -298,7 +297,7 @@ function Reader({
         className="jobs-btn-soft"
         onClick={() => setTarget({ element: body })}
       >
-        <ArrowUp size={14} aria-hidden /> Back to top
+        <ArrowUpIcon size={14} aria-hidden /> Back to top
       </button>
       {picker && (
         <GuidePicker guide={guide} picker={picker} follow={follow} close={() => setPicker(null)} />
@@ -371,7 +370,7 @@ function GuidePicker({
       />
       <div className="jobs-dialog__body">
         <label className="jg-find">
-          <Search size={15} aria-hidden />
+          <SearchIcon size={15} aria-hidden />
           <input
             type="search"
             autoComplete="off"

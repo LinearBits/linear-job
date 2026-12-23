@@ -15,7 +15,7 @@ function Where() {
 function Opener() {
   const { openSettings } = useJobsNavigation();
   return (
-    <button type="button" onClick={openSettings}>
+    <button tabIndex={0} type="button" onClick={openSettings}>
       Open AI provider settings
     </button>
   );

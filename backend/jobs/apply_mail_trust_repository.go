@@ -2,10 +2,12 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/LinearBits/linear-job/internal/applymail"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 // MarkEmailMessageSenderVerified records that the receiving server
@@ -26,23 +28,36 @@ update linear_job.jobtrace_email_messages
 // erased: mail to it is held (stored, not delivered) so a suspension that is
 // lifted loses nothing. Nil for any other alias.
 func (r *Repository) HeldInboxProfile(ctx context.Context, localPart string) (*applymail.InboxProfile, error) {
+	if r.profileLookup == nil {
+		return nil, errors.New("profile lookup is required")
+	}
 	localPart = strings.TrimSpace(strings.ToLower(localPart))
 	if localPart == "" {
 		return nil, nil
 	}
-	var out applymail.InboxProfile
-	err := r.db.Pool().QueryRow(ctx, `
-select pr.id::text, coalesce(ap.apply_inbox_enabled, false)
-  from public.profiles pr
-  left join linear_job.jobtrace_applicant_profile ap on ap.profile_id = pr.id
- where pr.id = coalesce(
-         (select p.profile_id from linear_job.jobtrace_applicant_profile p
-           where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
-         (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1))
-   and pr.account_status = 'suspended'
-   and not (pr.is_anonymous and pr.email is null and pr.display_name = 'Deleted user')`, localPart).Scan(&out.ProfileID, &out.ApplyInboxEnabled)
-	if database.IsNoRows(err) {
+	var pid pgtype.UUID
+	err := r.db.Pool().QueryRow(ctx, inboxOwnerByLocalSQL, localPart).Scan(&pid)
+	if database.IsNoRows(err) || !pid.Valid {
 		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, database.PgUUIDString(pid))
+	if err != nil {
+		return nil, err
+	}
+	if profile == nil || profile.AccountStatus != "suspended" || profile.IsErased() {
+		return nil, nil
+	}
+	var out applymail.InboxProfile
+	out.ProfileID = profile.ID
+	err = r.db.Pool().QueryRow(ctx, `
+select coalesce(apply_inbox_enabled, false)
+  from linear_job.jobtrace_applicant_profile
+ where profile_id = $1`, pid).Scan(&out.ApplyInboxEnabled)
+	if database.IsNoRows(err) {
+		return &out, nil
 	}
 	if err != nil {
 		return nil, err

@@ -1,5 +1,4 @@
-import { createSyncStore } from '@/store/createSyncStore';
-import { readStorageJson } from '@/store/persistence/storage';
+import { createSyncStore, readStorageJson } from '@/shell/jobsGuestPersistenceSeam';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 
 const KEY = STORAGE_KEYS.HUB_ACTIVE_RESUME;

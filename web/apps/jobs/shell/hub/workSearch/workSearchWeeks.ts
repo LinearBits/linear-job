@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { csvCell } from '@linearbits/shared/csv';
-import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import type { StateWorkSearchSpec } from './stateRegistry';
 import { fetchAllApplicationsForExport } from './workSearchData';
 import {
@@ -58,29 +59,36 @@ export function useRecentWeeks(
   spec: StateWorkSearchSpec,
   manual: ManualActivitiesState & { retry: () => void },
 ): RecentWeeks & { retry: () => void } {
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const { queryClient } = useAppRuntime();
   const ready = owner !== null;
-  useEffect(() => {
-    let cancelled = false;
-    setApps(null);
-    setError('');
-    if (!ready) return;
-    void fetchAllApplicationsForExport({ signedIn }).then((res) => {
-      if (cancelled) return;
-      if (res.ok) setApps(res.applications);
-      else setError(res.error);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn, ready, attempt]);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'work-search', 'recent-weeks', signedIn, owner],
+      enabled: ready,
+      queryFn: async () => {
+        const res = await fetchAllApplicationsForExport({ signedIn });
+        if (!res.ok) throw new Error(res.error);
+        return res.applications;
+      },
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const apps = ready ? (appsQuery.data ?? null) : null;
+  const error =
+    ready && appsQuery.isError && !appsQuery.isFetching
+      ? appsQuery.error instanceof Error
+        ? appsQuery.error.message
+        : String(appsQuery.error)
+      : '';
+  const refetchApps = appsQuery.refetch;
   const retryManual = manual.retry;
   const retry = useCallback(() => {
-    setAttempt((n) => n + 1);
+    void refetchApps();
     retryManual();
-  }, [retryManual]);
+  }, [refetchApps, retryManual]);
   const weeks = useMemo((): RecentWeeks => {
     if (error) return { status: 'error', error };
     if (manual.status === 'error') return { status: 'error', error: manual.error };

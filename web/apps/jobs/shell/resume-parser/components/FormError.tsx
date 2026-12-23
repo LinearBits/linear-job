@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcwIcon } from 'lucide-react';
 import { announce, Btn, chromeText, cn, RADIUS_CTRL } from '@linearbits/sdk/ui';
 
 /** The box's words without its buttons ("Could not load the counts. Timed out"). */
@@ -84,7 +84,7 @@ export function LoadFailedLine({
   return (
     <FormError quiet={quiet} className={cn('flex flex-wrap items-center gap-2', className)}>
       <span className="min-w-0 flex-1">{`Could not load ${what}.${error ? ` ${error}` : ''}`}</span>
-      <Btn size="xs" variant="ghost" icon={<RotateCcw className="size-3" />} onClick={onRetry}>
+      <Btn size="xs" variant="ghost" icon={<RotateCcwIcon className="size-3" />} onClick={onRetry}>
         {retryLabel}
       </Btn>
     </FormError>

@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import type { ApplicantProfile } from '@jobs/lib/types/jobTypes';
 
 export interface ResumeEnrichmentMetadata {
@@ -60,57 +61,105 @@ export function getInferredAnswerIds(profile: ApplicantProfile | null | undefine
   return new Set(ids.filter((id): id is string => typeof id === 'string' && id.trim() !== ''));
 }
 
-const listeners = new Set<(ids: ReadonlySet<string>) => void>();
-let cachedProfileId = '';
-let cachedInferredIds: ReadonlySet<string> = new Set();
-let cachedCandidate: CachedCandidateEnrichment | null = null;
+const ENRICHMENT_EVENT = 'linear-jobs:inferred-answer-enrichment';
 
-export function clearCachedEnrichment(): void {
-  cachedProfileId = '';
-  cachedInferredIds = new Set();
-  cachedCandidate = null;
-  for (const listener of listeners) {
-    listener(cachedInferredIds);
-  }
+interface EnrichmentState {
+  listeners: Set<(ids: ReadonlySet<string>) => void>;
+  cachedProfileId: string;
+  cachedInferredIds: ReadonlySet<string>;
+  cachedCandidate: CachedCandidateEnrichment | null;
 }
 
-export function getCachedCandidateEnrichment(
-  profileId: string | null | undefined,
-): CachedCandidateEnrichment | null {
-  return profileId && cachedCandidate?.profileId === profileId ? cachedCandidate : null;
+const INFERRED_ANSWER_TOKEN = createRuntimeToken<EnrichmentState>('jobs/inferred-answer-store');
+
+function getState(runtime: AppRuntime): EnrichmentState {
+  return runtime.get(INFERRED_ANSWER_TOKEN, (rt) => {
+    const state: EnrichmentState = {
+      listeners: new Set(),
+      cachedProfileId: '',
+      cachedInferredIds: new Set(),
+      cachedCandidate: null,
+    };
+    rt.onAccountReset(() => {
+      state.cachedProfileId = '';
+      state.cachedInferredIds = new Set();
+      state.cachedCandidate = null;
+      for (const listener of state.listeners) listener(state.cachedInferredIds);
+    });
+    return state;
+  });
 }
 
-export function publishInferredAnswerIds(profile: ApplicantProfile | null | undefined): void {
+function broadcast(profile: ApplicantProfile | null): void {
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent<ApplicantProfile | null>(ENRICHMENT_EVENT, { detail: profile }));
+}
+
+function applyProfile(state: EnrichmentState, profile: ApplicantProfile | null | undefined): void {
   if (!profile) {
-    clearCachedEnrichment();
+    state.cachedProfileId = '';
+    state.cachedInferredIds = new Set();
+    state.cachedCandidate = null;
+    for (const listener of state.listeners) listener(state.cachedInferredIds);
     return;
   }
   const nextProfileId = profile.profileId || '';
-  if (cachedProfileId && nextProfileId && cachedProfileId !== nextProfileId) {
-    cachedInferredIds = new Set();
+  if (state.cachedProfileId && nextProfileId && state.cachedProfileId !== nextProfileId) {
+    state.cachedInferredIds = new Set();
   }
-  cachedProfileId = nextProfileId;
+  state.cachedProfileId = nextProfileId;
   const next = getInferredAnswerIds(profile);
-  cachedInferredIds = next;
-  cachedCandidate = {
+  state.cachedInferredIds = next;
+  state.cachedCandidate = {
     profileId: nextProfileId,
     fullName: profile.fullName || '',
     location: profile.location || '',
     metadata: getResumeEnrichmentMetadata(profile),
   };
-  for (const listener of listeners) {
-    listener(next);
-  }
+  for (const listener of state.listeners) listener(next);
+}
+
+export function clearCachedEnrichment(runtime?: AppRuntime): void {
+  if (runtime) applyProfile(getState(runtime), null);
+  broadcast(null);
+}
+
+export function getCachedCandidateEnrichment(
+  profileId: string | null | undefined,
+  runtime?: AppRuntime,
+): CachedCandidateEnrichment | null {
+  if (!runtime) return null;
+  const { cachedCandidate } = getState(runtime);
+  return profileId && cachedCandidate?.profileId === profileId ? cachedCandidate : null;
+}
+
+export function publishInferredAnswerIds(
+  profile: ApplicantProfile | null | undefined,
+  runtime?: AppRuntime,
+): void {
+  if (runtime) applyProfile(getState(runtime), profile);
+  broadcast(profile ?? null);
 }
 
 export function subscribeInferredAnswerIds(
   listener: (ids: ReadonlySet<string>) => void,
+  runtime?: AppRuntime,
 ): () => void {
-  listeners.add(listener);
-  if (cachedInferredIds.size > 0) {
-    listener(cachedInferredIds);
+  if (runtime) {
+    const state = getState(runtime);
+    state.listeners.add(listener);
+    if (state.cachedInferredIds.size > 0) listener(state.cachedInferredIds);
+    return () => {
+      state.listeners.delete(listener);
+    };
   }
+  if (typeof window === 'undefined') return () => {};
+  const handler = (event: Event) => {
+    const profile = (event as CustomEvent<ApplicantProfile | null>).detail;
+    listener(profile ? getInferredAnswerIds(profile) : new Set());
+  };
+  window.addEventListener(ENRICHMENT_EVENT, handler);
   return () => {
-    listeners.delete(listener);
+    window.removeEventListener(ENRICHMENT_EVENT, handler);
   };
 }

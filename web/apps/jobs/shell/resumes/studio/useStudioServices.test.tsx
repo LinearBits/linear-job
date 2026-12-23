@@ -43,7 +43,7 @@ describe('useResumeAiRoute', () => {
 
     getResumeAiRoute.mockResolvedValueOnce({ ok: false, error: 'offline' });
     await act(async () => backOnTab());
-    expect(result.current.route).toBeNull();
+    await waitFor(() => expect(result.current.route).toBeNull());
     expect(result.current.loading).toBe(false);
     rerender({ enabled: false });
     expect(result.current.route).toBeNull();
@@ -57,7 +57,7 @@ describe('useResumeAiRoute', () => {
 
     getResumeAiRoute.mockResolvedValueOnce({ ok: false, status: 0, error: 'offline' });
     await act(async () => backOnTab());
-    expect(getResumeAiRoute).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(getResumeAiRoute).toHaveBeenCalledTimes(2));
     expect(result.current.route?.source).toBe('byok');
 
     getResumeAiRoute.mockResolvedValueOnce({
@@ -66,7 +66,9 @@ describe('useResumeAiRoute', () => {
       data: { available: false, source: 'none' },
     });
     await act(async () => backOnTab());
-    expect(result.current.route).toMatchObject({ available: false, source: 'none' });
+    await waitFor(() =>
+      expect(result.current.route).toMatchObject({ available: false, source: 'none' }),
+    );
   });
 
   it("never shows another account's route, even when the new account's read fails", async () => {

@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { fetchInterviewPad, fetchRoleNote, saveInterviewPad, saveRoleNote } from './deviceNotesApi';
 import {
   DEFAULT_PAD,
@@ -46,12 +47,25 @@ const refusesThisCopy = (status: number) => status === 400 || status === 409;
 
 interface SyncOptions {
   upload?: boolean;
+  runtime?: AppRuntime;
 }
 
-const running = new Map<string, Promise<unknown>>();
+const NOTE_SYNC_TOKEN = createRuntimeToken<Map<string, Promise<unknown>>>('jobs/device-notes-sync');
 
 /** One sync per note at a time, so an older save can never land after a newer one. */
-function oneAtATime<T>(key: string, run: () => Promise<T>): Promise<T> {
+function oneAtATime<T>(key: string, run: () => Promise<T>, runtime?: AppRuntime): Promise<T> {
+  if (!runtime) {
+    const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    if (locks && typeof locks.request === 'function') {
+      return locks.request(`linear-jobs:note-sync:${key}`, run) as Promise<T>;
+    }
+    return run();
+  }
+  const running = runtime.get(NOTE_SYNC_TOKEN, (rt) => {
+    const map = new Map<string, Promise<unknown>>();
+    rt.onAccountReset(() => map.clear());
+    return map;
+  });
   const next = (running.get(key) ?? Promise.resolve()).then(run, run);
   const settled = next.catch(() => undefined);
   running.set(key, settled);
@@ -103,7 +117,11 @@ export function syncRoleNote(
   jobId: string,
   options: SyncOptions = {},
 ): Promise<NoteSyncResult<string>> {
-  return oneAtATime(`${owner}:${roleNoteKey(jobId)}`, () => syncRoleNoteNow(owner, jobId, options));
+  return oneAtATime(
+    `${owner}:${roleNoteKey(jobId)}`,
+    () => syncRoleNoteNow(owner, jobId, options),
+    options.runtime,
+  );
 }
 
 async function syncRoleNoteNow(
@@ -155,7 +173,11 @@ export function syncInterviewPad(
   owner: string,
   options: SyncOptions = {},
 ): Promise<NoteSyncResult<InterviewPrepPadState>> {
-  return oneAtATime(`${owner}:${PAD_NOTE}`, () => syncInterviewPadNow(owner, options));
+  return oneAtATime(
+    `${owner}:${PAD_NOTE}`,
+    () => syncInterviewPadNow(owner, options),
+    options.runtime,
+  );
 }
 
 async function syncInterviewPadNow(

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { BellRing, TrendingUp } from 'lucide-react';
+import { BellRingIcon, TrendingUpIcon } from 'lucide-react';
 import { ProgressRingSvg, SegmentedBarSvg } from '@linearbits/design/ui/feedback';
 import { StageDot, STAGE_TONES } from './StageDot';
 import type { Application, ApplicationCounts } from '@jobs/shell/jobs/data/jobsApi';
@@ -101,7 +101,7 @@ export function TrackerInsights({
   return (
     <FilterDropdown
       label="Insights"
-      icon={TrendingUp}
+      icon={TrendingUpIcon}
       active
       value={rate ? `${rate} replies` : 'Insights'}
       ariaLabel={`Tracker insights${rate ? `: ${rate} replies` : ''}`}
@@ -196,7 +196,7 @@ export function TrackerInsights({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--jobs-hairline)] pt-3 text-[length:var(--fs-xs)] text-ink2">
               {intel.funnel ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <TrendingUp className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                  <TrendingUpIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                   90 days:{' '}
                   <span className="font-medium tabular-nums text-ink">
                     {intel.funnel.interviewRate}%
@@ -210,7 +210,7 @@ export function TrackerInsights({
               ) : null}
               {intel.nudges > 0 ? (
                 <span className="inline-flex items-center gap-1 font-medium">
-                  <BellRing className="h-3 w-3 text-warn" aria-hidden />
+                  <BellRingIcon className="h-3 w-3 text-warn" aria-hidden />
                   {intel.nudges} follow-up {intel.nudges === 1 ? 'nudge' : 'nudges'}
                 </span>
               ) : null}

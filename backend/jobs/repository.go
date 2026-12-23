@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 )
 
@@ -8,8 +9,36 @@ import (
 // Jobs Career OS (applications, résumés, apply inbox, assisted AI Apply,
 // interviews, offers, contacts, and direct employer integrations).
 type Repository struct {
-	db *database.DB
+	db            *database.DB
+	profileLookup jobcontract.ProfileLookup
+	learning      jobcontract.LearningEvidenceReader
 }
 
 // NewRepository constructs a Repository backed by db.
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
+
+func (r *Repository) SetProfileLookup(p jobcontract.ProfileLookup) {
+	if r != nil {
+		r.profileLookup = p
+	}
+}
+
+func (r *Repository) SetLearningEvidenceReader(l jobcontract.LearningEvidenceReader) {
+	if r != nil {
+		r.learning = l
+	}
+}
+
+type dbHealthChecker interface {
+	hasDB() bool
+}
+
+func (r *Repository) hasDB() bool { return r != nil && r.db != nil }
+
+func storeHasDB(repo Store) bool {
+	if repo == nil {
+		return false
+	}
+	checker, ok := repo.(dbHealthChecker)
+	return ok && checker.hasDB()
+}

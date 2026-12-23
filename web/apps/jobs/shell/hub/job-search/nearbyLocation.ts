@@ -7,13 +7,19 @@
  */
 
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
-import { jobsAccountScopeWritable, scopedJobsKey } from '@jobs/store/jobsAccountScope';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import {
+  jobsAccountScope,
+  jobsAccountScopeWritable,
+  scopedJobsKey,
+} from '@jobs/store/jobsAccountScope';
 import {
   fetchGeoReverse,
   fetchGeoSearch,
   type GeoPlaceResponse,
   type GeoSearchResult,
 } from '../shared/geoApi';
+import { AREA_PRESETS, GLOBAL_COUNTRY_PRESETS, US_STATE_ABBR } from './nearbyLocationPresets';
 
 export type NearbyStatus = 'idle' | 'requesting' | 'ready' | 'denied' | 'unavailable' | 'error';
 
@@ -41,62 +47,6 @@ export interface NearbyPersisted {
   place: NearbyPlace;
   savedAt: number;
 }
-
-/** US state / territory name → postal abbreviation for ATS-style "City, ST" filters. */
-const US_STATE_ABBR: Record<string, string> = {
-  Alabama: 'AL',
-  Alaska: 'AK',
-  Arizona: 'AZ',
-  Arkansas: 'AR',
-  California: 'CA',
-  Colorado: 'CO',
-  Connecticut: 'CT',
-  Delaware: 'DE',
-  'District of Columbia': 'DC',
-  Florida: 'FL',
-  Georgia: 'GA',
-  Hawaii: 'HI',
-  Idaho: 'ID',
-  Illinois: 'IL',
-  Indiana: 'IN',
-  Iowa: 'IA',
-  Kansas: 'KS',
-  Kentucky: 'KY',
-  Louisiana: 'LA',
-  Maine: 'ME',
-  Maryland: 'MD',
-  Massachusetts: 'MA',
-  Michigan: 'MI',
-  Minnesota: 'MN',
-  Mississippi: 'MS',
-  Missouri: 'MO',
-  Montana: 'MT',
-  Nebraska: 'NE',
-  Nevada: 'NV',
-  'New Hampshire': 'NH',
-  'New Jersey': 'NJ',
-  'New Mexico': 'NM',
-  'New York': 'NY',
-  'North Carolina': 'NC',
-  'North Dakota': 'ND',
-  Ohio: 'OH',
-  Oklahoma: 'OK',
-  Oregon: 'OR',
-  Pennsylvania: 'PA',
-  'Rhode Island': 'RI',
-  'South Carolina': 'SC',
-  'South Dakota': 'SD',
-  Tennessee: 'TN',
-  Texas: 'TX',
-  Utah: 'UT',
-  Vermont: 'VT',
-  Virginia: 'VA',
-  Washington: 'WA',
-  'West Virginia': 'WV',
-  Wisconsin: 'WI',
-  Wyoming: 'WY',
-  'Puerto Rico': 'PR',
-};
 
 /** A place from the backend's location search (Open-Meteo's shape). */
 export type OpenMeteoGeocodeResult = GeoSearchResult;
@@ -262,207 +212,6 @@ export function suggestionFromOpenMeteo(result: OpenMeteoGeocodeResult): Locatio
 }
 
 export type SearchGeo = typeof fetchGeoSearch;
-
-const GLOBAL_COUNTRY_PRESETS: readonly {
-  name: string;
-  code: string;
-  aliases?: readonly string[];
-}[] = [
-  { name: 'United States', code: 'US', aliases: ['usa', 'us', 'america'] },
-  { name: 'United Kingdom', code: 'GB', aliases: ['uk', 'gb', 'england', 'britain'] },
-  { name: 'Canada', code: 'CA' },
-  { name: 'Germany', code: 'DE', aliases: ['deutschland'] },
-  { name: 'France', code: 'FR' },
-  { name: 'Netherlands', code: 'NL', aliases: ['holland'] },
-  { name: 'Ireland', code: 'IE' },
-  { name: 'India', code: 'IN' },
-  { name: 'Australia', code: 'AU' },
-  { name: 'Singapore', code: 'SG' },
-  { name: 'Japan', code: 'JP' },
-  { name: 'Spain', code: 'ES' },
-  { name: 'Poland', code: 'PL' },
-  { name: 'Sweden', code: 'SE' },
-  { name: 'Switzerland', code: 'CH' },
-  { name: 'Brazil', code: 'BR' },
-  { name: 'Mexico', code: 'MX' },
-  { name: 'Israel', code: 'IL' },
-  { name: 'New Zealand', code: 'NZ' },
-  { name: 'Portugal', code: 'PT' },
-  { name: 'Italy', code: 'IT' },
-  { name: 'Denmark', code: 'DK' },
-  { name: 'Norway', code: 'NO' },
-  { name: 'Finland', code: 'FI' },
-  { name: 'Austria', code: 'AT' },
-  { name: 'Belgium', code: 'BE' },
-  { name: 'South Korea', code: 'KR' },
-  { name: 'Taiwan', code: 'TW' },
-  { name: 'United Arab Emirates', code: 'AE', aliases: ['uae'] },
-];
-
-/**
- * Multi-country regions and metro nicknames the board understands by name
- * (the backend expands them to their countries and cities).
- */
-const AREA_PRESETS: readonly {
-  label: string;
-  detail: string;
-  kind: 'world' | 'metro';
-  aliases: readonly string[];
-}[] = [
-  {
-    label: 'Europe',
-    detail: 'Region · all of Europe',
-    kind: 'world',
-    aliases: ['europe', 'eu', 'european union'],
-  },
-  {
-    label: 'EMEA',
-    detail: 'Region · Europe, Middle East & Africa',
-    kind: 'world',
-    aliases: ['emea'],
-  },
-  {
-    label: 'UK & Ireland',
-    detail: 'Region · United Kingdom and Ireland',
-    kind: 'world',
-    aliases: ['uk & ireland', 'uk and ireland', 'uki'],
-  },
-  {
-    label: 'DACH',
-    detail: 'Region · Germany, Austria, Switzerland',
-    kind: 'world',
-    aliases: ['dach'],
-  },
-  {
-    label: 'Nordics',
-    detail: 'Region · Nordic countries',
-    kind: 'world',
-    aliases: ['nordics', 'nordic', 'scandinavia'],
-  },
-  {
-    label: 'Benelux',
-    detail: 'Region · Belgium, Netherlands, Luxembourg',
-    kind: 'world',
-    aliases: ['benelux'],
-  },
-  {
-    label: 'Eastern Europe',
-    detail: 'Region · Central & Eastern Europe',
-    kind: 'world',
-    aliases: ['eastern europe', 'central europe', 'cee'],
-  },
-  {
-    label: 'Middle East',
-    detail: 'Region · Middle East & GCC',
-    kind: 'world',
-    aliases: ['middle east', 'mena', 'gcc'],
-  },
-  { label: 'Africa', detail: 'Region · Africa', kind: 'world', aliases: ['africa'] },
-  {
-    label: 'APAC',
-    detail: 'Region · Asia-Pacific',
-    kind: 'world',
-    aliases: ['apac', 'asia pacific', 'asia-pacific'],
-  },
-  { label: 'Asia', detail: 'Region · Asia', kind: 'world', aliases: ['asia'] },
-  {
-    label: 'Southeast Asia',
-    detail: 'Region · Southeast Asia',
-    kind: 'world',
-    aliases: ['southeast asia', 'asean'],
-  },
-  {
-    label: 'ANZ',
-    detail: 'Region · Australia & New Zealand',
-    kind: 'world',
-    aliases: ['anz', 'oceania', 'australasia'],
-  },
-  {
-    label: 'Latin America',
-    detail: 'Region · LATAM',
-    kind: 'world',
-    aliases: ['latam', 'latin america', 'south america', 'central america'],
-  },
-  {
-    label: 'North America',
-    detail: 'Region · US, Canada, Mexico',
-    kind: 'world',
-    aliases: ['north america', 'noram', 'namer'],
-  },
-  {
-    label: 'Americas',
-    detail: 'Region · North & Latin America',
-    kind: 'world',
-    aliases: ['americas', 'amer'],
-  },
-  {
-    label: 'Bay Area',
-    detail: 'Metro · San Francisco Bay Area',
-    kind: 'metro',
-    aliases: ['bay area', 'sf bay area', 'silicon valley'],
-  },
-  {
-    label: 'NYC metro',
-    detail: 'Metro · New York tri-state',
-    kind: 'metro',
-    aliases: ['nyc metro', 'new york metro', 'tri-state', 'tristate'],
-  },
-  {
-    label: 'DFW',
-    detail: 'Metro · Dallas–Fort Worth',
-    kind: 'metro',
-    aliases: ['dfw', 'dallas fort worth', 'dallas-fort worth', 'metroplex'],
-  },
-  {
-    label: 'Research Triangle',
-    detail: 'Metro · Raleigh–Durham',
-    kind: 'metro',
-    aliases: ['research triangle', 'rtp', 'raleigh durham', 'raleigh-durham'],
-  },
-  {
-    label: 'DMV',
-    detail: 'Metro · Washington DC area',
-    kind: 'metro',
-    aliases: ['dmv', 'dc metro', 'dc area', 'northern virginia'],
-  },
-  {
-    label: 'Twin Cities',
-    detail: 'Metro · Minneapolis–St. Paul',
-    kind: 'metro',
-    aliases: ['twin cities', 'minneapolis st paul'],
-  },
-  {
-    label: 'SoCal',
-    detail: 'Metro · Southern California',
-    kind: 'metro',
-    aliases: ['socal', 'southern california'],
-  },
-  {
-    label: 'Puget Sound',
-    detail: 'Metro · Seattle area',
-    kind: 'metro',
-    aliases: ['puget sound', 'seattle metro'],
-  },
-  { label: 'Chicagoland', detail: 'Metro · Chicago area', kind: 'metro', aliases: ['chicagoland'] },
-  {
-    label: 'Greater Boston',
-    detail: 'Metro · Boston area',
-    kind: 'metro',
-    aliases: ['greater boston'],
-  },
-  {
-    label: 'GTA',
-    detail: 'Metro · Greater Toronto Area',
-    kind: 'metro',
-    aliases: ['gta', 'greater toronto area', 'greater toronto'],
-  },
-  {
-    label: 'Delhi NCR',
-    detail: 'Metro · Delhi National Capital Region',
-    kind: 'metro',
-    aliases: ['delhi ncr', 'ncr'],
-  },
-];
 
 /** Regions and metro areas matching the user's text (exact alias, or a 4+ letter prefix). */
 function areaSuggestions(
@@ -658,9 +407,11 @@ export async function reverseGeocode(
   return place;
 }
 
-export function loadPersistedNearby(): NearbyPersisted | null {
+export function loadPersistedNearby(runtime?: AppRuntime): NearbyPersisted | null {
   try {
-    const raw = localStorage.getItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION));
+    const raw = localStorage.getItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+    );
     if (!raw) return null;
     const parsed = JSON.parse(raw) as NearbyPersisted;
     if (typeof parsed?.place?.filterQuery !== 'string' || !parsed.place.label) return null;
@@ -692,21 +443,26 @@ export function formatDistanceMi(distanceKm: number): string {
   return `${Math.round(mi)} mi`;
 }
 
-export function persistNearby(place: NearbyPlace): void {
+export function persistNearby(place: NearbyPlace, runtime?: AppRuntime): void {
   // Whose place this is is not known until auth answers: keep it out of the guest key.
-  if (!jobsAccountScopeWritable()) return;
+  if (!jobsAccountScopeWritable(runtime)) return;
   try {
     const payload: NearbyPersisted = { place, savedAt: Date.now() };
-    localStorage.setItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION), JSON.stringify(payload));
+    localStorage.setItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+      JSON.stringify(payload),
+    );
   } catch {
     /* ignore quota / private mode */
   }
 }
 
-export function clearPersistedNearby(): void {
-  if (!jobsAccountScopeWritable()) return;
+export function clearPersistedNearby(runtime?: AppRuntime): void {
+  if (!jobsAccountScopeWritable(runtime)) return;
   try {
-    localStorage.removeItem(scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION));
+    localStorage.removeItem(
+      scopedJobsKey(STORAGE_KEYS.HUB_NEARBY_LOCATION, jobsAccountScope(runtime)),
+    );
   } catch {
     /* ignore */
   }

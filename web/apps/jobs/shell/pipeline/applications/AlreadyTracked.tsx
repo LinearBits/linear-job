@@ -39,6 +39,7 @@ export function AlreadyTracked({
         </Link>
         {canAddSeparately ? (
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             disabled={busy}
             onClick={onAddSeparately}

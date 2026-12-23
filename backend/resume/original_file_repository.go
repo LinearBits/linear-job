@@ -4,25 +4,29 @@ import (
 	"context"
 	"errors"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// userFilePurposeResumeOriginal is public.user_files.purpose for the original
-// file behind a résumé (migration 410).
+// userFilePurposeResumeOriginal is the purpose value for the original file
+// behind a résumé (migration 410).
 const userFilePurposeResumeOriginal = "resume_original"
 
 var errUserFileKeyOwnedElsewhere = errors.New("user file: storage key belongs to another owner")
 
 var _ originalFileStore = (*Repository)(nil)
 
-// AttachResumeOriginalFile indexes file in public.user_files and links it to the
-// résumé, replacing whatever file the résumé linked before. It returns the
-// storage keys of the index rows it replaced, so the caller can delete those
-// objects. found is false when the résumé does not exist for ownerID.
+// AttachResumeOriginalFile indexes file via the owning UserFileStore and links
+// it to the résumé, replacing whatever file the résumé linked before. It
+// returns the storage keys of the index rows it replaced, so the caller can
+// delete those objects. found is false when the résumé does not exist for ownerID.
 func (r *Repository) AttachResumeOriginalFile(
 	ctx context.Context, resumeID, ownerID string, file UserFile,
 ) (replacedKeys []string, found bool, err error) {
+	if r.userFiles == nil {
+		return nil, false, errors.New("user file store is required")
+	}
 	rid, ok := database.ResourceUUID(resumeID)
 	if !ok {
 		return nil, false, nil
@@ -58,24 +62,22 @@ select original_file_id, file_bytes is null, file_size_bytes, file_sha256 from l
 
 	// The key names the owner, résumé and content hash, so storing the same
 	// bytes for the same résumé again lands on the same row.
-	var fileID pgtype.UUID
-	err = tx.QueryRow(ctx, `
-insert into public.user_files
-  (owner_profile_id, purpose, storage_key, file_name, content_type, size_bytes, sha256)
-values ($1, $2, $3, $4, $5, $6, $7)
-on conflict (storage_key) do update
-   set file_name = excluded.file_name,
-       content_type = excluded.content_type,
-       size_bytes = excluded.size_bytes,
-       sha256 = excluded.sha256
- where public.user_files.owner_profile_id = excluded.owner_profile_id
-returning id`,
-		uid, userFilePurposeResumeOriginal, file.StorageKey, file.FileName,
-		file.ContentType, file.SizeBytes, file.SHA256,
-	).Scan(&fileID)
-	if database.IsNoRows(err) {
+	fileIDStr, err := r.userFiles.UpsertResumeOriginalFileTx(ctx, tx, jobcontract.UserFile{
+		OwnerProfileID: ownerID,
+		Purpose:        userFilePurposeResumeOriginal,
+		StorageKey:     file.StorageKey,
+		FileName:       file.FileName,
+		ContentType:    file.ContentType,
+		SizeBytes:      file.SizeBytes,
+		SHA256:         file.SHA256,
+	})
+	if errors.Is(err, jobcontract.ErrUserFileKeyOwnedElsewhere) {
 		return nil, false, errUserFileKeyOwnedElsewhere
 	}
+	if err != nil {
+		return nil, false, err
+	}
+	fileID, err := database.ParseUUID(fileIDStr)
 	if err != nil {
 		return nil, false, err
 	}
@@ -85,24 +87,12 @@ update linear_job.resumes set original_file_id = $3
 		return nil, false, err
 	}
 	if previous.Valid && previous != fileID {
-		rows, err := tx.Query(ctx, `
-delete from public.user_files
- where id = $1 and owner_profile_id = $2
-returning storage_key`, previous, uid)
+		key, deleted, err := r.userFiles.DeleteUserFileTx(ctx, tx, database.PgUUIDString(previous), ownerID)
 		if err != nil {
 			return nil, false, err
 		}
-		for rows.Next() {
-			var key string
-			if err := rows.Scan(&key); err != nil {
-				rows.Close()
-				return nil, false, err
-			}
+		if deleted {
 			replacedKeys = append(replacedKeys, key)
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return nil, false, err
 		}
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -114,6 +104,9 @@ returning storage_key`, previous, uid)
 // ResumeOriginalFileForOwner returns the stored original a résumé links to, or
 // nil when it links none (or is not ownerID's).
 func (r *Repository) ResumeOriginalFileForOwner(ctx context.Context, resumeID, ownerID string) (*UserFile, error) {
+	if r.userFiles == nil {
+		return nil, errors.New("user file store is required")
+	}
 	rid, ok := database.ResourceUUID(resumeID)
 	if !ok {
 		return nil, nil
@@ -122,61 +115,47 @@ func (r *Repository) ResumeOriginalFileForOwner(ctx context.Context, resumeID, o
 	if err != nil {
 		return nil, err
 	}
-	file := UserFile{OwnerProfileID: ownerID}
+	var fileID string
 	err = r.db.Pool().QueryRow(ctx, `
-select f.id::text, f.purpose, f.storage_key, f.file_name, f.content_type, f.size_bytes, f.sha256
-  from linear_job.resumes r
-  join public.user_files f
-    on f.id = r.original_file_id and f.owner_profile_id = r.owner_profile_id
- where r.id = $1 and r.owner_profile_id = $2 and r.deleted_at is null`, rid, uid).Scan(
-		&file.ID, &file.Purpose, &file.StorageKey, &file.FileName,
-		&file.ContentType, &file.SizeBytes, &file.SHA256,
-	)
-	if database.IsNoRows(err) {
+select coalesce(original_file_id::text, '')
+  from linear_job.resumes
+ where id = $1 and owner_profile_id = $2 and deleted_at is null`, rid, uid).Scan(&fileID)
+	if database.IsNoRows(err) || (err == nil && fileID == "") {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	return &file, nil
+	stored, err := r.userFiles.GetUserFileByIDAndOwner(ctx, fileID, ownerID)
+	if err != nil || stored == nil {
+		return nil, err
+	}
+	return &UserFile{
+		ID:             stored.ID,
+		OwnerProfileID: stored.OwnerProfileID,
+		Purpose:        stored.Purpose,
+		StorageKey:     stored.StorageKey,
+		FileName:       stored.FileName,
+		ContentType:    stored.ContentType,
+		SizeBytes:      stored.SizeBytes,
+		SHA256:         stored.SHA256,
+	}, nil
 }
 
 // DeleteUserFile removes one of ownerID's index rows. A résumé that still links
 // it is unlinked by the foreign key (on delete set null).
 func (r *Repository) DeleteUserFile(ctx context.Context, fileID, ownerID string) error {
-	fid, ok := database.ResourceUUID(fileID)
-	if !ok {
-		return nil
+	if r.userFiles == nil {
+		return errors.New("user file store is required")
 	}
-	uid, err := database.ParseUUID(ownerID)
-	if err != nil {
-		return err
-	}
-	_, err = r.db.Pool().Exec(ctx,
-		`delete from public.user_files where id = $1 and owner_profile_id = $2`, fid, uid)
-	return err
+	return r.userFiles.DeleteUserFile(ctx, fileID, ownerID)
 }
 
 // UserFileKeysForOwner lists the storage key of every file ownerID has in media
 // storage, for account erasure.
 func (r *Repository) UserFileKeysForOwner(ctx context.Context, ownerID string) ([]string, error) {
-	uid, err := database.ParseUUID(ownerID)
-	if err != nil {
-		return nil, err
+	if r.userFiles == nil {
+		return nil, errors.New("user file store is required")
 	}
-	rows, err := r.db.Pool().Query(ctx,
-		`select storage_key from public.user_files where owner_profile_id = $1 order by created_at`, uid)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var keys []string
-	for rows.Next() {
-		var key string
-		if err := rows.Scan(&key); err != nil {
-			return nil, err
-		}
-		keys = append(keys, key)
-	}
-	return keys, rows.Err()
+	return r.userFiles.ListUserFileKeysByOwner(ctx, ownerID)
 }

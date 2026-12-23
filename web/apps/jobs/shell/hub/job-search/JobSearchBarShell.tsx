@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BellPlus, ChevronDown, Loader2, LocateFixed } from 'lucide-react';
+import { BellPlusIcon, ChevronDownIcon, Loader2Icon, LocateFixedIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { JobsPage } from '@jobs/shell/jobs/data/jobsApi';
 import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
@@ -114,6 +114,7 @@ export function SearchShell({
             filter.workMode !== 'remote' &&
             filter.workMode !== 'hybrid' && (
               <button
+                tabIndex={0}
                 type="button"
                 aria-pressed={filter.includeRemote !== false}
                 title={
@@ -165,13 +166,14 @@ export function SearchShell({
                   </option>
                 ))}
               </select>
-              <ChevronDown
+              <ChevronDownIcon
                 className="pointer-events-none absolute right-1.5 h-3 w-3 text-ink3"
                 aria-hidden
               />
             </label>
           )}
           <button
+            tabIndex={requesting ? -1 : 0}
             type="button"
             onClick={nearMeActive ? onClearNearMe : onNearMe}
             disabled={requesting}
@@ -188,9 +190,12 @@ export function SearchShell({
             )}
           >
             {requesting ? (
-              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+              <Loader2Icon
+                className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                aria-hidden
+              />
             ) : (
-              <LocateFixed className="h-4 w-4" aria-hidden />
+              <LocateFixedIcon className="h-4 w-4" aria-hidden />
             )}
             <span
               className={cn(
@@ -312,12 +317,13 @@ export function JobsBoardDeckContent({
           {signedIn ? <ShortlistMenu onOpen={onOpenCard} /> : null}
           {savedSearches ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={onRequestSaveSearch}
               title="Save this search and get alerts for new matches"
               className="jobs-btn-soft !h-9 shrink-0"
             >
-              <BellPlus className="h-4 w-4" aria-hidden />
+              <BellPlusIcon className="h-4 w-4" aria-hidden />
               <span className="sr-only xl:not-sr-only">Save search</span>
             </button>
           ) : null}

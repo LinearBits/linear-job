@@ -1,16 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
-import { Bot, Loader2, RefreshCw } from 'lucide-react';
+import { BotIcon, Loader2Icon, RefreshCwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
-import { salaryLabel } from '@jobs/lib/format';
-import { CompanyAvatar, sourceLabel } from '@jobs/shell/hub/shared/hubUi';
-import {
-  formatJobLocation,
-  jobWorkMode,
-  WORK_MODE_LABELS,
-} from '@jobs/shell/jobs/data/jobLocation';
 import { listApplicationsStrict } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import {
@@ -22,139 +16,11 @@ import {
 } from '../applyUi';
 import { autofixAIApplyPreflight } from '@jobs/shell/jobs/data/featuresApi';
 import { getAIApplyOpenApplications, type AIApplyRun } from './aiApplyApi';
+import { AIApplySavedJobsList } from './AIApplySavedJobsList';
 
 const EXPANDED_ACTIVE_POLL_MS = 45000;
 
 type ReadyFilter = 'all' | 'kit' | 'resume';
-
-function SavedJobsList({
-  apps,
-  selected,
-  selectedCount,
-  onToggle,
-}: {
-  apps: Application[];
-  selected: Set<string>;
-  selectedCount: number;
-  onToggle: (id: string, checked: boolean) => void;
-}) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const virtual = apps.length > 150;
-  const virtualizer = useVirtualizer({
-    count: virtual ? apps.length : 0,
-    getScrollElement: () => scrollRef.current,
-    getItemKey: (index) => apps[index]?.id ?? index,
-    estimateSize: () => 48,
-    gap: 2,
-    overscan: 6,
-  });
-  const rows = virtual
-    ? virtualizer.getVirtualItems()
-    : apps.map((_, index) => ({ index, start: 0 }));
-  return (
-    <div
-      ref={scrollRef}
-      role="region"
-      aria-label="Saved jobs"
-      tabIndex={0}
-      className="max-h-72 overflow-y-auto overscroll-contain"
-    >
-      <ul
-        className={virtual ? 'relative' : 'flex flex-col gap-px'}
-        style={virtual ? { height: virtualizer.getTotalSize() } : undefined}
-      >
-        {rows.map((row) => {
-          const app = apps[row.index];
-          if (!app) return null;
-          const title = app.jobTitle || app.job?.title || 'Untitled role';
-          const company = app.jobCompany || app.job?.companyName || '';
-          const job = app.job ?? null;
-          const salary = job ? salaryLabel(job) : '';
-          const location = job ? formatJobLocation(job.location).label : app.capturedLocation || '';
-          const mode = job ? jobWorkMode(job) : null;
-          const workMode = mode ? WORK_MODE_LABELS[mode] : '';
-          const matchScore = typeof job?.matchScore === 'number' ? job.matchScore : null;
-          return (
-            <li
-              key={app.id}
-              data-index={virtual ? row.index : undefined}
-              ref={virtual ? virtualizer.measureElement : undefined}
-              style={
-                virtual
-                  ? {
-                      position: 'absolute',
-                      left: 0,
-                      top: 0,
-                      width: '100%',
-                      transform: `translateY(${row.start}px)`,
-                    }
-                  : undefined
-              }
-              className={cn(
-                'rounded-md transition-colors duration-150',
-                selected.has(app.id)
-                  ? 'bg-[var(--jobs-muted-fill)]'
-                  : 'hover:bg-[var(--jobs-muted-fill)]',
-              )}
-            >
-              <label className="flex min-w-0 cursor-pointer items-center gap-2.5 px-2 py-1.5">
-                <input
-                  type="checkbox"
-                  className="shrink-0"
-                  aria-label={`Select ${title} at ${company || 'employer'}`}
-                  checked={selected.has(app.id)}
-                  disabled={selectedCount >= 25 && !selected.has(app.id)}
-                  onChange={(event) => onToggle(app.id, event.target.checked)}
-                />
-                <CompanyAvatar
-                  name={company || title}
-                  logoUrl={job?.companyLogoUrl}
-                  slug={job?.companySlug}
-                  className="size-7 shrink-0 rounded-md"
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="flex min-w-0 items-baseline gap-1.5">
-                    <span className="truncate text-[length:var(--fs-xs)] font-medium text-ink">
-                      {title}
-                    </span>
-                    {company ? (
-                      <span className="shrink-0 truncate text-[12px] text-ink3">{company}</span>
-                    ) : null}
-                  </span>
-                  <span className="block truncate text-[12px] text-ink3">
-                    {[
-                      app.kitReady
-                        ? 'Kit ready'
-                        : app.resumeId || app.resumeVariantId
-                          ? app.coverLetterId
-                            ? 'Résumé + letter'
-                            : 'Résumé linked'
-                          : 'No résumé yet',
-                      salary,
-                      location,
-                      workMode,
-                      app.atsProvider ? sourceLabel(app.atsProvider) : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </span>
-                {matchScore !== null ? (
-                  <span
-                    className="shrink-0 text-[12px] tabular-nums text-ink3"
-                    title={`${matchScore}% skill match`}
-                  >
-                    {matchScore}%
-                  </span>
-                ) : null}
-              </label>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
 
 /** Saved jobs in the tracker that AI Apply has not sent yet. */
 export function AIApplyReadyCard({
@@ -179,6 +45,7 @@ export function AIApplyReadyCard({
   }>;
   onApplicationsLoaded?: ((apps: Application[]) => void) | undefined;
 }) {
+  const { queryClient } = useAppRuntime();
   const onLoadedRef = useRef(onApplicationsLoaded);
   onLoadedRef.current = onApplicationsLoaded;
   const [apps, setApps] = useState<Application[] | null>(null);
@@ -210,64 +77,82 @@ export function AIApplyReadyCard({
   const lookupReady = !lookupNeeded || openLookup.key === lookupKey;
   const lookupError = openLookupError?.key === lookupKey ? openLookupError.text : '';
 
+  const [isVisible, setIsVisible] = useState(
+    () => typeof document === 'undefined' || document.visibilityState === 'visible',
+  );
+  const openAppsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'open-applications', lookupKey],
+      enabled: lookupNeeded && isVisible,
+      staleTime: 0,
+      refetchInterval: EXPANDED_ACTIVE_POLL_MS,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+      queryFn: () => getAIApplyOpenApplications(),
+    },
+    queryClient,
+  );
+  const { refetch: refetchOpenApps } = openAppsQuery;
+
+  useEffect(() => {
+    if (!lookupNeeded || openAppsQuery.isFetching) return;
+    if (openAppsQuery.isError) {
+      setOpenLookup((previous) =>
+        previous.key === lookupKey ? { ...previous, key: '' } : previous,
+      );
+      setOpenLookupError({
+        key: lookupKey,
+        text: 'Could not check older active applications. Retry before sending saved jobs.',
+      });
+      return;
+    }
+    if (!openAppsQuery.data) return;
+    const applications = openAppsQuery.data;
+    setOpenLookup({
+      key: lookupKey,
+      applications: new Map(applications.map((item) => [item.applicationId, item.runId])),
+    });
+    setOpenLookupError(null);
+    setKnownOpen((previous) => {
+      const confirmed = new Set(applications.map((item) => item.applicationId));
+      const next = new Map(previous);
+      let changed = false;
+      for (const [id, entry] of previous) {
+        if (confirmed.has(id)) {
+          if (entry.misses > 0) {
+            next.set(id, { ...entry, misses: 0 });
+            changed = true;
+          }
+        } else if (entry.misses > 0) {
+          next.delete(id);
+          changed = true;
+        } else {
+          next.set(id, { ...entry, misses: 1 });
+          changed = true;
+        }
+      }
+      return changed ? next : previous;
+    });
+  }, [
+    lookupKey,
+    lookupNeeded,
+    openAppsQuery.isFetching,
+    openAppsQuery.isError,
+    openAppsQuery.data,
+    openAppsQuery.dataUpdatedAt,
+    openAppsQuery.errorUpdatedAt,
+  ]);
+
   useEffect(() => {
     if (!lookupNeeded) return;
-    let stale = false;
-    let pending = false;
-    const check = async () => {
-      if (pending || document.visibilityState !== 'visible') return;
-      pending = true;
-      try {
-        const applications = await getAIApplyOpenApplications();
-        if (stale) return;
-        setOpenLookup({
-          key: lookupKey,
-          applications: new Map(applications.map((item) => [item.applicationId, item.runId])),
-        });
-        setOpenLookupError(null);
-        setKnownOpen((previous) => {
-          const confirmed = new Set(applications.map((item) => item.applicationId));
-          const next = new Map(previous);
-          let changed = false;
-          for (const [id, entry] of previous) {
-            if (confirmed.has(id)) {
-              if (entry.misses > 0) {
-                next.set(id, { ...entry, misses: 0 });
-                changed = true;
-              }
-            } else if (entry.misses > 0) {
-              next.delete(id);
-              changed = true;
-            } else {
-              next.set(id, { ...entry, misses: 1 });
-              changed = true;
-            }
-          }
-          return changed ? next : previous;
-        });
-      } catch {
-        if (stale) return;
-        setOpenLookup((previous) =>
-          previous.key === lookupKey ? { ...previous, key: '' } : previous,
-        );
-        setOpenLookupError({
-          key: lookupKey,
-          text: 'Could not check older active applications. Retry before sending saved jobs.',
-        });
-      } finally {
-        pending = false;
-      }
+    const onVisible = () => {
+      const visible = document.visibilityState === 'visible';
+      setIsVisible(visible);
+      if (visible) void refetchOpenApps();
     };
-    void check();
-    const timer = window.setInterval(() => void check(), EXPANDED_ACTIVE_POLL_MS);
-    const onVisible = () => void check();
     document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      stale = true;
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [lookupKey, lookupNeeded]);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, [lookupNeeded, refetchOpenApps]);
 
   const runningApps = useMemo(
     () =>
@@ -416,6 +301,7 @@ export function AIApplyReadyCard({
             {lookupError}
           </span>
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             onClick={() => setOpenLookupRevision((previous) => previous + 1)}
@@ -445,6 +331,7 @@ export function AIApplyReadyCard({
               ] as const
             ).map(([id, label]) => (
               <button
+                tabIndex={0}
                 key={id}
                 type="button"
                 aria-pressed={filter === id}
@@ -463,15 +350,17 @@ export function AIApplyReadyCard({
         ) : null}
         <span className="ml-auto flex items-center gap-1.5">
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_ICON_BTN}
             aria-label="Refresh saved jobs"
             title="Refresh"
             onClick={() => void refresh(query.trim())}
           >
-            <RefreshCw className="size-3.5" aria-hidden />
+            <RefreshCwIcon className="size-3.5" aria-hidden />
           </button>
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_PRIMARY}
             title={enabled ? undefined : 'Sending turns AI Apply on'}
@@ -506,9 +395,9 @@ export function AIApplyReadyCard({
             }}
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <Bot className="h-3.5 w-3.5" aria-hidden />
+              <BotIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             AI Apply{selectedReady.length ? ` (${selectedReady.length})` : ''}
           </button>
@@ -522,6 +411,7 @@ export function AIApplyReadyCard({
           <div className="flex items-center gap-2">
             {missingResumeSelectedIds.length > 0 ? (
               <button
+                tabIndex={fixingResumes || busy ? -1 : 0}
                 type="button"
                 disabled={fixingResumes || busy}
                 className="font-medium text-accent hover:underline disabled:opacity-60"
@@ -553,6 +443,7 @@ export function AIApplyReadyCard({
               </button>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               className="font-medium text-ink3 hover:text-ink hover:underline"
               onClick={() => setSelected(new Set())}
@@ -569,7 +460,7 @@ export function AIApplyReadyCard({
       ) : null}
       {apps === null && listError ? null : apps === null ? (
         <div className="flex h-16 items-center justify-center text-ink3">
-          <Loader2 className="h-4 w-4 animate-spin" aria-label="Loading saved jobs" />
+          <Loader2Icon className="h-4 w-4 animate-spin" aria-label="Loading saved jobs" />
         </div>
       ) : !lookupReady ? (
         lookupError ? null : (
@@ -621,7 +512,7 @@ export function AIApplyReadyCard({
             />
             Select visible{ready.length > 25 ? ' (first 25)' : ''}
           </label>
-          <SavedJobsList
+          <AIApplySavedJobsList
             apps={ready}
             selected={selected}
             selectedCount={selectedReady.length}
@@ -642,12 +533,13 @@ export function AIApplyReadyCard({
             Loaded {apps.length} of {total} {query ? 'matching ' : ''}saved jobs
           </span>
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             disabled={loadingMore || Boolean(listError)}
             onClick={() => void loadMore()}
           >
-            {loadingMore ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {loadingMore ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             Load more
           </button>
         </div>
@@ -655,6 +547,7 @@ export function AIApplyReadyCard({
         <div className="flex items-center justify-between gap-2 text-[length:var(--fs-2xs)] text-ink3">
           <span>Saved jobs changed while loading. Refresh to catch every role.</span>
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             onClick={() => void refresh(query.trim())}

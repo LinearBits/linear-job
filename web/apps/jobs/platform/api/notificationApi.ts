@@ -1,11 +1,5 @@
 import { apiServerHttpBase } from '@linearbits/shared/api/config';
-
-let resolveAccountScope: () => string = () => 'guest';
-
-/** Registers the account scope resolver from the store layer during startup. */
-export function setNotificationAccountScopeResolver(resolver: () => string): void {
-  resolveAccountScope = resolver;
-}
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 
 export interface LiveNotificationEvent {
   id?: number;
@@ -23,41 +17,71 @@ interface NotificationChannel {
   close: () => void;
 }
 
-/**
- * One stream per account and scope, shared by every subscriber. Each
- * EventSource holds an HTTP/1.1 connection open, and a browser allows six per
- * host — a stream per badge and panel starved every other API call into
- * timeouts. Per account, so whoever signs in next in this tab never joins the
- * last account's stream or resumes from its cursor.
- */
-const channels = new Map<string, NotificationChannel>();
+interface NotificationServiceState {
+  resolveAccountScope: () => string;
+  channels: Map<string, NotificationChannel>;
+}
+
+const NOTIFICATION_SERVICE_TOKEN = createRuntimeToken<NotificationServiceState>(
+  'jobs/notification-streams',
+);
+
+function getService(runtime: AppRuntime): NotificationServiceState {
+  return runtime.get(NOTIFICATION_SERVICE_TOKEN, (rt) => {
+    const service: NotificationServiceState = {
+      resolveAccountScope: () => 'guest',
+      channels: new Map(),
+    };
+    rt.onAccountReset(() => {
+      for (const ch of service.channels.values()) ch.close();
+      service.channels.clear();
+    });
+    return service;
+  });
+}
+
+/** Registers the account scope resolver from the store layer on the given runtime. */
+export function setNotificationAccountScopeResolver(
+  resolver: () => string,
+  runtime?: AppRuntime,
+): void {
+  if (runtime) getService(runtime).resolveAccountScope = resolver;
+}
+
 const CURSOR_PREFIX = 'linear-job:notification-cursors:';
 
 export function subscribeNotificationEvents({
   organizationId,
   onEvent,
   pollingIntervalMs = 30_000,
+  runtime,
 }: {
   organizationId?: string;
   onEvent: (event: LiveNotificationEvent) => void;
   pollingIntervalMs?: number;
+  runtime?: AppRuntime;
 }): () => void {
-  const key = `${resolveAccountScope()}:${organizationId ?? 'candidate'}`;
-  let channel = channels.get(key);
+  if (!runtime) {
+    const key = `guest:${organizationId ?? 'candidate'}`;
+    return openNotificationStream(organizationId, key, pollingIntervalMs, onEvent);
+  }
+  const service = getService(runtime);
+  const key = `${service.resolveAccountScope()}:${organizationId ?? 'candidate'}`;
+  let channel = service.channels.get(key);
   if (!channel) {
     const listeners = new Set<(event: LiveNotificationEvent) => void>();
     const close = openNotificationStream(organizationId, key, pollingIntervalMs, (event) => {
       for (const listener of [...listeners]) listener(event);
     });
     channel = { listeners, close };
-    channels.set(key, channel);
+    service.channels.set(key, channel);
   }
   const current = channel;
   current.listeners.add(onEvent);
   return () => {
     current.listeners.delete(onEvent);
-    if (current.listeners.size > 0 || channels.get(key) !== current) return;
-    channels.delete(key);
+    if (current.listeners.size > 0 || service.channels.get(key) !== current) return;
+    service.channels.delete(key);
     current.close();
   };
 }

@@ -94,15 +94,16 @@ vi.mock('./ResumeEditor', () => ({
       <p>Opened on {initialTab}</p>
       {panelRequest ? <p>Asked for {panelRequest.tab}</p> : null}
       {switcher}
-      <button type="button" onClick={() => onDirtyChange?.(true)}>
+      <button tabIndex={0} type="button" onClick={() => onDirtyChange?.(true)}>
         Mark editor dirty
       </button>
       {onBack ? (
-        <button type="button" onClick={onBack}>
+        <button tabIndex={0} type="button" onClick={onBack}>
           Back to {backLabel ?? 'All résumés'}
         </button>
       ) : null}
       <button
+        tabIndex={0}
         type="button"
         onClick={() =>
           onSaved({
@@ -149,6 +150,7 @@ vi.mock('./DirectoryPage', () => ({
     <div data-testid="directory-page">
       Directory:{query}
       <button
+        tabIndex={0}
         type="button"
         onClick={() =>
           onCustomize({
@@ -187,7 +189,7 @@ function SearchProbe() {
 function HistoryBack() {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => void navigate(-1)}>
+    <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
       History back
     </button>
   );

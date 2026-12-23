@@ -1,4 +1,4 @@
-import { Braces } from 'lucide-react';
+import { BracesIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, PageSection } from '@linearbits/sdk/ui';
 
 /** The portable JSON of the result, exactly what "Copy data" puts on the clipboard. */
@@ -12,7 +12,7 @@ export function StructuredDataPanel({
   return (
     <PageSection
       id="structured-data"
-      icon={Braces}
+      icon={BracesIcon}
       title="Portable résumé data"
       description="Exactly what Copy data puts on the clipboard: the parser, the résumé, and its diagnostics."
       collapsible={false}

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
-  ArrowUpRight,
-  ChevronDown,
-  KeyRound,
-  Loader2,
-  MessageCircleQuestion,
-  Sparkles,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  MessageCircleQuestionIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
@@ -72,6 +74,7 @@ function useSkillPrepPlan(
   role: string,
   jobDescription: string,
 ) {
+  const runtime = useAppRuntime();
   const mappingKey = useMemo(() => JSON.stringify(mapping), [mapping]);
   const settledMapping = useDebouncedValue(mappingKey, 1200);
   const settledRole = useDebouncedValue(role.trim(), 700);
@@ -80,50 +83,95 @@ function useSkillPrepPlan(
   // Refresh rather than quietly swapping it for the plain questions.
   const [aiOn, setAiOn] = useState(false);
   const [refreshNonce, setRefreshNonce] = useState(0);
-  const [stale, setStale] = useState(false);
-  const [state, setState] = useState<PlanState>({ status: 'loading', plan: null });
-  const lastRefresh = useRef(0);
-  const shownFor = useRef<string | null>(null);
   const inputs = [resumeId, settledMapping, settledRole, settledJd].join('\n');
+  const [activeRequest, setActiveRequest] = useState(() => ({
+    inputs,
+    settledMapping,
+    settledRole,
+    settledJd,
+    aiOn: false,
+    nonce: 0,
+  }));
 
   useEffect(() => {
-    const requested = refreshNonce !== lastRefresh.current;
-    lastRefresh.current = refreshNonce;
-    if (aiOn && !requested && shownFor.current?.startsWith(`${resumeId}\n`)) {
-      setStale(shownFor.current !== inputs);
-      return;
-    }
-    const controller = new AbortController();
-    setState((prev) => ({ status: 'loading', plan: prev.plan }));
-    void fetchSkillPrep(
-      {
-        resumeId,
-        mapping: JSON.parse(settledMapping) as ResumeMapping,
-        targetRole: settledRole,
-        jobDescription: settledJd,
-        useAi: aiOn,
-      },
-      controller.signal,
-    ).then((res) => {
-      if (controller.signal.aborted) return;
-      if (res.ok) {
-        shownFor.current = inputs;
-        setStale(false);
-      }
-      setState((prev) =>
-        res.ok
-          ? { status: 'ready', plan: res.data }
-          : { status: 'error', plan: prev.plan, error: res.error },
-      );
-    });
-    return () => controller.abort();
-  }, [resumeId, settledMapping, settledRole, settledJd, inputs, aiOn, refreshNonce]);
+    if (aiOn && activeRequest.inputs.startsWith(`${resumeId}\n`)) return;
+    setActiveRequest((prev) =>
+      prev.inputs === inputs && prev.aiOn === aiOn && prev.nonce === refreshNonce
+        ? prev
+        : { inputs, settledMapping, settledRole, settledJd, aiOn, nonce: refreshNonce },
+    );
+  }, [aiOn, activeRequest.inputs, inputs, refreshNonce, resumeId, settledJd, settledMapping, settledRole]);
 
-  const refresh = useCallback(() => setRefreshNonce((n) => n + 1), []);
+  const query = useQuery(
+    {
+      queryKey: [
+        'resumes',
+        'skill-prep',
+        resumeId,
+        activeRequest.settledMapping,
+        activeRequest.settledRole,
+        activeRequest.settledJd,
+        activeRequest.aiOn,
+        activeRequest.nonce,
+      ],
+      queryFn: ({ signal }) =>
+        fetchSkillPrep(
+          {
+            resumeId,
+            mapping: JSON.parse(activeRequest.settledMapping) as ResumeMapping,
+            targetRole: activeRequest.settledRole,
+            jobDescription: activeRequest.settledJd,
+            useAi: activeRequest.aiOn,
+          },
+          signal,
+        ),
+      staleTime: Infinity,
+      retry: false,
+    },
+    runtime.queryClient,
+  );
+
+  const lastPlanRef = useRef<SkillPrepPlan | null>(null);
+  if (query.data?.ok) {
+    lastPlanRef.current = query.data.data;
+  }
+  const stale =
+    aiOn &&
+    activeRequest.inputs.startsWith(`${resumeId}\n`) &&
+    activeRequest.inputs !== inputs;
+
+  const state: PlanState = query.isFetching
+    ? { status: 'loading', plan: lastPlanRef.current }
+    : query.isError || (query.data && !query.data.ok)
+      ? {
+          status: 'error',
+          plan: lastPlanRef.current,
+          error: query.data && !query.data.ok ? query.data.error : 'Failed to load skill prep',
+        }
+      : query.data?.ok
+        ? { status: 'ready', plan: query.data.data }
+        : { status: 'loading', plan: lastPlanRef.current };
+
+  const refresh = useCallback(() => {
+    const nextNonce = refreshNonce + 1;
+    setRefreshNonce(nextNonce);
+    setActiveRequest({ inputs, settledMapping, settledRole, settledJd, aiOn, nonce: nextNonce });
+  }, [aiOn, inputs, refreshNonce, settledJd, settledMapping, settledRole]);
+
   const sharpenWithAi = useCallback(() => {
+    const nextNonce = refreshNonce + 1;
     setAiOn(true);
-    setRefreshNonce((n) => n + 1);
-  }, []);
+    setRefreshNonce(nextNonce);
+    setActiveRequest({
+      inputs,
+      settledMapping,
+      settledRole,
+      settledJd,
+      aiOn: true,
+      nonce: nextNonce,
+    });
+  }, [inputs, refreshNonce, settledJd, settledMapping, settledRole]);
+
   return { state, stale, refresh, sharpenWithAi };
 }
 
@@ -159,6 +207,7 @@ function SkillCard({
   return (
     <li className="skill-prep__skill" data-expanded={expanded ? '' : undefined}>
       <button
+        tabIndex={0}
         type="button"
         className="skill-prep__skill-head"
         aria-expanded={expanded}
@@ -179,7 +228,7 @@ function SkillCard({
         <span className="skill-prep__count tabular-nums">
           {done}/{item.questions.length}
         </span>
-        <ChevronDown className="skill-prep__chevron h-3.5 w-3.5" aria-hidden />
+        <ChevronDownIcon className="skill-prep__chevron h-3.5 w-3.5" aria-hidden />
       </button>
       {expanded ? (
         <div id={bodyId} className="skill-prep__skill-body">
@@ -191,7 +240,7 @@ function SkillCard({
               className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
             >
               Open in Encyclopedia
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
+              <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
             </a>
             <a
               href={drillBankHref}
@@ -199,7 +248,7 @@ function SkillCard({
               className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
             >
               Drill in Interview Bank
-              <ArrowUpRight className="h-3 w-3" aria-hidden />
+              <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
             </a>
           </div>
           {item.evidence.length > 0 ? (
@@ -271,6 +320,7 @@ export function SkillInterviewPrep({
     role,
     jobDescription,
   );
+  const runtime = useAppRuntime();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [practised, setPractised] = useState<Set<string>>(() => readPractised(resumeId));
   const practisedRef = useRef(practised);
@@ -278,26 +328,36 @@ export function SkillInterviewPrep({
   const [postingOnly, setPostingOnly] = useState(false);
   const connectAi = useJobsConnectAIOptional();
 
+  const syncedQuery = useQuery(
+    {
+      queryKey: ['resumes', 'skill-prep-synced', resumeId],
+      queryFn: ({ signal }) => fetchSyncedTechPrepState(signal),
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+
   useEffect(() => {
     setPractised(readPractised(resumeId));
-    const controller = new AbortController();
-    void fetchSyncedTechPrepState(controller.signal).then((cloudIds) => {
-      if (controller.signal.aborted || !cloudIds || cloudIds.length === 0) return;
-      setPractised((prev) => {
-        const next = new Set(prev);
-        let changed = false;
-        for (const id of cloudIds) {
-          if (!next.has(id)) {
-            next.add(id);
-            changed = true;
-          }
-        }
-        if (changed) writePractised(resumeId, next);
-        return changed ? next : prev;
-      });
-    });
-    return () => controller.abort();
   }, [resumeId]);
+
+  useEffect(() => {
+    const cloudIds = syncedQuery.data;
+    if (!cloudIds || cloudIds.length === 0) return;
+    setPractised((prev) => {
+      const next = new Set(prev);
+      let changed = false;
+      for (const id of cloudIds) {
+        if (!next.has(id)) {
+          next.add(id);
+          changed = true;
+        }
+      }
+      if (changed) writePractised(resumeId, next);
+      return changed ? next : prev;
+    });
+  }, [resumeId, syncedQuery.data]);
 
   const markPractised = useCallback(
     (skillId: string, questionId: string) => {
@@ -342,11 +402,14 @@ export function SkillInterviewPrep({
     <section className="skill-prep" aria-labelledby={headingId}>
       <div className="skill-prep__head">
         <h3 id={headingId} className="resume-prepare__subtitle">
-          <MessageCircleQuestion className="h-3.5 w-3.5 text-ink3" aria-hidden />
+          <MessageCircleQuestionIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
           Questions on your skills
         </h3>
         {state.status === 'loading' ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-ink3" aria-label="Loading questions" />
+          <Loader2Icon
+            className="h-3.5 w-3.5 animate-spin text-ink3"
+            aria-label="Loading questions"
+          />
         ) : null}
       </div>
 
@@ -356,7 +419,7 @@ export function SkillInterviewPrep({
           {practisedTotal} practised
           {plan.source === 'encyclopedia+ai' ? (
             <span className="skill-prep__badge" data-tone="ai">
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               AI-sharpened
             </span>
           ) : null}
@@ -367,6 +430,7 @@ export function SkillInterviewPrep({
         <div className="skill-prep__toolbar">
           {postingCount > 0 ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               aria-pressed={postingOnly}
@@ -377,13 +441,14 @@ export function SkillInterviewPrep({
           ) : null}
           {canUseAi && plan && items.length > 0 && plan.source !== 'encyclopedia+ai' ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               onClick={sharpenWithAi}
               disabled={state.status === 'loading'}
               title="Rewrite the résumé questions for your first skills with your AI key"
             >
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               Sharpen with AI
             </button>
           ) : !canUseAi &&
@@ -392,6 +457,7 @@ export function SkillInterviewPrep({
             items.length > 0 &&
             plan.source !== 'encyclopedia+ai' ? (
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__toggle"
               onClick={() =>
@@ -402,7 +468,7 @@ export function SkillInterviewPrep({
                 })
               }
             >
-              <KeyRound className="h-3 w-3" aria-hidden />
+              <KeyRoundIcon className="h-3 w-3" aria-hidden />
               Connect LLM to sharpen
             </button>
           ) : null}
@@ -414,15 +480,15 @@ export function SkillInterviewPrep({
           {plan
             ? 'Couldn’t refresh these questions. '
             : 'Couldn’t load questions for this résumé right now. '}
-          <button type="button" className="skill-prep__toggle" onClick={refresh}>
+          <button tabIndex={0} type="button" className="skill-prep__toggle" onClick={refresh}>
             Try again
           </button>
         </p>
       ) : stale ? (
         <p className="resume-prepare__empty">
           Your résumé changed since these questions were sharpened.{' '}
-          <button type="button" className="skill-prep__toggle" onClick={refresh}>
-            <Sparkles className="h-3 w-3" aria-hidden />
+          <button tabIndex={0} type="button" className="skill-prep__toggle" onClick={refresh}>
+            <SparklesIcon className="h-3 w-3" aria-hidden />
             Refresh
           </button>
         </p>

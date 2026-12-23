@@ -1,25 +1,42 @@
 import { Link } from 'react-router-dom';
-import { Check, FileText, KanbanSquare, PenTool, Search, Settings } from 'lucide-react';
+import {
+  CheckIcon,
+  FileTextIcon,
+  KanbanSquareIcon,
+  PenToolIcon,
+  SearchIcon,
+  SettingsIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { isSetupStepDone, type SetupStatus, type SetupStep } from './onboardingApi';
 
 const QUICK_LINKS = [
-  { to: JOBS_PATHS.resumes, label: 'Résumés', hint: 'Upload, tailor and export', icon: FileText },
-  { to: JOBS_PATHS.search, label: 'Find jobs', hint: 'Search and save roles', icon: Search },
+  {
+    to: JOBS_PATHS.resumes,
+    label: 'Résumés',
+    hint: 'Upload, tailor and export',
+    icon: FileTextIcon,
+  },
+  { to: JOBS_PATHS.search, label: 'Find jobs', hint: 'Search and save roles', icon: SearchIcon },
   {
     to: JOBS_PATHS.applyProfile,
     label: 'Writing Kit',
     hint: 'Profile, answers and letters',
-    icon: PenTool,
+    icon: PenToolIcon,
   },
   {
     to: JOBS_PATHS.pipeline,
     label: 'Pipeline',
     hint: 'Track every application',
-    icon: KanbanSquare,
+    icon: KanbanSquareIcon,
   },
-  { to: JOBS_PATHS.settings, label: 'Settings', hint: 'AI keys, alerts and email', icon: Settings },
+  {
+    to: JOBS_PATHS.settings,
+    label: 'Settings',
+    hint: 'AI keys, alerts and email',
+    icon: SettingsIcon,
+  },
 ] as const;
 
 export const STEP_LABELS: Readonly<Record<SetupStep, string>> = {
@@ -110,7 +127,7 @@ export function SetupRail({
                         : 'border border-edge',
                   )}
                 >
-                  {state === 'done' ? <Check className="size-2.5" /> : null}
+                  {state === 'done' ? <CheckIcon className="size-2.5" /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate">{STEP_LABELS[step]}</span>
                 <span className="shrink-0 text-[12px] font-normal text-ink3">

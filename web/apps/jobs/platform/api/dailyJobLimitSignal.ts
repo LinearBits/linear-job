@@ -1,4 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 /** The billing meter that caps how many jobs a plan adds or applies to a day. */
 export const DAILY_JOBS_METER = 'tracked_jobs';
@@ -10,42 +12,85 @@ export interface DailyJobLimit {
   resetsAt: string | null;
 }
 
-let current: DailyJobLimit | null = null;
-const listeners = new Set<() => void>();
+const DAILY_LIMIT_EVENT = 'linear-jobs:daily-job-limit';
 
-function set(next: DailyJobLimit | null): void {
-  if (current === next) return;
-  current = next;
-  for (const listener of [...listeners]) listener();
+interface DailyJobLimitState {
+  current: DailyJobLimit | null;
+  listeners: Set<() => void>;
 }
 
-/** Records the refusal when a response is the daily job limit's 402. */
+const DAILY_JOB_LIMIT_TOKEN = createRuntimeToken<DailyJobLimitState>('jobs/daily-job-limit');
+
+function getState(runtime: AppRuntime): DailyJobLimitState {
+  return runtime.get(DAILY_JOB_LIMIT_TOKEN, (rt) => {
+    const state: DailyJobLimitState = { current: null, listeners: new Set() };
+    rt.onAccountReset(() => {
+      state.current = null;
+      for (const listener of [...state.listeners]) listener();
+    });
+    return state;
+  });
+}
+
+function setOnRuntime(runtime: AppRuntime, next: DailyJobLimit | null): void {
+  const state = getState(runtime);
+  if (state.current === next) return;
+  state.current = next;
+  for (const listener of [...state.listeners]) listener();
+}
+
+function emit(next: DailyJobLimit | null): void {
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return;
+  window.dispatchEvent(new CustomEvent<DailyJobLimit | null>(DAILY_LIMIT_EVENT, { detail: next }));
+}
+
+/** Broadcasts the refusal when a response is the daily job limit's 402. */
 export function noteDailyJobLimitResponse(status: number, body: unknown): void {
   if (status !== 402 || !body || typeof body !== 'object') return;
   const { key, error, min_plan, resets_at } = body as Record<string, unknown>;
   if (key !== DAILY_JOBS_METER || typeof error !== 'string') return;
-  set({
+  emit({
     message: error,
     upgradable: typeof min_plan === 'string' && min_plan !== '',
     resetsAt: typeof resets_at === 'string' ? resets_at : null,
   });
 }
 
-export function dailyJobLimit(): DailyJobLimit | null {
-  return current;
+export function dailyJobLimit(runtime?: AppRuntime): DailyJobLimit | null {
+  return runtime ? getState(runtime).current : null;
 }
 
-export function clearDailyJobLimit(): void {
-  set(null);
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
+export function clearDailyJobLimit(runtime?: AppRuntime): void {
+  if (runtime) setOnRuntime(runtime, null);
+  emit(null);
 }
 
 export function useDailyJobLimit(): DailyJobLimit | null {
-  return useSyncExternalStore(subscribe, dailyJobLimit, () => null);
+  const runtime = useAppRuntime();
+  const state = getState(runtime);
+
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const next = (event as CustomEvent<DailyJobLimit | null>).detail ?? null;
+      setOnRuntime(runtime, next);
+    };
+    window.addEventListener(DAILY_LIMIT_EVENT, handler);
+    return () => window.removeEventListener(DAILY_LIMIT_EVENT, handler);
+  }, [runtime]);
+
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      state.listeners.add(listener);
+      return () => {
+        state.listeners.delete(listener);
+      };
+    },
+    [state],
+  );
+
+  return useSyncExternalStore(
+    subscribe,
+    () => state.current,
+    () => null,
+  );
 }

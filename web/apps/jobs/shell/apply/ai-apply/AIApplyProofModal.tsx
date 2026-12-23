@@ -1,15 +1,17 @@
-import { useState, useEffect, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
-  Check,
-  ChevronRight,
-  CircleCheck,
-  Copy,
-  Download,
-  ExternalLink,
-  Loader2,
-  Mail,
-  ReceiptText,
-  UserCheck,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleCheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  Loader2Icon,
+  MailIcon,
+  ReceiptTextIcon,
+  UserCheckIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -36,15 +38,19 @@ function proofBadge(data: SubmissionProofResponse): {
   className: string;
 } {
   if (data.verified) {
-    return { label: 'Confirmed by employer', icon: CircleCheck, className: 'bg-goodbg text-good' };
+    return {
+      label: 'Confirmed by employer',
+      icon: CircleCheckIcon,
+      className: 'bg-goodbg text-good',
+    };
   }
   switch (data.evidence) {
     case 'email_sent':
-      return { label: 'Sent by email', icon: Mail, className: '' };
+      return { label: 'Sent by email', icon: MailIcon, className: '' };
     case 'self_reported':
-      return { label: 'You marked it applied', icon: UserCheck, className: '' };
+      return { label: 'You marked it applied', icon: UserCheckIcon, className: '' };
     default:
-      return { label: 'Recorded', icon: Check, className: '' };
+      return { label: 'Recorded', icon: CheckIcon, className: '' };
   }
 }
 
@@ -74,34 +80,22 @@ function Field({
 }
 
 export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalProps) {
-  const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<SubmissionProofResponse | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [copied, setCopied] = useState<'ok' | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
-  useEffect(() => {
-    if (!isOpen || !runId) return;
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getAIApplySubmissionProof(runId)
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(errorText(err, 'Could not load the receipt. Try again.'));
-          setLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, runId, attempt]);
+  const query = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'submission-proof', runId, attempt],
+      enabled: isOpen && Boolean(runId),
+      staleTime: 0,
+      queryFn: () => getAIApplySubmissionProof(runId),
+    },
+    queryClient,
+  );
+  const data = query.data ?? null;
+  const loading = query.isPending || (query.isFetching && !data);
+  const error = query.error ? errorText(query.error, 'Could not load the receipt. Try again.') : null;
 
   // "Copied" only once the clipboard took it; a blocked clipboard says so.
   const handleCopy = () => {
@@ -130,7 +124,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
       description={
         data ? `${data.roleTitle} · ${data.company}` : 'Your receipt for this application.'
       }
-      icon={ReceiptText}
+      icon={ReceiptTextIcon}
       onClose={onClose}
       className="max-w-xl"
     >
@@ -140,7 +134,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
             role="status"
             className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
           >
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
             Loading receipt…
           </div>
         ) : error ? (
@@ -195,7 +189,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
                         className="shrink-0 rounded-sm text-accent hover:brightness-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
                         aria-label="Open confirmation page"
                       >
-                        <ExternalLink className="size-3.5" aria-hidden />
+                        <ExternalLinkIcon className="size-3.5" aria-hidden />
                       </a>
                     )}
                   </span>
@@ -215,7 +209,7 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
             {/* The tamper-evidence fields matter only when someone checks the receipt. */}
             <details className="group border-t border-[var(--jobs-hairline)] pt-2.5">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1 text-[12px] font-medium text-ink3 hover:text-ink [&::-webkit-details-marker]:hidden">
-                <ChevronRight
+                <ChevronRightIcon
                   className="size-3.5 transition-transform group-open:rotate-90"
                   aria-hidden
                 />
@@ -245,26 +239,33 @@ export function AIApplyProofModal({ runId, isOpen, onClose }: AIApplyProofModalP
       </div>
 
       <div className="jobs-dialog__foot">
-        <button type="button" onClick={handleCopy} disabled={!data} className={APPLY_BTN_SECONDARY}>
+        <button
+          tabIndex={!data ? -1 : 0}
+          type="button"
+          onClick={handleCopy}
+          disabled={!data}
+          className={APPLY_BTN_SECONDARY}
+        >
           {copied === 'ok' ? (
-            <Check className="size-3.5 text-good" aria-hidden />
+            <CheckIcon className="size-3.5 text-good" aria-hidden />
           ) : (
-            <Copy className="size-3.5" aria-hidden />
+            <CopyIcon className="size-3.5" aria-hidden />
           )}
           <span aria-live="polite">
             {copied === 'ok' ? 'Copied' : copied === 'failed' ? "Couldn't copy" : 'Copy proof'}
           </span>
         </button>
         <button
+          tabIndex={!data ? -1 : 0}
           type="button"
           onClick={handleDownload}
           disabled={!data}
           className={APPLY_BTN_SECONDARY}
         >
-          <Download className="size-3.5" aria-hidden />
+          <DownloadIcon className="size-3.5" aria-hidden />
           Download
         </button>
-        <button type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
+        <button tabIndex={0} type="button" onClick={onClose} className={APPLY_BTN_PRIMARY}>
           Done
         </button>
       </div>

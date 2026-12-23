@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { ArrowUpRight, Building2, Check, RefreshCw } from 'lucide-react';
+import { ArrowUpRightIcon, Building2Icon, CheckIcon, RefreshCwIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import {
   DialogFooter,
@@ -242,7 +242,7 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
             <div className="grid min-w-0 gap-2" data-testid="erp-link-status">
               {link ? (
                 <div className="flex min-w-0 items-start gap-2">
-                  <Building2 className="mt-0.5 size-4 shrink-0 text-ink3" aria-hidden />
+                  <Building2Icon className="mt-0.5 size-4 shrink-0 text-ink3" aria-hidden />
                   <div className="grid min-w-0 gap-0.5">
                     <p className="text-[13px] font-medium text-ink">
                       Linked to {link.tenantName || 'an ERP workspace'}
@@ -276,7 +276,7 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
                     <Button asChild variant="ghost" size="xs">
                       <a href={workspaceUrl} target="_blank" rel="noopener noreferrer">
                         Open ERP workspace
-                        <ArrowUpRight className="size-3.5" aria-hidden />
+                        <ArrowUpRightIcon className="size-3.5" aria-hidden />
                       </a>
                     </Button>
                   ) : null}
@@ -288,7 +288,7 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
                       disabled={busy !== '' && busy !== 'sync'}
                       onClick={() => void run('sync')}
                     >
-                      <RefreshCw className="size-3.5" aria-hidden />
+                      <RefreshCwIcon className="size-3.5" aria-hidden />
                       Sync now
                     </Button>
                   ) : null}
@@ -445,7 +445,7 @@ function ErpConnection({ organization }: { organization: EmployerOrganization })
             {error ? <InlineAlert>{error}</InlineAlert> : null}
             {notice ? (
               <p role="status" className="flex items-center gap-2 text-xs text-good">
-                <Check className="size-3.5" aria-hidden />
+                <CheckIcon className="size-3.5" aria-hidden />
                 {notice}
               </p>
             ) : null}

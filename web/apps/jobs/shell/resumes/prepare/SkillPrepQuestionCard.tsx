@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { CircleCheck, Loader2 } from 'lucide-react';
+import { CircleCheckIcon, Loader2Icon } from 'lucide-react';
 import {
   evaluateSkillAnswer,
   type SkillAnswerEvaluation,
@@ -132,7 +132,7 @@ export function SkillPrepQuestionCard({
         ) : null}
         {practised ? (
           <span className="skill-prep__done">
-            <CircleCheck className="h-3 w-3" aria-hidden />
+            <CircleCheckIcon className="h-3 w-3" aria-hidden />
             Practised
           </span>
         ) : null}
@@ -141,6 +141,7 @@ export function SkillPrepQuestionCard({
       {question.whyAsked ? <p className="skill-prep__why">{question.whyAsked}</p> : null}
       <div className="skill-prep__question-actions">
         <button
+          tabIndex={0}
           type="button"
           className="skill-prep__toggle"
           aria-expanded={open === 'answer'}
@@ -149,6 +150,7 @@ export function SkillPrepQuestionCard({
           {open === 'answer' ? 'Hide answer' : 'Show answer'}
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="skill-prep__toggle"
           aria-expanded={open === 'practice'}
@@ -157,6 +159,7 @@ export function SkillPrepQuestionCard({
           Practise
         </button>
         <button
+          tabIndex={0}
           type="button"
           className="skill-prep__toggle"
           aria-pressed={practised}
@@ -178,6 +181,7 @@ export function SkillPrepQuestionCard({
             {hasTieredAnswers ? (
               <div className="flex items-center gap-1" role="group" aria-label="Answer depth">
                 <button
+                  tabIndex={0}
                   type="button"
                   className="skill-prep__toggle"
                   aria-pressed={answerDepth === 'concise'}
@@ -186,6 +190,7 @@ export function SkillPrepQuestionCard({
                   30s TL;DR
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   className="skill-prep__toggle"
                   aria-pressed={answerDepth === 'deep'}
@@ -235,12 +240,13 @@ export function SkillPrepQuestionCard({
           />
           <div className="skill-prep__question-actions">
             <button
+              tabIndex={0}
               type="button"
               className="skill-prep__check"
               onClick={() => void check()}
               disabled={!draft.trim() || checking}
             >
-              {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+              {checking ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
               Check my answer
             </button>
           </div>

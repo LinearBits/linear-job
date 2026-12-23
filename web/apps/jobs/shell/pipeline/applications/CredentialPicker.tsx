@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Award, BadgeCheck } from 'lucide-react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { AwardIcon, BadgeCheckIcon } from 'lucide-react';
 import { absoluteVerifyUrl } from '@linearbits/shared/api/appLinks';
 import { listCredentials, type Credential } from '@linearbits/shared/api/credentialsApi';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -46,38 +48,39 @@ export function CredentialPicker({
   disabled: boolean;
   onAttach: (credential: Credential) => Promise<void>;
 }) {
+  const runtime = useAppRuntime();
   const [open, setOpen] = useState(false);
-  const [state, setState] = useState<
-    { phase: 'loading' } | { phase: 'error' } | { phase: 'ready'; credentials: Credential[] }
-  >({ phase: 'loading' });
   const [busyId, setBusyId] = useState<string | null>(null);
   const attached = attachedVerifyUrls(notes);
 
-  useEffect(() => {
-    if (!open) return;
-    let alive = true;
-    setState({ phase: 'loading' });
-    void listCredentials().then((result) => {
-      if (!alive) return;
-      setState(
-        result.ok
-          ? {
-              phase: 'ready',
-              credentials: result.data.filter((credential) => credential.status === 'issued'),
-            }
-          : { phase: 'error' },
-      );
-    });
-    return () => {
-      alive = false;
-    };
-  }, [open]);
+  const credentialsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'credentials'],
+      queryFn: async () => {
+        const result = await listCredentials();
+        if (!result.ok) throw new Error('credentials-load-failed');
+        return result.data.filter((credential) => credential.status === 'issued');
+      },
+      enabled: open,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const state:
+    | { phase: 'loading' }
+    | { phase: 'error' }
+    | { phase: 'ready'; credentials: Credential[] } =
+    credentialsQuery.isFetching || credentialsQuery.isPending
+      ? { phase: 'loading' }
+      : credentialsQuery.isError
+        ? { phase: 'error' }
+        : { phase: 'ready', credentials: credentialsQuery.data };
 
   return (
     <div className="grid gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button size="xs" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
-          <Award className="h-3.5 w-3.5" aria-hidden />
+          <AwardIcon className="h-3.5 w-3.5" aria-hidden />
           {open ? 'Hide credentials' : 'Attach a credential'}
         </Button>
       </div>
@@ -101,7 +104,7 @@ export function CredentialPicker({
                   key={credential.id}
                   className="flex items-center gap-2 py-1.5 first:pt-0 last:pb-0"
                 >
-                  <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
+                  <BadgeCheckIcon className="h-3.5 w-3.5 shrink-0 text-good" aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                     {credentialLabel(credential)}
                   </span>

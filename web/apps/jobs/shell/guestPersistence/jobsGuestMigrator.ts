@@ -1,7 +1,8 @@
 import {
   registerGuestProductMigrator,
   type GuestProductMigrator,
-} from '@/store/guestPersistence/productMigrators';
+} from '@/shell/jobsGuestPersistenceSeam';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 
 /**
  * Jobs' guest stores (`linear-pad:jobs:*`) as one product migrator. Learn's
@@ -31,7 +32,7 @@ const jobsGuestMigrator: GuestProductMigrator = {
   },
 };
 
-/** Call once when the Jobs module loads. Idempotent. */
-export function registerJobsGuestMigrator(): void {
-  registerGuestProductMigrator(jobsGuestMigrator);
+/** Call when the Jobs module mounts. Idempotent per runtime. */
+export function registerJobsGuestMigrator(runtime: AppRuntime): void {
+  registerGuestProductMigrator(jobsGuestMigrator, runtime);
 }

@@ -13,7 +13,8 @@ import (
 const employerMessageThreadColumns = `
 	t.id::text, t.organization_id::text, t.submission_id::text,
 	t.subject,
-	coalesce(nullif(s.contact_snapshot->>'fullName', ''), cp.display_name, ''),
+	coalesce(nullif(s.contact_snapshot->>'fullName', ''), ''),
+	s.candidate_profile_id::text,
 	t.candidate_email, p.title,
 	coalesce((
 	  select message.body
@@ -38,17 +39,17 @@ const employerMessageThreadJoins = `
 	join linear_job.employer_application_submissions s
 	  on s.id=t.submission_id and s.organization_id=t.organization_id
 	join linear_job.employer_job_postings p
-	  on p.id=s.posting_id and p.organization_id=s.organization_id
-	join public.profiles cp on cp.id=s.candidate_profile_id`
+	  on p.id=s.posting_id and p.organization_id=s.organization_id`
 
 const employerMessageThreadSearch = `
 	and (
 	  $2=''
 	  or strpos(lower(t.subject), lower($2)) > 0
 	  or strpos(
-	    lower(coalesce(nullif(s.contact_snapshot->>'fullName', ''), cp.display_name, '')),
+	    lower(coalesce(s.contact_snapshot->>'fullName', '')),
 	    lower($2)
 	  ) > 0
+	  or (coalesce(s.contact_snapshot->>'fullName', '') = '' and s.candidate_profile_id = any($6::uuid[]))
 	  or strpos(lower(t.candidate_email), lower($2)) > 0
 	  or strpos(lower(p.title), lower($2)) > 0
 	  or exists (
@@ -70,14 +71,40 @@ const employerMessageThreadUnread = `
 	    and unread_filter.read_at is null
 	)`
 
-func scanMessageThread(row rowScanner) (MessageThread, error) {
+func scanMessageThread(row rowScanner) (MessageThread, string, error) {
 	var thread MessageThread
+	var candidateProfileID string
 	err := row.Scan(
 		&thread.ID, &thread.OrganizationID, &thread.SubmissionID, &thread.Subject,
-		&thread.CandidateName, &thread.CandidateEmail, &thread.JobTitle,
+		&thread.CandidateName, &candidateProfileID, &thread.CandidateEmail, &thread.JobTitle,
 		&thread.LastMessage, &thread.LastMessageAt, &thread.UnreadCount,
 	)
-	return thread, err
+	return thread, candidateProfileID, err
+}
+
+func (r *Repository) enrichMessageThreads(ctx context.Context, threads []MessageThread, candidateProfileIDs []string) error {
+	if len(threads) == 0 || r.profileLookup == nil {
+		return nil
+	}
+	var ids []string
+	for i := range threads {
+		if threads[i].CandidateName == "" && candidateProfileIDs[i] != "" {
+			ids = append(ids, candidateProfileIDs[i])
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range threads {
+		if threads[i].CandidateName == "" && candidateProfileIDs[i] != "" {
+			threads[i].CandidateName = profiles[candidateProfileIDs[i]].DisplayName
+		}
+	}
+	return nil
 }
 
 func normalizeMessageThreadSearch(raw string) (string, error) {
@@ -98,14 +125,37 @@ func (r *Repository) ListMessageThreads(
 	if err != nil {
 		return MessagePage{}, err
 	}
+	var matchedProfileIDs []string
+	if query != "" && r.profileLookup != nil {
+		matchedProfileIDs, err = r.profileLookup.ListProfileIDsMatchingNameOrEmail(ctx, query, 500)
+		if err != nil {
+			return MessagePage{}, err
+		}
+	}
+	const countSearch = `
+	and (
+	  $2=''
+	  or strpos(lower(t.subject), lower($2)) > 0
+	  or strpos(lower(coalesce(s.contact_snapshot->>'fullName', '')), lower($2)) > 0
+	  or (coalesce(s.contact_snapshot->>'fullName', '') = '' and s.candidate_profile_id = any($4::uuid[]))
+	  or strpos(lower(t.candidate_email), lower($2)) > 0
+	  or strpos(lower(p.title), lower($2)) > 0
+	  or exists (
+	    select 1
+	    from linear_job.employer_messages searched
+	    where searched.thread_id=t.id
+	      and searched.organization_id=t.organization_id
+	      and strpos(lower(searched.body), lower($2)) > 0
+	  )
+	)`
 	var total, unreadTotal int
 	if err := r.db.Pool().QueryRow(ctx, `
 		select
 		  count(*) filter (where not $3 or `+employerMessageThreadUnread+`),
 		  count(*) filter (where `+employerMessageThreadUnread+`)
 		`+employerMessageThreadJoins+`
-		where t.organization_id=$1::uuid `+employerMessageThreadSearch,
-		organizationID, query, unreadOnly,
+		where t.organization_id=$1::uuid `+countSearch,
+		organizationID, query, unreadOnly, matchedProfileIDs,
 	).Scan(&total, &unreadTotal); err != nil {
 		return MessagePage{}, err
 	}
@@ -114,20 +164,25 @@ func (r *Repository) ListMessageThreads(
 		where t.organization_id=$1::uuid `+employerMessageThreadSearch+`
 		  and (not $3 or `+employerMessageThreadUnread+`)
 		order by t.last_message_at desc, t.id desc
-		limit $4 offset $5`, organizationID, query, unreadOnly, limit, offset)
+		limit $4 offset $5`, organizationID, query, unreadOnly, limit, offset, matchedProfileIDs)
 	if err != nil {
 		return MessagePage{}, err
 	}
 	defer rows.Close()
 	threads := make([]MessageThread, 0)
+	candidateIDs := make([]string, 0)
 	for rows.Next() {
-		thread, err := scanMessageThread(rows)
+		thread, cid, err := scanMessageThread(rows)
 		if err != nil {
 			return MessagePage{}, err
 		}
 		threads = append(threads, thread)
+		candidateIDs = append(candidateIDs, cid)
 	}
 	if err := rows.Err(); err != nil {
+		return MessagePage{}, err
+	}
+	if err := r.enrichMessageThreads(ctx, threads, candidateIDs); err != nil {
 		return MessagePage{}, err
 	}
 	return MessagePage{
@@ -140,12 +195,19 @@ func (r *Repository) GetMessageThread(
 	ctx context.Context,
 	organizationID, threadID string,
 ) (MessageThread, error) {
-	thread, err := scanMessageThread(r.db.Pool().QueryRow(ctx, `
+	thread, cid, err := scanMessageThread(r.db.Pool().QueryRow(ctx, `
 		select `+employerMessageThreadColumns+` `+employerMessageThreadJoins+`
 		where t.organization_id=$1::uuid and t.id=$2::uuid`,
 		organizationID, threadID,
 	))
-	return thread, wrapNotFound(err)
+	if err != nil {
+		return MessageThread{}, wrapNotFound(err)
+	}
+	threads := []MessageThread{thread}
+	if err := r.enrichMessageThreads(ctx, threads, []string{cid}); err != nil {
+		return MessageThread{}, err
+	}
+	return threads[0], nil
 }
 
 func (r *Repository) ListMessages(ctx context.Context, organizationID, threadID string) ([]Message, error) {

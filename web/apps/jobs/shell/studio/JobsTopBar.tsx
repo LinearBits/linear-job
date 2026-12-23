@@ -1,10 +1,10 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
-import { ChevronDown, Ellipsis, PanelsTopLeft } from 'lucide-react';
+import { ChevronDownIcon, EllipsisIcon, PanelsTopLeftIcon } from 'lucide-react';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { cn } from '@/lib/utils/cn';
 import { useNavigationFocusHandoff } from '@/lib/chrome/useNavigationFocusHandoff';
-import { TOUR_ANCHORS, tourAnchor } from '@/surfaces/learning/learn/tour';
+import { TOUR_ANCHORS, tourAnchor } from '@/shell/jobsHostSeam';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
 import { resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';
@@ -57,7 +57,7 @@ function HeaderTools({ children, signedIn }: { children: ReactNode; signedIn: bo
       }}
     >
       <summary className="jobs-topbar-btn jobs-topbar-btn--icon" aria-label="Jobs tools">
-        <Ellipsis className="jobs-nav-icon" aria-hidden />
+        <EllipsisIcon className="jobs-nav-icon" aria-hidden />
       </summary>
       {tools}
     </details>
@@ -103,6 +103,7 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
         <div className="jobs-topbar-main">
           {toolsMode ? null : (
             <button
+              tabIndex={0}
               type="button"
               onClick={(event) => {
                 event.currentTarget.focus({ preventScroll: true });
@@ -116,13 +117,13 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
               title={`${pageLabel} · All Jobs pages`}
               className="jobs-topbar-btn jobs-topbar-btn--drawer"
             >
-              <PanelsTopLeft className="jobs-nav-icon jobs-topbar-drawer-icon" aria-hidden />
+              <PanelsTopLeftIcon className="jobs-nav-icon jobs-topbar-drawer-icon" aria-hidden />
               <PageIcon className="jobs-nav-icon jobs-topbar-page-icon" aria-hidden />
               <span className="jobs-nav-label">{pageLabel}</span>
               <span className="jobs-topbar-drawer-group">
                 {workspace?.id === 'home' ? pageLabel : workspace ? shortLabel(workspace) : 'Jobs'}
               </span>
-              <ChevronDown className="size-3.5 shrink-0" aria-hidden />
+              <ChevronDownIcon className="size-3.5 shrink-0" aria-hidden />
             </button>
           )}
 

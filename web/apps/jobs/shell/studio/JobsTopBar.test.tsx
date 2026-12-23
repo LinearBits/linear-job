@@ -51,10 +51,10 @@ vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({
   CreditsWidget: () => <span data-testid="credits" />,
 }));
 vi.mock('@jobs/shell/pipeline/NotificationBell', () => ({
-  NotificationBell: () => <button type="button" aria-label="Jobs notifications" />,
+  NotificationBell: () => <button tabIndex={0} type="button" aria-label="Jobs notifications" />,
 }));
 vi.mock('@jobs/shell/roles/RoleSwitcher', () => ({
-  RoleSwitcher: () => <button type="button" aria-label="Search roles" />,
+  RoleSwitcher: () => <button tabIndex={0} type="button" aria-label="Search roles" />,
 }));
 
 function renderBar(path: string, placement: 'header' | 'page' = 'header', withDrawer = false) {

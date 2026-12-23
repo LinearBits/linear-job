@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { XCircle, type LucideIcon } from 'lucide-react';
+import { XCircleIcon, type LucideIcon } from 'lucide-react';
 import { Notice } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
 
@@ -111,11 +111,12 @@ export function ApplyErrorNotice({
       badgeTone="warning"
       title={title}
       description={description}
-      media={<XCircle className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />}
+      media={<XCircleIcon className="mt-0.5 size-4 shrink-0 text-bad" aria-hidden />}
       actions={
         actions ??
         (onRetry ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onRetry}
             className="rounded-sm text-[length:var(--fs-xs)] font-medium text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"

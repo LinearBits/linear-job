@@ -9,8 +9,16 @@ import { useInWritingKit, WritingKitToolbar, WritingKitToolbarProvider } from '.
 function View() {
   const inKit = useInWritingKit();
   return (
-    <WritingKitToolbar fallback={<button type="button">Inline action</button>}>
-      <button type="button">{inKit ? 'Lifted action' : 'Never'}</button>
+    <WritingKitToolbar
+      fallback={
+        <button tabIndex={0} type="button">
+          Inline action
+        </button>
+      }
+    >
+      <button tabIndex={0} type="button">
+        {inKit ? 'Lifted action' : 'Never'}
+      </button>
     </WritingKitToolbar>
   );
 }

@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Loader2, Lock } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { Loader2Icon, LockIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { AuthButton } from '@/shell/auth/AuthButton';
 import { useAuth } from '@/platform/session/authContext';
@@ -46,10 +48,11 @@ export { profileFieldErrors };
 export function ApplicantProfilePanel() {
   const { loading: authLoading, impersonating } = useAuth();
   const signedIn = useSignedIn();
+  const { queryClient } = useAppRuntime();
   const [profile, setProfile] = useState<ApplicantProfile>(EMPTY);
   const [inboxHealth, setInboxHealth] = useState<ApplyInboxHealth | null>(null);
-  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [synced, setSynced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -63,6 +66,7 @@ export function ApplicantProfilePanel() {
   const [touched, setTouched] = useState<ReadonlySet<keyof ApplicantProfile>>(() => new Set());
   // Edit revision prevents an in-flight save response from overwriting newer typing.
   const editRevRef = useRef(0);
+  const lastSyncedRef = useRef('');
   const fieldIdBase = useId().replace(/:/g, '');
   const fieldId = (key: keyof ApplicantProfile) => `${fieldIdBase}-${key}`;
   // Inside the Writing Kit, completeness and Save ride in the page's command row.
@@ -73,41 +77,70 @@ export function ApplicantProfilePanel() {
   /** The email and links as loaded or last saved; the server does not re-check them either. */
   const loadedContact = useRef<StoredContact>(storedContact(null));
 
-  const load = () =>
-    Promise.all([getApplicantProfile(), getApplyInboxHealth().catch(() => null)])
-      .then(([p, health]) => {
-        setProfile(p ?? EMPTY);
-        loadedStartDate.current = p?.startDate ?? '';
-        loadedContact.current = storedContact(p);
-        setInboxHealth(health);
-        setLoadError(null);
-        setDirty(false);
-      })
-      .catch((err) => {
-        setLoadError(err instanceof Error ? err.message : 'Could not load your applicant profile');
-      });
+  // Never fetch another user's PII while impersonating — the vault stays hidden.
+  // Guests also skip: the vault endpoint requires a non-anonymous session.
+  const canLoadProfile = !impersonating && !authLoading && signedIn;
+  const profileQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'applicant-profile'],
+      enabled: canLoadProfile,
+      staleTime: 0,
+      queryFn: async () => {
+        const [p, health] = await Promise.all([
+          getApplicantProfile(),
+          getApplyInboxHealth().catch(() => null),
+        ]);
+        return { profile: p, health };
+      },
+    },
+    queryClient,
+  );
+  const { refetch: refetchProfile } = profileQuery;
 
   const retryLoad = () => {
     setRetrying(true);
-    void load().finally(() => setRetrying(false));
+    void refetchProfile().finally(() => setRetrying(false));
   };
 
   useEffect(() => {
-    // Never fetch another user's PII while impersonating — the vault stays hidden.
-    // Guests also skip: the vault endpoint requires a non-anonymous session.
-    if (impersonating || authLoading || !signedIn) {
-      setLoading(false);
+    if (!canLoadProfile) return;
+    if (profileQuery.isFetching) return;
+    if (profileQuery.isError) {
+      const marker = `err:${profileQuery.errorUpdatedAt}`;
+      if (lastSyncedRef.current === marker) return;
+      lastSyncedRef.current = marker;
+      setLoadError(
+        profileQuery.error instanceof Error
+          ? profileQuery.error.message
+          : 'Could not load your applicant profile',
+      );
+      setSynced(true);
       return;
     }
-    let alive = true;
-    setLoading(true);
-    void load().finally(() => {
-      if (alive) setLoading(false);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [impersonating, authLoading, signedIn]);
+    if (profileQuery.data) {
+      const marker = `ok:${profileQuery.dataUpdatedAt}`;
+      if (lastSyncedRef.current === marker) return;
+      lastSyncedRef.current = marker;
+      const { profile: p, health } = profileQuery.data;
+      setProfile(p ?? EMPTY);
+      loadedStartDate.current = p?.startDate ?? '';
+      loadedContact.current = storedContact(p);
+      setInboxHealth(health);
+      setLoadError(null);
+      setDirty(false);
+      setSynced(true);
+    }
+  }, [
+    canLoadProfile,
+    profileQuery.isFetching,
+    profileQuery.isError,
+    profileQuery.error,
+    profileQuery.errorUpdatedAt,
+    profileQuery.data,
+    profileQuery.dataUpdatedAt,
+  ]);
+
+  const loading = canLoadProfile && (profileQuery.isPending || !synced);
 
   useUnsavedGuard(dirty);
 
@@ -129,7 +162,7 @@ export function ApplicantProfilePanel() {
       <div className="flex flex-col gap-3 text-[length:var(--fs-xs)] text-ink3 sm:flex-row sm:items-center">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 font-semibold text-ink">
-            <Lock className="size-3.5 shrink-0 text-ink3" aria-hidden />
+            <LockIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
             Sign in to save your applicant profile
           </p>
           <p className="mt-1 leading-5">
@@ -155,12 +188,13 @@ export function ApplicantProfilePanel() {
         description={loadError}
         actions={
           <button
+            tabIndex={retrying ? -1 : 0}
             type="button"
             onClick={retryLoad}
             disabled={retrying}
             className="inline-flex items-center gap-1 text-[length:var(--fs-xs)] font-medium text-accent hover:underline disabled:opacity-50"
           >
-            {retrying ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden /> : null}
+            {retrying ? <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden /> : null}
             Retry
           </button>
         }

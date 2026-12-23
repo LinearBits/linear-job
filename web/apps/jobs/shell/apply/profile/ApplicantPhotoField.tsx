@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { ImagePlus, Loader2, Trash2, UserRound } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { ImagePlusIcon, Loader2Icon, Trash2Icon, UserRoundIcon } from 'lucide-react';
 import {
   deleteApplicantPhoto,
   fetchApplicantPhotoUrl,
@@ -24,33 +26,31 @@ export function ApplicantPhotoField({
   const inputId = useId();
   const hintId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [url, setUrl] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   /** Removing deletes the stored photo at once, so it asks first. */
   const [confirmRemove, setConfirmRemove] = useState(false);
 
+  const { data: fetchedUrl } = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'applicant-photo', version],
+      enabled: hasPhoto,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: ({ signal }) => fetchApplicantPhotoUrl(signal),
+    },
+    queryClient,
+  );
+  const url = hasPhoto ? (fetchedUrl ?? null) : null;
+
   useEffect(() => {
-    if (!hasPhoto) {
-      setUrl(null);
-      return;
-    }
-    const ctrl = new AbortController();
-    let created: string | null = null;
-    fetchApplicantPhotoUrl(ctrl.signal)
-      .then((next) => {
-        created = next;
-        if (!ctrl.signal.aborted) setUrl(next);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setUrl(null);
-      });
+    if (!url) return;
     return () => {
-      ctrl.abort();
-      if (created) URL.revokeObjectURL(created);
+      URL.revokeObjectURL(url);
     };
-  }, [hasPhoto, version]);
+  }, [url]);
 
   const choose = async (file: File | undefined) => {
     if (!file) return;
@@ -96,7 +96,7 @@ export function ApplicantPhotoField({
         {url ? (
           <img src={url} alt="Your profile photo" className="size-full object-cover" />
         ) : (
-          <UserRound className="size-6 text-ink3" aria-hidden />
+          <UserRoundIcon className="size-6 text-ink3" aria-hidden />
         )}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -110,9 +110,9 @@ export function ApplicantPhotoField({
             className="jobs-btn-soft cursor-pointer has-[:disabled]:opacity-50 focus-within:outline-none focus-within:ring-2 focus-within:ring-[var(--jh-glow)]"
           >
             {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
             ) : (
-              <ImagePlus className="size-3.5" aria-hidden />
+              <ImagePlusIcon className="size-3.5" aria-hidden />
             )}
             {hasPhoto ? 'Replace photo' : 'Upload photo'}
             <input
@@ -128,12 +128,13 @@ export function ApplicantPhotoField({
           </label>
           {hasPhoto && !confirmRemove ? (
             <button
+              tabIndex={busy ? -1 : 0}
               type="button"
               className="jobs-btn-soft"
               disabled={busy}
               onClick={() => setConfirmRemove(true)}
             >
-              <Trash2 className="size-3.5" aria-hidden />
+              <Trash2Icon className="size-3.5" aria-hidden />
               Remove
             </button>
           ) : null}
@@ -141,6 +142,7 @@ export function ApplicantPhotoField({
             <span role="group" aria-label="Remove your photo?" className="flex items-center gap-1">
               <span className="text-[length:var(--fs-2xs)] text-bad">Remove your photo?</span>
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft text-bad"
                 disabled={busy}
@@ -149,6 +151,7 @@ export function ApplicantPhotoField({
                 Remove
               </button>
               <button
+                tabIndex={busy ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={busy}

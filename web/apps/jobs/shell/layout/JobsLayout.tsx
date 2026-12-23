@@ -1,11 +1,11 @@
 import { RolesDialogHost } from '@jobs/shell/roles/rolesDialogStore';
 import { Suspense, useEffect, useMemo } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { pageTitle, useDocumentTitle } from '@/hooks/useDocumentTitle';
+import { pageTitle, useDocumentTitle, useJobSearchPrefsSync } from '@/shell/jobsHostSeam';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { ErrorBoundary } from '@/shell/ErrorBoundary';
 import { AppHeaderActions, useAppHeaderActionsAvailable } from '@/shell/AppHeaderContext';
-import { useJobSearchPrefsSync } from '@/surfaces/account/settings/useJobSearchPrefsSync';
 import { useJobsUiPrefs } from '@jobs/hooks/useJobsUiPrefs';
 import { useUnsavedNavigationGuard } from '@jobs/hooks/useUnsavedEdits';
 import { setJobsAccountScope } from '@jobs/store/jobsAccountScope';
@@ -66,6 +66,7 @@ export function JobsLayout() {
 }
 
 function JobsLayoutContent() {
+  const runtime = useAppRuntime();
   const auth = useAuth();
   const { userId, identityEpoch } = auth;
   const authScopeInput = useMemo(
@@ -87,7 +88,7 @@ function JobsLayoutContent() {
     ],
   );
   // Set the active account scope during render, before any page under it reads a preference.
-  const accountScope = setJobsAccountScope(authScopeInput);
+  const accountScope = setJobsAccountScope(authScopeInput, runtime);
   useUploadDeviceNotes();
   const density = useJobsDensity();
   const { prefs } = useJobsUiPrefs();
@@ -106,10 +107,10 @@ function JobsLayoutContent() {
   // A refusal belongs to the account that received it.
   useEffect(
     () => () => {
-      clearJobsAccessDenied();
-      clearDailyJobLimit();
+      clearJobsAccessDenied(runtime);
+      clearDailyJobLimit(runtime);
     },
-    [userId],
+    [runtime, userId],
   );
 
   return (

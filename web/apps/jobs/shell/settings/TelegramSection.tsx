@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Loader2, MessageCircle } from 'lucide-react';
+import { Loader2Icon, MessageCircleIcon } from 'lucide-react';
 import { ConfirmDialog, FormItemLayout } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -112,7 +112,7 @@ export function TelegramSection({
     <SettingsCard
       id="telegram"
       sectionRef={sectionRef}
-      icon={<MessageCircle />}
+      icon={<MessageCircleIcon />}
       title="Telegram"
       lede="Get a daily summary and review job matches in Telegram."
     >
@@ -135,6 +135,7 @@ export function TelegramSection({
               Linked{status.botUsername ? ` to @${status.botUsername}` : ''}.
             </p>
             <button
+              tabIndex={readOnly || busy ? -1 : 0}
               type="button"
               className="jobs-btn-soft"
               disabled={readOnly || busy}
@@ -208,7 +209,12 @@ export function TelegramSection({
                 Open Telegram
               </a>
             ) : null}
-            <button type="button" className="jobs-btn-soft" onClick={() => void load()}>
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft"
+              onClick={() => void load()}
+            >
               I’ve linked it
             </button>
           </div>
@@ -221,6 +227,7 @@ export function TelegramSection({
             </p>
           ) : null}
           <button
+            tabIndex={readOnly || busy ? -1 : 0}
             type="button"
             className="jobs-btn-hue"
             disabled={readOnly || busy}
@@ -247,7 +254,7 @@ export function TelegramSection({
               }, 'Could not make a link code. Try again.');
             }}
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             {previousCodeExpired ? 'Get a new code' : 'Link Telegram'}
           </button>
         </div>

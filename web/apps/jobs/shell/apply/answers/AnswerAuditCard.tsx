@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck } from 'lucide-react';
+import { AlertTriangleIcon, CheckCircle2Icon, RefreshCwIcon, ShieldCheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import {
   auditSavedAnswers,
@@ -65,9 +65,9 @@ export function AnswerAuditCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-[length:var(--fs-xs)] font-semibold text-ink">
           {healthy ? (
-            <ShieldCheck className="size-4 text-good" aria-hidden />
+            <ShieldCheckIcon className="size-4 text-good" aria-hidden />
           ) : (
-            <AlertTriangle className="size-4 text-warn" aria-hidden />
+            <AlertTriangleIcon className="size-4 text-warn" aria-hidden />
           )}
           <span>Answer Health · {audit.healthScore}%</span>
           <span className="text-[12px] font-normal text-ink3">
@@ -77,12 +77,13 @@ export function AnswerAuditCard({
           </span>
         </div>
         <button
+          tabIndex={loading ? -1 : 0}
           type="button"
           onClick={() => void runAudit()}
           disabled={loading}
           className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[11px]')}
         >
-          <RefreshCw className={cn('size-3', loading && 'animate-spin')} aria-hidden />
+          <RefreshCwIcon className={cn('size-3', loading && 'animate-spin')} aria-hidden />
           Re-audit
         </button>
       </div>
@@ -97,9 +98,9 @@ export function AnswerAuditCard({
               <div className="min-w-0 flex-1">
                 <span className="mr-1.5 inline-flex items-center gap-1 rounded bg-[var(--jobs-muted-fill)] px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink2">
                   {issue.severity === 'warning' ? (
-                    <AlertTriangle className="size-2.5 text-warn" aria-hidden />
+                    <AlertTriangleIcon className="size-2.5 text-warn" aria-hidden />
                   ) : (
-                    <CheckCircle2 className="size-2.5 text-ink3" aria-hidden />
+                    <CheckCircle2Icon className="size-2.5 text-ink3" aria-hidden />
                   )}
                   {KIND_LABELS[issue.kind] || issue.kind}
                 </span>
@@ -112,6 +113,7 @@ export function AnswerAuditCard({
               </div>
               {issue.prompts[0] ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onFilterByQuestion(issue.prompts[0]!)}
                   className={cn(APPLY_BTN_SOFT, 'h-7 px-2 text-[11px]')}

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BadgeCheck, History, KeyRound, Link2, Users } from 'lucide-react';
+import { BadgeCheckIcon, HistoryIcon, KeyRoundIcon, Link2Icon, UsersIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useCompanionBridge } from '@jobs/shell/hub/shared/useCompanionBridge';
@@ -293,6 +293,7 @@ export function ApplicationDetail({
         <div ref={tabsRef} className="ad-tabs__row">
           {sections.map((section) => (
             <button
+              tabIndex={0}
               key={section}
               type="button"
               className="ad-tab"
@@ -400,7 +401,7 @@ export function ApplicationDetail({
       ) : null}
 
       {parsed.links.length > 0 ? (
-        <Section title="Links" icon={Link2}>
+        <Section title="Links" icon={Link2Icon}>
           <ApplicationLinkList links={parsed.links} />
         </Section>
       ) : null}
@@ -427,7 +428,7 @@ export function ApplicationDetail({
       {signedIn && app.status !== 'tentative' ? (
         <Section
           title="Employer portal"
-          icon={KeyRound}
+          icon={KeyRoundIcon}
           actions={
             <Button
               variant="quiet"
@@ -458,7 +459,7 @@ export function ApplicationDetail({
         />
       </div>
 
-      <Section title="Timeline" icon={History}>
+      <Section title="Timeline" icon={HistoryIcon}>
         <ApplicationTimeline
           key={app.id}
           app={app}
@@ -468,7 +469,7 @@ export function ApplicationDetail({
         />
       </Section>
 
-      <Section title="Contacts & follow-ups" icon={Users}>
+      <Section title="Contacts & follow-ups" icon={UsersIcon}>
         <ApplicationContactsPanel
           key={app.id}
           applicationId={app.id}
@@ -489,7 +490,7 @@ export function ApplicationDetail({
       />
 
       {signedIn ? (
-        <Section title="Credentials" icon={BadgeCheck}>
+        <Section title="Credentials" icon={BadgeCheckIcon}>
           <CredentialPicker
             notes={notesState.notes}
             disabled={!canWrite}

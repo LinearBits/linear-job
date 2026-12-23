@@ -8,14 +8,19 @@ import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 
 const PREFIX = 'jobs.mail.draft.';
 const MAX_DRAFT = 20_000;
-const listeners = new Set<() => void>();
-let version = 0;
+const DRAFTS_EVENT = 'linear-jobs:mail-drafts-changed';
 
 function storage(): Storage | null {
   try {
     return window.localStorage;
   } catch {
     return null;
+  }
+}
+
+function emitDraftsChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(DRAFTS_EVENT));
   }
 }
 
@@ -40,8 +45,7 @@ export function writeDraft(key: string, body: string): void {
   }
   // Only a draft appearing or disappearing changes the list markers.
   if (had !== Boolean(body.trim())) {
-    version += 1;
-    listeners.forEach((listener) => listener());
+    emitDraftsChanged();
   }
 }
 
@@ -62,15 +66,14 @@ export function draftKeys(): Set<string> {
 }
 
 export function subscribeDrafts(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
+  if (typeof window === 'undefined') return () => {};
+  window.addEventListener(DRAFTS_EVENT, listener);
+  return () => window.removeEventListener(DRAFTS_EVENT, listener);
 }
 
-export function draftsVersion(): number {
-  return version;
+/** Snapshot key reflecting the current set of stored draft keys. */
+export function draftsVersion(): string {
+  return [...draftKeys()].sort().join('\n');
 }
 
-onAccountStateCleared(() => {
-  version += 1;
-  listeners.forEach((listener) => listener());
-});
+onAccountStateCleared(emitDraftsChanged);

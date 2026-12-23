@@ -53,9 +53,13 @@ describe('runner telemetry', () => {
     await act(() => vi.advanceTimersByTimeAsync(36_000));
     expect(getTelemetry).toHaveBeenCalledTimes(1);
     await act(async () => resolve({ active: null, enabled: true, recentEvents: [] }));
+    await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByText('Watching the queue')).toBeTruthy();
     getTelemetry.mockResolvedValue(null);
-    await act(() => vi.advanceTimersByTimeAsync(12_000));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(12_000);
+      await vi.advanceTimersByTimeAsync(1);
+    });
     expect(screen.getByText('Browser runner off')).toBeTruthy();
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(12_000));

@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Bot, Loader2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ArrowUpRightIcon, BotIcon, Loader2Icon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -9,27 +11,24 @@ import { ASSISTANT_CONNECTORS, permissionSummary } from './assistantPermissions'
 import { disconnectApp, listConnectedApps, type ConnectedApp } from './settingsApi';
 
 export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
+  const { queryClient } = useAppRuntime();
   const { push: toast } = useToast();
   const sectionRef = useRef<HTMLElement>(null);
-  const [state, setState] = useState<{ apps: ConnectedApp[]; mcpUrl: string } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'connectedApps'],
+      staleTime: 0,
+      queryFn: () => listConnectedApps(),
+    },
+    queryClient,
+  );
+  const state = appsQuery.data ?? null;
+  const error = appsQuery.isError ? 'Could not load your connected assistants.' : null;
   const [selected, setSelected] = useState<ConnectedApp | null>(null);
   const [disconnecting, setDisconnecting] = useState<ReadonlySet<string>>(() => new Set());
   const [blockedAssistant, setBlockedAssistant] = useState<
     (typeof ASSISTANT_CONNECTORS)[number] | null
   >(null);
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let alive = true;
-    setError(null);
-    listConnectedApps()
-      .then((res) => alive && setState(res))
-      .catch(() => alive && setError('Could not load your connected assistants.'));
-    return () => {
-      alive = false;
-    };
-  }, [attempt]);
 
   const disconnect = (app: ConnectedApp) => {
     setSelected(null);
@@ -37,8 +36,9 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     setDisconnecting((pending) => new Set(pending).add(app.clientId));
     disconnectApp(app.clientId)
       .then(() => {
-        setState((s) =>
-          s ? { ...s, apps: s.apps.filter((a) => a.clientId !== app.clientId) } : s,
+        queryClient.setQueryData<{ apps: ConnectedApp[]; mcpUrl: string }>(
+          ['jobs', 'connectedApps'],
+          (s) => (s ? { ...s, apps: s.apps.filter((a) => a.clientId !== app.clientId) } : s),
         );
         toast(`${app.clientName} is disconnected.`, 'info');
       })
@@ -57,6 +57,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     <>
       {ASSISTANT_CONNECTORS.map((assistant) => (
         <button
+          tabIndex={readOnly ? -1 : 0}
           key={assistant.id}
           type="button"
           className="jobs-btn-soft"
@@ -88,7 +89,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
           }}
         >
           Add to {assistant.label}
-          <ArrowUpRight className="size-3.5" aria-hidden />
+          <ArrowUpRightIcon className="size-3.5" aria-hidden />
         </button>
       ))}
     </>
@@ -98,7 +99,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
     <SettingsCard
       id="connected-apps"
       sectionRef={sectionRef}
-      icon={<Bot />}
+      icon={<BotIcon />}
       title="AI assistants"
       lede="Review what each assistant can read and do across LinearBits."
     >
@@ -133,7 +134,12 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
         </div>
       ) : null}
       {error ? (
-        <JobsInlineError message={error} onRetry={() => setAttempt((n) => n + 1)} />
+        <JobsInlineError
+          message={error}
+          onRetry={() => {
+            void appsQuery.refetch();
+          }}
+        />
       ) : state === null ? (
         <LoadingLine>Loading connected assistants…</LoadingLine>
       ) : state.apps.length === 0 ? (
@@ -172,6 +178,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
                 </span>
               </span>
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={readOnly || disconnecting.has(app.clientId)}
@@ -179,7 +186,7 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
                 aria-label={`Disconnect ${app.clientName}`}
               >
                 {disconnecting.has(app.clientId) ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                 ) : null}
                 Disconnect
               </button>

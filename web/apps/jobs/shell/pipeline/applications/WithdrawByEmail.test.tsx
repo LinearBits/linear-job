@@ -2,7 +2,17 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import {
   outboxSnapshot,
@@ -69,8 +79,14 @@ async function openDialog() {
   return screen.findByRole('dialog');
 }
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
+
 function queued() {
-  const items = outboxSnapshot();
+  const items = outboxSnapshot(runtime);
   expect(items).toHaveLength(1);
   return items[0]!;
 }
@@ -78,7 +94,8 @@ function queued() {
 describe('Withdraw by email', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    resetOutboxForTests();
+    runtime = createTestRuntime();
+    resetOutboxForTests(runtime);
     setUndoSeconds(5);
     api.previewWithdrawalEmail.mockResolvedValue({ ok: true, preview: PREVIEW });
     api.withdrawApplicationByEmail.mockResolvedValue({
@@ -89,7 +106,7 @@ describe('Withdraw by email', () => {
   });
   afterEach(() => {
     cleanup();
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
     window.localStorage.clear();
   });
 
@@ -129,7 +146,7 @@ describe('Withdraw by email', () => {
     expect(item).toMatchObject({ label: 'Withdrawal to Acme', status: 'pending', delayMs: 5000 });
     expect(api.withdrawApplicationByEmail).not.toHaveBeenCalled();
 
-    await act(async () => sendMailNow(item.id));
+    await act(async () => sendMailNow(item.id, runtime));
     await waitFor(() => expect(onWithdrawn).toHaveBeenCalled());
     expect(api.withdrawApplicationByEmail).toHaveBeenCalledWith('app-1', '');
     expect(push).toHaveBeenCalledWith(
@@ -149,7 +166,7 @@ describe('Withdraw by email', () => {
     expect(api.withdrawApplicationByEmail).not.toHaveBeenCalled();
 
     setUndoSeconds(20);
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
     render(<Harness app={makeApp()} />);
     fireEvent.click(screen.getAllByRole('button', { name: /Withdraw by email/ }).at(-1)!);
     await screen.findByText('recruiter@acme.test');
@@ -167,12 +184,12 @@ describe('Withdraw by email', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send withdrawal' }));
 
-    await waitFor(() => expect(outboxSnapshot()).toHaveLength(1));
+    await waitFor(() => expect(outboxSnapshot(runtime)).toHaveLength(1));
     expect(api.previewWithdrawalEmail).toHaveBeenLastCalledWith(
       'app-1',
       'I accepted another offer. Thank you!',
     );
-    await act(async () => sendMailNow(queued().id));
+    await act(async () => sendMailNow(queued().id, runtime));
     await waitFor(() => expect(onWithdrawn).toHaveBeenCalled());
     expect(api.withdrawApplicationByEmail).toHaveBeenCalledWith(
       'app-1',
@@ -194,7 +211,7 @@ describe('Withdraw by email', () => {
 
     expect(await screen.findByText('Replace the placeholders before sending.')).toBeTruthy();
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(outboxSnapshot()).toHaveLength(0);
+    expect(outboxSnapshot(runtime)).toHaveLength(0);
   });
 
   it('takes the withdrawal back with Undo: nothing is sent and the role stays as it was', async () => {
@@ -205,9 +222,9 @@ describe('Withdraw by email', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send withdrawal' }));
 
     act(() => {
-      expect(undoMailSend(queued().id)).toBe(true);
+      expect(undoMailSend(queued().id, runtime)).toBe(true);
     });
-    expect(outboxSnapshot()).toHaveLength(0);
+    expect(outboxSnapshot(runtime)).toHaveLength(0);
     expect(api.withdrawApplicationByEmail).not.toHaveBeenCalled();
     expect(onWithdrawn).not.toHaveBeenCalled();
     expect(push).toHaveBeenCalledWith('Withdrawal not sent.', 'info');
@@ -226,7 +243,7 @@ describe('Withdraw by email', () => {
     await screen.findByText('recruiter@acme.test');
     fireEvent.click(screen.getByRole('button', { name: 'Send withdrawal' }));
 
-    await act(async () => sendMailNow(queued().id));
+    await act(async () => sendMailNow(queued().id, runtime));
     await waitFor(() => expect(queued().status).toBe('failed'));
     expect(queued().error).toBe('This application is already withdrawn.');
     expect(onWithdrawn).not.toHaveBeenCalled();
@@ -254,7 +271,7 @@ describe('Withdraw by email', () => {
     await openDialog();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(outboxSnapshot()).toHaveLength(0);
+    expect(outboxSnapshot(runtime)).toHaveLength(0);
     expect(api.withdrawApplicationByEmail).not.toHaveBeenCalled();
   });
 });

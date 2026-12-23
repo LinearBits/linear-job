@@ -1,3 +1,4 @@
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { onAccountStateCleared } from '@/lib/session/accountStateCleared';
 import {
   companionPairingPending,
@@ -61,21 +62,38 @@ interface HeldCode {
   aiApply: boolean;
 }
 
-let heldKey: HeldKey | null = null;
-let heldCode: HeldCode | null = null;
-onAccountStateCleared(() => {
-  heldKey = null;
-  heldCode = null;
-});
-
-/** Drops a kept key whose device was revoked, so no click sends a dead token. */
-export function forgetHeldKey(deviceId: string): void {
-  if (heldKey?.device.id === deviceId) heldKey = null;
+interface QuickPairState {
+  heldKey: HeldKey | null;
+  heldCode: HeldCode | null;
 }
 
-function takeHeldKey(aiApply: boolean): HeldKey | null {
-  const held = heldKey;
-  heldKey = null;
+const QUICK_PAIR_TOKEN = createRuntimeToken<QuickPairState>('jobs/quick-pair-companion');
+
+function getPairState(runtime: AppRuntime): QuickPairState {
+  return runtime.get(QUICK_PAIR_TOKEN, (rt) => {
+    const state: QuickPairState = { heldKey: null, heldCode: null };
+    const clear = () => {
+      state.heldKey = null;
+      state.heldCode = null;
+    };
+    onAccountStateCleared(clear);
+    rt.onAccountReset(clear);
+    return state;
+  });
+}
+
+/** Drops a kept key whose device was revoked, so no click sends a dead token. */
+export function forgetHeldKey(deviceId: string, runtime?: AppRuntime): void {
+  if (!runtime) return;
+  const state = getPairState(runtime);
+  if (state.heldKey?.device.id === deviceId) state.heldKey = null;
+}
+
+function takeHeldKey(aiApply: boolean, runtime?: AppRuntime): HeldKey | null {
+  if (!runtime) return null;
+  const state = getPairState(runtime);
+  const held = state.heldKey;
+  state.heldKey = null;
   if (!held || held.aiApply === aiApply) return held;
   if (!held.maybeSaved) void revokeExtensionDevice(held.device.id).catch(() => undefined);
   return null;
@@ -91,9 +109,11 @@ function clickStillCounts(): boolean {
 
 const refusedForClick = (error: string) => /click the button again/i.test(error);
 
-function takeHeldCode(aiApply: boolean): HeldCode | null {
-  const held = heldCode;
-  heldCode = null;
+function takeHeldCode(aiApply: boolean, runtime?: AppRuntime): HeldCode | null {
+  if (!runtime) return null;
+  const state = getPairState(runtime);
+  const held = state.heldCode;
+  state.heldCode = null;
   if (!held || held.aiApply !== aiApply) return null;
   return held.expiresAt - Date.now() > CODE_RESEND_MARGIN_MS ? held : null;
 }
@@ -113,8 +133,9 @@ async function pairWithCode(
   pairBrowser: PairBrowser,
   label: string,
   aiApply: boolean,
+  runtime?: AppRuntime,
 ): Promise<QuickPairOutcome> {
-  let held = takeHeldCode(aiApply);
+  let held = takeHeldCode(aiApply, runtime);
   if (!held) {
     try {
       const minted = await createPairingCode(label, aiApply ? { aiApply: true } : {});
@@ -131,7 +152,7 @@ async function pairWithCode(
       };
     }
     if (!clickStillCounts()) {
-      heldCode = held;
+      if (runtime) getPairState(runtime).heldCode = held;
       return { ok: false, error: CLICK_AGAIN_TO_PAIR, clickAgain: true };
     }
   }
@@ -142,7 +163,7 @@ async function pairWithCode(
     const error = err instanceof Error ? err.message : 'Could not pair this Chrome automatically';
     if (isUnanswered(err)) return { ok: false, error: CHROME_NO_REPLY, clickAgain: true };
     if (refusedForClick(error)) {
-      heldCode = held;
+      if (runtime) getPairState(runtime).heldCode = held;
       return { ok: false, error, clickAgain: true };
     }
     return { ok: false, error };
@@ -162,14 +183,15 @@ export async function quickPairCompanion(input: {
   pairBrowser: PairBrowser;
   deviceName?: string;
   aiApply?: boolean;
+  runtime?: AppRuntime;
 }): Promise<QuickPairOutcome> {
   const rawName = (input.deviceName ?? '').trim();
   const label = rawName && rawName !== 'My browser' ? rawName : 'This Chrome';
   const aiApply = Boolean(input.aiApply);
   // The Companion's window is already asking the member: a second code would only replace it.
   if (companionPairingPending()) return { ok: true, pending: true, reply: null };
-  if (companionPairsWithCodes()) return pairWithCode(input.pairBrowser, label, aiApply);
-  let key = takeHeldKey(aiApply);
+  if (companionPairsWithCodes()) return pairWithCode(input.pairBrowser, label, aiApply, input.runtime);
+  let key = takeHeldKey(aiApply, input.runtime);
   if (!key) {
     try {
       const created = aiApply
@@ -183,7 +205,7 @@ export async function quickPairCompanion(input: {
       };
     }
     if (!clickStillCounts()) {
-      heldKey = key;
+      if (input.runtime) getPairState(input.runtime).heldKey = key;
       return { ok: false, error: CLICK_AGAIN_TO_PAIR, clickAgain: true, device: key.device };
     }
   }
@@ -196,11 +218,11 @@ export async function quickPairCompanion(input: {
   } catch (err) {
     const error = err instanceof Error ? err.message : 'Could not pair this Chrome automatically';
     if (isUnanswered(err)) {
-      heldKey = { ...key, maybeSaved: true };
+      if (input.runtime) getPairState(input.runtime).heldKey = { ...key, maybeSaved: true };
       return { ok: false, error: CHROME_NO_REPLY, clickAgain: true, device: key.device };
     }
     if (refusedForClick(error)) {
-      heldKey = key;
+      if (input.runtime) getPairState(input.runtime).heldKey = key;
       return { ok: false, error, clickAgain: true, device: key.device };
     }
     if (!key.maybeSaved) void revokeExtensionDevice(key.device.id).catch(() => undefined);
@@ -230,9 +252,14 @@ export async function allowAiApplyOnThisChrome(input: {
   pairBrowser: PairBrowser;
   setAiApplyRunner: (enabled: boolean) => Promise<unknown>;
   paired?: boolean;
+  runtime?: AppRuntime;
 }): Promise<AllowAiApplyOutcome> {
   if (!input.paired) {
-    const out = await quickPairCompanion({ pairBrowser: input.pairBrowser, aiApply: true });
+    const out = await quickPairCompanion({
+      pairBrowser: input.pairBrowser,
+      aiApply: true,
+      ...(input.runtime ? { runtime: input.runtime } : {}),
+    });
     if (!out.ok) return { ok: false, error: out.error, paired: false };
     // Once confirmed, the Companion turns the runner on itself (a clicked pair asked for it).
     if (out.pending) return { ok: true, pending: true };

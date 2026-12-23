@@ -1,11 +1,11 @@
 import {
-  Bot,
-  Briefcase,
-  FileText,
-  Inbox,
-  Kanban,
-  PenTool,
-  Search,
+  BotIcon,
+  BriefcaseIcon,
+  FileTextIcon,
+  InboxIcon,
+  KanbanIcon,
+  PenToolIcon,
+  SearchIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -64,7 +64,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'search',
     title: 'Find jobs',
     category: 'Job search',
-    icon: Search,
+    icon: SearchIcon,
     settings: () => [
       {
         href: S(P.search),
@@ -103,7 +103,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'pipeline',
     title: 'Pipeline',
     category: 'Pipeline & communications',
-    icon: Kanban,
+    icon: KanbanIcon,
     settings: () => [
       {
         href: `${S(P.pipeline)}#pipeline-rules`,
@@ -143,7 +143,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'inbox',
     title: 'Apply inbox',
     category: 'Pipeline & communications',
-    icon: Inbox,
+    icon: InboxIcon,
     enabled: (flags) => flags.inbox,
     settings: () => [
       {
@@ -179,7 +179,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'ai-apply',
     title: 'AI Apply',
     category: 'Apply & writing',
-    icon: Bot,
+    icon: BotIcon,
     enabled: (flags) => flags.aiApply,
     settings: (flags) => [
       {
@@ -224,7 +224,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'resumes',
     title: 'Résumé Studio',
     category: 'Apply & writing',
-    icon: FileText,
+    icon: FileTextIcon,
     enabled: (flags) => flags.resumes,
     settings: () => [
       {
@@ -255,7 +255,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'writing-kit',
     title: 'Writing Kit',
     category: 'Apply & writing',
-    icon: PenTool,
+    icon: PenToolIcon,
     enabled: (flags) => flags.writingKit,
     settings: () => [
       {
@@ -291,7 +291,7 @@ const FEATURE_BLUEPRINTS: readonly FeatureBlueprint[] = [
     id: 'employer',
     title: 'Employer Hiring',
     category: 'Hiring',
-    icon: Briefcase,
+    icon: BriefcaseIcon,
     enabled: (flags) => flags.hiring,
     settings: () => [
       {

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { CalendarCheck2, CalendarClock, MessagesSquare } from 'lucide-react';
+import { CalendarCheck2Icon, CalendarClockIcon, MessagesSquareIcon } from 'lucide-react';
 import {
   JobsCommandRow,
   JobsSegmented,
@@ -16,9 +16,9 @@ import { MockInterviewSession } from './mock/MockInterviewSession';
 type InterviewView = 'interviews' | 'mock' | 'scheduler';
 
 const VIEWS: readonly JobsSegment<InterviewView>[] = [
-  { id: 'interviews', label: 'Requests & prep', icon: CalendarCheck2, hue: 'violet' },
-  { id: 'mock', label: 'Mock interviews', icon: MessagesSquare, hue: 'fuchsia' },
-  { id: 'scheduler', label: 'Scheduler', icon: CalendarClock, hue: 'sky' },
+  { id: 'interviews', label: 'Requests & prep', icon: CalendarCheck2Icon, hue: 'violet' },
+  { id: 'mock', label: 'Mock interviews', icon: MessagesSquareIcon, hue: 'fuchsia' },
+  { id: 'scheduler', label: 'Scheduler', icon: CalendarClockIcon, hue: 'sky' },
 ];
 
 const VIEW_PATHS: Readonly<Record<InterviewView, string>> = {

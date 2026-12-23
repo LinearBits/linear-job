@@ -1,15 +1,15 @@
 import { useState } from 'react';
 import {
-  ChevronDown,
-  ChevronUp,
-  Columns3,
-  House,
-  Kanban,
-  PanelRight,
-  RotateCcw,
-  Rows3,
-  Search,
-  Sparkles,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  Columns3Icon,
+  HouseIcon,
+  KanbanIcon,
+  PanelRightIcon,
+  RotateCcwIcon,
+  Rows3Icon,
+  SearchIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -45,19 +45,19 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.search),
     label: 'Search & board',
     description: 'Set your weekly target and manage saved lists.',
-    icon: Search,
+    icon: SearchIcon,
   },
   {
     to: JOBS_PATHS.home,
     label: 'Jobs Home',
     description: 'Preview your customized card layout and weekly battle plan.',
-    icon: House,
+    icon: HouseIcon,
   },
   {
     to: JOBS_PATHS.pipeline,
     label: 'Applications tracker',
     description: 'Open your pipeline in your chosen default view.',
-    icon: Kanban,
+    icon: KanbanIcon,
   },
 ];
 
@@ -98,7 +98,7 @@ export function DisplayPreferencesPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Sparkles}
+      icon={SparklesIcon}
       title="Display preferences"
       description="Control workspace spacing, default pipeline layout, Jobs Home cards, and the right Studio dock. Applies at once on this browser."
       sections={SECTIONS}
@@ -140,7 +140,7 @@ export function DisplayPreferencesPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="settings-row flex flex-col gap-1.5">
             <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
-              <Rows3 aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
+              <Rows3Icon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
               Workspace density
             </span>
             <SettingsSegments
@@ -160,7 +160,7 @@ export function DisplayPreferencesPage() {
 
           <div className="settings-row flex flex-col gap-1.5">
             <span className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}>
-              <Columns3 aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
+              <Columns3Icon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
               Default pipeline view
             </span>
             <SettingsSegments
@@ -187,6 +187,7 @@ export function DisplayPreferencesPage() {
           description="Show, hide, or reorder cards on your Jobs Home overview."
           actions={
             <button
+              tabIndex={readOnly || !homeLayout.customized ? -1 : 0}
               type="button"
               className="jobs-btn-soft"
               disabled={readOnly || !homeLayout.customized}
@@ -196,7 +197,7 @@ export function DisplayPreferencesPage() {
                 toast('Home cards reset to defaults.', 'info');
               }}
             >
-              <RotateCcw className="size-3.5" aria-hidden />
+              <RotateCcwIcon className="size-3.5" aria-hidden />
               Reset
             </button>
           }
@@ -239,6 +240,7 @@ export function DisplayPreferencesPage() {
                     </span>
                   </label>
                   <button
+                    tabIndex={readOnly || first ? -1 : 0}
                     type="button"
                     disabled={readOnly || first}
                     aria-label={`Move ${card.title} up`}
@@ -248,9 +250,10 @@ export function DisplayPreferencesPage() {
                     }}
                     className={MOVE_BTN_CLS}
                   >
-                    <ChevronUp className="size-3.5" aria-hidden />
+                    <ChevronUpIcon className="size-3.5" aria-hidden />
                   </button>
                   <button
+                    tabIndex={readOnly || last ? -1 : 0}
                     type="button"
                     disabled={readOnly || last}
                     aria-label={`Move ${card.title} down`}
@@ -260,7 +263,7 @@ export function DisplayPreferencesPage() {
                     }}
                     className={MOVE_BTN_CLS}
                   >
-                    <ChevronDown className="size-3.5" aria-hidden />
+                    <ChevronDownIcon className="size-3.5" aria-hidden />
                   </button>
                 </li>
               );
@@ -277,6 +280,7 @@ export function DisplayPreferencesPage() {
           description="Configure the right-side Inspector, Pulse, and Pins rail."
           actions={
             <button
+              tabIndex={readOnly ? -1 : 0}
               type="button"
               className="jobs-btn-soft"
               disabled={readOnly}
@@ -288,7 +292,7 @@ export function DisplayPreferencesPage() {
                 toast('Studio dock reset to defaults.', 'info');
               }}
             >
-              <RotateCcw className="size-3.5" aria-hidden />
+              <RotateCcwIcon className="size-3.5" aria-hidden />
               Reset dock
             </button>
           }
@@ -309,7 +313,7 @@ export function DisplayPreferencesPage() {
               <span
                 className={cn(chromeText.xs, 'flex items-center gap-1.5 font-medium text-ink2')}
               >
-                <PanelRight aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
+                <PanelRightIcon aria-hidden="true" className="size-3.5 text-[var(--jh)]" />
                 Default dock tab
               </span>
               <SettingsSegments<StudioRightTab>

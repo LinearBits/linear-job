@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
 import {
-  BadgeCheck,
-  Building2,
-  CalendarClock,
-  Hash,
-  Mail,
-  Phone,
-  Signpost,
-  Sparkles,
-  UserRound,
+  BadgeCheckIcon,
+  Building2Icon,
+  CalendarClockIcon,
+  HashIcon,
+  MailIcon,
+  PhoneIcon,
+  SignpostIcon,
+  SparklesIcon,
+  UserRoundIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
@@ -26,15 +26,15 @@ export const APPLY_METHOD_LABEL: Partial<Record<NonNullable<Application['applyMe
 
 /** Facts a note can carry that the application has no field for, in reading order. */
 export const NOTE_ONLY_FACTS: readonly { key: NoteFactKey; icon: LucideIcon }[] = [
-  { key: 'contact', icon: UserRound },
-  { key: 'email', icon: Mail },
-  { key: 'phone', icon: Phone },
-  { key: 'reference', icon: Hash },
-  { key: 'level', icon: Signpost },
-  { key: 'team', icon: Building2 },
-  { key: 'deadline', icon: CalendarClock },
-  { key: 'source', icon: Sparkles },
-  { key: 'verified', icon: BadgeCheck },
+  { key: 'contact', icon: UserRoundIcon },
+  { key: 'email', icon: MailIcon },
+  { key: 'phone', icon: PhoneIcon },
+  { key: 'reference', icon: HashIcon },
+  { key: 'level', icon: SignpostIcon },
+  { key: 'team', icon: Building2Icon },
+  { key: 'deadline', icon: CalendarClockIcon },
+  { key: 'source', icon: SparklesIcon },
+  { key: 'verified', icon: BadgeCheckIcon },
 ];
 
 export function Section({

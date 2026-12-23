@@ -72,6 +72,7 @@ describe('PlacesEditor', () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(geo.fetchGeoSearch).toHaveBeenCalledWith('Aus', 5, expect.any(AbortSignal));
+    await act(() => vi.advanceTimersByTimeAsync(0));
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Enter' });
     expect(latest.places).toEqual([{ name: 'Austin, Texas', modes: [], lat: 30.27, lng: -97.74 }]);

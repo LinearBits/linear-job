@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { guardUnsavedLinkClick } from '@jobs/hooks/useUnsavedEdits';
 import { useUnsavedGuard } from '../useUnsavedGuard';
 import { hasLetterPlaceholders } from '../cover-letters/letterPlaceholders';
@@ -10,37 +10,20 @@ import {
 } from '../applyLimits';
 import { Link } from 'react-router-dom';
 import {
-  Briefcase,
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  Eye,
-  FileText,
-  Layers,
-  ListChecks,
-  Loader2,
-  Mail,
-  PenLine,
-  RotateCcw,
-  Save,
-  ScrollText,
-  Search,
-  Sparkles,
-  UserRound,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  MailIcon,
+  RotateCcwIcon,
+  SaveIcon,
+  SparklesIcon,
 } from 'lucide-react';
-import { JobsSegmented, type JobsSegment } from '@jobs/design/components/JobsCommandRow';
-import {
-  InboxOfferIcon,
-  InboxInterviewIcon,
-  InboxRecruiterIcon,
-  InboxAutoReplyIcon,
-} from '@jobs/design/components/InboxIcons';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
-import { DropdownList, FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 import { MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
-import { WritingKitToolbar } from '../writing-kit/WritingKitToolbar';
 // Filter pills and their popovers (the pill's on-state and panel styles).
 import '@jobs/shell/hub/shared/jobSearch.css';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -68,27 +51,19 @@ import {
 } from './jobTemplates';
 import { mailtoLink } from './mailtoLink';
 import { triggerDownload } from '@jobs/shell/hub/resume-lab/applicantKitExport';
+import {
+  TEMPLATE_FAMILY_ICONS,
+  TemplateContextFields,
+  TemplateFamilyToolbar,
+  TemplateListPane,
+  TemplatePreview,
+  VIEW_OPTIONS,
+  type FamilyFilter,
+  type FamilyIcon,
+  type TemplateSource,
+} from './TemplateWorkbenchParts';
 
-export type FamilyIcon = (props: { className?: string }) => ReactNode;
-
-const TEMPLATE_FAMILY_ICONS: Readonly<Record<TemplateFamily, FamilyIcon>> = {
-  follow_up: InboxAutoReplyIcon,
-  interview: InboxInterviewIcon,
-  offer: InboxOfferIcon,
-  networking: InboxRecruiterIcon,
-  cover_letter: FileText,
-  answer: ListChecks,
-  resume: ScrollText,
-  hiring: Briefcase,
-};
-
-export type FamilyFilter = TemplateFamily | 'all' | 'suggested';
-
-export interface TemplateSource {
-  id: string;
-  role: string;
-  company: string;
-}
+export type { FamilyFilter, FamilyIcon, TemplateSource };
 
 interface Draft {
   templateId: string;
@@ -287,27 +262,16 @@ export function TemplateWorkbench({
     setFamily(id);
     setSelectedId(null);
   };
-  const chip = (id: FamilyFilter, label: string, count: number, Icon: FamilyIcon) => (
-    <button
-      key={id}
-      type="button"
-      onClick={() => pickFamily(id)}
-      aria-pressed={family === id}
-      className={cn(
-        'inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-        family === id
-          ? 'bg-[var(--jobs-muted-fill)] text-ink'
-          : 'text-ink3 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-      )}
-    >
-      <Icon className="size-3.5" aria-hidden />
-      {label}
-      <span className="tabular-nums text-ink3">{count}</span>
-    </button>
-  );
   const families: { id: FamilyFilter; label: string; count: number; Icon: FamilyIcon }[] = [
     ...(suggested.length > 0
-      ? [{ id: 'suggested' as const, label: 'Suggested', count: suggested.length, Icon: Sparkles }]
+      ? [
+          {
+            id: 'suggested' as const,
+            label: 'Suggested',
+            count: suggested.length,
+            Icon: SparklesIcon,
+          },
+        ]
       : []),
     ...TEMPLATE_FAMILIES.map((meta) => ({
       id: meta.id,
@@ -315,29 +279,9 @@ export function TemplateWorkbench({
       count: familyCounts.get(meta.id) ?? 0,
       Icon: TEMPLATE_FAMILY_ICONS[meta.id],
     })),
-    { id: 'all', label: 'All', count: library.length, Icon: ListChecks },
+    { id: 'all', label: 'All', count: library.length, Icon: ListChecksIcon },
   ];
   const activeFamily = families.find((item) => item.id === family) ?? families[0]!;
-  const search = (
-    <label htmlFor={searchId} className="relative block w-full min-w-0 sm:w-56">
-      <span className="sr-only">Search templates</span>
-      <Search
-        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink3"
-        aria-hidden
-      />
-      <input
-        id={searchId}
-        type="search"
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setSelectedId(null);
-        }}
-        placeholder="Search templates"
-        className={cn(APPLY_INPUT, 'h-8 pl-8')}
-      />
-    </label>
-  );
   const HeroIcon = selected ? TEMPLATE_FAMILY_ICONS[selected.family] : null;
   const contextSummary = [context.role, context.company, context.contact, context.myName]
     .map((value) => value?.trim())
@@ -359,61 +303,18 @@ export function TemplateWorkbench({
 
   return (
     <div className="flex min-h-0 flex-col gap-3">
-      <WritingKitToolbar
-        fallback={
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-            <div
-              role="group"
-              aria-label="Template families"
-              className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0"
-            >
-              {families.map((item) => chip(item.id, item.label, item.count, item.Icon))}
-            </div>
-            <div className="lg:w-64">{search}</div>
-          </div>
-        }
-      >
-        <FilterDropdown
-          label="Family"
-          value={`${activeFamily.label} · ${activeFamily.count}`}
-          ariaLabel={`Template family: ${activeFamily.label} · ${activeFamily.count}`}
-          active
-          icon={Layers}
-          width={280}
-        >
-          {(close) => (
-            <DropdownList ariaLabel="Template families">
-              {families.map((item) => {
-                const Icon = item.Icon;
-                const selected = item.id === family;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    data-option
-                    aria-pressed={selected}
-                    onClick={() => {
-                      pickFamily(item.id);
-                      close();
-                    }}
-                    className={cn(
-                      'flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-[length:var(--fs-xs)] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--jh-glow)]',
-                      selected
-                        ? 'bg-[var(--jobs-muted-fill)] font-medium text-ink'
-                        : 'text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink',
-                    )}
-                  >
-                    <Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    <span className="tabular-nums text-ink3">{item.count}</span>
-                  </button>
-                );
-              })}
-            </DropdownList>
-          )}
-        </FilterDropdown>
-        {search}
-      </WritingKitToolbar>
+      <TemplateFamilyToolbar
+        families={families}
+        family={family}
+        activeFamily={activeFamily}
+        searchId={searchId}
+        query={query}
+        onPickFamily={pickFamily}
+        onQueryChange={(next) => {
+          setQuery(next);
+          setSelectedId(null);
+        }}
+      />
 
       <div
         className={cn(
@@ -423,69 +324,19 @@ export function TemplateWorkbench({
             : 'lg:grid-cols-[minmax(15rem,18rem)_minmax(0,1fr)]',
         )}
       >
-        <ul
-          aria-label="Templates"
-          className={cn(
-            'min-h-0 space-y-0.5 overflow-y-auto overscroll-contain rounded-[calc(var(--radius)+0.25rem)] border border-[var(--jobs-hairline)] p-1',
-            compact
-              ? 'max-h-60 lg:max-h-[min(64dvh,40rem)]'
-              : 'max-h-72 lg:sticky lg:top-3 lg:max-h-[calc(100dvh-12rem)]',
-          )}
-        >
-          {visible.length === 0 ? (
-            <li className="flex flex-col items-center gap-2 px-3 py-6 text-center text-[length:var(--fs-xs)] text-ink3">
-              <span role="status">
-                {query.trim()
-                  ? `No templates match “${query.trim()}”.`
-                  : 'No templates in this family.'}
-              </span>
-              {query.trim() || family !== 'all' ? (
-                <button
-                  type="button"
-                  className="rounded-sm font-medium text-ink2 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
-                  onClick={() => {
-                    setQuery('');
-                    if (!query.trim()) pickFamily('all');
-                    else setSelectedId(null);
-                  }}
-                >
-                  {query.trim() ? 'Clear search' : 'Show all templates'}
-                </button>
-              ) : null}
-            </li>
-          ) : (
-            visible.map((template) => {
-              const Icon = TEMPLATE_FAMILY_ICONS[template.family];
-              const active = template.id === selected?.id;
-              return (
-                <li key={template.id}>
-                  <button
-                    type="button"
-                    onClick={() => choose(template.id)}
-                    aria-current={active ? 'true' : undefined}
-                    className={cn(
-                      'flex w-full items-start gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]',
-                      active ? 'bg-[var(--jobs-muted-fill)]' : 'hover:bg-[var(--jobs-muted-fill)]',
-                    )}
-                  >
-                    <Icon
-                      className={cn('mt-0.5 size-3.5 shrink-0', active ? 'text-ink' : 'text-ink3')}
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[length:var(--fs-xs)] font-medium text-ink">
-                        {template.title}
-                      </span>
-                      <span className="block truncate text-[12px] text-ink3">
-                        {template.when ?? template.group ?? template.description}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })
-          )}
-        </ul>
+        <TemplateListPane
+          visible={visible}
+          selectedId={selected?.id}
+          query={query}
+          family={family}
+          compact={compact}
+          onChoose={choose}
+          onClearFilter={() => {
+            setQuery('');
+            if (!query.trim()) pickFamily('all');
+            else setSelectedId(null);
+          }}
+        />
 
         <div
           ref={editorRef}
@@ -541,7 +392,7 @@ export function TemplateWorkbench({
                       <>
                         {mail ? (
                           <MenuItem
-                            icon={Mail}
+                            icon={MailIcon}
                             label="Open in email"
                             hint={
                               mail.truncated
@@ -553,7 +404,7 @@ export function TemplateWorkbench({
                           />
                         ) : null}
                         <MenuItem
-                          icon={Download}
+                          icon={DownloadIcon}
                           label="Download .txt"
                           hint="Plain text with the subject line"
                           close={close}
@@ -561,7 +412,7 @@ export function TemplateWorkbench({
                         />
                         {editing ? (
                           <MenuItem
-                            icon={RotateCcw}
+                            icon={RotateCcwIcon}
                             label="Reset"
                             hint="Discard edits and refill from the template"
                             close={close}
@@ -576,22 +427,28 @@ export function TemplateWorkbench({
                       type="button"
                       onClick={() => void save()}
                       disabled={Boolean(saveBlocker) || saving}
+                      tabIndex={0}
                       {...(saveBlocker ? { 'aria-describedby': `${searchId}-save-hint` } : {})}
                       className={APPLY_BTN_SECONDARY}
                     >
                       {saving ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                        <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                       ) : (
-                        <Save className="h-3.5 w-3.5" aria-hidden />
+                        <SaveIcon className="h-3.5 w-3.5" aria-hidden />
                       )}
                       {saveLabel}
                     </button>
                   )}
-                  <button type="button" onClick={() => void copy()} className={APPLY_BTN_PRIMARY}>
+                  <button
+                    tabIndex={0}
+                    type="button"
+                    onClick={() => void copy()}
+                    className={APPLY_BTN_PRIMARY}
+                  >
                     {copied ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden />
+                      <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                     ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden />
+                      <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                     )}
                     {copied ? 'Copied' : 'Copy'}
                   </button>
@@ -610,87 +467,29 @@ export function TemplateWorkbench({
                     view === 'preview' && (compact ? 'hidden' : 'max-xl:hidden'),
                   )}
                 >
-                  <details
-                    open={fillOpen}
-                    onToggle={(event) => setFillOpen(event.currentTarget.open)}
-                    className="group rounded-lg border border-[var(--jobs-hairline)]"
-                  >
-                    <summary className="flex min-h-9 cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-1.5 text-[length:var(--fs-xs)] transition-colors hover:bg-[var(--jobs-muted-fill)] [&::-webkit-details-marker]:hidden">
-                      <UserRound className="size-3.5 shrink-0 text-ink3" aria-hidden />
-                      <span className="shrink-0 font-medium text-ink">Fill in</span>
-                      <span className="min-w-0 flex-1 truncate text-ink3">
-                        {contextSummary ||
-                          (sources.length > 0
-                            ? 'Pick a tracked role or type the names'
-                            : 'Role, company and names')}
-                      </span>
-                      <ChevronDown
-                        className="size-3.5 shrink-0 text-ink3 transition-transform group-open:rotate-180"
-                        aria-hidden
-                      />
-                    </summary>
-                    <fieldset className="grid gap-2 border-t border-[var(--jobs-hairline)] p-3 sm:grid-cols-2">
-                      <legend className="sr-only">Role and names</legend>
-                      {sources.length > 0 && (
-                        <label className="sm:col-span-2">
-                          <span className={APPLY_LABEL}>From a tracked role</span>
-                          <select
-                            value={sourceId}
-                            onChange={(event) => pickSource(event.target.value)}
-                            className={cn(APPLY_INPUT, 'mt-1')}
-                          >
-                            <option value="">Choose a role…</option>
-                            {sources.map((source) => (
-                              <option key={source.id} value={source.id}>
-                                {source.role} · {source.company}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      )}
-                      {(
-                        [
-                          ['role', 'Role'],
-                          ['company', 'Company'],
-                          [
-                            'contact',
-                            selected.family === 'hiring' ? 'Candidate name' : 'Recipient name',
-                          ],
-                          ['myName', 'Your name'],
-                        ] as const
-                      ).map(([key, label]) => (
-                        <label key={key}>
-                          <span className={APPLY_LABEL}>{label}</span>
-                          <input
-                            value={context[key] ?? ''}
-                            onChange={(event) =>
-                              setContext((prev) => ({ ...prev, [key]: event.target.value }))
-                            }
-                            className={cn(APPLY_INPUT, 'mt-1')}
-                            autoComplete="off"
-                          />
-                        </label>
-                      ))}
-                      {hasContext ? (
-                        <button
-                          type="button"
-                          data-testid="template-clear-context"
-                          onClick={() => {
-                            setSourceId('');
-                            setContext((prev) => ({
-                              ...prev,
-                              role: '',
-                              company: '',
-                              contact: '',
-                            }));
-                          }}
-                          className="justify-self-start rounded-sm text-[12px] font-medium text-ink3 hover:text-ink hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] sm:col-span-2"
-                        >
-                          Clear role &amp; recipient
-                        </button>
-                      ) : null}
-                    </fieldset>
-                  </details>
+                  <TemplateContextFields
+                    fillOpen={fillOpen}
+                    onToggleOpen={setFillOpen}
+                    context={context}
+                    contextSummary={contextSummary}
+                    hasContext={hasContext}
+                    sources={sources}
+                    sourceId={sourceId}
+                    selectedFamily={selected.family}
+                    onPickSource={pickSource}
+                    onContextChange={(key, value) =>
+                      setContext((prev) => ({ ...prev, [key]: value }))
+                    }
+                    onClearContext={() => {
+                      setSourceId('');
+                      setContext((prev) => ({
+                        ...prev,
+                        role: '',
+                        company: '',
+                        contact: '',
+                      }));
+                    }}
+                  />
 
                   {selected.subject !== undefined && (
                     <label>
@@ -780,74 +579,5 @@ export function TemplateWorkbench({
         </div>
       </div>
     </div>
-  );
-}
-
-const VIEW_OPTIONS = [
-  { id: 'edit', label: 'Edit', icon: PenLine },
-  { id: 'preview', label: 'Preview', icon: Eye },
-] as const satisfies readonly JobsSegment<'edit' | 'preview'>[];
-
-/** `[[detail]]` and `{{token}}` slots, so the preview can mark what is left to fill. */
-const SLOT_PATTERN = /(\[\[[^[\]\n]+\]\]|\{\{[^{}\n]+\}\})/g;
-
-function withSlots(text: string): ReactNode[] {
-  return text.split(SLOT_PATTERN).map((part, index) =>
-    index % 2 === 1 ? (
-      <mark
-        key={index}
-        className="rounded bg-[color-mix(in_oklab,var(--warn)_18%,transparent)] px-0.5 text-ink"
-      >
-        {part.slice(2, -2).trim()}
-      </mark>
-    ) : (
-      part
-    ),
-  );
-}
-
-/** The draft as the recipient reads it, with every unfinished detail marked. */
-function TemplatePreview({
-  isEmail,
-  to,
-  subject,
-  body,
-  className,
-}: {
-  isEmail: boolean;
-  to: string;
-  subject: string;
-  body: string;
-  className?: string | undefined;
-}) {
-  return (
-    <section
-      aria-label="Preview"
-      className={cn(
-        'flex min-w-0 flex-col gap-2 border-[var(--jobs-hairline)] bg-[var(--jobs-muted-fill)] p-4',
-        className,
-      )}
-    >
-      <p className="text-[12px] font-medium text-ink3">Preview</p>
-      <div className="flex min-w-0 flex-col rounded-lg border border-[var(--jobs-hairline)] bg-panel shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
-        {isEmail ? (
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-[var(--jobs-hairline)] px-4 py-2.5 text-[12px]">
-            <dt className="text-ink3">To</dt>
-            <dd className="truncate text-ink2">{to || '—'}</dd>
-            <dt className="text-ink3">Subject</dt>
-            <dd className="font-medium text-ink [overflow-wrap:anywhere]">
-              {subject ? withSlots(subject) : '—'}
-            </dd>
-          </dl>
-        ) : null}
-        <div className="whitespace-pre-wrap px-4 py-3 text-[length:var(--fs-xs)] leading-relaxed text-ink [overflow-wrap:anywhere]">
-          {body.trim() ? (
-            withSlots(body)
-          ) : (
-            <span className="text-ink3">Nothing to preview yet.</span>
-          )}
-        </div>
-      </div>
-    </section>
   );
 }

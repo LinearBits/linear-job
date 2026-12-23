@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { HardDrive, Loader2 } from 'lucide-react';
+import { HardDriveIcon, Loader2Icon } from 'lucide-react';
 import { ConfirmDialog } from '@linearbits/sdk/ui';
 import { clearJobsDeviceData } from '@jobs/shell/guestPersistence/clearJobsDeviceData';
 import { SettingsCard } from './SettingsCard';
@@ -33,17 +33,18 @@ export function DeviceDataSection({ readOnly = false }: { readOnly?: boolean }) 
     <>
       <SettingsCard
         id="device-data"
-        icon={<HardDrive />}
+        icon={<HardDriveIcon />}
         title="This device"
         lede="Remove local drafts and searches from this browser. Your account data stays intact."
         action={
           <button
+            tabIndex={readOnly || busy ? -1 : 0}
             type="button"
             className="jobs-btn-danger"
             disabled={readOnly || busy}
             onClick={() => setConfirming(true)}
           >
-            {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {busy ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             Clear Jobs data on this device
           </button>
         }

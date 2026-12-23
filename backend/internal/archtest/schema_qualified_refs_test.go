@@ -11,9 +11,7 @@ import (
 var (
 	publicPrefixRef = regexp.MustCompile(`\bpublic\."?([a-z_][a-z0-9_]*)"?`)
 	// Shrink-only baseline of pre-existing cross-schema public.* references in sqlc queries.
-	allowedPublicRefsInSqlc = map[string]bool{
-		"resumes.sql: public.profiles": true,
-	}
+	allowedPublicRefsInSqlc = map[string]bool{}
 )
 
 // TestSchemaQualifiedRefs_NoNewPublicRefsInSqlc ensures sqlc query files stay

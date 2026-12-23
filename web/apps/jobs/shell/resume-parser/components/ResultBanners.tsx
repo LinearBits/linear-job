@@ -1,4 +1,4 @@
-import { CircleAlert } from 'lucide-react';
+import { CircleAlertIcon } from 'lucide-react';
 import { Btn, chromeText, cn } from '@linearbits/sdk/ui';
 
 /** What the parser was unsure about, with a way into the editor to fix it. */
@@ -18,7 +18,7 @@ export function ReviewNotices({
       aria-label={corrected ? 'Notes from the first reading' : 'Details to review'}
       className="flex flex-wrap items-start gap-3 rounded-[var(--radius)] border border-warn/40 bg-warnbg px-3 py-2.5"
     >
-      <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
+      <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warn" />
       <div className="min-w-[14rem] flex-1">
         <h2 className={cn(chromeText.sm, 'font-semibold text-ink')}>
           {corrected ? 'Notes from the first reading' : 'A few details need review'}

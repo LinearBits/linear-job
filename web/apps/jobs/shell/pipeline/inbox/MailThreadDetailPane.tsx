@@ -1,17 +1,12 @@
 import {
-  Bell,
-  Briefcase,
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  Hourglass,
-  Inbox as InboxIcon,
-  Mail,
-  XCircle,
+  BriefcaseIcon,
+  CalendarClockIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  MailIcon,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { Skeleton } from '@linearbits/design/components';
-import { InboxComposeIcon } from '@jobs/design/components/InboxIcons';
 import { JOBS_PATHS, type InboxFolderParam } from '@jobs/jobsPaths';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -25,12 +20,18 @@ import { LinkSuggestion, MailMessageCard, type ViewMessage } from './InboxParts'
 import { MailComposer } from './MailComposer';
 import { MailExtractedActionsBanner } from './MailExtractedActionsBanner';
 import { MailThreadActions, type MailActionPanel } from './MailThreadActions';
+import {
+  MailNotificationDetail,
+  MailThreadEmptyState,
+  MailThreadErrorState,
+  MailThreadLoadingState,
+} from './MailThreadEmptyStates';
 import type { MailCounts } from './mailActionsApi';
 import { draftKey } from './mailDrafts';
-import { messageTime, shortWhen } from './mailText';
+import { shortWhen } from './mailText';
 import { recipientFirstName } from './TemplateInserter';
-import { MAIL_LABEL_HUE, MailAvatar, MailLabelChip, mailLabelText } from './mailUi';
-import { InboxRoleStrip, displayNotificationBody, type InboxSource } from './mailThreadsHelpers';
+import { MailAvatar, MailLabelChip } from './mailUi';
+import { InboxRoleStrip, type InboxSource } from './mailThreadsHelpers';
 
 export interface MailThreadDetailPaneProps {
   activeId: string | null;
@@ -150,174 +151,32 @@ export function MailThreadDetailPane({
   if (!activeId) {
     if (initialLoading) return <Skeleton className="m-4 h-40" />;
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-        <div className="grid max-w-xs justify-items-center gap-1">
-          <InboxIcon className="mb-1 h-5 w-5 text-ink3" aria-hidden />
-          <p className="text-sm font-semibold text-ink">
-            {genuinelyEmpty
-              ? forwardingActive
-                ? 'Your inbox is ready'
-                : 'No messages yet'
-              : inboxItemsLength === 0
-                ? 'Nothing to read here'
-                : 'Select a conversation'}
-          </p>
-          <p className="text-[length:var(--fs-xs)] leading-5 text-ink3">
-            {genuinelyEmpty
-              ? 'Replies to your applications arrive here.'
-              : inboxItemsLength === 0
-                ? 'Pick another folder or tag, or clear the filter.'
-                : 'Press ? for keyboard shortcuts.'}
-          </p>
-          {genuinelyEmpty ? (
-            <button type="button" className="jobs-btn-soft mt-2" onClick={onOpenCompose}>
-              <InboxComposeIcon className="h-3.5 w-3.5" />
-              Write a message
-            </button>
-          ) : null}
-        </div>
-        {!genuinelyEmpty &&
-        (actionLabels.length > 0 || counts.awaiting > 0 || counts.snoozed > 0) ? (
-          <div className="flex flex-wrap justify-center gap-2">
-            {actionLabels.map(([key, n]) => (
-              <button
-                key={key}
-                type="button"
-                className="mx-chip h-7 px-3 text-[12px]"
-                data-hue={MAIL_LABEL_HUE[key]}
-                onClick={() => {
-                  onChangeFolder('inbox');
-                  onChangeLabel(key);
-                }}
-              >
-                <span aria-hidden className="mx-chip__dot" />
-                {n} {mailLabelText(key).toLowerCase()}
-                {n === 1 ? '' : 's'}
-              </button>
-            ))}
-            {counts.awaiting > 0 ? (
-              <button
-                type="button"
-                className="mx-chip h-7 px-3 text-[12px]"
-                data-hue="orange"
-                onClick={() => onChangeFolder('awaiting')}
-              >
-                <Hourglass className="h-3 w-3" aria-hidden />
-                Waiting on {counts.awaiting} repl{counts.awaiting === 1 ? 'y' : 'ies'}
-              </button>
-            ) : null}
-            {counts.snoozed > 0 ? (
-              <button
-                type="button"
-                className="mx-chip h-7 px-3 text-[12px]"
-                data-hue="violet"
-                onClick={() => onChangeFolder('snoozed')}
-              >
-                {counts.snoozed} snoozed
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+      <MailThreadEmptyState
+        genuinelyEmpty={genuinelyEmpty}
+        forwardingActive={forwardingActive}
+        inboxItemsLength={inboxItemsLength}
+        actionLabels={actionLabels}
+        counts={counts}
+        onOpenCompose={onOpenCompose}
+        onChangeFolder={onChangeFolder}
+        onChangeLabel={onChangeLabel}
+      />
     );
   }
 
-  if (loadingThread) {
-    return (
-      <div role="status" aria-label="Loading conversation" className="grid gap-3 p-4">
-        <div className="flex items-center gap-2.5">
-          <Skeleton className="h-9 w-9 rounded-full" />
-          <div className="grid flex-1 gap-1.5">
-            <Skeleton className="h-4 w-3/5" />
-            <Skeleton className="h-3 w-2/5" />
-          </div>
-        </div>
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
-    );
-  }
-
-  if (threadError) {
-    return (
-      <div
-        role="alert"
-        className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center"
-      >
-        <XCircle className="h-4 w-4 text-bad" aria-hidden />
-        <p className="text-[length:var(--fs-xs)] font-medium text-ink">Could not open this item</p>
-        <p className="max-w-xs text-[length:var(--fs-2xs)] text-ink3">{threadError}</p>
-        <button
-          type="button"
-          onClick={onRetryThread}
-          className="text-[length:var(--fs-xs)] font-medium text-ink2 hover:text-ink hover:underline"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  if (loadingThread) return <MailThreadLoadingState />;
+  if (threadError) return <MailThreadErrorState error={threadError} onRetry={onRetryThread} />;
 
   if (activeSource === 'update' && activeNotification) {
     return (
-      <div className="mx-scroll">
-        <div className="grid gap-3 p-4">
-          {updateReadError === activeNotification.id ? (
-            <div
-              role="alert"
-              className="flex items-center justify-between gap-2 rounded-md bg-[var(--jobs-muted-fill)] px-3 py-2 text-[12px] text-ink"
-            >
-              <span className="flex min-w-0 items-center gap-2">
-                <span aria-hidden className="jobs-dot jobs-dot--warn" />
-                Could not mark this update read.
-              </span>
-              <button
-                type="button"
-                onClick={() => onRetryNotificationRead(activeNotification)}
-                className="shrink-0 font-semibold text-accent hover:underline"
-              >
-                Retry marking as read
-              </button>
-            </div>
-          ) : null}
-          <div className="flex items-start gap-3">
-            <MailAvatar
-              size="lg"
-              fallback={
-                activeNotification.kind.includes('interview') ? <CalendarClock /> : <Bell />
-              }
-            />
-            <div className="min-w-0 flex-1">
-              <span className="mx-chip" data-hue="indigo">
-                Application update
-              </span>
-              <h2 className="mx-subject mt-1">{activeNotification.title}</h2>
-              <p className="mt-0.5 text-[12px] text-ink3">
-                <time dateTime={activeNotification.createdAt}>
-                  {messageTime(activeNotification.createdAt)}
-                </time>
-              </p>
-            </div>
-            {activeJobId && onOpenJob ? (
-              <button
-                type="button"
-                onClick={() => onOpenJob(activeJobId)}
-                className="jobs-btn-soft shrink-0"
-              >
-                <Briefcase className="h-3.5 w-3.5" aria-hidden /> View job
-              </button>
-            ) : null}
-          </div>
-          <p className="whitespace-pre-wrap text-[13.5px] leading-relaxed text-ink">
-            {displayNotificationBody(activeNotification.body) || 'No additional details.'}
-          </p>
-          {activeNotification.kind.includes('interview') && onOpenInterviews ? (
-            <button type="button" className="jobs-btn-hue w-fit" onClick={onOpenInterviews}>
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Open interview requests
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <MailNotificationDetail
+        notification={activeNotification}
+        updateReadError={updateReadError}
+        activeJobId={activeJobId}
+        onRetryRead={onRetryNotificationRead}
+        onOpenJob={onOpenJob}
+        onOpenInterviews={onOpenInterviews}
+      />
     );
   }
 
@@ -366,6 +225,7 @@ export function MailThreadDetailPane({
           {activeIndex >= 0 ? (
             <span className="flex shrink-0 items-center text-[11.5px] tabular-nums text-ink3">
               <button
+                tabIndex={0}
                 type="button"
                 className="mx-icon-btn"
                 aria-label="Newer conversation"
@@ -373,10 +233,11 @@ export function MailThreadDetailPane({
                 disabled={activeIndex <= 0}
                 onClick={() => onStep(-1)}
               >
-                <ChevronLeft aria-hidden />
+                <ChevronLeftIcon aria-hidden />
               </button>
               {activeIndex + 1}/{inboxItemsLength}
               <button
+                tabIndex={0}
                 type="button"
                 className="mx-icon-btn"
                 aria-label="Older conversation"
@@ -384,7 +245,7 @@ export function MailThreadDetailPane({
                 disabled={activeIndex >= inboxItemsLength - 1}
                 onClick={() => onStep(1)}
               >
-                <ChevronRight aria-hidden />
+                <ChevronRightIcon aria-hidden />
               </button>
             </span>
           ) : null}
@@ -397,7 +258,7 @@ export function MailThreadDetailPane({
                 ? activeFirstParty?.organizationName
                 : activeCounterpartLabel
             }
-            fallback={activeSource === 'first-party' ? <Briefcase /> : <Mail />}
+            fallback={activeSource === 'first-party' ? <BriefcaseIcon /> : <MailIcon />}
           />
           <div className="min-w-0 flex-1">
             <h2 className="mx-subject">{subject}</h2>
@@ -437,8 +298,13 @@ export function MailThreadDetailPane({
             </div>
           </div>
           {activeSource === 'mail' && active?.label === 'interview' && onOpenInterviews ? (
-            <button type="button" className="jobs-btn-soft shrink-0" onClick={onOpenInterviews}>
-              <CalendarClock className="h-3.5 w-3.5" aria-hidden />
+            <button
+              tabIndex={0}
+              type="button"
+              className="jobs-btn-soft shrink-0"
+              onClick={onOpenInterviews}
+            >
+              <CalendarClockIcon className="h-3.5 w-3.5" aria-hidden />
               <span className="max-sm:sr-only">Interviews</span>
             </button>
           ) : null}
@@ -462,17 +328,23 @@ export function MailThreadDetailPane({
           onOpenJob ? (
           <div className="flex">
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onOpenJob(active.jobId!)}
               className="jobs-btn-soft"
             >
-              <Briefcase className="h-3.5 w-3.5" aria-hidden /> View job
+              <BriefcaseIcon className="h-3.5 w-3.5" aria-hidden /> View job
             </button>
           </div>
         ) : activeSource === 'first-party' && activeJobId && onOpenJob ? (
           <div className="flex">
-            <button type="button" onClick={() => onOpenJob(activeJobId)} className="jobs-btn-soft">
-              <Briefcase className="h-3.5 w-3.5" aria-hidden /> View job
+            <button
+              tabIndex={0}
+              type="button"
+              onClick={() => onOpenJob(activeJobId)}
+              className="jobs-btn-soft"
+            >
+              <BriefcaseIcon className="h-3.5 w-3.5" aria-hidden /> View job
             </button>
           </div>
         ) : null}
@@ -506,6 +378,7 @@ export function MailThreadDetailPane({
               const keys = viewMessages.slice(index, index + run).map((m) => m.key);
               return (
                 <button
+                  tabIndex={0}
                   key={`gap:${message.key}`}
                   type="button"
                   className="mx-collapsed-gap"

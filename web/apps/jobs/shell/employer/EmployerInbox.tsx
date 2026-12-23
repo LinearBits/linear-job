@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, MessagesSquare, Search, Send, Sparkles } from 'lucide-react';
+import { SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
@@ -25,45 +25,14 @@ import {
   formatEmployerTimestamp,
   segmentClass,
   segmentTrackClass,
-  textareaClass,
 } from './employerUi';
 import type { EmployerWorkspaceRoute } from './types';
 import { useSettledSearch } from './useSettledSearch';
+import { EmployerInboxThreadView, REPLY_TEMPLATES, deliveryLabel } from './EmployerInboxThreadView';
 
-const REPLY_TEMPLATES = [
-  {
-    id: 'screening',
-    label: 'Invite to screening',
-    body: 'Hi {candidate},\n\nThank you for your interest. We would like to move you to the next step and schedule a short screening conversation. Please share a few times that work well for you.\n\nBest,\nThe hiring team',
-  },
-  {
-    id: 'interview',
-    label: 'Interview preparation',
-    body: 'Hi {candidate},\n\nWe are looking forward to your interview. We will focus on your experience, how you approach decisions, and time for your questions. Let us know if you need any accommodations.\n\nBest,\nThe hiring team',
-  },
-  {
-    id: 'update',
-    label: 'Process update',
-    body: 'Hi {candidate},\n\nA quick update: your application is still under active review. Thank you for your patience; we will share the next decision as soon as we can.\n\nBest,\nThe hiring team',
-  },
-] as const;
+export { deliveryLabel };
 
 const INBOX_PAGE_SIZE = 50;
-
-/** How an outbound message got to the candidate, in words (never the stored key). */
-const DELIVERY_LABELS: Record<string, string> = {
-  queued: 'Sending',
-  sending: 'Sending',
-  sent: 'Sent by email',
-  delivered: 'Delivered',
-  received: 'Delivered in LinearBits',
-  failed: 'Failed to send',
-};
-
-export function deliveryLabel(status: string | null | undefined): string {
-  if (!status) return '';
-  return DELIVERY_LABELS[status] ?? '';
-}
 
 function createReplyIdempotencyKey(): string {
   return typeof crypto.randomUUID === 'function'
@@ -365,7 +334,7 @@ export function EmployerInbox({
               <div className="border-b border-edge p-2">
                 <label className="relative block">
                   <span className="sr-only">Search employer inbox</span>
-                  <Search
+                  <SearchIcon
                     className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
                     aria-hidden
                   />
@@ -381,6 +350,7 @@ export function EmployerInbox({
                 </label>
                 <div className={cn(segmentTrackClass, 'mt-1.5 grid grid-cols-2')}>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-pressed={!unreadOnly}
                     onClick={() => setUnreadOnly(false)}
@@ -392,6 +362,7 @@ export function EmployerInbox({
                     All
                   </button>
                   <button
+                    tabIndex={0}
                     type="button"
                     aria-pressed={unreadOnly}
                     onClick={() => setUnreadOnly(true)}
@@ -420,6 +391,7 @@ export function EmployerInbox({
                   {threads.map((thread) => (
                     <li key={thread.id}>
                       <button
+                        tabIndex={0}
                         type="button"
                         onClick={() => void openThread(thread.id)}
                         data-selected={selectedId === thread.id || undefined}
@@ -499,193 +471,25 @@ export function EmployerInbox({
               ) : null}
             </section>
 
-            <section className={`${selectedId ? 'block' : 'hidden md:block'} min-h-0 min-w-0`}>
-              {!selectedId ? (
-                <div className="grid min-h-48 place-content-center justify-items-center gap-1.5 px-4 text-center md:h-full">
-                  <MessagesSquare className="size-5 text-ink3" aria-hidden />
-                  <p className="text-[13px] font-medium text-ink2">
-                    {threads.length ? 'Pick a conversation' : 'Nothing to read yet'}
-                  </p>
-                  <p className="max-w-[32ch] text-[length:var(--fs-xs)] text-ink3">
-                    {threads.length
-                      ? 'Read the thread and reply here; your team sees every message.'
-                      : 'Candidate replies to your roles land here.'}
-                  </p>
-                </div>
-              ) : null}
-              {selectedId && threadLoading ? (
-                <div>
-                  <Button
-                    size="xs"
-                    variant="quiet"
-                    className="m-3 mb-0 md:hidden"
-                    onClick={closeThread}
-                  >
-                    <ChevronLeft className="size-4" aria-hidden />
-                    Back to conversations
-                  </Button>
-                  <LoadingState label="Loading conversation…" />
-                </div>
-              ) : null}
-              {selectedId && !threadLoading && threadError && !selected ? (
-                <div className="p-3">
-                  <Button
-                    size="xs"
-                    variant="quiet"
-                    className="mb-2 md:hidden"
-                    onClick={closeThread}
-                  >
-                    <ChevronLeft className="size-4" aria-hidden />
-                    Back to conversations
-                  </Button>
-                  <ErrorState message={threadError} onRetry={() => void openThread(selectedId)} />
-                </div>
-              ) : null}
-              {selected ? (
-                <div className="flex h-full min-h-[30rem] flex-col md:min-h-0">
-                  <header className="border-b border-[var(--jobs-hairline)] px-3 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <Button
-                        size="icon"
-                        variant="quiet"
-                        className="-ml-2 md:hidden"
-                        aria-label="Back to conversations"
-                        onClick={closeThread}
-                      >
-                        <ChevronLeft className="size-4" aria-hidden />
-                      </Button>
-                      <Monogram
-                        name={selected.applicantName || selected.participantEmail || 'Candidate'}
-                        size="md"
-                      />
-                      <div className="min-w-0">
-                        <h3 className="truncate text-[13px] font-semibold text-ink">
-                          {selected.subject}
-                        </h3>
-                        <p className="truncate text-[length:var(--fs-xs)] text-ink3">
-                          {[
-                            selected.applicantName || selected.participantEmail || 'Candidate',
-                            selected.applicantName ? selected.participantEmail : null,
-                            selected.jobTitle,
-                          ]
-                            .filter(Boolean)
-                            .join(' · ')}
-                        </p>
-                      </div>
-                    </div>
-                  </header>
-                  <ol ref={messagesRef} className="flex-1 space-y-2 overflow-y-auto p-3">
-                    {selected.messages.map((message) => {
-                      const outbound = message.direction === 'outbound';
-                      const senderLabel = outbound
-                        ? message.senderName || 'Your team'
-                        : message.senderName ||
-                          selected.applicantName ||
-                          selected.participantEmail ||
-                          'Candidate';
-                      const failed = outbound && message.deliveryStatus === 'failed';
-                      return (
-                        <li
-                          key={message.id}
-                          className={`max-w-[min(85%,42rem)] rounded-xl px-3 py-2 text-[13px] leading-relaxed ${
-                            outbound
-                              ? 'ml-auto bg-accent text-[var(--accent-contrast)]'
-                              : 'bg-panel2 text-ink2'
-                          }`}
-                        >
-                          <p className="whitespace-pre-wrap">{message.body}</p>
-                          <p
-                            className={`mt-1 text-[0.65rem] ${
-                              outbound ? 'opacity-75' : 'text-ink3'
-                            }`}
-                          >
-                            <span className="font-semibold">{senderLabel}</span>
-                            {' · '}
-                            {formatEmployerTimestamp(message.sentAt)}
-                            {outbound && deliveryLabel(message.deliveryStatus) ? (
-                              <>
-                                {' '}
-                                · {deliveryLabel(message.deliveryStatus)}
-                                {failed ? (
-                                  <button
-                                    type="button"
-                                    aria-label="Resend message"
-                                    className="ml-2 font-semibold underline underline-offset-2 disabled:opacity-60"
-                                    disabled={!!sendingThreads[selectedId]}
-                                    onClick={() => void submitReply(selectedId, message.body)}
-                                  >
-                                    Resend
-                                  </button>
-                                ) : null}
-                              </>
-                            ) : null}
-                          </p>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                  <div className="border-t border-edge p-3" data-feedback-yield>
-                    {threadError ? (
-                      <p role="alert" className="mb-2 text-xs text-bad">
-                        {threadError}
-                      </p>
-                    ) : null}
-                    <textarea
-                      aria-label="Reply to candidate"
-                      className={cn(textareaClass, 'min-h-20 md:max-h-48')}
-                      value={reply}
-                      maxLength={20_000}
-                      onChange={(event) => {
-                        delete replyAttemptsRef.current[selectedId];
-                        const next = event.target.value;
-                        setReplyDrafts((current) => ({ ...current, [selectedId]: next }));
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
-                        event.preventDefault();
-                        if (reply.trim() && !sendingThreads[selectedId]) sendReply();
-                      }}
-                      placeholder="Write a clear, respectful reply… (⌘↵ to send)"
-                    />
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <label className="relative min-w-0 flex-1 sm:max-w-60">
-                        <span className="sr-only">Reply template</span>
-                        <Sparkles
-                          className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
-                          aria-hidden
-                        />
-                        <select
-                          className={cn(compactInputClass, 'pl-8')}
-                          value=""
-                          onChange={(event) => applyReplyTemplate(event.target.value)}
-                        >
-                          <option value="">Use a template</option>
-                          {REPLY_TEMPLATES.map((template) => (
-                            <option key={template.id} value={template.id}>
-                              {template.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <span className="ml-auto text-xs tabular-nums text-ink3">
-                        {/* The count only matters near the limit. */}
-                        {reply.length > 16_000 ? `${reply.length.toLocaleString()} / 20,000` : null}
-                      </span>
-
-                      <Button
-                        variant="primary"
-                        loading={!!sendingThreads[selectedId]}
-                        disabled={!reply.trim()}
-                        onClick={() => void sendReply()}
-                      >
-                        <Send className="size-4" aria-hidden />
-                        Send reply
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-            </section>
+            <EmployerInboxThreadView
+              selectedId={selectedId}
+              selected={selected}
+              threadLoading={threadLoading}
+              threadError={threadError}
+              hasThreads={threads.length > 0}
+              reply={reply}
+              sending={!!sendingThreads[selectedId]}
+              messagesRef={messagesRef}
+              onClose={closeThread}
+              onRetry={() => void openThread(selectedId)}
+              onReplyChange={(next) => {
+                delete replyAttemptsRef.current[selectedId];
+                setReplyDrafts((current) => ({ ...current, [selectedId]: next }));
+              }}
+              onSendReply={sendReply}
+              onResend={(body) => void submitReply(selectedId, body)}
+              onApplyTemplate={applyReplyTemplate}
+            />
           </div>
         </EmployerPanel>
       ) : null}

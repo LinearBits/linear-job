@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useInRouterContext, useLocation } from 'react-router-dom';
-import { Check, ChevronDown, X, type LucideIcon } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, XIcon, type LucideIcon } from 'lucide-react';
 import { listFocusables, tabWrapTarget } from '@linearbits/shared/ui/focusable';
 import { cn } from '@/lib/utils/cn';
 import { useJobsDensity } from '@jobs/shell/layout/useJobsDensity';
@@ -296,6 +296,7 @@ export function FilterDropdown({
   return (
     <span className={cn('relative inline-flex shrink-0 items-stretch', className)}>
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         aria-current={ariaCurrent}
@@ -324,13 +325,14 @@ export function FilterDropdown({
         {Icon ? <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} aria-hidden /> : null}
         <span className="min-w-0 truncate">{shown}</span>
         {triggerDetail}
-        <ChevronDown
+        <ChevronDownIcon
           className={cn('h-3.5 w-3.5 shrink-0 opacity-70 transition', open && 'rotate-180')}
           aria-hidden
         />
       </button>
       {active && onClear && !quiet ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={() => {
             onClear();
@@ -340,7 +342,7 @@ export function FilterDropdown({
           aria-label={`Clear ${label.toLowerCase()} filter`}
           className="jobs-filter-pill jobs-filter-pill--on jobs-filter-pill__clear grid h-8 w-7 shrink-0 place-items-center rounded-r-lg pr-0.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
         >
-          <X className="h-3.5 w-3.5" aria-hidden />
+          <XIcon className="h-3.5 w-3.5" aria-hidden />
         </button>
       ) : null}
       {(open || (keepMounted && typeof document !== 'undefined')) &&
@@ -403,6 +405,7 @@ export function DropdownHeader({
       <span className="text-[length:var(--fs-xs)] font-medium text-ink3">{title}</span>
       {onClear ? (
         <button
+          tabIndex={0}
           type="button"
           onClick={onClear}
           aria-label={`Clear ${title.toLowerCase()}`}
@@ -469,6 +472,7 @@ export function DropdownOption({
 }) {
   return (
     <button
+      tabIndex={disabled ? -1 : 0}
       type="button"
       data-option
       aria-pressed={selected}
@@ -495,7 +499,7 @@ export function DropdownOption({
       >
         {selected ? (
           multi ? (
-            <Check className="size-3" strokeWidth={3} />
+            <CheckIcon className="size-3" strokeWidth={3} />
           ) : (
             <span className="size-1.5 rounded-full bg-current" />
           )

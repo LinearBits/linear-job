@@ -1,5 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Loader2, MailX } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { Loader2Icon, MailXIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice } from '@linearbits/design/components';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -33,19 +36,23 @@ export function queueWithdrawal(input: {
   message: string;
   onSent: (to: string) => void;
   onUndo: () => void;
+  runtime?: AppRuntime;
 }): string {
   const company = applicationCompany(input.app);
-  return queueMailSend({
-    label: `Withdrawal to ${company || input.to}`,
-    run: async () => {
-      const result = await withdrawApplicationByEmail(input.app.id, input.message);
-      if (!result.ok) throw Object.assign(new Error(result.error), { status: result.status });
-      return result;
+  return queueMailSend(
+    {
+      label: `Withdrawal to ${company || input.to}`,
+      run: async () => {
+        const result = await withdrawApplicationByEmail(input.app.id, input.message);
+        if (!result.ok) throw Object.assign(new Error(result.error), { status: result.status });
+        return result;
+      },
+      onSent: (result) => input.onSent(result.to || input.to),
+      onUndo: input.onUndo,
+      delayMs: Math.max(WITHDRAWAL_MIN_UNDO_MS, getUndoSeconds() * 1000),
     },
-    onSent: (result) => input.onSent(result.to || input.to),
-    onUndo: input.onUndo,
-    delayMs: Math.max(WITHDRAWAL_MIN_UNDO_MS, getUndoSeconds() * 1000),
-  });
+    input.runtime,
+  );
 }
 
 /**
@@ -62,37 +69,37 @@ export function WithdrawByEmailDialog({
   /** The candidate confirmed: send `message` ('' = the standard letter) to `to`. */
   onQueued: (to: string, message: string) => void;
 }) {
-  const [preview, setPreview] = useState<WithdrawalPreview | null>(null);
-  const [body, setBody] = useState('');
-  const [loading, setLoading] = useState(true);
+  const runtime = useAppRuntime();
+  const [editedBody, setEditedBody] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const title = applicationTitle(app);
   const company = applicationCompany(app);
+
+  const previewQuery = useQuery(
+    {
+      queryKey: ['jobs', 'withdraw-preview', app.id],
+      queryFn: async () => {
+        const result = await previewWithdrawalEmail(app.id);
+        if (!result.ok) throw new Error(result.error);
+        return result.preview;
+      },
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const preview: WithdrawalPreview | null = previewQuery.data ?? null;
+  const loading = previewQuery.isPending;
+  const body = editedBody ?? preview?.body ?? '';
+  const error =
+    submitError ?? (previewQuery.error instanceof Error ? previewQuery.error.message : null);
   const edited = preview !== null && body.trim() !== preview.body.trim();
   const tooLong = body.trim().length > WITHDRAWAL_MESSAGE_MAX;
-
-  useEffect(() => {
-    let live = true;
-    void previewWithdrawalEmail(app.id).then((result) => {
-      if (!live) return;
-      setLoading(false);
-      if (!result.ok) {
-        setError(result.error);
-        return;
-      }
-      setPreview(result.preview);
-      setBody(result.preview.body);
-    });
-    return () => {
-      live = false;
-    };
-  }, [app.id]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!preview || busy || tooLong || !body.trim()) return;
-    setError(null);
+    setSubmitError(null);
     if (!edited) {
       onQueued(preview.to, '');
       return;
@@ -102,7 +109,7 @@ export function WithdrawByEmailDialog({
     const checked = await previewWithdrawalEmail(app.id, body);
     setBusy(false);
     if (!checked.ok) {
-      setError(checked.error);
+      setSubmitError(checked.error);
       return;
     }
     onQueued(checked.preview.to, body);
@@ -112,14 +119,14 @@ export function WithdrawByEmailDialog({
     <PipelineDialog
       title="Withdraw by email"
       description={`Tell ${company || 'the employer'} you are withdrawing from ${title}.`}
-      icon={MailX}
+      icon={MailXIcon}
       onClose={busy ? () => undefined : onClose}
     >
       <form onSubmit={(event) => void submit(event)} className="grid">
         <div className="jobs-dialog__body grid gap-2.5">
           {loading ? (
             <p className="flex items-center gap-2 text-xs text-ink3" role="status">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               Preparing the email…
             </p>
           ) : preview ? (
@@ -140,8 +147,8 @@ export function WithdrawByEmailDialog({
                   disabled={busy}
                   maxLength={WITHDRAWAL_MESSAGE_MAX + 200}
                   onChange={(event) => {
-                    setBody(event.target.value);
-                    if (error) setError(null);
+                    setEditedBody(event.target.value);
+                    if (submitError) setSubmitError(null);
                   }}
                   className={FIELD}
                 />
@@ -171,9 +178,9 @@ export function WithdrawByEmailDialog({
             disabled={!preview || busy || tooLong || !body.trim()}
           >
             {busy ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <MailX className="h-3.5 w-3.5" aria-hidden />
+              <MailXIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             Send withdrawal
           </Button>
@@ -188,6 +195,7 @@ export function WithdrawByEmailDialog({
  * where the employer already has the application) and its confirm dialog.
  */
 export function useWithdrawByEmail(app: Application, enabled: boolean, onWithdrawn?: () => void) {
+  const runtime = useAppRuntime();
   const { push } = useToast();
   const [open, setOpen] = useState(false);
   const offered = enabled && canWithdrawByEmail(app);
@@ -195,7 +203,7 @@ export function useWithdrawByEmail(app: Application, enabled: boolean, onWithdra
     menuItem: (close: () => void) =>
       offered ? (
         <MenuItem
-          icon={MailX}
+          icon={MailXIcon}
           label="Withdraw by email…"
           hint="Tell the employer from your apply inbox"
           opensDialog
@@ -219,6 +227,7 @@ export function useWithdrawByEmail(app: Application, enabled: boolean, onWithdra
                 onWithdrawn?.();
               },
               onUndo: () => push('Withdrawal not sent.', 'info'),
+              runtime,
             });
           }}
         />

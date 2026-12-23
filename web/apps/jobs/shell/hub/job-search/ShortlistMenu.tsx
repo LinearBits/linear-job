@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bookmark, BookmarkX } from 'lucide-react';
+import { BookmarkIcon, BookmarkXIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { searchJobPath } from '@jobs/jobsPaths';
 import { deleteJobBookmark, type JobBookmarkItem } from '@jobs/shell/jobs/data/featuresApi';
 import { MenuLabel } from '../shared/JobsCondense';
@@ -20,6 +21,7 @@ function hint(b: JobBookmarkItem): string {
 
 /** The open dropdown's list; mounting it loads the shortlist (once per session). */
 function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: string) => void }) {
+  const runtime = useAppRuntime();
   const saved = useSavedJobState(true);
   const bookmarks = saved.bookmarks ?? [];
   const [collectionFilter, setCollectionFilter] = useState('All');
@@ -39,7 +41,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
     setBusy(b.jobId);
     const res = await deleteJobBookmark(b.jobId);
     setBusy(null);
-    if (res.ok || res.status === 404) forgetBookmark({ id: b.jobId });
+    if (res.ok || res.status === 404) forgetBookmark(runtime, { id: b.jobId });
   };
 
   return (
@@ -53,6 +55,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
         >
           {['All', ...collections].map((col) => (
             <button
+              tabIndex={0}
               key={col}
               type="button"
               aria-pressed={collectionFilter === col}
@@ -75,9 +78,10 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
         >
           <span>Couldn’t load your shortlist.</span>
           <button
+            tabIndex={0}
             type="button"
             data-option
-            onClick={retryBookmarks}
+            onClick={() => retryBookmarks(runtime)}
             className="rounded-md px-2 py-1 font-semibold text-ink hover:bg-[var(--jh-soft)]"
           >
             Retry
@@ -118,7 +122,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
                   className={ROW}
                 >
                   <span aria-hidden className="grid size-6 shrink-0 place-items-center text-ink3">
-                    <Bookmark className="size-3.5" />
+                    <BookmarkIcon className="size-3.5" />
                   </span>
                   <span
                     className="flex min-w-0 flex-col"
@@ -133,6 +137,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
                   </span>
                 </Link>
                 <button
+                  tabIndex={busy === b.jobId ? -1 : 0}
                   type="button"
                   data-option
                   disabled={busy === b.jobId}
@@ -141,7 +146,7 @@ function ShortlistPanel({ close, onOpen }: { close: () => void; onOpen: (jobId: 
                   onClick={() => void remove(b)}
                   className={REMOVE}
                 >
-                  <BookmarkX className="size-3.5" aria-hidden />
+                  <BookmarkXIcon className="size-3.5" aria-hidden />
                 </button>
               </li>
             );
@@ -164,7 +169,7 @@ export function ShortlistMenu({ onOpen }: { onOpen: (jobId: string) => void }) {
     <span className="inline-flex shrink-0">
       <FilterDropdown
         label="Shortlist"
-        icon={Bookmark}
+        icon={BookmarkIcon}
         align="end"
         width={320}
         ariaLabel={count > 0 ? `Shortlisted roles (${count})` : 'Shortlisted roles'}

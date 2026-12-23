@@ -1,5 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Award, Copy, Handshake, Pencil, Plus, Trash2, TrendingUp } from 'lucide-react';
+import {
+  AwardIcon,
+  CopyIcon,
+  HandshakeIcon,
+  PencilIcon,
+  PlusIcon,
+  Trash2Icon,
+  TrendingUpIcon,
+} from 'lucide-react';
 import { requestConfirm } from '@/lib/chrome/confirmDialogStore';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { useToast } from '@linearbits/shared/ui/toast';
@@ -113,7 +121,7 @@ export function NegotiationPlanContent({
           disabled={loading || baseSalary <= 0}
           onClick={() => void generate(Number(competingOffer) || 0, Number(targetTotal) || 0)}
         >
-          <TrendingUp className="h-3 w-3" aria-hidden />
+          <TrendingUpIcon className="h-3 w-3" aria-hidden />
           {loading ? 'Recalculating…' : 'Update counter anchors'}
         </Button>
       </div>
@@ -177,7 +185,7 @@ export function NegotiationPlanContent({
                     variant="quiet"
                     onClick={() => void copyScript(`Subject: ${s.subject}\n\n${s.body}`)}
                   >
-                    <Copy className="h-3 w-3" aria-hidden />
+                    <CopyIcon className="h-3 w-3" aria-hidden />
                     Copy script
                   </Button>
                 </div>
@@ -322,7 +330,7 @@ export function ApplicationOfferCard({
     <div className="grid gap-2 rounded-lg border border-edge bg-panel2/50 p-3 text-[length:var(--fs-xs)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-          <Award className="h-4 w-4 text-good" aria-hidden />
+          <AwardIcon className="h-4 w-4 text-good" aria-hidden />
           {offer ? 'Offer numbers' : 'Offer'}
         </span>
         {offer ? (
@@ -336,7 +344,7 @@ export function ApplicationOfferCard({
                   aria-expanded={editing}
                   onClick={toggleForm}
                 >
-                  <Pencil className="h-3 w-3" aria-hidden />
+                  <PencilIcon className="h-3 w-3" aria-hidden />
                   Edit
                 </Button>
                 <Button
@@ -345,19 +353,19 @@ export function ApplicationOfferCard({
                   aria-label="Delete offer numbers"
                   onClick={() => void handleDeleteOffer(offer)}
                 >
-                  <Trash2 className="h-3 w-3" aria-hidden />
+                  <Trash2Icon className="h-3 w-3" aria-hidden />
                   Delete
                 </Button>
               </>
             ) : null}
             <Button size="xs" variant="primary" onClick={() => setPlaybookOpen(true)}>
-              <Handshake className="h-3 w-3" aria-hidden />
+              <HandshakeIcon className="h-3 w-3" aria-hidden />
               Counter-offer plan
             </Button>
           </span>
         ) : canWrite ? (
           <Button size="xs" variant="quiet" aria-expanded={editing} onClick={toggleForm}>
-            <Plus className="h-3 w-3" aria-hidden />
+            <PlusIcon className="h-3 w-3" aria-hidden />
             Log offer numbers
           </Button>
         ) : null}
@@ -433,7 +441,7 @@ export function ApplicationOfferCard({
         <PipelineDialog
           title={`Counter-offer plan · ${offer.companyName}`}
           description={`${offer.roleTitle}: targets set against market pay for the role.`}
-          icon={Handshake}
+          icon={HandshakeIcon}
           onClose={() => setPlaybookOpen(false)}
           className="max-w-2xl"
         >

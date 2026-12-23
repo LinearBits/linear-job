@@ -6,8 +6,10 @@ import type { ResumeMapping } from '../data/resumesApi';
 import { findInResume, replaceInResume } from '../workspace/findReplace';
 import {
   getLastStorageWriteFailure,
+  installStorageWriteMonitor,
   resetStorageWriteFailuresForTests,
 } from '@/store/persistence/storage';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import {
   isoResumeDate,
   jsonResume,
@@ -110,18 +112,20 @@ describe('snapshots', () => {
   });
 
   it('reports when browser quota prevents saving a recovery draft', () => {
+    const runtime = createTestRuntime();
+    installStorageWriteMonitor(runtime);
     const write = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
       throw new DOMException('full', 'QuotaExceededError');
     });
     try {
       writeDraft('r4', { savedAt: 'x', baseUpdatedAt: 'y', title: 'Unsaved', mapping: base() });
-      expect(getLastStorageWriteFailure()).toEqual({
+      expect(getLastStorageWriteFailure(runtime)).toEqual({
         key: 'jobs.resume.draft.v1.r4',
         reason: 'quota',
       });
     } finally {
       write.mockRestore();
-      resetStorageWriteFailuresForTests();
+      resetStorageWriteFailuresForTests(runtime, true);
     }
   });
 

@@ -1,11 +1,11 @@
 import { useDeferredValue, useMemo, useState } from 'react';
 import {
-  ArrowUpRight,
-  CheckCircle2,
-  ClipboardCopy,
-  Plus,
-  ShieldCheck,
-  Sparkles,
+  ArrowUpRightIcon,
+  CheckCircle2Icon,
+  ClipboardCopyIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+  SparklesIcon,
 } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import type { ResumeMapping } from '../data/resumesApi';
@@ -94,23 +94,25 @@ function FindingItem({
       <div className="flex flex-col items-end gap-1 shrink-0">
         {canJump && finding.fieldPath ? (
           <button
+            tabIndex={0}
             type="button"
             className="resume-finding__go"
             onClick={() => onJump(finding.fieldPath!)}
             aria-label={`Go to: ${finding.title}`}
           >
             Go to
-            <ArrowUpRight className="h-3 w-3" aria-hidden />
+            <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
           </button>
         ) : null}
         {canJump && onAiFix && finding.severity !== 'info' ? (
           <button
+            tabIndex={0}
             type="button"
             className="resume-finding__go"
             onClick={() => onAiFix(finding)}
             aria-label={`AI fix: ${finding.title}`}
           >
-            <Sparkles className="h-3 w-3" aria-hidden />
+            <SparklesIcon className="h-3 w-3" aria-hidden />
             AI Fix
           </button>
         ) : null}
@@ -131,12 +133,13 @@ function PitchBlock({ label, text }: { label: string; text: string }) {
       <div className="resume-pitch__head">
         {label}
         <button
+          tabIndex={0}
           type="button"
           className="resume-pitch__copy"
           onClick={copy}
           aria-label={`Copy ${label}`}
         >
-          <ClipboardCopy className="h-3 w-3" aria-hidden />
+          <ClipboardCopyIcon className="h-3 w-3" aria-hidden />
           Copy
         </button>
       </div>
@@ -212,6 +215,7 @@ export function ResumeCoachPanel({
         {findings.length > 0 ? (
           <div className="resume-chips" role="group" aria-label="Filter findings">
             <button
+              tabIndex={0}
               type="button"
               className="resume-chip"
               aria-pressed={filter === 'all'}
@@ -221,6 +225,7 @@ export function ResumeCoachPanel({
             </button>
             {fixCount ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="resume-chip"
                 aria-pressed={filter === 'fix'}
@@ -231,6 +236,7 @@ export function ResumeCoachPanel({
             ) : null}
             {groups.map(([check, count]) => (
               <button
+                tabIndex={0}
                 key={check}
                 type="button"
                 className="resume-chip"
@@ -245,7 +251,7 @@ export function ResumeCoachPanel({
         ) : null}
         {visible.length === 0 ? (
           <p className="resume-empty-note">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-good" aria-hidden />
+            <CheckCircle2Icon className="h-4 w-4 shrink-0 text-good" aria-hidden />
             {findings.length === 0
               ? 'Nothing to flag — this résumé reads clean.'
               : 'Nothing in this filter.'}
@@ -289,12 +295,13 @@ export function ResumeCoachPanel({
               ))}
               {onAddSkills && !readOnly ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   className="resume-chip"
                   aria-pressed="false"
                   onClick={() => onAddSkills(report.skills.missing)}
                 >
-                  <Plus className="h-3 w-3" aria-hidden />
+                  <PlusIcon className="h-3 w-3" aria-hidden />
                   Add {report.skills.missing.length === 1 ? 'it' : 'all'} to Skills
                 </button>
               ) : null}
@@ -310,7 +317,7 @@ export function ResumeCoachPanel({
                 data-tone="good"
                 title="A bullet or your summary backs this up"
               >
-                <ShieldCheck className="h-3 w-3" aria-hidden />
+                <ShieldCheckIcon className="h-3 w-3" aria-hidden />
                 {name}
               </span>
             ))}

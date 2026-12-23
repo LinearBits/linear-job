@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Mail, Paperclip } from 'lucide-react';
+import { MailIcon, PaperclipIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
 import { getUndoSeconds } from '@jobs/shell/pipeline/inbox/mailOutbox';
@@ -38,7 +38,7 @@ export function EmailApplyConfirmDialog({
     <PipelineDialog
       title="Send your application by email?"
       description={`Check the email before it goes to ${company}.`}
-      icon={Mail}
+      icon={MailIcon}
       className="max-w-2xl"
       onClose={onCancel}
     >
@@ -49,7 +49,7 @@ export function EmailApplyConfirmDialog({
           <Field label="Subject">{preview.subject}</Field>
           <Field label="Attachment">
             <span className="inline-flex items-center gap-1">
-              <Paperclip className="size-3.5 text-ink3" aria-hidden />
+              <PaperclipIcon className="size-3.5 text-ink3" aria-hidden />
               {preview.attachment}
             </span>
           </Field>

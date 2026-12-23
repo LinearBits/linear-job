@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { FolderLock, Inbox, Send } from 'lucide-react';
+import { FolderLockIcon, InboxIcon, SendIcon } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { JOBS_PATHS, searchJobPath, type InboxFolderParam } from '@jobs/jobsPaths';
@@ -109,14 +109,14 @@ export function InboxPage() {
     return (
       <ProductAuthGate
         variant="pipeline"
-        icon={<Inbox className="h-6 w-6" strokeWidth={1.5} />}
+        icon={<InboxIcon className="h-6 w-6" strokeWidth={1.5} />}
         eyebrow="Inbox"
         title="Keep every hiring conversation together"
         lede="Sign in to read employer messages, application mail, and interview replies in one private inbox."
         features={[
-          { icon: <Inbox className="h-4 w-4" />, label: 'Threaded conversations' },
-          { icon: <Send className="h-4 w-4" />, label: 'Reply from LinearBits' },
-          { icon: <FolderLock className="h-4 w-4" />, label: 'Linked to each application' },
+          { icon: <InboxIcon className="h-4 w-4" />, label: 'Threaded conversations' },
+          { icon: <SendIcon className="h-4 w-4" />, label: 'Reply from LinearBits' },
+          { icon: <FolderLockIcon className="h-4 w-4" />, label: 'Linked to each application' },
         ]}
       />
     );

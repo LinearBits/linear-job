@@ -24,10 +24,10 @@ vi.mock('../inbox/EmailComposeDialog', () => ({
     props.isOpen ? (
       <div role="dialog" aria-label="New email">
         <pre data-testid="compose-initial">{JSON.stringify(props.initial)}</pre>
-        <button type="button" onClick={() => props.onSent?.()}>
+        <button tabIndex={0} type="button" onClick={() => props.onSent?.()}>
           Simulate sent
         </button>
-        <button type="button" onClick={props.onClose}>
+        <button tabIndex={0} type="button" onClick={props.onClose}>
           Close compose
         </button>
       </div>

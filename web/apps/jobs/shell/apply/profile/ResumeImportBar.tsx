@@ -1,11 +1,13 @@
 import { resumeLabel } from '@jobs/shell/resumes/library/resumeSummary';
-import { useEffect, useId, useState } from 'react';
-import { FileText, Loader2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { FileTextIcon, Loader2Icon } from 'lucide-react';
 import {
   importApplicantProfileWithEnrichment,
   type ApplicantProfile,
 } from '@jobs/shell/hub/auto-apply/autoApplyApi';
-import { listResumesResult, type ResumeSummary } from '@jobs/shell/resumes/data/resumesApi';
+import { listResumesResult } from '@jobs/shell/resumes/data/resumesApi';
 import { APPLY_BTN_SECONDARY, APPLY_INPUT, ApplyErrorNotice } from '../applyUi';
 import { cn } from '@/lib/utils/cn';
 
@@ -58,37 +60,39 @@ export function ResumeImportBar({
   onImported: (profile: ApplicantProfile) => void;
 }) {
   const selectId = useId();
-  const [resumes, setResumes] = useState<ResumeSummary[] | null>(null);
+  const { queryClient } = useAppRuntime();
   const [resumeId, setResumeId] = useState('');
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let alive = true;
-    void listResumesResult()
-      .then((res) => {
-        if (!alive) return;
-        const list = res.ok ? res.data : [];
-        setResumes(list);
-        if (list[0]) setResumeId((current) => current || list[0]!.id);
-      })
-      .catch(() => {
-        if (alive) setResumes([]);
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  const { data: resumes } = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'resume-import-list'],
+      staleTime: 0,
+      queryFn: async () => {
+        try {
+          const res = await listResumesResult();
+          return res.ok ? res.data : [];
+        } catch {
+          return [];
+        }
+      },
+    },
+    queryClient,
+  );
 
   if (!resumes || resumes.length === 0) return null;
 
+  const activeResumeId = resumeId || resumes[0]!.id;
+
   const handleImport = async () => {
-    if (!resumeId || importing || dirty || saving) return;
+    if (!activeResumeId || importing || dirty || saving) return;
     setImporting(true);
     setNote(null);
     setError(null);
     try {
-      const { profile: saved, enrichment } = await importApplicantProfileWithEnrichment(resumeId);
+      const { profile: saved, enrichment } =
+        await importApplicantProfileWithEnrichment(activeResumeId);
       const filled = filledByImport(profile, saved);
       const answersAdded = enrichment?.answersCreated ?? 0;
       onImported(saved);
@@ -118,14 +122,14 @@ export function ResumeImportBar({
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <FileText className="size-3.5 shrink-0 text-ink3" aria-hidden />
+        <FileTextIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
         <label htmlFor={selectId} className="text-[length:var(--fs-xs)] font-semibold text-ink">
           Import from résumé
         </label>
         {/* On a phone the picker takes its own full-width row instead of shrinking to its arrow. */}
         <select
           id={selectId}
-          value={resumeId}
+          value={activeResumeId}
           onChange={(event) => setResumeId(event.target.value)}
           className={cn(
             APPLY_INPUT,
@@ -139,13 +143,14 @@ export function ResumeImportBar({
           ))}
         </select>
         <button
+          tabIndex={importing || dirty || saving || !activeResumeId ? -1 : 0}
           type="button"
           onClick={() => void handleImport()}
-          disabled={importing || dirty || saving || !resumeId}
+          disabled={importing || dirty || saving || !activeResumeId}
           title={dirty ? 'Save your edits first' : 'Only blank fields are filled'}
           className={cn(APPLY_BTN_SECONDARY, 'max-sm:h-10 max-sm:w-full')}
         >
-          {importing ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
+          {importing ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden /> : null}
           Fill blanks from résumé
         </button>
       </div>

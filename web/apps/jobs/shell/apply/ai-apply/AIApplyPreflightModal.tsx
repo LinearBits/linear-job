@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
-  ArrowUpRight,
-  CheckCircle2,
-  Loader2,
-  ShieldAlert,
-  ShieldCheck,
-  XCircle,
+  AlertTriangleIcon,
+  ArrowUpRightIcon,
+  CheckCircle2Icon,
+  Loader2Icon,
+  ShieldAlertIcon,
+  ShieldCheckIcon,
+  XCircleIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { countLabel } from '@/lib/utils/plural';
@@ -34,23 +36,23 @@ interface AIApplyPreflightModalProps {
 function verdict(data: PreflightResponse): {
   text: string;
   tone: string;
-  icon: typeof CheckCircle2;
+  icon: typeof CheckCircle2Icon;
 } {
   if (data.blockers.length > 0) {
     return {
       text: `Fix ${countLabel(data.blockers.length, 'blocker')} before AI Apply sends anything`,
       tone: 'text-bad',
-      icon: ShieldAlert,
+      icon: ShieldAlertIcon,
     };
   }
   if (data.warnings.length > 0) {
     return {
       text: `Ready, with ${countLabel(data.warnings.length, 'thing')} that may pause an application`,
       tone: 'text-warn',
-      icon: AlertTriangle,
+      icon: AlertTriangleIcon,
     };
   }
-  return { text: 'Ready to apply', tone: 'text-good', icon: CheckCircle2 };
+  return { text: 'Ready to apply', tone: 'text-good', icon: CheckCircle2Icon };
 }
 
 export function AIApplyPreflightModal({
@@ -60,12 +62,9 @@ export function AIApplyPreflightModal({
   applicationIds = [],
   onProceedToQueue,
 }: AIApplyPreflightModalProps) {
-  const [loading, setLoading] = useState(true);
-  const [serverData, setData] = useState<PreflightResponse | null>(null);
+  const { queryClient } = useAppRuntime();
   const { state: companion } = useCompanionBridge();
-  const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [conflicts, setConflicts] = useState<ReapplyConflict[]>([]);
   const [autofixLoading, setAutofixLoading] = useState(false);
   const [autofixMessage, setAutofixMessage] = useState<string | null>(null);
 
@@ -73,41 +72,48 @@ export function AIApplyPreflightModal({
   const appKey = applicationIds.join(',');
   const stableJobIds = useMemo(() => (jobKey ? jobKey.split(',') : []), [jobKey]);
   const stableAppIds = useMemo(() => (appKey ? appKey.split(',') : []), [appKey]);
+  const hasTargets = stableJobIds.length > 0 || stableAppIds.length > 0;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    let cancelled = false;
-    // A reopened dialog never acts on the last check while the new one loads.
-    setData(null);
-    setLoading(true);
-    setError(null);
-    setConflicts([]);
-    getAIApplyPreflight(stableJobIds, stableAppIds)
-      .then((res) => {
-        if (!cancelled) {
-          setData(res);
-          setLoading(false);
+  const preflightQuery = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'preflight', jobKey, appKey, attempt],
+      enabled: isOpen,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: () => getAIApplyPreflight(stableJobIds, stableAppIds),
+    },
+    queryClient,
+  );
+  const conflictsQuery = useQuery<ReapplyConflict[]>(
+    {
+      queryKey: ['jobs', 'ai-apply', 'reapply-conflicts', jobKey, appKey, attempt],
+      enabled: isOpen && hasTargets,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        try {
+          const res = await checkReapplyConflicts({
+            jobIds: stableJobIds,
+            applicationIds: stableAppIds,
+          });
+          return res.ok && res.data?.conflicts ? res.data.conflicts : [];
+        } catch {
+          return [];
         }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(errorText(err, 'Could not run the pre-flight check. Try again.'));
-          setLoading(false);
-        }
-      });
-    if (stableJobIds.length > 0 || stableAppIds.length > 0) {
-      void checkReapplyConflicts({ jobIds: stableJobIds, applicationIds: stableAppIds })
-        .then((res) => {
-          if (!cancelled && res.ok && res.data?.conflicts) {
-            setConflicts(res.data.conflicts);
-          }
-        })
-        .catch(() => {});
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, stableJobIds, stableAppIds, attempt]);
+      },
+    },
+    queryClient,
+  );
+
+  // A reopened dialog never acts on the last check while the new one loads.
+  const loading = isOpen && (preflightQuery.isPending || preflightQuery.isFetching);
+  const serverData = isOpen && !preflightQuery.isFetching ? (preflightQuery.data ?? null) : null;
+  const error =
+    isOpen && !loading && preflightQuery.error
+      ? errorText(preflightQuery.error, 'Could not run the pre-flight check. Try again.')
+      : null;
+  const conflicts =
+    isOpen && hasTargets && !conflictsQuery.isFetching ? (conflictsQuery.data ?? []) : [];
 
   const handleAutofixResumes = async () => {
     if (autofixLoading || stableAppIds.length === 0) return;
@@ -183,7 +189,7 @@ export function AIApplyPreflightModal({
     <PipelineDialog
       title="Pre-flight check"
       description="What employer forms will ask for, checked before anything is sent."
-      icon={ShieldCheck}
+      icon={ShieldCheckIcon}
       onClose={onClose}
       className="max-w-2xl"
     >
@@ -193,7 +199,7 @@ export function AIApplyPreflightModal({
             role="status"
             className="flex items-center justify-center gap-2 py-10 text-[length:var(--fs-xs)] text-ink3"
           >
-            <Loader2 className="size-4 animate-spin text-ink3" aria-hidden />
+            <Loader2Icon className="size-4 animate-spin text-ink3" aria-hidden />
             Checking your profile, résumé and saved answers…
           </div>
         ) : error ? (
@@ -266,13 +272,13 @@ export function AIApplyPreflightModal({
             {data.blockers.length > 0 ? (
               <section aria-label="Blockers" className="px-0.5">
                 <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-bad">
-                  <ShieldAlert className="size-3.5" aria-hidden />
+                  <ShieldAlertIcon className="size-3.5" aria-hidden />
                   Fix first · {data.blockers.length}
                 </h3>
                 <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
                   {data.blockers.map((blocker) => (
                     <li key={blocker} className="flex gap-1.5">
-                      <XCircle className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
+                      <XCircleIcon className="mt-0.5 size-3 shrink-0 text-bad" aria-hidden />
                       {blocker}
                     </li>
                   ))}
@@ -283,13 +289,13 @@ export function AIApplyPreflightModal({
             {data.warnings.length > 0 ? (
               <section aria-label="Warnings" className="px-0.5">
                 <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
-                  <AlertTriangle className="size-3.5" aria-hidden />
+                  <AlertTriangleIcon className="size-3.5" aria-hidden />
                   May pause an application · {data.warnings.length}
                 </h3>
                 <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
                   {data.warnings.map((warning) => (
                     <li key={warning} className="flex gap-1.5">
-                      <AlertTriangle className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
+                      <AlertTriangleIcon className="mt-0.5 size-3 shrink-0 text-warn" aria-hidden />
                       {warning}
                     </li>
                   ))}
@@ -300,7 +306,7 @@ export function AIApplyPreflightModal({
             {conflicts.length > 0 ? (
               <section aria-label="Re-apply cooldown warnings" className="px-0.5">
                 <h3 className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-warn">
-                  <AlertTriangle className="size-3.5" aria-hidden />
+                  <AlertTriangleIcon className="size-3.5" aria-hidden />
                   Re-apply cooldown detected · {conflicts.length}
                 </h3>
                 <ul className="mt-1.5 grid gap-1 text-[12px] text-ink2">
@@ -340,9 +346,12 @@ export function AIApplyPreflightModal({
                 {[...failing, ...passing].map((check) => (
                   <li key={check.id} className="flex items-start gap-2">
                     {check.passed ? (
-                      <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                      <CheckCircle2Icon
+                        className="mt-0.5 size-3.5 shrink-0 text-good"
+                        aria-hidden
+                      />
                     ) : (
-                      <AlertTriangle
+                      <AlertTriangleIcon
                         className={cn(
                           'mt-0.5 size-3.5 shrink-0',
                           check.severity === 'blocker' ? 'text-bad' : 'text-warn',
@@ -374,7 +383,7 @@ export function AIApplyPreflightModal({
             className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
           >
             Profile and answers
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </Link>
           <Link
             to={JOBS_PATHS.resumes}
@@ -382,26 +391,30 @@ export function AIApplyPreflightModal({
             className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
           >
             Résumés
-            <ArrowUpRight className="size-3" aria-hidden />
+            <ArrowUpRightIcon className="size-3" aria-hidden />
           </Link>
         </div>
         <div className="flex items-center gap-2">
           {stableAppIds.length > 0 ? (
             <button
+              tabIndex={autofixLoading || loading ? -1 : 0}
               type="button"
               onClick={() => void handleAutofixResumes()}
               disabled={autofixLoading || loading}
               className="jobs-btn-soft"
             >
-              {autofixLoading ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+              {autofixLoading ? (
+                <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+              ) : null}
               Auto-assign best résumés
             </button>
           ) : null}
-          <button type="button" onClick={onClose} className="jobs-btn-soft">
+          <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft">
             Close
           </button>
           {onProceedToQueue ? (
             <button
+              tabIndex={0}
               type="button"
               disabled={data ? !data.ready : true}
               onClick={() => {

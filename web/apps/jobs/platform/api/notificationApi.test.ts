@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { resetJobsAccountScopeForTests, setJobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { subscribeNotificationEvents } from './notificationApi';
 
@@ -95,32 +96,40 @@ describe('notification events stream', () => {
       close() {}
     }
     vi.stubGlobal('EventSource', FakeEventSource);
+    const runtime = createTestRuntime();
     const signIn = (userId: string) =>
-      setJobsAccountScope({
-        configured: true,
-        loading: false,
-        userId,
-        isAnonymous: false,
-        impersonating: false,
-      });
+      setJobsAccountScope(
+        {
+          configured: true,
+          loading: false,
+          userId,
+          isAnonymous: false,
+          impersonating: false,
+        },
+        runtime,
+      );
 
     try {
       signIn('account-a');
-      const stopA = subscribeNotificationEvents({ organizationId: 'org-1', onEvent: vi.fn() });
+      const stopA = subscribeNotificationEvents({
+        organizationId: 'org-1',
+        onEvent: vi.fn(),
+        runtime,
+      });
       expect(urls[0]).not.toContain('After=');
       expect(stored.has(legacyKey)).toBe(false);
       listener?.({ data: JSON.stringify({ id: 41, scope: 'employer' }) } as MessageEvent<string>);
       stopA();
 
       signIn('account-b');
-      subscribeNotificationEvents({ organizationId: 'org-1', onEvent: vi.fn() })();
+      subscribeNotificationEvents({ organizationId: 'org-1', onEvent: vi.fn(), runtime })();
       expect(urls[1]).not.toContain('employerAfter');
 
       signIn('account-a');
-      subscribeNotificationEvents({ organizationId: 'org-1', onEvent: vi.fn() })();
+      subscribeNotificationEvents({ organizationId: 'org-1', onEvent: vi.fn(), runtime })();
       expect(urls[2]).toContain('employerAfter=41');
     } finally {
-      resetJobsAccountScopeForTests();
+      resetJobsAccountScopeForTests(runtime);
     }
   });
 
@@ -140,10 +149,11 @@ describe('notification events stream', () => {
       }
     }
     vi.stubGlobal('EventSource', FakeEventSource);
+    const runtime = createTestRuntime();
     const first = vi.fn();
     const second = vi.fn();
-    const stopFirst = subscribeNotificationEvents({ onEvent: first });
-    const stopSecond = subscribeNotificationEvents({ onEvent: second });
+    const stopFirst = subscribeNotificationEvents({ onEvent: first, runtime });
+    const stopSecond = subscribeNotificationEvents({ onEvent: second, runtime });
 
     listener?.({ data: JSON.stringify({ id: 1, scope: 'candidate' }) } as MessageEvent<string>);
 

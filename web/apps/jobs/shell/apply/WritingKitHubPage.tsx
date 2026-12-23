@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutTemplate, Mail, PackagePlus, UserRound } from 'lucide-react';
+import { LayoutTemplateIcon, MailIcon, PackagePlusIcon, UserRoundIcon } from 'lucide-react';
 import {
   JobsCommandRow,
   JobsSegmented,
@@ -24,21 +24,21 @@ const TABS: readonly (JobsSegment<KitTabId> & { to: string; subtitle: string })[
     id: 'profile',
     label: 'Profile & answers',
     to: JOBS_PATHS.applyProfile,
-    icon: UserRound,
+    icon: UserRoundIcon,
     subtitle: 'What autofill uses, and your reusable answers',
   },
   {
     id: 'cover-letters',
     label: 'Cover letters',
     to: JOBS_PATHS.applyCoverLetters,
-    icon: Mail,
+    icon: MailIcon,
     subtitle: 'Write and keep letters for your kits',
   },
   {
     id: 'templates',
     label: 'Templates',
     to: JOBS_PATHS.applyTemplates,
-    icon: LayoutTemplate,
+    icon: LayoutTemplateIcon,
     badge: allJobTemplates().length,
     subtitle: 'Emails, answers and snippets ready to fill in',
   },
@@ -46,7 +46,7 @@ const TABS: readonly (JobsSegment<KitTabId> & { to: string; subtitle: string })[
     id: 'kits',
     label: 'Application kits',
     to: JOBS_PATHS.applyKits,
-    icon: PackagePlus,
+    icon: PackagePlusIcon,
     subtitle: 'One job description in; résumé, letter and follow-up out',
   },
 ];

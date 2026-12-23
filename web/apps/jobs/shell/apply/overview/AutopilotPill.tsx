@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bot, Loader2 } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { BotIcon, Loader2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import {
@@ -10,6 +12,7 @@ import {
 import { FilterDropdown } from '@jobs/shell/hub/job-search/FilterDropdown';
 
 const AUTOPILOT_POLL_MS = 15_000;
+const AUTOPILOT_QUERY_KEY = ['jobs', 'apply', 'autopilot-status'] as const;
 
 /** The single toggle offered: pause a live run, or (re-)enable a stopped one. */
 function autopilotAction(status: AutopilotStatus): { kind: 'pause' | 'resume'; label: string } {
@@ -48,11 +51,9 @@ const TONE_DOT = {
  * timer while the tab is visible.
  */
 export function AutopilotPill() {
-  const [status, setStatus] = useState<AutopilotStatus | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { queryClient } = useAppRuntime();
   const [mutating, setMutating] = useState(false);
   const [actionError, setActionError] = useState(false);
-  const statusRequestVersion = useRef(0);
   const actionPending = useRef(false);
   const mountedRef = useRef(true);
 
@@ -63,78 +64,52 @@ export function AutopilotPill() {
     };
   }, []);
 
-  useEffect(() => {
-    const ctrl = new AbortController();
-    let alive = true;
-    const load = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      if (actionPending.current) return;
-      const version = ++statusRequestVersion.current;
-      getAutopilotStatus(ctrl.signal).then(
-        (next) => {
-          if (!alive || version !== statusRequestVersion.current || actionPending.current) return;
-          if (next) {
-            setStatus(next);
-            setFailed(false);
-          } else {
-            setFailed(true);
-          }
-        },
-        () => {
-          if (
-            alive &&
-            !ctrl.signal.aborted &&
-            version === statusRequestVersion.current &&
-            !actionPending.current
-          ) {
-            setFailed(true);
-          }
-        },
-      );
-    };
-    load();
-    const id = window.setInterval(load, AUTOPILOT_POLL_MS);
-    const onFocus = () => {
-      if (typeof document === 'undefined' || document.visibilityState === 'visible') load();
-    };
-    window.addEventListener('focus', onFocus);
-    document.addEventListener('visibilitychange', onFocus);
-    return () => {
-      alive = false;
-      ctrl.abort();
-      window.clearInterval(id);
-      window.removeEventListener('focus', onFocus);
-      document.removeEventListener('visibilitychange', onFocus);
-    };
-  }, []);
+  const query = useQuery<AutopilotStatus>(
+    {
+      queryKey: AUTOPILOT_QUERY_KEY,
+      staleTime: 0,
+      refetchInterval: AUTOPILOT_POLL_MS,
+      refetchIntervalInBackground: false,
+      refetchOnWindowFocus: true,
+      queryFn: async ({ signal }) => {
+        const next = await getAutopilotStatus(signal);
+        if (!next) throw new Error('Unavailable');
+        return next;
+      },
+    },
+    queryClient,
+  );
+  const status = query.data ?? null;
+  const failed = query.isError;
 
-  const run = useCallback((kind: 'pause' | 'resume') => {
-    if (actionPending.current) return;
-    actionPending.current = true;
-    statusRequestVersion.current += 1;
-    setMutating(true);
-    setActionError(false);
-    setAutopilot(kind)
-      .then(
-        (next) => {
-          if (!mountedRef.current) return;
-          statusRequestVersion.current += 1;
-          if (next) {
-            setStatus(next);
-            setFailed(false);
-          } else {
-            setActionError(true);
-          }
-        },
-        () => {
-          if (mountedRef.current) setActionError(true);
-        },
-      )
-      .finally(() => {
-        actionPending.current = false;
-        if (mountedRef.current) setMutating(false);
-      });
-  }, []);
+  const run = useCallback(
+    (kind: 'pause' | 'resume') => {
+      if (actionPending.current) return;
+      actionPending.current = true;
+      void queryClient.cancelQueries({ queryKey: AUTOPILOT_QUERY_KEY });
+      setMutating(true);
+      setActionError(false);
+      setAutopilot(kind)
+        .then(
+          (next) => {
+            if (!mountedRef.current) return;
+            if (next) {
+              queryClient.setQueryData<AutopilotStatus>(AUTOPILOT_QUERY_KEY, next);
+            } else {
+              setActionError(true);
+            }
+          },
+          () => {
+            if (mountedRef.current) setActionError(true);
+          },
+        )
+        .finally(() => {
+          actionPending.current = false;
+          if (mountedRef.current) setMutating(false);
+        });
+    },
+    [queryClient],
+  );
 
   const view = failed
     ? { label: 'Unavailable', tone: 'idle' as const, live: false }
@@ -147,7 +122,7 @@ export function AutopilotPill() {
     <FilterDropdown
       label={view ? `Daily matches ${view.label.toLowerCase()}` : 'Daily matches'}
       active={view?.tone === 'good'}
-      icon={Bot}
+      icon={BotIcon}
       align="end"
       width={300}
       ariaLabel={view ? `Daily matches: ${view.label}` : 'Daily matches'}
@@ -166,7 +141,7 @@ export function AutopilotPill() {
               </span>
             ) : (
               <span className="flex-1">
-                <Loader2
+                <Loader2Icon
                   className="h-4 w-4 animate-spin text-ink3"
                   aria-label="Loading daily matches"
                 />
@@ -174,12 +149,13 @@ export function AutopilotPill() {
             )}
             {action ? (
               <button
+                tabIndex={mutating ? -1 : 0}
                 type="button"
                 onClick={() => run(action.kind)}
                 disabled={mutating}
                 className={action.kind === 'pause' ? 'jobs-btn-soft' : 'jobs-btn-hue'}
               >
-                {mutating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : action.label}
+                {mutating ? <Loader2Icon className="h-3.5 w-3.5 animate-spin" /> : action.label}
               </button>
             ) : null}
           </div>

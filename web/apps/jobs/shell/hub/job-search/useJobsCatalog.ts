@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
   getJobStats,
   listJobs,
   type JobSearchQuery,
-  type JobStats,
   type JobSummary,
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { BoardEligibility, MatchCoverage } from '@jobs/lib/types/jobTypes';
@@ -11,6 +12,21 @@ import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { milesToKm } from './nearbyLocation';
 import { selectedEmploymentTypes, type JobsFilterState } from './jobsFilterConstants';
 import { mergeFacetCounts, type StoredJobFacets } from './facetCounts';
+
+function sleepWithSignal(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 const JOBS_PAGE_SIZE = 30;
 const NO_JOBS: JobSummary[] = [];
@@ -213,6 +229,7 @@ export function useJobsCatalog({
   initialPage = 1,
   onPageSnap,
 }: UseJobsCatalogOptions) {
+  const { queryClient } = useAppRuntime();
   const onPageSnapRef = useRef(onPageSnap);
   onPageSnapRef.current = onPageSnap;
   // Scores arrive inline. Never hand one résumé's page to the matcher for
@@ -223,19 +240,14 @@ export function useJobsCatalog({
   // A reloaded or shared `?page=` link opens on that page (the server pages to
   // MAX_LIST_OFFSET; a page past the results snaps back to the last one).
   const [offset, setOffset] = useState(() => clampPageOffset(initialPage));
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const [debounceMs, setDebounceMs] = useState(0);
   const [facets, setFacets] = useState<StoredJobFacets>(EMPTY_JOB_FACETS);
   const [roleCounts, setRoleCounts] = useState<RoleCounts | null>(null);
   const [eligibility, setEligibility] = useState<BoardEligibility | null>(null);
   const [matchCoverage, setMatchCoverage] = useState<MatchCoverage | null>(null);
-  const [stats, setStats] = useState<JobStats | null>(null);
   const [filter, setFilter] = useState<JobsFilterState>(() => initialFilter);
-  const requestRef = useRef(0);
-  // Seeded from the initial filter so a deep-linked query still loads instantly;
-  // only a subsequent change to a text field flips this and arms the debounce.
-  const lastTextSignatureRef = useRef(textDebounceSignature(initialFilter));
   const initialFilterRef = useRef(initialFilter);
   const lastGoodOffsetRef = useRef(0);
   // Whether any page has loaded: before one has, there is no "last good page"
@@ -277,6 +289,7 @@ export function useJobsCatalog({
     (requested: JobsFilterState, options?: { fromUrl?: boolean }) => {
       const next = options?.fromUrl ? requested : withQuerySort(filter, requested);
       if (!hasCatalogFilterChange(filter, next)) return;
+      setDebounceMs(textDebounceSignature(next) !== textDebounceSignature(filter) ? 450 : 0);
       resetToFirstPage();
       setFilter(next);
       if (!options?.fromUrl) onFilterChange?.(next);
@@ -289,6 +302,7 @@ export function useJobsCatalog({
     appliedInitialFilterRef.current = initialFilterPatchKey;
     const patch = initialFilterPatchRef.current;
     if (!patch) return;
+    setDebounceMs(0);
     setFilter(initialFilterRef.current);
     resetToFirstPage();
   }, [initialFilterPatchKey, resetToFirstPage]);
@@ -296,6 +310,7 @@ export function useJobsCatalog({
   useEffect(() => {
     if (!matchSelectionResolved || matchedResumeId) return;
     if (filter.matchFloor === 'any' && filter.sort !== 'match') return;
+    setDebounceMs(0);
     resetToFirstPage();
     setFilter((current) => ({
       ...current,
@@ -338,143 +353,140 @@ export function useJobsCatalog({
   }, [matchSelectionResolved, selectionWaitOver]);
   const catalogReady = selectionWaitOver || matchSelectionResolved;
 
+  const skipSnap =
+    skipSnapBackFetchRef.current &&
+    skipSnapBackFetchRef.current.offset === offset &&
+    skipSnapBackFetchRef.current.requestFilter === requestFilter &&
+    skipSnapBackFetchRef.current.refreshVersion === refreshVersion;
+  const catalogEnabled = enabled && catalogReady && !skipSnap;
+
+  const catalogQuery = useQuery(
+    {
+      queryKey: ['jobs', 'catalog', requestFilter, offset, refreshVersion],
+      enabled: catalogEnabled,
+      queryFn: async ({ signal }) => {
+        await sleepWithSignal(debounceMs, signal);
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        const page = await listJobs(
+          {
+            ...requestFilter,
+            limit: JOBS_PAGE_SIZE,
+            offset,
+          },
+          { signal },
+        );
+        if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
+        return { page, requestOffset: offset, requestFilter, refreshVersion, matchedResumeId };
+      },
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+
+  const loading = enabled && (!catalogReady || (catalogEnabled && catalogQuery.isFetching));
+
+  const handledResultRef = useRef<typeof catalogQuery.data>(undefined);
   useEffect(() => {
-    if (!enabled || !catalogReady) return;
-    const skip = skipSnapBackFetchRef.current;
-    skipSnapBackFetchRef.current = null;
-    // Skip only the snap-back itself; a filter or refresh change batched into
-    // the same render still fetches.
-    if (
-      skip &&
-      skip.offset === offset &&
-      skip.requestFilter === requestFilter &&
-      skip.refreshVersion === refreshVersion
-    ) {
+    if (skipSnap) {
+      skipSnapBackFetchRef.current = null;
       return;
     }
-    let active = true;
-    const requestId = ++requestRef.current;
-    const requestOffset = offset;
-    const controller = new AbortController();
-    setError(null);
-    // The results on screen are stale from here, including the debounce wait:
-    // the board dims them and says it is updating instead of passing them off
-    // as matches for the new query.
-    setLoading(true);
-    // Only debounce when a keystroke-heavy text field actually changed. A page
-    // change (offset) or a discrete facet toggle fetches immediately instead of
-    // waiting out the text debounce.
-    const textSignature = textDebounceSignature(filter);
-    const textChanged = textSignature !== lastTextSignatureRef.current;
-    lastTextSignatureRef.current = textSignature;
-    const debounceMs = textChanged ? 450 : 0;
-    const snapBack = () => {
-      if (requestOffset === lastGoodOffsetRef.current) return;
-      // A reloaded or shared `?page=5` that fails before anything loaded keeps
-      // its page (and URL): Retry asks for that page again, not for page 1.
-      if (!anyPageLoadedRef.current) return;
+    if (!enabled || !catalogReady) return;
+    if (catalogQuery.isFetching) {
+      setError(null);
+      return;
+    }
+    const snapBack = (reqOffset: number) => {
+      if (reqOffset === lastGoodOffsetRef.current || !anyPageLoadedRef.current) return;
       skipSnapBackFetchRef.current = {
         offset: lastGoodOffsetRef.current,
         requestFilter,
         refreshVersion,
       };
-      setLoading(false);
       setOffset(lastGoodOffsetRef.current);
       onPageSnapRef.current?.(Math.floor(lastGoodOffsetRef.current / JOBS_PAGE_SIZE) + 1);
     };
-    const timer = window.setTimeout(() => {
-      void listJobs(
-        {
-          ...requestFilter,
-          limit: JOBS_PAGE_SIZE,
-          offset: requestOffset,
-        },
-        { signal: controller.signal },
-      )
-        .then((page) => {
-          if (!active || requestId !== requestRef.current) return;
-          if (page.error) {
-            setError(page.error);
-            snapBack();
-            return;
-          }
-          const nextTotal = Number.isFinite(page.total) ? Math.max(0, page.total) : 0;
-          // The last page with rows, and never past the deepest page the server pages to.
-          const maxOffset = Math.min(
-            nextTotal === 0 ? 0 : Math.floor((nextTotal - 1) / JOBS_PAGE_SIZE) * JOBS_PAGE_SIZE,
-            MAX_REACHABLE_OFFSET,
-          );
-          setTotal(nextTotal);
-          setError(null);
-          setFacets((previous) => {
-            if (page.facets) return mergeJobFacets(previous, page.facets);
-            if (requestOffset > 0) return previous;
-            return EMPTY_JOB_FACETS;
-          });
-          if (page.roleCounts || requestOffset === 0) setRoleCounts(page.roleCounts ?? null);
-          setEligibility(page.eligibility ?? null);
-          // Coverage comes with the first page only.
-          if (requestOffset === 0) setMatchCoverage(page.matchCoverage ?? null);
-          if (requestOffset > maxOffset) {
-            // This empty response isn't a successful page. Retry the
-            // corrected page if its fetch fails before any rows arrive.
-            if (lastGoodOffsetRef.current > maxOffset) {
-              anyPageLoadedRef.current = false;
-              setListing({ resumeId: matchedResumeId, jobs: NO_JOBS });
-            }
-            setOffset(maxOffset);
-            onPageSnapRef.current?.(Math.floor(maxOffset / JOBS_PAGE_SIZE) + 1);
-            return;
-          }
-          setListing({ resumeId: matchedResumeId, jobs: page.jobs });
-          anyPageLoadedRef.current = true;
-          lastGoodOffsetRef.current = requestOffset;
-        })
-        .catch((reason: unknown) => {
-          if (!active || requestId !== requestRef.current) return;
-          if (reason instanceof DOMException && reason.name === 'AbortError') return;
-          // Keep the last good page, total, and facets in place; the board shows
-          // a dismissible retry banner instead of wiping the results a transient
-          // failure could otherwise blank out.
-          setError(reason instanceof Error ? reason.message : 'Could not load jobs');
-          // Snap the page indicator back to the last successfully-loaded offset so
-          // it matches the results still on screen.
-          snapBack();
-        })
-        .finally(() => {
-          if (active && requestId === requestRef.current) setLoading(false);
-        });
-    }, debounceMs);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      controller.abort();
-    };
-    // `filter` (whole) drives textDebounceSignature and requestFilter is derived
-    // from it — both change together on any filter edit, so listing `filter`
-    // covers the individual text fields.
-  }, [requestFilter, catalogReady, enabled, filter, offset, refreshVersion, matchedResumeId]);
 
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    void getJobStats()
-      .then((nextStats) => {
-        if (active) setStats(nextStats);
-      })
-      .catch(() => {
-        if (active) setStats(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [enabled]);
+    if (catalogQuery.isError) {
+      const reason = catalogQuery.error;
+      if (reason instanceof DOMException && reason.name === 'AbortError') return;
+      setError(reason instanceof Error ? reason.message : 'Could not load jobs');
+      snapBack(offset);
+      return;
+    }
+
+    const result = catalogQuery.data;
+    if (!result || handledResultRef.current === result) return;
+    if (result.requestOffset !== offset || result.requestFilter !== requestFilter) return;
+    handledResultRef.current = result;
+
+    const { page, requestOffset } = result;
+    if (page.error) {
+      setError(page.error);
+      snapBack(requestOffset);
+      return;
+    }
+    const nextTotal = Number.isFinite(page.total) ? Math.max(0, page.total) : 0;
+    const maxOffset = Math.min(
+      nextTotal === 0 ? 0 : Math.floor((nextTotal - 1) / JOBS_PAGE_SIZE) * JOBS_PAGE_SIZE,
+      MAX_REACHABLE_OFFSET,
+    );
+    setTotal(nextTotal);
+    setError(null);
+    setFacets((previous) => {
+      if (page.facets) return mergeJobFacets(previous, page.facets);
+      if (requestOffset > 0) return previous;
+      return EMPTY_JOB_FACETS;
+    });
+    if (page.roleCounts || requestOffset === 0) setRoleCounts(page.roleCounts ?? null);
+    setEligibility(page.eligibility ?? null);
+    if (requestOffset === 0) setMatchCoverage(page.matchCoverage ?? null);
+    if (requestOffset > maxOffset) {
+      if (lastGoodOffsetRef.current > maxOffset) {
+        anyPageLoadedRef.current = false;
+        setListing({ resumeId: result.matchedResumeId, jobs: NO_JOBS });
+      }
+      setOffset(maxOffset);
+      onPageSnapRef.current?.(Math.floor(maxOffset / JOBS_PAGE_SIZE) + 1);
+      return;
+    }
+    setListing({ resumeId: result.matchedResumeId, jobs: page.jobs });
+    anyPageLoadedRef.current = true;
+    lastGoodOffsetRef.current = requestOffset;
+  }, [
+    catalogQuery.data,
+    catalogQuery.dataUpdatedAt,
+    catalogQuery.error,
+    catalogQuery.isError,
+    catalogQuery.isFetching,
+    catalogReady,
+    enabled,
+    offset,
+    refreshVersion,
+    requestFilter,
+    skipSnap,
+  ]);
+
+  const statsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'catalog-stats'],
+      enabled,
+      queryFn: () => getJobStats().catch(() => null),
+      staleTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
+  const stats = enabled ? (statsQuery.data ?? null) : null;
 
   const changePage = useCallback((page: number) => {
     setOffset(clampPageOffset(page));
   }, []);
 
   const retry = useCallback(() => {
+    setDebounceMs(0);
     setRefreshVersion((version) => version + 1);
   }, []);
 

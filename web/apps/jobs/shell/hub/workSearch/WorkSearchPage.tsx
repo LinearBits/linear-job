@@ -1,14 +1,15 @@
 import { lazy, Suspense, useContext, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import {
-  AlertTriangle,
-  CalendarRange,
-  Check,
-  ExternalLink,
-  FileDown,
-  Info,
-  MapPin,
-  Plus,
-  ShieldCheck,
+  AlertTriangleIcon,
+  CalendarRangeIcon,
+  CheckIcon,
+  ExternalLinkIcon,
+  FileDownIcon,
+  InfoIcon,
+  MapPinIcon,
+  PlusIcon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { DialogChunkFallback } from '@linearbits/design/components/DialogChunkFallback';
@@ -89,7 +90,7 @@ export function WorkSearchPage() {
       label: 'this week',
       value: fixed ? `${currentWeek.count}/${currentQuotaTarget}` : currentWeek.count,
       hue: !fixed || currentWeek.count >= currentQuotaTarget ? 'emerald' : 'orange',
-      icon: CalendarRange,
+      icon: CalendarRangeIcon,
       title: `Activities logged in the benefit week ending ${fmtShortDate(currentWeek.weekEnding)}`,
     });
   }
@@ -102,14 +103,14 @@ export function WorkSearchPage() {
               label: `week${shortWeeks === 1 ? '' : 's'} short`,
               value: shortWeeks,
               hue: 'rose',
-              icon: AlertTriangle,
+              icon: AlertTriangleIcon,
               alert: true,
               title: `Finished weeks of the last ${WEEKS_SHOWN} below the state minimum`,
             }
           : {
               id: 'met',
               label: 'on track',
-              value: <Check className="size-3.5" aria-hidden />,
+              value: <CheckIcon className="size-3.5" aria-hidden />,
               hue: 'emerald',
               title: `Every finished week of the last ${WEEKS_SHOWN} meets the minimum`,
             },
@@ -144,13 +145,14 @@ export function WorkSearchPage() {
     setLogModalOpen(true);
   };
 
+  const runtime = useAppRuntime();
   const handleDeleteActivity = (id: string) => {
     if (owner === null) return;
-    const removed = removeActivity(owner, id);
+    const removed = removeActivity(runtime, owner, id);
     if (!removed) return;
     toast(`Deleted “${removed.organization || 'the activity'}” from your record.`, 'info', {
       label: 'Undo',
-      onClick: () => restoreActivity(owner, removed),
+      onClick: () => restoreActivity(runtime, owner, removed),
     });
   };
 
@@ -179,7 +181,7 @@ export function WorkSearchPage() {
       actions={
         <>
           <label className="relative flex h-10 items-center rounded-lg border border-edge bg-panel pl-7 pr-1 sm:h-8 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:border-edge2">
-            <MapPin
+            <MapPinIcon
               className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
               aria-hidden
             />
@@ -201,7 +203,7 @@ export function WorkSearchPage() {
             </select>
           </label>
           <Button size="sm" onClick={() => handleOpenLogModal()} className="text-xs font-semibold">
-            <Plus className="size-3.5" aria-hidden />
+            <PlusIcon className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">Log activity</span>
           </Button>
           <MoreMenu hue="emerald" width={320} className="jobs-cmd-phone-icon">
@@ -227,14 +229,14 @@ export function WorkSearchPage() {
                     ))}
                   </ol>
                   <p className="flex items-start gap-1.5 border-t border-edge pt-2 text-ink3">
-                    <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
+                    <ShieldCheckIcon className="mt-0.5 size-3.5 shrink-0 text-good" aria-hidden />
                     ID and SSN are never filled in, stored or sent; PDFs and CSVs are built in your
                     browser.
                   </p>
                 </div>
                 <MenuLabel>Go to</MenuLabel>
                 <MenuItem
-                  icon={Plus}
+                  icon={PlusIcon}
                   hue="amber"
                   label="Log an application in Tracker"
                   hint="Every application counts as an activity"
@@ -242,7 +244,7 @@ export function WorkSearchPage() {
                   close={close}
                 />
                 <MenuItem
-                  icon={Info}
+                  icon={InfoIcon}
                   hue="sky"
                   label={`${spec.name} rules & guide`}
                   hint="Inspect full state compliance guidance"
@@ -251,7 +253,7 @@ export function WorkSearchPage() {
                 />
                 {spec.officialFormUrl ? (
                   <MenuItem
-                    icon={ExternalLink}
+                    icon={ExternalLinkIcon}
                     hue="sky"
                     label={`${spec.name}’s own form`}
                     hint={spec.officialFormName ?? 'Opens the state’s site'}
@@ -264,8 +266,13 @@ export function WorkSearchPage() {
               </>
             )}
           </MoreMenu>
-          <button type="button" className="jobs-btn-hue" onClick={() => setExportState(null)}>
-            <FileDown className="size-3.5" aria-hidden />
+          <button
+            tabIndex={0}
+            type="button"
+            className="jobs-btn-hue"
+            onClick={() => setExportState(null)}
+          >
+            <FileDownIcon className="size-3.5" aria-hidden />
             <span className="max-sm:sr-only">Export record</span>
           </button>
         </>

@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { LayoutTemplate } from 'lucide-react';
+import { LayoutTemplateIcon } from 'lucide-react';
 import { chromeText, cn, INPUT_CLS, PageStack } from '@linearbits/sdk/ui';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { ButtonLink } from './ButtonLink';
@@ -41,7 +41,7 @@ export function TemplatePicker() {
       </div>
       <ButtonLink
         to={JOBS_PATHS.resumeParserTemplates}
-        icon={<LayoutTemplate aria-hidden="true" className="size-3.5" />}
+        icon={<LayoutTemplateIcon aria-hidden="true" className="size-3.5" />}
       >
         Browse all templates
       </ButtonLink>

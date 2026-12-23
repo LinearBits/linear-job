@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangleIcon, Trash2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { chromeText } from '@/shell/chromeUi';
 import type { ResumeDeleteTarget } from './useResumeStudioRouting';
@@ -92,7 +92,7 @@ export function ResumeDeleteDialog({
       >
         <div className="jobs-dialog__body flex items-start gap-3">
           <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--jobs-muted-fill)] text-bad">
-            <Trash2 className="h-4 w-4" aria-hidden />
+            <Trash2Icon className="h-4 w-4" aria-hidden />
           </span>
           <div className="min-w-0">
             <h2 id="delete-resume-title" className="text-[14px] font-semibold leading-6 text-ink">
@@ -107,7 +107,7 @@ export function ResumeDeleteDialog({
         </div>
         {error && (
           <div className="mx-4 mb-4 flex items-center gap-2 rounded-xl border border-bad/30 bg-panel px-3 py-2 text-bad">
-            <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden />
+            <AlertTriangleIcon className="h-4 w-4 shrink-0" aria-hidden />
             <p role="alert" className={chromeText.sm}>
               {error}
             </p>
@@ -115,6 +115,7 @@ export function ResumeDeleteDialog({
         )}
         <div className="jobs-dialog__foot">
           <button
+            tabIndex={deleting ? -1 : 0}
             ref={deleteCancelRef}
             type="button"
             onClick={onCancel}
@@ -124,12 +125,13 @@ export function ResumeDeleteDialog({
             Cancel
           </button>
           <button
+            tabIndex={deleting ? -1 : 0}
             type="button"
             onClick={onConfirm}
             disabled={deleting}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-bad px-3.5 text-[length:var(--fs-xs)] font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-bad/45 disabled:opacity-50 dark:text-[oklch(0.2_0.03_250)]"
           >
-            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+            <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
             {deleting ? 'Deleting…' : 'Delete'}
           </button>
         </div>

@@ -1,4 +1,4 @@
-import { Check, Copy, FilePlus2, Link2, Plus, Search } from 'lucide-react';
+import { CheckIcon, CopyIcon, FilePlus2Icon, Link2Icon, PlusIcon, SearchIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Pager } from '@linearbits/shared/ui/Pager';
@@ -88,7 +88,7 @@ export function EmployerJobsListView({
           <>
             <UpdatingNote active={refreshing} />
             <Button variant="primary" onClick={onStartDraft}>
-              <Plus className="size-4" aria-hidden />
+              <PlusIcon className="size-4" aria-hidden />
               Post a role
             </Button>
           </>
@@ -107,7 +107,7 @@ export function EmployerJobsListView({
                   <div className="grid gap-1.5 p-2.5 sm:grid-cols-[minmax(12rem,1fr)_11rem]">
                     <label className="relative">
                       <span className="sr-only">Search roles</span>
-                      <Search
+                      <SearchIcon
                         className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
                         aria-hidden
                       />
@@ -156,6 +156,7 @@ export function EmployerJobsListView({
                       if (status !== 'all' && count === 0 && !active) return null;
                       return (
                         <button
+                          tabIndex={0}
                           key={status}
                           type="button"
                           aria-pressed={active}
@@ -179,6 +180,7 @@ export function EmployerJobsListView({
                         className="jobs-row flex flex-col gap-1.5 px-3.5 py-2 sm:flex-row sm:items-center sm:gap-3"
                       >
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => onStartEditing(job)}
                           aria-label={`Edit ${roleTitle(job.title)}`}
@@ -209,6 +211,7 @@ export function EmployerJobsListView({
                           {job.applicantCount !== undefined ? (
                             (onReviewCandidates || onRouteChange) && job.applicantCount > 0 ? (
                               <button
+                                tabIndex={0}
                                 type="button"
                                 onClick={() =>
                                   onReviewCandidates
@@ -241,7 +244,7 @@ export function EmployerJobsListView({
                             >
                               {copiedJobId === job.id ? (
                                 <>
-                                  <Check className="size-3.5 text-good" aria-hidden />
+                                  <CheckIcon className="size-3.5 text-good" aria-hidden />
                                   Link copied
                                 </>
                               ) : (
@@ -264,14 +267,14 @@ export function EmployerJobsListView({
                               <>
                                 {job.status === 'published' ? (
                                   <MenuItem
-                                    icon={Link2}
+                                    icon={Link2Icon}
                                     label="Copy public link"
                                     close={close}
                                     onClick={() => onCopyPublicLink(job)}
                                   />
                                 ) : null}
                                 <MenuItem
-                                  icon={Copy}
+                                  icon={CopyIcon}
                                   label="Duplicate"
                                   hint="Start a new draft from this role"
                                   disabled={Boolean(actioning)}
@@ -319,7 +322,7 @@ export function EmployerJobsListView({
                   description="Draft a tech role, preview it as a candidate, then publish once your company is verified."
                   action={
                     <Button variant="primary" onClick={onStartDraft}>
-                      <Plus className="size-4" aria-hidden />
+                      <PlusIcon className="size-4" aria-hidden />
                       Post your first role
                     </Button>
                   }
@@ -333,13 +336,14 @@ export function EmployerJobsListView({
               <div className="grid gap-1 p-1.5 sm:grid-cols-2 xl:grid-cols-1">
                 {EMPLOYER_JOB_TEMPLATES.map((template) => (
                   <button
+                    tabIndex={0}
                     key={template.id}
                     type="button"
                     onClick={() => onStartFromTemplate(template.id)}
                     className="jobs-row rounded-lg px-2 py-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <span className="flex items-center gap-1.5 text-xs font-semibold text-ink">
-                      <FilePlus2 className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                      <FilePlus2Icon className="size-3.5 shrink-0 text-ink3" aria-hidden />
                       {template.name}
                     </span>
                     <span className="mt-0.5 line-clamp-2 block text-[length:var(--fs-xs)] leading-snug text-ink3">

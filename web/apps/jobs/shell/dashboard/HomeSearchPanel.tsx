@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowRight, Search, Star } from 'lucide-react';
+import { ArrowRightIcon, SearchIcon, StarIcon } from 'lucide-react';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { companyPath, JOBS_PATHS } from '@jobs/jobsPaths';
 import { filterRadarCompanies } from '@jobs/lib/radar/radarIndex';
@@ -41,7 +41,7 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
         className="jobs-hero-search bg-field border-border-default"
       >
         <label className="jobs-hero-search__field jobs-hero-search__field--what">
-          <Search className="jobs-hero-search__icon" aria-hidden />
+          <SearchIcon className="jobs-hero-search__icon" aria-hidden />
           <input
             id="jobs-home-company-search"
             name="q"
@@ -54,8 +54,8 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
             onChange={(e) => setDraft(e.target.value)}
           />
         </label>
-        <button type="submit" className="jobs-hero-search__go">
-          Search companies <ArrowRight className="size-4" aria-hidden />
+        <button tabIndex={0} type="submit" className="jobs-hero-search__go">
+          Search companies <ArrowRightIcon className="size-4" aria-hidden />
         </button>
       </form>
       {query && data.total !== undefined ? (
@@ -74,11 +74,11 @@ export function HomeSearchPanel({ data }: { data: HomeDiscoverData }) {
       ) : null}
       <div className="jobs-hero__quick">
         <Link className="jobs-hero-chip" to={`${JOBS_PATHS.search}?view=roles`}>
-          <Search className="size-3.5" aria-hidden />
+          <SearchIcon className="size-3.5" aria-hidden />
           Search open roles
         </Link>
         <Link className="jobs-hero-chip" to={`${JOBS_PATHS.search}?watchlist=1`}>
-          <Star className="size-3.5" aria-hidden />
+          <StarIcon className="size-3.5" aria-hidden />
           My watchlist{data.watching.length > 0 ? ` (${data.watching.length})` : ''}
         </Link>
         <Link className="jobs-hero-chip" to={JOBS_PATHS.pipeline}>

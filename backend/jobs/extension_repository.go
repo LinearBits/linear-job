@@ -6,7 +6,9 @@ import (
 	"errors"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"strings"
 	"time"
@@ -180,38 +182,50 @@ func (r *Repository) RevokeExtensionDevice(ctx context.Context, profileID, id st
 }
 
 func (r *Repository) AuthenticateExtensionToken(ctx context.Context, tokenHash string) (string, []string, bool, error) {
-	return authenticateExtensionToken(ctx, r.db.Pool(), tokenHash)
+	return authenticateExtensionToken(ctx, r.db.Pool(), r.profileLookup, tokenHash)
 }
 
-// authenticateExtensionToken resolves an active token and records its use in
-// one statement. last_used_at moves at most every five minutes, as for OAuth
-// tokens: writing it on every call made parallel calls from one token queue on
-// that row's lock. A suspended account's token stops working with its
-// sessions: suspension does not revoke extension tokens.
-func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, tokenHash string) (string, []string, bool, error) {
-	var profileID string
+// authenticateExtensionToken resolves an active token, verifies its account is
+// not suspended via profileLookup, and records use at most every five minutes
+// so parallel calls from one token do not serialize on that row's lock.
+func authenticateExtensionToken(ctx context.Context, queryer extensionRowQueryer, profiles jobcontract.ProfileLookup, tokenHash string) (string, []string, bool, error) {
+	if profiles == nil {
+		return "", nil, false, errors.New("profile lookup is required")
+	}
+	var tokenID, profileID string
 	var scopes []string
+	var shouldTouch bool
 	err := queryer.QueryRow(ctx, `
-		with active as (
-			select t.id, t.profile_id, t.scopes
-			from linear_job.jobtrace_extension_tokens t
-			join public.profiles p on p.id = t.profile_id
-			where t.token_hash = $1 and t.revoked_at is null and t.expires_at > now()
-			  and p.account_status <> 'suspended'
-		), touched as (
-			update linear_job.jobtrace_extension_tokens t
-			set last_used_at = now()
-			from active
-			where t.id = active.id
-			  and (t.last_used_at is null or t.last_used_at < now() - interval '5 minutes')
-		)
-		select profile_id::text, scopes from active
-	`, tokenHash).Scan(&profileID, &scopes)
+		select id::text, profile_id::text, scopes,
+			(last_used_at is null or last_used_at < now() - interval '5 minutes')
+		from linear_job.jobtrace_extension_tokens
+		where token_hash = $1 and revoked_at is null and expires_at > now()
+	`, tokenHash).Scan(&tokenID, &profileID, &scopes, &shouldTouch)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil, false, nil
 	}
 	if err != nil {
 		return "", nil, false, err
+	}
+	profile, err := profiles.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
+		return "", nil, false, err
+	}
+	if profile == nil || profile.AccountStatus == "suspended" {
+		return "", nil, false, nil
+	}
+	if shouldTouch {
+		if execer, ok := queryer.(interface {
+			Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+		}); ok {
+			_, _ = execer.Exec(ctx, `
+				update linear_job.jobtrace_extension_tokens
+				set last_used_at = now()
+				where id = $1::uuid
+				  and (last_used_at is null or last_used_at < now() - interval '5 minutes')`,
+				tokenID,
+			)
+		}
 	}
 	return profileID, scopes, true, nil
 }

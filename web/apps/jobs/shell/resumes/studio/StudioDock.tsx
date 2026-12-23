@@ -10,18 +10,18 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  BookOpen,
-  Brain,
-  Eye,
-  FileScan,
-  GraduationCap,
-  History,
-  Palette,
-  PencilLine,
-  Sparkles,
-  Target,
-  Wand2,
-  X,
+  BookOpenIcon,
+  BrainIcon,
+  EyeIcon,
+  FileScanIcon,
+  GraduationCapIcon,
+  HistoryIcon,
+  PaletteIcon,
+  PencilLineIcon,
+  SparklesIcon,
+  TargetIcon,
+  Wand2Icon,
+  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import type { ResumeEditorTab } from '../workspace/resumeWorkspaceTypes';
@@ -62,24 +62,24 @@ const DOCK_PANELS: Record<
     icon: LucideIcon;
   }
 > = {
-  edit: { label: 'Edit', hint: 'Every field, section by section', icon: PencilLine },
-  review: { label: 'Improve', hint: 'Score, AI polish, fixes and insights', icon: Wand2 },
-  meaning: { label: 'Insights', hint: 'Seniority, implicit skills and subtext', icon: Brain },
+  edit: { label: 'Edit', hint: 'Every field, section by section', icon: PencilLineIcon },
+  review: { label: 'Improve', hint: 'Score, AI polish, fixes and insights', icon: Wand2Icon },
+  meaning: { label: 'Insights', hint: 'Seniority, implicit skills and subtext', icon: BrainIcon },
   tailor: {
     label: 'Tailor',
     hint: 'Aim it at a job: match, keywords, token-saving AI & variants',
-    icon: Sparkles,
+    icon: SparklesIcon,
   },
   encyclopedia: {
     label: 'Encyclopedia',
     hint: '160 tech skills, proof audit, comparisons & reference stacks',
-    icon: BookOpen,
+    icon: BookOpenIcon,
   },
-  matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: Target },
-  prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCap },
-  design: { label: 'Design', hint: 'Template, page fit, color and type', icon: Palette },
-  source: { label: 'File', hint: 'How we read your upload', icon: FileScan },
-  history: { label: 'History', hint: 'Snapshots to restore or compare', icon: History },
+  matches: { label: 'Matches', hint: 'Rank recent openings with your LLM', icon: TargetIcon },
+  prepare: { label: 'Prepare', hint: 'Practice what the role asks for', icon: GraduationCapIcon },
+  design: { label: 'Design', hint: 'Template, page fit, color and type', icon: PaletteIcon },
+  source: { label: 'File', hint: 'How we read your upload', icon: FileScanIcon },
+  history: { label: 'History', hint: 'Snapshots to restore or compare', icon: HistoryIcon },
 };
 
 const DOCK_WIDTH_KEY = 'jobs.resume.dockWidth.v1';
@@ -283,6 +283,7 @@ export function StudioDock({
               <div className="rstudio-dock__views" role="group" aria-label={`${panel.label} views`}>
                 {views.map((view) => (
                   <button
+                    tabIndex={0}
                     key={view}
                     type="button"
                     aria-pressed={active === view}
@@ -300,6 +301,7 @@ export function StudioDock({
             )}
             {headerAction}
             <button
+              tabIndex={0}
               type="button"
               className={overlay ? 'jobs-btn-soft rstudio-dock__preview' : 'rstudio-dock__close'}
               onClick={() => onChange(null)}
@@ -308,11 +310,11 @@ export function StudioDock({
             >
               {overlay ? (
                 <>
-                  <Eye size={14} aria-hidden />
+                  <EyeIcon size={14} aria-hidden />
                   Preview
                 </>
               ) : (
-                <X className="h-3.5 w-3.5" aria-hidden />
+                <XIcon className="h-3.5 w-3.5" aria-hidden />
               )}
             </button>
           </header>

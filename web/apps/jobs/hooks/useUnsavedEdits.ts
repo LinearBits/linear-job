@@ -1,14 +1,44 @@
 import { useEffect, useRef, type MouseEvent } from 'react';
 import { useLocation } from 'react-router-dom';
+import { createRuntimeToken, type AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
-/** Mounted editors holding unsaved edits. */
-const dirtySources = new Set<symbol>();
+/**
+ * Queries mounted editors for unsaved edits via a cancelable DOM event, and
+ * tracks leave confirmations on the active AppRuntime. Zero module state.
+ */
+const QUERY_DIRTY_EVENT = 'linear-jobs:query-unsaved-edits';
+const QUERY_LEAVE_CONFIRMED_EVENT = 'linear-jobs:query-unsaved-leave-confirmed';
+const QUERY_CLICK_CONFIRMED_EVENT = 'linear-jobs:query-unsaved-click-confirmed';
+const LEAVE_CONFIRMED_EVENT = 'linear-jobs:unsaved-leave-confirmed';
 
-/** Clicks whose leave the user already agreed to, so a second guard does not ask again. */
-const confirmedClicks = new WeakSet<Event>();
+interface UnsavedEditsState {
+  confirmedClicks: WeakSet<Event>;
+  leaveConfirmedAt: number;
+}
 
-/** When the user last agreed to discard edits (ms since epoch). */
-let leaveConfirmedAt = 0;
+const UNSAVED_EDITS_TOKEN = createRuntimeToken<UnsavedEditsState>('jobs/unsaved-edits');
+
+function getState(runtime: AppRuntime): UnsavedEditsState {
+  return runtime.get(UNSAVED_EDITS_TOKEN, (rt) => {
+    const state: UnsavedEditsState = {
+      confirmedClicks: new WeakSet(),
+      leaveConfirmedAt: 0,
+    };
+    rt.onAccountReset(() => {
+      state.confirmedClicks = new WeakSet();
+      state.leaveConfirmedAt = 0;
+    });
+    return state;
+  });
+}
+
+function hasUnsavedEdits(): boolean {
+  if (typeof window === 'undefined' || typeof Event !== 'function') return false;
+  const event = new Event(QUERY_DIRTY_EVENT, { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
 
 /**
  * Registers unsaved edits while `dirty`, so an in-page view switch, any link
@@ -18,20 +48,28 @@ let leaveConfirmedAt = 0;
  */
 export function useReportUnsavedEdits(dirty: boolean): void {
   useEffect(() => {
-    if (!dirty) return;
-    const source = Symbol('unsaved-edits');
-    dirtySources.add(source);
+    if (!dirty || typeof window === 'undefined') return;
+    const onQuery = (event: Event) => {
+      event.preventDefault();
+    };
+    window.addEventListener(QUERY_DIRTY_EVENT, onQuery);
     return () => {
-      dirtySources.delete(source);
+      window.removeEventListener(QUERY_DIRTY_EVENT, onQuery);
     };
   }, [dirty]);
 }
 
 /** True when nothing is unsaved, or the user agrees to discard it. */
-export function confirmLeaveUnsaved(): boolean {
-  if (dirtySources.size === 0) return true;
+export function confirmLeaveUnsaved(runtime?: AppRuntime): boolean {
+  if (!hasUnsavedEdits()) return true;
   const leave = window.confirm('You have unsaved changes. Leave this view and discard them?');
-  if (leave) leaveConfirmedAt = Date.now();
+  if (leave) {
+    const now = Date.now();
+    if (runtime) getState(runtime).leaveConfirmedAt = now;
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent<number>(LEAVE_CONFIRMED_EVENT, { detail: now }));
+    }
+  }
   return leave;
 }
 
@@ -39,8 +77,15 @@ export function confirmLeaveUnsaved(): boolean {
  * True just after the user agreed to discard their edits, so a page unload
  * that follows the confirmed link does not ask a second time.
  */
-export function leaveJustConfirmed(now = Date.now()): boolean {
-  return now - leaveConfirmedAt < 2000;
+export function leaveJustConfirmed(now = Date.now(), runtime?: AppRuntime): boolean {
+  if (runtime) return now - getState(runtime).leaveConfirmedAt < 2000;
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return false;
+  const event = new CustomEvent<number>(QUERY_LEAVE_CONFIRMED_EVENT, {
+    cancelable: true,
+    detail: now,
+  });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
 }
 
 /** Same address (path and query): a hash jump or a link to the open view loses nothing. */
@@ -49,19 +94,33 @@ function staysOnView(href: string): boolean {
   return target.pathname + target.search === window.location.pathname + window.location.search;
 }
 
+function wasClickConfirmed(nativeEvent: Event, runtime?: AppRuntime): boolean {
+  if (runtime) return getState(runtime).confirmedClicks.has(nativeEvent);
+  if (typeof window === 'undefined' || typeof CustomEvent !== 'function') return false;
+  const event = new CustomEvent<Event>(QUERY_CLICK_CONFIRMED_EVENT, {
+    cancelable: true,
+    detail: nativeEvent,
+  });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 /**
  * A link's `onClick` guard: a plain click that would leave the current address
  * asks first, and is cancelled when the user keeps their edits. Modified clicks
  * (a new tab) and links to the current address lose nothing and pass through.
  */
-export function guardUnsavedLinkClick(event: MouseEvent<HTMLAnchorElement>): void {
+export function guardUnsavedLinkClick(
+  event: MouseEvent<HTMLAnchorElement>,
+  runtime?: AppRuntime,
+): void {
   if (event.defaultPrevented || event.button !== 0) return;
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   // The page-wide guard already asked about this click.
-  if (confirmedClicks.has(event.nativeEvent)) return;
+  if (wasClickConfirmed(event.nativeEvent, runtime)) return;
   const href = event.currentTarget.getAttribute('href');
   if (href && staysOnView(href)) return;
-  if (!confirmLeaveUnsaved()) event.preventDefault();
+  if (!confirmLeaveUnsaved(runtime)) event.preventDefault();
 }
 
 /**
@@ -102,6 +161,8 @@ function historyIndex(): number | null {
  * nothing while no editor is dirty.
  */
 export function useUnsavedNavigationGuard(): void {
+  const runtime = useAppRuntime();
+  const state = getState(runtime);
   const location = useLocation();
   const lastIndex = useRef<number | null>(null);
   useEffect(() => {
@@ -109,18 +170,45 @@ export function useUnsavedNavigationGuard(): void {
   }, [location]);
 
   useEffect(() => {
+    const onConfirmed = (event: Event) => {
+      const ts = (event as CustomEvent<number>).detail;
+      if (typeof ts === 'number') state.leaveConfirmedAt = ts;
+    };
+    const onQueryLeaveConfirmed = (event: Event) => {
+      const now = (event as CustomEvent<number>).detail;
+      if (typeof now === 'number' && now - state.leaveConfirmedAt < 2000) {
+        event.preventDefault();
+      }
+    };
+    const onQueryClickConfirmed = (event: Event) => {
+      const nativeEvent = (event as CustomEvent<Event>).detail;
+      if (nativeEvent && state.confirmedClicks.has(nativeEvent)) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener(LEAVE_CONFIRMED_EVENT, onConfirmed);
+    window.addEventListener(QUERY_LEAVE_CONFIRMED_EVENT, onQueryLeaveConfirmed);
+    window.addEventListener(QUERY_CLICK_CONFIRMED_EVENT, onQueryClickConfirmed);
+    return () => {
+      window.removeEventListener(LEAVE_CONFIRMED_EVENT, onConfirmed);
+      window.removeEventListener(QUERY_LEAVE_CONFIRMED_EVENT, onQueryLeaveConfirmed);
+      window.removeEventListener(QUERY_CLICK_CONFIRMED_EVENT, onQueryClickConfirmed);
+    };
+  }, [state]);
+
+  useEffect(() => {
     const onClick = (event: globalThis.MouseEvent) => {
-      if (dirtySources.size === 0) return;
+      if (!hasUnsavedEdits()) return;
       const anchor = followedLink(event);
       if (!anchor || staysOnView(anchor.href)) return;
       // Links inside JobsSettingsWorkspace are guarded by its own in-app ConfirmDialog.
       if (anchor.closest('[data-jobs-settings-workspace="true"]')) return;
-      if (confirmLeaveUnsaved()) confirmedClicks.add(event);
+      if (confirmLeaveUnsaved(runtime)) state.confirmedClicks.add(event);
       else event.preventDefault();
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, []);
+  }, [runtime, state]);
 
   useEffect(() => {
     let reverting = false;
@@ -135,15 +223,15 @@ export function useUnsavedNavigationGuard(): void {
           return;
         }
       }
-      if (dirtySources.size === 0 || previous === null || next === null || next === previous) {
+      if (!hasUnsavedEdits() || previous === null || next === null || next === previous) {
         return;
       }
-      if (confirmLeaveUnsaved()) return;
+      if (confirmLeaveUnsaved(runtime)) return;
       event.stopImmediatePropagation();
       reverting = true;
       window.history.go(previous - next);
     };
     window.addEventListener('popstate', onPopState, true);
     return () => window.removeEventListener('popstate', onPopState, true);
-  }, []);
+  }, [runtime]);
 }

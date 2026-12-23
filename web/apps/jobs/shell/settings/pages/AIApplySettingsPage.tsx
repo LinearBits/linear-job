@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Loader2, Plug, RefreshCw, Target } from 'lucide-react';
+import { BotIcon, Loader2Icon, PlugIcon, RefreshCwIcon, TargetIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useEntitlements } from '@/shell/jobsSettingsSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -40,19 +40,19 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: JOBS_PATHS.applyAI,
     label: 'AI Apply cockpit',
     description: 'Follow your queue, saved jobs, and application runs.',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.matching),
     label: 'Match preferences',
     description: 'Edit target titles, places, salary floor, and daily review cap.',
-    icon: Target,
+    icon: TargetIcon,
   },
   {
     to: `${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.connections)}#extension`,
     label: 'Job Companion & AI keys',
     description: 'Manage your paired browser extension and connected AI providers.',
-    icon: Plug,
+    icon: PlugIcon,
   },
 ];
 
@@ -106,7 +106,7 @@ export function AIApplySettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Bot}
+      icon={BotIcon}
       title="AI Apply"
       description="Automation, pacing limits, shared employer portal identity, saved site accounts, skip rules, and board reliability."
       sections={signedIn && entitled && !readOnly ? SECTIONS : undefined}
@@ -117,17 +117,21 @@ export function AIApplySettingsPage() {
           <>
             {entitled && !readOnly ? (
               <button
+                tabIndex={loading ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={loading}
                 onClick={() => void load()}
               >
-                <RefreshCw className={loading ? 'size-3.5 animate-spin' : 'size-3.5'} aria-hidden />
+                <RefreshCwIcon
+                  className={loading ? 'size-3.5 animate-spin' : 'size-3.5'}
+                  aria-hidden
+                />
                 <span>Refresh</span>
               </button>
             ) : null}
             <Link to={JOBS_PATHS.applyAI} className="jobs-btn-soft">
-              <Bot className="size-3.5" aria-hidden />
+              <BotIcon className="size-3.5" aria-hidden />
               <span>Open AI Apply</span>
             </Link>
           </>
@@ -136,7 +140,7 @@ export function AIApplySettingsPage() {
     >
       {!signedIn ? (
         <GuestAccountNotice
-          icon={<Bot className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<BotIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to configure AI Apply"
           lede="Automation rules, portal credentials, and site accounts belong to your account."
         />
@@ -149,7 +153,7 @@ export function AIApplySettingsPage() {
         <AIApplyGatedWorkspace signedIn />
       ) : loading && !overview ? (
         <p role="status" className="inline-flex items-center gap-2 text-xs text-ink3">
-          <Loader2 className="size-4 animate-spin" aria-hidden />
+          <Loader2Icon className="size-4 animate-spin" aria-hidden />
           Loading AI Apply settings…
         </p>
       ) : error && !overview ? (

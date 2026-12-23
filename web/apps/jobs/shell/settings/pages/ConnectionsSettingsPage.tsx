@@ -1,4 +1,4 @@
-import { Bot, LifeBuoy, Plug, ShieldCheck } from 'lucide-react';
+import { BotIcon, LifeBuoyIcon, PlugIcon, ShieldCheckIcon } from 'lucide-react';
 import { profilePathForMode } from '@/lib/navigation/productMode';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
@@ -19,25 +19,25 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: `${jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.connections)}#connected-apps`,
     label: 'Connected AI assistants',
     description: 'Manage OAuth / MCP assistant connections and view setup instructions.',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.aiApply),
     label: 'AI Apply settings',
     description: 'Configure automation modes and site accounts that use your extension.',
-    icon: Bot,
+    icon: BotIcon,
   },
   {
     to: JOBS_PATHS.extensionSupport,
     label: 'Job Companion support',
     description: 'Install, pair, and troubleshoot the browser extension.',
-    icon: LifeBuoy,
+    icon: LifeBuoyIcon,
   },
   {
     to: JOBS_PATHS.extensionPrivacy,
     label: 'Extension privacy policy',
     description: 'Review what the Job Companion reads and stores.',
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
   },
 ];
 
@@ -56,7 +56,7 @@ export function ConnectionsSettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Plug}
+      icon={PlugIcon}
       title="AI & connections"
       description="Bring your own AI provider keys, pair the Job Companion browser extension, and manage connected MCP assistants."
       sections={signedIn ? sections : undefined}
@@ -69,7 +69,7 @@ export function ConnectionsSettingsPage() {
     >
       {!signedIn ? (
         <GuestAccountNotice
-          icon={<Plug className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<PlugIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to manage AI providers and connections"
           lede="Encrypted API keys, paired browsers, and assistant tokens are tied to your LinearBits account."
         />

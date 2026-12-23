@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Bookmark,
-  Camera,
-  ChevronDown,
-  Cloud,
-  Columns2,
-  HardDrive,
-  History,
-  Loader2,
-  RotateCcw,
-  Trash2,
+  BookmarkIcon,
+  CameraIcon,
+  ChevronDownIcon,
+  CloudIcon,
+  Columns2Icon,
+  HardDriveIcon,
+  HistoryIcon,
+  Loader2Icon,
+  RotateCcwIcon,
+  Trash2Icon,
 } from 'lucide-react';
 import { relativeTime } from '@linearbits/shared/ui/relativeTime';
 import type { ResumeMapping } from '../data/resumesApi';
@@ -139,6 +139,7 @@ function SnapshotItem({
               : 'Put this version in the editor? What’s there now is kept as “Before restore”.'}
           </p>
           <button
+            tabIndex={0}
             ref={confirmRef}
             type="button"
             className="resume-chip"
@@ -150,19 +151,20 @@ function SnapshotItem({
             }}
           >
             {confirming === 'delete' ? (
-              <Trash2 className="h-3 w-3" aria-hidden />
+              <Trash2Icon className="h-3 w-3" aria-hidden />
             ) : (
-              <RotateCcw className="h-3 w-3" aria-hidden />
+              <RotateCcwIcon className="h-3 w-3" aria-hidden />
             )}
             {confirming === 'delete' ? 'Delete' : 'Restore this version'}
           </button>
-          <button type="button" className="resume-chip" onClick={cancelConfirm}>
+          <button tabIndex={0} type="button" className="resume-chip" onClick={cancelConfirm}>
             Cancel
           </button>
         </div>
       ) : (
         <div className="resume-history__actions">
           <button
+            tabIndex={0}
             type="button"
             className="resume-chip"
             aria-expanded={open}
@@ -170,20 +172,22 @@ function SnapshotItem({
             title={open ? 'Hide what changed' : 'What changed since this version'}
             onClick={() => setOpen((value) => !value)}
           >
-            <ChevronDown className={open ? 'h-3 w-3 rotate-180' : 'h-3 w-3'} aria-hidden />
+            <ChevronDownIcon className={open ? 'h-3 w-3 rotate-180' : 'h-3 w-3'} aria-hidden />
             Changes
           </button>
           <button
+            tabIndex={0}
             type="button"
             className="resume-chip"
             onClick={onOpenDiff}
             aria-label={`Compare ${snapshot.label} side by side`}
             title="Compare side by side"
           >
-            <Columns2 className="h-3 w-3" aria-hidden />
+            <Columns2Icon className="h-3 w-3" aria-hidden />
           </button>
           {!readOnly && !same ? (
             <button
+              tabIndex={0}
               ref={restoreRef}
               type="button"
               className="resume-chip"
@@ -192,22 +196,24 @@ function SnapshotItem({
               title={restoreBlocked}
               aria-label={`Restore ${snapshot.label}`}
             >
-              <RotateCcw className="h-3 w-3" aria-hidden />
+              <RotateCcwIcon className="h-3 w-3" aria-hidden />
               Restore
             </button>
           ) : null}
           {snapshot.kind !== 'manual' ? (
             <button
+              tabIndex={0}
               type="button"
               className="resume-chip"
               onClick={onPin}
               aria-label={`Pin ${snapshot.label}`}
               title="Pin this version so auto-saves never roll it off"
             >
-              <Bookmark className="h-3 w-3" aria-hidden />
+              <BookmarkIcon className="h-3 w-3" aria-hidden />
             </button>
           ) : null}
           <button
+            tabIndex={0}
             ref={deleteRef}
             type="button"
             className="resume-chip"
@@ -216,7 +222,7 @@ function SnapshotItem({
             aria-label={`Delete snapshot ${snapshot.label}`}
             title="Delete"
           >
-            <Trash2 className="h-3 w-3" aria-hidden />
+            <Trash2Icon className="h-3 w-3" aria-hidden />
           </button>
         </div>
       )}
@@ -277,7 +283,7 @@ export function ResumeHistoryPanel({
       <div className="resume-panel__section">
         <div className="flex items-center justify-between gap-2">
           <h3 className="resume-panel__heading">
-            <Camera className="h-3.5 w-3.5" aria-hidden />
+            <CameraIcon className="h-3.5 w-3.5" aria-hidden />
             Take a checkpoint
           </h3>
           <span
@@ -289,11 +295,11 @@ export function ResumeHistoryPanel({
             }
           >
             {history.syncing ? (
-              <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
             ) : history.isCloud ? (
-              <Cloud className="h-3 w-3 text-good" aria-hidden />
+              <CloudIcon className="h-3 w-3 text-good" aria-hidden />
             ) : (
-              <HardDrive className="h-3 w-3" aria-hidden />
+              <HardDriveIcon className="h-3 w-3" aria-hidden />
             )}
             {history.isCloud ? 'Cloud + device' : 'On this device'}
           </span>
@@ -315,7 +321,7 @@ export function ResumeHistoryPanel({
               placeholder="Name a checkpoint, e.g. “Before Stripe”"
               aria-label="Snapshot name"
             />
-            <button type="submit" className="resume-editor-bar__button">
+            <button tabIndex={0} type="submit" className="resume-editor-bar__button">
               Save snapshot
             </button>
           </div>
@@ -336,7 +342,7 @@ export function ResumeHistoryPanel({
       <div className="resume-panel__section">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="resume-panel__heading">
-            <History className="h-3.5 w-3.5" aria-hidden />
+            <HistoryIcon className="h-3.5 w-3.5" aria-hidden />
             Versions
             <span className="resume-panel__heading-aside">{filtered.length}</span>
           </h3>
@@ -350,6 +356,7 @@ export function ResumeHistoryPanel({
               ] as const
             ).map(([id, text]) => (
               <button
+                tabIndex={0}
                 key={id}
                 type="button"
                 aria-pressed={kindFilter === id}
@@ -375,6 +382,7 @@ export function ResumeHistoryPanel({
             <p className="resume-panel__hint">
               No versions match this filter.{' '}
               <button
+                tabIndex={0}
                 type="button"
                 className="font-medium text-ink underline underline-offset-2"
                 onClick={() => setKindFilter('all')}

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { EyeOff } from 'lucide-react';
+import { EyeOffIcon } from 'lucide-react';
 import type { Application, JobsPage, JobSummary, MatchMap } from '@jobs/shell/jobs/data/jobsApi';
 import type { BoardEligibility } from '@jobs/lib/types/jobTypes';
 import { FilterColumn } from './JobsFilterColumn';
@@ -133,6 +133,7 @@ export function JobsBoardSelectionOverlays({
         <div className="mx-auto mb-2 flex w-fit items-center gap-2 rounded-full border border-edge bg-panel px-3 py-1 text-[length:var(--fs-2xs)] shadow-theme-sm">
           <span className="font-semibold text-ink2">{selected.size} selected</span>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               onHideSelected(Array.from(selected.keys()));
@@ -140,7 +141,7 @@ export function JobsBoardSelectionOverlays({
             }}
             className="inline-flex items-center gap-1 font-medium text-ink3 hover:text-ink"
           >
-            <EyeOff className="h-3 w-3" aria-hidden />
+            <EyeOffIcon className="h-3 w-3" aria-hidden />
             Hide selected
           </button>
         </div>

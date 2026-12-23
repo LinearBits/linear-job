@@ -1,21 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import {
-  Briefcase,
-  Check,
-  ChevronRight,
-  CircleDashed,
-  KeyRound,
-  Loader2,
-  Pencil,
-  Plus,
-  Search,
-  Sparkles,
-  X,
-  Zap,
+  BriefcaseIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleDashedIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  PencilIcon,
+  PlusIcon,
+  SparklesIcon,
+  XIcon,
+  ZapIcon,
 } from 'lucide-react';
 import { TailorVariantsCard } from './TailorVariantsCard';
 import { countLabel } from '@/lib/utils/plural';
-import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
+import { fetchJob } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
 import {
   scoreResumeAgainstJob,
@@ -29,114 +28,15 @@ import { ResumePopover } from '../workspace/ResumePopover';
 import { MAX_JOB_DESCRIPTION, tailoringChecklist } from './targetJob';
 import type { TargetJobState } from './useTargetJob';
 import type { StudioTailorState } from './useStudioTailor';
-import {
-  TailorTokenHud,
-  TailorTransferableSkills,
-  type TailorDepthMode,
-} from './TailorTokenHud';
+import { TailorTokenHud, TailorTransferableSkills, type TailorDepthMode } from './TailorTokenHud';
 import { TailorBatchQueue } from './TailorBatchQueue';
-
-const FIELD =
-  'h-8 w-full rounded-lg border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] text-ink transition focus:border-[color-mix(in_oklab,var(--text)_30%,var(--border))] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]';
-const LABEL = 'mb-1 block text-[length:var(--fs-xs)] font-medium text-ink3';
-/** Missing keywords shown before "+N more": the rest are a tap away. */
-const MISSING_SHOWN = 12;
-
-function MatchRing({ score, size = 64 }: { score: number; size?: number }) {
-  const r = 26;
-  const circumference = 2 * Math.PI * r;
-  const tone = score >= 70 ? 'var(--good)' : score >= 45 ? 'var(--warn)' : 'var(--bad)';
-  return (
-    <span className="rstudio-ring" style={{ width: size, height: size }} aria-hidden>
-      <svg viewBox="0 0 64 64" className="-rotate-90">
-        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--border)" strokeWidth="6" />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke={tone}
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={`${(score / 100) * circumference} ${circumference}`}
-        />
-      </svg>
-      <span className="rstudio-ring__value">{score}</span>
-    </span>
-  );
-}
-
-/** Picks the target from a job you already track in the pipeline. */
-function TrackerPicker({ onPick }: { onPick: (app: Application) => Promise<void> }) {
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [query, setQuery] = useState('');
-  const [picking, setPicking] = useState<string | null>(null);
-
-  useEffect(() => {
-    let alive = true;
-    void listApplications({ limit: 60 })
-      .then((page) => {
-        if (alive) setApps(page.applications);
-      })
-      .catch(() => alive && setApps([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const q = query.trim().toLowerCase();
-  const shown = (apps ?? []).filter(
-    (app) => !q || `${app.jobTitle} ${app.jobCompany}`.toLowerCase().includes(q),
-  );
-
-  return (
-    <div className="rstudio-picker">
-      <label className="rstudio-picker__search">
-        <Search className="h-3.5 w-3.5" aria-hidden />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search tracked jobs"
-          aria-label="Search tracked jobs"
-          autoFocus
-        />
-      </label>
-      {apps === null ? (
-        <p className="rstudio-picker__empty" role="status">
-          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> Loading your pipeline…
-        </p>
-      ) : shown.length === 0 ? (
-        <p className="rstudio-picker__empty">
-          {apps.length === 0 ? 'No tracked jobs yet — save one from Job Search.' : 'No match.'}
-        </p>
-      ) : (
-        <ul className="rstudio-picker__list">
-          {shown.slice(0, 30).map((app) => (
-            <li key={app.id}>
-              <button
-                type="button"
-                disabled={picking !== null}
-                onClick={() => {
-                  setPicking(app.id);
-                  void onPick(app).finally(() => setPicking(null));
-                }}
-              >
-                <Briefcase className="h-3.5 w-3.5 shrink-0" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <strong className="block truncate">{app.jobTitle || 'Untitled role'}</strong>
-                  <span className="block truncate">{app.jobCompany}</span>
-                </span>
-                {picking === app.id ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
-                ) : null}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
+import {
+  MISSING_SHOWN,
+  MatchRing,
+  TAILOR_FIELD_CLS as FIELD,
+  TAILOR_LABEL_CLS as LABEL,
+  TrackerPicker,
+} from './TailorPanelParts';
 
 /**
  * The Tailor dock: one target job drives everything — the match gauge, the
@@ -230,8 +130,8 @@ export function TailorPanel({
       width={320}
       align="right"
       trigger={(props) => (
-        <button {...props} className="jobs-btn-soft rstudio-mini">
-          <Briefcase className="h-3 w-3" aria-hidden />
+        <button tabIndex={0} {...props} className="jobs-btn-soft rstudio-mini">
+          <BriefcaseIcon className="h-3 w-3" aria-hidden />
           From pipeline
         </button>
       )}
@@ -296,6 +196,7 @@ export function TailorPanel({
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick focus track">
                 {FOCUS_PRESETS.map((preset) => (
                   <button
+                    tabIndex={0}
                     key={preset.focus}
                     type="button"
                     aria-pressed={target.target.focus === preset.focus}
@@ -314,15 +215,16 @@ export function TailorPanel({
             ) : null}
             {target.isSet ? (
               <div className="flex items-center justify-between gap-2">
-                <button type="button" className="rstudio-link" onClick={target.clear}>
+                <button tabIndex={0} type="button" className="rstudio-link" onClick={target.clear}>
                   Clear target
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   className="jobs-btn-soft rstudio-mini"
                   onClick={() => setEditing(false)}
                 >
-                  <Check className="h-3 w-3" aria-hidden />
+                  <CheckIcon className="h-3 w-3" aria-hidden />
                   Done
                 </button>
               </div>
@@ -330,7 +232,7 @@ export function TailorPanel({
           </>
         ) : (
           <div className="rstudio-target">
-            <Briefcase className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
+            <BriefcaseIcon className="h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden />
             <span className="min-w-0 flex-1">
               <strong className="block truncate">
                 {target.target.role || 'Untitled role'}
@@ -343,14 +245,16 @@ export function TailorPanel({
               </span>
             </span>
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft rstudio-mini"
               onClick={() => setEditing(true)}
             >
-              <Pencil className="h-3 w-3" aria-hidden />
+              <PencilIcon className="h-3 w-3" aria-hidden />
               Edit
             </button>
             <button
+              tabIndex={0}
               type="button"
               className="rstudio-variants__icon"
               onClick={() => {
@@ -360,7 +264,7 @@ export function TailorPanel({
               aria-label="Clear target"
               title="Clear target"
             >
-              <X className="h-3 w-3" aria-hidden />
+              <XIcon className="h-3 w-3" aria-hidden />
             </button>
           </div>
         )}
@@ -383,6 +287,7 @@ export function TailorPanel({
               </p>
             </div>
             <button
+              tabIndex={deepBusy || !description ? -1 : 0}
               type="button"
               className="jobs-btn-soft rstudio-mini shrink-0"
               onClick={() => void runDeep()}
@@ -394,9 +299,9 @@ export function TailorPanel({
               }
             >
               {deepBusy ? (
-                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
               ) : (
-                <Zap className="h-3 w-3" aria-hidden />
+                <ZapIcon className="h-3 w-3" aria-hidden />
               )}
               Deep match
             </button>
@@ -407,6 +312,7 @@ export function TailorPanel({
               <div className="rstudio-chips">
                 {missingShown.map((keyword) => (
                   <button
+                    tabIndex={readOnly ? -1 : 0}
                     key={keyword.key}
                     type="button"
                     className="rstudio-chip"
@@ -416,12 +322,13 @@ export function TailorPanel({
                     onClick={() => onAddSkills([keyword.label])}
                     title={keyword.weight === 2 ? 'Named as a requirement' : 'Mentioned once'}
                   >
-                    <Plus className="h-3 w-3" aria-hidden />
+                    <PlusIcon className="h-3 w-3" aria-hidden />
                     {keyword.label}
                   </button>
                 ))}
                 {coverage.missing.length > MISSING_SHOWN ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     className="rstudio-link"
                     onClick={() => setShowAllMissing((value) => !value)}
@@ -431,23 +338,33 @@ export function TailorPanel({
                 ) : null}
               </div>
               {!readOnly && coverage.missing.length > 1 ? (
-                <button type="button" className="rstudio-link" title="Add only the ones you really have." onClick={() => onAddSkills(coverage.missing.map((k) => k.label))}>
+                <button
+                  tabIndex={0}
+                  type="button"
+                  className="rstudio-link"
+                  title="Add only the ones you really have."
+                  onClick={() => onAddSkills(coverage.missing.map((k) => k.label))}
+                >
                   Add all {coverage.missing.length}
                 </button>
               ) : null}
-              <TailorTransferableSkills mapping={mapping} missingKeywords={coverage.missing} onInspectSkill={onInspectSkill} />
+              <TailorTransferableSkills
+                mapping={mapping}
+                missingKeywords={coverage.missing}
+                onInspectSkill={onInspectSkill}
+              />
             </div>
           ) : null}
           {coverage.covered.length > 0 ? (
             <details className="rstudio-covered">
               <summary>
-                <ChevronRight className="h-3 w-3" aria-hidden />
+                <ChevronRightIcon className="h-3 w-3" aria-hidden />
                 On your page · {coverage.covered.length}
               </summary>
               <div className="rstudio-chips">
                 {coverage.covered.map((keyword) => (
                   <span key={keyword.key} className="rstudio-chip" data-tone="covered">
-                    <Check className="h-3 w-3" aria-hidden />
+                    <CheckIcon className="h-3 w-3" aria-hidden />
                     {keyword.label}
                   </span>
                 ))}
@@ -481,12 +398,21 @@ export function TailorPanel({
             lastCached={tailor.draft?.cached}
           />
           <div className="rstudio-actions mt-2" role="group" aria-label="Tailor this résumé">
-            <button type="button" className="rstudio-action-row" data-active={depth === 'rules' ? '' : undefined} onClick={tailor.runRules} disabled={!target.isSet && !target.target.focus} title="Lead with matching skills and bullets. No AI, no cost.">
-              <Zap className="h-3.5 w-3.5" aria-hidden />
+            <button
+              tabIndex={!target.isSet && !target.target.focus ? -1 : 0}
+              type="button"
+              className="rstudio-action-row"
+              data-active={depth === 'rules' ? '' : undefined}
+              onClick={tailor.runRules}
+              disabled={!target.isSet && !target.target.focus}
+              title="Lead with matching skills and bullets. No AI, no cost."
+            >
+              <ZapIcon className="h-3.5 w-3.5" aria-hidden />
               <strong>Instant reorder</strong>
               <span>{depth === 'rules' ? 'Selected · 0 tokens' : 'No AI, no cost'}</span>
             </button>
             <button
+              tabIndex={0}
               type="button"
               className="rstudio-action-row"
               onClick={() => {
@@ -495,23 +421,60 @@ export function TailorPanel({
                 if (depth === 'rules') setDepth('lean');
                 void tailor.runAi(false, false, aiDepth);
               }}
-              disabled={!tailor.canSaveVariants || (aiReady && (!target.isSet || tailor.busy === 'ai'))}
-              title={!tailor.canSaveVariants ? 'Sign in to tailor with AI' : aiReady ? 'Distilled JD + resume prefix cache + ≥85% auto-reuse.' : 'AI tailoring runs on your own provider key.'}
+              disabled={
+                !tailor.canSaveVariants || (aiReady && (!target.isSet || tailor.busy === 'ai'))
+              }
+              title={
+                !tailor.canSaveVariants
+                  ? 'Sign in to tailor with AI'
+                  : aiReady
+                    ? 'Distilled JD + resume prefix cache + ≥85% auto-reuse.'
+                    : 'AI tailoring runs on your own provider key.'
+              }
             >
-              {tailor.busy === 'ai' ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden /> : aiReady ? <Sparkles className="h-3.5 w-3.5" aria-hidden /> : <KeyRound className="h-3.5 w-3.5" aria-hidden />}
-              <strong>{aiReady ? (depth === 'full' ? 'Tailor with AI (Full)' : 'Tailor with AI (Lean)') : 'Add your AI key'}</strong>
-              <span>{aiReady ? (depth === 'full' ? 'Full RAG rewrite' : 'Low-token delta') : 'For AI tailoring'}</span>
+              {tailor.busy === 'ai' ? (
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              ) : aiReady ? (
+                <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
+              ) : (
+                <KeyRoundIcon className="h-3.5 w-3.5" aria-hidden />
+              )}
+              <strong>
+                {aiReady
+                  ? depth === 'full'
+                    ? 'Tailor with AI (Full)'
+                    : 'Tailor with AI (Lean)'
+                  : 'Add your AI key'}
+              </strong>
+              <span>
+                {aiReady
+                  ? depth === 'full'
+                    ? 'Full RAG rewrite'
+                    : 'Low-token delta'
+                  : 'For AI tailoring'}
+              </span>
             </button>
             {hostedDrafts && !isGuest ? (
-              <button type="button" className="rstudio-action-row" onClick={() => void tailor.runAi(false, true, 'full')} disabled={!description || !tailor.canSaveVariants || tailor.busy === 'ai'} title="Sends matching résumé sections and the job description to LinearBits’ AI provider for a draft you review.">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <button
+                tabIndex={0}
+                type="button"
+                className="rstudio-action-row"
+                onClick={() => void tailor.runAi(false, true, 'full')}
+                disabled={!description || !tailor.canSaveVariants || tailor.busy === 'ai'}
+                title="Sends matching résumé sections and the job description to LinearBits’ AI provider for a draft you review."
+              >
+                <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
                 <strong>Generate hosted draft</strong>
-                <span>{hostedDrafts.remaining} of {hostedDrafts.limit} left</span>
+                <span>
+                  {hostedDrafts.remaining} of {hostedDrafts.limit} left
+                </span>
               </button>
             ) : null}
           </div>
           {!hostedDrafts && !isGuest && !aiReady ? (
-            <p data-testid="tailor-hosted-pro-preview" className="resume-panel__hint">Your own AI key is free to use. Pro adds 20 hosted drafts a month.</p>
+            <p data-testid="tailor-hosted-pro-preview" className="resume-panel__hint">
+              Your own AI key is free to use. Pro adds 20 hosted drafts a month.
+            </p>
           ) : null}
         </StudioCard>
       ) : null}
@@ -544,9 +507,9 @@ export function TailorPanel({
           {steps.map((step) => (
             <li key={step.id} data-done={step.done || undefined}>
               {step.done ? (
-                <Check className="h-3.5 w-3.5" aria-hidden />
+                <CheckIcon className="h-3.5 w-3.5" aria-hidden />
               ) : (
-                <CircleDashed className="h-3.5 w-3.5" aria-hidden />
+                <CircleDashedIcon className="h-3.5 w-3.5" aria-hidden />
               )}
               <span className="min-w-0 flex-1">
                 <strong>{step.label}</strong>

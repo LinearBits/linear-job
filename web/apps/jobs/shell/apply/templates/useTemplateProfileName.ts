@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuth } from '@/platform/session/authContext';
 import { getApplicantProfile } from '@jobs/shell/hub/auto-apply/autoApplyApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -10,18 +11,23 @@ import { useSignedIn } from '@jobs/hooks/useSignedIn';
 export function useTemplateProfileName(): string {
   const signedIn = useSignedIn();
   const { impersonating } = useAuth();
-  const [name, setName] = useState('');
-  useEffect(() => {
-    if (!signedIn || impersonating) return;
-    let alive = true;
-    void getApplicantProfile()
-      .then((profile) => {
-        if (alive && profile?.fullName) setName(profile.fullName.trim());
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [signedIn, impersonating]);
-  return name;
+  const { queryClient } = useAppRuntime();
+  const enabled = signedIn && !impersonating;
+  const { data } = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'template-profile-name'],
+      enabled,
+      staleTime: 0,
+      queryFn: async () => {
+        try {
+          const profile = await getApplicantProfile();
+          return profile?.fullName ? profile.fullName.trim() : '';
+        } catch {
+          return '';
+        }
+      },
+    },
+    queryClient,
+  );
+  return enabled ? (data ?? '') : '';
 }

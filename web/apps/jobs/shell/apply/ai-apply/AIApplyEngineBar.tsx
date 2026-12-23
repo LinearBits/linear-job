@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AtSign,
-  CheckCircle2,
-  Copy,
-  Cpu,
-  Puzzle,
-  RefreshCw,
-  SlidersHorizontal,
+  AtSignIcon,
+  CheckCircle2Icon,
+  CopyIcon,
+  CpuIcon,
+  PuzzleIcon,
+  RefreshCwIcon,
+  SlidersHorizontalIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
@@ -62,7 +62,7 @@ function CompanionRow({
             : 'Browser applications run in the Linear Jobs Companion extension.';
   return (
     <div className="flex items-start gap-2 py-1">
-      <Puzzle
+      <PuzzleIcon
         className={cn('mt-0.5 size-3.5 shrink-0', ok ? 'text-ink3' : 'text-warn')}
         aria-hidden
       />
@@ -81,6 +81,7 @@ function CompanionRow({
         />
       ) : ready ? (
         <button
+          tabIndex={busy ? -1 : 0}
           type="button"
           onClick={() => onToggleBrowserRunner(!bridgeState.aiApplyEnabled)}
           disabled={busy}
@@ -130,7 +131,7 @@ export function AIApplyEngineMenu({
       label={engineLabel}
       value={engineLabel}
       active={settings.enabled}
-      icon={Cpu}
+      icon={CpuIcon}
       align="end"
       width={320}
       // Folds to its icon on phones; the name keeps the state for screen readers.
@@ -150,6 +151,7 @@ export function AIApplyEngineMenu({
             />
             {identity.email ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => {
                   void copyToClipboard(identity.email).then((ok) => {
@@ -161,14 +163,14 @@ export function AIApplyEngineMenu({
                 className="-mx-1 flex min-w-0 items-center gap-2 rounded-md px-1 py-1 text-left text-ink2 transition-colors duration-150 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
                 title="Copy private apply email"
               >
-                <AtSign className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                <AtSignIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
                 <span className="min-w-0 flex-1 truncate font-mono text-[length:var(--fs-2xs)]">
                   {identity.email}
                 </span>
                 {copiedEmail ? (
-                  <CheckCircle2 className="size-3.5 text-good" aria-hidden />
+                  <CheckCircle2Icon className="size-3.5 text-good" aria-hidden />
                 ) : (
-                  <Copy className="size-3.5 text-ink3" aria-hidden />
+                  <CopyIcon className="size-3.5 text-ink3" aria-hidden />
                 )}
               </button>
             ) : null}
@@ -186,16 +188,18 @@ export function AIApplyEngineMenu({
             <span className="ml-auto flex items-center gap-1">
               {lastSyncAt ? `Updated ${timeAgo(new Date(lastSyncAt).toISOString())}` : null}
               <button
+                tabIndex={0}
                 type="button"
                 className={APPLY_ICON_BTN}
                 aria-label="Refresh AI Apply"
                 onClick={onRefresh}
               >
-                <RefreshCw className="size-3.5" aria-hidden />
+                <RefreshCwIcon className="size-3.5" aria-hidden />
               </button>
             </span>
           </div>
           <button
+            tabIndex={0}
             type="button"
             className="-mx-1 flex items-center gap-2 rounded-md px-1 py-1 text-left text-[12px] font-medium text-ink2 hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
             onClick={() => {
@@ -203,7 +207,7 @@ export function AIApplyEngineMenu({
               onOpenSettings();
             }}
           >
-            <SlidersHorizontal className="size-3.5 text-ink3" aria-hidden />
+            <SlidersHorizontalIcon className="size-3.5 text-ink3" aria-hidden />
             Automation settings
           </button>
         </div>

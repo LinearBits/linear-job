@@ -1,5 +1,13 @@
 import { useState, type FormEvent } from 'react';
-import { ArrowLeft, ArrowRight, Building2, Lock, ShieldCheck, Users2, Video } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  Building2Icon,
+  LockIcon,
+  ShieldCheckIcon,
+  Users2Icon,
+  VideoIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { roleLabel } from '@jobs/shell/jobs/data/roleTaxonomy';
 import { Button } from '@linearbits/shared/ui/formControls';
@@ -12,22 +20,22 @@ import { HIRING_ROLE_CATEGORIES } from './roleCategories';
 
 const STEPS = [
   {
-    icon: Building2,
+    icon: Building2Icon,
     title: 'Create your company',
     body: 'Name it now; you can change it later.',
   },
   {
-    icon: ShieldCheck,
+    icon: ShieldCheckIcon,
     title: 'Verify, then publish',
     body: 'Confirm your domain or request a manual review in Settings.',
   },
   {
-    icon: Users2,
+    icon: Users2Icon,
     title: 'Review who applied',
     body: 'You see only the résumé and answers a candidate chose to send.',
   },
   {
-    icon: Video,
+    icon: VideoIcon,
     title: 'Interview in the Interview Room',
     body: 'A shared editor and whiteboard; the candidate gets the link.',
   },
@@ -122,7 +130,7 @@ export function OrganizationOnboarding({
             className="-ml-1"
             onClick={() => onWorkspaceChange('candidate')}
           >
-            <ArrowLeft className="size-3.5" aria-hidden />
+            <ArrowLeftIcon className="size-3.5" aria-hidden />
             Back to job search
           </Button>
         ) : null}
@@ -191,10 +199,10 @@ export function OrganizationOnboarding({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button type="submit" variant="primary" loading={saving} disabled={!name.trim()}>
                 Create employer workspace
-                {saving ? null : <ArrowRight className="size-4" aria-hidden />}
+                {saving ? null : <ArrowRightIcon className="size-4" aria-hidden />}
               </Button>
               <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink3">
-                <Lock className="size-3.5 shrink-0 text-ink3" aria-hidden />
+                <LockIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
                 Publishing unlocks once the company is verified.
               </span>
             </div>

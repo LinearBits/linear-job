@@ -1,4 +1,4 @@
-import { FileCheck2 } from 'lucide-react';
+import { FileCheck2Icon } from 'lucide-react';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { formatDuration } from '../lib/resumeUtils';
 import type { ParserResult } from '../lib/types';
@@ -16,7 +16,7 @@ export function SourceSummary({
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span aria-hidden="true" className="erp-chip size-8">
-        <FileCheck2 className="size-4" />
+        <FileCheck2Icon className="size-4" />
       </span>
       <span className="flex min-w-0 flex-col leading-tight">
         <strong className={cn(chromeText.sm, 'truncate font-semibold text-ink')}>{fileName}</strong>

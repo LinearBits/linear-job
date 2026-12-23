@@ -23,7 +23,7 @@ vi.mock('@jobs/shell/pipeline', async (importOriginal) => ({
   useInboxUnread: () => 0,
   ScheduleInterviewDrawer: ({ onClose }: { onClose: () => void }) => (
     <div role="dialog" aria-modal="true" aria-label="Schedule an interview">
-      <button type="button" onClick={onClose}>
+      <button tabIndex={0} type="button" onClick={onClose}>
         Close schedule
       </button>
     </div>
@@ -145,7 +145,11 @@ vi.mock('@jobs/platform/api/platformClient', async (importOriginal) => {
 });
 
 vi.mock('../shared/SavedSearchesPanel', () => ({
-  SavedSearchesPanel: () => <button type="button">Save this search</button>,
+  SavedSearchesPanel: () => (
+    <button tabIndex={0} type="button">
+      Save this search
+    </button>
+  ),
 }));
 
 vi.mock('@jobs/shell/resumes/data/resumesApi', () => ({
@@ -251,7 +255,7 @@ function SearchRouteLike() {
   return (
     <>
       <output data-testid="route-search">{searchParams.toString()}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Browser back
       </button>
       <JobSearchPage initialJobId={searchParams.get('job')} />
@@ -266,10 +270,10 @@ function SearchRouteWithUrlSync() {
   return (
     <>
       <output data-testid="route-search">{searchParams.toString()}</output>
-      <button type="button" onClick={() => void navigate(-1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(-1)}>
         Browser back
       </button>
-      <button type="button" onClick={() => void navigate(1)}>
+      <button tabIndex={0} type="button" onClick={() => void navigate(1)}>
         Browser forward
       </button>
       <JobSearchPage

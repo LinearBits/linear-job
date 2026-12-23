@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { CornerDownLeft, Search, X } from 'lucide-react';
+import { CornerDownLeftIcon, SearchIcon, XIcon } from 'lucide-react';
 import { chromeText, cn, focusRing, INPUT_CLS } from '@linearbits/sdk/ui';
 import { useJobsSettingsEnvironment, useJobsSettingsNavigation } from './settingsContext';
 import {
@@ -220,7 +220,7 @@ export function SettingsSearchField({
 
   return (
     <div className={cn('relative min-w-0 w-full', className)}>
-      <Search
+      <SearchIcon
         aria-hidden="true"
         className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
       />
@@ -238,6 +238,7 @@ export function SettingsSearchField({
       />
       {query ? (
         <button
+          tabIndex={0}
           type="button"
           aria-label="Clear search"
           onClick={() => {
@@ -249,7 +250,7 @@ export function SettingsSearchField({
             'absolute inset-y-0 end-0 grid w-8 place-items-center text-ink3 hover:text-ink',
           )}
         >
-          <X aria-hidden="true" className="size-3.5" />
+          <XIcon aria-hidden="true" className="size-3.5" />
         </button>
       ) : (
         <kbd
@@ -327,7 +328,7 @@ export function SettingsResults({
                   active ? 'bg-[var(--jh-soft)]' : 'hover:bg-panel2',
                 )}
               >
-                <Search aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
+                <SearchIcon aria-hidden="true" className="size-3.5 shrink-0 text-ink3" />
                 <span className="min-w-0 flex-1">
                   <span className={cn(chromeText.sm, 'block truncate font-medium text-ink')}>
                     <Highlight text={entry.label} query={query} />
@@ -345,7 +346,7 @@ export function SettingsResults({
                       'flex shrink-0 items-center gap-1 text-[var(--jh-ink)]',
                     )}
                   >
-                    Open <CornerDownLeft className="size-3" />
+                    Open <CornerDownLeftIcon className="size-3" />
                   </span>
                 ) : null}
               </Link>

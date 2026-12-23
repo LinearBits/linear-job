@@ -63,7 +63,15 @@ const LAYER_ALLOW = {
   lib: new Set(['jobsPaths', '@host/lib']),
   design: new Set(['lib', 'jobsPaths', '@host/lib']),
   platform: new Set(['lib', 'jobsPaths', '@host/lib', '@host/platform']),
-  store: new Set(['platform', 'lib', 'jobsPaths', '@host/lib', '@host/platform', '@host/store']),
+  store: new Set([
+    'platform',
+    'lib',
+    'jobsPaths',
+    '@host/lib',
+    '@host/platform',
+    '@host/shell',
+    '@host/store',
+  ]),
   hooks: new Set([
     'store',
     'platform',
@@ -71,6 +79,7 @@ const LAYER_ALLOW = {
     'jobsPaths',
     '@host/lib',
     '@host/platform',
+    '@host/shell',
     '@host/store',
   ]),
   components: new Set(['design', 'lib', 'jobsPaths', '@host/components', '@host/lib']),
@@ -212,6 +221,9 @@ process.exitCode = runSuiteArchGate({
     ratchet: FILE_SIZE_RATCHET,
     maxLines: MAX_PRODUCTION_FILE_LINES,
     staleWhenMissing: false,
+  },
+  serverState: {
+    baselineFile: path.join(SCRIPTS_DIR, 'serverStateRatchet.json'),
   },
   frozenImports: [
     {

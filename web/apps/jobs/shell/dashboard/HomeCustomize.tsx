@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState } from 'react';
 import {
-  Star,
-  CalendarCheck2,
-  ChevronDown,
-  ChevronUp,
-  Inbox,
-  RotateCcw,
-  SlidersHorizontal,
-  Sparkles,
+  StarIcon,
+  CalendarCheck2Icon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  InboxIcon,
+  RotateCcwIcon,
+  SlidersHorizontalIcon,
+  SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -20,10 +20,10 @@ import { DropdownHeader, FilterDropdown } from '@jobs/shell/hub/job-search/Filte
  * the prefs persist. Those two always lead, so they are not in the list.
  */
 export const HOME_CARDS = [
-  { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2 },
-  { id: 'resume', title: 'Résumé readiness', icon: Sparkles },
-  { id: 'alerts', title: 'Company watchlist', icon: Star },
-  { id: 'outreach', title: 'Inbox', icon: Inbox },
+  { id: 'interviews', title: 'Upcoming interviews', icon: CalendarCheck2Icon },
+  { id: 'resume', title: 'Résumé readiness', icon: SparklesIcon },
+  { id: 'alerts', title: 'Company watchlist', icon: StarIcon },
+  { id: 'outreach', title: 'Inbox', icon: InboxIcon },
 ] as const satisfies readonly { id: string; title: string; icon: LucideIcon }[];
 
 export type HomeCardId = (typeof HOME_CARDS)[number]['id'];
@@ -137,7 +137,7 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
         label="Customize"
         value={hiddenCount > 0 ? `${hiddenCount} hidden` : null}
         active={hiddenCount > 0}
-        icon={SlidersHorizontal}
+        icon={SlidersHorizontalIcon}
         align="end"
         width={300}
         ariaLabel={
@@ -183,6 +183,7 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
                       </span>
                     </label>
                     <button
+                      tabIndex={0}
                       type="button"
                       data-move={id}
                       data-step={-1}
@@ -193,9 +194,10 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
                       }}
                       className={MOVE_CLASS}
                     >
-                      <ChevronUp className="size-3.5" aria-hidden />
+                      <ChevronUpIcon className="size-3.5" aria-hidden />
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       data-move={id}
                       data-step={1}
@@ -206,7 +208,7 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
                       }}
                       className={MOVE_CLASS}
                     >
-                      <ChevronDown className="size-3.5" aria-hidden />
+                      <ChevronDownIcon className="size-3.5" aria-hidden />
                     </button>
                   </li>
                 );
@@ -215,6 +217,7 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
             <div className="flex items-center justify-between gap-2 border-t border-edge/70 px-3 py-2">
               <span className="text-[length:var(--fs-2xs)] text-ink3">Saved on this device</span>
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => {
                   if (!customized) return;
@@ -224,7 +227,7 @@ export function HomeCustomizeMenu({ layout }: { layout: HomeLayout }) {
                 aria-disabled={!customized}
                 className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-[length:var(--fs-2xs)] font-semibold text-ink2 transition hover:bg-panel2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)] aria-disabled:pointer-events-none aria-disabled:opacity-40"
               >
-                <RotateCcw className="size-3" aria-hidden />
+                <RotateCcwIcon className="size-3" aria-hidden />
                 Reset
               </button>
             </div>

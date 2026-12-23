@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react';
+import { FileTextIcon } from 'lucide-react';
 import { TextLink } from '@linearbits/sdk/ui';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 
@@ -33,7 +33,7 @@ export function LinkOutNotice({ url }: { url: string }) {
   const source = linkOutSourceName(url);
   return (
     <div className="jobs-card mb-4 flex items-start gap-2.5 p-4">
-      <FileText className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
+      <FileTextIcon className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold tracking-[-0.01em] text-ink">
           This is an excerpt of the posting

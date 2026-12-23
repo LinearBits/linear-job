@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { BellRing, Inbox, Kanban, Loader2, ScrollText, Workflow } from 'lucide-react';
+import {
+  BellRingIcon,
+  InboxIcon,
+  KanbanIcon,
+  Loader2Icon,
+  ScrollTextIcon,
+  WorkflowIcon,
+} from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { chromeText, cn } from '@linearbits/sdk/ui';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
@@ -43,25 +52,25 @@ const RELATED: readonly RelatedSettingsLink[] = [
     to: JOBS_PATHS.pipeline,
     label: 'Applications tracker',
     description: 'Review active applications and stages governed by these rules.',
-    icon: Kanban,
+    icon: KanbanIcon,
   },
   {
     to: JOBS_PATHS.inbox,
     label: 'Apply inbox',
     description: 'Read, triage, and reply to employer emails.',
-    icon: Inbox,
+    icon: InboxIcon,
   },
   {
     to: JOBS_PATHS.workSearch,
     label: 'Work search log',
     description: 'Record and export weekly job search activity.',
-    icon: ScrollText,
+    icon: ScrollTextIcon,
   },
   {
     to: jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.notifications),
     label: 'Notifications',
     description: 'Configure recruiter reply and stage-change alerts.',
-    icon: BellRing,
+    icon: BellRingIcon,
   },
 ];
 
@@ -72,30 +81,30 @@ function InboxSignatureAndSendSection({
   readonly readOnly: boolean;
   readonly onDirtyChange: (dirty: boolean) => void;
 }) {
+  const { queryClient } = useAppRuntime();
   const { push: toast } = useToast();
   const ids = useId();
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
   const [savedSignature, setSavedSignature] = useState<string | null>(null);
   const [signature, setSignature] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
   const [undoSeconds, setUndo] = useState(() => String(getUndoSeconds()));
 
+  const signatureQuery = useQuery(
+    {
+      queryKey: ['jobs', 'mailSignature'],
+      staleTime: 0,
+      queryFn: ({ signal }) => getMailSignature(signal),
+    },
+    queryClient,
+  );
+  const loadFailed = signatureQuery.isError;
+
   useEffect(() => {
-    const ctrl = new AbortController();
-    setLoadFailed(false);
-    getMailSignature(ctrl.signal)
-      .then((value) => {
-        if (ctrl.signal.aborted) return;
-        setSavedSignature(value);
-        setSignature(value);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setLoadFailed(true);
-      });
-    return () => ctrl.abort();
-  }, [attempt]);
+    if (signatureQuery.data === undefined) return;
+    setSavedSignature(signatureQuery.data);
+    setSignature(signatureQuery.data);
+  }, [signatureQuery.data]);
 
   const dirty = savedSignature !== null && signature !== savedSignature;
 
@@ -169,11 +178,13 @@ function InboxSignatureAndSendSection({
           {loadFailed ? (
             <JobsInlineError
               message="Could not load your signature."
-              onRetry={() => setAttempt((n) => n + 1)}
+              onRetry={() => {
+                void signatureQuery.refetch();
+              }}
             />
           ) : savedSignature === null ? (
             <p role="status" className="inline-flex items-center gap-2 text-xs text-ink3">
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
               Loading signature…
             </p>
           ) : (
@@ -248,7 +259,7 @@ export function PipelineInboxSettingsPage() {
 
   return (
     <JobsSettingsPageShell
-      icon={Workflow}
+      icon={WorkflowIcon}
       title="Pipeline & inbox"
       description={
         flags.inbox
@@ -261,12 +272,12 @@ export function PipelineInboxSettingsPage() {
         signedIn ? (
           <>
             <Link to={JOBS_PATHS.pipeline} className="jobs-btn-soft">
-              <Kanban className="size-3.5" aria-hidden />
+              <KanbanIcon className="size-3.5" aria-hidden />
               <span>Open pipeline</span>
             </Link>
             {flags.inbox && !readOnly ? (
               <Link to={JOBS_PATHS.inbox} className="jobs-btn-soft">
-                <Inbox className="size-3.5" aria-hidden />
+                <InboxIcon className="size-3.5" aria-hidden />
                 <span>Open inbox</span>
               </Link>
             ) : null}
@@ -276,7 +287,7 @@ export function PipelineInboxSettingsPage() {
     >
       {!signedIn ? (
         <GuestAccountNotice
-          icon={<Workflow className="h-6 w-6" strokeWidth={1.5} />}
+          icon={<WorkflowIcon className="h-6 w-6" strokeWidth={1.5} />}
           title="Sign in to configure pipeline & inbox"
           lede="Lifecycle rules, your dedicated Apply inbox address, signature, and forwarding belong to your account."
         />

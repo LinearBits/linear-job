@@ -1,10 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import {
   ANSWER_REQUESTS_CHANGED,
   listAnswerRequests,
   type AnswerRequest,
 } from '../ai-apply/learningApi';
+
+const EMPTY_REQUESTS: { requests: AnswerRequest[]; total: number } = {
+  requests: [],
+  total: 0,
+};
 
 /**
  * Questions AI Apply met on real forms and could not answer. Refetches when an
@@ -18,33 +25,19 @@ export function useAnswerRequests(): {
   reload: () => void;
 } {
   const signedIn = useSignedIn();
-  const [error, setError] = useState<string | null>(null);
-  const [state, setState] = useState<{ requests: AnswerRequest[]; total: number }>({
-    requests: [],
-    total: 0,
-  });
-  const [tick, setTick] = useState(0);
-  const reload = useCallback(() => setTick((n) => n + 1), []);
-
-  useEffect(() => {
-    if (!signedIn) {
-      setError(null);
-      setState({ requests: [], total: 0 });
-      return;
-    }
-    const ctrl = new AbortController();
-    listAnswerRequests(ctrl.signal)
-      .then((next) => {
-        if (!ctrl.signal.aborted) {
-          setState(next);
-          setError(null);
-        }
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setError('Could not load unanswered application questions.');
-      });
-    return () => ctrl.abort();
-  }, [signedIn, tick]);
+  const { queryClient } = useAppRuntime();
+  const { data, isError, refetch } = useQuery(
+    {
+      queryKey: ['jobs', 'ai-apply', 'answer-requests'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: ({ signal }) => listAnswerRequests(signal),
+    },
+    queryClient,
+  );
+  const reload = useCallback(() => {
+    if (signedIn) void refetch();
+  }, [signedIn, refetch]);
 
   useEffect(() => {
     window.addEventListener(ANSWER_REQUESTS_CHANGED, reload);
@@ -55,5 +48,13 @@ export function useAnswerRequests(): {
     };
   }, [reload]);
 
-  return { ...state, error, reload };
+  if (!signedIn) {
+    return { ...EMPTY_REQUESTS, error: null, reload };
+  }
+
+  return {
+    ...(data ?? EMPTY_REQUESTS),
+    error: isError ? 'Could not load unanswered application questions.' : null,
+    reload,
+  };
 }

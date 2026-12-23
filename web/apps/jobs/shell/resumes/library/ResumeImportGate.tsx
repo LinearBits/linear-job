@@ -1,4 +1,4 @@
-import { KeyRound, Loader2 } from 'lucide-react';
+import { KeyRoundIcon, Loader2Icon } from 'lucide-react';
 import { openAuthDialog } from '@/platform/session/authDialogStore';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { useResumeAiRoute } from '../studio/useStudioServices';
@@ -39,9 +39,9 @@ export function ResumeImportGate({
       onDrop={(event) => event.preventDefault()}
     >
       {checking ? (
-        <Loader2 aria-hidden className="size-5 animate-spin text-ink3" />
+        <Loader2Icon aria-hidden className="size-5 animate-spin text-ink3" />
       ) : (
-        <KeyRound aria-hidden className="size-5 text-ink2" />
+        <KeyRoundIcon aria-hidden className="size-5 text-ink2" />
       )}
       <div className="resume-intake__copy" role={error ? 'alert' : 'status'}>
         <h2 className="resume-intake__title">
@@ -66,6 +66,7 @@ export function ResumeImportGate({
       {!checking && (
         <div className="resume-intake__actions">
           <button
+            tabIndex={0}
             type="button"
             className="jobs-btn-hue"
             onClick={

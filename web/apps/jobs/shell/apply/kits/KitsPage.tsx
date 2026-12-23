@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  Briefcase,
-  Download,
-  ExternalLink,
-  FileText,
-  Mail,
-  PackagePlus,
-  Search,
-  Send,
+  BriefcaseIcon,
+  DownloadIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  MailIcon,
+  PackagePlusIcon,
+  SearchIcon,
+  SendIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
@@ -82,9 +84,9 @@ function kitMeta(kit: Kit): string {
 }
 
 const KIT_PARTS: readonly { icon: LucideIcon; title: string; hint: string }[] = [
-  { icon: FileText, title: 'Tailored résumé', hint: 'Your résumé, tuned to the posting' },
-  { icon: Mail, title: 'Cover letter', hint: 'Written for the job, in your tone' },
-  { icon: Send, title: 'Follow-up email', hint: 'Ready to send a week after you apply' },
+  { icon: FileTextIcon, title: 'Tailored résumé', hint: 'Your résumé, tuned to the posting' },
+  { icon: MailIcon, title: 'Cover letter', hint: 'Written for the job, in your tone' },
+  { icon: SendIcon, title: 'Follow-up email', hint: 'Ready to send a week after you apply' },
 ];
 
 /** The open-kit pane before a kit is picked: what each kit holds. */
@@ -120,8 +122,7 @@ function KitAnatomy({ hasKits }: { hasKits: boolean }) {
  */
 export function KitsPage() {
   const signedIn = useSignedIn();
-  const [kits, setKits] = useState<Kit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { queryClient } = useAppRuntime();
   const [params, setParams] = useSearchParams();
   const openId = params.get('kit');
   const setOpenId = useCallback(
@@ -136,31 +137,27 @@ export function KitsPage() {
       ),
     [setParams],
   );
-  const [detail, setDetail] = useState<Kit | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
-  const [detailAttempt, setDetailAttempt] = useState(0);
   const [creating, setCreating] = useState(false);
-  const [reload, setReload] = useState(0);
   const [kitSearch, setKitSearch] = useState('');
   const detailRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!signedIn) {
-      setKits([]);
-      return;
-    }
-    const ctrl = new AbortController();
-    listKits(ctrl.signal)
-      .then((list) => {
-        setKits(list);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setError(err instanceof Error ? err.message : 'Could not load your kits');
-      });
-    return () => ctrl.abort();
-  }, [signedIn, reload]);
+  const kitsQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'kits'],
+      enabled: signedIn,
+      staleTime: 0,
+      queryFn: ({ signal }) => listKits(signal),
+    },
+    queryClient,
+  );
+  const kits = !signedIn ? [] : (kitsQuery.data ?? null);
+  const error = !signedIn
+    ? null
+    : kitsQuery.error
+      ? kitsQuery.error instanceof Error
+        ? kitsQuery.error.message
+        : 'Could not load your kits'
+      : null;
 
   // Side by side, an empty pane says nothing: open the newest kit (replacing
   // the entry, so Back leaves the page instead of un-picking it).
@@ -169,22 +166,23 @@ export function KitsPage() {
     if (!openId && firstId && isWide()) setOpenId(firstId, true);
   }, [openId, firstId, setOpenId]);
 
-  useEffect(() => {
-    if (!openId) {
-      setDetail(null);
-      return;
-    }
-    const ctrl = new AbortController();
-    setDetail(null);
-    setDetailError(null);
-    getKit(openId, ctrl.signal)
-      .then(setDetail)
-      .catch((err: unknown) => {
-        if (!ctrl.signal.aborted)
-          setDetailError(err instanceof Error ? err.message : 'Could not open the kit');
-      });
-    return () => ctrl.abort();
-  }, [openId, detailAttempt]);
+  const detailQuery = useQuery(
+    {
+      queryKey: ['jobs', 'apply', 'kit', openId],
+      enabled: Boolean(openId),
+      staleTime: 0,
+      queryFn: ({ signal }) => getKit(openId!, signal),
+    },
+    queryClient,
+  );
+  const detail = openId ? (detailQuery.data ?? null) : null;
+  const detailError = !openId
+    ? null
+    : detailQuery.error
+      ? detailQuery.error instanceof Error
+        ? detailQuery.error.message
+        : 'Could not open the kit'
+      : null;
 
   /** On a phone the kit opens below the list: bring it into view. */
   const openKit = (id: string) => {
@@ -196,7 +194,10 @@ export function KitsPage() {
     }
   };
 
-  const onCreated = useCallback(() => setReload((n) => n + 1), []);
+  const { refetch: refetchKits } = kitsQuery;
+  const onCreated = useCallback(() => {
+    void refetchKits();
+  }, [refetchKits]);
 
   const filteredKits = useMemo(() => {
     const q = kitSearch.trim().toLowerCase();
@@ -210,12 +211,13 @@ export function KitsPage() {
 
   const newButton = (
     <button
+      tabIndex={!signedIn ? -1 : 0}
       type="button"
       className="jobs-btn-hue"
       onClick={() => setCreating(true)}
       disabled={!signedIn}
     >
-      <PackagePlus className="size-3.5" aria-hidden />
+      <PackagePlusIcon className="size-3.5" aria-hidden />
       New kit
     </button>
   );
@@ -229,7 +231,7 @@ export function KitsPage() {
         <ApplyErrorNotice
           title="Could not load your kits"
           description={error}
-          onRetry={() => setReload((n) => n + 1)}
+          onRetry={() => void kitsQuery.refetch()}
         />
       ) : kits === null ? (
         <PanelLoading label="Loading your kits" />
@@ -244,7 +246,7 @@ export function KitsPage() {
               <span className="text-[12px] tabular-nums text-ink3">{kits.length}</span>
               {kits.length > 1 ? (
                 <label className="relative ml-auto block w-full max-w-[12rem]">
-                  <Search
+                  <SearchIcon
                     className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink3"
                     aria-hidden
                   />
@@ -275,6 +277,7 @@ export function KitsPage() {
               >
                 No kits match “{kitSearch.trim()}”.{' '}
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => setKitSearch('')}
                   className="font-medium text-ink2 underline hover:text-ink"
@@ -292,6 +295,7 @@ export function KitsPage() {
                   return (
                     <li key={kit.applicationId}>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-current={active ? 'true' : undefined}
                         onClick={() => openKit(kit.applicationId)}
@@ -302,7 +306,7 @@ export function KitsPage() {
                             : 'hover:bg-[var(--jobs-muted-fill)]',
                         )}
                       >
-                        <Briefcase
+                        <BriefcaseIcon
                           className={cn(
                             'mt-0.5 size-3.5 shrink-0',
                             active ? 'text-ink' : 'text-ink3',
@@ -344,7 +348,7 @@ export function KitsPage() {
               <ApplyErrorNotice
                 title="Could not open the kit"
                 description={detailError}
-                onRetry={() => setDetailAttempt((n) => n + 1)}
+                onRetry={() => void detailQuery.refetch()}
               />
             ) : !detail ? (
               <PanelLoading label="Opening the kit" />
@@ -365,7 +369,7 @@ export function KitsPage() {
                           className="inline-flex min-w-0 max-w-full items-center gap-1 text-[var(--jh-ink)] hover:underline"
                         >
                           <span className="truncate">Posting</span>
-                          <ExternalLink className="size-3 shrink-0" aria-hidden />
+                          <ExternalLinkIcon className="size-3 shrink-0" aria-hidden />
                           <span className="sr-only">(opens in a new tab)</span>
                         </a>
                       ) : null}
@@ -373,13 +377,14 @@ export function KitsPage() {
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                     <button
+                      tabIndex={0}
                       type="button"
                       data-testid="download-complete-kit-md"
                       onClick={() => downloadKitPacketMd(detail)}
                       className={APPLY_BTN_SOFT}
                       title="Letter, follow-up and the posting in one Markdown file"
                     >
-                      <Download className="size-3.5" aria-hidden />
+                      <DownloadIcon className="size-3.5" aria-hidden />
                       Download .md
                     </button>
                     <Link to={applicationPath(detail.applicationId)} className="jobs-btn-soft">

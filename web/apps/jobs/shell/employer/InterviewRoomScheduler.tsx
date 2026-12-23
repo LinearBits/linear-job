@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, CalendarClock, Check, Copy, Video } from 'lucide-react';
+import { ArrowUpRightIcon, CalendarClockIcon, CheckIcon, CopyIcon, VideoIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
-import { useKeyedCopyFeedback } from '@/hooks/useCopyFeedback';
+import { useKeyedCopyFeedback } from '@/shell/jobsHostSeam';
 import { createInterviewSession, deleteInterviewSession } from '@/platform/api/interviewApi';
-import { publicBookingUrl } from '@/surfaces/career/calendly/calendlyUi';
+import { publicBookingUrl } from '@/shell/jobsCalendlySeam';
 import { useFeatureGate } from '@/shell/config/FeatureGate';
-import { buildInterviewInviteUrl } from '@/store/navigation/shareState';
+import { buildInterviewInviteUrl } from '@/shell/jobsShareStateSeam';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { useBookingLinks } from '@jobs/shell/pipeline/interviews/useBookingLinks';
 import { useSchedulingAvailable } from '@jobs/shell/pipeline/useSchedulingAvailable';
@@ -201,7 +201,7 @@ export function InterviewRoomScheduler({
             />
             <span>
               <span className="flex items-center gap-1.5 font-medium">
-                <Video className="size-3.5 text-ink3" aria-hidden />
+                <VideoIcon className="size-3.5 text-ink3" aria-hidden />
                 LinearBits Interview Room
               </span>
               <span className="block text-[length:var(--fs-xs)] text-ink3">
@@ -354,13 +354,13 @@ function BookingLinkOffer({
     <div className="grid min-w-0 gap-2 border-t border-edge pt-3 text-xs text-ink2 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-1.5 font-medium text-ink">
-          <CalendarClock className="size-3.5 shrink-0 text-ink3" aria-hidden />
+          <CalendarClockIcon className="size-3.5 shrink-0 text-ink3" aria-hidden />
           Let the candidate choose a time
         </h4>
         <Button asChild size="xs" variant="quiet">
           <Link to={JOBS_PATHS.scheduler} target="_blank" rel="noopener noreferrer">
             Open Scheduler
-            <ArrowUpRight className="size-3.5" aria-hidden />
+            <ArrowUpRightIcon className="size-3.5" aria-hidden />
           </Link>
         </Button>
       </div>
@@ -384,9 +384,9 @@ function BookingLinkOffer({
             }}
           >
             {copiedId === preferred.id ? (
-              <Check className="size-3.5 text-good" aria-hidden />
+              <CheckIcon className="size-3.5 text-good" aria-hidden />
             ) : (
-              <Copy className="size-3.5" aria-hidden />
+              <CopyIcon className="size-3.5" aria-hidden />
             )}
             {copiedId === preferred.id ? 'Copied' : 'Copy booking link'}
           </Button>

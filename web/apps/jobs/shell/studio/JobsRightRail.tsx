@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  ArrowDown,
-  ArrowUp,
-  Bot,
-  ChevronRight,
-  Eye,
-  Inbox,
-  Kanban,
-  PanelRightClose,
-  Pin,
-  PinOff,
-  Sparkles,
-  StickyNote,
-  X,
+  ActivityIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  BotIcon,
+  ChevronRightIcon,
+  EyeIcon,
+  InboxIcon,
+  KanbanIcon,
+  PanelRightCloseIcon,
+  PinIcon,
+  PinOffIcon,
+  SparklesIcon,
+  StickyNoteIcon,
+  XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS, JOBS_PATHS } from '@jobs/jobsPaths';
@@ -28,11 +28,11 @@ const RIGHT_TABS: ReadonlyArray<{
   id: StudioRightTab;
   label: string;
   ariaLabel?: string;
-  icon: typeof Eye;
+  icon: typeof EyeIcon;
 }> = [
-  { id: 'inspector', label: 'Inspector', icon: Eye },
-  { id: 'pulse', label: 'Pulse', icon: Activity },
-  { id: 'pins', label: 'Pinned', ariaLabel: 'Pinned & notes', icon: Pin },
+  { id: 'inspector', label: 'Inspector', icon: EyeIcon },
+  { id: 'pulse', label: 'Pulse', icon: ActivityIcon },
+  { id: 'pins', label: 'Pinned', ariaLabel: 'Pinned & notes', icon: PinIcon },
 ];
 
 function PulseCard({
@@ -53,13 +53,14 @@ function PulseCard({
   return (
     <section className="rounded-xl border border-edge bg-panel2/40">
       <button
+        tabIndex={0}
         type="button"
         aria-expanded={!collapsed}
         onClick={() => onToggle(id)}
         className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left"
       >
         <span className="flex items-center gap-1.5 text-[12px] font-semibold text-ink">
-          <ChevronRight
+          <ChevronRightIcon
             className={cn('h-3.5 w-3.5 text-ink3 transition-transform', !collapsed && 'rotate-90')}
             aria-hidden
           />
@@ -132,6 +133,7 @@ function RightRailBody({
         <div className="mb-1.5 flex items-center justify-between gap-2 px-0.5">
           <h2 className="text-[12px] font-semibold text-ink2">Right dock</h2>
           <button
+            tabIndex={0}
             type="button"
             onClick={() => (isDrawer ? onCloseDrawer?.() : toggleRightOpen())}
             aria-label="Close the right dock"
@@ -141,7 +143,11 @@ function RightRailBody({
               isDrawer ? 'size-10' : 'size-7',
             )}
           >
-            {isDrawer ? <X className="h-3.5 w-3.5" /> : <PanelRightClose className="h-3.5 w-3.5" />}
+            {isDrawer ? (
+              <XIcon className="h-3.5 w-3.5" />
+            ) : (
+              <PanelRightCloseIcon className="h-3.5 w-3.5" />
+            )}
           </button>
         </div>
 
@@ -228,19 +234,20 @@ function RightRailBody({
                     ) : null}
                   </div>
                   <button
+                    tabIndex={0}
                     type="button"
                     onClick={clearInspector}
                     aria-label="Clear inspector selection"
                     className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink3 hover:bg-panel hover:text-ink"
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <XIcon className="h-3.5 w-3.5" />
                   </button>
                 </div>
                 <div className="min-w-0">{inspector.render()}</div>
               </>
             ) : (
               <div className="rounded-xl border border-dashed border-edge bg-panel2/30 p-4 text-center">
-                <Eye className="mx-auto h-6 w-6 text-ink3" aria-hidden />
+                <EyeIcon className="mx-auto h-6 w-6 text-ink3" aria-hidden />
                 <p className="mt-2 text-[12px] font-semibold text-ink">Nothing selected</p>
                 <p className="mt-1 text-[11px] leading-relaxed text-ink3">
                   Select an AI Apply run, an application or a job to see its details, history and
@@ -252,7 +259,7 @@ function RightRailBody({
                     onClick={onCloseDrawer}
                     className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[11px] font-medium text-ink2 hover:text-ink"
                   >
-                    <Bot className="h-3 w-3" aria-hidden />
+                    <BotIcon className="h-3 w-3" aria-hidden />
                     AI Apply
                   </Link>
                   <Link
@@ -260,7 +267,7 @@ function RightRailBody({
                     onClick={onCloseDrawer}
                     className="inline-flex items-center gap-1 rounded-lg border border-edge bg-panel px-2.5 py-1 text-[11px] font-medium text-ink2 hover:text-ink"
                   >
-                    <Kanban className="h-3 w-3" aria-hidden />
+                    <KanbanIcon className="h-3 w-3" aria-hidden />
                     Pipeline
                   </Link>
                 </div>
@@ -290,7 +297,7 @@ function RightRailBody({
                   className="jobs-pulse-stats__item"
                 >
                   <div className="flex items-center gap-1 text-[11px] text-ink3">
-                    <Kanban className="size-3 shrink-0" aria-hidden />
+                    <KanbanIcon className="size-3 shrink-0" aria-hidden />
                     Active applications
                   </div>
                   <div className="mt-1 text-lg font-semibold tabular-nums text-ink">
@@ -303,7 +310,7 @@ function RightRailBody({
                   className="jobs-pulse-stats__item"
                 >
                   <div className="flex items-center gap-1 text-[11px] text-ink3">
-                    <Inbox className="size-3 shrink-0" aria-hidden />
+                    <InboxIcon className="size-3 shrink-0" aria-hidden />
                     Unread mail
                   </div>
                   <div className="jobs-pulse-stats__unread" data-empty={unreadInbox === 0}>
@@ -333,7 +340,7 @@ function RightRailBody({
                   onClick={onCloseDrawer}
                   className="jobs-btn-hue !h-7 !px-2.5 !text-[11px]"
                 >
-                  <Sparkles className="h-3 w-3" aria-hidden />
+                  <SparklesIcon className="h-3 w-3" aria-hidden />
                   {companion.state.connected ? 'Companion settings' : 'Set up the Companion'}
                 </Link>
                 <Link
@@ -419,7 +426,7 @@ function RightRailBody({
                         className="min-w-0 flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/45 rounded"
                       >
                         <div className="flex items-center gap-1.5">
-                          <Pin className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
+                          <PinIcon className="h-3 w-3 shrink-0 text-ink3" aria-hidden />
                           <span className="truncate text-[12px] font-semibold text-ink">
                             {pin.label}
                           </span>
@@ -438,31 +445,34 @@ function RightRailBody({
                       <div className="flex shrink-0 items-center gap-0.5">
                         {idx > 0 ? (
                           <button
+                            tabIndex={0}
                             type="button"
                             onClick={() => movePin(pin.id, -1)}
                             aria-label={`Move ${pin.label} up`}
                             className="grid h-6 w-6 place-items-center rounded text-ink3 hover:bg-panel hover:text-ink"
                           >
-                            <ArrowUp className="h-3 w-3" aria-hidden />
+                            <ArrowUpIcon className="h-3 w-3" aria-hidden />
                           </button>
                         ) : null}
                         {idx < rightPins.length - 1 ? (
                           <button
+                            tabIndex={0}
                             type="button"
                             onClick={() => movePin(pin.id, 1)}
                             aria-label={`Move ${pin.label} down`}
                             className="grid h-6 w-6 place-items-center rounded text-ink3 hover:bg-panel hover:text-ink"
                           >
-                            <ArrowDown className="h-3 w-3" aria-hidden />
+                            <ArrowDownIcon className="h-3 w-3" aria-hidden />
                           </button>
                         ) : null}
                         <button
+                          tabIndex={0}
                           type="button"
                           onClick={() => unpinItem(pin.id)}
                           aria-label={`Unpin ${pin.label}`}
                           className="grid h-6 w-6 place-items-center rounded text-ink3 hover:bg-bad/10 hover:text-bad"
                         >
-                          <PinOff className="h-3 w-3" aria-hidden />
+                          <PinOffIcon className="h-3 w-3" aria-hidden />
                         </button>
                       </div>
                     </li>
@@ -476,7 +486,7 @@ function RightRailBody({
                 htmlFor={`${baseId}-scratchpad`}
                 className="mb-1.5 flex items-center gap-1.5 text-[12px] font-medium text-ink3"
               >
-                <StickyNote className="h-3.5 w-3.5" aria-hidden />
+                <StickyNoteIcon className="h-3.5 w-3.5" aria-hidden />
                 Notes
               </label>
               <textarea

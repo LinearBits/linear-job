@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { CheckCircle2, PackageCheck, XCircle } from 'lucide-react';
+import { CheckCircle2Icon, PackageCheckIcon, XCircleIcon } from 'lucide-react';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
 import { Notice } from '@linearbits/design/components';
 import type { JobDrawerNotice } from './jobDetailHelpers';
@@ -40,17 +40,18 @@ export function JobDetailNotice({
       className="mb-4"
       media={
         notice.kind === 'ok' ? (
-          <CheckCircle2 className="h-4 w-4 text-good" aria-hidden />
+          <CheckCircle2Icon className="h-4 w-4 text-good" aria-hidden />
         ) : notice.kind === 'todo' ? (
-          <PackageCheck className="h-4 w-4 text-ink3" aria-hidden />
+          <PackageCheckIcon className="h-4 w-4 text-ink3" aria-hidden />
         ) : (
-          <XCircle className="h-4 w-4 text-bad" aria-hidden />
+          <XCircleIcon className="h-4 w-4 text-bad" aria-hidden />
         )
       }
       actions={
         notice.kind === 'mail-setup' ? (
           <div className="flex flex-wrap gap-3">
             <button
+              tabIndex={assistedApplyDisabled ? -1 : 0}
               type="button"
               onClick={onAssistedApply}
               disabled={assistedApplyDisabled}
@@ -73,6 +74,7 @@ export function JobDetailNotice({
           <div className="flex flex-wrap items-center gap-3">
             {notice.onAction && notice.actionButtonLabel ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={notice.onAction}
                 className="inline-flex h-7 items-center rounded-md border border-edge bg-panel px-2.5 text-[length:var(--fs-xs)] font-medium text-ink2 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"

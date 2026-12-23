@@ -1,13 +1,13 @@
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import {
-  BookmarkPlus,
-  Bot,
-  CheckCircle2,
-  ExternalLink,
-  FileText,
-  Loader2,
-  PackageCheck,
-  XCircle,
+  BookmarkPlusIcon,
+  BotIcon,
+  CheckCircle2Icon,
+  ExternalLinkIcon,
+  FileTextIcon,
+  Loader2Icon,
+  PackageCheckIcon,
+  XCircleIcon,
 } from 'lucide-react';
 import type { Application, JobDetail } from '@jobs/shell/jobs/data/jobsApi';
 import type { ResumeRecommendation } from '@jobs/shell/apply/ai-apply/aiApplyApi';
@@ -149,7 +149,7 @@ export function JobApplicationKitPanel({
   return (
     <div className="jobs-card mb-4 p-4">
       <div className="mb-3 flex items-start gap-2.5">
-        <PackageCheck className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
+        <PackageCheckIcon className="mt-0.5 size-3.5 shrink-0 text-ink3" aria-hidden />
         <div className="min-w-0">
           <p className="text-sm font-semibold leading-5 tracking-[-0.01em] text-ink">
             {firstPartyJob
@@ -181,9 +181,9 @@ export function JobApplicationKitPanel({
               className="flex items-center gap-1.5 text-[length:var(--fs-xs)] text-ink2"
             >
               {item.status === 'ready' ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-good" aria-hidden />
+                <CheckCircle2Icon className="h-3.5 w-3.5 text-good" aria-hidden />
               ) : (
-                <XCircle className="h-3.5 w-3.5 text-bad" aria-hidden />
+                <XCircleIcon className="h-3.5 w-3.5 text-bad" aria-hidden />
               )}
               {item.label}
             </span>
@@ -262,14 +262,24 @@ export function JobApplicationKitPanel({
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={onBuildKit} disabled={kitBuilding} className={OUTLINE_BTN}>
+        <button
+          tabIndex={kitBuilding ? -1 : 0}
+          type="button"
+          onClick={onBuildKit}
+          disabled={kitBuilding}
+          className={OUTLINE_BTN}
+        >
           {kitBuilding && (
-            <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+            <Loader2Icon
+              className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
+              aria-hidden
+            />
           )}
           {application.kitReady ? 'Rebuild kit' : 'Build kit'}
         </button>
         {firstPartyJob ? (
           <button
+            tabIndex={0}
             type="button"
             onClick={onFirstPartyApply}
             disabled={
@@ -292,7 +302,7 @@ export function JobApplicationKitPanel({
             className={PRIMARY_BTN}
           >
             {applying && (
-              <Loader2
+              <Loader2Icon
                 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                 aria-hidden
               />
@@ -303,6 +313,7 @@ export function JobApplicationKitPanel({
           <>
             {onAIApply && (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onAIApply}
                 disabled={!canApply || applying || application.status !== 'saved' || outOfCredits}
@@ -314,18 +325,19 @@ export function JobApplicationKitPanel({
                 className={PRIMARY_BTN}
               >
                 {applying ? (
-                  <Loader2
+                  <Loader2Icon
                     className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                     aria-hidden
                   />
                 ) : (
-                  <Bot className="h-3.5 w-3.5" />
+                  <BotIcon className="h-3.5 w-3.5" />
                 )}
                 {hasAutoApply ? 'AI Apply' : 'AI Apply · Pro'}
               </button>
             )}
             {onAIApply && canApply && application.status === 'saved' ? (
               <button
+                tabIndex={matchingResumes ? -1 : 0}
                 type="button"
                 disabled={matchingResumes}
                 onClick={() => {
@@ -353,12 +365,12 @@ export function JobApplicationKitPanel({
                 className={OUTLINE_BTN}
               >
                 {matchingResumes ? (
-                  <Loader2
+                  <Loader2Icon
                     className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                     aria-hidden
                   />
                 ) : (
-                  <FileText className="h-3.5 w-3.5" aria-hidden />
+                  <FileTextIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 Best résumé
               </button>
@@ -384,6 +396,7 @@ export function JobApplicationKitPanel({
               </select>
             ) : null}
             <button
+              tabIndex={0}
               type="button"
               disabled={!canApply || application.status !== 'saved'}
               onClick={() => onSetManualApplyOpen((v) => !v)}
@@ -391,10 +404,11 @@ export function JobApplicationKitPanel({
               title="Open manual apply checklist: employer link, copy materials, and mark as applied"
               className={OUTLINE_BTN}
             >
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+              <ExternalLinkIcon className="h-3.5 w-3.5" aria-hidden />
               {manualApplyOpen ? 'Hide manual apply' : 'Apply manually'}
             </button>
             <button
+              tabIndex={0}
               type="button"
               onClick={onAssistedApply}
               disabled={
@@ -410,7 +424,7 @@ export function JobApplicationKitPanel({
               className={OUTLINE_BTN}
             >
               {applying && (
-                <Loader2
+                <Loader2Icon
                   className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                   aria-hidden
                 />
@@ -419,6 +433,7 @@ export function JobApplicationKitPanel({
             </button>
             {emailAvailable && (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onEmailApply}
                 disabled={
@@ -438,7 +453,7 @@ export function JobApplicationKitPanel({
                 className={OUTLINE_BTN}
               >
                 {applying && (
-                  <Loader2
+                  <Loader2Icon
                     className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none"
                     aria-hidden
                   />
@@ -455,7 +470,7 @@ export function JobApplicationKitPanel({
                 title="Drag this to your bookmarks bar, then click it on the employer's apply page to fill known fields from your Vault. It never submits anything for you."
                 className="flex h-9 cursor-grab items-center gap-1.5 rounded-lg border border-dashed border-edge px-3 text-[length:var(--fs-xs)] font-medium text-ink3 transition hover:border-[var(--jh-line)] hover:text-[var(--jh-ink)]"
               >
-                <BookmarkPlus className="h-3.5 w-3.5" />
+                <BookmarkPlusIcon className="h-3.5 w-3.5" />
                 Autofill bookmarklet
               </a>
             )}

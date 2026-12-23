@@ -5,7 +5,7 @@
  */
 
 import { useState } from 'react';
-import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
+import { ArrowRightIcon, ExternalLinkIcon, ShieldCheckIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cn } from '@/lib/utils/cn';
 import { isSafeHttpUrl } from '@jobs/lib/utils/url';
@@ -160,7 +160,7 @@ export function PayVsMarket({
             )}
             <Link to={JOBS_PATHS.salaries} className="jobs-card__link w-fit">
               Salary insights
-              <ArrowRight className="size-3" aria-hidden />
+              <ArrowRightIcon className="size-3" aria-hidden />
             </Link>
           </DetailPopover>
         </div>
@@ -187,6 +187,7 @@ export function PayVsMarket({
         >
           {PAY_UNITS.map((u) => (
             <button
+              tabIndex={0}
               key={u.id}
               type="button"
               aria-pressed={unit === u.id}
@@ -352,7 +353,7 @@ export function PostingBoards({
                 className="inline-flex shrink-0 items-center gap-0.5 rounded bg-good/15 px-1.5 py-0.5 text-[length:var(--fs-2xs)] font-medium text-good"
                 title="The employer's own applicant tracking system"
               >
-                <ShieldCheck className="size-3" aria-hidden />
+                <ShieldCheckIcon className="size-3" aria-hidden />
                 Direct ATS
               </span>
             ) : board.closed ? (
@@ -366,7 +367,7 @@ export function PostingBoards({
                 aria-label={`View on ${board.name}`}
                 className="grid size-6 shrink-0 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink"
               >
-                <ExternalLink className="size-3" aria-hidden />
+                <ExternalLinkIcon className="size-3" aria-hidden />
               </a>
             ) : null}
           </li>

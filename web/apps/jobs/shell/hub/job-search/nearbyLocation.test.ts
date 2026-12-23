@@ -1,15 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
 import { STORAGE_KEYS } from '@jobs/store/storageKeys';
 import { resetJobsAccountScopeForTests, setJobsAccountScope } from '@jobs/store/jobsAccountScope';
 
+let runtime = createTestRuntime();
+
 const signedInAs = (userId: string | null) =>
-  setJobsAccountScope({
-    configured: true,
-    loading: false,
-    userId,
-    isAnonymous: userId === null,
-    impersonating: false,
-  });
+  setJobsAccountScope(
+    {
+      configured: true,
+      loading: false,
+      userId,
+      isAnonymous: userId === null,
+      impersonating: false,
+    },
+    runtime,
+  );
 import {
   clearPersistedNearby,
   formatDistanceMi,
@@ -315,38 +321,48 @@ describe('reverseGeocode', () => {
 describe('nearby persistence', () => {
   afterEach(() => {
     localStorage.clear();
-    resetJobsAccountScopeForTests();
+    resetJobsAccountScopeForTests(runtime);
+    runtime = createTestRuntime();
   });
 
   it('keeps one account’s Near me place from the next person on this browser', () => {
     signedInAs('user-a');
-    persistNearby(formatNearbyPlace({ city: 'Denver', region: 'Colorado', regionCode: 'CO' })!);
-    expect(loadPersistedNearby()?.place.label).toBe('Denver, CO');
+    persistNearby(
+      formatNearbyPlace({ city: 'Denver', region: 'Colorado', regionCode: 'CO' })!,
+      runtime,
+    );
+    expect(loadPersistedNearby(runtime)?.place.label).toBe('Denver, CO');
     signedInAs(null);
-    expect(loadPersistedNearby()).toBeNull();
+    expect(loadPersistedNearby(runtime)).toBeNull();
     signedInAs('user-b');
-    expect(loadPersistedNearby()).toBeNull();
+    expect(loadPersistedNearby(runtime)).toBeNull();
     expect(localStorage.getItem(STORAGE_KEYS.HUB_NEARBY_LOCATION)).toBeNull();
   });
 
   it('does not file a Near me place under the guest before auth answers', () => {
-    setJobsAccountScope({
-      configured: true,
-      loading: true,
-      userId: null,
-      isAnonymous: true,
-      impersonating: false,
-    });
-    persistNearby(formatNearbyPlace({ city: 'Denver', region: 'Colorado', regionCode: 'CO' })!);
+    setJobsAccountScope(
+      {
+        configured: true,
+        loading: true,
+        userId: null,
+        isAnonymous: true,
+        impersonating: false,
+      },
+      runtime,
+    );
+    persistNearby(
+      formatNearbyPlace({ city: 'Denver', region: 'Colorado', regionCode: 'CO' })!,
+      runtime,
+    );
     expect(localStorage.getItem(STORAGE_KEYS.HUB_NEARBY_LOCATION)).toBeNull();
   });
 
   it('round-trips place through localStorage', () => {
     const place = formatNearbyPlace({ city: 'Denver', region: 'Colorado', regionCode: 'CO' })!;
-    persistNearby(place);
-    expect(loadPersistedNearby()?.place).toEqual(place);
-    clearPersistedNearby();
-    expect(loadPersistedNearby()).toBeNull();
+    persistNearby(place, runtime);
+    expect(loadPersistedNearby(runtime)?.place).toEqual(place);
+    clearPersistedNearby(runtime);
+    expect(loadPersistedNearby(runtime)).toBeNull();
   });
 
   it('restores coordinates when the place-name lookup failed', () => {
@@ -359,8 +375,8 @@ describe('nearby persistence', () => {
       latitude: 41.88,
       longitude: -87.63,
     };
-    persistNearby(place);
-    expect(loadPersistedNearby()?.place).toEqual(place);
+    persistNearby(place, runtime);
+    expect(loadPersistedNearby(runtime)?.place).toEqual(place);
   });
 });
 

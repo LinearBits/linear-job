@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Layers, Loader2, Sparkles, Zap } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
+import { CheckIcon, LayersIcon, Loader2Icon, SparklesIcon, ZapIcon } from 'lucide-react';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { fetchJob, listApplications } from '@jobs/shell/jobs/data/jobsApi';
 import type { Application } from '@jobs/lib/types/jobTypes';
@@ -29,10 +31,8 @@ function TailorBatchQueueBody({
   onTokenSavings,
   onConnectAi,
 }: TailorBatchQueueProps) {
+  const runtime = useAppRuntime();
   const { push: toast } = useToast();
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [loadTick, setLoadTick] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [running, setRunning] = useState(false);
@@ -58,25 +58,28 @@ function TailorBatchQueueBody({
     setProgress(null);
   }, [resumeId]);
 
-  useEffect(() => {
-    let alive = true;
-    setLoadError('');
-    setApps(null);
-    void listApplications({ limit: 30 })
-      .then((page) => {
-        if (alive) setApps(page.applications.filter((a) => Boolean(a.jobId)));
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setApps([]);
-        setLoadError(
-          err instanceof Error && err.message ? err.message : 'Could not load tracked jobs.',
-        );
-      });
-    return () => {
-      alive = false;
-    };
-  }, [resumeId, loadTick]);
+  const appsQuery = useQuery(
+    {
+      queryKey: ['resumes', 'batch-tailor-apps', resumeId],
+      queryFn: async () => {
+        const page = await listApplications({ limit: 30 });
+        return page.applications.filter((a) => Boolean(a.jobId));
+      },
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const apps: Application[] | null = appsQuery.isPending
+    ? null
+    : appsQuery.isError
+      ? []
+      : (appsQuery.data ?? []);
+  const loadError = appsQuery.isError
+    ? appsQuery.error instanceof Error && appsQuery.error.message
+      ? appsQuery.error.message
+      : 'Could not load tracked jobs.'
+    : '';
 
   const toggle = (appId: string) => {
     setSelectedIds((prev) =>
@@ -202,8 +205,9 @@ function TailorBatchQueueBody({
       <div role="alert" className="flex items-center justify-between gap-2 text-[11px] text-bad">
         <span>{loadError}</span>
         <button
+          tabIndex={0}
           type="button"
-          onClick={() => setLoadTick((n) => n + 1)}
+          onClick={() => void appsQuery.refetch()}
           className="shrink-0 rounded border border-bad/30 px-2 py-0.5 text-[11px] font-medium text-ink hover:bg-[var(--jobs-muted-fill)]"
         >
           Retry
@@ -246,6 +250,7 @@ function TailorBatchQueueBody({
           return (
             <li key={app.id}>
               <button
+                tabIndex={running ? -1 : 0}
                 type="button"
                 aria-pressed={checked}
                 disabled={running}
@@ -253,7 +258,7 @@ function TailorBatchQueueBody({
                 className="flex w-full items-center gap-1.5 rounded border border-edge bg-panel px-2 py-1 text-left transition hover:bg-[var(--jobs-muted-fill)]"
               >
                 <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded border border-edge bg-surface">
-                  {checked ? <Check className="h-2.5 w-2.5 text-accent" aria-hidden /> : null}
+                  {checked ? <CheckIcon className="h-2.5 w-2.5 text-accent" aria-hidden /> : null}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-medium text-ink">
                   {app.jobTitle || 'Untitled role'}
@@ -272,7 +277,7 @@ function TailorBatchQueueBody({
 
       {progress ? (
         <p className="text-[11px] font-medium text-ink2" role="status">
-          <Layers className="mr-1 inline h-3 w-3 text-accent" aria-hidden />
+          <LayersIcon className="mr-1 inline h-3 w-3 text-accent" aria-hidden />
           {progress.done}/{progress.total} done
           {progress.freeHits > 0 ? ` · ${progress.freeHits} free reuse` : ''}
           {progress.savedTokens > 0 ? ` · ${progress.savedTokens} tok saved` : ''}
@@ -280,15 +285,16 @@ function TailorBatchQueueBody({
       ) : null}
 
       <button
+        tabIndex={0}
         type="button"
         disabled={running || selectedIds.length === 0}
         onClick={() => void runBatch()}
         className="jobs-btn-hue rstudio-mini w-full justify-center"
       >
         {running ? (
-          <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+          <Loader2Icon className="h-3 w-3 animate-spin" aria-hidden />
         ) : (
-          <Sparkles className="h-3 w-3" aria-hidden />
+          <SparklesIcon className="h-3 w-3" aria-hidden />
         )}
         {running
           ? `Tailoring ${progress?.done ?? 0}/${selectedIds.length}…`
@@ -315,7 +321,7 @@ export function TailorBatchQueue(props: TailorBatchQueueProps) {
       summary="Shared prefix"
       aside={
         <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-good">
-          <Zap className="h-2.5 w-2.5" aria-hidden />
+          <ZapIcon className="h-2.5 w-2.5" aria-hidden />
           Shared prefix
         </span>
       }

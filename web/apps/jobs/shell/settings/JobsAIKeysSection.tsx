@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  ArrowUpRight,
-  CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Loader2,
-  ShieldCheck,
+  ArrowUpRightIcon,
+  CheckCircle2Icon,
+  EyeIcon,
+  EyeOffIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  ShieldCheckIcon,
 } from 'lucide-react';
 import { profilePathForMode } from '@/lib/navigation/productMode';
 import { useFeatureFlag } from '@/platform/config/useSiteConfigFeatures';
@@ -14,7 +14,7 @@ import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { LearnLink } from '@jobs/shell/components/LearnLink';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { humanizeRequestError } from '@/shell/auth/humanizeRequestError';
-import { usePersonalizationAccess } from '@/hooks/usePersonalizationAccess';
+import { usePersonalizationAccess } from '@/shell/jobsHostSeam';
 import {
   activateAIProvider,
   connectAIProvider,
@@ -32,8 +32,8 @@ import {
   normalizePastedApiKey,
   useProviderKeyHandoff,
   validateKeyFormatHint,
-} from '@/components/shared/aiKeyProviders';
-import { ProviderKeyHandoffSteps } from '@/components/shared/ProviderKeyHandoffSteps';
+  ProviderKeyHandoffSteps,
+} from '@/shell/jobsAiKeyProvidersSeam';
 import { SettingsCard } from './SettingsCard';
 import {
   AICustomEndpointForm,
@@ -327,19 +327,19 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
       id="ai-keys"
       sectionRef={sectionRef}
       title="AI providers"
-      icon={<KeyRound />}
+      icon={<KeyRoundIcon />}
       lede="Your LinearBits account shares these keys across Jobs and Learn."
       action={
         <>
           {configuredProviders.length > 0 ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-good/10 px-2 py-0.5 text-[length:var(--fs-2xs)] font-semibold text-good">
-              <CheckCircle2 className="size-3" aria-hidden />
+              <CheckCircle2Icon className="size-3" aria-hidden />
               {configuredProviders.length} connected
             </span>
           ) : null}
           <LearnLink href={`${profilePathForMode('jobs')}#integrations`} className="jobs-btn-soft">
             Account integrations
-            <ArrowUpRight className="size-3.5" aria-hidden />
+            <ArrowUpRightIcon className="size-3.5" aria-hidden />
           </LearnLink>
         </>
       }
@@ -351,7 +351,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
           role="status"
           className="flex items-center gap-2 py-3 text-[length:var(--fs-xs)] text-ink3"
         >
-          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          <Loader2Icon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
           Loading AI providers…
         </div>
       ) : (
@@ -474,24 +474,28 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                       className="min-w-0 flex-1 rounded-lg border border-edge bg-panel px-2.5 py-1.5 font-mono text-[length:var(--fs-xs)] text-ink"
                     />
                     <button
+                      tabIndex={0}
                       type="button"
                       className="jobs-btn-soft"
                       onClick={() => setShowKey((v) => !v)}
                       aria-label={showKey ? 'Hide key' : 'Show key'}
                     >
                       {showKey ? (
-                        <EyeOff className="size-3.5" aria-hidden />
+                        <EyeOffIcon className="size-3.5" aria-hidden />
                       ) : (
-                        <Eye className="size-3.5" aria-hidden />
+                        <EyeIcon className="size-3.5" aria-hidden />
                       )}
                     </button>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="jobs-btn-hue"
                       disabled={readOnly || saving || !apiKey.trim()}
                       onClick={() => void handleConnect()}
                     >
-                      {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+                      {saving ? (
+                        <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
+                      ) : null}
                       {saving ? 'Verifying…' : 'Connect'}
                     </button>
                   </div>
@@ -553,7 +557,7 @@ export function JobsAIKeysSection({ readOnly }: { readOnly: boolean }) {
                 }}
               />
               <p className="flex items-center gap-1 text-[length:var(--fs-2xs)] text-ink3">
-                <ShieldCheck className="size-3.5 shrink-0" aria-hidden />
+                <ShieldCheckIcon className="size-3.5 shrink-0" aria-hidden />
                 Verified with the provider, encrypted at rest, never shown again.
               </p>
             </div>

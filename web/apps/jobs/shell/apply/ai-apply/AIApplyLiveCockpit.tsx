@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ExternalLink, Pause, Play, Terminal, Zap } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  ExternalLinkIcon,
+  PauseIcon,
+  PlayIcon,
+  TerminalIcon,
+  ZapIcon,
+} from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { APPLY_CARDS } from '@jobs/jobsPaths';
 import { JobsLiveDot } from '@jobs/design/components/JobsCommandRow';
@@ -94,8 +103,8 @@ export function AIApplyLiveCockpit({
   defaultExpanded = false,
 }: AIApplyLiveCockpitProps) {
   const bridge = useCompanionBridge();
+  const { queryClient } = useAppRuntime();
   const [expandedTrace, setExpandedTrace] = useState(defaultExpanded);
-  const [telemetry, setTelemetry] = useState<CompanionTelemetry | null>(null);
   const [runningNow, setRunningNow] = useState(false);
   const [allowNote, setAllowNote] = useState<string | null>(null);
   const streamRef = useRef<HTMLOListElement>(null);
@@ -103,40 +112,31 @@ export function AIApplyLiveCockpit({
   const { getTelemetry, focusRunTab, runAiApplyNow, state: bridgeState } = bridge;
 
   const bridgeConnected = bridgeState.connected;
+  const telemetryEnabled = bridgeConnected && typeof getTelemetry === 'function';
+  const telemetryQuery = useQuery<CompanionTelemetry | null>(
+    {
+      queryKey: ['jobs', 'ai-apply', 'companion-telemetry', bridgeConnected],
+      enabled: telemetryEnabled,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        try {
+          return await getTelemetry(false);
+        } catch {
+          return null;
+        }
+      },
+      refetchInterval: (query) => {
+        const live = Boolean(activeRun || query.state.data?.active);
+        if (!live && !isEngineActive) return false;
+        return live ? 3000 : 12000;
+      },
+      refetchIntervalInBackground: false,
+    },
+    queryClient,
+  );
+  const telemetry = telemetryEnabled ? (telemetryQuery.data ?? null) : null;
   const hasLiveWorker = Boolean(activeRun || telemetry?.active);
-  useEffect(() => {
-    if (!bridgeConnected || typeof getTelemetry !== 'function') {
-      setTelemetry(null);
-      return;
-    }
-    let cancelled = false;
-    let pending = false;
-    const pull = async () => {
-      if (pending || cancelled) return;
-      pending = true;
-      try {
-        const next = await getTelemetry(false);
-        if (!cancelled) setTelemetry(next);
-      } catch {
-        if (!cancelled) setTelemetry(null);
-      } finally {
-        pending = false;
-      }
-    };
-    void pull();
-    if (!hasLiveWorker && !isEngineActive)
-      return () => {
-        cancelled = true;
-      };
-    const intervalMs = hasLiveWorker ? 3000 : 12000;
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') void pull();
-    }, intervalMs);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [bridgeConnected, hasLiveWorker, isEngineActive, getTelemetry]);
 
   const liveActive = telemetry?.active ?? null;
   const activeTitle = activeRun?.jobTitle || liveActive?.title || '';
@@ -297,7 +297,7 @@ export function AIApplyLiveCockpit({
       <div className="ai-console__head">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <span className="inline-flex shrink-0 items-center gap-1.5 text-[12px] font-semibold text-ink">
-            <Terminal className="size-3.5 text-ink3" aria-hidden />
+            <TerminalIcon className="size-3.5 text-ink3" aria-hidden />
             <JobsLiveDot
               label={statusLabel}
               tone={isRunning ? 'good' : state === 'idle' ? 'idle' : 'warn'}
@@ -327,12 +327,13 @@ export function AIApplyLiveCockpit({
         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           {activeRun && isRunning ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => void focusRunTab(activeRun.id)}
               className={APPLY_BTN_SOFT}
               title="Bring the employer tab AI Apply is working in to the front"
             >
-              <ExternalLink className="size-3" aria-hidden />
+              <ExternalLinkIcon className="size-3" aria-hidden />
               Show tab
             </button>
           ) : null}
@@ -355,6 +356,7 @@ export function AIApplyLiveCockpit({
           !needsScope &&
           onEnableRunner ? (
             <button
+              tabIndex={busy ? -1 : 0}
               type="button"
               disabled={busy}
               onClick={onEnableRunner}
@@ -365,18 +367,20 @@ export function AIApplyLiveCockpit({
           ) : null}
           {!isRunning && queuedCount > 0 && isEngineActive && bridgeConnected && runnerEnabled ? (
             <button
+              tabIndex={runningNow || busy ? -1 : 0}
               type="button"
               disabled={runningNow || busy}
               onClick={() => void handleRunNowClick()}
               className={APPLY_BTN_SOFT}
               title="Ask the extension to start the next queued application now"
             >
-              <Zap className="size-3" aria-hidden />
+              <ZapIcon className="size-3" aria-hidden />
               {runningNow ? 'Starting…' : 'Start next'}
             </button>
           ) : null}
           {showLog ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setExpandedTrace(!expandedTrace)}
               aria-expanded={expandedTrace}
@@ -385,13 +389,14 @@ export function AIApplyLiveCockpit({
               className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 font-mono text-[11px] font-medium tabular-nums text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
             >
               Stream ({liveLog.length})
-              <ChevronDown
+              <ChevronDownIcon
                 className={cn('size-3 transition-transform', expandedTrace && 'rotate-180')}
                 aria-hidden
               />
             </button>
           ) : null}
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             id={toggleId}
             disabled={busy}
@@ -406,11 +411,11 @@ export function AIApplyLiveCockpit({
           >
             {isEngineActive ? (
               <>
-                <Pause className="size-3" aria-hidden /> Pause
+                <PauseIcon className="size-3" aria-hidden /> Pause
               </>
             ) : (
               <>
-                <Play className="size-3" aria-hidden /> Resume
+                <PlayIcon className="size-3" aria-hidden /> Resume
               </>
             )}
           </button>

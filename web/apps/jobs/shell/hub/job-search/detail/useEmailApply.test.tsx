@@ -1,6 +1,9 @@
 /** @vitest-environment happy-dom */
 import { act, cleanup, render, renderHook, screen, fireEvent } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import type { Application, JobDetail } from '@jobs/shell/jobs/data/jobsApi';
 
 const applyByEmail = vi.fn();
@@ -37,25 +40,32 @@ const application = {
   kitReady: true,
 } as unknown as Application;
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+
 function setup() {
   const notices: (JobDrawerNotice | null)[] = [];
   const onApplicationUpdated = vi.fn();
   const applyInFlight = { current: false };
-  const hook = renderHook(() =>
-    useEmailApply({
-      jobId: 'job-1',
-      job,
-      application,
-      canWrite: true,
-      guestSave: false,
-      applying: false,
-      applyInFlight,
-      setApplying: vi.fn(),
-      setNotice: (notice) => notices.push(notice),
-      leftRole: () => false,
-      creditsLeft: (n) => ` — ${n} application credits left`,
-      onApplicationUpdated,
-    }),
+  const hook = renderHook(
+    () =>
+      useEmailApply({
+        jobId: 'job-1',
+        job,
+        application,
+        canWrite: true,
+        guestSave: false,
+        applying: false,
+        applyInFlight,
+        setApplying: vi.fn(),
+        setNotice: (notice) => notices.push(notice),
+        leftRole: () => false,
+        creditsLeft: (n) => ` — ${n} application credits left`,
+        onApplicationUpdated,
+      }),
+    { wrapper },
   );
   return { hook, notices, onApplicationUpdated, applyInFlight };
 }
@@ -65,11 +75,12 @@ async function send(hook: ReturnType<typeof setup>['hook']) {
   expect(hook.result.current.confirming).toBe(true);
   await act(async () => {
     hook.result.current.confirm();
-    await vi.waitFor(() => expect(outboxSnapshot()).toHaveLength(0));
+    await vi.waitFor(() => expect(outboxSnapshot(runtime)).toHaveLength(0));
   });
 }
 
 beforeEach(() => {
+  runtime = createTestRuntime();
   applyByEmail.mockReset();
   notifyCreditsChanged.mockReset();
   setUndoSeconds(0);
@@ -179,7 +190,7 @@ describe('useEmailApply', () => {
     act(() => hook.result.current.request());
     await act(async () => {
       hook.result.current.confirm();
-      await vi.waitFor(() => expect(outboxSnapshot()[0]?.status).toBe('failed'));
+      await vi.waitFor(() => expect(outboxSnapshot(runtime)[0]?.status).toBe('failed'));
     });
     expect(notices.at(-1)).toEqual({ kind: 'err', text: 'Not enough apply credits' });
   });

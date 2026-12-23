@@ -60,8 +60,6 @@ export const READABLE_DATE_TIME: Intl.DateTimeFormatOptions = {
   timeStyle: 'short',
 };
 
-const dateTimeFormats = new Map<string, Intl.DateTimeFormat>();
-
 export function formatDateTime(iso: string, options?: Intl.DateTimeFormatOptions): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return 'Invalid Date';
@@ -73,13 +71,7 @@ export function formatDateTime(iso: string, options?: Intl.DateTimeFormatOptions
     minute: 'numeric',
     second: 'numeric',
   };
-  const key = JSON.stringify(resolved);
-  let fmt = dateTimeFormats.get(key);
-  if (!fmt) {
-    fmt = new Intl.DateTimeFormat(undefined, resolved);
-    dateTimeFormats.set(key, fmt);
-  }
-  return fmt.format(date);
+  return new Intl.DateTimeFormat(undefined, resolved).format(date);
 }
 
 export function useLatestRequest() {

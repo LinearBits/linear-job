@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react';
-import { MailPlus, Trash2 } from 'lucide-react';
+import { MailPlusIcon, Trash2Icon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
@@ -140,7 +140,7 @@ export function EmployerTeamPanel({
             loading={saving === 'invite'}
             disabled={saving === 'invite' || !inviteEmail.trim()}
           >
-            <MailPlus className="size-4" aria-hidden />
+            <MailPlusIcon className="size-4" aria-hidden />
             Invite
           </Button>
         </form>
@@ -211,7 +211,7 @@ export function EmployerTeamPanel({
                   disabled={saving === `member:${member.id}`}
                   onClick={() => onRemoveMember(member)}
                 >
-                  <Trash2 className="size-4" aria-hidden />
+                  <Trash2Icon className="size-4" aria-hidden />
                 </Button>
               </>
             ) : (

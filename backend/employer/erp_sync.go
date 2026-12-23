@@ -398,20 +398,9 @@ func (s *ERPSync) reconcileOnce(ctx context.Context) {
 	if !s.enabled(ctx) {
 		return
 	}
-	conn, err := s.repo.db.Pool().Acquire(ctx)
-	if err != nil {
+	if _, err := s.repo.withERPReconcileLock(ctx, erpReconcileLockKey, s.Reconcile); err != nil {
 		slog.Warn("jobs: erp reconcile could not acquire a connection", "error", err)
-		return
 	}
-	defer conn.Release()
-	var locked bool
-	if err := conn.QueryRow(ctx, `select pg_try_advisory_lock($1)`, erpReconcileLockKey).Scan(&locked); err != nil || !locked {
-		return
-	}
-	defer func() {
-		_, _ = conn.Exec(context.WithoutCancel(ctx), `select pg_advisory_unlock($1)`, erpReconcileLockKey)
-	}()
-	s.Reconcile(ctx)
 }
 
 // HandleERPEvent brings an ERP hire of a mirrored application back to Jobs.

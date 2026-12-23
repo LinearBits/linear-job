@@ -43,10 +43,17 @@ func (r *Repository) EnableApplyInbox(ctx context.Context, profileID, domain str
 	if local != "" && address != "" && !legacyApplyInboxLocal.MatchString(local) {
 		return r.setApplyInbox(ctx, pid, local, address)
 	}
-	var accountName, accountEmail string
-	if err := r.db.Pool().QueryRow(ctx, `select coalesce(display_name, ''), coalesce(email, '') from public.profiles where id = $1`, pid).Scan(&accountName, &accountEmail); err != nil {
+	if r.profileLookup == nil {
+		return ApplicantProfile{}, errors.New("profile lookup is required")
+	}
+	accountProfile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
 		return ApplicantProfile{}, err
 	}
+	if accountProfile == nil {
+		return ApplicantProfile{}, pgx.ErrNoRows
+	}
+	accountName, accountEmail := accountProfile.DisplayName, accountProfile.Email
 	if existing != nil {
 		accountName = firstNonBlank(existing.FullName, accountName)
 		accountEmail = firstNonBlank(existing.Email, accountEmail)
@@ -169,35 +176,39 @@ func existingApplyInboxIdentity(profile *ApplicantProfile, domain string) (strin
 	return local, address
 }
 
-// inboxOwnerByLocalSQL resolves an apply alias to an account that may still
-// receive mail. Host erasure leaves a profile suspended, anonymous, emailless
-// and named 'Deleted user' (the marker its legacy scrub tests), so an erased
-// account stays out even if it is later unsuspended.
+// inboxOwnerByLocalSQL resolves an apply alias to its owning profile id.
+// Caller checks profileLookup for suspension and erasure markers.
 const inboxOwnerByLocalSQL = `
-select pr.id
-  from public.profiles pr
- where pr.id = coalesce(
-         (select p.profile_id from linear_job.jobtrace_applicant_profile p
-           where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
-         (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1))
-   and pr.account_status <> 'suspended'
-   and not (pr.is_anonymous and pr.email is null and pr.display_name = 'Deleted user')`
+select coalesce(
+  (select p.profile_id from linear_job.jobtrace_applicant_profile p
+    where p.apply_inbox_local_part = $1 and p.apply_inbox_local_part <> ''),
+  (select a.profile_id from linear_job.jobtrace_apply_inbox_aliases a where a.local_part = $1)
+)`
 
 func (r *Repository) GetApplicantProfileByInboxLocal(ctx context.Context, localPart string) (*ApplicantProfile, error) {
+	if r.profileLookup == nil {
+		return nil, errors.New("profile lookup is required")
+	}
 	localPart = strings.TrimSpace(strings.ToLower(localPart))
 	if localPart == "" {
 		return nil, nil
 	}
-	// Runs on every inbound mail, so each branch is one index lookup (the
-	// generated query's OR EXISTS scans every profile). The explicit <> ''
-	// lets a generic plan use the partial unique index.
+	// Runs on every inbound mail, so each branch is one index lookup.
+	// The explicit <> '' lets a generic plan use the partial unique index.
 	var pid pgtype.UUID
 	err := r.db.Pool().QueryRow(ctx, inboxOwnerByLocalSQL, localPart).Scan(&pid)
-	if database.IsNoRows(err) {
+	if database.IsNoRows(err) || !pid.Valid {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, database.PgUUIDString(pid))
+	if err != nil {
+		return nil, err
+	}
+	if profile == nil || profile.AccountStatus == "suspended" || profile.IsErased() {
+		return nil, nil
 	}
 	row, err := r.db.Q.GetJobtraceApplicantProfile(ctx, pid)
 	if database.IsNoRows(err) {
@@ -287,18 +298,24 @@ func (r *Repository) IsCandidateAddress(ctx context.Context, profileID, address 
 	if err != nil {
 		return false, err
 	}
+	if r.profileLookup == nil {
+		return false, errors.New("profile lookup is required")
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
+		return false, err
+	}
+	matchesProfileEmail := profile != nil && strings.EqualFold(strings.TrimSpace(profile.Email), address)
 	var own bool
 	err = r.db.Pool().QueryRow(ctx, `
-select exists (
-  select 1 from public.profiles p where p.id = $1 and lower(btrim(p.email)) = $2
-  union all
+select ($3::boolean or exists (
   select 1 from linear_job.jobtrace_applicant_profile a where a.profile_id = $1 and lower(btrim(a.email)) = $2
-) and not exists (
+)) and not exists (
   select 1 from linear_job.jobtrace_applicant_profile a
    where a.profile_id = $1 and lower(btrim(a.apply_inbox_address)) = $2
   union all
   select 1 from linear_job.jobtrace_apply_inbox_aliases x where x.profile_id = $1 and lower(btrim(x.address)) = $2
-)`, pid, address).Scan(&own)
+)`, pid, address, matchesProfileEmail).Scan(&own)
 	return own, err
 }
 

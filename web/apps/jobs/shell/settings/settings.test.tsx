@@ -83,7 +83,11 @@ vi.mock('./portalIdentityApi', () => ({
   })),
 }));
 vi.mock('@jobs/shell/pipeline/inbox/MailForwardingMenu', () => ({
-  MailForwardingMenu: () => <button type="button">Forwarding</button>,
+  MailForwardingMenu: () => (
+    <button tabIndex={0} type="button">
+      Forwarding
+    </button>
+  ),
   MailForwardingFields: () => <div>Forwarding fields</div>,
 }));
 vi.mock('@jobs/shell/pipeline/inbox/mailActionsApi', async (importOriginal) => {

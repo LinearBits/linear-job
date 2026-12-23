@@ -10,6 +10,7 @@
  * best-effort bullets.
  */
 
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
 import { extractSkillNames } from './skillSpans';
 
 const HTML_BREAK_RE = /<(?:br\s*\/?|\/p|\/ul|\/ol|\/div|\/h[1-6]|\/tr|\/blockquote)[^>]*>/gi;
@@ -163,8 +164,8 @@ function pushUnique(list: string[], value: string): void {
 const MAX_SKILLS = 28;
 
 /** Detect tech skills present in a chunk of text (title or body), by display name. */
-export function extractSkills(text: string): string[] {
-  return extractSkillNames(text, MAX_SKILLS);
+export function extractSkills(text: string, runtime?: AppRuntime): string[] {
+  return extractSkillNames(text, MAX_SKILLS, runtime);
 }
 
 // ─── highlights ─────────────────────────────────────────────────────────────

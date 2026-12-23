@@ -25,7 +25,7 @@ type OutboxItem struct {
 }
 
 func (h *Handler) handleAdminOutboxList(w http.ResponseWriter, r *http.Request) {
-	repo, ok := h.adminRepo(w, r)
+	store, ok := h.adminStore(w, r)
 	if !ok {
 		return
 	}
@@ -46,7 +46,7 @@ func (h *Handler) handleAdminOutboxList(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteErr(w, http.StatusBadRequest, "invalid outbox state filter")
 		return
 	}
-	items, total, err := repo.ListOutboxDeadLettersByState(r.Context(), kind, state, limit, offset)
+	items, total, err := store.ListOutboxDeadLettersByState(r.Context(), kind, state, limit, offset)
 	if err != nil {
 		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 		return
@@ -73,7 +73,7 @@ func outboxRetryErrorStatus(err error) (int, string, bool) {
 }
 
 func (h *Handler) handleAdminOutboxRetry(w http.ResponseWriter, r *http.Request) {
-	repo, ok := h.adminRepo(w, r)
+	store, ok := h.adminStore(w, r)
 	if !ok {
 		return
 	}
@@ -87,7 +87,7 @@ func (h *Handler) handleAdminOutboxRetry(w http.ResponseWriter, r *http.Request)
 		httputil.WriteErr(w, http.StatusBadRequest, "kind must be notification or forward")
 		return
 	}
-	err := repo.RetryOutboxItem(r.Context(), kind, r.PathValue("id"))
+	err := store.RetryOutboxItem(r.Context(), kind, r.PathValue("id"))
 	if status, msg, handled := outboxRetryErrorStatus(err); handled {
 		httputil.WriteErr(w, status, msg)
 		return

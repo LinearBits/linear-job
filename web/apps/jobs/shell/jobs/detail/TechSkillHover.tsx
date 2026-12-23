@@ -17,19 +17,20 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  ArrowUpRight,
-  BookOpen,
-  CheckCircle2,
-  FileText,
-  Info,
-  MessageSquare,
-  Plus,
-  Sparkles,
+  ArrowUpRightIcon,
+  BookOpenIcon,
+  CheckCircle2Icon,
+  FileTextIcon,
+  InfoIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  SparklesIcon,
 } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { navigateToAppUrl, pagePath } from '@/lib/navigation/appRoute';
 import { cn } from '@/lib/utils/cn';
 import { useSkillVocabulary } from '@/shell/resume-insight/useSkillVocabulary';
-import { TechSkillIcon } from '@/surfaces/learning/learn/tech/TechSkillIcon';
+import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
   HoverCardPanel,
   useHoverCardController,
@@ -66,6 +67,7 @@ export function TechSkillHoverBody({
   onAddSkill?: (skillName: string) => void;
   inResume?: boolean;
 }) {
+  const runtime = useAppRuntime();
   const { encyclopediaOn } = useSkillVocabulary();
   const [pivotedKey, setPivotedKey] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<HoverTab>('overview');
@@ -76,8 +78,8 @@ export function TechSkillHoverBody({
   }, [skillKey]);
 
   const effectiveKey = pivotedKey ?? skillKey;
-  const entry = encyclopediaOn ? skillEntryFor(effectiveKey) : null;
-  const label = entry?.name || skillLabel(effectiveKey);
+  const entry = encyclopediaOn ? skillEntryFor(effectiveKey, runtime) : null;
+  const label = entry?.name || skillLabel(effectiveKey, runtime);
   const summary = entry?.summary || `${label} — a technology this mentions.`;
   const signals = entry?.resumeSignals ?? null;
   const reviewPoints = entry?.reviewPoints?.slice(0, 3) ?? [];
@@ -107,7 +109,7 @@ export function TechSkillHoverBody({
         <div className="flex items-center gap-2 min-w-0">
           <span className="tech-skill-hover__icon-badge">
             <TechSkillIcon
-              skillId={skillIdFor(effectiveKey) ?? entry?.id ?? undefined}
+              skillId={skillIdFor(effectiveKey, runtime) ?? entry?.id ?? undefined}
               lucideName={entry?.icon}
               size="sm"
             />
@@ -120,6 +122,7 @@ export function TechSkillHoverBody({
               ) : null}
               {pivotedKey ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => {
                     setPivotedKey(null);
@@ -152,6 +155,7 @@ export function TechSkillHoverBody({
       {entry && (hasSignalsTab || hasInterviewTab || hasCheatSheetTab) ? (
         <div className="tech-skill-hover__tabs" role="tablist" aria-label="Skill insights">
           <button
+            tabIndex={0}
             type="button"
             role="tab"
             aria-selected={activeTab === 'overview'}
@@ -161,11 +165,12 @@ export function TechSkillHoverBody({
               activeTab === 'overview' && 'tech-skill-hover__tab--active',
             )}
           >
-            <BookOpen className="h-3 w-3" aria-hidden />
+            <BookOpenIcon className="h-3 w-3" aria-hidden />
             Overview
           </button>
           {hasSignalsTab ? (
             <button
+              tabIndex={0}
               type="button"
               role="tab"
               aria-selected={activeTab === 'signals'}
@@ -175,12 +180,13 @@ export function TechSkillHoverBody({
                 activeTab === 'signals' && 'tech-skill-hover__tab--active',
               )}
             >
-              <FileText className="h-3 w-3" aria-hidden />
+              <FileTextIcon className="h-3 w-3" aria-hidden />
               Resume Signals
             </button>
           ) : null}
           {hasInterviewTab ? (
             <button
+              tabIndex={0}
               type="button"
               role="tab"
               aria-selected={activeTab === 'interview'}
@@ -190,12 +196,13 @@ export function TechSkillHoverBody({
                 activeTab === 'interview' && 'tech-skill-hover__tab--active',
               )}
             >
-              <MessageSquare className="h-3 w-3" aria-hidden />
+              <MessageSquareIcon className="h-3 w-3" aria-hidden />
               Interview & Pitfalls
             </button>
           ) : null}
           {hasCheatSheetTab ? (
             <button
+              tabIndex={0}
               type="button"
               role="tab"
               aria-selected={activeTab === 'cheatsheet'}
@@ -205,7 +212,7 @@ export function TechSkillHoverBody({
                 activeTab === 'cheatsheet' && 'tech-skill-hover__tab--active',
               )}
             >
-              <Sparkles className="h-3 w-3" aria-hidden />
+              <SparklesIcon className="h-3 w-3" aria-hidden />
               Terms ({cheatSheet.length})
             </button>
           ) : null}
@@ -223,7 +230,7 @@ export function TechSkillHoverBody({
               <ul className="space-y-1 text-[11px] text-ink2">
                 {whenToUse.map((item) => (
                   <li key={item} className="flex items-start gap-1.5">
-                    <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
+                    <CheckCircle2Icon className="mt-0.5 h-3 w-3 shrink-0 text-good" aria-hidden />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -251,6 +258,7 @@ export function TechSkillHoverBody({
                   const relName = skillLabel(rel.toId);
                   return (
                     <button
+                      tabIndex={0}
                       key={`${rel.kind}-${rel.toId}`}
                       type="button"
                       onClick={() => {
@@ -309,7 +317,7 @@ export function TechSkillHoverBody({
                 className="inline-flex items-center gap-0.5 font-medium text-ink2 hover:text-ink hover:underline"
               >
                 Open in Encyclopedia
-                <ArrowUpRight className="h-3 w-3" aria-hidden />
+                <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
               </a>
               <a
                 href={practiceHref}
@@ -317,7 +325,7 @@ export function TechSkillHoverBody({
                 className="inline-flex items-center gap-0.5 font-medium text-accent hover:underline"
               >
                 Practice Qs
-                <ArrowUpRight className="h-3 w-3" aria-hidden />
+                <ArrowUpRightIcon className="h-3 w-3" aria-hidden />
               </a>
             </div>
           ) : (
@@ -325,11 +333,12 @@ export function TechSkillHoverBody({
           )}
           {onAddSkill && !inResume ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => onAddSkill(label)}
               className="inline-flex h-7 items-center gap-1 rounded-md border border-edge bg-panel px-2 text-[11px] font-medium text-ink2 transition-colors hover:bg-panel2 hover:text-ink"
             >
-              <Plus className="h-3 w-3" aria-hidden />
+              <PlusIcon className="h-3 w-3" aria-hidden />
               Add to Résumé
             </button>
           ) : null}
@@ -350,7 +359,7 @@ export function SkillTextMark({ phrase, skillKey }: { phrase: string; skillKey: 
       aria-haspopup="dialog"
     >
       {phrase}
-      <Info className="tech-skill-mark__icon" aria-hidden />
+      <InfoIcon className="tech-skill-mark__icon" aria-hidden />
     </mark>
   );
 }
@@ -371,7 +380,8 @@ export function SkillChipMark({
   showInfo?: boolean;
   className?: string;
 }) {
-  const label = skillLabel(name);
+  const runtime = useAppRuntime();
+  const label = skillLabel(name, runtime);
   return (
     <span
       className={cn('tech-skill-chip-mark', missing && 'tech-skill-chip-mark--missing', className)}
@@ -383,21 +393,24 @@ export function SkillChipMark({
     >
       {withIcon ? (
         <TechSkillIcon
-          skillId={skillIdFor(name) ?? undefined}
-          lucideName={skillEntryFor(name)?.icon}
+          skillId={skillIdFor(name, runtime) ?? undefined}
+          lucideName={skillEntryFor(name, runtime)?.icon}
           size="2xs"
         />
       ) : null}
       <span className="truncate">{label}</span>
-      {showInfo ? <Info className="tech-skill-chip-mark__icon" aria-hidden /> : null}
+      {showInfo ? <InfoIcon className="tech-skill-chip-mark__icon" aria-hidden /> : null}
     </span>
   );
 }
 
 /** Wrap skill mentions in SkillTextMark (longest match wins on overlap). */
-export function highlightJobSkills(text: string): ReactNode {
+export function highlightJobSkills(
+  text: string,
+  runtime?: Parameters<typeof findSkillSpans>[1],
+): ReactNode {
   if (!text) return text;
-  const spans = findSkillSpans(text);
+  const spans = findSkillSpans(text, runtime);
   if (spans.length === 0) return text;
 
   const nodes: ReactNode[] = [];

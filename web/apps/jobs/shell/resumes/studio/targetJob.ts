@@ -139,18 +139,11 @@ const ACRONYM_STOP = new Set([
 const REQUIREMENT_LINE =
   /\b(require[sd]?|requirements?|must|qualifications?|you have|you bring|experience (with|in)|proficien|expert|strong)\b/i;
 
-const GLOBAL_TERM_CACHE = new WeakMap<RegExp, RegExp>();
-
 function globalTermRegex(pattern: RegExp): RegExp {
-  let global = GLOBAL_TERM_CACHE.get(pattern);
-  if (!global) {
-    global = new RegExp(
-      pattern.source,
-      pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
-    );
-    GLOBAL_TERM_CACHE.set(pattern, global);
-  }
-  return global;
+  return new RegExp(
+    pattern.source,
+    pattern.flags.includes('g') ? pattern.flags : `${pattern.flags}g`,
+  );
 }
 
 /**

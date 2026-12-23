@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { AppRuntime } from '@/lib/runtime/appRuntimeTypes';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { listResumeFormats } from './data/resumesApi';
 import {
   FALLBACK_RESUME_FORMAT_CATALOG,
@@ -13,48 +16,20 @@ import {
 } from './data/resumeFormats';
 
 /**
- * The catalog is process-wide and changes only when the reader service comes up
- * or goes down, so it is cached module-side and shared by every upload surface.
- * A single in-flight promise keeps concurrent mounts to one request.
+ * The catalog is shared per runtime in TanStack Query and changes only when the
+ * reader service comes up or goes down.
  */
 export const RESUME_FORMAT_CATALOG_TTL_MS = 5 * 60_000;
 export const DEGRADED_RESUME_FORMAT_RETRY_MS = 15_000;
 
-let cachedCatalog: ResumeFormatCatalog | null = null;
-let cachedAt = 0;
-let inFlight: Promise<ResumeFormatCatalog> | null = null;
+export const RESUME_FORMAT_QUERY_KEY = ['resumes', 'formats'] as const;
 
-export function resetResumeFormatCatalogCacheForTests(): void {
-  cachedCatalog = null;
-  cachedAt = 0;
-  inFlight = null;
+export function resetResumeFormatCatalogCacheForTests(runtime?: AppRuntime): void {
+  runtime?.queryClient.removeQueries({ queryKey: RESUME_FORMAT_QUERY_KEY });
 }
 
 function catalogTtl(catalog: ResumeFormatCatalog): number {
   return catalog.available ? RESUME_FORMAT_CATALOG_TTL_MS : DEGRADED_RESUME_FORMAT_RETRY_MS;
-}
-
-function cacheIsFresh(now = Date.now()): boolean {
-  return cachedCatalog !== null && now - cachedAt < catalogTtl(cachedCatalog);
-}
-
-function loadCatalog(): Promise<ResumeFormatCatalog> {
-  if (cachedCatalog && cacheIsFresh()) return Promise.resolve(cachedCatalog);
-  inFlight ??= listResumeFormats()
-    .then((catalog) => {
-      cachedCatalog = catalog;
-      cachedAt = Date.now();
-      return catalog;
-    })
-    .catch(() => {
-      cachedCatalog = FALLBACK_RESUME_FORMAT_CATALOG;
-      cachedAt = Date.now();
-      return cachedCatalog;
-    })
-    .finally(() => {
-      inFlight = null;
-    });
-  return inFlight;
 }
 
 export interface ResumeFormatsState {
@@ -82,30 +57,31 @@ export interface ResumeFormatsState {
  * and asks the server for nothing.
  */
 export function useResumeFormats(enabled = true): ResumeFormatsState {
-  const [catalog, setCatalog] = useState<ResumeFormatCatalog>(
-    cachedCatalog ?? FALLBACK_RESUME_FORMAT_CATALOG,
+  const runtime = useAppRuntime();
+  const query = useQuery(
+    {
+      queryKey: RESUME_FORMAT_QUERY_KEY,
+      queryFn: () => listResumeFormats().catch(() => FALLBACK_RESUME_FORMAT_CATALOG),
+      enabled,
+      staleTime: (q) => catalogTtl(q.state.data ?? FALLBACK_RESUME_FORMAT_CATALOG),
+      gcTime: RESUME_FORMAT_CATALOG_TTL_MS * 2,
+    },
+    runtime.queryClient,
   );
-  const [loading, setLoading] = useState(!cacheIsFresh());
+  const catalog = query.data ?? FALLBACK_RESUME_FORMAT_CATALOG;
+  const loading = enabled && query.isPending;
+  const refetchRef = useRef(query.refetch);
+  refetchRef.current = query.refetch;
 
   useEffect(() => {
-    if (!enabled) return;
-    let alive = true;
-    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
-    const refresh = async () => {
-      if (!cacheIsFresh()) setLoading(true);
-      const loaded = await loadCatalog();
-      if (!alive) return;
-      setCatalog(loaded);
-      setLoading(false);
-      const age = Math.max(0, Date.now() - cachedAt);
-      refreshTimer = setTimeout(() => void refresh(), Math.max(1, catalogTtl(loaded) - age));
-    };
-    void refresh();
-    return () => {
-      alive = false;
-      if (refreshTimer) clearTimeout(refreshTimer);
-    };
-  }, [enabled]);
+    if (!enabled || !query.data) return;
+    const age = Math.max(0, Date.now() - query.dataUpdatedAt);
+    const delay = Math.max(1, catalogTtl(query.data) - age);
+    const timer = setTimeout(() => {
+      void refetchRef.current();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [enabled, query.data, query.dataUpdatedAt]);
 
   return useMemo(() => {
     const accepted = withPortableImports(catalog.formats);

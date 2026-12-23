@@ -1,24 +1,24 @@
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  BadgeCheck,
-  BriefcaseBusiness,
-  Brain,
-  Check,
-  Copy,
-  Download,
-  FileUp,
-  Globe,
-  GraduationCap,
-  ListChecks,
-  Loader2,
-  PencilLine,
-  Sparkles,
-  SquarePen,
-  Star,
-  Trash2,
-  Wand2,
-  X,
+  AlertTriangleIcon,
+  BadgeCheckIcon,
+  BriefcaseBusinessIcon,
+  BrainIcon,
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileUpIcon,
+  GlobeIcon,
+  GraduationCapIcon,
+  ListChecksIcon,
+  Loader2Icon,
+  PencilLineIcon,
+  SparklesIcon,
+  SquarePenIcon,
+  StarIcon,
+  Trash2Icon,
+  Wand2Icon,
+  XIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
@@ -50,7 +50,11 @@ function initials(text: string): string {
   return letters.filter(Boolean).join('').toUpperCase() || 'CV';
 }
 
-const STATUS_ICON = { warn: AlertTriangle, bad: AlertTriangle, neutral: BadgeCheck } as const;
+const STATUS_ICON = {
+  warn: AlertTriangleIcon,
+  bad: AlertTriangleIcon,
+  neutral: BadgeCheckIcon,
+} as const;
 
 /**
  * One source résumé as a flat card: the page as its thumbnail, the strength
@@ -226,6 +230,7 @@ export function ResumeCard({
                 className="resume-card__rename"
               />
               <button
+                tabIndex={0}
                 type="submit"
                 disabled={savingRename || !draftTitle.trim()}
                 aria-label="Save name"
@@ -233,12 +238,13 @@ export function ResumeCard({
                 data-icon-only
               >
                 {savingRename ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  <CheckIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
               </button>
               <button
+                tabIndex={savingRename ? -1 : 0}
                 type="button"
                 onClick={cancelRename}
                 disabled={savingRename}
@@ -246,7 +252,7 @@ export function ResumeCard({
                 className="jobs-btn-soft"
                 data-icon-only
               >
-                <X className="h-3.5 w-3.5" aria-hidden />
+                <XIcon className="h-3.5 w-3.5" aria-hidden />
               </button>
             </form>
           ) : (
@@ -256,6 +262,7 @@ export function ResumeCard({
               </h3>
               {onRename ? (
                 <button
+                  tabIndex={busy ? -1 : 0}
                   ref={renameButtonRef}
                   type="button"
                   onClick={() => {
@@ -267,7 +274,7 @@ export function ResumeCard({
                   aria-label={`Rename ${displayTitle}`}
                   className="resume-card__icon"
                 >
-                  <PencilLine className="h-3 w-3" aria-hidden />
+                  <PencilLineIcon className="h-3 w-3" aria-hidden />
                 </button>
               ) : null}
             </div>
@@ -308,13 +315,13 @@ export function ResumeCard({
                 title="A new reading of your file is ready — open the résumé to review it"
                 aria-hidden
               >
-                <ListChecks className="h-3 w-3" />
+                <ListChecksIcon className="h-3 w-3" />
                 Review reading
               </span>
             ) : null}
             {summary.isPublic ? (
               <span className="resume-card__chip resume-card__chip--public" aria-hidden>
-                <Globe className="h-3 w-3" />
+                <GlobeIcon className="h-3 w-3" />
                 Public
               </span>
             ) : null}
@@ -323,7 +330,7 @@ export function ResumeCard({
                 className="resume-card__chip resume-card__chip--default"
                 title="Main résumé — synced to Job Companion, Job Search, Home and AI Apply"
               >
-                <Star className="h-3 w-3" fill="currentColor" aria-hidden />
+                <StarIcon className="h-3 w-3" fill="currentColor" aria-hidden />
                 Main
               </span>
             ) : null}
@@ -382,6 +389,7 @@ export function ResumeCard({
 
         <div className="resume-card__actions">
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             onClick={onOpen}
             disabled={busy}
@@ -390,13 +398,14 @@ export function ResumeCard({
             aria-current={current ? 'true' : undefined}
           >
             {opening === 'editor' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <SquarePen className="h-3.5 w-3.5" aria-hidden />
+              <SquarePenIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             Open
           </button>
           <button
+            tabIndex={busy ? -1 : 0}
             type="button"
             onClick={onTailor}
             disabled={busy}
@@ -405,9 +414,9 @@ export function ResumeCard({
             title="Tailor a copy of this résumé to a job"
           >
             {opening === 'tailor' ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+              <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
             ) : (
-              <Sparkles className="h-3.5 w-3.5" aria-hidden />
+              <SparklesIcon className="h-3.5 w-3.5" aria-hidden />
             )}
             Tailor
           </button>
@@ -429,7 +438,7 @@ export function ResumeCard({
                   <>
                     {onMakeDefault && !isDefault ? (
                       <MenuItem
-                        icon={Star}
+                        icon={StarIcon}
                         label="Set as main"
                         hint="Sync to Job Companion, Job Search, Home and AI Apply"
                         close={close}
@@ -439,7 +448,7 @@ export function ResumeCard({
                     ) : null}
                     {onImprove ? (
                       <MenuItem
-                        icon={Wand2}
+                        icon={Wand2Icon}
                         label="Improve"
                         hint="See your score and suggested edits"
                         close={close}
@@ -449,7 +458,7 @@ export function ResumeCard({
                     ) : null}
                     {onMatches ? (
                       <MenuItem
-                        icon={BriefcaseBusiness}
+                        icon={BriefcaseBusinessIcon}
                         label="Matching jobs"
                         hint="Rank recent openings with your LLM"
                         close={close}
@@ -459,7 +468,7 @@ export function ResumeCard({
                     ) : null}
                     {onInsights ? (
                       <MenuItem
-                        icon={Brain}
+                        icon={BrainIcon}
                         label="Insights"
                         close={close}
                         disabled={busy}
@@ -468,7 +477,7 @@ export function ResumeCard({
                     ) : null}
                     {onPractice ? (
                       <MenuItem
-                        icon={GraduationCap}
+                        icon={GraduationCapIcon}
                         label="Practice"
                         close={close}
                         disabled={busy}
@@ -478,7 +487,7 @@ export function ResumeCard({
                     {hasTools && hasFileActions ? <hr className="my-1 border-edge" /> : null}
                     {onUpdateFile ? (
                       <MenuItem
-                        icon={FileUp}
+                        icon={FileUpIcon}
                         label="Update from a file"
                         close={close}
                         disabled={busy}
@@ -488,7 +497,7 @@ export function ResumeCard({
                     ) : null}
                     {onDuplicate ? (
                       <MenuItem
-                        icon={Copy}
+                        icon={CopyIcon}
                         label="Duplicate"
                         close={close}
                         disabled={busy}
@@ -497,7 +506,7 @@ export function ResumeCard({
                     ) : null}
                     {canDownload ? (
                       <MenuItem
-                        icon={Download}
+                        icon={DownloadIcon}
                         label="Download original"
                         close={close}
                         disabled={busy}
@@ -506,7 +515,7 @@ export function ResumeCard({
                     ) : null}
                     {canWrite ? (
                       <MenuItem
-                        icon={Trash2}
+                        icon={Trash2Icon}
                         label="Delete"
                         close={close}
                         disabled={busy}
@@ -522,6 +531,7 @@ export function ResumeCard({
               <>
                 {onPractice ? (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     onClick={onPractice}
                     disabled={busy}
@@ -529,11 +539,12 @@ export function ResumeCard({
                     aria-label={`Practice with LinearBits: ${summary.title}`}
                     title="Practice with LinearBits"
                   >
-                    <GraduationCap className="h-3.5 w-3.5" aria-hidden />
+                    <GraduationCapIcon className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 ) : null}
                 {onDuplicate ? (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     onClick={onDuplicate}
                     disabled={busy}
@@ -542,14 +553,15 @@ export function ResumeCard({
                     title="Duplicate"
                   >
                     {duplicating ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     ) : (
-                      <Copy className="h-3.5 w-3.5" aria-hidden />
+                      <CopyIcon className="h-3.5 w-3.5" aria-hidden />
                     )}
                   </button>
                 ) : null}
                 {canDownload ? (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     onClick={onDownloadSource}
                     disabled={busy}
@@ -557,11 +569,12 @@ export function ResumeCard({
                     aria-label={`Download original file for ${summary.title}`}
                     title="Download original file"
                   >
-                    <Download className="h-3.5 w-3.5" aria-hidden />
+                    <DownloadIcon className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 ) : null}
                 {canWrite ? (
                   <button
+                    tabIndex={busy ? -1 : 0}
                     type="button"
                     onClick={onDelete}
                     disabled={busy}
@@ -569,7 +582,7 @@ export function ResumeCard({
                     aria-label={`Delete ${summary.title}`}
                     title="Delete"
                   >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                    <Trash2Icon className="h-3.5 w-3.5" aria-hidden />
                   </button>
                 ) : null}
               </>

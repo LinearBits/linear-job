@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CheckCheck, Loader2, LockKeyhole, Settings } from 'lucide-react';
+import { BellIcon, CheckCheckIcon, Loader2Icon, LockKeyholeIcon, SettingsIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import {
@@ -215,6 +215,7 @@ export function NotificationBell() {
       data-route-replay="blocked"
     >
       <button
+        tabIndex={0}
         ref={triggerRef}
         type="button"
         className="jobs-topbar-btn jobs-topbar-btn--icon"
@@ -225,7 +226,7 @@ export function NotificationBell() {
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        <Bell className="jobs-nav-icon" aria-hidden />
+        <BellIcon className="jobs-nav-icon" aria-hidden />
         {count > 0 ? (
           <span
             aria-hidden
@@ -253,15 +254,16 @@ export function NotificationBell() {
             </p>
             <span className="flex items-center gap-1">
               <button
+                tabIndex={!anyUnread || marking ? -1 : 0}
                 type="button"
                 className="jobs-btn-soft"
                 disabled={!anyUnread || marking}
                 onClick={() => void markAll()}
               >
                 {marking ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                  <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <CheckCheck className="h-3.5 w-3.5" aria-hidden />
+                  <CheckCheckIcon className="h-3.5 w-3.5" aria-hidden />
                 )}
                 Mark all read
               </button>
@@ -271,7 +273,7 @@ export function NotificationBell() {
                 aria-label="Notification settings"
                 onClick={() => setOpen(false)}
               >
-                <Settings className="h-3.5 w-3.5" aria-hidden />
+                <SettingsIcon className="h-3.5 w-3.5" aria-hidden />
               </Link>
             </span>
           </div>
@@ -293,7 +295,7 @@ export function NotificationBell() {
                 onClick={() => setOpen(false)}
                 className="flex items-start gap-2 border-b border-[var(--jobs-hairline)] px-3 py-3 text-[length:var(--fs-xs)] text-ink hover:bg-[var(--jobs-muted-fill)]"
               >
-                <LockKeyhole aria-hidden className="size-4 shrink-0 text-ink2" />
+                <LockKeyholeIcon aria-hidden className="size-4 shrink-0 text-ink2" />
                 <span className="flex flex-col gap-1">
                   <strong className="font-medium">Private follow-ups</strong>
                   <span className="tabular-nums text-ink2">
@@ -308,7 +310,7 @@ export function NotificationBell() {
             {reminderStatus === 'error' && (
               <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-[length:var(--fs-xs)]">
                 <span role="alert">Couldn’t check private reminders.</span>
-                <button type="button" className="jobs-btn-soft" onClick={retry}>
+                <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={retry}>
                   Retry
                 </button>
               </div>
@@ -318,7 +320,7 @@ export function NotificationBell() {
                 role="status"
                 className="flex items-center gap-2 px-3 py-4 text-[length:var(--fs-xs)] text-ink3"
               >
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                 Loading…
               </p>
             ) : groups.length === 0 ? (
@@ -330,7 +332,7 @@ export function NotificationBell() {
                       : 'No other notifications.')}
                 </p>
                 {error ? (
-                  <button type="button" className="jobs-btn-soft" onClick={load}>
+                  <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={load}>
                     Try again
                   </button>
                 ) : null}

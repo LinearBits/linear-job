@@ -1,14 +1,14 @@
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  BadgeCheck,
-  BriefcaseBusiness,
-  LayoutDashboard,
-  MailWarning,
-  Plug,
-  RefreshCw,
-  Settings2,
-  Sparkles,
+  BadgeCheckIcon,
+  BriefcaseBusinessIcon,
+  LayoutDashboardIcon,
+  MailWarningIcon,
+  PlugIcon,
+  RefreshCwIcon,
+  Settings2Icon,
+  SparklesIcon,
 } from 'lucide-react';
 import { AdminTabs, type AdminTabOption, btnCls, ModuleHeader, useGuardedAction } from './host';
 import type { JobsTab } from './jobsHealth';
@@ -40,7 +40,7 @@ const PANEL_PARAMS = ['q', 'reason', 'kind', 'status', 'profile', 'page', 'view'
 const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> = {
   overview: {
     label: 'Overview',
-    icon: LayoutDashboard,
+    icon: LayoutDashboardIcon,
     info: {
       summary:
         'Members, employers, AI Apply, credits and mail queues, with what needs an operator listed first.',
@@ -49,7 +49,7 @@ const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> =
   },
   outbox: {
     label: 'Mail',
-    icon: MailWarning,
+    icon: MailWarningIcon,
     info: {
       summary:
         'Jobs email that did not reach its recipient: dead notifications, stuck forwards, email applications to resolve.',
@@ -61,7 +61,7 @@ const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> =
   },
   employers: {
     label: 'Employers',
-    icon: BadgeCheck,
+    icon: BadgeCheckIcon,
     info: {
       summary: 'Employers waiting for a manual check of their company domain.',
       points: ['Approve or reject each request.'],
@@ -69,7 +69,7 @@ const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> =
   },
   extension: {
     label: 'Extension',
-    icon: Plug,
+    icon: PlugIcon,
     info: {
       summary: 'Job Companion browser-extension keys across every member.',
       points: ['Filter by member, revoke a key.'],
@@ -77,7 +77,7 @@ const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> =
   },
   settings: {
     label: 'Settings',
-    icon: Settings2,
+    icon: Settings2Icon,
     info: {
       summary: 'Defaults for Career OS surfaces, featured roles, and extension store links.',
       points: ['Saved to the site configuration with a version check.'],
@@ -85,7 +85,7 @@ const TAB_INFO: Record<JobsTab, Omit<AdminTabOption<JobsTab>, 'id' | 'badge'>> =
   },
   ai: {
     label: 'AI Providers',
-    icon: Sparkles,
+    icon: SparklesIcon,
     info: {
       summary: 'The AI providers members may connect with their own keys, and AI Apply pacing.',
       points: [
@@ -145,7 +145,7 @@ export function JobsPlatformConsole() {
       data-admin-workbench="jobs"
     >
       <ModuleHeader
-        icon={BriefcaseBusiness}
+        icon={BriefcaseBusinessIcon}
         title="Jobs"
         subtitle="Career OS, AI Apply, mail and employers"
         accent="#60a5fa"
@@ -160,8 +160,8 @@ export function JobsPlatformConsole() {
         }
         actions={
           <div role="group" aria-label="Jobs console actions" className="flex flex-wrap gap-2">
-            <button type="button" className={btnCls} onClick={refresh}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            <button tabIndex={0} type="button" className={btnCls} onClick={refresh}>
+              <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden="true" />
               Refresh
             </button>
           </div>

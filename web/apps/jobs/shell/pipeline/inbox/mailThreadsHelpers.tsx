@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { KeyRound } from 'lucide-react';
+import { KeyRoundIcon } from 'lucide-react';
 import type { InboxFolderParam } from '@jobs/jobsPaths';
 import type { MailFolder } from '@jobs/lib/types/jobTypes';
 import type {
@@ -148,6 +148,7 @@ export function InboxRoleStrip(props: Omit<Parameters<typeof RoleStrip>[0], 'ext
         {...props}
         extra={
           <button
+            tabIndex={0}
             type="button"
             className="mx-text-btn"
             aria-expanded={open}
@@ -155,7 +156,7 @@ export function InboxRoleStrip(props: Omit<Parameters<typeof RoleStrip>[0], 'ext
             title="Employer portal login and credentials"
             onClick={() => setOpen((v) => !v)}
           >
-            <KeyRound aria-hidden />
+            <KeyRoundIcon aria-hidden />
             Portal
           </button>
         }

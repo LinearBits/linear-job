@@ -34,27 +34,33 @@ const applicantColumns = `
 	s.id::text, s.organization_id::text, s.posting_id::text,
 	coalesce(s.catalog_job_id::text, ''), s.candidate_profile_id::text,
 	coalesce(s.private_application_id::text, ''), p.title,
-	coalesce(nullif(s.contact_snapshot->>'fullName', ''), cp.display_name),
-	coalesce(nullif(s.contact_snapshot->>'email', ''), cp.email, ''),
+	coalesce(nullif(s.contact_snapshot->>'fullName', ''), ''),
+	coalesce(nullif(s.contact_snapshot->>'email', ''), ''),
 	coalesce(s.resume_id::text, ''), coalesce(s.resume_variant_id::text, ''),
 	s.resume_title, s.resume_filename, s.resume_content_type,
 	s.contact_snapshot, s.cover_letter, s.answers_snapshot,
 	s.consent_version, s.consented_at, s.stage,
-	coalesce(a.assignee_profile_id::text, ''), coalesce(ap.display_name, ''),
+	coalesce(a.assignee_profile_id::text, ''), '',
 	s.submitted_at, s.updated_at`
 
 const applicantJoins = `
 	from linear_job.employer_application_submissions s
 	join linear_job.employer_job_postings p
 	  on p.id=s.posting_id and p.organization_id=s.organization_id
-	join public.profiles cp on cp.id=s.candidate_profile_id
 	left join linear_job.employer_applicant_assignments a
-	  on a.submission_id=s.id and a.organization_id=s.organization_id
-	left join public.profiles ap on ap.id=a.assignee_profile_id`
+	  on a.submission_id=s.id and a.organization_id=s.organization_id`
 
 func (r *Repository) ListApplicants(ctx context.Context, organizationID string, filter ApplicantFilter) (ApplicantPage, error) {
 	// The search is a substring, so % and _ typed by the user match themselves.
 	search := escapeLike(filter.Query)
+	var matchedProfileIDs []string
+	if strings.TrimSpace(filter.Query) != "" && r.profileLookup != nil {
+		var err error
+		matchedProfileIDs, err = r.profileLookup.ListProfileIDsMatchingNameOrEmail(ctx, filter.Query, 500)
+		if err != nil {
+			return ApplicantPage{}, err
+		}
+	}
 	var total int
 	err := r.db.Pool().QueryRow(ctx, `
 		select count(*) `+applicantJoins+`
@@ -64,12 +70,11 @@ func (r *Repository) ListApplicants(ctx context.Context, organizationID string, 
 		  and ($4='' or a.assignee_profile_id::text=$4)
 		  and (
 		    $5='' or p.title ilike '%' || $5 || '%'
-		    or cp.display_name ilike '%' || $5 || '%'
-		    or coalesce(cp.email, '') ilike '%' || $5 || '%'
+		    or s.candidate_profile_id = any($6::uuid[])
 		    or coalesce(s.contact_snapshot->>'fullName', '') ilike '%' || $5 || '%'
 		    or coalesce(s.contact_snapshot->>'email', '') ilike '%' || $5 || '%'
 		  )`,
-		organizationID, filter.JobID, filter.Stage, filter.AssigneeID, search,
+		organizationID, filter.JobID, filter.Stage, filter.AssigneeID, search, matchedProfileIDs,
 	).Scan(&total)
 	if err != nil {
 		return ApplicantPage{}, err
@@ -82,14 +87,13 @@ func (r *Repository) ListApplicants(ctx context.Context, organizationID string, 
 		  and ($4='' or a.assignee_profile_id::text=$4)
 		  and (
 		    $5='' or p.title ilike '%' || $5 || '%'
-		    or cp.display_name ilike '%' || $5 || '%'
-		    or coalesce(cp.email, '') ilike '%' || $5 || '%'
+		    or s.candidate_profile_id = any($6::uuid[])
 		    or coalesce(s.contact_snapshot->>'fullName', '') ilike '%' || $5 || '%'
 		    or coalesce(s.contact_snapshot->>'email', '') ilike '%' || $5 || '%'
 		  )
 		order by s.submitted_at desc, s.id desc
-		limit $6 offset $7`,
-		organizationID, filter.JobID, filter.Stage, filter.AssigneeID, search,
+		limit $7 offset $8`,
+		organizationID, filter.JobID, filter.Stage, filter.AssigneeID, search, matchedProfileIDs,
 		filter.Limit, filter.Offset,
 	)
 	if err != nil {
@@ -107,6 +111,9 @@ func (r *Repository) ListApplicants(ctx context.Context, organizationID string, 
 	if err := rows.Err(); err != nil {
 		return ApplicantPage{}, err
 	}
+	if err := r.enrichApplicants(ctx, applicants); err != nil {
+		return ApplicantPage{}, err
+	}
 	return ApplicantPage{
 		Applicants: applicants, Total: total, Limit: filter.Limit, Offset: filter.Offset,
 	}, nil
@@ -120,6 +127,11 @@ func (r *Repository) GetApplicant(ctx context.Context, organizationID, submissio
 	if err != nil {
 		return Applicant{}, wrapNotFound(err)
 	}
+	slice := []Applicant{a}
+	if err := r.enrichApplicants(ctx, slice); err != nil {
+		return Applicant{}, err
+	}
+	a = slice[0]
 	answered, current, err := r.answeredScreeningQuestions(ctx, organizationID, submissionID)
 	if err != nil {
 		return Applicant{}, err
@@ -457,32 +469,6 @@ func (r *Repository) RequireApplicant(ctx context.Context, organizationID, submi
 	return nil
 }
 
-func (r *Repository) ListApplicantNotes(ctx context.Context, organizationID, submissionID string) ([]ApplicantNote, error) {
-	rows, err := r.db.Pool().Query(ctx, `
-		select n.id::text, n.author_profile_id::text, p.display_name,
-		  n.body, n.created_at, n.updated_at
-		from linear_job.employer_applicant_notes n
-		join public.profiles p on p.id=n.author_profile_id
-		where n.organization_id=$1::uuid and n.submission_id=$2::uuid
-		order by n.created_at desc`, organizationID, submissionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := make([]ApplicantNote, 0)
-	for rows.Next() {
-		var note ApplicantNote
-		if err := rows.Scan(
-			&note.ID, &note.AuthorProfileID, &note.AuthorName,
-			&note.Body, &note.CreatedAt, &note.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		out = append(out, note)
-	}
-	return out, rows.Err()
-}
-
 func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submissionID, actorID, body string) (ApplicantNote, error) {
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
@@ -506,8 +492,14 @@ func (r *Repository) AddApplicantNote(ctx context.Context, organizationID, submi
 	if err != nil {
 		return ApplicantNote{}, err
 	}
-	if err := tx.QueryRow(ctx, `select display_name from public.profiles where id=$1::uuid`, actorID).Scan(&note.AuthorName); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return ApplicantNote{}, err
+	if r.profileLookup != nil {
+		p, err := r.profileLookup.ProfileSummaryByID(ctx, actorID)
+		if err != nil {
+			return ApplicantNote{}, err
+		}
+		if p != nil {
+			note.AuthorName = p.DisplayName
+		}
 	}
 	if _, err := tx.Exec(ctx, `
 		insert into linear_job.employer_applicant_events(

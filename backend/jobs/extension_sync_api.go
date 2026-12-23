@@ -328,7 +328,7 @@ func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID,
 			slog.Warn("jobs: extension upsert lead fields failed", "error", err)
 		}
 	}
-	repo, ok := h.repo.(*Repository)
+	leadStore, ok := h.repo.(applicationLeadDefaultsStore)
 	if !ok {
 		return
 	}
@@ -340,7 +340,7 @@ func (h *Handler) applyExtensionUpsertLeadFields(ctx context.Context, profileID,
 	if post := strings.TrimSpace(string(body.Post)); len(post) > 2 && post != "null" && post != "{}" {
 		d.LeadSource = "hiring_post"
 	}
-	if err := repo.fillApplicationLeadDefaults(ctx, appID, profileID, d); err != nil {
+	if err := leadStore.fillApplicationLeadDefaults(ctx, appID, profileID, d); err != nil {
 		slog.Warn("jobs: extension upsert lead defaults failed", "error", err)
 	}
 }

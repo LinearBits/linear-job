@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
-import { BellRing, Plus, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { BellRingIcon, PlusIcon, XIcon } from 'lucide-react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 
 import { Chip } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -132,47 +134,41 @@ export function SavedSearchesPanel({
   const showPriorityAlerts = signedIn && priorityAlertsAvailable;
   const canCreateWithPriority = cadence === 'instant' && !emailAlerts;
 
+  const { queryClient } = useAppRuntime();
+  const savedSearchesQuery = useQuery(
+    {
+      queryKey: ['jobs', 'saved-searches', userId],
+      enabled: signedIn,
+      queryFn: async ({ signal }) => {
+        const device = loadLocalSavedSearches(userId);
+        // Stamped before the first await, so another account's pass leaves them alone.
+        if (userId) claimLocalSavedSearches(userId, new Set(device.map((s) => s.id)));
+        const local = device.map(localToSavedSearch);
+        try {
+          return { local, outcome: await loadAndMigrateSavedSearches(local, () => signal.aborted), failed: false };
+        } catch {
+          return { local, outcome: null, failed: true };
+        }
+      },
+      staleTime: 0,
+      gcTime: 0,
+      retry: false,
+    },
+    queryClient,
+  );
   useEffect(() => {
-    let cancelled = false;
-    const owner = signedIn ? userId : null;
-    const device = loadLocalSavedSearches(owner);
-    // Stamped before the first await, so another account's pass leaves them alone.
-    if (owner) claimLocalSavedSearches(owner, new Set(device.map((search) => search.id)));
-    const local = device.map(localToSavedSearch);
     setPriorityAlerts(false);
     setPriorityAlertsAvailable(false);
-    if (!signedIn) {
-      setSearches(local);
-      setLoading(false);
-      return () => {
-        cancelled = true;
-      };
-    }
-    setLoading(true);
-    void (async () => {
-      const outcome = await loadAndMigrateSavedSearches(local, () => cancelled);
-      if (!outcome || cancelled) return;
-      setSearches(outcome.searches);
-      setPriorityAlertsAvailable(outcome.priorityAlertsAvailable);
-      setError(
-        outcome.remaining.length > 0
-          ? 'Some device searches could not sync yet. They remain saved on this device.'
-          : null,
-      );
-    })()
-      .catch(() => {
-        if (!cancelled) {
-          setSearches(local);
-          setError('Could not load saved searches');
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [signedIn, userId]);
+    if (!signedIn) { setSearches(loadLocalSavedSearches(null).map(localToSavedSearch)); setLoading(false); return; }
+    if (savedSearchesQuery.isFetching || !savedSearchesQuery.data) { setLoading(true); return; }
+    const { local, outcome, failed } = savedSearchesQuery.data;
+    setLoading(false);
+    if (failed) { setSearches(local); setError('Could not load saved searches'); return; }
+    if (!outcome) return;
+    setSearches(outcome.searches);
+    setPriorityAlertsAvailable(outcome.priorityAlertsAvailable);
+    setError(outcome.remaining.length > 0 ? 'Some device searches could not sync yet. They remain saved on this device.' : null);
+  }, [signedIn, userId, savedSearchesQuery.data, savedSearchesQuery.isFetching]);
 
   const cleanedFilter: JobSearchQuery = { ...currentFilter };
   delete (cleanedFilter as Record<string, unknown>).limit;
@@ -449,7 +445,7 @@ export function SavedSearchesPanel({
         )}
       >
         <span className="grid size-6 shrink-0 place-items-center text-ink3">
-          <BellRing className="size-3.5" aria-hidden />
+          <BellRingIcon className="size-3.5" aria-hidden />
         </span>
         <h2 className="shrink-0 text-[13px] font-semibold text-ink">Saved searches</h2>
         {loading ? (
@@ -486,6 +482,7 @@ export function SavedSearchesPanel({
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {searches.length > 0 && !formOpen ? (
             <button
+              tabIndex={0}
               type="button"
               onClick={() => setManaging((open) => !open)}
               aria-expanded={managing}
@@ -495,6 +492,7 @@ export function SavedSearchesPanel({
             </button>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             onClick={() => {
               setPriorityAlerts(false);
@@ -503,7 +501,7 @@ export function SavedSearchesPanel({
             }}
             className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg border border-edge bg-panel px-2 text-[length:var(--fs-xs)] font-semibold text-ink transition hover:border-edge2 hover:bg-panel2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
           >
-            {formOpen ? <X className="size-3.5" /> : <Plus className="size-3.5" />}
+            {formOpen ? <XIcon className="size-3.5" /> : <PlusIcon className="size-3.5" />}
             {formOpen ? 'Cancel' : 'Save this search'}
           </button>
         </div>

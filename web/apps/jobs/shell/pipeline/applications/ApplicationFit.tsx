@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ChevronDown, Plus } from 'lucide-react';
+import { CheckIcon, ChevronDownIcon, PlusIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { Application } from '@jobs/shell/jobs/data/jobsApi';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
@@ -51,7 +51,7 @@ function SkillList({
   matched?: boolean;
 }) {
   if (skills.length === 0) return null;
-  const Icon = matched ? Check : Plus;
+  const Icon = matched ? CheckIcon : PlusIcon;
   return (
     <div className="ad-fit__skills">
       <h4>{label}</h4>
@@ -121,9 +121,14 @@ export function ApplicationJobBrief({ posting }: { posting: ApplicationPosting }
           <h4>Job description</h4>
           <p>{open || !long ? description : preview(description)}</p>
           {long ? (
-            <button type="button" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+            <button
+              tabIndex={0}
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpen((value) => !value)}
+            >
               {open ? 'Show less' : 'Read the full description'}
-              <ChevronDown className={cn(open && 'rotate-180')} aria-hidden />
+              <ChevronDownIcon className={cn(open && 'rotate-180')} aria-hidden />
             </button>
           ) : null}
         </div>

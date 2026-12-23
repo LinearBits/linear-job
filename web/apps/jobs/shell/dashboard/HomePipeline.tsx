@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLinkIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
 import { relativeTime } from '@jobs/lib/utils/relativeTime';
@@ -103,7 +103,7 @@ function RecentJob({ application }: { application: Application }) {
           aria-label={`Open ${title} on ${source.site}`}
           title={`Open on ${source.site}`}
         >
-          <ExternalLink className="size-3.5" aria-hidden />
+          <ExternalLinkIcon className="size-3.5" aria-hidden />
         </a>
       ) : null}
     </li>

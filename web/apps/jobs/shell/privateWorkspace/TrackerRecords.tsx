@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
-import { Pencil, Plus, Search } from 'lucide-react';
+import { PencilIcon, PlusIcon, SearchIcon } from 'lucide-react';
 import { confirmDiscard } from '@jobs/hooks/confirmDiscard';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { leaveJustConfirmed, useReportUnsavedEdits } from '@jobs/hooks/useUnsavedEdits';
@@ -74,7 +74,7 @@ export function TrackerRecords({
     <>
       <div className="jt-tools">
         <label className="jt-search">
-          <Search aria-hidden size={16} />
+          <SearchIcon aria-hidden size={16} />
           <input
             type="search"
             aria-label={'Search ' + sheet.name}
@@ -98,7 +98,7 @@ export function TrackerRecords({
           </select>
         ))}
         {filtered && (
-          <button type="button" className="jobs-btn-soft" onClick={clear}>
+          <button tabIndex={0} type="button" className="jobs-btn-soft" onClick={clear}>
             Clear filters
           </button>
         )}
@@ -106,11 +106,12 @@ export function TrackerRecords({
           {visible.length} of {all.length}
         </span>
         <button
+          tabIndex={0}
           type="button"
           className="jobs-btn-hue"
           onClick={() => edit(Math.max(5, ...all) + 1)}
         >
-          <Plus size={14} aria-hidden />
+          <PlusIcon size={14} aria-hidden />
           Add {apps ? 'application' : 'record'}
         </button>
       </div>
@@ -118,6 +119,7 @@ export function TrackerRecords({
         <div className="jt-tools" role="group" aria-label="Stage totals">
           {choices.D.map((stage) => (
             <button
+              tabIndex={0}
               type="button"
               className="jobs-btn-soft"
               key={stage}
@@ -142,7 +144,7 @@ export function TrackerRecords({
           {visible.map((n) => (
             <article key={n}>
               <section>
-                <button type="button" className="jt-link" onClick={() => edit(n)}>
+                <button tabIndex={0} type="button" className="jt-link" onClick={() => edit(n)}>
                   {value(rows[n], 'B') || value(rows[n], 'A') || 'Open record'}
                 </button>
                 <small>
@@ -188,12 +190,13 @@ export function TrackerRecords({
                 <tr key={n}>
                   <td>
                     <button
+                      tabIndex={0}
                       type="button"
                       className="jobs-btn-soft"
                       aria-label={'Edit ' + value(rows[n], 'A')}
                       onClick={() => edit(n)}
                     >
-                      <Pencil size={14} aria-hidden />
+                      <PencilIcon size={14} aria-hidden />
                     </button>
                   </td>
                   {cols.map((c) => (
@@ -302,10 +305,22 @@ function Edit({
       footer={
         <div className="jt-tools">
           {warning}
-          <button type="submit" form={id} className="jobs-btn-hue" disabled={busy}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="submit"
+            form={id}
+            className="jobs-btn-hue"
+            disabled={busy}
+          >
             {busy ? 'Saving…' : 'Apply changes'}
           </button>
-          <button type="button" className="jobs-btn-soft" disabled={busy} onClick={dismiss}>
+          <button
+            tabIndex={busy ? -1 : 0}
+            type="button"
+            className="jobs-btn-soft"
+            disabled={busy}
+            onClick={dismiss}
+          >
             Cancel
           </button>
         </div>

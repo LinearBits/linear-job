@@ -1,6 +1,8 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
-import { Gauge, MessagesSquare, Target } from 'lucide-react';
+import { GaugeIcon, MessagesSquareIcon, TargetIcon } from 'lucide-react';
 import { useDebouncedValue } from '@jobs/hooks/useDebouncedValue';
 import { cn } from '@/lib/utils/cn';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
@@ -24,44 +26,48 @@ const ATS_MIN_JD_CHARS = 80;
  * The server's deterministic match of this résumé against the pasted posting
  * (`/api/jobs/ats-score`): keyword and role coverage, never an AI credit.
  */
-function useJobMatch(mapping: ResumeMapping, jobDescription: string, role: string) {
+function useJobMatch(
+  mapping: ResumeMapping,
+  jobDescription: string,
+  role: string,
+):
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; result: AtsScoreResult }
+  | { status: 'error' } {
+  const runtime = useAppRuntime();
   // Compared by content after a pause: every edit on the page makes a new mapping.
   const mappingKey = useMemo(() => JSON.stringify(mapping), [mapping]);
   const settledMapping = useDebouncedValue(mappingKey, 1200);
   const jd = useDebouncedValue(jobDescription.trim(), 600);
   const title = useDebouncedValue(role.trim(), 600);
-  const [state, setState] = useState<
-    | { status: 'idle' }
-    | { status: 'loading' }
-    | { status: 'ready'; result: AtsScoreResult }
-    | { status: 'error' }
-  >({ status: 'idle' });
+  const enabled = jd.length >= ATS_MIN_JD_CHARS;
 
-  useEffect(() => {
-    if (jd.length < ATS_MIN_JD_CHARS) {
-      setState({ status: 'idle' });
-      return;
-    }
-    let alive = true;
-    setState({ status: 'loading' });
-    void scoreResumeAgainstJob({
-      mapping: JSON.parse(settledMapping) as ResumeMapping,
-      jobDescription: jd,
-      ...(title ? { jobTitle: title } : {}),
-    }).then((res) => {
-      if (!alive) return;
-      setState(res.ok ? { status: 'ready', result: res.result } : { status: 'error' });
-    });
-    return () => {
-      alive = false;
-    };
-  }, [settledMapping, jd, title]);
-  return state;
+  const query = useQuery(
+    {
+      queryKey: ['resumes', 'ats-job-match', settledMapping, jd, title],
+      queryFn: () =>
+        scoreResumeAgainstJob({
+          mapping: JSON.parse(settledMapping) as ResumeMapping,
+          jobDescription: jd,
+          ...(title ? { jobTitle: title } : {}),
+        }),
+      enabled,
+      staleTime: 60_000,
+    },
+    runtime.queryClient,
+  );
+
+  if (!enabled) return { status: 'idle' };
+  if (query.isPending) return { status: 'loading' };
+  if (query.isError || !query.data?.ok) return { status: 'error' };
+  return { status: 'ready', result: query.data.result };
 }
 
 /** One missing skill from the posting match, with key review points inside Jobs. */
 function GapSkill({ skill, encyclopediaOn }: { skill: string; encyclopediaOn: boolean }) {
-  const entry = encyclopediaOn ? skillEntryFor(skill) : null;
+  const runtime = useAppRuntime();
+  const entry = encyclopediaOn ? skillEntryFor(skill, runtime) : null;
   const points = entry?.reviewPoints?.slice(0, 2) ?? [];
   return (
     <li className="resume-prepare__chip">
@@ -161,7 +167,7 @@ export function PrepareWithLinearBits({
       {gapSkills.length > 0 ? (
         <div className="resume-prepare__skills">
           <h3 className="resume-prepare__subtitle">
-            <Target className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <TargetIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Skills to strengthen
           </h3>
           <ul className="resume-prepare__chips" aria-label="Skills to strengthen">
@@ -175,7 +181,7 @@ export function PrepareWithLinearBits({
       {jobMatch.status !== 'idle' ? (
         <div className="resume-prepare__ats" aria-live="polite">
           <h3 className="resume-prepare__subtitle">
-            <Gauge className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <GaugeIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Match with this posting
           </h3>
           {jobMatch.status === 'loading' ? (
@@ -203,7 +209,7 @@ export function PrepareWithLinearBits({
       {mockOn ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Link to={JOBS_PATHS.mockInterviews} className={ACTION_BUTTON}>
-            <MessagesSquare className="h-3.5 w-3.5 text-ink3" aria-hidden />
+            <MessagesSquareIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
             Practice in Mock Interviews
           </Link>
         </div>

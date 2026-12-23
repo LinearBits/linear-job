@@ -2,8 +2,17 @@
  * @vitest-environment happy-dom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useState } from 'react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 
 const sendMail = vi.hoisted(() => vi.fn());
 const getApplyInboxHealth = vi.hoisted(() => vi.fn());
@@ -21,6 +30,12 @@ import {
   restoredDraftsSnapshot,
   undoMailSend,
 } from './mailOutbox';
+
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
 
 function renderDialog(props: Partial<EmailComposeDialogProps> = {}) {
   const handlers = { onClose: vi.fn(), onSent: vi.fn() };
@@ -47,6 +62,8 @@ function fill(to: string, subject: string, body?: string) {
 
 describe('EmailComposeDialog', () => {
   beforeEach(() => {
+    runtime = createTestRuntime();
+    resetOutboxForTests(runtime);
     getMailSignature.mockResolvedValue('');
     getApplyInboxHealth.mockResolvedValue({ address: 'u_9@careers.example', name: 'Loaded Name' });
     fetchApplicationsPage.mockResolvedValue({
@@ -64,7 +81,7 @@ describe('EmailComposeDialog', () => {
 
   afterEach(() => {
     cleanup();
-    resetOutboxForTests();
+    resetOutboxForTests(runtime);
     vi.clearAllMocks();
   });
 
@@ -79,7 +96,7 @@ describe('EmailComposeDialog', () => {
     const send = screen.getByRole('button', { name: /Send message/ }) as HTMLButtonElement;
     expect(send.disabled).toBe(true);
     fireEvent.keyDown(screen.getByLabelText('Message'), { key: 'Enter', metaKey: true });
-    expect(outboxSnapshot()).toEqual([]);
+    expect(outboxSnapshot(runtime)).toEqual([]);
   });
 
   it('takes the host’s word that sending is off', () => {
@@ -178,11 +195,11 @@ describe('EmailComposeDialog', () => {
     fill('dana@umbrella.test', 'Hello', 'Hi Dana.');
     fireEvent.click(screen.getByRole('button', { name: /Send message/ }));
     expect(screen.queryByLabelText('To')).toBeNull();
-    const [pending] = outboxSnapshot();
+    const [pending] = outboxSnapshot(runtime);
     expect(pending?.label).toBe('To dana@umbrella.test');
     expect(sendMail).not.toHaveBeenCalled();
     act(() => {
-      undoMailSend(pending!.id);
+      undoMailSend(pending!.id, runtime);
     });
     expect(((await screen.findByLabelText('To')) as HTMLInputElement).value).toBe(
       'dana@umbrella.test',
@@ -197,7 +214,7 @@ describe('EmailComposeDialog', () => {
     render(<MailOutboxBar />);
     fill('dana@umbrella.test', 'Hello', 'A long, careful note.');
     fireEvent.click(screen.getByRole('button', { name: /Send message/ }));
-    await waitFor(() => expect(outboxSnapshot()[0]?.status).toBe('failed'));
+    await waitFor(() => expect(outboxSnapshot(runtime)[0]?.status).toBe('failed'));
     // The host that sent it is gone: only the outbox bar is left.
     cleanup();
     render(<MailOutboxBar />);
@@ -205,14 +222,14 @@ describe('EmailComposeDialog', () => {
     expect(((await screen.findByLabelText('Message')) as HTMLTextAreaElement).value).toBe(
       'A long, careful note.',
     );
-    expect(outboxSnapshot()).toEqual([]);
-    expect(restoredDraftsSnapshot()).toHaveLength(1);
+    expect(outboxSnapshot(runtime)).toEqual([]);
+    expect(restoredDraftsSnapshot(runtime)).toHaveLength(1);
     // Closing it is a decision, so it asks first; then it is gone.
     const confirm = vi.fn(() => true);
     vi.stubGlobal('confirm', confirm);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(confirm).toHaveBeenCalledWith('Discard this message?');
-    await waitFor(() => expect(restoredDraftsSnapshot()).toEqual([]));
+    await waitFor(() => expect(restoredDraftsSnapshot(runtime)).toEqual([]));
     vi.unstubAllGlobals();
   });
 
@@ -232,7 +249,7 @@ describe('EmailComposeDialog', () => {
     // The role sheet closes before the Undo, so nothing is left to reopen it there.
     sheet.unmount();
     act(() => {
-      undoMailSend(outboxSnapshot()[0]!.id);
+      undoMailSend(outboxSnapshot(runtime)[0]!.id, runtime);
     });
 
     // A plain new message elsewhere starts empty.
@@ -247,7 +264,10 @@ describe('EmailComposeDialog', () => {
     );
     expect((screen.getByLabelText('Message') as HTMLTextAreaElement).value).toBe('Following up.');
     expect(await screen.findByText('About Backend Engineer at Acme')).toBeTruthy();
-    expect(restoredDraftsSnapshot()[0]).toMatchObject({ applicationId: 'app-1', jobId: 'job-1' });
+    expect(restoredDraftsSnapshot(runtime)[0]).toMatchObject({
+      applicationId: 'app-1',
+      jobId: 'job-1',
+    });
     expect(sendMail).not.toHaveBeenCalled();
   });
 

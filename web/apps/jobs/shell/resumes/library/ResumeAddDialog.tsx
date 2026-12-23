@@ -1,6 +1,6 @@
 import { JobsDialogHeader } from '@jobs/design/components/JobsDialogHeader';
 import { useId, useRef, useState } from 'react';
-import { FilePlus2, Layers, Loader2 } from 'lucide-react';
+import { FilePlus2Icon, LayersIcon, Loader2Icon } from 'lucide-react';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
 import type { Resume } from '../data/resumesApi';
 import { PasteProfileImport } from '../PasteProfileImport';
@@ -47,7 +47,7 @@ export function ResumeAddDialog({
       <JobsDialogHeader
         titleId={titleId}
         title="Add a résumé"
-        icon={FilePlus2}
+        icon={FilePlus2Icon}
         hue="indigo"
         {...(!uploading && { onClose })}
       />
@@ -78,19 +78,20 @@ export function ResumeAddDialog({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-[length:var(--fs-xs)] font-semibold text-ink2">
-                    <Layers className="size-3.5 text-ink3" aria-hidden />
+                    <LayersIcon className="size-3.5 text-ink3" aria-hidden />
                     Role starters
                   </span>
                   <button
+                    tabIndex={creatingBlank || uploading ? -1 : 0}
                     type="button"
                     disabled={creatingBlank || uploading}
                     onClick={() => onStartBlank()}
                     className="jobs-btn-soft"
                   >
                     {creatingBlank ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                      <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
                     ) : (
-                      <FilePlus2 className="h-3.5 w-3.5" aria-hidden />
+                      <FilePlus2Icon className="h-3.5 w-3.5" aria-hidden />
                     )}
                     Blank résumé
                   </button>
@@ -98,6 +99,7 @@ export function ResumeAddDialog({
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {ROLE_BLUEPRINTS.map((bp) => (
                     <button
+                      tabIndex={creatingBlank || uploading ? -1 : 0}
                       key={bp.id}
                       type="button"
                       disabled={creatingBlank || uploading}

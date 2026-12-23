@@ -1,10 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import { AlertTriangle, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AlertTriangleIcon, XIcon } from 'lucide-react';
 import { Admonition, focusRing } from '@linearbits/sdk/ui';
-import {
-  guestSaveFailure,
-  subscribeGuestSaveFailure,
-} from '@jobs/store/guestPersistence/guestSaveFailure';
+import { useGuestSaveFailure } from '@jobs/store/guestPersistence/guestSaveFailure';
 
 const MESSAGES = {
   quota:
@@ -15,7 +12,7 @@ const MESSAGES = {
 
 /** Tells a guest when this device refused their latest save (W15). */
 export function GuestSaveFailureNotice() {
-  const failure = useSyncExternalStore(subscribeGuestSaveFailure, guestSaveFailure, () => null);
+  const failure = useGuestSaveFailure();
   const reason = failure?.reason ?? null;
   const [dismissed, setDismissed] = useState<string | null>(null);
 
@@ -29,17 +26,18 @@ export function GuestSaveFailureNotice() {
       type="warning"
       flush
       role="alert"
-      icon={<AlertTriangle className="size-3.5" aria-hidden="true" />}
+      icon={<AlertTriangleIcon className="size-3.5" aria-hidden="true" />}
       description={MESSAGES[reason]}
       className="shrink-0 border-b border-warn/40 px-4 py-2"
       actions={
         <button
+          tabIndex={0}
           type="button"
           onClick={() => setDismissed(reason)}
           aria-label="Dismiss storage warning"
           className={`${focusRing} grid size-6 shrink-0 place-items-center rounded text-ink3 transition hover:bg-panel2 hover:text-ink`}
         >
-          <X className="size-3.5" aria-hidden="true" />
+          <XIcon className="size-3.5" aria-hidden="true" />
         </button>
       }
     />

@@ -390,17 +390,9 @@ function cleanedCode(token: string): string {
   return token.toUpperCase().replace(/[^A-Z]/g, '');
 }
 
-const PARENTHETICAL_CODE_CACHE = new Map<string, RegExp>();
-
 /** EU/ATS often wrap the ISO code: "Garching b. München (DE)". */
 function ambiguousCodeIsParenthetical(raw: string, code: string): boolean {
-  let re = PARENTHETICAL_CODE_CACHE.get(code);
-  if (!re) {
-    if (PARENTHETICAL_CODE_CACHE.size >= 256) PARENTHETICAL_CODE_CACHE.clear();
-    re = new RegExp(`\\(\\s*${code}\\s*\\)`, 'i');
-    PARENTHETICAL_CODE_CACHE.set(code, re);
-  }
-  return re.test(raw);
+  return new RegExp(`\\(\\s*${code}\\s*\\)`, 'i').test(raw);
 }
 
 /**

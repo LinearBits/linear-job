@@ -1,5 +1,13 @@
 import { useEffect, useId, useRef, useState, type DragEvent } from 'react';
-import { CircleAlert, FileText, KeyRound, Loader2, RefreshCw, Upload, X } from 'lucide-react';
+import {
+  CircleAlertIcon,
+  FileTextIcon,
+  KeyRoundIcon,
+  Loader2Icon,
+  RefreshCwIcon,
+  UploadIcon,
+  XIcon,
+} from 'lucide-react';
 import {
   Btn,
   chromeText,
@@ -135,7 +143,7 @@ export function IntakePanel({
       {busy ? (
         <div role="status" aria-live="polite" className="flex flex-col items-center gap-2">
           <span aria-hidden="true" className="erp-chip erp-chip--solid size-12">
-            <Loader2 className="size-6 animate-spin motion-reduce:animate-none" />
+            <Loader2Icon className="size-6 animate-spin motion-reduce:animate-none" />
           </span>
           <strong className={cn(chromeText.title, 'text-ink')}>Reading {fileName}</strong>
           <p className={cn(chromeText.sm, 'text-ink2')}>
@@ -145,7 +153,7 @@ export function IntakePanel({
       ) : (
         <>
           <span aria-hidden="true" className="erp-chip erp-chip--solid size-12">
-            {dragging ? <FileText className="size-6" /> : <Upload className="size-6" />}
+            {dragging ? <FileTextIcon className="size-6" /> : <UploadIcon className="size-6" />}
           </span>
           <div>
             <h2 className={cn(chromeText.title, 'text-ink')}>
@@ -158,7 +166,7 @@ export function IntakePanel({
           <Btn
             ref={chooseRef}
             variant="primary"
-            icon={<Upload className="size-4" />}
+            icon={<UploadIcon className="size-4" />}
             onClick={() => inputRef.current?.click()}
           >
             Choose résumé
@@ -234,10 +242,10 @@ export function IntakePanel({
             'flex w-full max-w-2xl items-start gap-2 border border-bad/40 bg-badbg px-3 py-2 text-start text-bad',
           )}
         >
-          <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <CircleAlertIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span className="flex-1">{error}</span>
           {onConnectAi && (
-            <Btn size="xs" icon={<KeyRound className="size-3.5" />} onClick={onConnectAi}>
+            <Btn size="xs" icon={<KeyRoundIcon className="size-3.5" />} onClick={onConnectAi}>
               Connect AI
             </Btn>
           )}
@@ -245,13 +253,14 @@ export function IntakePanel({
             <Btn
               ref={retryRef}
               size="xs"
-              icon={<RefreshCw className="size-3.5" />}
+              icon={<RefreshCwIcon className="size-3.5" />}
               onClick={onRetry}
             >
               Try again
             </Btn>
           )}
           <button
+            tabIndex={0}
             type="button"
             aria-label="Dismiss error"
             onClick={() => {
@@ -264,7 +273,7 @@ export function IntakePanel({
               '-my-1 grid size-8 shrink-0 place-items-center hover:bg-bad/10',
             )}
           >
-            <X aria-hidden="true" className="size-3.5" />
+            <XIcon aria-hidden="true" className="size-3.5" />
           </button>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Search, X } from 'lucide-react';
+import { ArrowRightIcon, SearchIcon, XIcon } from 'lucide-react';
 import { MarketCard } from '@jobs/shell/market/marketUi';
 import { jobSearchPath } from '@jobs/shell/market/marketPaths';
 import type { RoleCategory } from '@jobs/shell/jobs/data/roleTaxonomy';
@@ -162,12 +162,13 @@ export function SalaryBandCard({
             />
             {targetComp ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onTargetComp('')}
                 aria-label="Clear target pay"
                 className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-ink3 transition-colors hover:bg-[var(--jobs-muted-fill)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--jh-glow)]"
               >
-                <X className="size-3.5" aria-hidden />
+                <XIcon className="size-3.5" aria-hidden />
               </button>
             ) : null}
           </div>
@@ -206,7 +207,7 @@ export function SalaryBandCard({
                 })}
                 className="jobs-card__link self-start"
               >
-                <Search className="size-3.5" aria-hidden />
+                <SearchIcon className="size-3.5" aria-hidden />
                 Jobs paying ≥ {formatSalary(targetNum, data.currency)}
               </Link>
             </>
@@ -244,7 +245,7 @@ export function SalaryBandCard({
           : null}
         <Link to={jobSearchPath(role ? { role } : {})} className="jobs-btn-hue self-start">
           Search roles paid here
-          <ArrowRight className="size-3.5" aria-hidden />
+          <ArrowRightIcon className="size-3.5" aria-hidden />
         </Link>
       </div>
     </MarketCard>

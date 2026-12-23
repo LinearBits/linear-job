@@ -1,25 +1,25 @@
 import { useMemo, useState, type DragEvent, type ReactNode, type RefObject } from 'react';
 import {
-  AlertTriangle,
-  ArrowDownAZ,
-  ArrowUpDown,
-  ChartNoAxesColumnIncreasing,
-  Check,
-  ClipboardPaste,
-  Clock3,
-  Columns2,
-  FilePlus2,
-  FileUp,
-  Layers3,
-  LayoutGrid,
-  Loader2,
-  Monitor,
-  Plus,
-  RefreshCw,
-  Rows3,
-  Search,
-  Sparkles,
-  Users,
+  AlertTriangleIcon,
+  ArrowDownAZIcon,
+  ArrowUpDownIcon,
+  ChartNoAxesColumnIncreasingIcon,
+  CheckIcon,
+  ClipboardPasteIcon,
+  Clock3Icon,
+  Columns2Icon,
+  FilePlus2Icon,
+  FileUpIcon,
+  Layers3Icon,
+  LayoutGridIcon,
+  Loader2Icon,
+  MonitorIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  Rows3Icon,
+  SearchIcon,
+  SparklesIcon,
+  UsersIcon,
 } from 'lucide-react';
 import { JobsCommandRow, JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { MAX_SOURCE_RESUMES } from '@jobs/lib/resumeLimits';
@@ -43,9 +43,9 @@ import type { ResumeCardInsight } from './useResumeCardInsights';
 import './resumeHub.css';
 
 const sorts = [
-  { id: 'recent', label: 'Recent', icon: Clock3 },
-  { id: 'strength', label: 'Strength', icon: ChartNoAxesColumnIncreasing },
-  { id: 'title', label: 'A–Z', icon: ArrowDownAZ },
+  { id: 'recent', label: 'Recent', icon: Clock3Icon },
+  { id: 'strength', label: 'Strength', icon: ChartNoAxesColumnIncreasingIcon },
+  { id: 'title', label: 'A–Z', icon: ArrowDownAZIcon },
 ] as const;
 export interface LibraryView {
   query: string;
@@ -167,8 +167,8 @@ export function ResumeHub(props: ResumeHubProps) {
       value={layout}
       onChange={(value) => changeView({ layout: value })}
       options={[
-        { id: 'cards', label: 'Cards', icon: LayoutGrid },
-        { id: 'list', label: 'List', icon: Rows3 },
+        { id: 'cards', label: 'Cards', icon: LayoutGridIcon },
+        { id: 'list', label: 'List', icon: Rows3Icon },
       ]}
     />
   );
@@ -202,34 +202,36 @@ export function ResumeHub(props: ResumeHubProps) {
           actions={
             <>
               {hasResumes && fetching ? (
-                <Loader2 className="size-4 animate-spin" aria-label="Refreshing résumés" />
+                <Loader2Icon className="size-4 animate-spin" aria-label="Refreshing résumés" />
               ) : null}
               {props.canBrowseDirectory ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={props.onBrowseDirectory}
                   className="jobs-btn-soft resume-hub__directory"
                   title="Browse public résumés"
                   aria-label="Browse public résumés"
                 >
-                  <Users size={15} aria-hidden />
+                  <UsersIcon size={15} aria-hidden />
                   <span>Public résumés</span>
                 </button>
               ) : null}
               {canStart && !hasResumes ? (
                 <button
+                  tabIndex={adding ? -1 : 0}
                   type="button"
                   onClick={() => start()}
                   disabled={adding}
                   className="jobs-btn-soft"
                 >
-                  <FilePlus2 size={15} aria-hidden />
+                  <FilePlus2Icon size={15} aria-hidden />
                   Start blank
                 </button>
               ) : canStart ? (
                 <ActionMenu
                   label="New résumé"
-                  icon={Plus}
+                  icon={PlusIcon}
                   size="sm"
                   variant="primary"
                   className="jobs-btn-hue"
@@ -239,7 +241,7 @@ export function ResumeHub(props: ResumeHubProps) {
                       id: 'upload',
                       label: 'Upload a file',
                       description: extensionSentence,
-                      icon: FileUp,
+                      icon: FileUpIcon,
                       onSelect: () => {
                         if (props.uploadInputRef.current) props.uploadInputRef.current.click();
                         else props.onAdd('upload');
@@ -249,20 +251,20 @@ export function ResumeHub(props: ResumeHubProps) {
                       id: 'paste',
                       label: 'Paste profile text',
                       description: 'From LinkedIn or a résumé',
-                      icon: ClipboardPaste,
+                      icon: ClipboardPasteIcon,
                       onSelect: () => props.onAdd('paste'),
                     },
                     {
                       id: 'blueprint',
                       label: 'Browse role starters',
                       description: 'Preview editable examples',
-                      icon: Layers3,
+                      icon: Layers3Icon,
                       onSelect: () => setPreview(0),
                     },
                     {
                       id: 'blank',
                       label: 'Start blank',
-                      icon: FilePlus2,
+                      icon: FilePlus2Icon,
                       onSelect: () => start(),
                     },
                   ]}
@@ -274,24 +276,24 @@ export function ResumeHub(props: ResumeHubProps) {
         {props.notices}
         {props.creatingBlank ? (
           <p role="status" className="resume-banner" data-tone="info">
-            <Loader2 className="size-4 animate-spin" aria-hidden />
+            <Loader2Icon className="size-4 animate-spin" aria-hidden />
             Creating your résumé…
           </p>
         ) : null}
         {fetching && !hasResumes ? (
           <div className="resume-landing__loading" role="status">
-            <Loader2 className="size-5 animate-spin" aria-hidden />
+            <Loader2Icon className="size-5 animate-spin" aria-hidden />
             Loading your résumés…
           </div>
         ) : listError ? (
           <div className="resume-banner" data-tone="bad" role="alert">
-            <AlertTriangle className="size-4 shrink-0" aria-hidden />
+            <AlertTriangleIcon className="size-4 shrink-0" aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink">Couldn’t load your résumés</p>
               <p className="text-ink3">{listError}</p>
             </div>
-            <button type="button" onClick={props.onRetry} className="jobs-btn-soft">
-              <RefreshCw className="size-3.5" aria-hidden />
+            <button tabIndex={0} type="button" onClick={props.onRetry} className="jobs-btn-soft">
+              <RefreshCwIcon className="size-3.5" aria-hidden />
               Retry
             </button>
           </div>
@@ -308,7 +310,7 @@ export function ResumeHub(props: ResumeHubProps) {
               <div className="resume-hub__controls">
                 {multiple || trimmedQuery ? (
                   <label className="resume-hub__search">
-                    <Search size={15} aria-hidden />
+                    <SearchIcon size={15} aria-hidden />
                     <input
                       type="search"
                       disabled={uploading}
@@ -323,26 +325,27 @@ export function ResumeHub(props: ResumeHubProps) {
                   <>
                     <ActionMenu
                       label={sorts.find((entry) => entry.id === sortBy)!.label}
-                      icon={ArrowUpDown}
+                      icon={ArrowUpDownIcon}
                       size="sm"
                       className="jobs-btn-soft resume-hub__sort"
                       ariaLabel="Sort résumés"
                       items={sorts.map(({ id, label, icon }) => ({
                         id,
                         label,
-                        icon: sortBy === id ? Check : icon,
+                        icon: sortBy === id ? CheckIcon : icon,
                         selected: sortBy === id,
                         onSelect: () => changeView({ sortBy: id }),
                       }))}
                     />
                     <button
+                      tabIndex={0}
                       type="button"
                       onClick={() => setCompareOpen(true)}
                       className="jobs-btn-soft resume-hub__compare"
                       aria-label="Compare"
                       title="Compare two résumés side by side"
                     >
-                      <Columns2 size={15} aria-hidden />
+                      <Columns2Icon size={15} aria-hidden />
                       <span>Compare</span>
                     </button>
                   </>
@@ -363,6 +366,7 @@ export function ResumeHub(props: ResumeHubProps) {
                 <div role="listitem" className="resume-hub__no-results">
                   <p role="status">No résumés match “{trimmedQuery}”.</p>
                   <button
+                    tabIndex={0}
                     type="button"
                     className="jobs-btn-soft"
                     onClick={() => changeView({ query: '' })}
@@ -435,7 +439,7 @@ export function ResumeHub(props: ResumeHubProps) {
 
                     {isDragTarget ? (
                       <div className="resume-hub__drop-overlay" aria-hidden>
-                        <Sparkles className="h-4 w-4" />
+                        <SparklesIcon className="h-4 w-4" />
                         Drop file to merge updates into “{summary.title}”
                       </div>
                     ) : null}
@@ -459,7 +463,7 @@ export function ResumeHub(props: ResumeHubProps) {
           <section aria-label="Build your first tailored résumé">{intake}</section>
         ) : !fetching && !listError && !canCreate ? (
           <div className="resume-hub__no-results">
-            <Users size={24} aria-hidden />
+            <UsersIcon size={24} aria-hidden />
             <h2>Explore public résumés</h2>
             <p>Browse examples from the community. Upgrade to Starter to save your own.</p>
           </div>
@@ -468,7 +472,7 @@ export function ResumeHub(props: ResumeHubProps) {
           <section aria-label="Role starters" className="resume-hub__section">
             <div className="resume-hub__toolbar">
               <h2>
-                <Layers3 size={18} aria-hidden />
+                <Layers3Icon size={18} aria-hidden />
                 Role starters
               </h2>
               {!hasResumes ? viewSwitch : null}
@@ -485,7 +489,7 @@ export function ResumeHub(props: ResumeHubProps) {
         {props.recentlyDeleted}
         {useLocal ? (
           <p className="resume-hub__device">
-            <Monitor size={14} aria-hidden />
+            <MonitorIcon size={14} aria-hidden />
             Saved on this device
           </p>
         ) : null}

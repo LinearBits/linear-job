@@ -115,21 +115,28 @@ select exists(select 1 from linear_job.notification_email_outbox where id = $1 a
 // ListExtensionTokensForAdminFiltered pages extension connections with optional profileId or email/name/prefix search.
 func (r *Repository) ListExtensionTokensForAdminFiltered(ctx context.Context, profileID, search string, activeOnly bool, limit, offset int) ([]AdminExtensionToken, int, error) {
 	q := strings.TrimSpace(search)
+	var matchedProfileIDs []string
+	if q != "" && r.profileLookup != nil {
+		var err error
+		matchedProfileIDs, err = r.profileLookup.ListProfileIDsMatchingEmail(ctx, q, 500)
+		if err != nil {
+			return nil, 0, err
+		}
+	}
 	const filter = `
 from linear_job.jobtrace_extension_tokens t
-left join public.profiles p on p.id = t.profile_id
 where ($1 = '' or t.profile_id = nullif($1, '')::uuid)
   and (not $2 or (t.revoked_at is null and t.expires_at > now()))
-  and ($3 = '' or strpos(lower(coalesce(p.email, '')), lower($3)) > 0 or strpos(lower(t.name), lower($3)) > 0 or strpos(lower(t.token_prefix), lower($3)) > 0 or strpos(lower(t.profile_id::text), lower($3)) > 0)`
+  and ($3 = '' or t.profile_id = any($4::uuid[]) or strpos(lower(t.name), lower($3)) > 0 or strpos(lower(t.token_prefix), lower($3)) > 0 or strpos(lower(t.profile_id::text), lower($3)) > 0)`
 	var total int
-	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int`+filter, profileID, activeOnly, q).Scan(&total); err != nil {
+	if err := r.db.Pool().QueryRow(ctx, `select count(*)::int`+filter, profileID, activeOnly, q, matchedProfileIDs).Scan(&total); err != nil {
 		return nil, 0, err
 	}
 	rows, err := r.db.Pool().Query(ctx, `
-select t.id::text, t.profile_id::text, coalesce(p.email, ''), t.name, t.token_prefix, t.last_used_at, t.expires_at,
+select t.id::text, t.profile_id::text, t.name, t.token_prefix, t.last_used_at, t.expires_at,
   t.revoked_at, t.created_at`+filter+`
 order by t.created_at desc
-limit $4 offset $5`, profileID, activeOnly, q, limit, offset)
+limit $5 offset $6`, profileID, activeOnly, q, matchedProfileIDs, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -137,11 +144,27 @@ limit $4 offset $5`, profileID, activeOnly, q, limit, offset)
 	out := []AdminExtensionToken{}
 	for rows.Next() {
 		var token AdminExtensionToken
-		if err := rows.Scan(&token.ID, &token.ProfileID, &token.Email, &token.Name, &token.TokenPrefix,
+		if err := rows.Scan(&token.ID, &token.ProfileID, &token.Name, &token.TokenPrefix,
 			&token.LastUsedAt, &token.ExpiresAt, &token.RevokedAt, &token.CreatedAt); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, token)
 	}
-	return out, total, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	if len(out) > 0 && r.profileLookup != nil {
+		ids := make([]string, len(out))
+		for i, t := range out {
+			ids[i] = t.ProfileID
+		}
+		profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, ids)
+		if err != nil {
+			return nil, 0, err
+		}
+		for i := range out {
+			out[i].Email = profiles[out[i].ProfileID].Email
+		}
+	}
+	return out, total, nil
 }

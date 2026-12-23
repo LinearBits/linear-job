@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PanelLoading } from '../PanelLoading';
-import { Loader2, Quote, Undo2 } from 'lucide-react';
+import { Loader2Icon, QuoteIcon, Undo2Icon } from 'lucide-react';
 import { Pager } from '@linearbits/shared/ui/Pager';
 import {
   listDeclinedJobs,
@@ -155,6 +155,7 @@ export function DeclinedPanel({
             <div className="min-w-0 flex-1">
               {onOpenJob ? (
                 <button
+                  tabIndex={0}
                   type="button"
                   onClick={() => onOpenJob(d.jobId)}
                   className="block max-w-full truncate text-left text-[length:var(--fs-xs)] font-medium text-ink hover:underline"
@@ -173,12 +174,13 @@ export function DeclinedPanel({
               </p>
               {d.reason && (
                 <p className="mt-1 flex items-start gap-1.5 text-[12px] italic text-ink2">
-                  <Quote className="mt-0.5 size-3 shrink-0 text-ink3" aria-hidden />
+                  <QuoteIcon className="mt-0.5 size-3 shrink-0 text-ink3" aria-hidden />
                   {d.reason}
                 </p>
               )}
             </div>
             <button
+              tabIndex={0}
               type="button"
               onClick={() => void handleUndo(d.jobId)}
               disabled={undoingIds.has(d.jobId)}
@@ -186,9 +188,9 @@ export function DeclinedPanel({
               className={APPLY_BTN_SOFT}
             >
               {undoingIds.has(d.jobId) ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />
+                <Loader2Icon className="h-3.5 w-3.5 animate-spin" aria-hidden />
               ) : (
-                <Undo2 className="h-3.5 w-3.5" aria-hidden />
+                <Undo2Icon className="h-3.5 w-3.5" aria-hidden />
               )}
               Undo
             </button>

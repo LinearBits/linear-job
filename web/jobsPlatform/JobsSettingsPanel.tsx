@@ -1,40 +1,5 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  BrainCircuit,
-  Check,
-  Chrome,
-  Cloud,
-  Code2,
-  Compass,
-  Database,
-  FlaskConical,
-  Globe,
-  LayoutTemplate,
-  Layers,
-  Loader2,
-  Lock,
-  Network,
-  Plug,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  Server,
-  ShieldCheck,
-  Smartphone,
-  Sparkles,
-  Users,
-  Wrench,
-  type LucideIcon,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { AlertTriangleIcon, Code2Icon, PlugIcon, RefreshCwIcon, SparklesIcon } from 'lucide-react';
 import { getAdminSiteConfig, putAdminSiteConfig } from '@linearbits/shared/api/adminUsersApi';
 import type { SiteConfig } from '@linearbits/shared/api/usersApi';
 import { cn } from '@linearbits/shared/ui/cn';
@@ -43,8 +8,6 @@ import {
   ErrorRetry,
   inputCls,
   LoadingLine,
-  primaryBtnCls,
-  UnsavedPill,
   useAdminSaveShortcut,
   useUnsavedChangesWarning,
   useToast,
@@ -55,146 +18,26 @@ import {
   EXTENSION_MARKETPLACE_HOSTS,
   EXTENSION_STORE_KEYS,
   EXTENSION_STORE_LABELS,
-  trustedStoreHref,
   type ExtensionStoreKey,
 } from '@/lib/integrations/extensionStores';
-import { DEFAULT_JOBS_SITE_CONFIG, normalizeJobsSiteConfig } from '@/lib/siteConfig';
-import { countLabel } from '@/lib/utils/plural';
+import { DEFAULT_JOBS_SITE_CONFIG } from '@/lib/siteConfig';
 import type { JobsTab } from './jobsHealth';
 import { ROLE_CATEGORIES, roleLabel, type RoleCategory } from './jobsVocabulary';
 import type { JobsHealth } from './useJobsHealth';
+import {
+  hydrateSettingsForm,
+  JobsSettingsSidebar,
+  ROLE_ICONS,
+  sameSettingsForm,
+  SettingsCard,
+  STORE_ICONS,
+  storeUrlError,
+  type SettingsForm,
+} from './JobsSettingsParts';
 
-const URL_MAX = 300;
-const CONFIGURATION_LINKS = [
-  { label: 'Manage extension connections', icon: Plug, tab: 'extension' },
-  { label: 'AI providers and apply pacing', icon: BrainCircuit, tab: 'ai' },
-] as const;
-
-type SettingsForm = {
-  featuredRoles: string[];
-  stores: Record<ExtensionStoreKey, string>;
-};
+export { storeUrlError } from './JobsSettingsParts';
 
 type VersionedConfig = SiteConfig & { configVersion?: string };
-
-const ROLE_ICONS: Readonly<Record<RoleCategory, { icon: LucideIcon; color: string }>> = {
-  software: { icon: Code2, color: '#0ea5e9' },
-  frontend: { icon: LayoutTemplate, color: '#d946ef' },
-  backend: { icon: Server, color: '#6366f1' },
-  fullstack: { icon: Layers, color: '#8b5cf6' },
-  mobile: { icon: Smartphone, color: '#f43f5e' },
-  data: { icon: Database, color: '#06b6d4' },
-  ai: { icon: BrainCircuit, color: '#a855f7' },
-  devops: { icon: Cloud, color: '#3b82f6' },
-  security: { icon: ShieldCheck, color: '#10b981' },
-  qa: { icon: FlaskConical, color: '#f59e0b' },
-  it_ops: { icon: Wrench, color: '#f97316' },
-  architect: { icon: Network, color: '#14b8a6' },
-  leadership: { icon: Users, color: '#e11d48' },
-};
-
-const STORE_ICONS: Readonly<Record<ExtensionStoreKey, LucideIcon>> = {
-  chrome: Chrome,
-  edge: Globe,
-  firefox: Globe,
-  safari: Compass,
-};
-
-function hydrate(config: SiteConfig | null): SettingsForm {
-  const jobs = normalizeJobsSiteConfig(config?.jobs);
-  const stored: Partial<Record<string, unknown>> = config?.jobs?.extensionStores ?? {};
-  const stores = {} as Record<ExtensionStoreKey, string>;
-  for (const store of EXTENSION_STORE_KEYS) {
-    const value = stored[store];
-    stores[store] = typeof value === 'string' ? value.trim() : '';
-  }
-  return {
-    featuredRoles: jobs.featuredRoles,
-    stores,
-  };
-}
-
-function sameForm(a: SettingsForm, b: SettingsForm): boolean {
-  return (
-    a.featuredRoles.join('|') === b.featuredRoles.join('|') &&
-    EXTENSION_STORE_KEYS.every((store) => a.stores[store].trim() === b.stores[store].trim())
-  );
-}
-
-/** An extension listing: empty, or https on that store's own marketplace host. */
-export function storeUrlError(store: ExtensionStoreKey, value: string): string {
-  const href = value.trim();
-  if (!href) return '';
-  if (href.length > URL_MAX) return `Keep it under ${URL_MAX} characters.`;
-  if (trustedStoreHref(store, href)) return '';
-  return `Use an https:// link on ${EXTENSION_MARKETPLACE_HOSTS[store].join(' or ')}.`;
-}
-
-/** A titled settings card with a coloured icon tile. */
-function SettingsCard({
-  icon: Icon,
-  color,
-  title,
-  description,
-  aside,
-  children,
-}: {
-  icon: LucideIcon;
-  color: string;
-  title: string;
-  description: ReactNode;
-  aside?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section
-      aria-label={title}
-      style={{ '--card-hue': color } as CSSProperties}
-      className="rounded-xl border border-edge bg-panel bg-[linear-gradient(180deg,color-mix(in_srgb,var(--card-hue)_7%,transparent),transparent_5rem)] p-3.5 shadow-sm"
-    >
-      <header className="mb-3 flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="grid size-8 shrink-0 place-items-center rounded-lg bg-[color:color-mix(in_srgb,var(--card-hue)_16%,transparent)] text-[color:var(--card-hue)] ring-1 ring-inset ring-[color:color-mix(in_srgb,var(--card-hue)_30%,transparent)]"
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
-          <p className="mt-0.5 text-[11.5px] leading-snug text-ink3">{description}</p>
-        </div>
-        {aside ? <div className="shrink-0">{aside}</div> : null}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Stat({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: 'good' | 'warn' | 'bad';
-}) {
-  return (
-    <div className="rounded-lg border border-edge bg-panel2/50 px-2.5 py-2">
-      <dt className="text-[10.5px] font-semibold uppercase tracking-wide text-ink3">{label}</dt>
-      <dd
-        className={cn(
-          'mt-0.5 text-[17px] font-semibold tabular-nums leading-tight text-ink',
-          tone === 'good' && 'text-good',
-          tone === 'warn' && 'text-warn',
-          tone === 'bad' && 'text-bad',
-        )}
-      >
-        {value}
-      </dd>
-    </div>
-  );
-}
 
 /**
  * Jobs → Settings: the role categories Jobs Home features, and where the Job
@@ -216,8 +59,8 @@ export function JobsSettingsPanel({
   const [config, setConfig] = useState<VersionedConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [baseline, setBaseline] = useState<SettingsForm>(() => hydrate(null));
-  const [form, setForm] = useState<SettingsForm>(() => hydrate(null));
+  const [baseline, setBaseline] = useState<SettingsForm>(() => hydrateSettingsForm(null));
+  const [form, setForm] = useState<SettingsForm>(() => hydrateSettingsForm(null));
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
@@ -228,7 +71,7 @@ export function JobsSettingsPanel({
     try {
       const next = (await getAdminSiteConfig()) as VersionedConfig | null;
       if (!next) throw new Error('Could not read the site configuration.');
-      const hydrated = hydrate(next);
+      const hydrated = hydrateSettingsForm(next);
       setConfig(next);
       setBaseline(hydrated);
       setForm(hydrated);
@@ -246,7 +89,7 @@ export function JobsSettingsPanel({
     void load();
   }, [load]);
 
-  const dirty = !sameForm(form, baseline);
+  const dirty = !sameSettingsForm(form, baseline);
   const storeErrors = useMemo(() => {
     const errors = {} as Record<ExtensionStoreKey, string>;
     for (const store of EXTENSION_STORE_KEYS)
@@ -286,7 +129,7 @@ export function JobsSettingsPanel({
         return;
       }
       const saved = result.data as VersionedConfig;
-      const hydrated = hydrate(saved);
+      const hydrated = hydrateSettingsForm(saved);
       setConfig(saved);
       setBaseline(hydrated);
       setForm(hydrated);
@@ -306,7 +149,6 @@ export function JobsSettingsPanel({
         : [...current.featuredRoles, role],
     }));
 
-  const kpis = health.kpis;
   const browseOrder: readonly string[] =
     form.featuredRoles.length > 0 ? form.featuredRoles : ROLE_CATEGORIES;
 
@@ -324,26 +166,31 @@ export function JobsSettingsPanel({
               role="alert"
               className="flex flex-wrap items-center gap-2 rounded-lg border border-[color:color-mix(in_srgb,var(--warn)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--warn)_10%,transparent)] px-3 py-2 text-xs text-ink"
             >
-              <AlertTriangle className="h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+              <AlertTriangleIcon className="h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 Someone saved the site configuration after you opened this page. Reload to see their
                 changes; your edits here are discarded.
               </span>
-              <button type="button" className={btnCls} onClick={() => void load()}>
-                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <button tabIndex={0} type="button" className={btnCls} onClick={() => void load()}>
+                <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden="true" />
                 Reload
               </button>
             </div>
           ) : null}
 
           <SettingsCard
-            icon={Sparkles}
+            icon={SparklesIcon}
             color="#8b5cf6"
             title="Featured roles on Jobs Home"
             description="The Browse chips under the Home search, in the order you pick them. Pick none to show all 13 categories."
             aside={
               <div className="flex gap-1.5">
                 <button
+                  tabIndex={
+                    readOnly || saving || form.featuredRoles.length === ROLE_CATEGORIES.length
+                      ? -1
+                      : 0
+                  }
                   type="button"
                   className={btnCls}
                   disabled={
@@ -356,6 +203,7 @@ export function JobsSettingsPanel({
                   Select all
                 </button>
                 <button
+                  tabIndex={0}
                   type="button"
                   className={btnCls}
                   disabled={readOnly || saving || form.featuredRoles.length === 0}
@@ -376,6 +224,7 @@ export function JobsSettingsPanel({
                   return (
                     <li key={role}>
                       <button
+                        tabIndex={0}
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleRole(role)}
@@ -412,7 +261,7 @@ export function JobsSettingsPanel({
               <ul aria-label="Browse chips preview" className="flex flex-wrap gap-1.5">
                 {browseOrder.map((role) => {
                   const visual = ROLE_ICONS[role as RoleCategory];
-                  const Icon = visual?.icon ?? Code2;
+                  const Icon = visual?.icon ?? Code2Icon;
                   return (
                     <li
                       key={role}
@@ -429,7 +278,7 @@ export function JobsSettingsPanel({
           </SettingsCard>
 
           <SettingsCard
-            icon={Plug}
+            icon={PlugIcon}
             color="#10b981"
             title="Job Companion extension listings"
             description="Where the Install buttons send members, per browser. Leave a store empty to hide its button (Chrome falls back to the published listing). Only the store’s own marketplace is accepted."
@@ -496,119 +345,19 @@ export function JobsSettingsPanel({
           </SettingsCard>
         </div>
 
-        <aside className="grid content-start gap-3 xl:sticky xl:top-3 xl:self-start">
-          <SettingsCard
-            icon={Save}
-            color="#60a5fa"
-            title="Save changes"
-            description="Saved to the site configuration with a version check, so two operators never overwrite each other."
-          >
-            <div className="flex flex-wrap items-center gap-1.5">
-              <button type="button" className={primaryBtnCls} disabled={!canSave} onClick={save}>
-                {saving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                Save settings
-              </button>
-              <button
-                type="button"
-                className={btnCls}
-                disabled={!dirty || saving}
-                onClick={() => setForm(baseline)}
-              >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Discard
-              </button>
-              {dirty ? <UnsavedPill /> : null}
-            </div>
-            <p className="mt-2 text-[11px] text-ink3" role="status">
-              {readOnly
-                ? 'View only: changing these needs Site Config · manage.'
-                : invalid
-                  ? 'Fix the highlighted listing to save.'
-                  : savedAt
-                    ? `Saved at ${savedAt.toLocaleTimeString()}.`
-                    : dirty
-                      ? 'Press ⌘S to save.'
-                      : 'No unsaved changes.'}
-            </p>
-          </SettingsCard>
-
-          <SettingsCard
-            icon={Wrench}
-            color="#f59e0b"
-            title="Module configuration"
-            description="Manage Job Companion connections, AI providers, and AI Apply."
-          >
-            <dl className="grid grid-cols-2 gap-2">
-              <Stat
-                label="Tracked applications"
-                value={kpis ? kpis.candidates.applications.toLocaleString() : '—'}
-              />
-              <Stat label="Résumés" value={kpis ? kpis.candidates.resumes.toLocaleString() : '—'} />
-              <Stat
-                label="Extension keys"
-                value={kpis ? kpis.candidates.activeExtensionTokens.toLocaleString() : '—'}
-              />
-              <Stat
-                label="Employer postings"
-                value={kpis ? kpis.employers.publishedPostings.toLocaleString() : '—'}
-              />
-            </dl>
-            <div className="mt-2.5 grid gap-1.5">
-              {CONFIGURATION_LINKS.map(({ label, icon: Icon, tab }) => (
-                <button
-                  key={label}
-                  type="button"
-                  className={cn(btnCls, 'justify-start')}
-                  onClick={() => onOpenTab(tab)}
-                >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {label}
-                  <ArrowUpRight className="ms-auto h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-              ))}
-            </div>
-            {kpis ? (
-              <p className="mt-2 text-[11px] text-ink3">
-                {countLabel(kpis.candidates.applications7d, 'application')} tracked in the last 7 d.
-              </p>
-            ) : null}
-          </SettingsCard>
-
-          <SettingsCard
-            icon={Lock}
-            color="#f43f5e"
-            title="Who can change this"
-            description="Jobs settings, boards, and feeds are operator-only. The server refuses every one of these writes without an admin session."
-          >
-            <ul className="grid gap-1.5 text-[11.5px] text-ink2">
-              <li className="flex items-start gap-1.5">
-                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-good" aria-hidden="true" />
-                Admins granted Site Config · manage, plus the platform owner.
-              </li>
-              <li className="flex items-start gap-1.5">
-                <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink3" aria-hidden="true" />
-                Members only ever see the result.
-              </li>
-            </ul>
-            <p
-              className={cn(
-                'mt-2.5 inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold',
-                canManage ? 'bg-good/10 text-good' : 'bg-warn/10 text-warn',
-              )}
-            >
-              {canManage ? (
-                <Check className="h-3 w-3" aria-hidden="true" />
-              ) : (
-                <Lock className="h-3 w-3" aria-hidden="true" />
-              )}
-              {canManage ? 'You can edit these settings' : 'You can view these settings'}
-            </p>
-          </SettingsCard>
-        </aside>
+        <JobsSettingsSidebar
+          health={health}
+          canManage={canManage}
+          readOnly={readOnly}
+          dirty={dirty}
+          invalid={invalid}
+          saving={saving}
+          canSave={canSave}
+          savedAt={savedAt}
+          onSave={save}
+          onDiscard={() => setForm(baseline)}
+          onOpenTab={onOpenTab}
+        />
       </div>
     </div>
   );

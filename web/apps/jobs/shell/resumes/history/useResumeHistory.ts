@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { useOnPageHidden } from '@/lib/utils/onPageHidden';
 import {
@@ -82,13 +84,13 @@ export function useResumeHistory({
   /** Says a change to the stored history did not go through. */
   onError?: ((message: string) => void) | undefined;
 }) {
+  const runtime = useAppRuntime();
   const resumeId = resume.id;
   const isCloud = enabled && !isLocalId(resumeId);
   const [cloudSnapshots, setCloudSnapshots] = useState<ResumeSnapshot[]>([]);
   const [localSnapshots, setLocalSnapshots] = useState<ResumeSnapshot[]>(() =>
     enabled ? listSnapshots(resumeId) : [],
   );
-  const [syncing, setSyncing] = useState(false);
 
   const [pendingDraft, setPendingDraft] = useState<ResumeDraft | null>(() => {
     if (!enabled) return null;
@@ -122,37 +124,49 @@ export function useResumeHistory({
     (input: { kind: ResumeSnapshotKind; title: string; mapping: ResumeMapping }) => void
   >(() => {});
 
+  const cloudQuery = useQuery(
+    {
+      queryKey: ['resumes', 'history', resumeId],
+      queryFn: () => listResumeSnapshots(resumeId),
+      enabled: isCloud,
+      staleTime: 0,
+      gcTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const syncing = isCloud && cloudQuery.isFetching;
+
   useEffect(() => {
-    cloudLoadedRef.current = false;
     if (!isCloud) {
+      cloudLoadedRef.current = false;
       updateCloudSnapshots([]);
       return;
     }
-    let alive = true;
-    setSyncing(true);
-    void listResumeSnapshots(resumeId)
-      .then((res) => {
-        if (!alive) return;
-        if (res.ok) {
-          const loaded = new Map(res.data.map(recordToSnapshot).map((item) => [item.id, item]));
-          for (const item of cloudRef.current) loaded.set(item.id, item);
-          updateCloudSnapshots(
-            [...loaded.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-          );
-        }
-      })
-      .finally(() => {
-        if (!alive) return;
-        setSyncing(false);
-        cloudLoadedRef.current = true;
-        const pending = pendingSaveRef.current;
-        pendingSaveRef.current = null;
-        if (pending) persistRef.current({ kind: 'save', ...pending });
-      });
-    return () => {
-      alive = false;
-    };
-  }, [isCloud, resumeId, updateCloudSnapshots]);
+    if (!cloudQuery.isSuccess && !cloudQuery.isError) {
+      cloudLoadedRef.current = false;
+      return;
+    }
+    if (cloudQuery.data?.ok) {
+      const loaded = new Map(
+        cloudQuery.data.data.map(recordToSnapshot).map((item) => [item.id, item]),
+      );
+      for (const item of cloudRef.current) loaded.set(item.id, item);
+      updateCloudSnapshots(
+        [...loaded.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+      );
+    }
+    cloudLoadedRef.current = true;
+    const pending = pendingSaveRef.current;
+    pendingSaveRef.current = null;
+    if (pending) persistRef.current({ kind: 'save', ...pending });
+  }, [
+    isCloud,
+    resumeId,
+    cloudQuery.isSuccess,
+    cloudQuery.isError,
+    cloudQuery.data,
+    updateCloudSnapshots,
+  ]);
 
   const persistSnapshot = useCallback(
     (input: {
@@ -208,7 +222,6 @@ export function useResumeHistory({
     const stored = { title: resume.title, mapping: resume.mapping };
     if (isCloud && !cloudLoadedRef.current) pendingSaveRef.current = stored;
     else persistSnapshot({ kind: 'save', ...stored });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new stored version is the trigger
   }, [enabled, resumeId, resume.updatedAt]);
 
   // Edits made while the recovery banner is up are kept too; the banner's own

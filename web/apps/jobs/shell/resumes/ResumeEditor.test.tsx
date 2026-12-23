@@ -573,6 +573,9 @@ describe('ResumeEditor processing recovery', () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_500);
       });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
 
       expect(onSaved).toHaveBeenCalledWith(readyResume);
       expect(screen.getByDisplayValue('AI-refreshed summary')).toBeTruthy();
@@ -592,6 +595,9 @@ describe('ResumeEditor processing recovery', () => {
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_500);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
       });
 
       expect(onSaved).not.toHaveBeenCalled();
@@ -653,6 +659,9 @@ describe('ResumeEditor processing recovery', () => {
       // The save answered "processing" again (no status change): polling restarts.
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1_500);
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
       });
       expect(mockGetResumeResult).toHaveBeenCalledTimes(2);
       expect(saved).toHaveBeenLastCalledWith(readyResume);

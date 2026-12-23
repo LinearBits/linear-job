@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { PenLine } from 'lucide-react';
+import { PenLineIcon } from 'lucide-react';
 import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
@@ -31,7 +31,7 @@ export function TemplateComposerDialog({
     <PipelineDialog
       title="Draft a message"
       description={[role, company].filter(Boolean).join(' · ') || 'Templates for this role'}
-      icon={PenLine}
+      icon={PenLineIcon}
       onClose={onClose}
       className="max-w-5xl"
     >

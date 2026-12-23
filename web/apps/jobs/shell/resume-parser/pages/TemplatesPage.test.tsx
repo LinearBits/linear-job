@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render as rtlRender,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import type { ReactElement, ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createTestRuntime } from '@/lib/runtime/createAppRuntime';
+import { RuntimeProvider } from '@/lib/runtime/RuntimeContext';
 import { PageKitProvider } from '@linearbits/sdk/ui';
 import { SAMPLE_READING } from '../lib/sampleResume';
 import { openReading, resetParserSession } from '../lib/session';
@@ -23,10 +32,20 @@ vi.mock('../components/TemplateCards', async (importOriginal) => {
   };
 });
 
+let runtime = createTestRuntime();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <RuntimeProvider runtime={runtime}>{children}</RuntimeProvider>
+);
+const render = (ui: ReactElement) => rtlRender(ui, { wrapper });
+
+beforeEach(() => {
+  runtime = createTestRuntime();
+});
+
 afterEach(() => {
   cleanup();
   broken.cards = false;
-  resetParserSession();
+  resetParserSession(runtime);
   localStorage.clear();
 });
 
@@ -52,7 +71,7 @@ const templateNames = () =>
 
 describe('TemplatesPage', () => {
   it('previews the parsed résumé, filters, and sets the download template', () => {
-    openReading('Sample résumé', SAMPLE_READING);
+    openReading(runtime, 'Sample résumé', SAMPLE_READING);
     render(
       <MemoryRouter>
         <TemplatesPage />
@@ -109,7 +128,7 @@ describe('TemplatesPage', () => {
   });
 
   it('lists templates compactly and can preview the sample instead of the parsed résumé', () => {
-    openReading('Sample résumé', SAMPLE_READING);
+    openReading(runtime, 'Sample résumé', SAMPLE_READING);
     render(
       <MemoryRouter>
         <TemplatesPage />

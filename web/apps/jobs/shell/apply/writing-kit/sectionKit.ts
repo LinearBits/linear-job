@@ -79,16 +79,8 @@ export function serializeKit(kit: SectionKit, value: KitValue): string {
   return parts.join('\n\n').trim();
 }
 
-const SECTION_LABEL_RE_CACHE = new Map<string, RegExp>();
-
 function sectionLabelRegex(label: string): RegExp {
-  let re = SECTION_LABEL_RE_CACHE.get(label);
-  if (!re) {
-    if (SECTION_LABEL_RE_CACHE.size >= 256) SECTION_LABEL_RE_CACHE.clear();
-    re = new RegExp(`(^|\\n)[ \\t]*${escapeRegExp(label)}[ \\t]*:`, 'i');
-    SECTION_LABEL_RE_CACHE.set(label, re);
-  }
-  return re;
+  return new RegExp(`(^|\\n)[ \\t]*${escapeRegExp(label)}[ \\t]*:`, 'i');
 }
 
 /**

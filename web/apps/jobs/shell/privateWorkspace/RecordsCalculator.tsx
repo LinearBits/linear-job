@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { Calculator, Printer } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { QueryClient, useQuery } from '@tanstack/react-query';
+import { CalculatorIcon, PrinterIcon } from 'lucide-react';
 import { JobsInlineError } from '@jobs/design/components/JobsInlineError';
 import { SideSheet } from '@jobs/shell/pipeline/SideSheet';
 import { guideText, readGuide } from './GuidesData';
@@ -115,11 +116,12 @@ function Worksheet({
         <p>These entries clear when you close the calculator.</p>
       </section>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-btn-soft"
         onClick={() => root.current && printWorksheet(root.current)}
       >
-        <Printer size={15} aria-hidden /> Print worksheet
+        <PrinterIcon size={15} aria-hidden /> Print worksheet
       </button>
       <GuideMarkup
         guide={guide}
@@ -147,29 +149,29 @@ function Worksheet({
 
 export function RecordsCalculator(props: Props) {
   const { file, files, readText, close } = props;
-  const [worksheet, setWorksheet] = useState<ReturnType<typeof readWorksheet> | null>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const request = new AbortController();
-    readText(file, request.signal)
-      .then((html) => {
-        if (!request.signal.aborted) setWorksheet(readWorksheet(html, files, file));
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setWorksheet(null);
-      });
-    return () => request.abort();
-  }, [file, files, readText, attempt]);
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: 0 } },
+      }),
+  );
+  const worksheetQuery = useQuery(
+    {
+      queryKey: ['private', 'recordsWorksheet', file.id, file.sha256],
+      queryFn: async ({ signal }) => readWorksheet(await readText(file, signal), files, file),
+    },
+    queryClient,
+  );
+  const worksheet = worksheetQuery.isFetching || worksheetQuery.isError ? undefined : worksheetQuery.data;
   return (
-    <SideSheet title="Hours calculator" icon={Calculator} onClose={close}>
+    <SideSheet title="Hours calculator" icon={CalculatorIcon} onClose={close}>
       {worksheet ? (
         <Worksheet {...props} worksheet={worksheet} />
-      ) : worksheet === null ? (
+      ) : worksheetQuery.isError && !worksheetQuery.isFetching ? (
         <JobsInlineError
           message="The hours worksheet could not be read."
           onRetry={() => {
-            setWorksheet(undefined);
-            setAttempt((n) => n + 1);
+            void worksheetQuery.refetch();
           }}
         />
       ) : (

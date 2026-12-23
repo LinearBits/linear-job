@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Loader2, MailWarning, RefreshCw } from 'lucide-react';
+import { Loader2Icon, MailWarningIcon, RefreshCwIcon } from 'lucide-react';
 import { ApplyCard } from '../ApplyCard';
 import {
   APPLY_BTN_SECONDARY,
@@ -62,7 +62,7 @@ export function AIApplyEmailReviews({
   return (
     <ApplyCard
       title="Emails needing review"
-      icon={MailWarning}
+      icon={MailWarningIcon}
       hint="A delivery outcome needs your confirmation before another attempt."
       actions={
         <>
@@ -73,13 +73,14 @@ export function AIApplyEmailReviews({
             </span>
           ) : null}
           <button
+            tabIndex={refreshing ? -1 : 0}
             type="button"
             className={APPLY_ICON_BTN}
             aria-label="Refresh email reviews"
             onClick={onRefresh}
             disabled={refreshing}
           >
-            <RefreshCw className="size-3.5" aria-hidden />
+            <RefreshCwIcon className="size-3.5" aria-hidden />
           </button>
         </>
       }
@@ -114,6 +115,7 @@ export function AIApplyEmailReviews({
                     ) : null}
                   </div>
                   <button
+                    tabIndex={0}
                     type="button"
                     className={APPLY_BTN_SOFT}
                     aria-expanded={open}
@@ -156,17 +158,19 @@ export function AIApplyEmailReviews({
                     </label>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <button
+                        tabIndex={0}
                         type="button"
                         className={APPLY_BTN_SECONDARY}
                         disabled={!checked || !note.trim() || busy !== null}
                         onClick={() => void resolve(review.id, 'confirmed_sent')}
                       >
                         {busy === `email-review:${review.id}` ? (
-                          <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                          <Loader2Icon className="size-3.5 animate-spin" aria-hidden />
                         ) : null}
                         It was sent
                       </button>
                       <button
+                        tabIndex={0}
                         type="button"
                         className={APPLY_BTN_SECONDARY}
                         disabled={!checked || !note.trim() || busy !== null}
@@ -190,6 +194,7 @@ export function AIApplyEmailReviews({
       ) : null}
       {reviews.length > visibleCount ? (
         <button
+          tabIndex={0}
           type="button"
           className={APPLY_BTN_SOFT}
           onClick={() => setVisibleCount((count) => count + 10)}
@@ -204,6 +209,7 @@ export function AIApplyEmailReviews({
             </p>
           ) : null}
           <button
+            tabIndex={0}
             type="button"
             className={APPLY_BTN_SOFT}
             disabled={loadingMore || refreshing || busy !== null}
@@ -213,7 +219,7 @@ export function AIApplyEmailReviews({
               });
             }}
           >
-            {loadingMore ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : null}
+            {loadingMore ? <Loader2Icon className="size-3.5 animate-spin" aria-hidden /> : null}
             {loadingMore
               ? 'Loading older emails…'
               : moreError

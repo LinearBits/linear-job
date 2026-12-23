@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/platform/session/authContext';
-import { useEntitlements } from '@/hooks/useEntitlements';
+import { useEntitlements } from '@/shell/jobsHostSeam';
 import { useAiApplyPlan } from '@jobs/hooks/useAiApplyPlan';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -58,6 +59,7 @@ export function ApplicationsPage() {
 }
 
 function ApplicationsPageContent() {
+  const runtime = useAppRuntime();
   const signedIn = useSignedIn();
   const { loading: authLoading, impersonating } = useAuth();
   const { can } = useEntitlements();
@@ -163,15 +165,15 @@ function ApplicationsPageContent() {
   const removeSelected = useCallback(
     async (id: string) => {
       removedIdsRef.current.add(id);
-      markApplicationDeletedLocally(id);
+      markApplicationDeletedLocally(id, runtime);
       const result = await pipeline.remove(id);
       if (!result.ok) {
         removedIdsRef.current.delete(id);
-        forgetApplicationDeletedLocally(id);
+        forgetApplicationDeletedLocally(id, runtime);
       }
       return result;
     },
-    [pipeline],
+    [pipeline, runtime],
   );
   const selected = listed ?? (linked && linked.id === selectedId ? linked : null);
 

@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangleIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import { countLabel } from '@/lib/utils/plural';
 import { hasLetterPlaceholders, letterPlaceholderFields } from './letterPlaceholders';
@@ -102,7 +102,7 @@ export function PlaceholderWarning({
 
   return (
     <div id={id} className="flex flex-wrap items-center gap-1.5 text-[12px] text-ink2">
-      <AlertTriangle className="size-3.5 shrink-0 text-warn" aria-hidden />
+      <AlertTriangleIcon className="size-3.5 shrink-0 text-warn" aria-hidden />
       <span className="font-medium text-warn">
         {fields.length > 0
           ? `Fill ${countLabel(fields.length, 'placeholder')} before saving:`
@@ -113,6 +113,7 @@ export function PlaceholderWarning({
           {fields.map((field) => (
             <li key={field} className="min-w-0">
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => select(field)}
                 aria-label={`Select ${field} in the ${noun}`}

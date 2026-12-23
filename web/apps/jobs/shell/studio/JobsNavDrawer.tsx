@@ -1,6 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { parsePath, useLocation } from 'react-router-dom';
-import { ChevronDown, Keyboard, Pin, Search, X, type LucideIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  KeyboardIcon,
+  PinIcon,
+  SearchIcon,
+  XIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { openGlobalSearch } from '@/lib/search/searchEvents';
 import { useFeatureGate } from '@/platform/config/useSiteConfigFeatures';
 import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
@@ -59,6 +66,7 @@ function Branch({
   return (
     <li data-hue={hue}>
       <button
+        tabIndex={0}
         type="button"
         className="jobs-tree-branch"
         aria-expanded={open}
@@ -68,7 +76,7 @@ function Branch({
         <Icon className="jobs-nav-icon" aria-hidden />
         <span className="jobs-nav-label">{label}</span>
         {aside}
-        <ChevronDown className="jobs-tree-chevron" aria-hidden />
+        <ChevronDownIcon className="jobs-tree-chevron" aria-hidden />
       </button>
       <ul
         id={id}
@@ -97,6 +105,7 @@ function ActionRow({
 }) {
   return (
     <button
+      tabIndex={0}
       type="button"
       data-keyboard-only={keyboardOnly ? '' : undefined}
       onClick={onClick}
@@ -192,12 +201,13 @@ export function JobsNavDrawer() {
           <header className="jobs-drawer__head">
             <span className="jobs-drawer__title">Jobs</span>
             <button
+              tabIndex={0}
               type="button"
               onClick={close}
               aria-label="Close Jobs navigation"
               className="jobs-topbar-btn jobs-topbar-btn--icon"
             >
-              <X className="jobs-nav-icon" aria-hidden />
+              <XIcon className="jobs-nav-icon" aria-hidden />
             </button>
           </header>
 
@@ -265,7 +275,7 @@ export function JobsNavDrawer() {
               {prefs.pins.length > 0 ? (
                 <Branch
                   label="Pinned"
-                  icon={Pin}
+                  icon={PinIcon}
                   defaultOpen
                   aside={<span className="jobs-tree-count">{prefs.pins.length}</span>}
                 >
@@ -288,7 +298,7 @@ export function JobsNavDrawer() {
 
           <footer className="jobs-drawer__foot">
             <ActionRow
-              icon={Search}
+              icon={SearchIcon}
               label="Jump to a page or action"
               onClick={closeThen(requestOpenPalette)}
             />
@@ -301,7 +311,7 @@ export function JobsNavDrawer() {
               onNavigate={close}
             />
             <ActionRow
-              icon={Keyboard}
+              icon={KeyboardIcon}
               label="Keyboard shortcuts"
               keyboardOnly
               onClick={closeThen(requestOpenShortcuts)}

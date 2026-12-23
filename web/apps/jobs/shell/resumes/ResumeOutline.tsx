@@ -8,22 +8,22 @@ import {
   useState,
 } from 'react';
 import {
-  AlignLeft,
-  ArrowDown,
-  ArrowUp,
-  Award,
-  Briefcase,
-  ChevronRight,
-  Contact,
-  Copy,
-  Ellipsis,
-  Eye,
-  EyeOff,
-  FolderGit2,
-  GraduationCap,
-  Pin,
-  PinOff,
-  Wrench,
+  AlignLeftIcon,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  AwardIcon,
+  BriefcaseIcon,
+  ChevronRightIcon,
+  ContactIcon,
+  CopyIcon,
+  EllipsisIcon,
+  EyeIcon,
+  EyeOffIcon,
+  FolderGit2Icon,
+  GraduationCapIcon,
+  PinIcon,
+  PinOffIcon,
+  WrenchIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeMapping, ResumeSectionId } from './data/resumesApi';
@@ -36,14 +36,14 @@ import {
 export type { OutlineSectionId };
 
 const OUTLINE_SECTIONS = [
-  { id: 'summary', label: 'Summary', icon: AlignLeft },
-  { id: 'contact', label: 'Contact', icon: Contact },
-  { id: 'experience', label: 'Experience', icon: Briefcase },
-  { id: 'skills', label: 'Skills', icon: Wrench },
-  { id: 'projects', label: 'Projects', icon: FolderGit2 },
-  { id: 'education', label: 'Education', icon: GraduationCap },
-  { id: 'certifications', label: 'Certifications', icon: Award },
-  { id: 'more', label: 'More', icon: Ellipsis },
+  { id: 'summary', label: 'Summary', icon: AlignLeftIcon },
+  { id: 'contact', label: 'Contact', icon: ContactIcon },
+  { id: 'experience', label: 'Experience', icon: BriefcaseIcon },
+  { id: 'skills', label: 'Skills', icon: WrenchIcon },
+  { id: 'projects', label: 'Projects', icon: FolderGit2Icon },
+  { id: 'education', label: 'Education', icon: GraduationCapIcon },
+  { id: 'certifications', label: 'Certifications', icon: AwardIcon },
+  { id: 'more', label: 'More', icon: EllipsisIcon },
 ] as const satisfies readonly { id: string; label: string; icon: unknown }[];
 
 type OutlineSection = (typeof OUTLINE_SECTIONS)[number];
@@ -342,6 +342,7 @@ export function ResumeOutline({
           </span>
           {rail ? (
             <button
+              tabIndex={0}
               type="button"
               className="resume-outline__pin"
               aria-pressed={pinned}
@@ -350,9 +351,9 @@ export function ResumeOutline({
               onClick={() => setPinned(!pinned)}
             >
               {pinned ? (
-                <PinOff className="h-3 w-3" aria-hidden />
+                <PinOffIcon className="h-3 w-3" aria-hidden />
               ) : (
-                <Pin className="h-3 w-3" aria-hidden />
+                <PinIcon className="h-3 w-3" aria-hidden />
               )}
             </button>
           ) : null}
@@ -362,35 +363,43 @@ export function ResumeOutline({
         (unbackedSkillCount > 0 && onOpenEncyclopedia) ? (
           <div className="resume-outline__chips">
             {coachFixes > 0 && onOpenCoach ? (
-              <button type="button" onClick={onOpenCoach} className="resume-outline__coach">
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={onOpenCoach}
+                className="resume-outline__coach"
+              >
                 <span className="jobs-dot jobs-dot--warn" aria-hidden />
                 {coachFixes} {coachFixes === 1 ? 'fix' : 'fixes'} to review
               </button>
             ) : null}
             {coachFixes > 0 && onNextFix ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onNextFix}
                 className="resume-outline__next"
                 title="Go to the next fix on the page"
               >
                 Next fix
-                <ChevronRight className="h-3 w-3" aria-hidden />
+                <ChevronRightIcon className="h-3 w-3" aria-hidden />
               </button>
             ) : null}
             {hiddenCount > 0 && onShowAll ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onShowAll}
                 className="resume-outline__showall"
                 title="Show every hidden section on the page"
               >
-                <Eye className="h-3 w-3" aria-hidden />
+                <EyeIcon className="h-3 w-3" aria-hidden />
                 Show {hiddenCount} hidden
               </button>
             ) : null}
             {unbackedSkillCount > 0 && onOpenEncyclopedia ? (
               <button
+                tabIndex={0}
                 type="button"
                 onClick={onOpenEncyclopedia}
                 className="resume-outline__coach"
@@ -430,6 +439,7 @@ export function ResumeOutline({
               data-hidden={isHidden || undefined}
             >
               <button
+                tabIndex={0}
                 type="button"
                 onClick={() => onSelect(section.id)}
                 aria-current={isCurrent ? 'true' : undefined}
@@ -468,6 +478,7 @@ export function ResumeOutline({
                   {movable ? (
                     <>
                       <button
+                        tabIndex={0}
                         type="button"
                         className="resume-outline__act"
                         aria-label={`Move ${section.label} up on the page`}
@@ -475,9 +486,10 @@ export function ResumeOutline({
                         disabled={!(canMove?.(pageSection, -1) ?? true)}
                         onClick={() => move(section.id, pageSection, -1)}
                       >
-                        <ArrowUp className="h-3 w-3" aria-hidden />
+                        <ArrowUpIcon className="h-3 w-3" aria-hidden />
                       </button>
                       <button
+                        tabIndex={0}
                         type="button"
                         className="resume-outline__act"
                         aria-label={`Move ${section.label} down on the page`}
@@ -485,23 +497,25 @@ export function ResumeOutline({
                         disabled={!(canMove?.(pageSection, 1) ?? true)}
                         onClick={() => move(section.id, pageSection, 1)}
                       >
-                        <ArrowDown className="h-3 w-3" aria-hidden />
+                        <ArrowDownIcon className="h-3 w-3" aria-hidden />
                       </button>
                     </>
                   ) : null}
                   {onCopy && row.status !== 'empty' ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-outline__act"
                       aria-label={`Copy ${section.label} as plain text`}
                       title="Copy as plain text"
                       onClick={() => onCopy(section.id)}
                     >
-                      <Copy className="h-3 w-3" aria-hidden />
+                      <CopyIcon className="h-3 w-3" aria-hidden />
                     </button>
                   ) : null}
                   {pageSection && onToggleHidden ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="resume-outline__act resume-outline__eye"
                       aria-label={`${isHidden ? 'Show' : 'Hide'} ${section.label} on the page`}
@@ -509,9 +523,9 @@ export function ResumeOutline({
                       onClick={() => onToggleHidden(pageSection, !isHidden)}
                     >
                       {isHidden ? (
-                        <EyeOff className="h-3 w-3" aria-hidden />
+                        <EyeOffIcon className="h-3 w-3" aria-hidden />
                       ) : (
-                        <Eye className="h-3 w-3" aria-hidden />
+                        <EyeIcon className="h-3 w-3" aria-hidden />
                       )}
                     </button>
                   ) : null}

@@ -5,7 +5,7 @@
  */
 
 import { useMemo } from 'react';
-import { History } from 'lucide-react';
+import { HistoryIcon } from 'lucide-react';
 import type { JobEvent } from '@jobs/lib/types/jobTypes';
 import { cn } from '@/lib/utils/cn';
 import { fmtDate } from '@jobs/shell/hub/shared/hubUi';
@@ -42,7 +42,7 @@ export function JobLifeTimeline({ events, className }: { events: JobEvent[]; cla
 
   return (
     <section className={cn('jobs-card p-4', className)}>
-      <SectionHeading icon={History}>Life timeline</SectionHeading>
+      <SectionHeading icon={HistoryIcon}>Life timeline</SectionHeading>
       <ol className="relative ml-1 space-y-3 border-l border-[var(--jobs-hairline)] pl-5">
         {ordered.map((event) => {
           const meta = EVENT_META[event.kind];

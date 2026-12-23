@@ -1,15 +1,17 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { Link } from 'react-router-dom';
 import {
-  Activity,
-  ArrowRight,
-  BriefcaseBusiness,
-  Building2,
-  Clock3,
-  Layers,
-  Lightbulb,
-  Share2,
-  TrendingUp,
+  ActivityIcon,
+  ArrowRightIcon,
+  BriefcaseBusinessIcon,
+  Building2Icon,
+  Clock3Icon,
+  LayersIcon,
+  LightbulbIcon,
+  Share2Icon,
+  TrendingUpIcon,
 } from 'lucide-react';
 import { Skeleton } from '@linearbits/design/components';
 import { cn } from '@/lib/utils/cn';
@@ -22,23 +24,20 @@ import type { ApplicationStatus } from '@jobs/shell/jobs/data/jobsApi';
 import { PipelineDialog } from '../PipelineDialog';
 
 export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const runtime = useAppRuntime();
   const [days, setDays] = useState(60);
-  const [report, setReport] = useState<PipelineVelocityReport | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (!open) return;
-    let active = true;
-    setLoading(true);
-    void getPipelineVelocity(days).then((data) => {
-      if (!active) return;
-      setReport(data);
-      setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [days, open]);
+  const velocityQuery = useQuery(
+    {
+      queryKey: ['jobs', 'pipeline-velocity', days],
+      queryFn: () => getPipelineVelocity(days),
+      enabled: open,
+      staleTime: 0,
+    },
+    runtime.queryClient,
+  );
+  const report: PipelineVelocityReport | null = velocityQuery.data ?? null;
+  const loading = velocityQuery.isPending || velocityQuery.isFetching;
 
   if (!open) return null;
 
@@ -46,7 +45,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
     <PipelineDialog
       title="Pipeline velocity"
       description="How long roles sit in each stage, and which channels get replies."
-      icon={Activity}
+      icon={ActivityIcon}
       onClose={onClose}
       className="max-w-3xl"
     >
@@ -55,6 +54,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
           <div className="flex items-center gap-1.5" role="group" aria-label="Time window">
             {[30, 60, 90, 180].map((w) => (
               <button
+                tabIndex={0}
                 key={w}
                 type="button"
                 onClick={() => setDays(w)}
@@ -92,7 +92,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
           <div className="grid gap-4">
             <section className="grid gap-2">
               <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                <Clock3 className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                <Clock3Icon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                 Time in stage
               </h3>
               <div className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5">
@@ -116,7 +116,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
             <div className="grid gap-3 md:grid-cols-2">
               <section className="rounded-lg border border-edge bg-panel p-3">
                 <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                  <Layers className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                  <LayersIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                   Channel conversion
                 </h3>
                 {report.channelConversion.length === 0 ? (
@@ -151,7 +151,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
 
               <section className="rounded-lg border border-edge bg-panel p-3">
                 <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                  <TrendingUp className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                  <TrendingUpIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                   Replies by match score
                 </h3>
                 {report.matchBandBreakdown.length === 0 ? (
@@ -215,7 +215,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 {report.fastestEmployers.length > 0 ? (
                   <section className="rounded-lg border border-edge bg-panel p-3">
                     <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                      <Building2 className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                      <Building2Icon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                       Fastest replying employers
                     </h3>
                     <ul className="grid gap-1 text-ink2">
@@ -242,7 +242,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 {(report.jobTypeConversion?.length ?? 0) > 0 ? (
                   <section className="rounded-lg border border-edge bg-panel p-3">
                     <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                      <BriefcaseBusiness className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                      <BriefcaseBusinessIcon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                       Conversion by job type
                     </h3>
                     <table className="w-full text-left tabular-nums">
@@ -281,7 +281,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                 {(report.leadSourceConversion?.length ?? 0) > 0 ? (
                   <section className="rounded-lg border border-edge bg-panel p-3">
                     <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                      <Share2 className="h-3.5 w-3.5 text-ink3" aria-hidden />
+                      <Share2Icon className="h-3.5 w-3.5 text-ink3" aria-hidden />
                       Conversion by lead source
                     </h3>
                     <table className="w-full text-left tabular-nums">
@@ -316,7 +316,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
             {(report.diagnosticTips?.length ?? 0) > 0 ? (
               <section className="grid gap-2 rounded-lg border border-edge bg-panel2/40 p-3">
                 <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink">
-                  <Lightbulb className="h-3.5 w-3.5 text-warn" aria-hidden />
+                  <LightbulbIcon className="h-3.5 w-3.5 text-warn" aria-hidden />
                   How to get hired faster — funnel diagnostics
                 </h3>
                 <ul className="grid gap-2 sm:grid-cols-2">
@@ -336,7 +336,7 @@ export function PipelineVelocityDialog({ open, onClose }: { open: boolean; onClo
                           className="inline-flex items-center gap-1 self-start font-medium text-accent hover:underline"
                         >
                           {tip.actionLabel}
-                          <ArrowRight className="h-3 w-3" aria-hidden />
+                          <ArrowRightIcon className="h-3 w-3" aria-hidden />
                         </Link>
                       ) : null}
                     </li>

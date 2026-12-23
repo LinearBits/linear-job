@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Check, Clipboard, Pencil, RotateCcw, Settings2 } from 'lucide-react';
+import { CheckIcon, ClipboardIcon, PencilIcon, RotateCcwIcon, Settings2Icon } from 'lucide-react';
 import { Btn, PageToolbar, PopupMenu, Segments, ToggleSwitch } from '@linearbits/sdk/ui';
 import type { CopyState } from '../lib/useCopyFeedback';
 import type { ProfileDisplay } from '../lib/useProfileDisplay';
@@ -61,7 +61,7 @@ export function ResultToolbar({
         <>
           <PopupMenu
             label="Profile display options"
-            icon={<Settings2 aria-hidden="true" className="size-3.5" />}
+            icon={<Settings2Icon aria-hidden="true" className="size-3.5" />}
             text="Display"
           >
             {() => (
@@ -91,7 +91,7 @@ export function ResultToolbar({
           </PopupMenu>
           {canUndo && (
             <Btn
-              icon={<RotateCcw className="size-3.5" />}
+              icon={<RotateCcwIcon className="size-3.5" />}
               onClick={() => {
                 copyRef.current?.focus();
                 onUndo();
@@ -104,9 +104,9 @@ export function ResultToolbar({
             ref={copyRef}
             icon={
               copyState === 'copied' ? (
-                <Check className="size-3.5" />
+                <CheckIcon className="size-3.5" />
               ) : (
-                <Clipboard className="size-3.5" />
+                <ClipboardIcon className="size-3.5" />
               )
             }
             onClick={onCopy}
@@ -115,7 +115,7 @@ export function ResultToolbar({
           </Btn>
           <Btn
             variant="primary"
-            icon={<Pencil className="size-3.5" />}
+            icon={<PencilIcon className="size-3.5" />}
             aria-keyshortcuts="e"
             onClick={onEdit}
           >

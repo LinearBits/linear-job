@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { useAuthOptional } from '@/platform/session/authContext';
 import { jobsAccountScope, jobsAccountScopeWritable } from '@jobs/store/jobsAccountScope';
 import { DEFAULT_PAD, type InterviewPrepPadState } from './interviewPad';
@@ -81,6 +83,7 @@ export function useUploadDeviceNotes(): void {
  * server refused the note (too long, too many notes), until it is edited.
  */
 export function useSyncedRoleNote(jobId: string): [string, (next: string) => void, string | null] {
+  const { queryClient } = useAppRuntime();
   const { account, anonymousId, signedIn, impersonating } = useNotesAccount();
   const owner = account ?? GUEST_OWNER;
   const syncs = signedIn && isServerJobId(jobId);
@@ -88,26 +91,40 @@ export function useSyncedRoleNote(jobId: string): [string, (next: string) => voi
   const [problem, setProblem] = useState<string | null>(null);
   const { schedule, flush } = useDebouncedSave();
 
+  const syncQuery = useQuery(
+    {
+      queryKey: ['jobs', 'deviceNotes', 'role', owner, jobId, impersonating],
+      enabled: syncs,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const result = await syncRoleNote(owner, jobId, { upload: !impersonating });
+        return { value: readLocalRoleNote(jobId, owner), refused: result.refused ?? null };
+      },
+    },
+    queryClient,
+  );
+  const refetchSync = syncQuery.refetch;
+
   useEffect(() => {
     setNote(readRoleNote(jobId, owner, anonymousId));
     setProblem(syncs ? noteRefusal(owner, roleNoteKey(jobId)) : null);
     if (!syncs) return flush;
-    let live = true;
-    const run = () => {
-      void syncRoleNote(owner, jobId, { upload: !impersonating }).then((result) => {
-        if (!live) return;
-        setNote(readLocalRoleNote(jobId, owner));
-        setProblem(result.refused ?? null);
-      });
+    const onOnline = () => {
+      void refetchSync();
     };
-    run();
-    window.addEventListener('online', run);
+    window.addEventListener('online', onOnline);
     return () => {
-      live = false;
-      window.removeEventListener('online', run);
+      window.removeEventListener('online', onOnline);
       flush();
     };
-  }, [anonymousId, flush, impersonating, jobId, owner, syncs]);
+  }, [anonymousId, flush, jobId, owner, refetchSync, syncs]);
+
+  useEffect(() => {
+    if (!syncs || !syncQuery.data) return;
+    setNote(syncQuery.data.value);
+    setProblem(syncQuery.data.refused);
+  }, [syncQuery.data, syncQuery.dataUpdatedAt, syncs]);
 
   const update = useCallback(
     (next: string) => {
@@ -141,8 +158,10 @@ export function useSyncedInterviewPad(): {
   /** Why the server refused the pad, until it is edited. */
   problem: string | null;
 } {
+  const runtime = useAppRuntime();
+  const { queryClient } = runtime;
   const { account, signedIn, impersonating } = useNotesAccount();
-  const owner = jobsAccountScope();
+  const owner = jobsAccountScope(runtime);
   const syncs = signedIn && owner === account;
   const [pad, setPad] = useState<InterviewPrepPadState>(() => readLocalPad(owner) ?? DEFAULT_PAD);
   const padRef = useRef(pad);
@@ -151,45 +170,63 @@ export function useSyncedInterviewPad(): {
   const [problem, setProblem] = useState<string | null>(null);
   const { schedule, flush } = useDebouncedSave();
 
+  const syncQuery = useQuery(
+    {
+      queryKey: ['jobs', 'deviceNotes', 'pad', owner, impersonating],
+      enabled: syncs,
+      staleTime: 0,
+      gcTime: 0,
+      queryFn: async () => {
+        const result = await syncInterviewPad(owner, { upload: !impersonating, runtime });
+        return {
+          pad: readLocalPad(owner) ?? DEFAULT_PAD,
+          failed: !result.ok,
+          problem: result.refused ?? null,
+        };
+      },
+    },
+    queryClient,
+  );
+  const refetchSync = syncQuery.refetch;
+
   useEffect(() => {
     setPad(readLocalPad(owner) ?? DEFAULT_PAD);
     if (!syncs) return flush;
-    let live = true;
-    const run = () => {
-      void syncInterviewPad(owner, { upload: !impersonating }).then((result) => {
-        if (!live) return;
-        setPad(readLocalPad(owner) ?? DEFAULT_PAD);
-        setFailed(!result.ok);
-        setProblem(result.refused ?? null);
-      });
+    const onOnline = () => {
+      void refetchSync();
     };
-    run();
-    window.addEventListener('online', run);
+    window.addEventListener('online', onOnline);
     return () => {
-      live = false;
-      window.removeEventListener('online', run);
+      window.removeEventListener('online', onOnline);
       flush();
     };
-  }, [flush, impersonating, owner, syncs]);
+  }, [flush, owner, refetchSync, syncs]);
+
+  useEffect(() => {
+    if (!syncs || !syncQuery.data) return;
+    setPad(syncQuery.data.pad);
+    setFailed(syncQuery.data.failed);
+    setProblem(syncQuery.data.problem);
+  }, [syncQuery.data, syncQuery.dataUpdatedAt, syncs]);
 
   const update = useCallback(
     (patch: Partial<InterviewPrepPadState>) => {
       const next = { ...padRef.current, ...patch };
       padRef.current = next;
       setPad(next);
-      if (!jobsAccountScopeWritable()) return;
+      if (!jobsAccountScopeWritable(runtime)) return;
       writeLocalPad(owner, next);
       if (!syncs || impersonating) return;
       markEdited(owner, PAD_NOTE);
       setProblem(null);
       schedule(() => {
-        void syncInterviewPad(owner).then((result) => {
+        void syncInterviewPad(owner, { runtime }).then((result) => {
           setFailed(!result.ok);
           setProblem(result.refused ?? null);
         });
       });
     },
-    [impersonating, owner, schedule, syncs],
+    [impersonating, owner, runtime, schedule, syncs],
   );
 
   return {

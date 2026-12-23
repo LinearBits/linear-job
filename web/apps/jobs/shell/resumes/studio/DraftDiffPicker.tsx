@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { ArrowRight, Check, RotateCcw } from 'lucide-react';
+import { ArrowRightIcon, CheckIcon, RotateCcwIcon } from 'lucide-react';
 import { cn } from '@/lib/utils/cn';
 import type { ResumeMapping } from '../data/resumesApi';
 import { diffResumes } from '../history/resumeHistory';
@@ -189,7 +189,7 @@ export function DraftDiffPicker({
             Keep or revert individual summary and bullet changes before applying.
           </p>
         </div>
-        <button type="button" onClick={onClose} className="jobs-btn-soft rstudio-mini">
+        <button tabIndex={0} type="button" onClick={onClose} className="jobs-btn-soft rstudio-mini">
           Close diff
         </button>
       </div>
@@ -210,6 +210,7 @@ export function DraftDiffPicker({
             <span className="font-semibold text-ink2">Summary</span>
             {!readOnly ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft rstudio-mini"
                 onClick={() =>
@@ -217,7 +218,7 @@ export function DraftDiffPicker({
                 }
                 title="Revert summary back to your base résumé"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden />
+                <RotateCcwIcon className="h-3 w-3" aria-hidden />
                 Revert summary
               </button>
             ) : null}
@@ -245,12 +246,13 @@ export function DraftDiffPicker({
             <span className="font-semibold text-ink2">Skills order / set</span>
             {!readOnly ? (
               <button
+                tabIndex={0}
                 type="button"
                 className="jobs-btn-soft rstudio-mini"
                 onClick={() => onUpdateDraft({ ...draft.mapping, skills: baseMapping.skills })}
                 title="Revert skills back to your base résumé"
               >
-                <RotateCcw className="h-3 w-3" aria-hidden />
+                <RotateCcwIcon className="h-3 w-3" aria-hidden />
                 Revert skills
               </button>
             ) : null}
@@ -296,11 +298,12 @@ export function DraftDiffPicker({
                       pair.status === 'rewritten' ? 'text-good' : 'text-ink2',
                     )}
                   >
-                    <Check className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
+                    <CheckIcon className="mr-0.5 inline h-2.5 w-2.5" aria-hidden />
                     {pair.status === 'rewritten' ? 'Rewritten' : 'Reordered'}
                   </span>
                   {!readOnly ? (
                     <button
+                      tabIndex={0}
                       type="button"
                       className="jobs-btn-soft rstudio-mini"
                       onClick={() =>
@@ -317,7 +320,7 @@ export function DraftDiffPicker({
                           : 'Keep original bullet from base résumé'
                       }
                     >
-                      <RotateCcw className="h-2.5 w-2.5" aria-hidden />
+                      <RotateCcwIcon className="h-2.5 w-2.5" aria-hidden />
                       {pair.before === '(New bullet)' ? 'Remove' : 'Revert'}
                     </button>
                   ) : null}
@@ -325,7 +328,10 @@ export function DraftDiffPicker({
               </div>
               <div className="grid gap-1.5 sm:grid-cols-[1fr_auto_1fr] sm:items-start">
                 <p className="rounded bg-panel2/70 p-1.5 text-ink3 line-through">{pair.before}</p>
-                <ArrowRight className="mt-1.5 hidden h-3.5 w-3.5 text-ink3 sm:block" aria-hidden />
+                <ArrowRightIcon
+                  className="mt-1.5 hidden h-3.5 w-3.5 text-ink3 sm:block"
+                  aria-hidden
+                />
                 <p className="rounded bg-good/10 p-1.5 text-ink">{pair.after}</p>
               </div>
             </li>

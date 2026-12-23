@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { CalendarCheck, CalendarClock, Inbox, Link2 } from 'lucide-react';
+import { CalendarCheckIcon, CalendarClockIcon, InboxIcon, Link2Icon } from 'lucide-react';
 import { ProductAuthGate } from '@/shell/auth/ProductAuthGate';
 import { useAuth } from '@/platform/session/authContext';
 import { useSignedIn } from '@jobs/hooks/useSignedIn';
@@ -29,14 +29,17 @@ export function InterviewRequestsPage() {
     return (
       <ProductAuthGate
         variant="pipeline"
-        icon={<CalendarClock className="h-6 w-6" strokeWidth={1.5} />}
+        icon={<CalendarClockIcon className="h-6 w-6" strokeWidth={1.5} />}
         eyebrow="Interviews"
         title="Never miss an interview request"
         lede="Sign in and every interview invitation that reaches your apply address shows up here, next to the application it belongs to."
         features={[
-          { icon: <Inbox className="h-4 w-4" />, label: 'Requests found in your mail' },
-          { icon: <CalendarCheck className="h-4 w-4" />, label: 'Employer-scheduled interviews' },
-          { icon: <Link2 className="h-4 w-4" />, label: 'Booking links in the Scheduler' },
+          { icon: <InboxIcon className="h-4 w-4" />, label: 'Requests found in your mail' },
+          {
+            icon: <CalendarCheckIcon className="h-4 w-4" />,
+            label: 'Employer-scheduled interviews',
+          },
+          { icon: <Link2Icon className="h-4 w-4" />, label: 'Booking links in the Scheduler' },
         ]}
       />
     );

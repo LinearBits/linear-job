@@ -1,4 +1,4 @@
-import { BellPlus, FilterX } from 'lucide-react';
+import { BellPlusIcon, FilterXIcon } from 'lucide-react';
 import { JobsEmptyState } from '@jobs/design/components/JobsEmptyState';
 import { ActiveFilterChips } from './ActiveFilterChips';
 import { RADIUS_MI_OPTIONS, type JobsFilterState } from './jobsFilterConstants';
@@ -80,6 +80,7 @@ export function JobSearchEmptyResults({
               <div className="flex flex-wrap justify-center gap-2">
                 {nextRadius != null ? (
                   <button
+                    tabIndex={0}
                     type="button"
                     className={ACTION}
                     onClick={() => onFilter({ ...filter, radiusMi: nextRadius })}
@@ -88,6 +89,7 @@ export function JobSearchEmptyResults({
                   </button>
                 ) : null}
                 <button
+                  tabIndex={0}
                   type="button"
                   className={ACTION}
                   onClick={() => {
@@ -106,13 +108,18 @@ export function JobSearchEmptyResults({
                 </button>
               </div>
             ) : null}
-            <button type="button" onClick={onClearAll} className={ACTION}>
-              <FilterX className="size-3.5" aria-hidden />
+            <button tabIndex={0} type="button" onClick={onClearAll} className={ACTION}>
+              <FilterXIcon className="size-3.5" aria-hidden />
               Clear filters
             </button>
             {onSaveAlert ? (
-              <button type="button" onClick={onSaveAlert} className="jobs-btn-hue !h-9">
-                <BellPlus className="size-3.5" aria-hidden />
+              <button
+                tabIndex={0}
+                type="button"
+                onClick={onSaveAlert}
+                className="jobs-btn-hue !h-9"
+              >
+                <BellPlusIcon className="size-3.5" aria-hidden />
                 Save as an alert
               </button>
             ) : null}

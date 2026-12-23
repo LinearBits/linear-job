@@ -4,38 +4,81 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 
-	database "github.com/LinearBits/linear-job/internal/jobdb"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 )
+
+func memberRoleOrder(role string) int {
+	switch role {
+	case "owner":
+		return 0
+	case "admin":
+		return 1
+	case "recruiter":
+		return 2
+	default:
+		return 3
+	}
+}
 
 func (r *Repository) ListMembers(ctx context.Context, organizationID string) ([]Membership, error) {
 	rows, err := r.db.Pool().Query(ctx, `
 		select m.id::text, m.organization_id::text, coalesce(m.profile_id::text, ''),
-		  coalesce(m.invite_email, ''), coalesce(p.display_name, ''), m.role, m.status,
+		  coalesce(m.invite_email, ''), m.role, m.status,
 		  m.invited_at, m.joined_at, m.updated_at
 		from linear_job.employer_memberships m
-		left join public.profiles p on p.id=m.profile_id
-		where m.organization_id=$1::uuid and m.status <> 'revoked'
-		order by case m.role when 'owner' then 0 when 'admin' then 1 when 'recruiter' then 2 else 3 end,
-		  coalesce(p.display_name, m.invite_email)`, organizationID)
+		where m.organization_id=$1::uuid and m.status <> 'revoked'`, organizationID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := make([]Membership, 0)
+	var profileIDs []string
 	for rows.Next() {
 		var m Membership
 		if err := rows.Scan(
-			&m.ID, &m.OrganizationID, &m.ProfileID, &m.InviteEmail, &m.DisplayName,
+			&m.ID, &m.OrganizationID, &m.ProfileID, &m.InviteEmail,
 			&m.Role, &m.Status, &m.InvitedAt, &m.JoinedAt, &m.UpdatedAt,
 		); err != nil {
 			return nil, err
 		}
+		if m.ProfileID != "" {
+			profileIDs = append(profileIDs, m.ProfileID)
+		}
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(profileIDs) > 0 && r.profileLookup != nil {
+		profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, profileIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].ProfileID != "" {
+				out[i].DisplayName = profiles[out[i].ProfileID].DisplayName
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		ri, rj := memberRoleOrder(out[i].Role), memberRoleOrder(out[j].Role)
+		if ri != rj {
+			return ri < rj
+		}
+		ki, kj := out[i].DisplayName, out[j].DisplayName
+		if out[i].ProfileID == "" {
+			ki = out[i].InviteEmail
+		}
+		if out[j].ProfileID == "" {
+			kj = out[j].InviteEmail
+		}
+		return ki < kj
+	})
+	return out, nil
 }
 
 // GetMember is one row of ListMembers.
@@ -43,17 +86,28 @@ func (r *Repository) GetMember(ctx context.Context, organizationID, memberID str
 	var m Membership
 	err := r.db.Pool().QueryRow(ctx, `
 		select m.id::text, m.organization_id::text, coalesce(m.profile_id::text, ''),
-		  coalesce(m.invite_email, ''), coalesce(p.display_name, ''), m.role, m.status,
+		  coalesce(m.invite_email, ''), m.role, m.status,
 		  m.invited_at, m.joined_at, m.updated_at
 		from linear_job.employer_memberships m
-		left join public.profiles p on p.id=m.profile_id
 		where m.id=$1::uuid and m.organization_id=$2::uuid and m.status <> 'revoked'`,
 		memberID, organizationID,
 	).Scan(
-		&m.ID, &m.OrganizationID, &m.ProfileID, &m.InviteEmail, &m.DisplayName,
+		&m.ID, &m.OrganizationID, &m.ProfileID, &m.InviteEmail,
 		&m.Role, &m.Status, &m.InvitedAt, &m.JoinedAt, &m.UpdatedAt,
 	)
-	return m, wrapNotFound(err)
+	if err != nil {
+		return m, wrapNotFound(err)
+	}
+	if m.ProfileID != "" && r.profileLookup != nil {
+		p, err := r.profileLookup.ProfileSummaryByID(ctx, m.ProfileID)
+		if err != nil {
+			return Membership{}, err
+		}
+		if p != nil {
+			m.DisplayName = p.DisplayName
+		}
+	}
+	return m, nil
 }
 
 func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, profileID, email, role string) (Membership, error) {
@@ -75,30 +129,26 @@ func (r *Repository) AddMember(ctx context.Context, organizationID, actorID, pro
 		}
 	}
 	email = strings.ToLower(strings.TrimSpace(email))
+	if r.profileLookup == nil {
+		return Membership{}, errors.New("profile lookup is required")
+	}
 	if profileID == "" && email != "" {
 		// Only an account that proved it owns the address has the invitation
 		// linked now; ListInvitations finds it for an account confirmed later.
-		if err := tx.QueryRow(ctx, `
-			select p.id::text
-			from public.profiles p
-			where lower(p.email)=$1
-			  and p.email_verified_at is not null
-			  and not p.is_anonymous`,
-			email,
-		).Scan(&profileID); err != nil && !database.IsNoRows(err) {
+		p, err := r.profileLookup.ProfileSummaryByVerifiedEmail(ctx, email)
+		if err != nil {
 			return Membership{}, err
+		}
+		if p != nil {
+			profileID = p.ID
 		}
 	} else if profileID != "" {
-		var eligible bool
-		if err := tx.QueryRow(ctx, `
-			select exists(
-			  select 1 from public.profiles p
-			  where p.id=$1::uuid and not p.is_anonymous
-			)`, profileID,
-		).Scan(&eligible); err != nil {
+		var p *jobcontract.ProfileSummary
+		p, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+		if err != nil {
 			return Membership{}, err
 		}
-		if !eligible {
+		if p == nil || p.IsAnonymous {
 			return Membership{}, ErrNotFound
 		}
 	}

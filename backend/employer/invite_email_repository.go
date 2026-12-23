@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -27,29 +28,43 @@ func (r *Repository) reserveInviteEmail(
 		}
 	}
 	var target inviteEmailTarget
-	var status string
+	var status, memberProfileID, inviteEmail string
 	err = tx.QueryRow(ctx, `
 		select m.id::text, m.status, m.role, o.name,
-		  coalesce(nullif(btrim(actor.display_name), ''), ''),
-		  lower(btrim(coalesce(
-		    case when p.id is not null and not p.is_anonymous then nullif(btrim(p.email), '') end,
-		    m.invite_email, ''
-		  )))
+		  coalesce(m.profile_id::text, ''), coalesce(m.invite_email, '')
 		from linear_job.employer_memberships m
 		join linear_job.employer_organizations o on o.id=m.organization_id
-		left join public.profiles p on p.id=m.profile_id
-		left join public.profiles actor on actor.id=nullif($3, '')::uuid
 		where m.id=$1::uuid and m.organization_id=$2::uuid and m.status <> 'revoked'
 		for update of m`,
-		membershipID, organizationID, actorID,
+		membershipID, organizationID,
 	).Scan(&target.MembershipID, &status, &target.Role, &target.OrganizationName,
-		&target.InviterName, &target.Email)
+		&memberProfileID, &inviteEmail)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return inviteEmailTarget{}, 0, ErrNotFound
 	}
 	if err != nil {
 		return inviteEmailTarget{}, 0, err
 	}
+	resolvedEmail := strings.ToLower(strings.TrimSpace(inviteEmail))
+	if r.profileLookup != nil && (memberProfileID != "" || actorID != "") {
+		profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, []string{memberProfileID, actorID})
+		if err != nil {
+			return inviteEmailTarget{}, 0, err
+		}
+		if actorID != "" {
+			if actor, ok := profiles[actorID]; ok {
+				target.InviterName = strings.TrimSpace(actor.DisplayName)
+			}
+		}
+		if memberProfileID != "" {
+			if member, ok := profiles[memberProfileID]; ok && !member.IsAnonymous {
+				if e := strings.TrimSpace(member.Email); e != "" {
+					resolvedEmail = strings.ToLower(e)
+				}
+			}
+		}
+	}
+	target.Email = resolvedEmail
 	// Only a pending invitation is mailed: everyone added starts as one, and
 	// someone who has joined needs no invitation.
 	if status != "invited" {

@@ -3,6 +3,7 @@ package employer
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -34,48 +35,83 @@ const invitationForProfile = `
 	m.status='invited'
 	and (
 	  m.profile_id=$1::uuid
-	  or (m.profile_id is null and exists (
-	    select 1 from public.profiles p
-	    where p.id=$1::uuid
-	      and p.email is not null
-	      and p.email_verified_at is not null
-	      and not p.is_anonymous
-	      and lower(m.invite_email)=lower(p.email)
-	  ))
+	  or (m.profile_id is null and $2 <> '' and lower(m.invite_email)=$2)
 	)`
+
+func (r *Repository) verifiedProfileEmail(ctx context.Context, profileID string) (string, error) {
+	if r.profileLookup == nil {
+		return "", nil
+	}
+	p, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil || p == nil || p.IsAnonymous || p.EmailVerifiedAt == nil {
+		return "", err
+	}
+	return strings.ToLower(strings.TrimSpace(p.Email)), nil
+}
 
 // ListInvitations is the account's pending hiring-team invitations, newest
 // first.
 func (r *Repository) ListInvitations(ctx context.Context, profileID string) ([]Invitation, error) {
+	verifiedEmail, err := r.verifiedProfileEmail(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := r.db.Pool().Query(ctx, `
 		select m.id::text, o.id::text, o.name, m.role,
-		  coalesce(nullif(btrim(inviter.display_name), ''), ''), m.invited_at
+		  coalesce(m.invited_by_profile_id::text, ''), m.invited_at
 		from linear_job.employer_memberships m
 		join linear_job.employer_organizations o on o.id=m.organization_id
-		left join public.profiles inviter on inviter.id=m.invited_by_profile_id
 		where `+invitationForProfile+`
 		order by m.invited_at desc, m.id
-		limit 50`, profileID)
+		limit 50`, profileID, verifiedEmail)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := make([]Invitation, 0)
+	var inviterIDs []string
 	for rows.Next() {
 		var inv Invitation
+		var inviterID string
 		if err := rows.Scan(&inv.ID, &inv.OrganizationID, &inv.OrganizationName, &inv.Role,
-			&inv.InvitedBy, &inv.InvitedAt); err != nil {
+			&inviterID, &inv.InvitedAt); err != nil {
 			return nil, err
+		}
+		inv.InvitedBy = inviterID
+		if inviterID != "" {
+			inviterIDs = append(inviterIDs, inviterID)
 		}
 		out = append(out, inv)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(inviterIDs) > 0 && r.profileLookup != nil {
+		profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, inviterIDs)
+		if err != nil {
+			return nil, err
+		}
+		for i := range out {
+			if out[i].InvitedBy != "" {
+				out[i].InvitedBy = strings.TrimSpace(profiles[out[i].InvitedBy].DisplayName)
+			}
+		}
+	} else {
+		for i := range out {
+			out[i].InvitedBy = ""
+		}
+	}
+	return out, nil
 }
 
 // RespondToInvitation accepts (takes the seat) or declines one of the
 // account's pending invitations. Someone else's invitation is ErrNotFound, so
 // an id reveals nothing.
 func (r *Repository) RespondToInvitation(ctx context.Context, profileID, membershipID string, accept bool) (Membership, error) {
+	verifiedEmail, err := r.verifiedProfileEmail(ctx, profileID)
+	if err != nil {
+		return Membership{}, err
+	}
 	tx, err := r.db.Pool().Begin(ctx)
 	if err != nil {
 		return Membership{}, err
@@ -85,8 +121,8 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 	if err := tx.QueryRow(ctx, `
 		select m.organization_id::text
 		from linear_job.employer_memberships m
-		where m.id=$2::uuid and `+invitationForProfile,
-		profileID, membershipID,
+		where m.id=$3::uuid and `+invitationForProfile,
+		profileID, verifiedEmail, membershipID,
 	).Scan(&organizationID); err != nil {
 		return Membership{}, wrapNotFound(err)
 	}
@@ -99,9 +135,9 @@ func (r *Repository) RespondToInvitation(ctx context.Context, profileID, members
 	if err := tx.QueryRow(ctx, `
 		select true
 		from linear_job.employer_memberships m
-		where m.id=$2::uuid and `+invitationForProfile+`
+		where m.id=$3::uuid and `+invitationForProfile+`
 		for update of m`,
-		profileID, membershipID,
+		profileID, verifiedEmail, membershipID,
 	).Scan(&still); err != nil {
 		return Membership{}, wrapNotFound(err)
 	}

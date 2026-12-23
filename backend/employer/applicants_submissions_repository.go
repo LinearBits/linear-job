@@ -75,19 +75,15 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		return ApplyResult{}, err
 	}
 	target = locked
-	var lockedCandidateID string
-	err = tx.QueryRow(ctx, `
-		select id::text
-		from public.profiles
-		where id=$1::uuid
-		for update`,
-		candidateID,
-	).Scan(&lockedCandidateID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ApplyResult{}, ErrNotFound
+	if r.profileLookup == nil {
+		return ApplyResult{}, errors.New("profile lookup is required")
 	}
+	lockedCandidate, err := r.profileLookup.LockProfileSummaryTx(ctx, tx, candidateID)
 	if err != nil {
 		return ApplyResult{}, err
+	}
+	if lockedCandidate == nil {
+		return ApplyResult{}, ErrNotFound
 	}
 	missing, err := validateScreeningAnswers(target.ScreeningQuestions, input.Answers)
 	if err != nil || len(missing) > 0 {
@@ -195,8 +191,8 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 	var contactSnapshot json.RawMessage
 	err = tx.QueryRow(ctx, `
 		select jsonb_build_object(
-		  'fullName', coalesce(nullif(a.full_name, ''), p.display_name),
-		  'email', coalesce(nullif(a.email, ''), p.email, ''),
+		  'fullName', coalesce(nullif(a.full_name, ''), $2::text),
+		  'email', coalesce(nullif(a.email, ''), $3::text),
 		  'phone', coalesce(a.phone, ''),
 		  'location', coalesce(a.location, ''),
 		  'address', coalesce(a.address, ''),
@@ -206,9 +202,10 @@ func (r *Repository) CreateSubmission(ctx context.Context, candidateID string, t
 		  'workAuthorized', a.work_authorized,
 		  'needsSponsorship', a.needs_sponsorship
 		)
-		from public.profiles p
-		left join linear_job.jobtrace_applicant_profile a on a.profile_id=p.id
-		where p.id=$1::uuid`, candidateID).Scan(&contactSnapshot)
+		from (select $1::uuid as profile_id) seed
+		left join linear_job.jobtrace_applicant_profile a on a.profile_id=seed.profile_id`,
+		candidateID, lockedCandidate.DisplayName, lockedCandidate.Email,
+	).Scan(&contactSnapshot)
 	if err != nil {
 		return ApplyResult{}, err
 	}

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
@@ -67,33 +68,34 @@ with applications as (
          count(*) filter (where status in ('action_required','scheduled') and (starts_at is null or starts_at >= $3)),
          count(*) filter (where status = 'completed' and updated_at > $2 and updated_at <= $3)
   from linear_job.jobtrace_interview_events where profile_id = $1
-), study as (
-  select count(*), count(distinct date(created_at at time zone 'UTC'))
-  from public.study_events where profile_id = $1 and created_at > $2 and created_at <= $3
-), progress as (
-  select count(*) filter (where correct > 0),
-         count(*) filter (where correct > 0 and coalesce(run_passed_at,last_attempt_at) > $2 and coalesce(run_passed_at,last_attempt_at) <= $3)
-  from public.problem_progress where profile_id = $1
 )
 select pipeline.*, moves.total,
        coalesce((select jsonb_agg(to_jsonb(channels) order by count desc,channel) from channels),'[]'::jsonb),
        runs.*, inbox.*, interviews.*,
-       (select count(*) from linear_job.resumes where owner_profile_id = $1 and deleted_at is null),
-       study.*, progress.*,
-       (select count(*) from public.learning_mistake_journal where profile_id = $1 and resolved_at is null)
-from pipeline cross join moves cross join runs cross join inbox cross join interviews cross join study cross join progress
+       (select count(*) from linear_job.resumes where owner_profile_id = $1 and deleted_at is null)
+from pipeline cross join moves cross join runs cross join inbox cross join interviews
 `, pid, since, now).Scan(
 		&report.Pipeline.Saved, &report.Pipeline.Applied, &report.Pipeline.Interviewing, &report.Pipeline.Offers,
 		&report.Pipeline.Rejected, &report.Pipeline.AppliedInWin, &report.Pipeline.MovedInWin, &report.Channels,
 		&report.AIApply.Submitted, &report.AIApply.NeedsUser, &report.AIApply.Failed, &report.AIApply.QueuedOrActive,
 		&report.Inbox.InboundReplies, &report.Inbox.OutboundSent, &report.Inbox.InterviewSignals,
 		&report.Interviews.UpcomingCount, &report.Interviews.CompletedCount, &report.Interviews.ResumesCount,
-		&report.Learning.StudyEventsCount, &report.Learning.ActiveStudyDays, &report.Learning.TotalSolved,
-		&report.Learning.ProblemsSolvedWin, &report.Learning.OpenMistakes,
 	)
 	if err != nil {
 		return WeeklyCareerReport{}, err
 	}
+	if r.learning == nil {
+		return WeeklyCareerReport{}, errors.New("learning evidence reader is required")
+	}
+	learningProgress, err := r.learning.WeeklyLearningProgress(ctx, profileID, since, now)
+	if err != nil {
+		return WeeklyCareerReport{}, err
+	}
+	report.Learning.StudyEventsCount = learningProgress.StudyEventsCount
+	report.Learning.ActiveStudyDays = learningProgress.ActiveUTCDays
+	report.Learning.TotalSolved = learningProgress.TotalSolved
+	report.Learning.ProblemsSolvedWin = learningProgress.SolvedInWindow
+	report.Learning.OpenMistakes = learningProgress.OpenMistakes
 
 	return finalizeWeeklyReport(report), nil
 }

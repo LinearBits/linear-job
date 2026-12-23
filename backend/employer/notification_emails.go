@@ -15,7 +15,7 @@ func (r *Repository) enqueueCandidateNotificationEmail(
 	if r == nil || !r.notificationEmailAvailable {
 		return false, nil
 	}
-	return notify.Enqueue(ctx, db, notify.Params{
+	return notify.Enqueue(ctx, db, r.profileLookup, notify.Params{
 		ProfileID:         profileID,
 		Workspace:         notify.WorkspaceCandidate,
 		Event:             event,
@@ -73,7 +73,7 @@ func (r *Repository) notifyOrganizationMembers(
 		if r == nil || !r.notificationEmailAvailable {
 			continue
 		}
-		if _, err := notify.Enqueue(ctx, db, notify.Params{
+		if _, err := notify.Enqueue(ctx, db, r.profileLookup, notify.Params{
 			ProfileID:      profileID,
 			OrganizationID: organizationID,
 			Workspace:      notify.WorkspaceEmployer,

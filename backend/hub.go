@@ -35,10 +35,11 @@ type (
 
 // Hub composes the Jobs handlers and background workers.
 type Hub struct {
-	flags    jobcontract.FeatureGate
-	auth     jobcontract.HubAuthenticator
-	profiles jobcontract.ProfileStore
-	db       *database.DB
+	flags         jobcontract.FeatureGate
+	auth          jobcontract.HubAuthenticator
+	profiles      jobcontract.ProfileStore
+	profileLookup jobcontract.ProfileLookup
+	db            *database.DB
 	ai       *resumeopenai.Client
 	mail     *mail.Service
 	cfg      Config
@@ -58,7 +59,12 @@ func New(deps Deps, cfg Config) *Hub {
 		db = database.NewDB(deps.Pool)
 	}
 	jobsRepo := jobs.NewRepository(db)
+	jobsRepo.SetProfileLookup(deps.ProfileLookup)
+	jobsRepo.SetLearningEvidenceReader(deps.LearningEvidence)
 	resumeRepo := resume.NewRepository(db)
+	resumeRepo.SetProfileLookup(deps.ProfileLookup)
+	resumeRepo.SetUserFileStore(deps.UserFiles)
+	resumeRepo.SetLearningEvidenceReader(deps.LearningEvidence)
 
 	var hubAuth jobcontract.HubAuthenticator
 	if deps.Auth != nil {
@@ -102,14 +108,16 @@ func New(deps Deps, cfg Config) *Hub {
 
 	employerRepo := employer.NewRepository(db)
 	employerRepo.SetResumeSource(resumeRepo)
+	employerRepo.SetProfileLookup(deps.ProfileLookup)
 	employerHandler := employer.NewHandler(employerRepo, deps.Auth, deps.Mail)
 	employerHandler.SetResumeRenderer(resume.BuildResumePDF)
 	employerHandler.SetApplyLimit(jobsHandler.ApplyLimit)
 
 	*hub = Hub{
-		auth:      hubAuth,
-		profiles:  deps.Profiles,
-		db:        db,
+		auth:          hubAuth,
+		profiles:      deps.Profiles,
+		profileLookup: deps.ProfileLookup,
+		db:            db,
 		ai:        deps.AI,
 		mail:      deps.Mail,
 		cfg:       cfg,
@@ -413,7 +421,7 @@ func (h *Hub) Workers() []Worker {
 		}},
 	}
 	if h.mail != nil && h.mail.Available() {
-		if outbox := notify.NewWorkerWithDB(h.db, h.mail); outbox != nil {
+		if outbox := notify.NewWorkerWithDB(h.db, h.mail, h.profileLookup); outbox != nil {
 			workers = append(workers, Worker{Name: "jobs-notification-email", Run: func(ctx context.Context) { outbox.Run(ctx, h.active) }})
 		}
 	}

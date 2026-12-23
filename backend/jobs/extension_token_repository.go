@@ -86,39 +86,49 @@ func insertExtensionDevice(ctx context.Context, tx pgx.Tx, pid pgtype.UUID, in e
 // the client version and build it reported. A suspended account's token reads
 // as revoked: suspension does not revoke extension tokens.
 func (r *Repository) InspectExtensionToken(ctx context.Context, tokenHash string, client extensionClient) (extensionConnection, extensionTokenState, error) {
+	if r.profileLookup == nil {
+		return extensionConnection{}, 0, errors.New("profile lookup is required")
+	}
 	var conn extensionConnection
-	var revoked, expired bool
+	var revoked, expired, shouldTouch bool
 	err := r.db.Pool().QueryRow(ctx, `
-		with found as (
-			select t.id, t.profile_id, t.name, t.scopes, t.created_at, t.expires_at,
-				t.revoked_at is not null or p.account_status = 'suspended' as revoked,
-				t.expires_at <= now() as expired,
-				t.rotated_at is not null as rotated
-			from linear_job.jobtrace_extension_tokens t
-			join public.profiles p on p.id = t.profile_id
-			where t.token_hash = $1
-		), touched as (
-			update linear_job.jobtrace_extension_tokens t
-			set last_used_at = case when t.last_used_at is null or t.last_used_at < now() - interval '5 minutes' then now() else t.last_used_at end,
-				client_version = case when $2 <> '' then $2 else t.client_version end,
-				client_build = case when $3 <> '' then $3 else t.client_build end
-			from found
-			where t.id = found.id and not found.revoked and not found.expired
-			  and (t.last_used_at is null or t.last_used_at < now() - interval '5 minutes'
-				or ($2 <> '' and t.client_version <> $2) or ($3 <> '' and t.client_build <> $3))
-		)
-		select id::text, profile_id::text, name, scopes, created_at, expires_at, revoked, expired, rotated from found
+		select id::text, profile_id::text, name, scopes, created_at, expires_at,
+			revoked_at is not null as revoked,
+			expires_at <= now() as expired,
+			rotated_at is not null as rotated,
+			(last_used_at is null or last_used_at < now() - interval '5 minutes'
+				or ($2 <> '' and client_version <> $2) or ($3 <> '' and client_build <> $3))
+		from linear_job.jobtrace_extension_tokens
+		where token_hash = $1
 	`, tokenHash, client.Version, client.Build).Scan(&conn.ID, &conn.ProfileID, &conn.Name, &conn.Scopes,
-		&conn.CreatedAt, &conn.ExpiresAt, &revoked, &expired, &conn.Rotated)
-	switch {
-	case errors.Is(err, pgx.ErrNoRows):
+		&conn.CreatedAt, &conn.ExpiresAt, &revoked, &expired, &conn.Rotated, &shouldTouch)
+	if errors.Is(err, pgx.ErrNoRows) {
 		return extensionConnection{}, extensionTokenUnknown, nil
-	case err != nil:
+	}
+	if err != nil {
 		return extensionConnection{}, 0, err
-	case revoked:
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, conn.ProfileID)
+	if err != nil {
+		return extensionConnection{}, 0, err
+	}
+	if revoked || profile == nil || profile.AccountStatus == "suspended" {
 		return extensionConnection{}, extensionTokenRevoked, nil
-	case expired:
+	}
+	if expired {
 		return extensionConnection{}, extensionTokenExpired, nil
+	}
+	if shouldTouch {
+		_, _ = r.db.Pool().Exec(ctx, `
+			update linear_job.jobtrace_extension_tokens
+			set last_used_at = case when last_used_at is null or last_used_at < now() - interval '5 minutes' then now() else last_used_at end,
+				client_version = case when $2 <> '' then $2 else client_version end,
+				client_build = case when $3 <> '' then $3 else client_build end
+			where id = $1::uuid
+			  and (last_used_at is null or last_used_at < now() - interval '5 minutes'
+				or ($2 <> '' and client_version <> $2) or ($3 <> '' and client_build <> $3))`,
+			conn.ID, client.Version, client.Build,
+		)
 	}
 	return conn, extensionTokenActive, nil
 }
@@ -243,22 +253,42 @@ func (r *Repository) RedeemExtensionPairingCode(ctx context.Context, codeHash, n
 		return ExtensionDevice{}, "", false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if r.profileLookup == nil {
+		return ExtensionDevice{}, "", false, errors.New("profile lookup is required")
+	}
 	var pid pgtype.UUID
 	in := extensionDeviceInput{tokenHash: tokenHash, tokenPrefix: tokenPrefix, expiresAt: expiresAt, client: client}
 	var codeName string
 	err = tx.QueryRow(ctx, `
-		update linear_job.jobtrace_extension_pairing_codes c
-		set redeemed_at = now()
-		from public.profiles p
-		where c.code_hash = $1 and c.redeemed_at is null and c.expires_at > now()
-		  and p.id = c.profile_id and not p.is_anonymous and p.account_status <> 'suspended'
-		returning c.profile_id, c.name, c.scopes
+		select profile_id, name, scopes
+		from linear_job.jobtrace_extension_pairing_codes
+		where code_hash = $1 and redeemed_at is null and expires_at > now()
+		for update
 	`, codeHash).Scan(&pid, &codeName, &in.scopes)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ExtensionDevice{}, "", false, nil
 	}
 	if err != nil {
 		return ExtensionDevice{}, "", false, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, database.PgUUIDString(pid))
+	if err != nil {
+		return ExtensionDevice{}, "", false, err
+	}
+	if profile == nil || profile.IsAnonymous || profile.AccountStatus == "suspended" {
+		return ExtensionDevice{}, "", false, nil
+	}
+	tag, err := tx.Exec(ctx, `
+		update linear_job.jobtrace_extension_pairing_codes
+		set redeemed_at = now()
+		where code_hash = $1 and redeemed_at is null and expires_at > now()`,
+		codeHash,
+	)
+	if err != nil {
+		return ExtensionDevice{}, "", false, err
+	}
+	if tag.RowsAffected() != 1 {
+		return ExtensionDevice{}, "", false, nil
 	}
 	in.name = firstNonBlank(name, codeName, defaultExtensionDeviceName)
 	device, err := insertExtensionDevice(ctx, tx, pid, in)

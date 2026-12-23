@@ -133,8 +133,42 @@ func (r *Repository) markERPSynced(ctx context.Context, link ERPLink, at time.Ti
 	return err
 }
 
+func (r *Repository) enrichERPSyncSubmissions(ctx context.Context, submissions []erpSyncSubmission, candidateIDs []string) error {
+	if len(submissions) == 0 || r.profileLookup == nil {
+		return nil
+	}
+	var ids []string
+	for i := range submissions {
+		if (submissions[i].CandidateName == "" || submissions[i].CandidateEmail == "") && candidateIDs[i] != "" {
+			ids = append(ids, candidateIDs[i])
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	profiles, err := r.profileLookup.ProfileSummariesByIDs(ctx, ids)
+	if err != nil {
+		return err
+	}
+	for i := range submissions {
+		if candidateIDs[i] == "" {
+			continue
+		}
+		if p, ok := profiles[candidateIDs[i]]; ok {
+			if submissions[i].CandidateName == "" {
+				submissions[i].CandidateName = p.DisplayName
+			}
+			if submissions[i].CandidateEmail == "" {
+				submissions[i].CandidateEmail = p.Email
+			}
+		}
+	}
+	return nil
+}
+
 func (r *Repository) erpSyncSubmissionByID(ctx context.Context, submissionID string) (erpSyncSubmission, *ERPLink, error) {
 	var s erpSyncSubmission
+	var candidateID string
 	var link ERPLink
 	var tenantID *string
 	err := r.db.Pool().QueryRow(ctx, `
@@ -142,16 +176,23 @@ func (r *Repository) erpSyncSubmissionByID(ctx context.Context, submissionID str
 		  l.erp_tenant_id::text, coalesce(l.erp_company_id, ''), coalesce(l.linked_by_profile_id::text, ''),
 		  l.last_synced_at, coalesce(l.created_at, now())
 		from linear_job.employer_application_submissions s
-		left join public.profiles cp on cp.id=s.candidate_profile_id
 		left join linear_job.employer_erp_links l on l.employer_org_id=s.organization_id
 		where s.id=$1::uuid`, submissionID,
-	).Scan(&s.ID, &s.OrganizationID, &s.PostingID, &s.CandidateName, &s.CandidateEmail, &s.Stage,
+	).Scan(&s.ID, &s.OrganizationID, &s.PostingID, &candidateID, &s.CandidateName, &s.CandidateEmail, &s.Stage,
 		&s.SubmittedAt, &tenantID, &link.CompanyID, &link.LinkedByProfileID, &link.LastSyncedAt, &link.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return s, nil, ErrNotFound
 	}
-	if err != nil || tenantID == nil {
+	if err != nil {
 		return s, nil, err
+	}
+	subs := []erpSyncSubmission{s}
+	if err := r.enrichERPSyncSubmissions(ctx, subs, []string{candidateID}); err != nil {
+		return s, nil, err
+	}
+	s = subs[0]
+	if tenantID == nil {
+		return s, nil, nil
 	}
 	link.OrganizationID = s.OrganizationID
 	link.TenantID = *tenantID
@@ -220,26 +261,34 @@ func (r *Repository) erpSyncSubmissions(ctx context.Context, organizationID stri
 	window, newestFirst := erpSyncWindow("linear_job.employer_application_submissions", "s", since)
 	rows, err := r.db.Pool().Query(ctx, `
 		select `+erpSyncSubmissionColumns+`, s.updated_at
-		from linear_job.employer_application_submissions s
-		left join public.profiles cp on cp.id=s.candidate_profile_id`+window,
+		from linear_job.employer_application_submissions s`+window,
 		erpSyncWindowArgs(organizationID, since, limit)...)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []erpSyncSubmission{}
+	candidateIDs := []string{}
 	for rows.Next() {
 		var s erpSyncSubmission
-		if err := rows.Scan(&s.ID, &s.OrganizationID, &s.PostingID, &s.CandidateName, &s.CandidateEmail,
+		var candidateID string
+		if err := rows.Scan(&s.ID, &s.OrganizationID, &s.PostingID, &candidateID, &s.CandidateName, &s.CandidateEmail,
 			&s.Stage, &s.SubmittedAt, &s.UpdatedAt); err != nil {
 			return nil, err
 		}
 		out = append(out, s)
+		candidateIDs = append(candidateIDs, candidateID)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if err := r.enrichERPSyncSubmissions(ctx, out, candidateIDs); err != nil {
+		return nil, err
 	}
 	if newestFirst {
 		slices.Reverse(out)
 	}
-	return out, rows.Err()
+	return out, nil
 }
 
 func (r *Repository) openSubmissionIDs(ctx context.Context, organizationID, after string, limit int) ([]string, error) {

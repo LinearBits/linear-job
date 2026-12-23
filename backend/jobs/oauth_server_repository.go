@@ -44,25 +44,27 @@ values ($1, $2, $3, $4, $5, $6, $7)`, codeHash, clientID, pid, redirectURI, chal
 // TakeOAuthCode consumes a code: it works once, only before it expires, and
 // only while the member's profile remains active and non-anonymous.
 func (r *Repository) TakeOAuthCode(ctx context.Context, codeHash string) (string, string, string, string, string, bool, error) {
+	if r.profileLookup == nil {
+		return "", "", "", "", "", false, errors.New("profile lookup is required")
+	}
 	var clientID, profileID, redirectURI, challenge, scope string
 	var expires time.Time
-	var active bool
 	err := r.db.Pool().QueryRow(ctx, `
-with taken as (
-  delete from linear_job.jobtrace_oauth_codes where code_hash = $1
-  returning client_id, profile_id, redirect_uri, code_challenge, scope, expires_at
-)
-select t.client_id, t.profile_id::text, t.redirect_uri, t.code_challenge, t.scope, t.expires_at,
-       coalesce(p.account_status <> 'suspended' and not p.is_anonymous, false)
-  from taken t
-  left join public.profiles p on p.id = t.profile_id`, codeHash).
-		Scan(&clientID, &profileID, &redirectURI, &challenge, &scope, &expires, &active)
+delete from linear_job.jobtrace_oauth_codes
+ where code_hash = $1
+returning client_id, profile_id::text, redirect_uri, code_challenge, scope, expires_at`, codeHash).
+		Scan(&clientID, &profileID, &redirectURI, &challenge, &scope, &expires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", "", "", "", false, nil
 	}
 	if err != nil {
 		return "", "", "", "", "", false, err
 	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
+		return "", "", "", "", "", false, err
+	}
+	active := profile != nil && profile.AccountStatus != "suspended" && !profile.IsAnonymous
 	if !active || time.Now().After(expires) {
 		return "", "", "", "", "", false, nil
 	}
@@ -104,24 +106,29 @@ func (r *Repository) RotateRefreshToken(ctx context.Context, refreshHash, client
 		return "", false, false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if r.profileLookup == nil {
+		return "", false, false, errors.New("profile lookup is required")
+	}
 	var id, profileID, scope string
 	var revoked *time.Time
 	var refreshExpires *time.Time
-	var active bool
 	err = tx.QueryRow(ctx, `
-select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_at,
-       coalesce(p.account_status <> 'suspended' and not p.is_anonymous, false)
+select t.id::text, t.profile_id::text, t.scope, t.revoked_at, t.refresh_expires_at
   from linear_job.jobtrace_oauth_tokens t
-  left join public.profiles p on p.id = t.profile_id
  where t.refresh_hash = $1 and t.client_id = $2
    for update of t`, refreshHash, clientID).
-		Scan(&id, &profileID, &scope, &revoked, &refreshExpires, &active)
+		Scan(&id, &profileID, &scope, &revoked, &refreshExpires)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, false, nil
 	}
 	if err != nil {
 		return "", false, false, err
 	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
+		return "", false, false, err
+	}
+	active := profile != nil && profile.AccountStatus != "suspended" && !profile.IsAnonymous
 	if revoked != nil {
 		// revoked_at is the database's clock; reading "now" from there too keeps a
 		// few milliseconds of skew from ending the grace window early.
@@ -177,21 +184,29 @@ update linear_job.jobtrace_oauth_tokens t set revoked_at = now()
 }
 
 func (r *Repository) LookupAccessToken(ctx context.Context, accessHash string) (*tokenGrant, error) {
+	if r.profileLookup == nil {
+		return nil, errors.New("profile lookup is required")
+	}
 	var g tokenGrant
 	var scope string
 	var lastUsed *time.Time
 	err := r.db.Pool().QueryRow(ctx, `
 select t.id::text, t.profile_id::text, t.client_id, t.scope, t.last_used_at
   from linear_job.jobtrace_oauth_tokens t
-  join public.profiles p on p.id = t.profile_id
- where t.access_hash = $1 and t.revoked_at is null and t.access_expires_at > now()
-   and p.account_status <> 'suspended' and not p.is_anonymous`, accessHash).
+ where t.access_hash = $1 and t.revoked_at is null and t.access_expires_at > now()`, accessHash).
 		Scan(&g.TokenID, &g.ProfileID, &g.ClientID, &scope, &lastUsed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, g.ProfileID)
+	if err != nil {
+		return nil, err
+	}
+	if profile == nil || profile.AccountStatus == "suspended" || profile.IsAnonymous {
+		return nil, nil
 	}
 	g.Scopes = strings.Fields(scope)
 	if lastUsed == nil || time.Since(*lastUsed) > 5*time.Minute {

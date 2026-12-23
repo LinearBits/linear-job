@@ -977,11 +977,8 @@ select
   r.title,
   r.original_filename,
   r.updated_at,
-  p.id::text as owner_profile_id,
-  p.display_name as owner_display_name,
-  p.avatar_seed as owner_avatar_seed
+  r.owner_profile_id::text as owner_profile_id
 from linear_job.resumes r
-join public.profiles p on p.id = r.owner_profile_id
 where r.is_public = true
   and r.deleted_at is null
 order by r.updated_at desc
@@ -994,8 +991,6 @@ type ListPublicResumeDirectoryRow struct {
 	OriginalFilename string             `json:"original_filename"`
 	UpdatedAt        pgtype.Timestamptz `json:"updated_at"`
 	OwnerProfileID   string             `json:"owner_profile_id"`
-	OwnerDisplayName string             `json:"owner_display_name"`
-	OwnerAvatarSeed  string             `json:"owner_avatar_seed"`
 }
 
 func (q *Queries) ListPublicResumeDirectory(ctx context.Context) ([]ListPublicResumeDirectoryRow, error) {
@@ -1013,8 +1008,6 @@ func (q *Queries) ListPublicResumeDirectory(ctx context.Context) ([]ListPublicRe
 			&i.OriginalFilename,
 			&i.UpdatedAt,
 			&i.OwnerProfileID,
-			&i.OwnerDisplayName,
-			&i.OwnerAvatarSeed,
 		); err != nil {
 			return nil, err
 		}

@@ -10,6 +10,7 @@ import (
 
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-job/internal/jobdb/postgres"
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -37,11 +38,32 @@ const MaxResumesPerOwner = 4
 var ErrResumeLimitReached = errors.New("resume limit reached")
 
 type Repository struct {
-	db    *database.DB
-	files FileStore
+	db            *database.DB
+	files         FileStore
+	profileLookup jobcontract.ProfileLookup
+	userFiles     jobcontract.UserFileStore
+	learning      jobcontract.LearningEvidenceReader
 }
 
 func NewRepository(db *database.DB) *Repository { return &Repository{db: db} }
+
+func (r *Repository) SetProfileLookup(p jobcontract.ProfileLookup) {
+	if r != nil {
+		r.profileLookup = p
+	}
+}
+
+func (r *Repository) SetUserFileStore(s jobcontract.UserFileStore) {
+	if r != nil {
+		r.userFiles = s
+	}
+}
+
+func (r *Repository) SetLearningEvidenceReader(l jobcontract.LearningEvidenceReader) {
+	if r != nil {
+		r.learning = l
+	}
+}
 
 func resumeSourceLimit(ctx context.Context, q postgres.DBTX, ownerID pgtype.UUID) (int, error) {
 	var limit int
@@ -111,16 +133,28 @@ func (r *Repository) ListResumeDirectory(ctx context.Context) ([]ResumeDirectory
 	if err != nil {
 		return nil, err
 	}
+	var profiles map[string]jobcontract.ProfileSummary
+	if r.profileLookup != nil && len(rows) > 0 {
+		ids := make([]string, len(rows))
+		for i, row := range rows {
+			ids[i] = row.OwnerProfileID
+		}
+		profiles, err = r.profileLookup.ProfileSummariesByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+	}
 	out := make([]ResumeDirectoryEntry, len(rows))
 	for i, row := range rows {
+		p := profiles[row.OwnerProfileID]
 		out[i] = ResumeDirectoryEntry{
 			ID:               row.ID,
 			Title:            row.Title,
 			OriginalFilename: row.OriginalFilename,
 			UpdatedAt:        database.PgTimestamptzTime(row.UpdatedAt),
 			OwnerProfileID:   row.OwnerProfileID,
-			OwnerDisplayName: row.OwnerDisplayName,
-			OwnerAvatarSeed:  row.OwnerAvatarSeed,
+			OwnerDisplayName: p.DisplayName,
+			OwnerAvatarSeed:  p.AvatarSeed,
 		}
 	}
 	return out, nil

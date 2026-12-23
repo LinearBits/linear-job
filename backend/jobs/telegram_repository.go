@@ -53,14 +53,24 @@ func (r *Repository) LinkTelegramChat(ctx context.Context, codeHash string, chat
 		return "", false, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	if r.profileLookup == nil {
+		return "", false, errors.New("profile lookup is required")
+	}
 	var profileID string
-	err = tx.QueryRow(ctx, `select l.profile_id::text from linear_job.jobtrace_telegram_links l join public.profiles p on p.id = l.profile_id
- where l.link_code_hash = $1 and l.code_expires_at > now() and p.account_status <> 'suspended' and not p.is_anonymous for update of l`, codeHash).Scan(&profileID)
+	err = tx.QueryRow(ctx, `select l.profile_id::text from linear_job.jobtrace_telegram_links l
+ where l.link_code_hash = $1 and l.code_expires_at > now() for update of l`, codeHash).Scan(&profileID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
 	if err != nil {
 		return "", false, err
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
+		return "", false, err
+	}
+	if profile == nil || profile.AccountStatus == "suspended" || profile.IsAnonymous {
+		return "", false, nil
 	}
 	if _, err := tx.Exec(ctx, `
 update linear_job.jobtrace_telegram_links set chat_id = null, linked_at = null, updated_at = now()

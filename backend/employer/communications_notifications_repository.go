@@ -194,15 +194,14 @@ func (r *Repository) NotificationReplayStart(ctx context.Context, profileID, org
 }
 
 func (r *Repository) ListNotificationEvents(ctx context.Context, profileID, organizationID string, candidateAfter, employerAfter int64) ([]NotificationEvent, int64, int64, error) {
-	var active bool
-	if err := r.db.Pool().QueryRow(ctx, `
-		select exists (
-		  select 1 from public.profiles
-		  where id=$1::uuid and not is_anonymous and account_status <> 'suspended'
-		)`, profileID).Scan(&active); err != nil {
+	if r.profileLookup == nil {
+		return nil, candidateAfter, employerAfter, errors.New("profile lookup is required")
+	}
+	profile, err := r.profileLookup.ProfileSummaryByID(ctx, profileID)
+	if err != nil {
 		return nil, candidateAfter, employerAfter, err
 	}
-	if !active {
+	if profile == nil || profile.IsAnonymous || profile.AccountStatus == "suspended" {
 		return nil, candidateAfter, employerAfter, errors.New("account is not active")
 	}
 	events := make([]NotificationEvent, 0)

@@ -190,7 +190,7 @@ function FindJobs() {
 
   return (
     <JobsScrollFrame width="wide">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 py-4">
+      <div className="flex w-full flex-col gap-3">
         <WorkspacePageHeader
           variant="inline"
           title="Companies & Jobs"

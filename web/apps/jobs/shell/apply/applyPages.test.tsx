@@ -114,12 +114,12 @@ beforeEach(() => {
 });
 
 describe('Apply Kit pages', () => {
-  it('are AI Apply, résumés and the Writing Kit with its four pages', () => {
+  it('are résumés, the Writing Kit with its four pages, and AI Apply', () => {
     const apply = JOBS_WORKSPACES.find((workspace) => workspace.id === 'apply')!;
     expect(apply.pages.map(({ label, to }) => [label, to])).toEqual([
-      ['AI Apply', '/jobs/apply/ai'],
       ['Résumés', '/jobs/resumes'],
       ['Writing Kit', '/jobs/apply/profile'],
+      ['AI Apply', '/jobs/apply/ai'],
     ]);
     const kit = apply.pages.find((page) => page.id === 'writing-kit')!;
     expect(kit.children?.map(({ label, to }) => [label, to])).toEqual([

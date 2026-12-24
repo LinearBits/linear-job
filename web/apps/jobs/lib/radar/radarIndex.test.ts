@@ -75,7 +75,7 @@ describe('bundled company directory', () => {
   });
 });
 
-describe('Offer & Comp Lab static benchmarks', () => {
+describe('Salaries & offers static benchmarks', () => {
   it('computes total compensation and percentile placement accurately', () => {
     const comp = computeOfferComp({
       baseSalary: 200_000,

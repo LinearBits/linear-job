@@ -1,4 +1,4 @@
-import { DownloadIcon, RefreshCwIcon } from 'lucide-react';
+import { DownloadIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Notice, Skeleton } from '@linearbits/design/components';
 import { AuthButton } from '@/shell/auth/AuthButton';
@@ -9,8 +9,10 @@ import type {
   FollowUp,
 } from '@jobs/shell/jobs/data/jobsApi';
 import type { InterviewEvent } from '@jobs/shell/hub/auto-apply/autoApplyApi';
+import type { PipelineStageId } from '@jobs/shell/hub/applications/pipelineMeta';
+import type { stageCounts } from './PipelineBoard';
+import { PipelineStageFilter } from './PipelineStageFilter';
 import { PipelineFilters, PipelineFilterSummary } from './PipelineViewControls';
-import { PipelineRulesMenu } from './PipelineRulesMenu';
 import { PipelineSearchBox, type PipelineSearchState } from './PipelineSearch';
 import { TrackerInsights } from './TrackerStatsStrip';
 import { applicationCompany, applicationTitle } from './applicationText';
@@ -41,7 +43,8 @@ export function ApplicationsToolbarAndBanners({
   signedIn,
   canWrite,
   privateHidden,
-  refreshing,
+  activeStage,
+  stageTotals,
   search,
   searchParams,
   filterRef,
@@ -63,13 +66,13 @@ export function ApplicationsToolbarAndBanners({
   selectedVisible,
   onTypeSearch,
   onLeaveSearch,
+  onSelectStage,
   onReplaceParam,
   onClearFilters,
   onToggleSignal,
   onOpenApplication,
   onWake,
   onWakeAll,
-  onRefresh,
   onLoadMore,
   onReload,
   onBulkMove,
@@ -81,7 +84,8 @@ export function ApplicationsToolbarAndBanners({
   signedIn: boolean;
   canWrite: boolean;
   privateHidden: boolean;
-  refreshing: boolean;
+  activeStage: PipelineStageId | 'all';
+  stageTotals: ReturnType<typeof stageCounts>;
   search: PipelineSearchState;
   searchParams: URLSearchParams;
   filterRef: React.RefObject<HTMLInputElement | null>;
@@ -103,13 +107,13 @@ export function ApplicationsToolbarAndBanners({
   selectedVisible: readonly Application[];
   onTypeSearch: (text: string) => void;
   onLeaveSearch: () => void;
+  onSelectStage: (stage: PipelineStageId | 'all') => void;
   onReplaceParam: (name: string, value: string | null) => void;
   onClearFilters: () => void;
   onToggleSignal: (next: TrackerSignal) => void;
   onOpenApplication: (id: string) => void;
   onWake: (id: string) => void;
   onWakeAll: () => void;
-  onRefresh: () => void;
   onLoadMore: () => void;
   onReload: () => void;
   onBulkMove: (apps: readonly Application[], status: ApplicationStatus) => void;
@@ -135,8 +139,9 @@ export function ApplicationsToolbarAndBanners({
         </div>
       ) : null}
 
-      {!empty || followUps.length > 0 || (signedIn && canWrite && !privateHidden) ? (
-        // One toolbar under the command row: find and narrow on the left, upkeep on the right.
+      {!empty || followUps.length > 0 ? (
+        // One toolbar under the command row: find and narrow on the left, the reply rate on the
+        // right. Refresh and the pipeline rules are in the command row's More menu.
         <div className="flex flex-wrap items-center gap-2">
           {!empty ? (
             <PipelineSearchBox
@@ -144,6 +149,13 @@ export function ApplicationsToolbarAndBanners({
               inputRef={filterRef}
               onType={onTypeSearch}
               onLeave={onLeaveSearch}
+            />
+          ) : null}
+          {!empty ? (
+            <PipelineStageFilter
+              activeStage={activeStage}
+              stageTotals={stageTotals}
+              onSelectStage={onSelectStage}
             />
           ) : null}
           {!empty ? (
@@ -168,18 +180,6 @@ export function ApplicationsToolbarAndBanners({
               onWakeAll={onWakeAll}
             />
           ) : null}
-          {!empty ? (
-            // The reply-rate pill is a nice-to-have; on phones the toolbar keeps one row of filters.
-            <div className="contents max-sm:hidden">
-              <TrackerInsights
-                applications={applications}
-                counts={counts}
-                interviews={interviewEvents}
-                partial={hasMore}
-                signedIn={signedIn}
-              />
-            </div>
-          ) : null}
           {!empty && filtering ? (
             <Button size="xs" variant="quiet" onClick={onClearFilters}>
               Clear filters
@@ -190,21 +190,18 @@ export function ApplicationsToolbarAndBanners({
               {loadingMore ? 'Loading more…' : `${applications.length} of ${total} loaded`}
             </span>
           ) : null}
-          <div className="ml-auto flex items-center gap-1">
-            {!empty ? (
-              <Button
-                size="xs"
-                variant="quiet"
-                aria-label="Refresh applications"
-                title="Refresh applications"
-                loading={refreshing}
-                onClick={onRefresh}
-              >
-                {refreshing ? null : <RefreshCwIcon className="h-3.5 w-3.5" aria-hidden />}
-              </Button>
-            ) : null}
-            {signedIn && canWrite && !privateHidden ? <PipelineRulesMenu /> : null}
-          </div>
+          {!empty ? (
+            // The reply-rate pill is a nice-to-have; on phones the toolbar keeps one row of filters.
+            <div className="ml-auto flex items-center max-sm:hidden">
+              <TrackerInsights
+                applications={applications}
+                counts={counts}
+                interviews={interviewEvents}
+                partial={hasMore}
+                signedIn={signedIn}
+              />
+            </div>
+          ) : null}
         </div>
       ) : null}
 

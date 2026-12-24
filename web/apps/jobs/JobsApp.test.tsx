@@ -348,18 +348,20 @@ describe('Jobs navigation', () => {
     const nav = screen.getByRole('navigation', { name: 'Jobs' });
     const apply = within(nav).getByRole('button', { name: 'Apply' });
     expect(apply.getAttribute('aria-expanded')).toBe('false');
-    const discover = within(nav).getByRole('button', { name: 'Find jobs · Comp Bands' });
+    const discover = within(nav).getByRole('button', { name: 'Find jobs · Pay bands' });
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
     const pages = screen.getByRole('dialog', { name: 'Find jobs' });
     expect(
-      within(pages).getByRole('link', { name: 'Comp Bands' }).getAttribute('aria-current'),
+      within(pages).getByRole('link', { name: 'Pay bands' }).getAttribute('aria-current'),
     ).toBe('page');
     expect(screen.queryByRole('complementary', { name: /navigation sidebar/ })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
-    fireEvent.click(within(pages).getByRole('link', { name: 'Offer Lab' }));
+    fireEvent.click(within(pages).getByRole('link', { name: 'Salaries & offers' }));
     expect((await screen.findByTestId('page')).textContent).toBe('pulse /jobs/market');
-    expect(within(nav).getByRole('button', { name: 'Find jobs · Offer Lab' })).toBe(discover);
+    expect(within(nav).getByRole('button', { name: 'Find jobs · Salaries & offers' })).toBe(
+      discover,
+    );
     expect(screen.queryByRole('dialog', { name: 'Find jobs' })).toBeNull();
     fireEvent.click(apply);
     const menu = screen.getByRole('dialog', { name: 'Apply Kit' });
@@ -423,20 +425,25 @@ describe('Jobs navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open Jobs navigation' }));
     const pages = screen.getByRole('navigation', { name: 'All Jobs pages' });
     fireEvent.click(within(pages).getByRole('button', { name: /^Pipeline/ }));
-    fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));
+    fireEvent.click(within(pages).getByRole('link', { name: 'Work search' }));
     expect((await screen.findByTestId('page')).textContent).toBe('work-search /jobs/work-search');
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
   });
 
-  it('opens the quick switcher from Jump and navigates across workspaces', async () => {
+  it('opens the quick switcher from the ⚙ menu and navigates across workspaces', async () => {
     renderAt('/');
     await screen.findByTestId('page');
-    fireEvent.click(screen.getByRole('button', { name: 'Jump to a page or action' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Workspace menu' })).getByRole('button', {
+        name: /Jump to a page or action/,
+      }),
+    );
     const dialog = await screen.findByRole('dialog', { name: /quick switcher/i });
     fireEvent.change(within(dialog).getByLabelText('Jump to a page or action'), {
       target: { value: 'Work search' },
     });
-    fireEvent.click(within(dialog).getByRole('option', { name: /Work Search Log/ }));
+    fireEvent.click(within(dialog).getByRole('option', { name: /Work search/ }));
     expect((await screen.findByTestId('page')).textContent).toBe('work-search /jobs/work-search');
   });
 });

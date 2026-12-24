@@ -18,8 +18,8 @@ function renderLab(entry = '/jobs/market') {
 
 afterEach(cleanup);
 
-describe('MarketHubPage (Zero-Crawl Offer & Comp Lab)', () => {
-  it('computes Year-1 and recurring total comp client-side and switches to Reference Bands', () => {
+describe('MarketHubPage (Salaries & offers)', () => {
+  it('computes Year-1 and recurring total comp client-side and switches to Pay bands', () => {
     renderLab('/jobs/market');
     expect(screen.getByRole('link', { name: 'Tracked offers' }).getAttribute('href')).toBe(
       '/jobs/pipeline?stage=offer',
@@ -30,7 +30,7 @@ describe('MarketHubPage (Zero-Crawl Offer & Comp Lab)', () => {
     fireEvent.change(screen.getByLabelText(/Base salary/i), { target: { value: '220000' } });
     expect(screen.getByText('$313,000')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Reference Bands' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Pay bands' }));
     expect(screen.getByRole('table')).toBeTruthy();
     expect(screen.getAllByText('Backend Engineer').length).toBeGreaterThan(0);
   });

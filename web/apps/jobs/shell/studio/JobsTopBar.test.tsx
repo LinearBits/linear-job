@@ -53,9 +53,6 @@ vi.mock('@jobs/shell/hub/shared/CreditsWidget', () => ({
 vi.mock('@jobs/shell/pipeline/NotificationBell', () => ({
   NotificationBell: () => <button tabIndex={0} type="button" aria-label="Jobs notifications" />,
 }));
-vi.mock('@jobs/shell/roles/RoleSwitcher', () => ({
-  RoleSwitcher: () => <button tabIndex={0} type="button" aria-label="Search roles" />,
-}));
 
 function renderBar(path: string, placement: 'header' | 'page' = 'header', withDrawer = false) {
   return render(
@@ -69,8 +66,8 @@ function renderBar(path: string, placement: 'header' | 'page' = 'header', withDr
 }
 
 function expectTools() {
-  expect(screen.getByRole('button', { name: 'Search roles' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Jump to a page or action' })).toBeTruthy();
+  // Jump and the role searches sit inside the ⚙ menu, not beside it.
+  expect(screen.queryByRole('button', { name: 'Jump to a page or action' })).toBeNull();
   expect(screen.getByTestId('credits')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Jobs notifications' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Workspace menu' })).toBeTruthy();
@@ -120,23 +117,23 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
 
   it('walks an open menu and switches between the three menus with the keyboard', async () => {
     renderBar('/jobs/market/salaries');
-    const discover = screen.getByRole('button', { name: 'Find jobs · Comp Bands' });
+    const discover = screen.getByRole('button', { name: 'Find jobs · Pay bands' });
     discover.focus();
     fireEvent.keyDown(discover, { key: 'ArrowDown' });
-    const salary = screen.getByRole('link', { name: 'Comp Bands' });
+    const salary = screen.getByRole('link', { name: 'Pay bands' });
     await waitFor(() => expect(document.activeElement).toBe(salary));
     fireEvent.keyDown(salary, { key: 'ArrowDown' });
     const scout = screen.getByRole('link', { name: 'Companies & Jobs' });
     expect(document.activeElement).toBe(scout);
     fireEvent.keyDown(scout, { key: 'ArrowRight' });
-    const ai = screen.getByRole('link', { name: 'AI Apply' });
+    const ai = screen.getByRole('link', { name: 'Résumés' });
     await waitFor(() => expect(document.activeElement).toBe(ai));
     expect(discover.getAttribute('aria-expanded')).toBe('false');
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     fireEvent.keyDown(ai, { key: 'ArrowLeft' });
     await waitFor(() => expect(discover.getAttribute('aria-expanded')).toBe('true'));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Comp Bands' })),
+      expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Pay bands' })),
     );
     fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
     const apps = screen.getByRole('link', { name: 'Applications' });
@@ -157,8 +154,8 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     expect(menu.getAllByRole('link').map((link) => link.getAttribute('aria-label'))).toEqual([
       'Applications',
       'Follow-ups',
-      'Network & Referrals',
-      'Work Search Log',
+      'Network',
+      'Work search',
     ]);
     expect(menu.queryByText('Interview tools')).toBeNull();
     expect(menu.queryByRole('img', { name: /unread/ })).toBeNull();
@@ -175,8 +172,8 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual([
-      '/jobs/apply/ai',
       '/jobs/resumes',
+      '/jobs/apply/ai',
       '/jobs/apply/profile',
       '/jobs/apply/cover-letters',
       '/jobs/apply/templates',
@@ -185,7 +182,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
     const templates = within(pages).getByRole('link', { name: 'Templates' });
     await waitFor(() => expect(document.activeElement).toBe(templates));
     fireEvent.keyDown(templates, { key: 'Home' });
-    const ai = within(pages).getByRole('link', { name: 'AI Apply' });
+    const ai = within(pages).getByRole('link', { name: 'Résumés' });
     expect(document.activeElement).toBe(ai);
     fireEvent.keyDown(ai, { key: 'Escape' });
     await waitFor(() => expect(document.activeElement).toBe(trigger));
@@ -290,7 +287,7 @@ describe('JobsTopBar beside the unified rail (tools mode)', () => {
 
   it.each([
     ['/jobs/resumes', 'Apply · Résumés', 'Résumés'],
-    ['/jobs/market', 'Find jobs · Offer Lab', 'Offer Lab'],
+    ['/jobs/market', 'Find jobs · Salaries & offers', 'Salaries & offers'],
     ['/jobs/pipeline', 'Pipeline · Applications · 2 new in Pipeline', 'Applications'],
   ])('preserves focus in the %s menu while the rail changes width', async (path, name, link) => {
     renderBar(path);

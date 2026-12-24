@@ -22,6 +22,7 @@ import {
 import { FoldedStatPills, MenuItem, MoreMenu } from '@jobs/shell/hub/shared/JobsCondense';
 import type { CompanionBridgeState } from '@jobs/shell/hub/shared/useCompanionBridge';
 import { JOBS_PATHS } from '@jobs/jobsPaths';
+import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { cn } from '@/lib/utils/cn';
 import type { AIApplyOverview, AIApplyRun } from './aiApplyApi';
 import { AIApplyEngineMenu } from './AIApplyEngineBar';
@@ -62,7 +63,7 @@ interface AIApplyCommandHeaderProps {
   onChooseSaved: () => void;
 }
 
-/** Ultra-dense top command strip with live telemetry, inline metrics, tab switcher, and controls toggle. */
+/** AI Apply's header row: live state, the role search it works for, counts, the tab switch and tools. */
 export function AIApplyCommandHeader({
   overview,
   cockpitRun,
@@ -185,6 +186,7 @@ export function AIApplyCommandHeader({
               {creditsLabel}
             </span>
           ) : null}
+          <RoleSwitcher quiet />
         </span>
       }
       stats={<FoldedStatPills label="AI Apply status" items={statItems} max={2} />}

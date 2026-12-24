@@ -34,7 +34,7 @@ const RELATED: readonly RelatedSettingsLink[] = [
   },
   {
     to: JOBS_PATHS.salaries,
-    label: 'Offer Lab & pay target',
+    label: 'Offers & pay target',
     description: 'Compare compensation ranges and set a target salary.',
     icon: BanknoteIcon,
   },

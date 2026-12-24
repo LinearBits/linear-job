@@ -97,6 +97,7 @@ function ApplicationsPageContent() {
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [velocityOpen, setVelocityOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const followUpsOpen = searchParams.get('followups') === '1';
   const [weeklyReportOpen, setWeeklyReportOpen] = useState(false);
   const [announcement, setAnnouncement] = useState('');
@@ -341,7 +342,6 @@ function ApplicationsPageContent() {
   // tentative entry, a new kit) keeps the board and an open detail on screen.
   if (!pipeline.loading) loadedOnceRef.current = true;
   if (authLoading || (pipeline.loading && !loadedOnceRef.current)) return <BoardSkeleton />;
-  const refreshing = pipeline.loading;
 
   const empty = pipeline.applications.length === 0;
   const openAdd = () => setAddOpened(true);
@@ -371,18 +371,18 @@ function ApplicationsPageContent() {
         pageRows={view.pageRows}
         pageCount={view.pageCount}
         activeStage={view.activeStage}
-        stageTotals={view.stageTotals}
         renderTabImportMenuItem={tabImport.menuItem}
-        onSelectStage={(next) => {
-          setSignal(null);
-          setStageFilter(next);
-        }}
         onViewChange={(pipelineView) => updateUiPrefs({ pipelineView })}
         onOpenAdd={openAdd}
         onOpenImport={() => setImporting(true)}
         onOpenNewKit={() => setBuildingKit(true)}
         onOpenFollowUps={() => replaceParam('followups', '1')}
         onOpenVelocity={() => setVelocityOpen(true)}
+        onOpenRules={() => setRulesOpen(true)}
+        onRefresh={() => {
+          pipeline.reload();
+          setMailRevision((value) => value + 1);
+        }}
         onOpenWeeklyReport={() => setWeeklyReportOpen(true)}
         onOpenWorkSearchExport={() => setExporting(true)}
       />
@@ -393,7 +393,8 @@ function ApplicationsPageContent() {
         signedIn={signedIn}
         canWrite={canWrite}
         privateHidden={privateHidden}
-        refreshing={refreshing}
+        activeStage={view.activeStage}
+        stageTotals={view.stageTotals}
         search={search}
         searchParams={searchParams}
         filterRef={filterRef}
@@ -415,16 +416,16 @@ function ApplicationsPageContent() {
         selectedVisible={view.selectedVisible}
         onTypeSearch={type}
         onLeaveSearch={flush}
+        onSelectStage={(next) => {
+          setSignal(null);
+          setStageFilter(next);
+        }}
         onReplaceParam={replaceParam}
         onClearFilters={clearFilters}
         onToggleSignal={toggleSignal}
         onOpenApplication={openFromList}
         onWake={wake}
         onWakeAll={wakeAll}
-        onRefresh={() => {
-          pipeline.reload();
-          setMailRevision((value) => value + 1);
-        }}
         onLoadMore={pipeline.loadMore}
         onReload={pipeline.reload}
         onBulkMove={(apps, status) => void bulkMove(apps, status)}
@@ -503,6 +504,7 @@ function ApplicationsPageContent() {
         importing={importing}
         exporting={exporting}
         velocityOpen={velocityOpen}
+        rulesOpen={rulesOpen}
         followUpsOpen={followUpsOpen}
         weeklyReportOpen={weeklyReportOpen}
         tabImportDialog={tabImport.dialog}
@@ -520,6 +522,7 @@ function ApplicationsPageContent() {
         onCloseImporting={() => setImporting(false)}
         onCloseExporting={() => setExporting(false)}
         onCloseVelocity={() => setVelocityOpen(false)}
+        onCloseRules={() => setRulesOpen(false)}
         onCloseFollowUps={() => replaceParam('followups', null)}
         onCloseWeeklyReport={() => setWeeklyReportOpen(false)}
         onOpenApplication={openFromList}

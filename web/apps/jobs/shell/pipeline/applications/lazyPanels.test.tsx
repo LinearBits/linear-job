@@ -79,16 +79,16 @@ describe('panels that load apart from their page', () => {
     expect(loads.editor).toBe(1);
   });
 
-  it('fetches the rules form as its button is reached for', async () => {
-    const { PipelineRulesMenu } = await import('./PipelineRulesMenu');
-    render(<PipelineRulesMenu />);
-    const button = screen.getByRole('button', { name: /Rules/ });
+  it('fetches the rules form when asked, before its dialog opens', async () => {
+    const { PipelineRulesDialog, preloadPipelineRules } = await import('./PipelineRulesMenu');
     await settle();
     expect(loads.form).toBe(0);
-    fireEvent.pointerOver(button);
+    preloadPipelineRules();
     await settle();
     expect(loads.form).toBe(1);
-    fireEvent.click(button);
+    render(<PipelineRulesDialog onClose={() => {}} />);
+    expect(screen.getByRole('dialog', { name: 'Pipeline rules' })).toBeTruthy();
     expect(await screen.findByText('Rules form')).toBeTruthy();
+    expect(loads.form).toBe(1);
   });
 });

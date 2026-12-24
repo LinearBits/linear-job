@@ -151,7 +151,7 @@ describe('SalaryInsightsPage', () => {
     vi.restoreAllMocks();
   });
 
-  it('hosts the Reference Bands tab inside the Market hub and switches to Offer Calculator', async () => {
+  it('hosts the Pay bands tab inside the Market hub and switches to Offer calculator', async () => {
     render(
       <MemoryRouter initialEntries={['/jobs/market/salaries']}>
         <Routes>
@@ -163,10 +163,10 @@ describe('SalaryInsightsPage', () => {
     expect(
       await screen.findByRole('heading', { name: /Total compensation reference bands/ }),
     ).toBeTruthy();
-    const tab = screen.getByRole('tab', { name: 'Reference Bands' });
+    const tab = screen.getByRole('tab', { name: 'Pay bands' });
     expect(tab.getAttribute('aria-selected')).toBe('true');
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Offer Calculator' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Offer calculator' }));
     expect(await screen.findByRole('heading', { name: 'Offer Calculator view' })).toBeTruthy();
   });
 

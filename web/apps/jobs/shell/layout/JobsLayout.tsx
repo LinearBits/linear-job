@@ -18,12 +18,12 @@ import { JobsStudioBar } from '@jobs/shell/studio/JobsStudioBar';
 import { JobsStudioProvider } from '@jobs/shell/studio/JobsStudioContext';
 import { JobsHeaderTools } from '@jobs/shell/studio/JobsHeaderTools';
 import { JobsTopBar } from '@jobs/shell/studio/JobsTopBar';
-import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { PrivateRemindersProvider } from '@jobs/shell/privateWorkspace/PrivateReminders';
 import { MailOutboxBar } from '@jobs/shell/pipeline/inbox/MailOutboxBar';
 import { DailyJobLimitNotice } from '@jobs/shell/components/DailyJobLimitNotice';
 import { GuestSaveFailureNotice } from '@jobs/shell/components/GuestSaveFailureNotice';
 import { useUploadDeviceNotes } from '@jobs/shell/deviceNotes/useSyncedNotes';
+import { JobsAreaTabs } from '@jobs/shell/nav/JobsAreaTabs';
 import { jobsPageTitle, resolveJobsRoute } from '@jobs/shell/nav/jobsNav';
 import '@jobs/shell/studio/studio.css';
 import { JobsPageFallback } from './JobsPageFallback';
@@ -48,14 +48,11 @@ function JobsAccessDenied() {
 }
 
 /**
- * Every Jobs page: the header nav (every page incl. Pipeline ▾ and Writing
- * Kit ▾, the role search, then jump, credits, notifications and the workspace
- * menu), then page · dock. No footer: the page runs to the bottom edge. The
- * page's own command row comes straight under the header: no strip of chrome
- * between them.
- * The nav rides between the logo and the profile, collapsing into the Jobs
- * drawer on phones. Without a host (tests, embeds) it stands above the page.
- * The unified rail lists the workspaces for members on large screens.
+ * Every Jobs page: the header tools (credits, notifications and one menu), the
+ * open area's pages as a row of tabs, then page · dock. No footer: the page
+ * runs to the bottom edge.
+ * The unified rail lists the areas. A page without a host (tests, embeds)
+ * gets the full Jobs bar with every page in its menus, and no tab row.
  */
 export function JobsLayout() {
   return (
@@ -131,15 +128,13 @@ function JobsLayoutContent() {
               data-hue={hue}
               className="jobs-app flex min-w-0 items-center gap-1"
             >
-              {signedIn && !accessDenied ? (
-                <RoleSwitcher className="jobs-topbar-role" quiet />
-              ) : null}
               <JobsHeaderTools signedIn={signedIn} />
             </div>
           </AppHeaderActions>
         ) : (
           <JobsTopBar placement="page" />
         )}
+        {actionsInHeader && !accessDenied ? <JobsAreaTabs /> : null}
         <GuestSaveFailureNotice />
         <DailyJobLimitNotice />
         <div className="jobs-studio-shell">

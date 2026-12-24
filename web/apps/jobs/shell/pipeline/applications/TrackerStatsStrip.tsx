@@ -102,7 +102,8 @@ export function TrackerInsights({
     <FilterDropdown
       label="Insights"
       icon={TrendingUpIcon}
-      active
+      // A stat, not a filter: it shows its number without the lit look of an applied filter.
+      variant="quiet"
       value={rate ? `${rate} replies` : 'Insights'}
       ariaLabel={`Tracker insights${rate ? `: ${rate} replies` : ''}`}
       align="end"

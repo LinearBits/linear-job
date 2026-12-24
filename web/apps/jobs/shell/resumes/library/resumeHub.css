@@ -3,10 +3,16 @@
   container: resume-hub / inline-size;
   display: flex;
   flex-direction: column;
-  width: min(100%, 84rem);
+  /* The shared page frame: the same width and gutters as every other Jobs page. */
+  width: min(100%, 96rem);
   margin-inline: auto;
-  padding: 0 clamp(1rem, 3vw, 2.25rem) 3rem;
+  padding: 0 0.75rem 3rem;
   gap: 1.25rem;
+}
+@media (min-width: 640px) {
+  .jobs-app .resume-hub {
+    padding-inline: 1rem;
+  }
 }
 .jobs-app .resume-hub__bar {
   padding-block-start: 0.875rem;

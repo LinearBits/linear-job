@@ -21,10 +21,10 @@ This repository holds the source of Jobs: a Go backend, a React app and an opera
 
 ## Features
 
-- <img src="docs/showcase/search.svg" width="22" height="22" alt=""> **Find roles.** Filter a [bundled list](web/apps/jobs/lib/radar/companies-radar.json) of 2,414 technology employers by consulting, government services, staffing or direct employer, see how many roles each has open, search their titles, or run the same search on eight job sites. Job Companion can save the postings you open. ([How it works](docs/ARCHITECTURE.md#companies--jobs-and-the-offer--comp-lab))
+- <img src="docs/showcase/search.svg" width="22" height="22" alt=""> **Find roles.** Filter a [bundled list](web/apps/jobs/lib/radar/companies-radar.json) of 2,414 technology employers by consulting, government services, staffing or direct employer, see how many roles each has open, search their titles, or run the same search on eight job sites. Job Companion can save the postings you open. ([How it works](docs/ARCHITECTURE.md#companies--jobs-and-salaries--offers))
 - <img src="docs/showcase/briefcase.svg" width="22" height="22" alt=""> **Track applications.** See applications as a table or board. Each one keeps its posting, contacts, messages, interviews and next follow-up. ([Pipeline](docs/ARCHITECTURE.md#pipeline-table-and-board))
 - <img src="docs/showcase/file.svg" width="22" height="22" alt=""> **Prepare documents.** Import a résumé, edit it on the page, tailor a version to a posting and export it. Keep cover letters, saved answers and application kits beside it. ([Résumé Studio](docs/ARCHITECTURE.md#résumé-studio))
-- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Compare offers.** Total up base, bonus, equity and benefits, see the hourly rate after paid time off, and compare up to three offers side by side. The reference pay bands are fixed figures, not live data. ([Offer & Comp Lab](docs/ARCHITECTURE.md#companies--jobs-and-the-offer--comp-lab))
+- <img src="docs/showcase/chart.svg" width="22" height="22" alt=""> **Compare offers.** Total up base, bonus, equity and benefits, see the hourly rate after paid time off, and compare up to three offers side by side. The reference pay bands are fixed figures, not live data. ([Salaries & offers](docs/ARCHITECTURE.md#companies--jobs-and-salaries--offers))
 
 <details>
 <summary><strong>Applying</strong></summary>

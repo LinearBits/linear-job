@@ -15,6 +15,8 @@ import (
 	"sync"
 	"unicode"
 
+	"golang.org/x/text/unicode/norm"
+
 	"github.com/LinearBits/linear-job/internal/jobparse"
 )
 
@@ -48,6 +50,8 @@ type directory struct {
 	byBoard map[string]string
 	// byNameWord lists the employers whose name has a word in it.
 	byNameWord map[string][]string
+	// byName finds an employer by its nameKey.
+	byName map[string]string
 	// byHost holds careers hosts and company domains. A host two employers
 	// share maps to "", so a link on it names neither.
 	byHost map[string]string
@@ -66,10 +70,15 @@ var loadDirectory = sync.OnceValue(func() directory {
 		byHost:  map[string]string{},
 
 		byNameWord: map[string][]string{},
+		byName:     make(map[string]string, len(file.Companies)),
 	}
 	for _, c := range file.Companies {
 		d.bySlug[c.Slug] = c
 		d.byBoard[boardKey(c.Provider, c.Token)] = c.Slug
+		d.byName[nameKey(c.Name)] = c.Slug
+		if short, _, found := strings.Cut(c.Name, " ("); found {
+			d.byName[nameKey(short)] = c.Slug
+		}
 		for _, word := range strings.FieldsFunc(strings.ToLower(c.Name), isNotWord) {
 			if !slices.Contains(d.byNameWord[word], c.Slug) {
 				d.byNameWord[word] = append(d.byNameWord[word], c.Slug)
@@ -85,6 +94,44 @@ var loadDirectory = sync.OnceValue(func() directory {
 	}
 	return d
 })
+
+// nameEndings are words at the end of a company's name that people leave out.
+var nameEndings = []string{
+	"inc", "incorporated", "llc", "ltd", "limited", "corp", "corporation", "gmbh", "plc", "co", "company", "and",
+}
+
+// nameKey is the same for every usual way to write one company's name: case,
+// accents, spaces, punctuation, "&", a leading "The" and endings such as Inc
+// do not matter. It is "" when the name has no letter or digit.
+func nameKey(name string) string {
+	plain := strings.Map(func(r rune) rune {
+		if unicode.Is(unicode.Mn, r) {
+			return -1
+		}
+		return r
+	}, norm.NFD.String(strings.ToLower(name)))
+	words := strings.FieldsFunc(strings.ReplaceAll(plain, "&", " and "), isNotWord)
+	if len(words) > 1 && words[0] == "the" {
+		words = words[1:]
+	}
+	for len(words) > 1 && slices.Contains(nameEndings, words[len(words)-1]) {
+		words = words[:len(words)-1]
+	}
+	return strings.Join(words, "")
+}
+
+// SlugsOf lists, in order, the employers these names stand for. A name that is
+// not in the directory is left out.
+func SlugsOf(names []string) []string {
+	slugs := []string{}
+	for _, name := range names {
+		if slug, ok := loadDirectory().byName[nameKey(name)]; ok {
+			slugs = append(slugs, slug)
+		}
+	}
+	slices.Sort(slugs)
+	return slices.Compact(slugs)
+}
 
 func isNotWord(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
 

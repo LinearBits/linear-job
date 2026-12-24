@@ -68,6 +68,8 @@ type openingsQuery struct {
 	Words []openingWord
 	// Companies limits the search; nil means every employer.
 	Companies []string
+	// Excluded employers are left out, also when Companies names them.
+	Excluded []string
 	// Place is part of a location, in lower case.
 	Place  string
 	Remote bool
@@ -99,6 +101,7 @@ func (h *Handler) registerCompanyOpeningRoutes(mux access.Router) {
 	mux.HandleFunc("GET /api/jobs/companies/openings", h.handleListCompanyOpeningStats)
 	httproute.With(mux, httproute.Timeout(openingsReadTimeout+8*time.Second)).
 		HandleFunc("POST /api/jobs/companies/openings/refresh", h.handleRefreshCompanyOpenings)
+	mux.HandleFunc("GET /api/jobs/companies/excluded", h.handleListExcludedCompanies)
 	mux.HandleFunc("GET /api/jobs/companies/{slug}/openings", h.handleListCompanyOpenings)
 	mux.HandleFunc("GET /api/jobs/openings", h.handleSearchCompanyOpenings)
 }
@@ -125,6 +128,31 @@ func (h *Handler) handleListCompanyOpeningStats(w http.ResponseWriter, r *http.R
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"companies": stats})
+}
+
+// excludedCompanySlugs are the directory's employers on the member's list of
+// excluded companies.
+func (h *Handler) excludedCompanySlugs(ctx context.Context, profileID string) ([]string, error) {
+	prefs, err := h.repo.GetApplyPreferences(ctx, profileID)
+	if err != nil {
+		return nil, err
+	}
+	return careersite.SlugsOf(prefs.ExcludedCompanies), nil
+}
+
+// handleListExcludedCompanies tells the app which employers to leave out of
+// the lists it filters itself.
+func (h *Handler) handleListExcludedCompanies(w http.ResponseWriter, r *http.Request) {
+	p, ok := h.requireSession(w, r)
+	if !ok {
+		return
+	}
+	slugs, err := h.excludedCompanySlugs(r.Context(), p.ID)
+	if err != nil {
+		httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"companies": slugs})
 }
 
 // handleRefreshCompanyOpenings reads the boards of the employers a member is
@@ -239,9 +267,10 @@ func (h *Handler) handleListCompanyOpenings(w http.ResponseWriter, r *http.Reque
 }
 
 // handleSearchCompanyOpenings searches the titles already collected, newest
-// first. It reads no board.
+// first, without the member's excluded companies. It reads no board.
 func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Request) {
-	if _, ok := h.requireSession(w, r); !ok {
+	p, ok := h.requireSession(w, r)
+	if !ok {
 		return
 	}
 	store, ok := h.companyOpeningsStore(w)
@@ -289,7 +318,10 @@ func (h *Handler) handleSearchCompanyOpenings(w http.ResponseWriter, r *http.Req
 	openings := []CompanyOpening{}
 	if query.Companies == nil || len(query.Companies) > 0 {
 		var err error
-		if openings, err = store.SearchCompanyOpenings(r.Context(), query); err != nil {
+		if query.Excluded, err = h.excludedCompanySlugs(r.Context(), p.ID); err == nil {
+			openings, err = store.SearchCompanyOpenings(r.Context(), query)
+		}
+		if err != nil {
 			httputil.LogAndWriteErr(w, err, http.StatusInternalServerError, "query failed")
 			return
 		}

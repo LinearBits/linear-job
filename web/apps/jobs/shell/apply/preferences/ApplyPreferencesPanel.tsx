@@ -375,11 +375,16 @@ export function ApplyPreferencesPanel({
             </label>
             <input
               id="apply-prefs-excluded"
+              aria-describedby="apply-prefs-excluded-hint"
               className={INPUT_CLASS}
               value={csvValue('excludedCompanies')}
               onChange={(e) => editCsv('excludedCompanies', e.target.value)}
               onBlur={() => commitCsv('excludedCompanies')}
             />
+            <p id="apply-prefs-excluded-hint" className="text-[length:var(--fs-xs)] text-ink3">
+              Company lists and open roles in Linear Jobs leave these out, and Job Companion stops
+              asking about them. Jobs in your pipeline stay.
+            </p>
           </div>
         </div>
       </ApplyFormSection>

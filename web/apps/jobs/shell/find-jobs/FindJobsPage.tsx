@@ -1,8 +1,10 @@
 import { lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Building2Icon, PlusIcon } from 'lucide-react';
 import { LoadMoreSentinel, WorkspacePageHeader } from '@linearbits/sdk/ui';
 import { useMediaQuery } from '@/lib/utils/useMediaQuery';
 import { useCompanyRadar } from '@jobs/hooks/useCompanyRadar';
+import { useExcludedCompanies } from '@jobs/hooks/useExcludedCompanies';
 import { useRadarWatchlist } from '@jobs/hooks/useRadarWatchlist';
 import {
   filterRadarCompanies,
@@ -13,6 +15,7 @@ import {
 } from '@jobs/lib/radar/radarIndex';
 import { JobsScrollFrame } from '@jobs/shell/layout/JobsSectionFrame';
 import { PipelineDialog } from '@jobs/shell/pipeline/PipelineDialog';
+import { JOBS_SETTINGS_SUBPATHS, jobsSettingsPath } from '@jobs/shell/settings/settingsPaths';
 import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { jobsAccountScope } from '@jobs/store/jobsAccountScope';
 import { AddJobDialog, type JobDraft } from './AddJobDialog';
@@ -76,9 +79,14 @@ function FindJobs() {
   const query = useDeferredValue(state.q);
 
   const companies = dataset?.companies;
+  const excluded = useExcludedCompanies();
+  const listed = useMemo(
+    () => companies?.filter((company) => !excluded.has(company.s)),
+    [companies, excluded],
+  );
   const matching = useMemo(() => {
-    if (!companies || state.view !== 'companies') return [];
-    const found = filterRadarCompanies(companies, {
+    if (!listed || state.view !== 'companies') return [];
+    const found = filterRadarCompanies(listed, {
       query,
       type: state.type,
       providers: state.providers,
@@ -89,7 +97,7 @@ function FindJobs() {
       return (!state.hiring || known?.newRoles) && (!state.remote || known?.remoteRoles);
     });
     return sortCompanies(found, state.sort, loaded);
-  }, [companies, loaded, pins, query, state]);
+  }, [listed, loaded, pins, query, state]);
 
   const listKey = `${query}|${state.type ?? ''}|${state.providers.join()}|${state.watching}|${state.hiring}|${state.remote}|${state.sort}`;
   const [paging, setPaging] = useState({ key: listKey, size: PAGE_SIZE });
@@ -208,6 +216,16 @@ function FindJobs() {
         />
         <BoardLinks role={state.q.trim()} place={state.place.trim()} />
         <WatchlistNotice watchlist={watchlist} />
+        {excluded.size ? (
+          <p className="text-xs text-ink2">
+            {excluded.size === 1
+              ? '1 company you excluded is left out.'
+              : `${excluded.size} companies you excluded are left out.`}{' '}
+            <Link className="underline" to={jobsSettingsPath(JOBS_SETTINGS_SUBPATHS.matching)}>
+              Change
+            </Link>
+          </p>
+        ) : null}
 
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <section
@@ -236,6 +254,7 @@ function FindJobs() {
                     search={search}
                     pages={pages}
                     companies={companies}
+                    excluded={excluded}
                     empty={
                       filtered
                         ? 'No collected title matches. Try the job boards above, or open a company to count its roles.'
@@ -308,9 +327,9 @@ function FindJobs() {
               className="sticky top-3 max-h-[calc(100dvh-6rem)] min-w-0 overflow-y-auto rounded-xl border border-edge bg-panel"
             >
               {panel ??
-                (companies ? (
+                (listed ? (
                   <MarketOverview
-                    companies={companies}
+                    companies={listed}
                     counts={counts}
                     onPickType={(type) => set({ view: 'companies', type })}
                     onOpen={openCompany}

@@ -928,6 +928,12 @@ it opens a drawer that cannot load the details, because the catalog endpoint beh
 - **What is kept** is each role's title, place, link and posting date, at most 300 for one employer
   (`MaxOpenings` in `backend/internal/careersite/openings.go`). Descriptions are never requested or
   stored. Job Companion reads the posting itself when the member opens it.
+- **Excluded companies.** The employers on a member's **Excluded companies** list (Settings →
+  Matching, or skipped in Job Companion) are left out of the open-role search, the directory list and
+  its totals, and the company suggestions on Home and in AI Apply. `careersite.SlugsOf` matches the
+  names, so case, punctuation and endings such as Inc do not matter, and the browser gets slugs
+  rather than matching names itself. An excluded company still opens from a link, and applications
+  to it stay in the pipeline. AI Apply still takes a job there when the candidate picks it.
 - **Other job sites.** The same search opens in a new tab on LinkedIn, Indeed, Glassdoor,
   ZipRecruiter, Google Jobs, Dice, Built In or Wellfound (`BoardLinks.tsx`). Nothing is fetched from
   those sites.
@@ -939,7 +945,8 @@ it opens a drawer that cannot load the details, because the catalog endpoint beh
 | `GET /api/jobs/companies/openings` | The counts already known for every employer |
 | `POST /api/jobs/companies/openings/refresh` | New counts for 1 to 12 employers. Signed-in members only |
 | `GET /api/jobs/companies/{slug}/openings` | One employer's counts and titles |
-| `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time |
+| `GET /api/jobs/companies/excluded` | The slugs of the employers the member excluded |
+| `GET /api/jobs/openings` | Titles across employers, by words, place, remote and kind of employer, 60 at a time, without the excluded ones |
 
 The handlers are in `backend/jobs/company_openings.go`, and the tables are `linear_job.company_openings`
 and `linear_job.company_opening_stats`.

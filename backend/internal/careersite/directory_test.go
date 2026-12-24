@@ -102,3 +102,31 @@ func TestSharedOpeningStaysOnTheEmployersSite(t *testing.T) {
 		}
 	}
 }
+
+func TestSlugsOfKnowsTheUsualWaysToWriteAName(t *testing.T) {
+	for name, want := range map[string]string{
+		"openai": "openai", " Open AI, Inc. ": "openai", "Gap": "gap-inc", "GAP INC": "gap-inc",
+		"McKinsey": "mckinsey-company", "McKinsey and Company": "mckinsey-company", "CH Robinson": "c-h-robinson",
+		"AT & T": "att", "Zuhlke": "zuhlke", "ZÜHLKE": "zuhlke", "Access Group": "the-access-group",
+		"Beyond": "beyond-bed-bath-beyond", "Beyond (Bed Bath & Beyond)": "beyond-bed-bath-beyond",
+	} {
+		if got := SlugsOf([]string{name}); !slices.Equal(got, []string{want}) {
+			t.Errorf("SlugsOf(%q) = %v, want %s", name, got, want)
+		}
+	}
+	// Part of a name is another company's name.
+	if got := SlugsOf([]string{"Bain", "Johnson", "Open", "and", "Inc", "!!!", "", "Nobody We List"}); !slices.Equal(got, []string{"bain-company"}) {
+		t.Errorf("loose names = %v", got)
+	}
+	if got := SlugsOf([]string{"OpenAI", "Capgemini", "openai llc"}); !slices.Equal(got, []string{"capgemini", "openai"}) {
+		t.Errorf("list = %v", got)
+	}
+}
+
+func TestEveryEmployerHasItsOwnName(t *testing.T) {
+	for slug, c := range loadDirectory().bySlug {
+		if got := SlugsOf([]string{c.Name}); !slices.Equal(got, []string{slug}) {
+			t.Errorf("%s (%s) is found as %v", c.Name, slug, got)
+		}
+	}
+}

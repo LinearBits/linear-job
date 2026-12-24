@@ -86,6 +86,7 @@ const role = (title: string, changes: Partial<Opening> = {}): Opening => ({
 });
 
 let known: OpeningStats[] = [];
+let excluded: string[] = [];
 let detail: { company: OpeningStats | null; roles: Opening[] } = { company: null, roles: [] };
 let found: { roles: Opening[]; more: boolean } = { roles: [], more: false };
 let refresh: (slugs: string[]) => unknown = () => ({ ok: true, data: { companies: [] } });
@@ -122,12 +123,14 @@ beforeEach(async () => {
   env.wide = true;
   env.dataset = DATASET;
   known = [board('beacon', 12, { newRoles: 3 }), board('civic', 40, { remoteRoles: 5 })];
+  excluded = [];
   detail = { company: null, roles: [] };
   found = { roles: [], more: false };
   refresh = () => ({ ok: true, data: { companies: [] } });
   env.fetch.mockReset().mockImplementation((path: string, init?: { body: string }) => {
     const reply = (data: unknown) => Promise.resolve({ ok: true, data });
     if (path === '/api/jobs/companies/openings') return reply({ companies: known });
+    if (path === '/api/jobs/companies/excluded') return reply({ companies: excluded });
     if (path.endsWith('/openings/refresh'))
       return Promise.resolve(
         refresh((JSON.parse(init!.body) as { companies: string[] }).companies),
@@ -217,6 +220,27 @@ describe('Companies & Jobs: companies', () => {
     await waitFor(() => expect(names()).toEqual(['Echo Staffing']));
     fireEvent.click(screen.getByRole('button', { name: 'Stop watching Echo Staffing' }));
     expect(await screen.findByText('You aren’t watching any companies yet.')).toBeTruthy();
+  });
+
+  it('leaves out the companies the member excluded, and says so', async () => {
+    excluded = ['civic'];
+    open();
+    expect(await screen.findByText('1 company you excluded is left out.')).toBeTruthy();
+    await waitFor(() => expect(names()[0]).toBe('Beacon Consulting'));
+    expect(names()).toHaveLength(4);
+    // Neither the totals nor the automatic counts include it.
+    expect(screen.getByText(/^12 open roles at the 1 companies counted so far/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change' }).getAttribute('href')).toBe(
+      '/jobs/settings/matching',
+    );
+    await settle();
+    expect(counted().flatMap(({ companies }) => companies)).not.toContain('civic');
+  });
+
+  it('still opens an excluded company from a link', async () => {
+    excluded = ['civic'];
+    open('/jobs/search?company=civic');
+    expect(await screen.findByRole('complementary', { name: 'Civic Partners' })).toBeTruthy();
   });
 
   it('keeps every character typed quickly', async () => {
@@ -311,6 +335,17 @@ describe('Companies & Jobs: open roles', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Beacon Consulting' }));
     expect(params().get('company')).toBe('beacon');
     expect(params().get('view')).toBe('roles');
+  });
+
+  it('drops an excluded company from a page read before it was excluded', async () => {
+    excluded = ['civic'];
+    found = {
+      roles: [role('Data Engineer'), role('Analyst', { companySlug: 'civic' })],
+      more: false,
+    };
+    open('/jobs/search?view=roles');
+    expect(await screen.findByRole('link', { name: /^Data Engineer/ })).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole('link', { name: /^Analyst/ })).toBeNull());
   });
 
   it('sends place, type and remote with the search', async () => {

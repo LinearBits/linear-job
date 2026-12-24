@@ -1,3 +1,4 @@
+import { invalidateAccountQueries } from '@/platform/api/query/accountQuery';
 import { apiRequestOrThrow } from '@jobs/platform/api/platformClient';
 import { isLocalId } from '@jobs/lib/persistence/localId';
 import { notifyApplicationsChanged } from '@jobs/lib/events/applicationsChanged';
@@ -145,6 +146,9 @@ export async function saveApplyPreferences(
       },
     );
     if (!res) throw new Error('Save failed');
+    // The company and role lists leave out the excluded companies.
+    void invalidateAccountQueries(['jobs', 'excluded-companies']);
+    void invalidateAccountQueries(['jobs', 'openings']);
     return normalizeApplyPreferences(res.preferences);
   });
 }

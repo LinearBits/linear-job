@@ -4,7 +4,6 @@ import { useAppRuntime } from '@/lib/runtime/RuntimeContext';
 import { BellRingIcon } from 'lucide-react';
 import { Button } from '@linearbits/shared/ui/formControls';
 import { Skeleton } from '@linearbits/design/components';
-import { cn } from '@/lib/utils/cn';
 import { useToast } from '@linearbits/shared/ui/toast';
 import { FollowUpRow, followUpTarget, itemKey } from './FollowUpRow';
 import {
@@ -13,6 +12,7 @@ import {
   type FollowUpQueueItem,
 } from '@jobs/shell/jobs/data/featuresApi';
 import { usePrivateFollowUps } from '@jobs/shell/privateWorkspace/usePrivateFollowUps';
+import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 import { PipelineDialog } from '../PipelineDialog';
 import type { ComposeInitial } from '../inbox/EmailComposeDialog';
 import { PrivateFollowUpRows, privateQueueGroups } from './PrivateFollowUpRows';
@@ -22,14 +22,7 @@ const EmailComposeDialog = lazy(() =>
 );
 
 type QueueFilter =
-  | 'all'
-  | 'urgent'
-  | 'in_progress'
-  | 'interviews'
-  | 'applied'
-  | 'contacts'
-  | 'saved'
-  | 'private';
+  'all' | 'urgent' | 'in_progress' | 'interviews' | 'applied' | 'contacts' | 'saved' | 'private';
 
 export function FollowUpQueueDialog({
   open,
@@ -113,7 +106,7 @@ export function FollowUpQueueDialog({
     push('Email sent and follow-up recorded.', 'good');
   };
 
-  const filterTabs: { id: QueueFilter; label: string }[] = [
+  const filters: { id: QueueFilter; label: string }[] = [
     { id: 'all', label: 'All' },
     { id: 'urgent', label: 'Due / Urgent' },
     { id: 'in_progress', label: 'In progress' },
@@ -122,7 +115,7 @@ export function FollowUpQueueDialog({
     { id: 'contacts', label: 'Contacts' },
     { id: 'saved', label: 'Saved leads' },
   ];
-  if (ready) filterTabs.push({ id: 'private', label: 'Private' });
+  if (ready) filters.push({ id: 'private', label: 'Private' });
 
   return (
     <>
@@ -138,42 +131,18 @@ export function FollowUpQueueDialog({
           data-analytics-sensitive="true"
           data-route-replay="blocked"
         >
-          <div role="tablist" aria-label="Filter follow-up queue" className="flex flex-wrap gap-1">
-            {filterTabs.map((tab, index) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={filter === tab.id}
-                tabIndex={filter === tab.id ? 0 : -1}
-                onClick={() => setFilter(tab.id)}
-                onKeyDown={(event) => {
-                  const size = filterTabs.length;
-                  const targets: Record<string, number> = {
-                    Home: 0,
-                    End: size - 1,
-                    ArrowLeft: (index + size - 1) % size,
-                    ArrowRight: (index + 1) % size,
-                  };
-                  const next = targets[event.key];
-                  if (typeof next !== 'number') return;
-                  event.preventDefault();
-                  setFilter(filterTabs[next]!.id);
-                  event.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus();
-                }}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-medium transition-colors',
-                  filter === tab.id
-                    ? 'border-[var(--jh-line)] bg-[var(--jobs-muted-fill)] text-ink'
-                    : 'border-edge bg-panel text-ink3 hover:text-ink',
-                )}
-              >
-                {tab.label}
-                <span className="tabular-nums opacity-75">
-                  {items === null && tab.id !== 'private' ? '…' : count(tab.id)}
-                </span>
-              </button>
-            ))}
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
+            <JobsSegmented
+              label="Filter follow-up queue"
+              size="sm"
+              value={filter}
+              onChange={setFilter}
+              options={filters.map(({ id, label }) => ({
+                id,
+                label,
+                badge: items === null && id !== 'private' ? '…' : count(id),
+              }))}
+            />
             <a
               href="/jobs/pipeline/follow-ups"
               onClick={onClose}

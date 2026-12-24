@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import PrivateWorkspace from './PrivateWorkspace';
@@ -135,6 +135,43 @@ describe('private workspace access', () => {
     expect(screen.queryByText(text)).toBeNull();
     expect(screen.queryByText('Test overview')).toBeNull();
     expect(await screen.findByText(/page is unavailable/i)).toBeTruthy();
+  });
+
+  it('reopens the view named in the address by its opaque id, never by its name', async () => {
+    const page = '<main><article>Second overview</article></main>';
+    const guide = {
+      ...home,
+      role: 'guide',
+      id: 'c'.repeat(32),
+      size: page.length,
+      path: 'Folder/Secret plan.html',
+    };
+    request.mockImplementation(async (url) => {
+      if (String(url) === downloadUrl(home)) return new Response(html);
+      if (String(url) === downloadUrl(guide)) return new Response(page);
+      return Response.json({ version: 1, files: [home, guide] });
+    });
+    let address = '';
+    const Address = () => {
+      const { pathname, search } = useLocation();
+      address = pathname + search;
+      return null;
+    };
+    render(
+      <MemoryRouter initialEntries={['/jobs/private-workspace?view=' + guide.id]}>
+        <PrivateWorkspace />
+        <Address />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Second overview')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Start here' }));
+    expect(await screen.findByText('Test overview')).toBeTruthy();
+    expect(address).toBe('/jobs/private-workspace');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Open a guide' }), {
+      target: { value: guide.id },
+    });
+    expect(await screen.findByText('Second overview')).toBeTruthy();
+    expect(address).toBe('/jobs/private-workspace?view=' + guide.id);
   });
 
   it('rejects paths and truncated downloads', async () => {

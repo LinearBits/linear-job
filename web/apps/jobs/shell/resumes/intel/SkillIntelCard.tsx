@@ -20,8 +20,8 @@ import {
   SparklesIcon,
   type LucideIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import { cn } from '@/lib/utils/cn';
-import { rovingKeyDown } from '@/lib/utils/rovingFocus';
 import { TechSkillIcon } from '@/shell/jobsTechSkillsSeam';
 import {
   EncyclopediaLink,
@@ -353,30 +353,24 @@ export function SkillIntelCard({
       </TermHeader>
 
       {tabs.length > 1 ? (
-        <div
-          role="tablist"
+        <Tabs
+          unstyled
           aria-label={`About ${insight.name}`}
-          onKeyDown={(event) => rovingKeyDown(event, '[role="tab"]', { orientation: 'horizontal' })}
           className="flex items-center gap-0.5 border-b border-edge px-2.5 py-1.5"
-        >
-          {tabs.map(({ id, label, icon: Icon }) => (
-            <button
-              tabIndex={tab === id ? 0 : -1}
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={tab === id}
-              onClick={() => setTab(id)}
-              className={cn(
+          value={tab}
+          onChange={setTab}
+          items={tabs.map(({ id, label, icon: Icon }) => ({
+            id,
+            label,
+            icon: <Icon className="size-3.5 shrink-0" aria-hidden />,
+            buttonProps: {
+              className: cn(
                 'inline-flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md px-1.5 py-1 font-medium transition-colors',
                 tab === id ? 'bg-[var(--jobs-muted-fill)] text-ink' : 'text-ink3 hover:text-ink',
-              )}
-            >
-              <Icon className="size-3.5 shrink-0" aria-hidden />
-              {label}
-            </button>
-          ))}
-        </div>
+              ),
+            },
+          }))}
+        />
       ) : null}
 
       <div className="term-card__body">

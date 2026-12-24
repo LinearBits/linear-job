@@ -1,6 +1,6 @@
 /** @vitest-environment happy-dom */
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import JSZip from 'jszip';
 import { ApiRequestError } from '@jobs/platform/api/platformClient';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -183,6 +183,29 @@ async function mount(initial?: SyncedTracker) {
 }
 
 describe('private tracker', () => {
+  it('keeps the open sheet in the address as a number, not its name', async () => {
+    vi.mocked(loadSyncedTracker).mockResolvedValue(await synced());
+    let search = '';
+    const Address = () => {
+      ({ search } = useLocation());
+      return null;
+    };
+    render(
+      <MemoryRouter initialEntries={['/?sheet=3']}>
+        <Tracker files={files} file={file} openFile={vi.fn()} readText={vi.fn()} />
+        <Address />
+      </MemoryRouter>,
+    );
+    const sheet = (name: string) => screen.getByRole('button', { name });
+    await screen.findByRole('button', { name: 'Locations' });
+    expect(sheet('Locations').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(sheet('Sources'));
+    expect(search).toBe('?sheet=4');
+    expect(sheet('Sources').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(sheet('Applications'));
+    expect(search).toBe('');
+  });
+
   it('saves on Apply, updates the review and resets the synced tracker only on confirmation', async () => {
     const initial = await synced();
     await mount(initial);

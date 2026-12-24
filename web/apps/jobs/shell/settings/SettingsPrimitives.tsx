@@ -7,6 +7,7 @@ import {
   cn,
   focusRing,
   FormCard,
+  PageContainer,
   ResourceItem,
   ResourceList,
   WorkspacePageHeader,
@@ -64,6 +65,7 @@ export function SettingsHueIcon({
 
 /**
  * Standard header and scrolling body for every `/jobs/settings/*` page.
+ * One column at the settings width; `wide` is for the hub, the index and the setup guide.
  * Handles `?find=` focus, `#hash` scrolling, and read-only impersonation notice.
  */
 export function JobsSettingsPageShell({
@@ -102,7 +104,7 @@ export function JobsSettingsPageShell({
 
   return (
     <div className="jobs-settings-body min-h-0 flex-1 overflow-y-auto bg-studio px-4 py-4 sm:px-6 sm:py-5">
-      <div className={cn('mx-auto flex w-full flex-col gap-4', wide ? 'max-w-6xl' : 'max-w-5xl')}>
+      <PageContainer size={wide ? 'default' : 'small'} className="flex flex-col gap-4 px-0 sm:px-0">
         <WorkspacePageHeader
           variant="inline"
           icon={<Icon />}
@@ -134,7 +136,7 @@ export function JobsSettingsPageShell({
             <SettingsLinkList label="Related workspaces" links={visibleRelated} />
           </SettingsPanel>
         ) : null}
-      </div>
+      </PageContainer>
     </div>
   );
 }

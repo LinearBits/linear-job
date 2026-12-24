@@ -254,8 +254,8 @@ function RolesPanel({
         <EmptyState
           inline
           art="board"
-          title="No roles yet"
-          description="Post a clear tech role to start your pipeline."
+          title="Post your first role"
+          description="A clear tech role starts your hiring pipeline."
           action={
             <Button variant="primary" onClick={() => onOpenRole(NEW_ROLE)}>
               Post a role

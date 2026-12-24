@@ -30,7 +30,7 @@ export function FirstRunPanel({ actions }: { actions: ReactNode }) {
       >
         <JobsEmptyState
           art="board"
-          title="No applications yet"
+          title="Track your first application"
           hint="Save a role from Search, or paste a link from any careers site, and track it from saved to offer."
           actions={actions}
           className="py-4"

@@ -318,8 +318,8 @@ export function EmployerJobsListView({
               ) : (
                 <EmptyState
                   art="board"
-                  title="No roles yet"
-                  description="Draft a tech role, preview it as a candidate, then publish once your company is verified."
+                  title="Draft your first role"
+                  description="Preview it as a candidate, then publish once your company is verified."
                   action={
                     <Button variant="primary" onClick={onStartDraft}>
                       <PlusIcon className="size-4" aria-hidden />

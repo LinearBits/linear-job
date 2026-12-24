@@ -11,6 +11,7 @@ import {
   ShieldCheckIcon,
   XIcon,
 } from 'lucide-react';
+import { Tabs } from '@linearbits/sdk/ui';
 import {
   RESUME_SECTION_IDS,
   type ResumeMapping,
@@ -34,6 +35,12 @@ import { availableResumeTemplates, resolveTemplate } from '../ResumeTemplate';
 import { JobsSegmented } from '@jobs/design/components/JobsCommandRow';
 
 export type ResumeInspectorTab = 'design' | 'sections' | 'review';
+
+const INSPECTOR_TABS = [
+  ['design', PaletteIcon, 'Design'],
+  ['sections', Layers3Icon, 'Sections'],
+  ['review', ShieldCheckIcon, 'Review'],
+] as const;
 
 function defaultSectionTitle(section: ResumeSectionId): string {
   return section === 'certifications'
@@ -195,31 +202,6 @@ export function ResumeCanvasInspector({
   const presentation = mapping.presentation ?? {};
   const activeTemplate = resolveTemplate(mapping.templateId);
   const hiddenSections = new Set(presentation.hiddenSections ?? []);
-  const inspectorTabs = [
-    ['design', PaletteIcon, 'Design'],
-    ['sections', Layers3Icon, 'Sections'],
-    ['review', ShieldCheckIcon, 'Review'],
-  ] as const;
-  const moveTabFocus = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number | undefined;
-    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
-      nextIndex = (index + 1) % inspectorTabs.length;
-    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
-      nextIndex = (index - 1 + inspectorTabs.length) % inspectorTabs.length;
-    } else if (event.key === 'Home') {
-      nextIndex = 0;
-    } else if (event.key === 'End') {
-      nextIndex = inspectorTabs.length - 1;
-    }
-    if (nextIndex === undefined) return;
-    event.preventDefault();
-    const nextTab = inspectorTabs[nextIndex]![0];
-    onTabChange(nextTab);
-    event.currentTarget.parentElement
-      ?.querySelector<HTMLButtonElement>(`[data-inspector-tab="${nextTab}"]`)
-      ?.focus();
-  };
-
   return (
     <aside className="resume-inspector" aria-label="Résumé editor inspector">
       <div className="resume-inspector__header">
@@ -232,25 +214,19 @@ export function ResumeCanvasInspector({
         </button>
       </div>
 
-      <div className="resume-inspector__tabs" role="tablist" aria-label="Inspector panels">
-        {inspectorTabs.map(([id, Icon, label], index) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`resume-inspector-tab-${id}`}
-            data-inspector-tab={id}
-            aria-controls={`resume-inspector-panel-${id}`}
-            aria-selected={tab === id}
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => onTabChange(id)}
-            onKeyDown={(event) => moveTabFocus(event, index)}
-          >
-            <Icon />
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        unstyled
+        idPrefix="resume-inspector"
+        aria-label="Inspector panels"
+        className="resume-inspector__tabs"
+        value={tab}
+        onChange={onTabChange}
+        items={INSPECTOR_TABS.map(([id, Icon, label]) => ({
+          id,
+          label,
+          icon: <Icon aria-hidden />,
+        }))}
+      />
 
       <div className="resume-inspector__body">
         {tab === 'design' && (

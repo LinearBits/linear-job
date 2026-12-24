@@ -14,7 +14,8 @@ export function BoardLinks({ role, place }: { role: string; place: string }) {
   const openMySites = async () => {
     setProblem('');
     try {
-      await openSidePanel({ tab: 'home', search: { role, place } });
+      // Nothing typed here leaves the search in Job Companion as it is.
+      await openSidePanel({ tab: 'home', ...(role || place ? { search: { role, place } } : {}) });
     } catch {
       setProblem('Press Alt+Shift+K to open Job Companion.');
     }

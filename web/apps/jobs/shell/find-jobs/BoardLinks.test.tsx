@@ -12,10 +12,10 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock('@jobs/shell/hub/shared/useCompanionBridge', () => ({ useCompanionBridge: () => bridge }));
 
-const show = () =>
+const show = (search = { role: 'Nurse', place: 'Leeds' }) =>
   render(
     <MemoryRouter>
-      <BoardLinks role="Nurse" place="Leeds" />
+      <BoardLinks {...search} />
     </MemoryRouter>,
   );
 
@@ -32,6 +32,12 @@ describe('BoardLinks', () => {
       tab: 'home',
       search: { role: 'Nurse', place: 'Leeds' },
     });
+  });
+
+  it('leaves the search in Job Companion alone when nothing is typed here', () => {
+    show({ role: '', place: '' });
+    fireEvent.click(screen.getByRole('button', { name: 'All my job sites' }));
+    expect(bridge.openSidePanel).toHaveBeenCalledWith({ tab: 'home' });
   });
 
   it('says how to open the panel when Chrome refuses', async () => {

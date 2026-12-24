@@ -49,7 +49,7 @@ const SECTIONS: ReadonlyArray<{ id: string; icon: ReactNode; title: string; body
     id: 'job-sites',
     icon: <GlobeIcon className="h-4 w-4" />,
     title: 'Job sites and searches',
-    body: 'The job sites you choose, their order, the searches you save, the sites you opened today, your reminder, and the jobs you compare stay in the browser. When you open a job site from the extension, the search you typed becomes part of that site’s address, as if you had typed it there. The extension does not read the results or send that search to Linear Jobs. When you skip a company, its name is added to the companies to skip in your job preferences. When you save the job pages you have open, the extension lists the titles and site names of the open tabs that look like job pages, and reads only the ones you tick.',
+    body: 'The job sites you choose, their order, the searches you save, the sites you opened today, your reminder, and the jobs you compare stay in the browser. When you open a job site from the extension, the search you typed becomes part of that site’s address, as if you had typed it there. The extension does not read the results or send that search to Linear Jobs. When you skip a company, its name is added to the excluded companies in your job preferences. When you save the job pages you have open, the extension lists the titles and site names of the open tabs that look like job pages, sends those pages’ addresses to Linear Jobs to show which are already in your pipeline, and reads only the ones you tick. Tabs in private windows are left out.',
   },
   {
     id: 'share-roles',

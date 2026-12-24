@@ -18,7 +18,7 @@ function renderLab(entry = '/jobs/market') {
 
 afterEach(cleanup);
 
-describe('MarketHubPage (Zero-Crawl Offer & Comp Lab)', () => {
+describe('MarketHubPage (Salaries & offers)', () => {
   it('computes Year-1 and recurring total comp client-side and switches to Reference Bands', () => {
     renderLab('/jobs/market');
     expect(screen.getByRole('link', { name: 'Tracked offers' }).getAttribute('href')).toBe(

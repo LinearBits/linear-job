@@ -18,7 +18,7 @@ export function JobsPageFallback({ label = 'Loading…' }: { label?: string }) {
       <span className="sr-only">{label}</span>
       <div
         aria-hidden
-        className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)] content-start gap-[var(--jobs-gap,0.75rem)] px-3 pt-[var(--jobs-pad,0.75rem)] sm:px-4"
+        className="mx-auto grid w-full max-w-[96rem] grid-cols-[minmax(0,1fr)] content-start gap-[var(--jobs-gap,0.75rem)] px-3 pt-[var(--jobs-pad,0.75rem)] sm:px-4"
       >
         <Skeleton className="jobs-page-skeleton__hero" />
         <div className="flex gap-2">

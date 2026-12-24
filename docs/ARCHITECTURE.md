@@ -18,7 +18,7 @@ read [Configuration](CONFIGURATION.md).
   - Résumé Studio: [the editor](#résumé-studio), [library and starters](#résumé-library-and-starters), [original files](#original-résumé-files), [upload budgets](#upload-budgets), [deleting and restoring](#deleting-and-restoring-a-résumé), [saving and importing](#saving-and-importing-a-résumé), [reprocessing](#reprocessing-a-saved-résumé), [source layout](#source-layout), [templates](#résumé-templates)
   - Pipeline: [table and board](#pipeline-table-and-board), [live updates](#live-updates), [lifecycle rules](#pipeline-lifecycle-rules), [forwarded recruiter mail](#forwarded-recruiter-mail), [changing and deleting applications](#changing-and-deleting-applications), [work-search record](#work-search-record), [one application per job](#one-application-per-job), [lead details, follow-ups and fast-track](#lead-details-follow-ups-and-fast-track)
   - Interface: [design rules](#design-rules), [navigation](#navigation), [shared controls and unsaved edits](#shared-controls-and-unsaved-edits), [page frame and header](#page-frame-and-header), [Home and data freshness](#home-and-data-freshness)
-  - Finding jobs: [Companies & Jobs and the Offer & Comp Lab](#companies--jobs-and-the-offer--comp-lab), [Job Companion captures](#job-companion-captures)
+  - Finding jobs: [Companies & Jobs and Salaries & offers](#companies--jobs-and-salaries--offers), [Job Companion captures](#job-companion-captures)
   - AI Apply: [how it submits](#ai-apply), [pacing](#ai-apply-pacing), [plan and review](#ai-apply-plan-and-review), [learning from the candidate](#ai-apply-learning), [queue and activity](#ai-apply-queue-and-activity), [AI providers](#ai-providers), [answers and runner safety](#answers-and-runner-safety), [apply identity](#apply-identity)
   - Mail, documents and preparation: [mock interviews](#mock-interviews), [apply inbox](#apply-inbox), [apply preferences and applicant profile](#apply-preferences-and-applicant-profile), [application kits](#application-kits), [sharing and translating a résumé](#sharing-and-translating-a-résumé), [role searches](#role-searches), [daily limits](#daily-limits)
   - Connections and settings: [connected assistants](#connected-assistants), [Telegram](#telegram), [settings and guided setup](#settings-and-guided-setup)
@@ -151,7 +151,7 @@ carry into another account; shared provider settings remount on account change a
 
 The server does not crawl job boards. It asks an employer's public board for its list of titles only
 when a member looks at that employer, and never keeps a description (see
-[Companies & Jobs](#companies--jobs-and-the-offer--comp-lab)). Roles enter the pipeline from Job Companion, a pasted link, a
+[Companies & Jobs](#companies--jobs-and-salaries--offers)). Roles enter the pipeline from Job Companion, a pasted link, a
 form filled in by hand, a forwarded recruiter email or an employer posting made in Hiring.
 
 ### Application eligibility
@@ -191,7 +191,7 @@ flags](https://github.com/LinearBits/linear-bits/blob/main/docs/FEATURE-FLAGS.md
 | `jobs_ai_apply` | AI Apply and match preferences |
 | `jobs_inbox` | Apply inbox |
 | `jobs_interviews` | Interviews and the scheduler |
-| `jobs_market` | Offer & Comp Lab |
+| `jobs_market` | Salaries & offers |
 | `jobs_writing_kit` | Profile and answers, cover letters, templates and kits |
 | `jobs_hiring` | Hiring workspace |
 | `jobs_extension` | Job Companion |
@@ -206,8 +206,8 @@ means the plan could not be read and the client asks again).
 | --- | --- | --- |
 | Home | `/jobs` | **Follow-ups** (what is due and why, with Done and Snooze, then what comes next) beside **Pipeline** (every stage with its count, the weekly goal, and the latest jobs with their source website and match). Below them: the Job Companion switch (Ask me or Automatic; neither until the member picks one), customizable cards for interviews, résumé, watchlist and inbox, then next steps from the battle plan. Visitors get employer search, a sign-in card and the company list instead |
 | Pipeline | `/jobs/pipeline`, `/jobs/pipeline/follow-ups`, `/jobs/pipeline/inbox`, `/jobs/pipeline/interviews`, `/jobs/pipeline/interviews/mock`, `/jobs/pipeline/scheduler`, `/jobs/pipeline/network`, `/jobs/work-search` | Applications as a table or board, follow-ups, the apply inbox, interviews with a persistent prep checklist, mock interviews, the scheduler, contacts, and US unemployment work-search records |
-| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then the Offer & Comp Lab. `/jobs/companies` redirects to `/jobs/search` |
-| Apply Kit | `/jobs/resumes`, `/jobs/apply/ai`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits` | Résumé Studio, AI Apply and the Writing Kit. `/jobs/apply` opens AI Apply |
+| Find jobs | `/jobs/search`, `/jobs/companies`, `/jobs/market`, `/jobs/market/salaries` | Companies & Jobs: the employer directory, open-role counts and titles, links that run your search on other job sites, and a form for adding a job by hand. Then Salaries & offers (the offer calculator and official pay bands). `/jobs/companies` redirects to `/jobs/search` |
+| Apply Kit | `/jobs/resumes`, `/jobs/apply/profile`, `/jobs/apply/cover-letters`, `/jobs/apply/templates`, `/jobs/apply/kits`, `/jobs/apply/ai` | Résumé Studio, the Writing Kit and AI Apply, in the order a search uses them. `/jobs/apply` opens AI Apply |
 | Hiring | `/jobs/employer/*` | Roles, candidates, messages, team and settings for employers (see [hiring with the ERP](https://github.com/LinearBits/linear-bits/blob/main/docs/ARCHITECTURE.md#people-and-hiring-across-learn-jobs-and-the-erp)) |
 | Utility pages | `/jobs/settings/*`, `/jobs/get-started`, `/jobs/overview`, `/jobs/connect`, `/jobs/private-workspace` | Settings, guided setup, the product overview, an [assistant consent page](#connected-assistants) and the private workspace |
 | Public pages | `/jobs/r/{slug}`, `/jobs/legal/browser-extension-privacy`, `/jobs/support/browser-extension` | A shared résumé and the Job Companion privacy and support pages. They load without the Jobs bundle |
@@ -830,6 +830,14 @@ palette all derive from it through `resolveJobsRoute`, `jobsPageTitle`, `JOBS_DE
 hooks in `web/apps/jobs/shell/nav/useJobsNav.ts`; header and drawer links share
 `web/apps/jobs/shell/nav/JobsNavLink.tsx`. Add or rename pages in the navigation map.
 
+Desktop has two levels and no more. The platform rail lists the areas; under the header,
+`web/apps/jobs/shell/nav/JobsAreaTabs.tsx` lists the pages of the area the member is in as one tab
+row (Applications, Follow-ups, Inbox, Interviews, Network, Work search under Pipeline). The row sits
+on the page frame's 96rem measure, scrolls sideways when it is too long, and is hidden for an area
+with one page. A page keeps one name everywhere: the tab, the page title, the Jump palette and the
+drawer all read the label in the navigation map.
+
+Where Jobs runs without the platform header (tests and embeds),
 `web/apps/jobs/shell/studio/JobsWorkspaceNav.tsx` keeps Home and Hiring as direct links. Pipeline,
 Find jobs and Apply share a menu component and show the current page when space allows.
 `workspaceSections` orders destinations for both the menus and the drawer, including the interview
@@ -881,10 +889,13 @@ clearing this device's data and resetting the private tracker.
 
 ### Page frame and header
 
-On `/jobs`, `JobsLayout` portals only compact workspace utilities (`RoleSwitcher` and
-`JobsHeaderTools`, which carries the Jobs nav drawer and command jump trigger) into
-`AppHeaderActions`, leaving `AppHeader`'s center empty while the persistent platform rail hosts
-desktop navigation. Standalone embeds without `AppHeader` keep the full `JobsTopBar` in page flow.
+On `/jobs`, `JobsLayout` portals `JobsHeaderTools` into `AppHeaderActions`: credits, the
+notification bell and one ⚙ menu. The menu holds everything else (Jump to a page or action, Jobs
+settings, Role searches, the Job Companion, Hiring, appearance, shortcuts), so the header never
+grows a second row of buttons. `AppHeader`'s center stays empty while the platform rail hosts the
+areas and `JobsAreaTabs` the pages. The role switcher itself is on the AI Apply page, the one place
+the active role search changes what the member sees. Standalone embeds without `AppHeader` keep the
+full `JobsTopBar` in page flow.
 The interview date ("Set your interview") lives in Job tracker › Interviews and the Home interviews
 card, not in the header. The scheduler is part of Jobs mode: for viewers Jobs is open to,
 Collaboration Scheduling (`/interviews/scheduling`, plus legacy `/calendly` redirects) hands off to
@@ -895,7 +906,9 @@ Collaboration Scheduling (`/interviews/scheduling`, plus legacy `/calendly` redi
 
 Every Jobs page uses one compact frame (`web/apps/jobs/shell/layout/JobsSectionFrame.tsx`): a 40px
 section bar with the area's sub-pages and actions, then a body that owns its scrolling (Learn's
-shell clips the route). Pages carry no hero banners; the page `h1` sits in the section bar. Lists
+shell clips the route). Pages share one measure, 96rem with the same gutters, so the tab row, the
+page title and the content line up and nothing shifts when the member changes page; a page does not
+set its own narrower `max-w-*` wrapper inside the frame. Pages carry no hero banners; the page `h1` sits in the section bar. Lists
 use plain rows or compact cards with the company logo and no artwork.
 
 ### Home and data freshness
@@ -924,7 +937,7 @@ The weekly report counts actual application sends, recorded stage changes, compl
 and dated solves. Automated acknowledgements are excluded from the reply count. Home counts
 tentative applications as active.
 
-### Companies & Jobs and the Offer & Comp Lab
+### Companies & Jobs and Salaries & offers
 
 **Companies & Jobs** (`/jobs/search`) is one page for finding an employer, seeing what it has open and
 adding a job. The code is in `web/apps/jobs/shell/find-jobs/`. The address holds the whole view
@@ -973,7 +986,7 @@ it opens a drawer that cannot load the details, because the catalog endpoint beh
 The handlers are in `backend/jobs/company_openings.go`, and the tables are `linear_job.company_openings`
 and `linear_job.company_opening_stats`.
 
-**Offer & Comp Lab** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
+**Salaries & offers** (`/jobs/market`, `/jobs/market/salaries`) totals an offer from base, bonus,
 sign-on, equity and benefits, uses paid time off to work out the hourly rate, compares two or three
 offers side by side, and drafts a negotiation plan. Signed-in members' offers sync through `GET|POST /api/jobs/offers`. The pay bands
 it shows beside an offer are fixed reference figures in

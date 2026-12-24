@@ -17,7 +17,7 @@ export default defineModule({
   suite: 'kernel',
   title: 'Linear Jobs',
   description:
-    'Companies and their open roles, application pipeline, AI Apply, résumés, writing kit, Offer Lab, and employer hiring.',
+    'Companies and their open roles, application pipeline, AI Apply, résumés, writing kit, salaries and offers, and employer hiring.',
   icon: BriefcaseIcon,
   category: 'Career',
   order: 10,
@@ -61,14 +61,14 @@ export default defineModule({
     {
       path: 'market',
       href: '/jobs/market',
-      title: 'Offer Lab',
+      title: 'Salaries & offers',
       icon: LineChartIcon,
       featureFlag: 'jobs_market',
     },
     {
       path: 'work-search',
       href: '/jobs/work-search',
-      title: 'Work Search Log',
+      title: 'Work search',
       icon: FileSpreadsheetIcon,
     },
     {

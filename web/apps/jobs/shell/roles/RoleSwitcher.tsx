@@ -139,8 +139,8 @@ function RoleMenu({
 }
 
 /**
- * Switch between role searches (the Jobs header; the nav drawer on a phone).
- * Preferences and the review deck follow the role picked here.
+ * Switch between role searches (the AI Apply header; the nav drawer on a
+ * phone). Preferences and the review deck follow the role picked here.
  */
 export function RoleSwitcher({
   className,

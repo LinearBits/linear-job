@@ -1,6 +1,7 @@
 import {
   CommandIcon,
   KeyboardIcon,
+  LayersIcon,
   PanelRightIcon,
   SettingsIcon,
   Settings2Icon,
@@ -23,13 +24,15 @@ import {
 import { JOBS_PALETTE_KEY_LABEL } from '@jobs/shell/layout/JobsQuickPalette';
 import { NotificationBell } from '@jobs/shell/pipeline/NotificationBell';
 import { WorkspaceLink } from '@jobs/shell/privateWorkspace/WorkspaceAccess';
+import { useActiveRole } from '@jobs/shell/roles/activeRole';
+import { openRolesDialog } from '@jobs/shell/roles/rolesDialogStore';
 import { useJobsStudio, useStudioDockInline } from './JobsStudioContext';
 
 /**
- * The header's tools, after the pages: Jump (search every page and action),
- * credits, the bell, and one ⚙ menu for settings, the browser Companion, the
- * right dock, density and keyboard shortcuts. A dot on ⚙ says something in it
- * wants attention (the Companion needs you, an inspector is waiting).
+ * The header's tools: credits, the bell, and one ⚙ menu for everything else
+ * (Jump, settings, role searches, the browser Companion, the right dock,
+ * density and keyboard shortcuts). A dot on ⚙ says something in it wants
+ * attention (the Companion needs you, an inspector is waiting).
  */
 export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
   const {
@@ -44,6 +47,7 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
   const bridge = useCompanionBridge();
   const extensionOn = useFeatureFlag('jobs_extension');
   const roomy = useStudioDockInline();
+  const activeRole = useActiveRole();
 
   const companion = companionStatus(bridge.state, useCompanionBrowser());
   const companionAlert = extensionOn && companionNeedsAttention(bridge.state);
@@ -57,23 +61,6 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
 
   return (
     <>
-      <button
-        tabIndex={0}
-        type="button"
-        onClick={requestOpenPalette}
-        title={`Search Jobs pages and actions (${JOBS_PALETTE_KEY_LABEL})`}
-        aria-label="Jump to a page or action"
-        aria-keyshortcuts="Alt+J"
-        aria-haspopup="dialog"
-        className="jobs-topbar-btn jobs-topbar-btn--icon jobs-topbar-jump"
-      >
-        <CommandIcon className="jobs-nav-icon" aria-hidden />
-        <span aria-hidden>Jump</span>
-        <kbd className="jobs-kbd" aria-hidden>
-          {JOBS_PALETTE_KEY_LABEL}
-        </kbd>
-      </button>
-
       {signedIn ? (
         <span className="jobs-topbar-credits">
           <CreditsWidget />
@@ -94,6 +81,14 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
             <>
               <MenuLabel>Jobs</MenuLabel>
               <MenuItem
+                icon={CommandIcon}
+                label="Jump to a page or action"
+                hint={`Search every Jobs page · ${JOBS_PALETTE_KEY_LABEL}`}
+                close={close}
+                opensDialog
+                onClick={requestOpenPalette}
+              />
+              <MenuItem
                 icon={Settings2Icon}
                 label="Jobs settings"
                 hint={
@@ -104,6 +99,16 @@ export function JobsHeaderTools({ signedIn }: { signedIn: boolean }) {
                 to={JOBS_PATHS.settings}
                 close={close}
               />
+              {signedIn ? (
+                <MenuItem
+                  icon={LayersIcon}
+                  label="Role searches"
+                  hint={`AI Apply is set up for ${activeRole?.name ?? 'Main search'}`}
+                  close={close}
+                  opensDialog
+                  onClick={() => openRolesDialog(false)}
+                />
+              ) : null}
               {signedIn ? <WorkspaceLink close={close} /> : null}
 
               {extensionOn ? (

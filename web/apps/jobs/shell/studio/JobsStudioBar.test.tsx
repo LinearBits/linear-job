@@ -69,12 +69,12 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
     bridge.state.aiApplyNeedsUser = 0;
   });
 
-  it('renders no footer: jump and one ⚙ menu ride in the header', () => {
+  it('renders no footer: one ⚙ menu rides in the header and holds Jump', () => {
     const { container } = renderBar('/jobs/search');
     expect(container.querySelector('.jobs-footer')).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
     const tools = container.querySelector('.jobs-topbar-tools')! as HTMLElement;
-    expect(within(tools).getByRole('button', { name: 'Jump to a page or action' })).toBeTruthy();
+    expect(within(tools).queryByRole('button', { name: 'Jump to a page or action' })).toBeNull();
     expect(within(tools).getByRole('button', { name: 'Workspace menu' })).toBeTruthy();
     // Guests get no bell.
     expect(screen.queryByRole('button', { name: /^Notifications/ })).toBeNull();
@@ -88,6 +88,7 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
         .getByRole('link', { name: /Jobs settings/ })
         .getAttribute('href'),
     ).toBe('/jobs/settings');
+    expect(within(menu).getByRole('button', { name: /Jump to a page or action/ })).toBeTruthy();
     expect(within(menu).getByRole('group', { name: 'Job Companion & AI Apply' })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: 'Run now' })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: /right dock/ })).toBeTruthy();
@@ -106,7 +107,7 @@ describe('JobsStudioBar (palette + shortcuts host)', () => {
 
   it('opens the shortcuts sheet on ? with this page first; Escape closes it and returns focus', async () => {
     renderBar('/jobs/resumes');
-    const jump = screen.getByRole('button', { name: 'Jump to a page or action' });
+    const jump = screen.getByRole('button', { name: 'Workspace menu' });
     jump.focus();
     fireEvent.keyDown(jump, { key: '?', shiftKey: true });
 

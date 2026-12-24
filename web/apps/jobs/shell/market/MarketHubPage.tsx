@@ -58,7 +58,7 @@ function fmtMoney(amount: number, currency = 'USD'): string {
 }
 
 /**
- * Zero-Crawl Offer & Comp Lab (`/jobs/market` & `/jobs/market/salaries`):
+ * Salaries & offers (`/jobs/market` & `/jobs/market/salaries`):
  * Interactive client-side Total Comp calculator paired with static quarterly
  * BLS/H-1B official reference bands — zero crawled market snapshots or DB load.
  */
@@ -119,7 +119,7 @@ export function MarketHubPage() {
   const currency = selectedBand?.currency ?? 'USD';
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 py-4">
+    <div className="flex w-full flex-col gap-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex-[1_1_20rem]">
           <h2 className="heading-title text-ink">Salaries &amp; offers</h2>
@@ -129,7 +129,7 @@ export function MarketHubPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <JobsSegmented
-            label="Offer & Comp Lab views"
+            label="Salaries & offers views"
             className="max-w-full overflow-x-auto [scrollbar-width:none]"
             value={activeId}
             options={VIEWS}

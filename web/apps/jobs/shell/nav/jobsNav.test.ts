@@ -28,8 +28,8 @@ describe('JOBS_WORKSPACES', () => {
           '/jobs/work-search',
         ],
       ],
-      ['Find jobs', ['/jobs/search', '/jobs/market', '/jobs/market/salaries']],
-      ['Apply Kit', ['/jobs/apply/ai', '/jobs/resumes', '/jobs/apply/profile']],
+      ['Find jobs', ['/jobs/search', '/jobs/market']],
+      ['Apply Kit', ['/jobs/resumes', '/jobs/apply/profile', '/jobs/apply/ai']],
       ['Hiring', ['/jobs/employer']],
     ]);
   });
@@ -38,8 +38,8 @@ describe('JOBS_WORKSPACES', () => {
     expect(pages.filter((page) => page.requiresAuth).map((page) => page.id)).toEqual([
       'inbox',
       'interviews',
-      'ai-apply',
       'writing-kit',
+      'ai-apply',
       'employer',
     ]);
   });
@@ -49,7 +49,6 @@ describe('JOBS_WORKSPACES', () => {
       home: undefined,
       search: undefined,
       market: 'jobs_market',
-      salaries: 'jobs_market',
       tracker: undefined,
       'follow-ups': undefined,
       inbox: 'jobs_inbox',
@@ -112,7 +111,9 @@ describe('jobsPageTitle', () => {
     ['/jobs/pipeline', 'Applications · Pipeline · Jobs'],
     ['/jobs/pipeline/inbox', 'Inbox · Pipeline · Jobs'],
     ['/jobs/pipeline/scheduler', 'Scheduler · Pipeline · Jobs'],
-    ['/jobs/market/salaries', 'Comp Bands · Find jobs · Jobs'],
+    ['/jobs/market', 'Salaries & offers · Find jobs · Jobs'],
+    ['/jobs/market/salaries', 'Pay bands · Find jobs · Jobs'],
+    ['/jobs/work-search', 'Work search · Pipeline · Jobs'],
     ['/jobs/apply/profile', 'Writing Kit · Apply Kit · Jobs'],
     ['/jobs/apply/cover-letters', 'Cover letters · Apply Kit · Jobs'],
     ['/jobs/settings', 'Settings · Jobs'],
@@ -150,7 +151,8 @@ describe('JOBS_DESTINATIONS', () => {
     const labels = Object.fromEntries(JOBS_DESTINATIONS.map((place) => [place.to, place.label]));
     expect(labels).toMatchObject({
       '/jobs': 'Home',
-      '/jobs/market/salaries': 'Find jobs · Comp Bands',
+      '/jobs/market': 'Find jobs · Salaries & offers',
+      '/jobs/market/salaries': 'Salaries & offers · Pay bands',
       '/jobs/pipeline/inbox': 'Pipeline · Inbox',
       '/jobs/pipeline/scheduler': 'Interviews · Scheduler',
       '/jobs/apply/kits': 'Writing Kit · Application kits',
@@ -172,7 +174,7 @@ describe('JOBS_DESTINATIONS', () => {
 describe('workspaceHref', () => {
   it('lands a guest on the first page they can open, a member on the first page', () => {
     const apply = JOBS_WORKSPACES.find((workspace) => workspace.id === 'apply')!;
-    expect(workspaceHref(apply, true)).toBe('/jobs/apply/ai');
+    expect(workspaceHref(apply, true)).toBe('/jobs/resumes');
     expect(workspaceHref(apply, false)).toBe('/jobs/resumes');
     const hiring = JOBS_WORKSPACES.find((workspace) => workspace.id === 'employer')!;
     expect(workspaceHref(hiring, false)).toBe('/jobs/employer');

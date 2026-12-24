@@ -9,7 +9,6 @@ import { useJobsAccessDenied } from '@jobs/platform/api/jobsAccessSignal';
 import { useJobsRailToolsMode } from '@jobs/shell/layout/useJobsRailToolsMode';
 import { resolveJobsRoute, shortLabel } from '@jobs/shell/nav/jobsNav';
 import { useJobsSignedIn, useJobsWorkspaces } from '@jobs/shell/nav/useJobsNav';
-import { RoleSwitcher } from '@jobs/shell/roles/RoleSwitcher';
 import { JobsWorkspaceNav } from './JobsWorkspaceNav';
 import { JobsHeaderTools } from './JobsHeaderTools';
 import { useJobsStudio } from './JobsStudioContext';
@@ -137,7 +136,6 @@ export function JobsTopBar({ placement }: { placement: 'header' | 'page' }) {
         </div>
 
         <HeaderTools signedIn={signedIn}>
-          {signedIn && !accessDenied ? <RoleSwitcher className="jobs-topbar-role" quiet /> : null}
           <JobsHeaderTools signedIn={signedIn} />
         </HeaderTools>
       </div>

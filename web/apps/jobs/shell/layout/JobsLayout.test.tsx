@@ -48,8 +48,8 @@ vi.mock('@jobs/shell/studio/JobsTopBar', () => ({
 vi.mock('@jobs/shell/studio/JobsHeaderTools', () => ({
   JobsHeaderTools: () => <div data-testid="jobs-header-tools" />,
 }));
-vi.mock('@jobs/shell/roles/RoleSwitcher', () => ({
-  RoleSwitcher: () => <div data-testid="jobs-role-switcher" />,
+vi.mock('@jobs/shell/nav/JobsAreaTabs', () => ({
+  JobsAreaTabs: () => <div data-testid="jobs-area-tabs" />,
 }));
 vi.mock('@jobs/shell/studio/JobsRightRail', () => ({ JobsRightRail: () => null }));
 vi.mock('@jobs/shell/studio/JobsNavDrawer', () => ({
@@ -122,6 +122,8 @@ describe('JobsLayout', () => {
     render(tree());
     expect(screen.getByTestId('jobs-topbar').getAttribute('data-placement')).toBe('page');
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+    // The bar's own menus list every page, so the tab row stays out.
+    expect(screen.queryByTestId('jobs-area-tabs')).toBeNull();
   });
 
   it('drops the nav drawer and keeps tools in AppHeaderActions beside the rail', () => {
@@ -130,7 +132,7 @@ describe('JobsLayout', () => {
     render(tree());
     expect(screen.queryByTestId('jobs-topbar')).toBeNull();
     expect(screen.getByTestId('jobs-header-tools')).toBeTruthy();
-    expect(screen.getByTestId('jobs-role-switcher')).toBeTruthy();
+    expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
 
     act(() => setUnifiedRailVisible(true));
@@ -145,6 +147,7 @@ describe('JobsLayout', () => {
     setUnifiedRailVisible(true);
     const view = render(tree());
     expect(screen.getByTestId('jobs-nav-drawer')).toBeTruthy();
+    expect(screen.getByTestId('jobs-area-tabs')).toBeTruthy();
     view.unmount();
 
     signIn();

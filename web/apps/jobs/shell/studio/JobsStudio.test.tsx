@@ -68,7 +68,7 @@ describe('Jobs Studio components', () => {
     const apply = within(spaces).getByRole('button', { name: 'Apply' });
     expect(apply.getAttribute('aria-expanded')).toBe('false');
     expect(apply.querySelector('svg')).not.toBeNull();
-    const pipeline = within(spaces).getByRole('button', { name: /^Pipeline · Work Search/ });
+    const pipeline = within(spaces).getByRole('button', { name: /^Pipeline · Work search/ });
     // The workspace is the current group; only the page link says "page".
     expect(pipeline.getAttribute('aria-current')).toBe('true');
     // A closed workspace still signals what wants attention inside it.
@@ -82,8 +82,8 @@ describe('Jobs Studio components', () => {
       'Follow-ups',
       'Inbox',
       'Interviews',
-      'Network & Referrals',
-      'Work Search Log',
+      'Network',
+      'Work search',
       'Scheduler',
       'Mock interviews',
     ]);
@@ -102,7 +102,7 @@ describe('Jobs Studio components', () => {
 
   it('follows the route and marks exactly one Find jobs destination', () => {
     renderTopBar('/jobs/market/salaries');
-    const discover = screen.getByRole('button', { name: 'Find jobs · Comp Bands' });
+    const discover = screen.getByRole('button', { name: 'Find jobs · Pay bands' });
     expect(discover.getAttribute('aria-current')).toBe('true');
     fireEvent.click(discover);
     const pages = screen.getByRole('dialog', { name: 'Find jobs' });
@@ -112,8 +112,8 @@ describe('Jobs Studio components', () => {
         .map((link) => [link.getAttribute('aria-label'), link.getAttribute('aria-current')]),
     ).toEqual([
       ['Companies & Jobs', null],
-      ['Offer Lab', null],
-      ['Comp Bands', 'page'],
+      ['Salaries & offers', null],
+      ['Pay bands', 'page'],
     ]);
   });
 
@@ -129,8 +129,8 @@ describe('Jobs Studio components', () => {
         .getAllByRole('link')
         .map((link) => [link.getAttribute('href'), link.getAttribute('aria-current')]),
     ).toEqual([
-      ['/jobs/apply/ai', null],
       ['/jobs/resumes', null],
+      ['/jobs/apply/ai', null],
       ['/jobs/apply/profile', null],
       ['/jobs/apply/cover-letters', null],
       ['/jobs/apply/templates', 'page'],
@@ -160,9 +160,11 @@ describe('Jobs Studio components', () => {
     expect(document.querySelector('.jobs-topbar-crumb')).toBeNull();
   });
 
-  it('keeps settings, the dock, density and shortcuts in one ⚙ menu beside Jump', () => {
+  it('keeps Jump, settings, the dock, density and shortcuts in one ⚙ menu', () => {
     renderTopBar('/jobs/pipeline/inbox');
-    expect(screen.getByRole('button', { name: 'Jump to a page or action' })).toBeTruthy();
+    // The header carries no Jump button or role switcher of its own.
+    expect(screen.queryByRole('button', { name: 'Jump to a page or action' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Role search/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Open Jobs navigation' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Workspace menu' }));
     const menu = screen.getByRole('dialog', { name: 'Workspace menu' });
@@ -171,6 +173,7 @@ describe('Jobs Studio components', () => {
         .getByRole('link', { name: /Jobs settings/ })
         .getAttribute('href'),
     ).toBe('/jobs/settings');
+    expect(within(menu).getByRole('button', { name: /Jump to a page or action/ })).toBeTruthy();
     expect(within(menu).getByRole('button', { name: /Keyboard shortcuts/ })).toBeTruthy();
     expect(screen.queryByRole('complementary')).toBeNull();
   });
@@ -258,9 +261,9 @@ describe('Jobs Studio components', () => {
       '/jobs/search',
       '/jobs/market',
       '/jobs/market/salaries',
-      '/jobs/apply/ai',
       '/jobs/resumes',
-      // The Writing Kit's pages, grouped with AI Apply and Résumés.
+      '/jobs/apply/ai',
+      // The Writing Kit's pages, grouped with Résumés and AI Apply.
       '/jobs/apply/profile',
       '/jobs/apply/cover-letters',
       '/jobs/apply/templates',
@@ -280,7 +283,7 @@ describe('Jobs Studio components', () => {
     const [findJobs] = within(pages).getAllByRole('link', { name: /^Companies & Jobs/ });
     expect(findJobs!.getAttribute('aria-current')).toBe('page');
 
-    fireEvent.click(within(pages).getByRole('link', { name: 'Work Search Log' }));
+    fireEvent.click(within(pages).getByRole('link', { name: 'Work search' }));
     expect(screen.queryByRole('navigation', { name: 'All Jobs pages' })).toBeNull();
   });
 

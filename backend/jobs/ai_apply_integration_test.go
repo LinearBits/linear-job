@@ -782,6 +782,7 @@ func TestAIApplyEndToEnd(t *testing.T) {
 	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(key))
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 
 	const (
 		profileID = "a1a1a1a1-0000-4000-8000-00000000a1a1"

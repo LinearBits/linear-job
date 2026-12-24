@@ -14,6 +14,7 @@ func TestApplyIdentityWorkerProvisionsEveryMemberOnce(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	h := NewHandler(repo, nil, nil, nil, nil, nil)
 
 	const (

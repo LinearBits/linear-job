@@ -16,6 +16,7 @@ func TestLegacyApplyInboxUpgradeKeepsRoutingAndSiteLogins(t *testing.T) {
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	t.Setenv("SECRETS_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(make([]byte, 32)))
 	h := NewHandler(repo, nil, nil, nil, nil, nil)
 	id := uuid.NewString()

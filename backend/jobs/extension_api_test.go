@@ -14,6 +14,7 @@ import (
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type extensionQueryRowStub struct {
@@ -530,6 +531,49 @@ func (s stubProfileLookup) ListProfileIDsMatchingEmail(context.Context, string, 
 	return nil, nil
 }
 
+const dbProfileSummarySelect = `
+	select id::text,
+	       coalesce(display_name, ''),
+	       coalesce(avatar_seed, ''),
+	       email,
+	       email_verified_at,
+	       is_anonymous,
+	       coalesce(account_status, 'active'),
+	       created_at
+	from public.profiles`
+
+func scanDBProfileSummary(row pgx.Row) (*jobcontract.ProfileSummary, error) {
+	var p jobcontract.ProfileSummary
+	var email pgtype.Text
+	var verifiedAt pgtype.Timestamptz
+	var createdAt pgtype.Timestamptz
+	err := row.Scan(
+		&p.ID,
+		&p.DisplayName,
+		&p.AvatarSeed,
+		&email,
+		&verifiedAt,
+		&p.IsAnonymous,
+		&p.AccountStatus,
+		&createdAt,
+	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if email.Valid {
+		p.Email = email.String
+	}
+	if verifiedAt.Valid {
+		t := verifiedAt.Time
+		p.EmailVerifiedAt = &t
+	}
+	p.CreatedAt = database.PgTimestamptzTime(createdAt)
+	return &p, nil
+}
+
 // dbProfileLookup reads profiles from the test database, as the host does.
 type dbProfileLookup struct {
 	stubProfileLookup
@@ -537,12 +581,48 @@ type dbProfileLookup struct {
 }
 
 func (l dbProfileLookup) ProfileSummaryByID(ctx context.Context, id string) (*jobcontract.ProfileSummary, error) {
-	summary := jobcontract.ProfileSummary{ID: id}
-	err := l.repo.db.Pool().QueryRow(ctx, `select account_status from public.profiles where id = $1::uuid`, id).Scan(&summary.AccountStatus)
-	if errors.Is(err, pgx.ErrNoRows) {
+	uid, ok := database.ResourceUUID(id)
+	if !ok {
 		return nil, nil
 	}
-	return &summary, err
+	return scanDBProfileSummary(l.repo.db.Pool().QueryRow(ctx, dbProfileSummarySelect+` where id = $1`, uid))
+}
+
+func (l dbProfileLookup) ListProfileSummariesWithEmail(ctx context.Context, afterID string, limit int) ([]jobcontract.ProfileSummary, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	var after pgtype.UUID
+	if trimmed := strings.TrimSpace(afterID); trimmed != "" {
+		uid, err := database.ParseUUID(trimmed)
+		if err != nil {
+			return nil, err
+		}
+		after = uid
+	}
+	rows, err := l.repo.db.Pool().Query(ctx,
+		dbProfileSummarySelect+`
+		where coalesce(email, '') <> ''
+		  and ($1::uuid is null or id > $1::uuid)
+		order by id
+		limit $2`,
+		after, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []jobcontract.ProfileSummary
+	for rows.Next() {
+		p, err := scanDBProfileSummary(rows)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil {
+			out = append(out, *p)
+		}
+	}
+	return out, rows.Err()
 }
 
 func TestAuthenticateExtensionTokenChecksSuspensionAndThrottles(t *testing.T) {

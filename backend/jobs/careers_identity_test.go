@@ -30,6 +30,7 @@ func TestNamedCareersUpgradePreservesSiteLoginAndOldInboundRouting(t *testing.T)
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	id := uuid.NewString()
 	local := "ada." + uuid.NewString()[:8]
 	oldAddress := local + "@apply.linearbits.com"

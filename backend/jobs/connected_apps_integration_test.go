@@ -34,7 +34,9 @@ func newConnectedAppsMux(t *testing.T) (*http.ServeMux, *Handler, string, func()
 		db.Close()
 	}
 	p := &profile.Profile{ID: profileID, IsAdmin: true, Email: profileID + "@example.test"}
-	h := NewHandler(NewRepository(db), fakeAuth{p: p}, kitResumes{}, aiApplyProfiles{p: p}, nil, nil)
+	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
+	h := NewHandler(repo, fakeAuth{p: p}, kitResumes{}, aiApplyProfiles{p: p}, nil, nil)
 	mux := http.NewServeMux()
 	h.Register(mux)
 	return mux, h, profileID, cleanup

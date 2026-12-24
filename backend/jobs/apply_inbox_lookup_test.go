@@ -12,6 +12,7 @@ func TestGetApplicantProfileByInboxLocalResolvesCurrentAndAliasLocals(t *testing
 	defer db.Close()
 	ctx := context.Background()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	id := uuid.NewString()
 	current := "grace.hopper." + uuid.NewString()[:8]
 	legacy := "u_" + uuid.NewString()[:8] + "legacy"

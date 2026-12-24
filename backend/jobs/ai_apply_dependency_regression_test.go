@@ -41,6 +41,7 @@ func TestAIApplyDegradedInboxRetainsHistoryAndCancellation(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	if _, err := repo.EnableApplyInbox(ctx, owner, "careers.example.test"); err != nil {
 		t.Fatal(err)
 	}
@@ -136,6 +137,7 @@ func TestApplyIdentityFailuresDoNotStarveNewerProfiles(t *testing.T) {
 	ctx := context.Background()
 	pool := db.Pool()
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	older := make([]string, 500)
 	blocked := make(map[string]bool, len(older))
 	for i := range older {

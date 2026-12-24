@@ -30,6 +30,7 @@ func TestResumeOriginalFileIndexRoundTrip(t *testing.T) {
 		}
 	}
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetUserFileStore(dbUserFileStore{db: repo.db})
 	mapping := json.RawMessage(`{"summary":"Backend engineer."}`)
 	res, err := repo.CreateResume(ctx, userFileOwnerID, "Files", "cv.pdf", "application/pdf", []byte("%PDF-1"), "raw", mapping, false)
 	if err != nil || res == nil {

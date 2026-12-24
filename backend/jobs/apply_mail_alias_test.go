@@ -84,6 +84,7 @@ func TestEnableApplyInboxProvisionsOnceAndReusesAddress(t *testing.T) {
 	}()
 
 	repo := NewRepository(db)
+	repo.SetProfileLookup(dbProfileLookup{repo: repo})
 	first, err := repo.EnableApplyInbox(ctx, profileID, "careers.example")
 	if err != nil || !first.ApplyInboxEnabled || first.ApplyInboxAddress == "" {
 		t.Fatalf("first inbox = %+v, error = %v", first, err)

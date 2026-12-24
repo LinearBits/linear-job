@@ -142,7 +142,9 @@ export function ConnectedAppsSection({ readOnly }: { readOnly: boolean }) {
         />
       ) : null}
       {state === null ? (
-        error ? null : <LoadingLine>Loading connected assistants…</LoadingLine>
+        error ? null : (
+          <LoadingLine>Loading connected assistants…</LoadingLine>
+        )
       ) : state.apps.length === 0 ? (
         <p className="text-[length:var(--fs-xs)] text-ink3">No assistants connected yet.</p>
       ) : (

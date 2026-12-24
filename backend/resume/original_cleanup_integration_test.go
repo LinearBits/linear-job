@@ -20,6 +20,7 @@ func TestOriginalCleanupLocksAndRechecksReferences(t *testing.T) {
 	}
 	t.Cleanup(func() { _, _ = pool.Exec(ctx, `delete from public.profiles where id=$1`, owner) })
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetUserFileStore(dbUserFileStore{db: repo.db})
 	res, err := repo.CreateResume(ctx, owner, "Cleanup", "cv.pdf", "application/pdf", []byte("source"), "Engineer", json.RawMessage(`{}`), false)
 	if err != nil {
 		t.Fatal(err)

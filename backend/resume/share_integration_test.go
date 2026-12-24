@@ -19,6 +19,7 @@ func TestResumeShareLinkLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetLearningEvidenceReader(dbLearningEvidenceReader{db: repo.db})
 	res, err := repo.CreateResume(ctx, shareOwnerID, "Shared", "s.txt", "text/plain", []byte("x"), "raw",
 		json.RawMessage(`{"summary":"Engineer."}`), false)
 	if err != nil {

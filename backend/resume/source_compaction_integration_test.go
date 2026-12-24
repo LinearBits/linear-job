@@ -31,6 +31,7 @@ func TestObjectSourceCompactionPreservesReaders(t *testing.T) {
 		}
 	})
 	repo := NewRepository(database.NewDB(pool))
+	repo.SetUserFileStore(dbUserFileStore{db: repo.db})
 	files := durableFakeFiles{newFakeFileStore()}
 	repo.SetFileStore(files)
 	data := []byte("%PDF-1.7 source fixture")

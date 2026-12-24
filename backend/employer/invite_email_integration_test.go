@@ -174,8 +174,10 @@ func TestInvitationWithoutMailSaysSoAndExistingAccountsAccept(t *testing.T) {
 		mailer.sent[0].data.ActionText != "Join the hiring team" {
 		t.Fatalf("invitation mail = %+v", mailer.sent)
 	}
+	inviteeRepo := NewRepository(database.NewDB(pool))
+	inviteeRepo.SetProfileLookup(employerDBProfileLookup{db: inviteeRepo.db})
 	invitee := &Handler{
-		repo: NewRepository(database.NewDB(pool)),
+		repo: inviteeRepo,
 		auth: candidateReplyAuth{profile: &profile.Profile{ID: integrationCandidateID}},
 		now:  time.Now,
 	}

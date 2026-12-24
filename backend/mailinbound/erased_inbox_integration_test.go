@@ -126,6 +126,7 @@ func TestMailToAnErasedOrSuspendedAccountsAliasIsNotDelivered(t *testing.T) {
 	pool := openErasedInboxTestPool(t)
 	ctx := context.Background()
 	repo := jobs.NewRepository(database.NewDB(pool))
+	repo.SetProfileLookup(dbProfileLookup{pool: pool})
 	key := []byte("erased-inbox-test-signing-key")
 	svc := sharedmail.NewService(nil, sharedmail.Config{
 		ResendAPIKey: "re_test", ResendWebhookSecret: "whsec_" + base64.StdEncoding.EncodeToString(key),

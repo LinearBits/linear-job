@@ -4,15 +4,72 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/LinearBits/linear-bits/shared/jobcontract"
 	database "github.com/LinearBits/linear-job/internal/jobdb"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+// dbLearningEvidenceReader reads study events and learning progress from the
+// test database, matching the host adapter queries.
+type dbLearningEvidenceReader struct {
+	db *database.DB
+}
+
+func (l dbLearningEvidenceReader) ListIssuedPublicCredentials(context.Context, string, int) ([]jobcontract.IssuedCredentialSummary, error) {
+	return nil, errors.New("unexpected ListIssuedPublicCredentials call")
+}
+
+func (l dbLearningEvidenceReader) ResumePortfolioProgress(context.Context, string) (jobcontract.ResumePortfolioProgress, error) {
+	return jobcontract.ResumePortfolioProgress{}, errors.New("unexpected ResumePortfolioProgress call")
+}
+
+func (l dbLearningEvidenceReader) WeeklyLearningProgress(ctx context.Context, profileID string, since, until time.Time) (jobcontract.WeeklyLearningProgress, error) {
+	var out jobcontract.WeeklyLearningProgress
+	oid, err := database.ParseUUID(profileID)
+	if err != nil {
+		return out, err
+	}
+	if err := l.db.Pool().QueryRow(ctx, `
+		select count(*)::int,
+		       count(distinct date(created_at at time zone 'UTC'))::int
+		from public.study_events
+		where profile_id = $1
+		  and created_at > $2
+		  and created_at <= $3`,
+		oid, since, until,
+	).Scan(&out.StudyEventsCount, &out.ActiveUTCDays); err != nil {
+		return out, err
+	}
+	if err := l.db.Pool().QueryRow(ctx, `
+		with progress as (
+		  select
+		    count(*) filter (where correct > 0)::int as total_solved,
+		    count(*) filter (
+		      where correct > 0
+		        and coalesce(run_passed_at, last_attempt_at) > $2
+		        and coalesce(run_passed_at, last_attempt_at) <= $3
+		    )::int as solved_in_window
+		  from public.problem_progress
+		  where profile_id = $1
+		)
+		select
+		  progress.total_solved,
+		  progress.solved_in_window,
+		  (select count(*)::int from public.learning_mistake_journal where profile_id = $1 and resolved_at is null)
+		from progress`,
+		oid, since, until,
+	).Scan(&out.TotalSolved, &out.SolvedInWindow, &out.OpenMistakes); err != nil {
+		return out, err
+	}
+	return out, nil
+}
 
 func TestWeeklyReportUsesActualSubmissionMovesAndSolves(t *testing.T) {
 	db := openJobsIntegrationDatabase(t)
@@ -55,7 +112,9 @@ func TestWeeklyReportUsesActualSubmissionMovesAndSolves(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	report, err := NewRepository(db).QueryWeeklyCareerReport(ctx, owner, now.Add(-7*24*time.Hour), now, 7)
+	repo := NewRepository(db)
+	repo.SetLearningEvidenceReader(dbLearningEvidenceReader{db: db})
+	report, err := repo.QueryWeeklyCareerReport(ctx, owner, now.Add(-7*24*time.Hour), now, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +166,9 @@ func TestWeeklyCareerReportAggregatesAndPropagatesReadFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	repo := NewRepository(database.NewDB(pool))
+	repoDB := database.NewDB(pool)
+	repo := NewRepository(repoDB)
+	repo.SetLearningEvidenceReader(dbLearningEvidenceReader{db: repoDB})
 	now := time.Now().UTC()
 	since := now.AddDate(0, 0, -7)
 	report, err := repo.QueryWeeklyCareerReport(ctx, owner, since, now, 7)
@@ -163,10 +224,12 @@ func TestWeeklyCareerReportHonorsEventWindowAndAttendedStatus(t *testing.T) {
 		where profile_id=$1 and status='completed' order by updated_at desc limit 1`, owner).Scan(&completedID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := NewRepository(db).SetInterviewEventStatus(ctx, completedID, owner, "completed"); err != nil {
+	repo := NewRepository(db)
+	repo.SetLearningEvidenceReader(dbLearningEvidenceReader{db: db})
+	if _, err := repo.SetInterviewEventStatus(ctx, completedID, owner, "completed"); err != nil {
 		t.Fatal(err)
 	}
-	report, err := NewRepository(db).QueryWeeklyCareerReport(ctx, owner, start, end, 7)
+	report, err := repo.QueryWeeklyCareerReport(ctx, owner, start, end, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
